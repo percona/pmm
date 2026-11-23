@@ -665,7 +665,19 @@ var (
 			{"admin_password", nil},
 		},
 	}
-	secretTables = []secretTable{agentsSecretTable, locationsSecretTable, omBootstrapSecretsSecretTable}
+	omSecretsSecretTable = secretTable{
+		name:      "om_secrets",
+		idColumn:  "id",
+		label:     "OM secret",
+		newRecord: func() reform.Record { return &OmSecret{} },
+		// encrypted on every write since the table was added
+		mayHoldPlaintext: "FALSE",
+		alwaysEncrypted:  true,
+		columns: []secretColumn{
+			{"payload", nil},
+		},
+	}
+	secretTables = []secretTable{agentsSecretTable, locationsSecretTable, omBootstrapSecretsSecretTable, omSecretsSecretTable}
 )
 
 // AgentsNeedingReencryption returns IDs of agents with at least one stored
