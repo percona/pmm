@@ -192,9 +192,10 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 	checks := newFactCheckProvider(newFactReader(client))
 	s.checks = checks
 	requester := newInventoryScanRequester(s.db, client)
+	executors := installStepExecutorProvider{db: s.db, bootstrap: s.bootstrap}
 	s.operationRunner = NewRunner(
 		s.db, s.l.WithField("component", "om-operations"), s.operationRegistry,
-		checks, pendingStepExecutorProvider{}, requester,
+		checks, executors, requester,
 	).WithLeader(s.ha, "")
 	return s
 }

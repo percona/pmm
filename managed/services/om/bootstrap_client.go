@@ -190,6 +190,19 @@ func (c *bootstrapClient) supportedReleases(ctx context.Context) ([]extensionsSu
 	return distributions, nil
 }
 
+func (c *bootstrapClient) triggerRun(ctx context.Context, req extensionsTriggerBootstrapRunRequest) (*extensionsBootstrapRun, error) {
+	ctx, cancel := context.WithTimeout(ctx, bootstrapRequestTimeout)
+	defer cancel()
+
+	run := &extensionsBootstrapRun{}
+	call := inventoryCall{method: http.MethodPost, path: "runs", body: req}
+	err := c.app.call(ctx, call, run)
+	if err != nil {
+		return nil, err
+	}
+	return run, nil
+}
+
 func (c *bootstrapClient) dispatchStep(ctx context.Context, runID, host, stepName string, params map[string]string) (*extensionsBootstrapRun, error) {
 	ctx, cancel := context.WithTimeout(ctx, bootstrapRequestTimeout)
 	defer cancel()
