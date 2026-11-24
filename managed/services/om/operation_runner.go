@@ -113,7 +113,7 @@ func (r *Runner) Tick(ctx context.Context) {
 	}
 	r.driveChecking(ctx)
 	r.driveRunning(ctx, epoch)
-	r.driveCancelling(ctx)
+	r.driveCancelling(ctx, epoch)
 }
 
 // renewLease takes or renews the leader lease and returns the current epoch.
@@ -211,7 +211,7 @@ func (r *Runner) driveOneRunning(ctx context.Context, op *models.OmOperation, ep
 
 // driveCancelling finalises every cancelling operation, so a cancel of a running operation reaches a
 // terminal state rather than stalling in cancelling.
-func (r *Runner) driveCancelling(ctx context.Context) {
+func (r *Runner) driveCancelling(ctx context.Context, epoch int64) {
 	ops, err := r.operationsIn(ctx, models.OmOperationCancelling)
 	if err != nil {
 		r.l.WithError(err).Warn("failed to list cancelling operations")
@@ -221,16 +221,21 @@ func (r *Runner) driveCancelling(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		r.driveOneCancelling(ctx, op)
+		r.driveOneCancelling(ctx, op, epoch)
 	}
 }
 
 // driveOneCancelling resolves an operation's kind and finalises its cancellation.
-func (r *Runner) driveOneCancelling(ctx context.Context, op *models.OmOperation) {
+func (r *Runner) driveOneCancelling(ctx context.Context, op *models.OmOperation, epoch int64) {
 	log := r.l.WithField("operation_id", op.ID)
 	kind, ok := r.registry.Kind(op.Kind)
 	if !ok {
 		log.Warnf("operation kind '%s' is not registered; skipping", op.Kind)
+		return
+	}
+	err := r.reprobeInFlightSteps(ctx, op, kind, epoch)
+	if err != nil {
+		log.WithError(err).Warn("failed to re-probe a cancelling operation's steps")
 		return
 	}
 	outcome, err := driveCancelling(ctx, r.db, op, kind)
@@ -239,6 +244,31 @@ func (r *Runner) driveOneCancelling(ctx context.Context, op *models.OmOperation)
 		return
 	}
 	log.WithField("outcome", string(outcome)).Debug("drove cancelling operation")
+}
+
+// reprobeInFlightSteps re-probes an operation's in-flight steps so a step left dispatching after an
+// executor error resolves instead of pinning a cancellation open forever; it dispatches no new steps.
+func (r *Runner) reprobeInFlightSteps(ctx context.Context, op *models.OmOperation, kind OperationKind, epoch int64) error {
+	executor, err := r.executors.Executor(op, kind)
+	if err != nil {
+		return err
+	}
+	_, steps, err := getOperation(r.db.Querier, op.ID)
+	if err != nil {
+		return err
+	}
+	pending := nonTerminalStepByPlan(steps)
+	for _, plan := range kind.Steps(op) {
+		step, ok := pending[plan.stepKey()]
+		if !ok {
+			continue
+		}
+		_, err := reprobeStep(ctx, r.db, op, plan, step, executor, epoch)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // operationsIn returns the operations currently in a status, oldest first so an older operation is
