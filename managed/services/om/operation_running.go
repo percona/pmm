@@ -72,6 +72,7 @@ type RunOutcome string
 // Running-phase outcomes.
 const (
 	RunStepSucceeded      RunOutcome = "step_succeeded"
+	RunStepPending        RunOutcome = "step_pending"
 	RunStepFailed         RunOutcome = "step_failed"
 	RunFenced             RunOutcome = "fenced"
 	RunOperationSucceeded RunOutcome = "operation_succeeded"
@@ -92,9 +93,14 @@ func driveRunning(ctx context.Context, db *reform.DB, operationID string, kind O
 		return "", err
 	}
 	done := succeededSteps(steps)
+	pending := nonTerminalStepByPlan(steps)
 	for _, plan := range plans {
-		if done[plan.stepKey()] {
+		key := plan.stepKey()
+		if done[key] {
 			continue
+		}
+		if step := pending[key]; step != nil {
+			return reprobeStep(ctx, db, op, plan, step, executor, cachedEpoch)
 		}
 		return driveStep(ctx, db, op, plan, steps, executor, cachedEpoch)
 	}
@@ -143,6 +149,57 @@ func nextAttempt(steps []*models.OmOperationStep, key StepKey) int32 {
 	return highest + 1
 }
 
+// nonTerminalStepByPlan indexes the in-flight steps (dispatched, running or unknown) by their step
+// key, so the driver re-probes an already-dispatched step rather than opening a second one.
+func nonTerminalStepByPlan(steps []*models.OmOperationStep) map[StepKey]*models.OmOperationStep {
+	pending := make(map[StepKey]*models.OmOperationStep)
+	for _, s := range steps {
+		if s.Status == models.OmStepSucceeded || s.Status == models.OmStepFailed {
+			continue
+		}
+		pending[recordedStepKey(s)] = s
+	}
+	return pending
+}
+
+// reprobeStep re-runs an in-flight step's executor under its own idempotency key and resolves it: an
+// inconclusive result leaves it pending for the next tick, Ok succeeds it, and a failure fails the run.
+func reprobeStep(ctx context.Context, db *reform.DB, op *models.OmOperation, plan StepPlan, step *models.OmOperationStep, executor StepExecutor, cachedEpoch int64) (RunOutcome, error) {
+	result, resultJSON, err := executor.Run(ctx, plan, step.IdempotencyKey)
+	if err != nil {
+		return "", err
+	}
+	if mapStepResult(result) == models.OmStepUnknown {
+		return RunStepPending, nil
+	}
+	moved := false
+	err = db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		var resolveErr error
+		if step.Status == models.OmStepUnknown {
+			moved, resolveErr = resolveUnknownStep(tx.Querier, step.ID, mapStepResult(result) == models.OmStepSucceeded)
+		} else {
+			moved, resolveErr = recordStepResult(tx.Querier, step.ID, step.Status, result, resultJSON)
+		}
+		if resolveErr != nil {
+			return resolveErr
+		}
+		if moved && mapStepResult(result) != models.OmStepSucceeded {
+			return failRunningOperation(tx, op.ID, *op.ClusterID, string(result), cachedEpoch)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if !moved {
+		return RunStepPending, nil
+	}
+	if mapStepResult(result) == models.OmStepSucceeded {
+		return RunStepSucceeded, nil
+	}
+	return RunStepFailed, nil
+}
+
 // driveStep dispatches one step under the fence, runs it through the executor outside the transaction
 // (a PL/pgSQL commit cannot self-commit before the executor call), and records the mapped result.
 func driveStep(
@@ -171,14 +228,22 @@ func driveStep(
 	if err != nil {
 		return "", err
 	}
-	if mapStepResult(result) == models.OmStepSucceeded {
+	switch mapStepResult(result) {
+	case models.OmStepSucceeded:
 		_, err = recordStepResult(db.Querier, step.ID, models.OmStepDispatching, result, resultJSON)
 		if err != nil {
 			return "", err
 		}
 		return RunStepSucceeded, nil
+	case models.OmStepUnknown:
+		_, err = recordStepResult(db.Querier, step.ID, models.OmStepDispatching, result, resultJSON)
+		if err != nil {
+			return "", err
+		}
+		return RunStepPending, nil
+	default:
+		return failStep(ctx, db, op, step.ID, result, resultJSON, cachedEpoch)
 	}
-	return failStep(ctx, db, op, step.ID, result, resultJSON, cachedEpoch)
 }
 
 // failStep records a step's non-success result and fails its operation in one transaction, so a step

@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -140,6 +141,36 @@ func TestRunnerDrivesCancellingToCancelled(t *testing.T) {
 	var status string
 	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", op.ID).Scan(&status))
 	assert.Equal(t, string(models.OmOperationCancelled), status)
+	assert.Equal(t, 0, heldLocks(t, db, op.ID))
+}
+
+func TestRunnerReprobesCancellingStuckStep(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	op := runningWithLock(t, db, clusterID)
+	kind := runnerKind()
+	kind.CancellableWhileRunning = true
+	reg := NewOperationRegistry()
+	require.NoError(t, reg.Register(kind))
+
+	plan := kind.Steps(op)[0]
+	require.NoError(t, db.Insert(&models.OmOperationStep{
+		ID: uuid.New().String(), OperationID: op.ID, TargetKind: plan.TargetKind, TargetID: plan.TargetID,
+		Phase: plan.Phase, Step: plan.Step, Attempt: 1, IdempotencyKey: plan.idempotencyKey(op.ID, 1),
+		Status: models.OmStepDispatching,
+	}))
+
+	moved, err := cancelOperation(t.Context(), db, op, op.Version, "admin", kind)
+	require.NoError(t, err)
+	require.True(t, moved)
+
+	r := newTestRunner(t, db, reg, fakeCheckProvider{}, fakeExecutorProvider{result: StepResultOk})
+	r.Tick(t.Context())
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", op.ID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationCancelled), status,
+		"re-probing resolves the stuck dispatching step so the cancellation finalizes instead of deferring forever")
 	assert.Equal(t, 0, heldLocks(t, db, op.ID))
 }
 
