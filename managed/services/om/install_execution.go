@@ -57,6 +57,7 @@ type installStepExecutor struct {
 // Run creates the om_bootstrap run on the first probe and maps its status on each later one: a succeeded
 // run is ok, a failed or rolled-back run fails, and a still-running one is inconclusive.
 func (e *installStepExecutor) Run(ctx context.Context, _ StepPlan, idempotencyKey string) (StepResultKind, []byte, error) {
+	ctx = asService(ctx)
 	runID, err := e.runIDFromStep(idempotencyKey)
 	if err != nil {
 		return "", nil, err
@@ -65,6 +66,21 @@ func (e *installStepExecutor) Run(ctx context.Context, _ StepPlan, idempotencyKe
 		run, err := e.bootstrap.triggerRun(ctx, e.plannedRun(idempotencyKey))
 		if err != nil {
 			return "", nil, err
+		}
+		err = models.RebindOmBootstrapSecretRun(e.db.Querier, e.op.ID, run.ID)
+		if err != nil {
+			return "", nil, err
+		}
+		// Store the run's environment and cluster from the operation's sealed params, so the
+		// bootstrap-run history can show them; a run labelled with neither keeps no row.
+		params := installParamsOf(e.op)
+		if params.Environment != "" || params.Cluster != "" {
+			err = models.CreateOmBootstrapRunConfig(e.db.Querier, &models.OmBootstrapRunConfig{
+				RunID: run.ID, Environment: params.Environment, Cluster: params.Cluster,
+			})
+			if err != nil {
+				return "", nil, err
+			}
 		}
 		return stepResult(StepResultTimedOut, run.ID)
 	}

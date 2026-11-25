@@ -90,6 +90,51 @@ func TestInstallExecutorCreatesTheRunOnTheFirstProbe(t *testing.T) {
 	assert.Equal(t, "run-1", ref.RunID, "the step result references the run the probe created")
 }
 
+func installOpWithLabels(t *testing.T, db *reform.DB, environment, cluster string) *models.OmOperation {
+	t.Helper()
+	params, err := json.Marshal(installParams{
+		NodeIDs: []string{"node-a"}, Hosts: map[string]string{"node-a": "exec-a"},
+		OS: "ubuntu", ReplicaSetName: "rs0", MongoDBVersion: "7.0.8",
+		Environment: environment, Cluster: cluster,
+	})
+	require.NoError(t, err)
+	op := &models.OmOperation{
+		ID: uuid.New().String(), Kind: installKind, KindVersion: 1,
+		Status: models.OmOperationRunning, Version: 1, ParamsRevision: 1,
+		Trigger: models.OmTriggerUser, Principal: []byte(`{}`), Params: params, ErrorFields: []byte("{}"),
+	}
+	require.NoError(t, db.Insert(op))
+	return op
+}
+
+func TestInstallExecutorStoresRunLabels(t *testing.T) {
+	t.Run("stores environment and cluster on the first probe", func(t *testing.T) {
+		db := lockTestDB(t)
+		op := installOpWithLabels(t, db, "staging", "orders")
+		executor := &installStepExecutor{db: db, bootstrap: &fakeBootstrapRunner{}, op: op}
+
+		_, _, err := executor.Run(t.Context(), StepPlan{}, op.ID+"/run/bootstrap/1")
+		require.NoError(t, err)
+
+		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-1")
+		require.NoError(t, err)
+		assert.Equal(t, "staging", config.Environment)
+		assert.Equal(t, "orders", config.Cluster)
+	})
+
+	t.Run("keeps no row for a run labelled with neither", func(t *testing.T) {
+		db := lockTestDB(t)
+		op := installOpWithLabels(t, db, "", "")
+		executor := &installStepExecutor{db: db, bootstrap: &fakeBootstrapRunner{}, op: op}
+
+		_, _, err := executor.Run(t.Context(), StepPlan{}, op.ID+"/run/bootstrap/1")
+		require.NoError(t, err)
+
+		_, err = models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-1")
+		assert.ErrorIs(t, err, models.ErrNotFound)
+	})
+}
+
 func TestInstallExecutorMapsRunStatus(t *testing.T) {
 	for _, tc := range []struct {
 		runStatus string
