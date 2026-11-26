@@ -8,9 +8,22 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✨ Release highlights
 
+### PMM Dump now in native PMM UI
+
+[**PMM Dump**](../troubleshoot/pmm_dump.md) now joins [**Inventory**](3.11.0.md#inventory-page-now-in-native-pmm-ui), [**Settings**](3.8.0.md#settings-page-now-in-native-pmm-ui) and the other pages that run in native PMM UI. Your existing PMM Dump bookmarks keep working.
+
+You create, download and send the same datasets, now with:
+
+- a list that shows each dataset's status, services and time window at a glance, and says why an action isn't available yet
+- a create form grouped into sections, with the time range picked in your PMM time zone
+- dialogs that name the datasets they act on
+
+
 ## 🔒 Security updates
 
 ## 📈 Improvements
+
+- [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in [native PMM UI](#pmm-dump-now-in-native-pmm-ui). The **Ignore load** option is now called **Export even when PMM Server is busy**. It is still on by default, and its help text explains that turning it off makes the export fail when PMM Server stays busy.
 
 ## ✅ Fixed issues
 
