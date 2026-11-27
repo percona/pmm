@@ -131,6 +131,20 @@ class TestRewrite(unittest.TestCase):
         with self.assertRaises(sa.ScopeError):
             sa.rewrite('X.json', json.dumps(dashboard(['$node_name'], self.VARIABLES, match_any=False)))
 
+    def test_definition_without_target(self):
+        d = dashboard(['pmm_annotation', '$node_name'], self.VARIABLES)
+        definition = d['annotations']['list'][0]
+        del definition['target']
+
+        definition['matchAny'] = True
+        out = json.loads(sa.rewrite('X.json', json.dumps(d)))
+        self.assertEqual(out['annotations']['list'][0]['tags'],
+                         ['pmm_annotation', 'pmm_scope:node_name:up{node_name=~"${node_name:regex}"}'])
+
+        definition['matchAny'] = False
+        with self.assertRaisesRegex(sa.ScopeError, '^scope tags need matchAny$'):
+            sa.rewrite('X.json', json.dumps(d))
+
     def test_exempt_dashboard_is_left_alone(self):
         text = json.dumps(dashboard(['$node_name'], self.VARIABLES, match_any=False))
         self.assertEqual(sa.rewrite(next(iter(sa.EXEMPT)), text), text)

@@ -168,7 +168,8 @@ def tag_changes(rel, dashboard):
         for holder in (a, a.get('target') or {}):
             tags = holder.get('tags') or []
             new = scoped_tags(rel, tags, variables)
-            if any(t.startswith(SCOPE_PREFIX) for t in new) and not (a.get('target') or {}).get('matchAny'):
+            # A definition without a target block keeps matchAny beside its tags.
+            if any(t.startswith(SCOPE_PREFIX) for t in new) and not (a.get('target') or a).get('matchAny'):
                 raise ScopeError('scope tags need matchAny')
             for old_tag, new_tag in zip(tags, new):
                 if old_tag != new_tag:
