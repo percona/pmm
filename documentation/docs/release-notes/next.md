@@ -12,6 +12,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
+- [PMM-15663](https://perconadev.atlassian.net/browse/PMM-15663): Node and service [annotations](../use/dashboards-panels/annotate/annotate.md) now load on dashboards with **All** selected at any fleet size. Selecting a service shows node annotations only for the nodes it runs on, and access roles now apply to node and service annotations.
+
 ## ✅ Fixed issues
 
 - [PMM-15773](https://perconadev.atlassian.net/browse/PMM-15773): Fixed an issue where a node could stop sending metrics when another `vmagent` process held the metrics queue of PMM Client. PMM Client now stops a `vmagent` that was left running from before it started. If another process takes the queue later, PMM Client logs which process holds it. PMM Server load no longer rises while a `vmagent` keeps failing to start.
@@ -20,9 +22,7 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ### Older annotations can be missing on dashboards that cover many nodes and services ([PMM-15663](https://perconadev.atlassian.net/browse/PMM-15663))
 
-When a dashboard's selection covers 500 or more nodes and services, PMM reads only the newest 100,000 annotations in the time range. This happens, for example, when you select **All** on a large fleet. If the time range holds more annotations than that, the older ones aren't shown. This includes annotations set globally.
-
-Dashboards show up to 100 annotations, so this only matters when few of the newest 100,000 belong to the dashboard's nodes and services. To see the older annotations, shorten the time range, or select fewer than 500 nodes and services. For more about annotations, see [Annotation in dashboards](../use/dashboards-panels/annotate/annotate.md).
+When a dashboard's selection covers 500 or more nodes and services, PMM reads only the newest 100,000 annotations in the time range, including global ones. To see older [annotations](../use/dashboards-panels/annotate/annotate.md), shorten the time range or select fewer nodes and services.
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 
