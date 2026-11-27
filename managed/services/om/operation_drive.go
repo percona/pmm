@@ -31,7 +31,7 @@ import (
 // confirming kind awaits confirmation, else the start gate runs it; a stale report requests a rescan.
 func driveChecking(
 	ctx context.Context, db *reform.DB, op *models.OmOperation, kind OperationKind, checkSet CheckSet,
-	facts map[string]any, ages map[string]time.Duration, scanRequester ScanRequester, checks CheckProvider,
+	facts map[string]any, ages map[string]time.Duration, subjectFacts map[string]map[string]any, scanRequester ScanRequester, checks CheckProvider,
 ) (StartOutcome, error) {
 	if op.ClusterID == nil && !kind.ClusterLess {
 		return "", errors.New("driver needs a cluster-scoped operation")
@@ -52,7 +52,7 @@ func driveChecking(
 			return requestRescan(op, scanRequester)
 		}
 	}
-	block := runBlockingRules(checkSet, CheckContext{ClusterID: clusterScope(op), Facts: facts})
+	block := runBlockingRules(checkSet, CheckContext{ClusterID: clusterScope(op), Facts: facts, SubjectFacts: subjectFacts})
 	if block.Blocked {
 		return failChecking(ctx, db, op, block.Reason)
 	}
@@ -67,7 +67,7 @@ func driveChecking(
 // gone missing or aged out since it was judged, so the start gate returns a stale plan to checking.
 func recheckReadiness(ctx context.Context, checks CheckProvider, op *models.OmOperation, kind OperationKind) Recheck {
 	return func(*reform.TX) (bool, error) {
-		set, facts, ages, err := checks.CheckInputs(ctx, op, kind)
+		set, facts, ages, subjectFacts, err := checks.CheckInputs(ctx, op, kind)
 		if err != nil {
 			return false, err
 		}
@@ -83,7 +83,7 @@ func recheckReadiness(ctx context.Context, checks CheckProvider, op *models.OmOp
 				return true, nil
 			}
 		}
-		return runBlockingRules(set, CheckContext{ClusterID: clusterScope(op), Facts: facts}).Blocked, nil
+		return runBlockingRules(set, CheckContext{ClusterID: clusterScope(op), Facts: facts, SubjectFacts: subjectFacts}).Blocked, nil
 	}
 }
 
