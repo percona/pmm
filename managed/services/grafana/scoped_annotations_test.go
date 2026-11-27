@@ -18,9 +18,12 @@ package grafana
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -637,6 +640,53 @@ func TestParseScopeTags(t *testing.T) {
 		_, _, err := parseScopeTags(tags)
 		assert.ErrorIs(t, err, errInvalidScopeTag, name)
 	}
+}
+
+// Where the dashboards the server image ships live in the repository.
+const shippedDashboardsDir = "../../../dashboards/dashboards"
+
+func TestShippedDashboardScopeTags(t *testing.T) {
+	t.Parallel()
+
+	type tagHolder struct {
+		Tags []string `json:"tags"`
+	}
+	type dashboard struct {
+		Annotations struct {
+			List []struct {
+				tagHolder
+
+				Name   string    `json:"name"`
+				Target tagHolder `json:"target"`
+			} `json:"list"`
+		} `json:"annotations"`
+	}
+
+	var scoped int
+	err := filepath.WalkDir(shippedDashboardsDir, func(path string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() || filepath.Ext(path) != ".json" {
+			return err
+		}
+
+		b, err := os.ReadFile(path)
+		require.NoError(t, err)
+		var d dashboard
+		require.NoError(t, json.Unmarshal(b, &d), path)
+
+		for _, a := range d.Annotations.List {
+			if a.Name != "PMM Annotations" {
+				continue
+			}
+			for _, tags := range [][]string{a.Tags, a.Target.Tags} {
+				_, scopes, err := parseScopeTags(tags)
+				require.NoError(t, err, "%s: %v", path, tags)
+				scoped += len(scopes)
+			}
+		}
+		return nil
+	})
+	require.NoError(t, err)
+	assert.Positive(t, scoped, "no dashboard under %s carries a scope tag", shippedDashboardsDir)
 }
 
 func TestParseTag(t *testing.T) {
