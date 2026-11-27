@@ -16,7 +16,7 @@
                 "showIn": 0,
                 "tags": [
                     "pmm_annotation",
-                    "pmm_scope:node_name:pg_up{environment=~\"${environment:regex}\",node_name=~\"${node_name:regex}\"}",
+                    "pmm_scope:node_name:pg_up{environment=~\"${environment:regex}\",node_name=~\"${node_name:regex}\",service_name=~\"${service_name:regex}\"}",
                     "pmm_scope:service_name:pg_up{node_name=~\"${node_name:regex}\",environment=~\"${environment:regex}\",service_name=~\"${service_name:regex}\"}"
                 ],
                 "target": {
@@ -24,7 +24,7 @@
                     "matchAny": true,
                     "tags": [
                         "pmm_annotation",
-                        "pmm_scope:node_name:pg_up{environment=~\"${environment:regex}\",node_name=~\"${node_name:regex}\"}",
+                        "pmm_scope:node_name:pg_up{environment=~\"${environment:regex}\",node_name=~\"${node_name:regex}\",service_name=~\"${service_name:regex}\"}",
                         "pmm_scope:service_name:pg_up{node_name=~\"${node_name:regex}\",environment=~\"${environment:regex}\",service_name=~\"${service_name:regex}\"}"
                     ],
                     "type": "tags"

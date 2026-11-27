@@ -7,7 +7,9 @@ A scope tag carries the series selector of the variable it replaces:
 
 nginx routes annotation queries with such a tag to pmm-managed, which expands the selector into
 names with the caller's LBAC filters and asks Grafana for those names. Existing scope tags are
-rebuilt from the current variable query.
+rebuilt from the current variable query. Where a definition has a node and a service tag on the
+same metric, the node tag also takes the service matcher, so it selects the nodes of the selected
+services.
 
 Usage: scope-annotations.py [--check-only] <dashboard.json>...
 """
@@ -136,6 +138,16 @@ def scope_tag(rel, label, variables):
     return f'{SCOPE_PREFIX}{label}:{selector}'
 
 
+def follow_services(node_tag, service_tag):
+    """Add the service matcher to a node tag that selects on the service tag's metric."""
+    node_selector = node_tag.split(':', 2)[2]
+    metric = node_selector.split('{', 1)[0]
+    # The matcher drops series without a service_name label, so every series of the metric must have one.
+    if not metric or metric != service_tag.split(':', 2)[2].split('{', 1)[0]:
+        return node_tag
+    return '%s,service_name=~"${service_name:regex}"}' % node_tag.removesuffix('}')
+
+
 def scoped_tags(rel, tags, variables):
     """Return the tags with every pattern-on-All variable replaced by a scope tag."""
     out = []
@@ -149,6 +161,11 @@ def scoped_tags(rel, tags, variables):
             out.append(scope_tag(rel, name, variables))
             continue
         out.append(tag)
+
+    by_label = {t[len(SCOPE_PREFIX):].split(':', 1)[0]: i for i, t in enumerate(out) if t.startswith(SCOPE_PREFIX)}
+    if 'node_name' in by_label and 'service_name' in by_label:
+        node = by_label['node_name']
+        out[node] = follow_services(out[node], out[by_label['service_name']])
 
     if sum(t.startswith(SCOPE_PREFIX) for t in out) > MAX_SCOPE_TAGS:
         raise ScopeError(f'more than {MAX_SCOPE_TAGS} scope tags')

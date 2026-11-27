@@ -114,12 +114,49 @@ class TestRewrite(unittest.TestCase):
         out = json.loads(sa.rewrite('X.json', text))
 
         tags = out['annotations']['list'][0]['target']['tags']
-        self.assertEqual(tags, ['pmm_annotation', 'pmm_scope:node_name:up{node_name=~"${node_name:regex}"}',
+        self.assertEqual(tags, ['pmm_annotation', 'pmm_scope:node_name:up{node_name=~"${node_name:regex}",'
+                                'service_name=~"${service_name:regex}"}',
                                 'pmm_scope:service_name:up{node_name=~"${node_name:regex}",'
                                 'service_name=~"${service_name:regex}"}', '$picked'])
         self.assertEqual(out['annotations']['list'][0]['tags'], tags)
         self.assertEqual(out['panels'], d['panels'])
         self.assertEqual(sa.rewrite('X.json', sa.rewrite('X.json', text)), sa.rewrite('X.json', text))
+
+    def test_node_tag_follows_selected_services(self):
+        node = 'pmm_scope:node_name:%s{node_name=~"${node_name:regex}"%s}'
+        service = 'pmm_scope:service_name:pg_up{node_name=~"${node_name:regex}",service_name=~"${service_name:regex}"}'
+        narrowed = ',service_name=~"${service_name:regex}"'
+        cases = {
+            'same metric, node tag first': ('label_values(pg_up, node_name)', ['$node_name', '$service_name'],
+                                            [node % ('pg_up', narrowed), service]),
+            'same metric, service tag first': ('label_values(pg_up, node_name)', ['$service_name', '$node_name'],
+                                               [service, node % ('pg_up', narrowed)]),
+            # Series of another metric may have no service_name label, which the matcher would drop.
+            'other metric': ('label_values(node_load1, node_name)', ['$node_name', '$service_name'],
+                             [node % ('node_load1', ''), service]),
+            'no service tag': ('label_values(pg_up, node_name)', ['$node_name'], [node % ('pg_up', '')]),
+        }
+        for name, (node_query, tags, want) in cases.items():
+            variables = [
+                variable('node_name', node_query),
+                variable('service_name', 'label_values(pg_up{node_name=~"$node_name"}, service_name)'),
+            ]
+            with self.subTest(name):
+                text = json.dumps(dashboard(tags, variables))
+                out = sa.rewrite('X.json', text)
+                self.assertEqual(json.loads(out)['annotations']['list'][0]['target']['tags'], want)
+                self.assertEqual(sa.rewrite('X.json', out), out)
+
+    def test_node_tag_on_several_metrics_is_left_alone(self):
+        variables = [
+            variable('node_name', 'label_values({__name__=~"pg_up|up"}, node_name)'),
+            variable('service_name', 'label_values({__name__=~"pg_up|redis_up"}, service_name)'),
+        ]
+        out = json.loads(sa.rewrite('X.json', json.dumps(dashboard(['$node_name', '$service_name'], variables))))
+        self.assertEqual(out['annotations']['list'][0]['target']['tags'], [
+            'pmm_scope:node_name:{__name__=~"pg_up|up",node_name=~"${node_name:regex}"}',
+            'pmm_scope:service_name:{__name__=~"pg_up|redis_up",service_name=~"${service_name:regex}"}',
+        ])
 
     def test_rebuilds_stale_scope_tags(self):
         d = dashboard(['pmm_annotation', 'pmm_scope:node_name:old{}'], self.VARIABLES)
