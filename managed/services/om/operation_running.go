@@ -71,13 +71,15 @@ type RunOutcome string
 
 // Running-phase outcomes.
 const (
-	RunStepSucceeded      RunOutcome = "step_succeeded"
-	RunStepPending        RunOutcome = "step_pending"
-	RunStepFailed         RunOutcome = "step_failed"
-	RunFenced             RunOutcome = "fenced"
-	RunOperationSucceeded RunOutcome = "operation_succeeded"
-	RunOperationCancelled RunOutcome = "operation_cancelled"
-	RunCancelDeferred     RunOutcome = "cancel_deferred"
+	RunStepSucceeded       RunOutcome = "step_succeeded"
+	RunStepPending         RunOutcome = "step_pending"
+	RunStepFailed          RunOutcome = "step_failed"
+	RunStepRolledBack      RunOutcome = "step_rolled_back"
+	RunFenced              RunOutcome = "fenced"
+	RunOperationSucceeded  RunOutcome = "operation_succeeded"
+	RunOperationCancelled  RunOutcome = "operation_cancelled"
+	RunCancelDeferred      RunOutcome = "cancel_deferred"
+	RunOperationRolledBack RunOutcome = "operation_rolled_back"
 )
 
 // driveRunning advances a running operation by one tick: it dispatches the next not-yet-succeeded
@@ -99,10 +101,23 @@ func driveRunning(ctx context.Context, db *reform.DB, operationID string, kind O
 		if done[key] {
 			continue
 		}
+		var outcome RunOutcome
 		if step := pending[key]; step != nil {
-			return reprobeStep(ctx, db, op, plan, step, executor, cachedEpoch)
+			outcome, err = reprobeStep(ctx, db, op, plan, step, executor, cachedEpoch)
+		} else {
+			outcome, err = driveStep(ctx, db, op, plan, steps, executor, cachedEpoch)
 		}
-		return driveStep(ctx, db, op, plan, steps, executor, cachedEpoch)
+		if err != nil {
+			return "", err
+		}
+		if outcome != RunStepRolledBack {
+			return outcome, nil
+		}
+		err = finalizeRolledBack(ctx, db, op, kind)
+		if err != nil {
+			return "", err
+		}
+		return RunOperationRolledBack, nil
 	}
 	err = finalizeSucceeded(ctx, db, op, kind)
 	if err != nil {
@@ -194,7 +209,7 @@ func reprobeStep(ctx context.Context, db *reform.DB, op *models.OmOperation, pla
 		if resolveErr != nil {
 			return resolveErr
 		}
-		if moved && mapStepResult(result) != models.OmStepSucceeded {
+		if moved && mapStepResult(result) == models.OmStepFailed && result != StepResultRolledBack {
 			return failRunningOperation(tx, op.ID, *op.ClusterID, string(result), cachedEpoch)
 		}
 		return nil
@@ -207,6 +222,9 @@ func reprobeStep(ctx context.Context, db *reform.DB, op *models.OmOperation, pla
 	}
 	if mapStepResult(result) == models.OmStepSucceeded {
 		return RunStepSucceeded, nil
+	}
+	if result == StepResultRolledBack {
+		return RunStepRolledBack, nil
 	}
 	return RunStepFailed, nil
 }
@@ -253,6 +271,13 @@ func driveStep(
 		}
 		return RunStepPending, nil
 	default:
+		if result == StepResultRolledBack {
+			_, err = recordStepResult(db.Querier, step.ID, models.OmStepDispatching, result, resultJSON)
+			if err != nil {
+				return "", err
+			}
+			return RunStepRolledBack, nil
+		}
 		return failStep(ctx, db, op, step.ID, result, resultJSON, cachedEpoch)
 	}
 }
@@ -354,6 +379,31 @@ func driveCancelling(ctx context.Context, db *reform.DB, op *models.OmOperation,
 		return RunCancelDeferred, nil
 	}
 	return RunOperationCancelled, nil
+}
+
+// finalizeRolledBack moves a running operation to rolled_back, applies the shared terminal cleanup and
+// runs onTerminal, so an aborted run compensates instead of parking failed.
+func finalizeRolledBack(ctx context.Context, db *reform.DB, op *models.OmOperation, kind OperationKind) error {
+	return db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		res, err := tx.Exec(
+			"UPDATE om_operations SET status = 'rolled_back', version = version + 1 WHERE id = $1 AND status = 'running'",
+			op.ID)
+		if err != nil {
+			return err
+		}
+		moved, err := res.RowsAffected()
+		if err != nil || moved == 0 {
+			return err
+		}
+		err = finalizeTerminal(tx.Querier, op.ID)
+		if err != nil {
+			return err
+		}
+		if kind.OnTerminal != nil {
+			return kind.OnTerminal(tx, op)
+		}
+		return nil
+	})
 }
 
 // failRunningOperation moves a running operation to failed and raises operation_failed on its cluster,
