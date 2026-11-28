@@ -229,7 +229,7 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 	s.checks = checks
 	requester := newInventoryScanRequester(s.db, l, client)
 	forgetter := inventoryForgetter{app: client.app(probeAppModule)}
-	executors := installStepExecutorProvider{db: s.db, bootstrap: s.bootstrap, forgetter: forgetter, reader: newFactReader(client), l: s.l}
+	executors := installStepExecutorProvider{db: s.db, bootstrap: s.bootstrap, forgetter: forgetter, nudger: s, reader: newFactReader(client), l: s.l}
 	s.operationRunner = NewRunner(
 		s.db, l, s.operationRegistry,
 		checks, executors, requester,
