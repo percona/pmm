@@ -1617,9 +1617,18 @@ END $$`,
   ADD CONSTRAINT om_owned_items_member_fk FOREIGN KEY (cluster_id, member_id)
     REFERENCES om_cluster_members (cluster_id, id) DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT om_owned_items_secret_fk FOREIGN KEY (cluster_id, secret_id)
-    REFERENCES om_secrets (cluster_id, id) ON DELETE SET NULL (secret_id) DEFERRABLE INITIALLY DEFERRED,
+    REFERENCES om_secrets (cluster_id, id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED,
   ADD CONSTRAINT om_owned_items_before_secret_fk FOREIGN KEY (cluster_id, before_secret_id)
     REFERENCES om_secrets (cluster_id, id) ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED`,
+		// Emulates ON DELETE SET NULL (secret_id) on the composite FK above, which needs
+		// PostgreSQL 15; external PostgreSQL 14 is still supported.
+		`CREATE FUNCTION om_owned_items_clear_secret() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE om_owned_items SET secret_id = NULL WHERE cluster_id = OLD.cluster_id AND secret_id = OLD.id;
+  RETURN OLD;
+END $$`,
+		`CREATE TRIGGER om_secrets_clear_owned_item_secret BEFORE DELETE ON om_secrets
+  FOR EACH ROW EXECUTE FUNCTION om_owned_items_clear_secret()`,
 		`CREATE FUNCTION om_assert_op_cluster(row_cluster UUID, op UUID) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE opc UUID;
 BEGIN

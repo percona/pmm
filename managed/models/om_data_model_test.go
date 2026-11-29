@@ -18,6 +18,7 @@ package models_test
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -128,6 +129,32 @@ func TestOmSecretEncryptedAtRest(t *testing.T) {
 	back, err := models.FindOmSecretByID(db.Querier, secret.ID)
 	require.NoError(t, err)
 	assert.Equal(t, sentinel, back.Payload)
+}
+
+func TestOmOwnedItemSecretClearedOnSecretDelete(t *testing.T) {
+	db := omTestDB(t)
+	clusterID := newCluster(t, db.Querier)
+	opID := newOperation(t, db.Querier, &clusterID)
+
+	secret := &models.OmSecret{
+		Purpose: "automation", ClusterID: &clusterID,
+		Generation: models.OmSecretCurrent, Payload: "pw",
+	}
+	require.NoError(t, models.CreateOmSecret(db.Querier, secret))
+
+	item := &models.OmOwnedItem{
+		ID: uuid.New().String(), ClusterID: clusterID, Kind: "database", NaturalKey: "db0",
+		Action: models.OmOwnedCreated, Purpose: "test", State: models.OmOwnedPresent,
+		Spec: []byte(`{}`), OnRelease: models.OmOnReleaseKeep, SecretID: &secret.ID,
+		CreatedByOperation: opID, CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}
+	require.NoError(t, db.Insert(item))
+
+	_, err := db.Exec("DELETE FROM om_secrets WHERE id = $1", secret.ID)
+	require.NoError(t, err)
+
+	require.NoError(t, db.Reload(item))
+	assert.Nil(t, item.SecretID)
 }
 
 func TestOmCrossClusterReferenceRejected(t *testing.T) {
