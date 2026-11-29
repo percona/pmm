@@ -128,6 +128,40 @@ func TestDriveRunningRejectsDuplicateStepKeys(t *testing.T) {
 	require.ErrorContains(t, err, "duplicate step")
 }
 
+func TestDriveRunningResumeOpensNextAttempt(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	ran := false
+	kind := runningKind(&ran)
+
+	outcome, err := driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultFailed}, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepFailed, outcome)
+
+	op, _, err := getOperation(db.Querier, opID)
+	require.NoError(t, err)
+	resumed, err := resumeOperation(t.Context(), db, op, op.Version)
+	require.NoError(t, err)
+	require.True(t, resumed)
+
+	outcome, err = driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultOk}, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepSucceeded, outcome)
+
+	var attempts []int
+	rows, err := db.Query("SELECT attempt FROM om_operation_steps WHERE operation_id = $1 ORDER BY attempt", opID)
+	require.NoError(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var a int
+		require.NoError(t, rows.Scan(&a))
+		attempts = append(attempts, a)
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []int{1, 2}, attempts, "resume opens a second attempt instead of colliding")
+}
+
 func TestDriveRunningStepFailureFailsOperation(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
@@ -162,4 +196,27 @@ func TestDriveRunningFencedByStaleEpoch(t *testing.T) {
 	var steps int
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM om_operation_steps WHERE operation_id = $1", opID).Scan(&steps))
 	assert.Equal(t, 0, steps)
+}
+
+func TestFailRunningOperationFencedByEpoch(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, stale := runningOp(t, db, clusterID)
+	acquireLease(t, db.Querier, "driver-b")
+
+	err := db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		return failRunningOperation(tx, opID, clusterID, "test_reason", stale)
+	})
+	require.NoError(t, err)
+	var st string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&st))
+	assert.Equal(t, string(models.OmOperationRunning), st, "a deposed leader's epoch cannot fail the operation")
+
+	current := acquireLease(t, db.Querier, "driver-b")
+	err = db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		return failRunningOperation(tx, opID, clusterID, "test_reason", current)
+	})
+	require.NoError(t, err)
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&st))
+	assert.Equal(t, string(models.OmOperationFailed), st)
 }
