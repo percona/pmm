@@ -162,6 +162,66 @@ func TestDriveRunningResumeOpensNextAttempt(t *testing.T) {
 	assert.Equal(t, []int{1, 2}, attempts, "resume opens a second attempt instead of colliding")
 }
 
+func TestDriveCancellingFinalizesToCancelled(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, _ := runningOp(t, db, clusterID)
+	op, _, err := getOperation(db.Querier, opID)
+	require.NoError(t, err)
+	terminal := false
+	kind := OperationKind{
+		Kind: "test", CancellableWhileRunning: true,
+		OnTerminal: func(_ *reform.TX, _ *models.OmOperation) error { terminal = true; return nil },
+	}
+
+	moved, err := cancelOperation(t.Context(), db, op, op.Version, "admin", kind)
+	require.NoError(t, err)
+	require.True(t, moved)
+	op, _, err = getOperation(db.Querier, opID)
+	require.NoError(t, err)
+	require.Equal(t, models.OmOperationCancelling, op.Status)
+
+	outcome, err := driveCancelling(t.Context(), db, op, kind)
+	require.NoError(t, err)
+	assert.Equal(t, RunOperationCancelled, outcome)
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationCancelled), status)
+	assert.True(t, terminal, "onTerminal ran")
+	assert.Equal(t, 0, heldLocks(t, db, opID))
+}
+
+func TestDriveCancellingDefersWhileStepInFlight(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	step := &models.OmOperationStep{
+		ID: uuid.NewString(), OperationID: opID, TargetKind: models.OmStepTargetRun, TargetID: opID,
+		Phase: "run", Step: "do", Attempt: 1, IdempotencyKey: opID + "/run/do/1", Epoch: epoch,
+		Status: models.OmStepDispatching,
+	}
+	require.NoError(t, db.Insert(step))
+
+	op, _, err := getOperation(db.Querier, opID)
+	require.NoError(t, err)
+	kind := OperationKind{Kind: "test", CancellableWhileRunning: true}
+	moved, err := cancelOperation(t.Context(), db, op, op.Version, "admin", kind)
+	require.NoError(t, err)
+	require.True(t, moved)
+
+	op, _, err = getOperation(db.Querier, opID)
+	require.NoError(t, err)
+	outcome, err := driveCancelling(t.Context(), db, op, kind)
+	require.NoError(t, err)
+	assert.Equal(t, RunCancelDeferred, outcome)
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationCancelling), status, "stays cancelling while a step is in flight")
+	assert.Positive(t, heldLocks(t, db, opID), "locks retained while a step is in flight")
+}
+
 func TestDriveRunningStepFailureFailsOperation(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := lockCluster(t, db.Querier)

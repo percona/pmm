@@ -113,6 +113,7 @@ func (r *Runner) Tick(ctx context.Context) {
 	}
 	r.driveChecking(ctx)
 	r.driveRunning(ctx, epoch)
+	r.driveCancelling(ctx)
 }
 
 // renewLease takes or renews the leader lease and returns the current epoch.
@@ -206,6 +207,38 @@ func (r *Runner) driveOneRunning(ctx context.Context, op *models.OmOperation, ep
 			return
 		}
 	}
+}
+
+// driveCancelling finalises every cancelling operation, so a cancel of a running operation reaches a
+// terminal state rather than stalling in cancelling.
+func (r *Runner) driveCancelling(ctx context.Context) {
+	ops, err := r.operationsIn(ctx, models.OmOperationCancelling)
+	if err != nil {
+		r.l.WithError(err).Warn("failed to list cancelling operations")
+		return
+	}
+	for _, op := range ops {
+		if ctx.Err() != nil {
+			return
+		}
+		r.driveOneCancelling(ctx, op)
+	}
+}
+
+// driveOneCancelling resolves an operation's kind and finalises its cancellation.
+func (r *Runner) driveOneCancelling(ctx context.Context, op *models.OmOperation) {
+	log := r.l.WithField("operation_id", op.ID)
+	kind, ok := r.registry.Kind(op.Kind)
+	if !ok {
+		log.Warnf("operation kind '%s' is not registered; skipping", op.Kind)
+		return
+	}
+	outcome, err := driveCancelling(ctx, r.db, op, kind)
+	if err != nil {
+		log.WithError(err).Warn("failed to drive cancelling operation")
+		return
+	}
+	log.WithField("outcome", string(outcome)).Debug("drove cancelling operation")
 }
 
 // operationsIn returns the operations currently in a status, oldest first so an older operation is
