@@ -19,6 +19,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/reform.v1"
@@ -77,6 +78,54 @@ func TestDriveRunningDispatchesAndSucceeds(t *testing.T) {
 	assert.Equal(t, string(models.OmOperationSucceeded), status)
 	assert.True(t, ran, "onSucceeded ran")
 	assert.Equal(t, 0, heldLocks(t, db, opID))
+}
+
+func multiTargetKind(targets ...string) OperationKind {
+	return OperationKind{
+		Kind: "test",
+		LockSet: func(op *models.OmOperation) []LockResource {
+			return []LockResource{{Kind: "cluster", ID: *op.ClusterID, Mode: models.OmLockExclusive}}
+		},
+		Steps: func(*models.OmOperation) []StepPlan {
+			plans := make([]StepPlan, 0, len(targets))
+			for _, target := range targets {
+				plans = append(plans, StepPlan{Phase: "teardown", Step: "stop", TargetKind: models.OmStepTargetNode, TargetID: target})
+			}
+			return plans
+		},
+	}
+}
+
+func TestDriveRunningDispatchesEachTargetDistinctly(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	kind := multiTargetKind(uuid.NewString(), uuid.NewString(), uuid.NewString())
+
+	for range 3 {
+		outcome, err := driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultOk}, epoch)
+		require.NoError(t, err)
+		assert.Equal(t, RunStepSucceeded, outcome)
+	}
+	outcome, err := driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultOk}, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunOperationSucceeded, outcome)
+
+	var targets int
+	require.NoError(t, db.QueryRow(
+		"SELECT count(DISTINCT target_id) FROM om_operation_steps WHERE operation_id = $1 AND status = 'succeeded'", opID).Scan(&targets))
+	assert.Equal(t, 3, targets, "each member's step is a distinct dispatch")
+}
+
+func TestDriveRunningRejectsDuplicateStepKeys(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	dup := uuid.NewString()
+	kind := multiTargetKind(dup, dup)
+
+	_, err := driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultOk}, epoch)
+	require.ErrorContains(t, err, "duplicate step")
 }
 
 func TestDriveRunningStepFailureFailsOperation(t *testing.T) {
