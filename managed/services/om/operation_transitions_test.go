@@ -17,6 +17,7 @@ package om
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -61,6 +62,10 @@ func TestAbandonClearsAttentionAndReleasesLocks(t *testing.T) {
 	assert.Equal(t, string(models.OmOperationAbandoned), status)
 	assert.Equal(t, 0, heldLocks(t, db, op.ID))
 	assert.True(t, operationFailedResolved(t, db, clusterID))
+
+	var finished *time.Time
+	require.NoError(t, db.QueryRow("SELECT finished_at FROM om_operations WHERE id = $1", op.ID).Scan(&finished))
+	assert.NotNil(t, finished, "abandon stamps finished_at through the shared terminal cleanup")
 }
 
 func TestResumeReturnsToRunningAndClearsAttention(t *testing.T) {
