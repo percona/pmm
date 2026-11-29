@@ -87,15 +87,11 @@ func cancelOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 			return nil
 		}
 		moved = true
-		err = releaseLocks(tx.Querier, op.ID)
+		err = finalizeTerminal(tx.Querier, op.ID)
 		if err != nil {
 			return err
 		}
-		err = deleteAdministratorSecret(tx.Querier, op.ID)
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec("UPDATE om_operations SET cancelled_by = $1, finished_at = now() WHERE id = $2", cancelledBy, op.ID)
+		_, err = tx.Exec("UPDATE om_operations SET cancelled_by = $1 WHERE id = $2", cancelledBy, op.ID)
 		if err != nil {
 			return fmt.Errorf("failed to record cancellation: %w", err)
 		}
