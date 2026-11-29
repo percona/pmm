@@ -12,6 +12,9 @@ The package manager method is generally more convenient and efficient. Percona p
 
 To deploy a new version of the Client via package manager, simply replace the currently installed package with the latest version of the PMM Client or with a specific version.
 
+!!! caution "The service no longer runs as root"
+    PMM Client versions earlier than 3.12.0 ran the `pmm-agent` service as `root`. After you upgrade to 3.12.0 or later, the service runs as the `pmm-agent` user, and features that depended on `root` stop until you give the service access. Before you upgrade, see [PMM Client service user and permissions](../install-pmm/install-pmm-client/service-permissions.md).
+
 #### Install the latest PMM Client version
 
 Run the commands below to install the latest PMM Client version via package manager and keep your existing Client configuration during the update process.
@@ -59,7 +62,7 @@ If you initially installed the PMM Client from a tarball, you can update it by r
 
  1. [Download](https://www.percona.com/downloads) `tar.gz` with `pmm-client`.
  2. Extract the tarball.
- 3. Run `./install_tarball` script with the `-u` flag.
+ 3. Run `./install_tarball` script with the `-u` flag. If you set `PMM_DIR`, `PMM_USER` or `PMM_GROUP` when you installed PMM Client, set the same values again, for example `sudo PMM_USER=pmm-agent PMM_GROUP=pmm-agent ./install_tarball -u`.
 
 !!! caution alert alert-warning "Important"
     The configuration file will be overwritten if you do not provide the `-u` flag while the `pmm-agent` is updated.

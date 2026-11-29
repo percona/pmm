@@ -19,6 +19,8 @@ Percona Monitoring and Management (PMM) is an open source database monitoring, m
 
 ## ✅ Fixed issues
 
+- [PMM-12362](https://perconadev.atlassian.net/browse/PMM-12362): Fixed an issue where the `pmm-agent` service that the RPM and DEB packages install ran as `root`. The service now runs as the `pmm-agent` system user, and on RPM-based systems the login shell of that user is `/sbin/nologin`. After you upgrade PMM Client, Query Analytics from the MySQL slow query log, MongoDB monitoring over a Unix socket, and the MongoDB `mongolog` query source stop until you give the service access. MySQL backup and restore, MongoDB physical restore, and MongoDB Operations need the service to run as `root`. For the steps, see [PMM Client service user and permissions](../install-pmm/install-pmm-client/service-permissions.md).
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?

@@ -9,10 +9,15 @@ Usage: $0 [OPTIONS]
     The following options may be used:
         -u                  Update pmm-agent
         -help)              This help
+    The following environment variables may be used:
+        PMM_DIR             Installation directory (default: /usr/local/percona/pmm)
+        PMM_USER            Owner of the installed files (default: the current user)
+        PMM_GROUP           Group of the installed files (default: the current user's group)
 Example:
     For help command - $0 -help
     To install PMM tarball - $0
     To update the installed PMM tarball - $0 -u
+    To install PMM tarball for a dedicated user - sudo PMM_USER=pmm-agent PMM_GROUP=pmm-agent $0
 EOF
 }
 
