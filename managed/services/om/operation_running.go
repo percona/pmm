@@ -42,6 +42,25 @@ func (p StepPlan) idempotencyKey(operationID string, attempt int32) string {
 	return strings.Join([]string{operationID, string(p.TargetKind), p.TargetID, p.Phase, p.Step, strconv.Itoa(int(attempt))}, "/")
 }
 
+// StepKey identifies a step by its target and position, so per-target steps that share a phase and
+// name - a teardown's stop, remove and forget on each member - are tracked as distinct dispatches.
+type StepKey struct {
+	TargetKind models.OmStepTargetKind
+	TargetID   string
+	Phase      string
+	Step       string
+}
+
+// stepKey is the key for a planned dispatch.
+func (p StepPlan) stepKey() StepKey {
+	return StepKey{TargetKind: p.TargetKind, TargetID: p.TargetID, Phase: p.Phase, Step: p.Step}
+}
+
+// recordedStepKey is the key for an already-recorded step.
+func recordedStepKey(s *models.OmOperationStep) StepKey {
+	return StepKey{TargetKind: s.TargetKind, TargetID: s.TargetID, Phase: s.Phase, Step: s.Step}
+}
+
 // StepExecutor runs a planned step and returns its typed result; E0-T3 provides the real one.
 type StepExecutor interface {
 	Run(ctx context.Context, plan StepPlan, idempotencyKey string) (StepResultKind, []byte, error)
@@ -65,9 +84,14 @@ func driveRunning(ctx context.Context, db *reform.DB, operationID string, kind O
 	if err != nil {
 		return "", err
 	}
+	plans := kind.Steps(op)
+	err = ensureDistinctStepKeys(kind.Kind, plans)
+	if err != nil {
+		return "", err
+	}
 	done := succeededSteps(steps)
-	for _, plan := range kind.Steps(op) {
-		if done[plan.Phase+"/"+plan.Step] {
+	for _, plan := range plans {
+		if done[plan.stepKey()] {
 			continue
 		}
 		return driveStep(ctx, db, op, plan, executor, cachedEpoch)
@@ -79,12 +103,27 @@ func driveRunning(ctx context.Context, db *reform.DB, operationID string, kind O
 	return RunOperationSucceeded, nil
 }
 
-// succeededSteps indexes the already-succeeded steps by phase and step name.
-func succeededSteps(steps []*models.OmOperationStep) map[string]bool {
-	done := make(map[string]bool, len(steps))
+// ensureDistinctStepKeys rejects a catalogue whose plans collide on a step key: a collision would let
+// one target's success mark another target's identically named step done, the multi-target skip bug.
+func ensureDistinctStepKeys(kindName string, plans []StepPlan) error {
+	seen := make(map[StepKey]bool, len(plans))
+	for _, plan := range plans {
+		key := plan.stepKey()
+		if seen[key] {
+			return fmt.Errorf("operation kind '%s' planned a duplicate step %s/%s for target %s/%s",
+				kindName, plan.Phase, plan.Step, plan.TargetKind, plan.TargetID)
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
+// succeededSteps indexes the already-succeeded steps by their step key.
+func succeededSteps(steps []*models.OmOperationStep) map[StepKey]bool {
+	done := make(map[StepKey]bool, len(steps))
 	for _, s := range steps {
 		if s.Status == models.OmStepSucceeded {
-			done[s.Phase+"/"+s.Step] = true
+			done[recordedStepKey(s)] = true
 		}
 	}
 	return done
