@@ -90,7 +90,7 @@ func abandonOperation(ctx context.Context, db *reform.DB, op *models.OmOperation
 			return nil
 		}
 		abandoned = true
-		err = releaseLocks(tx.Querier, op.ID)
+		err = finalizeTerminal(tx.Querier, op.ID)
 		if err != nil {
 			return err
 		}
