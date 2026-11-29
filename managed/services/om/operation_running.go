@@ -75,6 +75,8 @@ const (
 	RunStepFailed         RunOutcome = "step_failed"
 	RunFenced             RunOutcome = "fenced"
 	RunOperationSucceeded RunOutcome = "operation_succeeded"
+	RunOperationCancelled RunOutcome = "operation_cancelled"
+	RunCancelDeferred     RunOutcome = "cancel_deferred"
 )
 
 // driveRunning advances a running operation by one tick: it dispatches the next not-yet-succeeded
@@ -235,6 +237,47 @@ func finalizeSucceeded(ctx context.Context, db *reform.DB, op *models.OmOperatio
 		}
 		return finalizeTerminal(tx.Querier, op.ID)
 	})
+}
+
+// driveCancelling finalises a cancelling operation once no step is still in flight, moving it to
+// cancelled through the shared terminal cleanup so locks are never released under a running step.
+func driveCancelling(ctx context.Context, db *reform.DB, op *models.OmOperation, kind OperationKind) (RunOutcome, error) {
+	deferred := false
+	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		var inflight int
+		err := tx.QueryRow(
+			"SELECT count(*) FROM om_operation_steps WHERE operation_id = $1 AND status NOT IN ('succeeded', 'failed')",
+			op.ID).Scan(&inflight)
+		if err != nil {
+			return err
+		}
+		if inflight > 0 {
+			deferred = true
+			return nil
+		}
+		moved, err := advanceStatus(tx.Querier, op.ID, models.OmOperationCancelling, models.OmOperationCancelled, op.Version)
+		if err != nil {
+			return err
+		}
+		if !moved {
+			return nil
+		}
+		err = finalizeTerminal(tx.Querier, op.ID)
+		if err != nil {
+			return err
+		}
+		if kind.OnTerminal != nil {
+			return kind.OnTerminal(tx, op)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", fmt.Errorf("failed to finalize cancelling operation: %w", err)
+	}
+	if deferred {
+		return RunCancelDeferred, nil
+	}
+	return RunOperationCancelled, nil
 }
 
 // failRunningOperation moves a running operation to failed and raises operation_failed on its cluster,
