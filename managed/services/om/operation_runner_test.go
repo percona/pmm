@@ -121,6 +121,28 @@ func TestRunnerDrivesRunningToSuccess(t *testing.T) {
 	assert.Equal(t, 0, heldLocks(t, db, op.ID))
 }
 
+func TestRunnerDrivesCancellingToCancelled(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	op := runningWithLock(t, db, clusterID)
+	kind := runnerKind()
+	kind.CancellableWhileRunning = true
+	reg := NewOperationRegistry()
+	require.NoError(t, reg.Register(kind))
+
+	moved, err := cancelOperation(t.Context(), db, op, op.Version, "admin", kind)
+	require.NoError(t, err)
+	require.True(t, moved)
+
+	r := newTestRunner(t, db, reg, fakeCheckProvider{}, fakeExecutorProvider{result: StepResultOk})
+	r.Tick(t.Context())
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", op.ID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationCancelled), status)
+	assert.Equal(t, 0, heldLocks(t, db, op.ID))
+}
+
 func TestRunnerSkipsUnregisteredKind(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
