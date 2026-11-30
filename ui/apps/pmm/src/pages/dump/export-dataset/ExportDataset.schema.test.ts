@@ -1,10 +1,6 @@
 import { createExportDatasetSchema } from './ExportDataset.schema';
-import {
-  fromWallClock,
-  getDefaultValues,
-  toStartDumpPayload,
-  toWallClock,
-} from './ExportDataset.utils';
+import { fromWallClock, toWallClock } from './ExportDataset.time';
+import { getDefaultValues, toStartDumpPayload } from './ExportDataset.utils';
 
 const schema = createExportDatasetSchema('UTC');
 

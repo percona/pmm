@@ -2,6 +2,7 @@ import { tz } from '@date-fns/tz';
 import { format, formatDistanceStrict } from 'date-fns';
 import { PMM_DUMP_ARCHIVE_PATH, TIME_FORMAT } from 'lib/constants';
 import { type Dump, DumpStatus } from 'types/dump.types';
+import { OrgRole, type User } from 'types/user.types';
 import { DOWNLOAD_DELAY_MS } from './DumpPage.constants';
 import { Messages } from './DumpPage.messages';
 
@@ -12,6 +13,10 @@ export const toDate = (value: string) => {
 
   return value && !Number.isNaN(date.getTime()) ? date : null;
 };
+
+// Grafana Admins without the org Admin role can use PMM Dump too, as its API allows
+export const getDumpPageRoles = (user?: User) =>
+  user?.isPMMAdmin ? undefined : [OrgRole.Admin];
 
 export const isDumpReady = ({ status }: Dump) => status === DumpStatus.Success;
 

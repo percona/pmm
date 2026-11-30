@@ -6,6 +6,7 @@ import {
   TEST_DUMP,
   TEST_SERVICES_WITH_ONE_MYSQL,
   TEST_USER_ADMIN,
+  TEST_USER_VIEWER,
 } from 'utils/testStubs';
 import {
   wrapWithQueryProvider,
@@ -82,7 +83,7 @@ describe('ExportDataset', () => {
     await waitFor(() => expect(createButton()).toBeEnabled());
   });
 
-  it('notes another dataset being created but still allows creating one', async () => {
+  it('warns that only one export runs at a time but still allows creating', async () => {
     vi.mocked(listDumps).mockResolvedValue({
       dumps: [{ ...TEST_DUMP, status: DumpStatus.InProgress }],
     });
@@ -90,7 +91,7 @@ describe('ExportDataset', () => {
 
     expect(
       await screen.findByText(
-        'Another dataset is being created. A new one starts only after that export finishes.'
+        'Another dataset is being created, and PMM Server runs one export at a time, so creating a new one can fail until that export finishes.'
       )
     ).toBeVisible();
     await waitFor(() => expect(createButton()).toBeEnabled());
@@ -109,6 +110,22 @@ describe('ExportDataset', () => {
     );
 
     expect(await screen.findByText(/Times are in Asia\/Tokyo\./)).toBeVisible();
+  });
+
+  it('lets in a Grafana Admin without the org Admin role', async () => {
+    render(
+      <TestWrapper
+        userContext={{
+          user: { ...TEST_USER_VIEWER, isPMMAdmin: true },
+          isLoading: false,
+        }}
+      >
+        {wrapWithQueryProvider(wrapWithSnackbarProvider(<ExportDataset />))}
+      </TestWrapper>
+    );
+
+    expect(await screen.findByTestId('create-dataset-form')).toBeVisible();
+    expect(screen.queryByTestId('unauthorized')).not.toBeInTheDocument();
   });
 
   it("warns that the encryption password can't be recovered", async () => {

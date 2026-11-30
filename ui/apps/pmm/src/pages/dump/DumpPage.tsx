@@ -29,12 +29,11 @@ import { enqueueSnackbar } from 'notistack';
 import { type FC, useCallback, useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import type { Dump } from 'types/dump.types';
-import { OrgRole } from 'types/user.types';
 import { DatasetSummary } from './components/dataset-summary';
 import { DumpEmptyState } from './components/dump-empty-state';
-import { DumpLogsDialog } from './components/dump-logs/DumpLogsDialog';
+import { DumpLogsDialog } from './components/dump-logs';
 import { ReasonTooltip } from './components/reason-tooltip';
-import { SendToSupport } from './components/send-to-support/SendToSupport';
+import { SendToSupport } from './components/send-to-support';
 import { getDumpColumns } from './DumpPage.columns';
 import {
   DUMP_TABLE_NAME,
@@ -42,7 +41,12 @@ import {
   PMM_DUMP_DOCS_URL,
 } from './DumpPage.constants';
 import { Messages } from './DumpPage.messages';
-import { downloadDumps, isDumpCreating, isDumpReady } from './DumpPage.utils';
+import {
+  downloadDumps,
+  getDumpPageRoles,
+  isDumpCreating,
+  isDumpReady,
+} from './DumpPage.utils';
 
 const countWhere = (dumps: Dump[], predicate: (dump: Dump) => boolean) =>
   dumps.filter(predicate).length;
@@ -121,11 +125,7 @@ export const DumpPage: FC = () => {
   };
 
   return (
-    <Page
-      title={Messages.title}
-      maxWidth="full"
-      roles={user?.isPMMAdmin ? undefined : [OrgRole.Admin]}
-    >
+    <Page title={Messages.title} maxWidth="full" roles={getDumpPageRoles(user)}>
       <Stack gap={2} data-testid="pmm-dump-page">
         <Typography>
           {Messages.description}{' '}
@@ -147,7 +147,6 @@ export const DumpPage: FC = () => {
             state={{
               ...tableProps.state,
               isLoading,
-              columnVisibility: { dumpId: false },
             }}
             tableName={DUMP_TABLE_NAME}
             columns={columns}

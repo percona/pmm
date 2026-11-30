@@ -4,8 +4,6 @@ import type { ListServicesResponse } from 'types/services.types';
 import type { ExportDatasetFormValues } from './ExportDataset.schema';
 import { fromWallClock, toWallClock } from './ExportDataset.time';
 
-export { fromWallClock, toWallClock };
-
 export const getDefaultValues = (timezone: string): ExportDatasetFormValues => {
   const endTime = toWallClock(new Date(), timezone);
   endTime.setSeconds(0, 0);

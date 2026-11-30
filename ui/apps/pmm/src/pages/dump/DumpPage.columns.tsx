@@ -10,10 +10,6 @@ export const getDumpColumns = (
   onShowLogs: (dump: Dump) => void
 ): MRT_ColumnDef<Dump>[] => [
   {
-    accessorKey: 'dumpId',
-    header: Messages.columns.id,
-  },
-  {
     accessorKey: 'status',
     header: Messages.columns.status,
     Cell: ({ row: { original } }) => (

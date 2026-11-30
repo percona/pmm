@@ -41,7 +41,7 @@ To create a dataset:
 5. (Optional) Under **Data to include**, turn on **Include Query Analytics (QAN)** to add QAN data to the metrics. QAN data includes query examples, which can contain data from your queries.
 6. (Optional) Under **Security**, turn on **Encrypt the archive** and enter a password. PMM does not store it, and if you lose it you will need to create a new dataset. See [Encrypted dumps](#encrypted-dumps).
 7. Under **Server load**, leave **Export even when PMM Server is busy** on unless you need to protect PMM Server during the export. When you turn it off, the export fails if PMM Server stays at or above 70% CPU or 80% memory for about 10 seconds, or reaches 90%.
-8. Click **Create dataset**. The export runs in the background, and the dataset appears in the list as **Creating** until it is **Ready**.
+8. Click **Create dataset**. The export runs in the background, and the dataset appears in the list as **Creating** until it is **Ready**. PMM Server runs one export at a time, so wait for a dataset in **Creating** to finish before you create another.
 
 ## Manage datasets
 

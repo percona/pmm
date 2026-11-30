@@ -4,8 +4,8 @@ export const Messages = {
     'Export metrics and Query Analytics data from this PMM Server into an archive you can download or upload to Percona Support.',
   learnMore: 'Learn more',
   createDataset: 'Create dataset',
-  creatingBlocked:
-    'Another dataset is being created. A new one starts only after that export finishes.',
+  oneExportAtATime:
+    'Another dataset is being created, and PMM Server runs one export at a time, so creating a new one can fail until that export finishes.',
   loadError: 'Could not load datasets.',
   notAvailable: 'N/A',
   emptyTitle: 'No datasets yet',
@@ -17,7 +17,6 @@ export const Messages = {
   encryptedHint:
     'Opening the archive needs the password set when the dataset was created.',
   columns: {
-    id: 'ID',
     status: 'Status',
     services: 'Services',
     dataFrom: 'Data from',

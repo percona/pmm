@@ -21,20 +21,19 @@ import { enqueueSnackbar } from 'notistack';
 import { type FC, useMemo } from 'react';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { OrgRole } from 'types/user.types';
 import { PMM_DUMP_DOCS_URL } from '../DumpPage.constants';
 import { Messages as DumpMessages } from '../DumpPage.messages';
-import { isDumpCreating } from '../DumpPage.utils';
+import { getDumpPageRoles, isDumpCreating } from '../DumpPage.utils';
 import { Messages } from './ExportDataset.messages';
 import {
   type ExportDatasetFormValues,
   createExportDatasetSchema,
 } from './ExportDataset.schema';
+import { toWallClock } from './ExportDataset.time';
 import {
   getDefaultValues,
   getServiceOptions,
   toStartDumpPayload,
-  toWallClock,
 } from './ExportDataset.utils';
 
 export const ExportDataset: FC = () => {
@@ -78,10 +77,7 @@ export const ExportDataset: FC = () => {
     });
 
   return (
-    <Page
-      title={Messages.pageTitle}
-      roles={isAdmin ? undefined : [OrgRole.Admin]}
-    >
+    <Page title={Messages.pageTitle} roles={getDumpPageRoles(user)}>
       <FormProvider {...methods}>
         <Stack
           component="form"
@@ -101,7 +97,7 @@ export const ExportDataset: FC = () => {
             </Link>
           </Typography>
           {isAnotherCreating && (
-            <Alert severity="info">{DumpMessages.creatingBlocked}</Alert>
+            <Alert severity="info">{DumpMessages.oneExportAtATime}</Alert>
           )}
 
           <Stack gap={2}>

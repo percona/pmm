@@ -301,6 +301,16 @@ describe('DumpPage', () => {
     click.mockRestore();
   });
 
+  it('lets in a Grafana Admin without the org Admin role', async () => {
+    renderPage([READY], {
+      user: { ...TEST_USER_VIEWER, isPMMAdmin: true },
+      isLoading: false,
+    });
+
+    expect(await row('ready')).toBeInTheDocument();
+    expect(screen.queryByTestId('unauthorized')).not.toBeInTheDocument();
+  });
+
   it('shows the unauthorized state to non-admin users', () => {
     renderPage([READY], { user: TEST_USER_VIEWER, isLoading: false });
 
