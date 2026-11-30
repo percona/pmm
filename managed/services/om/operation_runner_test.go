@@ -74,7 +74,7 @@ func runnerRegistry(t *testing.T) *OperationRegistry {
 
 func newTestRunner(t *testing.T, db *reform.DB, reg *OperationRegistry, checks CheckProvider, executors StepExecutorProvider) *Runner {
 	t.Helper()
-	return NewRunner(db, logrus.WithField("test", t.Name()), reg, checks, executors, &fakeScanRequester{})
+	return NewRunner(db, logrus.WithField("test", t.Name()), reg, checks, executors, &fakeScanRequester{}, nil)
 }
 
 func runningWithLock(t *testing.T, db *reform.DB, clusterID string) *models.OmOperation {

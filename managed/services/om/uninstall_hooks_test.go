@@ -16,6 +16,8 @@
 package om
 
 import (
+	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/google/uuid"
@@ -27,6 +29,46 @@ import (
 
 	"github.com/percona/pmm/managed/models"
 )
+
+type fakeOperationEffects struct {
+	settled [][]string
+}
+
+func (f *fakeOperationEffects) SettleRemovedNodes(_ context.Context, nodeIDs []string) {
+	f.settled = append(f.settled, nodeIDs)
+}
+
+func TestUninstallAfterSucceededSettlesMemberNodes(t *testing.T) {
+	params, err := json.Marshal(uninstallParams{
+		ClusterID: "c1", ClusterName: "rs",
+		Members: []uninstallMember{
+			{MemberID: "m1", Host: "host-a", NodeID: "node-1"},
+			{MemberID: "m2", Host: "host-b", NodeID: "node-2"},
+		},
+	})
+	require.NoError(t, err)
+	op := &models.OmOperation{Kind: uninstallKind, Params: params}
+	fx := &fakeOperationEffects{}
+
+	uninstallAfterSucceeded(t.Context(), op, fx)
+
+	require.Len(t, fx.settled, 1, "it settles the member nodes once")
+	assert.Equal(t, []string{"node-1", "node-2"}, fx.settled[0])
+}
+
+func TestUninstallAfterSucceededSkipsAMemberWithoutANode(t *testing.T) {
+	params, err := json.Marshal(uninstallParams{
+		ClusterID: "c1", ClusterName: "rs",
+		Members: []uninstallMember{{MemberID: "m1", Host: "host-a"}},
+	})
+	require.NoError(t, err)
+	op := &models.OmOperation{Kind: uninstallKind, Params: params}
+	fx := &fakeOperationEffects{}
+
+	uninstallAfterSucceeded(t.Context(), op, fx)
+
+	assert.Empty(t, fx.settled, "no node means no settle call")
+}
 
 func TestDeregisterClusterServices(t *testing.T) {
 	db := lockTestDB(t)

@@ -16,6 +16,7 @@
 package om
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -49,6 +50,21 @@ func uninstallOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 		return err
 	}
 	return tombstoneCluster(tx, op, params.ClusterID)
+}
+
+// uninstallAfterSucceeded settles the freed member nodes once the teardown has committed and the services
+// are deregistered, so a reinstall is not blocked by stale state until the next sweep.
+func uninstallAfterSucceeded(ctx context.Context, op *models.OmOperation, fx OperationEffects) {
+	params := uninstallParamsOf(op)
+	nodeIDs := make([]string, 0, len(params.Members))
+	for _, member := range params.Members {
+		if member.NodeID != "" {
+			nodeIDs = append(nodeIDs, member.NodeID)
+		}
+	}
+	if len(nodeIDs) > 0 {
+		fx.SettleRemovedNodes(ctx, nodeIDs)
+	}
 }
 
 // uninstallOnTerminal abandons a teardown that began but did not succeed, recording each member host's

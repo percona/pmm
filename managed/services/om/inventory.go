@@ -898,6 +898,25 @@ func (s *Service) nudgeInventory(ctx context.Context, nodeIDs []string) {
 	}
 }
 
+// SettleRemovedNodes refreshes each node's pmm-agent so it stops an exporter the operation removed, then
+// re-probes the nodes so the inventory reflects the teardown without waiting for a sweep. Best-effort.
+func (s *Service) SettleRemovedNodes(ctx context.Context, nodeIDs []string) {
+	ctx = asService(ctx)
+	if s.stateUpdater != nil {
+		for _, nodeID := range nodeIDs {
+			agents, err := models.FindPMMAgentsRunningOnNode(s.db.Querier, nodeID)
+			if err != nil {
+				s.l.Warnf("failed to find a pmm-agent on node %s to settle after uninstall: %s", nodeID, err)
+				continue
+			}
+			for _, agent := range agents {
+				s.stateUpdater.RequestStateUpdate(ctx, agent.AgentID)
+			}
+		}
+	}
+	s.nudgeInventory(ctx, nodeIDs)
+}
+
 func (s *Service) refreshDue(nodeIDs []string, now time.Time) []string {
 	s.refreshRequestedMu.Lock()
 	defer s.refreshRequestedMu.Unlock()
