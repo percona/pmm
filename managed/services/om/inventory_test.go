@@ -917,12 +917,12 @@ func TestInventoryHostToProtoIgnoresAServicePMMDeregistered(t *testing.T) {
 
 	// A sweep re-added a service PMM already deregistered; the authoritative read drops it, so the host is a
 	// clean target again before the sweep reconciles the estate.
-	stale := inventoryHostToProto(host, true, false, testSupport, nil, map[string]bool{})
+	stale := inventoryHostToProto(host, true, false, testSupport, nil, map[string]bool{}, nil)
 	assert.Empty(t, stale.Services)
 	assert.NotContains(t, strings.Join(stale.AutomationBlockedReasons, " "), "already registered")
 
 	// PMM still has the service, so the host is not a target.
-	live := inventoryHostToProto(host, true, false, testSupport, nil, map[string]bool{"30": true})
+	live := inventoryHostToProto(host, true, false, testSupport, nil, map[string]bool{"30": true}, nil)
 	assert.Len(t, live.Services, 1)
 	assert.Contains(t, strings.Join(live.AutomationBlockedReasons, " "), "already registered")
 }
