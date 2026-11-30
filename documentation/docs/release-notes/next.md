@@ -18,6 +18,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 - [PMM-15364](https://perconadev.atlassian.net/browse/PMM-15364): Fixed an issue where, on a PMM Server without internet access, the Home dashboard took up to a minute to load and PMM showed **Internal server error.** The Home dashboard now loads right away. The update check stops after 10 seconds, and PMM shows **Failed to check for PMM Server updates.** To skip the check in an air-gapped environment, turn off [Check for updates](../configure-pmm/advanced_settings.md#check-for-updates).
 
+- [PMM-16013](https://perconadev.atlassian.net/browse/PMM-16013): Fixed an issue where an Admin without the Grafana Admin role could create [PMM Dump](../troubleshoot/pmm_dump.md) datasets but not download them. Admins can now download datasets, unless access control is on and their roles limit the data they can see.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
