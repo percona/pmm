@@ -143,7 +143,7 @@ const GroupRuns = ({
 }: {
   group: OmRunGroup;
   openRuns: ReadonlySet<string>;
-  onToggleRun: (runId: string) => void;
+  onToggleRun: (groupId: string, runId: string) => void;
 }) => (
   <Stack spacing={1} data-testid="om-run-group">
     {group.runs.map((run) => (
@@ -152,7 +152,7 @@ const GroupRuns = ({
         disableGutters
         variant="outlined"
         expanded={openRuns.has(run.run_id)}
-        onChange={() => onToggleRun(run.run_id)}
+        onChange={() => onToggleRun(group.id, run.run_id)}
         slotProps={{ transition: { unmountOnExit: true } }}
       >
         <AccordionSummary expandIcon={<ExpandMoreIcon />}>
@@ -520,11 +520,16 @@ export const AutomationsScansTab = () => {
   // The scans a reader has open, by id: the row holding one is open too, so it stays
   // open as it merges with another, and a linked scan opens once it is fetched.
   const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(new Set());
-  const toggleRun = (runId: string) =>
+  const toggleRun = (groupId: string, runId: string) => {
+    // The group may be open only because this scan is, so pin it before the scan closes.
+    setExpanded((current) =>
+      current === true ? current : { ...current, [groupId]: true }
+    );
     setOpenRuns((current) => {
       const next = new Set(current);
       return next.delete(runId) ? next : next.add(runId);
     });
+  };
   const expandRunId = params.get('expand');
   useEffect(() => {
     if (expandRunId) {

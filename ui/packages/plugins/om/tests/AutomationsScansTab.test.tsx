@@ -16,6 +16,7 @@
  */
 
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -384,6 +385,25 @@ describe('AutomationsScansTab', () => {
       ).toHaveLength(1);
       expect(useOmInventoryRun).toHaveBeenCalledWith('run-2');
       expect(useOmInventoryRun).not.toHaveBeenCalledWith('run-3');
+    });
+
+    it('keeps the group open when the linked scan in it is closed', () => {
+      renderAt('/automations?tab=scans&expand=run-2');
+      vi.useFakeTimers();
+
+      fireEvent.click(
+        within(screen.getByTestId('om-run-group')).getByRole('button', {
+          expanded: true,
+        })
+      );
+      act(() => vi.advanceTimersByTime(1000));
+      vi.useRealTimers();
+
+      expect(
+        within(screen.getByTestId('om-run-group')).queryAllByRole('button', {
+          expanded: true,
+        })
+      ).toHaveLength(0);
     });
   });
 
