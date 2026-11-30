@@ -123,3 +123,6 @@ export { default as StatTile } from './charts/stat-tile';
 
 export * from './charts/metric-card';
 export { default as MetricCard } from './charts/metric-card';
+
+export * from './charts/time-series-chart';
+export { default as TimeSeriesChart } from './charts/time-series-chart';
