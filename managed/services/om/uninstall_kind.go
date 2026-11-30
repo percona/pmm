@@ -152,6 +152,7 @@ func UninstallKind() OperationKind {
 		OnEnterRunning: uninstallOnEnterRunning,
 		OnSucceeded:    uninstallOnSucceeded,
 		OnTerminal:     uninstallOnTerminal,
+		AfterSucceeded: uninstallAfterSucceeded,
 		CheckSet:       uninstallReadinessCheckSet,
 		Subjects: func(op *models.OmOperation) []CheckSubject {
 			params := uninstallParamsOf(op)
