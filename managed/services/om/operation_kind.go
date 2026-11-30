@@ -16,6 +16,7 @@
 package om
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -27,6 +28,10 @@ import (
 
 // OperationHook runs inside a driver transaction and must be idempotent.
 type OperationHook func(tx *reform.TX, op *models.OmOperation) error
+
+// OperationAftermath runs a kind's post-commit side effects, which touch pmm-agent and the inventory
+// app and so cannot run inside the finalize transaction. Best-effort: it returns no error.
+type OperationAftermath func(ctx context.Context, op *models.OmOperation, fx OperationEffects)
 
 // AttentionPolicy declares which active attention reasons block a kind from entering running. A
 // feature kind registers its own; the gate defaults an unregistered kind to blocked-by-any.
@@ -61,6 +66,7 @@ type OperationKind struct {
 	OnEnterRunning          OperationHook
 	OnSucceeded             OperationHook
 	OnTerminal              OperationHook
+	AfterSucceeded          OperationAftermath
 }
 
 // Confirms reports whether an operation of this kind confirms before running for a trigger.

@@ -49,6 +49,12 @@ type agentStateUpdater interface {
 	RequestStateUpdate(ctx context.Context, pmmAgentID string)
 }
 
+// OperationEffects runs an operation's post-commit side effects, which touch pmm-agent and the
+// inventory app and so cannot run inside the finalize transaction. The Service implements it.
+type OperationEffects interface {
+	SettleRemovedNodes(ctx context.Context, nodeIDs []string)
+}
+
 // CheckProvider supplies a checking operation's declared check set and the current facts the driver
 // evaluates it against. E0-T4's health projection implements it; a fake stands in for tests.
 type CheckProvider interface {

@@ -232,7 +232,7 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 	executors := installStepExecutorProvider{db: s.db, bootstrap: s.bootstrap, forgetter: forgetter, nudger: s, reader: newFactReader(client), l: s.l}
 	s.operationRunner = NewRunner(
 		s.db, l, s.operationRegistry,
-		checks, executors, requester,
+		checks, executors, requester, s,
 	).WithLeader(s.ha, "")
 	s.uninstallFactReader = newFactReader(client)
 	return s
