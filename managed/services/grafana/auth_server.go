@@ -193,6 +193,8 @@ var lbacPrefixes = []string{
 	// filters; see dropsFilters.
 	"/graph/api/v1/eval",
 	"/graph/api/v1/rule/",
+	// PMM Dump archives can't carry the filters either; see dropsFilters.
+	"/dump/",
 }
 
 const lbacHeaderName = "X-Proxy-Filter"
@@ -494,10 +496,15 @@ func (s *AuthServer) shallAddLBACFilters(cleanedPath string) bool {
 	return false
 }
 
-// dropsFilters reports whether Grafana serves the path through a request of its own to the
-// data source, which leaves the filter header behind: the rule test of a data source-managed
-// rule. The Grafana-managed one evaluates in-process and forwards the header like a query.
+// dropsFilters reports whether the path serves data the filter header can't reach. Grafana
+// tests a data source-managed rule through a request of its own to the data source; the
+// Grafana-managed one evaluates in-process and forwards the header like a query. A PMM Dump
+// archive was exported straight from ClickHouse and VictoriaMetrics, so it holds every label.
 func dropsFilters(cleanedPath string) bool {
+	if strings.HasPrefix(cleanedPath, "/dump/") {
+		return true
+	}
+
 	dsUID, ok := strings.CutPrefix(cleanedPath, "/graph/api/v1/rule/test/")
 	return ok && strings.TrimSuffix(dsUID, "/") != "grafana"
 }

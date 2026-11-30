@@ -20,6 +20,8 @@ PMM Dump access is restricted based on user roles:
 
 If you cannot see the **PMM Dump** option under **Help > Help Center** or receive access errors when trying to access it directly, check that your user account has the necessary permissions.
 
+When [label-based access control](../admin/roles/access-control/intro.md) is on, users whose roles limit the data they can see can't download datasets. A dataset holds all the data of the services it covers, whatever those roles allow.
+
 ## Dump contents
 
 The **dump.tar.gz** dump file is a .TAR archive compressed via Gzip. Here's what's inside the folders it contains:
