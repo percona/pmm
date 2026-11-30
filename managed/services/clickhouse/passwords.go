@@ -25,16 +25,21 @@ import (
 	"strings"
 
 	"github.com/sirupsen/logrus"
+
+	"github.com/percona/pmm/managed/utils/secrets"
 )
 
 // passwordsDropIn is the users.d file that sets the passwords of the built-in users, see ApplyPasswords.
 const passwordsDropIn = "users.d/pmm-passwords.xml" //nolint:gosec
 
 // builtinUsers are the users of the built-in ClickHouse that PMM connects as, by the variable that sets
-// the name of each, its default name, and the variable that sets its password.
-var builtinUsers = []struct{ nameEnv, defaultName, passwordEnv string }{ //nolint:gochecknoglobals
-	{"PMM_CLICKHOUSE_USER", "default", "PMM_CLICKHOUSE_PASSWORD"},
-	{"PMM_CLICKHOUSE_DATASOURCE_USER", "grafana", "PMM_CLICKHOUSE_DATASOURCE_PASSWORD"},
+// the name of each, its default name, the variable that sets its password, and the credential file of it.
+var builtinUsers = []struct { //nolint:gochecknoglobals
+	nameEnv, defaultName, passwordEnv string
+	secret                            secrets.Name
+}{
+	{"PMM_CLICKHOUSE_USER", "default", "PMM_CLICKHOUSE_PASSWORD", secrets.ClickHousePassword},
+	{"PMM_CLICKHOUSE_DATASOURCE_USER", "grafana", "PMM_CLICKHOUSE_DATASOURCE_PASSWORD", secrets.ClickHouseDatasourcePassword},
 }
 
 // ApplyPasswords makes the built-in ClickHouse accept the passwords that PMM_CLICKHOUSE_PASSWORD and
@@ -42,7 +47,30 @@ var builtinUsers = []struct{ nameEnv, defaultName, passwordEnv string }{ //nolin
 // their SHA-256 hashes to a users.d file, or removes the file when neither is set and the passwords
 // of users.xml apply. The passwords themselves are never written.
 func ApplyPasswords(getenv func(string) string) error {
-	return applyPasswordsAt(clickHouseConfigDir, getenv)
+	withFiles, err := credentialEnv(getenv, secrets.Value)
+	if err != nil {
+		return err
+	}
+	return applyPasswordsAt(clickHouseConfigDir, withFiles)
+}
+
+// credentialEnv returns getenv with each password whose variable is unset read from its credential file, where the entrypoint moved it.
+func credentialEnv(getenv func(string) string, value func(string, secrets.Name, string) (string, error)) (func(string) string, error) {
+	passwords := make(map[string]string, len(builtinUsers))
+	for _, u := range builtinUsers {
+		p, err := value(getenv(u.passwordEnv), u.secret, "")
+		if err != nil && !errors.Is(err, secrets.ErrNotResolved) {
+			return nil, fmt.Errorf("%s: %w", u.passwordEnv, err)
+		}
+		passwords[u.passwordEnv] = p
+	}
+	return func(name string) string {
+		p, ok := passwords[name]
+		if ok {
+			return p
+		}
+		return getenv(name)
+	}, nil
 }
 
 func applyPasswordsAt(dir string, getenv func(string) string) error {

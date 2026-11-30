@@ -27,11 +27,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/percona/pmm/managed/utils/encryption"
+	"github.com/percona/pmm/managed/utils/secrets"
 )
 
 // fakeActions records the actions taken.
 type fakeActions struct {
 	rotatedEnv map[string]string
+	files      map[secrets.Name]string
 	tls        []string
 	clickHouse []string
 	roles      map[string]string
@@ -45,6 +47,14 @@ type fakeActions struct {
 
 func (f *fakeActions) writeRotatedEnv(env map[string]string) error {
 	f.rotatedEnv = maps.Clone(env)
+	return nil
+}
+
+func (f *fakeActions) rotateSecret(name secrets.Name, value string) error {
+	if f.files == nil {
+		f.files = make(map[secrets.Name]string)
+	}
+	f.files[name] = value
 	return nil
 }
 
@@ -146,7 +156,8 @@ func TestWatcher(t *testing.T) {
 		vault["vault:pmm#ch"] = "new"
 		w.check(t.Context())
 		assert.Equal(t, []string{"new", "ds"}, f.clickHouse)
-		assert.Equal(t, map[string]string{"PMM_CLICKHOUSE_PASSWORD": "new"}, f.rotatedEnv)
+		assert.Equal(t, map[secrets.Name]string{secrets.ClickHousePassword: "new"}, f.files)
+		assert.Nil(t, f.rotatedEnv, "the programs read it from its file")
 		assert.Equal(t, []string{"qan-api2"}, f.restarted)
 		assert.Equal(t, 1, f.self, "pmm-managed restarts itself last")
 	})
@@ -160,6 +171,8 @@ func TestWatcher(t *testing.T) {
 		vault["vault:pmm#gf"] = "new"
 		w.check(t.Context())
 		assert.Equal(t, map[string]string{"grafana": "new"}, f.roles)
+		assert.Equal(t, map[secrets.Name]string{secrets.GrafanaDBPassword: "new"}, f.files)
+		assert.Nil(t, f.rotatedEnv)
 		assert.Equal(t, []string{"grafana"}, f.restarted)
 		assert.Equal(t, 1, f.self)
 
@@ -217,8 +230,9 @@ func TestWatcher(t *testing.T) {
 		w.check(t.Context())
 		assert.Equal(t, "http://u:p2@vm:8428/", f.vmURL)
 		assert.Equal(t, 1, f.extensions)
-		assert.Equal(t, map[string]string{"PMM_VM_URL": "http://u:p2@vm:8428/", "PMM_POSTGRES_DBPASSWORD": "p2"}, f.rotatedEnv)
-		assert.Equal(t, []string{"grafana", "vmproxy"}, f.restarted, "each once")
+		assert.Equal(t, map[string]string{"PMM_VM_URL": "http://u:p2@vm:8428/"}, f.rotatedEnv)
+		assert.Equal(t, map[secrets.Name]string{secrets.PostgresPassword: "p2"}, f.files)
+		assert.Equal(t, []string{"pmm-agent", "vmproxy"}, f.restarted, "each once")
 		assert.Equal(t, 1, f.self)
 	})
 

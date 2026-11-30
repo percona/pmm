@@ -107,6 +107,10 @@ func (systemActions) writeRotatedEnv(env map[string]string) error {
 	return secrets.WriteRotatedEnv(secrets.RotatedEnvPath, env)
 }
 
+func (systemActions) rotateSecret(name secrets.Name, value string) error {
+	return secrets.Rotate(name, value)
+}
+
 // installTLS installs the certificate and its key as the entrypoint does, and the CA certificate if given: one
 // given in the environment rather than in Vault is not known, and the file the entrypoint installed is kept.
 func (systemActions) installTLS(cert, key, ca string) error {

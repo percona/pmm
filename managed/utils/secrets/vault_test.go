@@ -155,3 +155,16 @@ func TestConfigFromEnv(t *testing.T) {
 		GCPRoleType:   "iam",
 	}, cfg)
 }
+
+func TestRotate(t *testing.T) {
+	t.Parallel()
+
+	opts := testOptions(t, map[string]string{"GF_DATABASE_PASSWORD": "old"})
+	_, err := Prepare(opts)
+	require.NoError(t, err)
+
+	require.NoError(t, rotateIn(opts.RunDir, GrafanaDBPassword, "new"))
+	v, err := valueIn(opts.RunDir, "", GrafanaDBPassword, "")
+	require.NoError(t, err)
+	assert.Equal(t, "new", v)
+}

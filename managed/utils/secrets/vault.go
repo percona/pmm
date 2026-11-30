@@ -19,10 +19,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"sync/atomic"
 	"time"
 
+	"github.com/percona/pmm/managed/utils/dir"
 	"github.com/percona/pmm/utils/vault"
 )
 
@@ -118,6 +120,15 @@ func WriteRef(ctx context.Context, ref, value string) error {
 		return fmt.Errorf("cannot store %s in Vault: %w", ref, err)
 	}
 	return nil
+}
+
+// Rotate replaces a credential that the entrypoint resolved from a variable, so that the programs restarted after it read the new value.
+func Rotate(name Name, value string) error {
+	return rotateIn(Dir, name, value)
+}
+
+func rotateIn(runDir string, name Name, value string) error {
+	return dir.WriteFileAtomic(filepath.Join(runDir, envSubdir, string(name)), []byte(value), filePerm)
 }
 
 // IssueCertificate issues a new certificate from the role of a PKI secrets engine whose issue endpoint,

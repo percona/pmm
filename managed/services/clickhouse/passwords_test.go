@@ -16,12 +16,15 @@
 package clickhouse
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/percona/pmm/managed/utils/secrets"
 )
 
 func TestApplyPasswords(t *testing.T) {
@@ -57,4 +60,37 @@ func TestApplyPasswords(t *testing.T) {
 	_, err = os.Stat(path)
 	require.ErrorIs(t, err, os.ErrNotExist)
 	require.NoError(t, applyPasswordsAt(dir, getenv))
+}
+
+func TestCredentialEnv(t *testing.T) {
+	t.Parallel()
+
+	env := map[string]string{"PMM_CLICKHOUSE_PASSWORD": "from-env", "PMM_CLICKHOUSE_USER": "default"}
+	getenv := func(name string) string { return env[name] }
+	files := map[secrets.Name]string{secrets.ClickHouseDatasourcePassword: "from-file"}
+	value := func(v string, name secrets.Name, _ string) (string, error) {
+		if v != "" {
+			return v, nil
+		}
+		f, ok := files[name]
+		if !ok {
+			return "", secrets.ErrNotResolved
+		}
+		return f, nil
+	}
+
+	withFiles, err := credentialEnv(getenv, value)
+	require.NoError(t, err)
+	assert.Equal(t, "from-env", withFiles("PMM_CLICKHOUSE_PASSWORD"))
+	assert.Equal(t, "from-file", withFiles("PMM_CLICKHOUSE_DATASOURCE_PASSWORD"), "the entrypoint unsets its variable")
+	assert.Equal(t, "default", withFiles("PMM_CLICKHOUSE_USER"))
+
+	files = nil
+	withFiles, err = credentialEnv(getenv, value)
+	require.NoError(t, err)
+	assert.Empty(t, withFiles("PMM_CLICKHOUSE_DATASOURCE_PASSWORD"), "not resolved")
+
+	readErr := errors.New("permission denied")
+	_, err = credentialEnv(getenv, func(string, secrets.Name, string) (string, error) { return "", readErr })
+	require.ErrorIs(t, err, readErr)
 }

@@ -41,6 +41,7 @@ const pmmManaged = "pmm-managed"
 // actions are what applying a rotated secret takes, see systemActions.
 type actions interface {
 	writeRotatedEnv(env map[string]string) error
+	rotateSecret(name secrets.Name, value string) error
 	installTLS(cert, key, ca string) error
 	applyClickHousePasswords(getenv func(string) string) error
 	setRolePassword(ctx context.Context, role, password string) error
@@ -67,8 +68,10 @@ const (
 type change struct {
 	// env is set for a variable that the programs read from their environment: its new value goes to the
 	// rotated variables that they start with.
-	env  bool
-	step step
+	env bool
+	// secret is set for a variable that the programs read from its credential file: its new value replaces the file.
+	secret secrets.Name
+	step   step
 	// restart are the programs that read it at start, pmmManaged included.
 	restart []string
 	// note is logged once it is applied.
@@ -87,14 +90,15 @@ func changeOf(name string) (change, bool) {
 	case "PMM_TLS_CERTIFICATE", "PMM_TLS_CERTIFICATE_KEY", "PMM_TLS_CA_CERTIFICATE":
 		return change{step: installTLS}, true
 	case "PMM_CLICKHOUSE_PASSWORD":
-		return change{env: true, step: applyClickHousePasswords, restart: []string{"qan-api2", pmmManaged}}, true
+		return change{secret: secrets.ClickHousePassword, step: applyClickHousePasswords, restart: []string{"qan-api2", pmmManaged}}, true
 	case "PMM_CLICKHOUSE_DATASOURCE_PASSWORD":
-		return change{env: true, step: applyClickHousePasswords, restart: []string{"grafana"}}, true
+		return change{secret: secrets.ClickHouseDatasourcePassword, step: applyClickHousePasswords, restart: []string{"grafana"}}, true
 	case "GF_DATABASE_PASSWORD":
-		return change{env: true, step: setGrafanaDatabasePassword, restart: []string{"grafana", pmmManaged}}, true
+		return change{secret: secrets.GrafanaDBPassword, step: setGrafanaDatabasePassword, restart: []string{"grafana", pmmManaged}}, true
 	case "PMM_POSTGRES_DBPASSWORD":
-		// pmm-managed sets the password of its role in the built-in PostgreSQL itself, when it cannot log in.
-		return change{env: true, restart: []string{"grafana", pmmManaged}}, true
+		// pmm-managed sets the password of its role in the built-in PostgreSQL itself, when it cannot log in. pmm-agent
+		// restarts the exporter of that PostgreSQL, which reads the file only when it starts.
+		return change{secret: secrets.PostgresPassword, restart: []string{"pmm-agent", pmmManaged}}, true
 	case "PMM_VM_URL":
 		return change{env: true, step: saveVMCredentials, restart: []string{"vmproxy", pmmManaged}}, true
 	case "PMM_EXTENSIONS_POSTGRES_PASSWORD", "PMM_EXTENSIONS_SECRET_KEY":
@@ -297,6 +301,12 @@ func (w *Watcher) apply(ctx context.Context, changed map[string]change) error {
 		if c.env {
 			w.rotated[name] = w.known[name]
 			envChanged = true
+		}
+		if c.secret != "" {
+			err := w.a.rotateSecret(c.secret, w.known[name])
+			if err != nil {
+				return err
+			}
 		}
 	}
 	if envChanged {
