@@ -609,6 +609,9 @@ message InventoryHost {
   // this node's OS release. Empty when it installs none there, the release is not known,
   // or PMM could not read the supported releases; automation_blocked_reasons says which.
   repeated string supported_mongodb_versions = 17;
+  // True while a managed cluster on this node is being uninstalled, so the node reads as
+  // uninstalling for the whole teardown even after its service is forgotten.
+  bool uninstalling = 18;
 }
 
 // InventoryRunCounts is what one refresh saw.

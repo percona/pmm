@@ -111,9 +111,13 @@ func (s *Service) ListInventoryHosts(ctx context.Context, req *omv1.ListInventor
 	if err != nil {
 		return nil, err
 	}
+	removingNodes, err := s.removingClusterNodes()
+	if err != nil {
+		return nil, err
+	}
 	response := &omv1.ListInventoryHostsResponse{Hosts: make([]*omv1.InventoryHost, 0, len(hosts))}
 	for _, host := range hosts {
-		proto := inventoryHostToProto(host, connectedNodes[host.NodeID], serverNodes[host.NodeID], support, serviceClusters, liveServiceIDs)
+		proto := inventoryHostToProto(host, connectedNodes[host.NodeID], serverNodes[host.NodeID], support, serviceClusters, liveServiceIDs, removingNodes)
 		if req.AutomationEligible != nil && proto.AutomationEligible != req.GetAutomationEligible() {
 			continue
 		}
@@ -169,6 +173,19 @@ func (s *Service) serviceClusters() (map[string]models.ServiceCluster, error) {
 		return nil, status.Errorf(codes.Internal, "failed to map services to clusters: %s", err)
 	}
 	return clusters, nil
+}
+
+// removingClusterNodes is the set of node IDs whose managed cluster is being uninstalled, so a node reads
+// as uninstalling for the whole teardown even after its service is forgotten.
+func (s *Service) removingClusterNodes() (map[string]bool, error) {
+	if s.db == nil {
+		return map[string]bool{}, nil
+	}
+	nodes, err := models.NodeIDsInRemovingClusters(s.db.Querier)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to find nodes being uninstalled: %s", err)
+	}
+	return nodes, nil
 }
 
 // liveMongoDBServiceIDs is the set of MongoDB services PMM still registers, the authoritative answer to
@@ -236,8 +253,12 @@ func (s *Service) GetInventoryHost(ctx context.Context, req *omv1.GetInventoryHo
 	if err != nil {
 		return nil, err
 	}
+	removingNodes, err := s.removingClusterNodes()
+	if err != nil {
+		return nil, err
+	}
 	return &omv1.GetInventoryHostResponse{
-		Host: inventoryHostToProto(host, connectedNodes[host.NodeID], serverNodes[host.NodeID], support, serviceClusters, liveServiceIDs),
+		Host: inventoryHostToProto(host, connectedNodes[host.NodeID], serverNodes[host.NodeID], support, serviceClusters, liveServiceIDs, removingNodes),
 	}, nil
 }
 
@@ -1284,6 +1305,7 @@ func inventoryHostToProto(
 	support installSupport,
 	serviceClusters map[string]models.ServiceCluster,
 	liveServiceIDs map[string]bool,
+	removingNodes map[string]bool,
 ) *omv1.InventoryHost {
 	host.Services = liveServices(host.Services, liveServiceIDs)
 	executor := executorToProto(host.Observed)
@@ -1306,6 +1328,7 @@ func inventoryHostToProto(
 		AutomationBlockedByDesign: byDesign,
 		IsPmmServerNode:           isPMMServer,
 		SupportedMongodbVersions:  support.release(host.Observed).versions,
+		Uninstalling:              removingNodes[host.NodeID],
 	}
 	for _, service := range host.Services {
 		out.Services = append(out.Services, inventoryServiceToProto(service, serviceClusters))
