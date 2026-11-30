@@ -508,7 +508,7 @@ func (s *actionsServer) StartPTPgSummaryAction(ctx context.Context, req *actions
 
 	username, password := postgresExporters[0].DBCredentials(vault.EncodingRaw)
 	err = s.a.StartPTPgSummaryAction(ctx, res.ID, pmmAgentID, pointer.GetString(service.Address), pointer.GetUint16(service.Port),
-		username, password)
+		username, password, postgresExporters[0].TLS)
 	if err != nil {
 		return nil, err
 	}

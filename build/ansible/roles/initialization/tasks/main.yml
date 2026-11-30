@@ -64,12 +64,14 @@
       - name: Create grafana user in postgres
         postgresql_user:
           name: grafana
-          # The password Grafana connects with; postgres-migration applies a changed one at every start.
-          password: "{{ lookup('env', 'GF_DATABASE_PASSWORD') | default('grafana', true) }}"
+          password: "{{ lookup('file', '/run/pmm/secrets/grafana-db-password') | trim }}"
           expires: infinity
           login_user: postgres
           login_unix_socket: /run/postgresql
           state: present
+        environment:
+          # The statement carries the password, which pg_stat_statements would otherwise record.
+          PGOPTIONS: "-c pg_stat_statements.track_utility=off"
 
       # Since PostgreSQL 15 the public schema belongs to pg_database_owner, so owning the
       # database is what lets the user create tables in it.

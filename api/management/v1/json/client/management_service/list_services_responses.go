@@ -913,6 +913,9 @@ type ListServicesOKBodyServicesItems0AgentsItems0 struct {
 	// AWS IAM role ARN assumed using the pmm-agent's ambient credentials.
 	AWSRoleArn string `json:"aws_role_arn,omitempty"`
 
+	// Names of the environment variables passed to the exporter from pmm-agent's environment.
+	EnvironmentVariableNames []string `json:"environment_variable_names"`
+
 	// Path of the Vault secret holding the database credentials, if they are stored in Vault.
 	VaultPath string `json:"vault_path,omitempty"`
 
