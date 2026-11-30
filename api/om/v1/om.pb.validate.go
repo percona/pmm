@@ -3311,6 +3311,8 @@ func (m *InventoryHost) validate(all bool) error {
 
 	// no validation rules for IsPmmServerNode
 
+	// no validation rules for Uninstalling
+
 	if m.Address != nil {
 		// no validation rules for Address
 	}
