@@ -268,6 +268,13 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/CancelBootstrapRun", admin},
 		{http.MethodPost, "/om.v1.OmService/GetBootstrapRun", viewer},
 
+		// PMM Dump archives need the same role as the dumps API that lists them.
+		{http.MethodGet, "/v1/dumps", admin},
+		{http.MethodGet, "/dump/d0c5e1b2-6f3a-4c1e-9a7b-2f8e4d6c1a90.tar.gz", admin},
+		{http.MethodGet, "/dump/d0c5e1b2-6f3a-4c1e-9a7b-2f8e4d6c1a90.tar.gz.enc", admin},
+		// A look-alike prefix doesn't reach the archive rule.
+		{http.MethodGet, "/dumpX/archive.tar.gz", grafanaAdmin},
+
 		// No matching rule falls back to grafanaAdmin.
 		{http.MethodGet, "/v1/unknown", grafanaAdmin},
 	} {

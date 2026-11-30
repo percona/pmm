@@ -129,6 +129,7 @@ var rules = map[string]role{
 	"/swagger":         viewer,
 
 	"/v1/server/logs.zip": admin,
+	"/dump/":              admin, // PMM Dump archives, same role as /v1/dumps
 
 	// kept for backwards compatibility with PMM v2
 	"/v1/readyz":  none,   // redirects to /v1/server/readyz
