@@ -2530,8 +2530,11 @@ type InventoryHost struct {
 	// this node's OS release. Empty when it installs none there, the release is not known,
 	// or PMM could not read the supported releases; automation_blocked_reasons says which.
 	SupportedMongodbVersions []string `protobuf:"bytes,17,rep,name=supported_mongodb_versions,json=supportedMongodbVersions,proto3" json:"supported_mongodb_versions,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// True while a managed cluster on this node is being uninstalled, so the node reads as
+	// uninstalling for the whole teardown even after its service is forgotten.
+	Uninstalling  bool `protobuf:"varint,18,opt,name=uninstalling,proto3" json:"uninstalling,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InventoryHost) Reset() {
@@ -2681,6 +2684,13 @@ func (x *InventoryHost) GetSupportedMongodbVersions() []string {
 		return x.SupportedMongodbVersions
 	}
 	return nil
+}
+
+func (x *InventoryHost) GetUninstalling() bool {
+	if x != nil {
+		return x.Uninstalling
+	}
+	return false
 }
 
 // InventoryRunCounts is what one refresh saw.
@@ -7522,7 +7532,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x10_replication_setB\x10\n" +
 	"\x0e_om_cluster_idB\x11\n" +
 	"\x0f_cluster_originB\x0f\n" +
-	"\r_cluster_kind\"\xd9\x06\n" +
+	"\r_cluster_kind\"\xfd\x06\n" +
 	"\rInventoryHost\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -7541,7 +7551,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x1aautomation_blocked_reasons\x18\x0e \x03(\tR\x18automationBlockedReasons\x12?\n" +
 	"\x1cautomation_blocked_by_design\x18\x0f \x01(\bR\x19automationBlockedByDesign\x12+\n" +
 	"\x12is_pmm_server_node\x18\x10 \x01(\bR\x0fisPmmServerNode\x12<\n" +
-	"\x1asupported_mongodb_versions\x18\x11 \x03(\tR\x18supportedMongodbVersionsB\n" +
+	"\x1asupported_mongodb_versions\x18\x11 \x03(\tR\x18supportedMongodbVersions\x12\"\n" +
+	"\funinstalling\x18\x12 \x01(\bR\funinstallingB\n" +
 	"\n" +
 	"\b_addressB\x10\n" +
 	"\x0e_executor_hostB\x05\n" +
