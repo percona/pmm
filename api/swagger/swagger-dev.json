@@ -37240,6 +37240,11 @@
                           "type": "string"
                         },
                         "x-order": 16
+                      },
+                      "uninstalling": {
+                        "description": "True while a managed cluster on this node is being uninstalled, so the node reads as\nuninstalling for the whole teardown even after its service is forgotten.",
+                        "type": "boolean",
+                        "x-order": 17
                       }
                     }
                   },
@@ -37676,6 +37681,11 @@
                         "type": "string"
                       },
                       "x-order": 16
+                    },
+                    "uninstalling": {
+                      "description": "True while a managed cluster on this node is being uninstalled, so the node reads as\nuninstalling for the whole teardown even after its service is forgotten.",
+                      "type": "boolean",
+                      "x-order": 17
                     }
                   },
                   "x-order": 0
