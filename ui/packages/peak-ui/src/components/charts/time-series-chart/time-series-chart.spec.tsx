@@ -1,0 +1,203 @@
+import { createRef } from 'react';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { renderInTheme } from '../../../test-utils';
+import TimeSeriesChart from './time-series-chart';
+
+const HOUR = 60 * 60 * 1000;
+const points = (values: number[]) =>
+  values.map((value, index) => ({ timestamp: index * HOUR, value }));
+const oplog = { label: 'Oplog window', data: points([3, 2.5, 2, 1.5]) };
+const lag = { label: 'Replication lag', data: points([0.2, 0.4, 0.1, 0.3]) };
+const hours = (value: number) => `${value} h`;
+
+const lines = (container: HTMLElement) =>
+  container.querySelectorAll('.MuiLineChart-line');
+const yTicks = (container: HTMLElement) =>
+  [...container.querySelectorAll('.MuiChartsAxis-directionY text')].map(
+    (tick) => tick.textContent
+  );
+
+describe('TimeSeriesChart', () => {
+  it('draws one line per series in a group named by its title', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart title="Oplog" series={[oplog, lag]} width={400} />
+    );
+
+    expect(screen.getByRole('group', { name: 'Oplog' })).toHaveAttribute(
+      'aria-busy',
+      'false'
+    );
+    expect(lines(container)).toHaveLength(2);
+  });
+
+  it('announces the given label instead of the title', () => {
+    renderInTheme(
+      <TimeSeriesChart
+        title="Oplog"
+        ariaLabel="Oplog window over the last 7 days"
+        series={[oplog]}
+        width={400}
+      />
+    );
+
+    expect(screen.getByRole('group')).toHaveAccessibleName(
+      'Oplog window over the last 7 days'
+    );
+  });
+
+  it('lists every series in the legend when there are several', () => {
+    renderInTheme(<TimeSeriesChart series={[oplog, lag]} width={400} />);
+
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent)
+    ).toEqual(['Oplog window', 'Replication lag']);
+  });
+
+  it('leaves out the legend for a single series without a threshold', () => {
+    renderInTheme(<TimeSeriesChart series={[oplog]} width={400} />);
+
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('draws the threshold as a dashed labelled line and lists it in the legend', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[oplog]}
+        threshold={{ value: 1, label: '1 h target' }}
+        width={400}
+      />
+    );
+
+    const line = container.querySelector('.MuiChartsReferenceLine-line');
+    expect(line).toHaveStyle({ strokeDasharray: '4 4' });
+    expect(
+      container.querySelector('.MuiChartsReferenceLine-label')
+    ).toHaveTextContent('1 h target');
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Oplog window',
+      '1 h target',
+    ]);
+    expect(items[0].querySelector('path')).not.toHaveStyle({
+      strokeDasharray: '2 2',
+    });
+    expect(items[1].querySelector('path')).toHaveStyle({
+      strokeDasharray: '2 2',
+    });
+  });
+
+  it('widens the value axis to show a threshold above every value', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[lag]}
+        threshold={{ value: 2, label: 'limit' }}
+        valueFormatter={hours}
+        width={400}
+      />
+    );
+
+    const ticks = yTicks(container);
+    expect(ticks).toContain('0 h');
+    expect(ticks).toContain('2 h');
+  });
+
+  it('puts a labelled tick at the top of the value axis', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[{ label: 'Rows', data: points([120, 230]) }]}
+        width={400}
+      />
+    );
+
+    expect(yTicks(container).at(-1)).toBe('250');
+  });
+
+  it('formats the value axis and the tooltip with the given formatters', async () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[oplog]}
+        valueFormatter={hours}
+        timeFormatter={(time) => `hour ${time.getTime() / HOUR}`}
+        width={400}
+      />
+    );
+    expect(yTicks(container)).toContain('3 h');
+
+    const proxy = container.querySelector(
+      '[role="group"] [tabindex="0"]'
+    ) as HTMLElement;
+    await act(async () => {
+      proxy.focus();
+      fireEvent.keyDown(proxy, { key: 'ArrowRight' });
+    });
+
+    const tooltip = (await screen.findByText('hour 0')).closest(
+      '.MuiChartsTooltip-paper'
+    );
+    expect(tooltip).toHaveTextContent('Oplog window');
+    expect(tooltip).toHaveTextContent('3 h');
+  });
+
+  it('fills the area only under series that ask for it', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart series={[{ ...oplog, area: true }, lag]} width={400} />
+    );
+
+    expect(container.querySelectorAll('.MuiLineChart-area')).toHaveLength(1);
+  });
+
+  it('lines up series measured at different times on one axis', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[oplog, { label: 'Late', data: points([0, 0, 0, 0, 5]) }]}
+        width={400}
+      />
+    );
+
+    expect(lines(container)).toHaveLength(2);
+  });
+
+  it('shows a placeholder and reports busy while loading', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart title="Oplog" series={[oplog]} height={120} loading />
+    );
+
+    expect(screen.getByRole('group', { name: 'Oplog' })).toHaveAttribute(
+      'aria-busy',
+      'true'
+    );
+    expect(container.querySelector('.MuiSkeleton-rounded')).toHaveStyle({
+      height: '120px',
+    });
+    expect(container.querySelector('svg')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['no series', []],
+    ['series without points', [{ label: 'Oplog window', data: [] }]],
+  ])('says there is no data for %s', (_name, series) => {
+    const { container } = renderInTheme(<TimeSeriesChart series={series} />);
+
+    expect(screen.getByText('No data')).toBeInTheDocument();
+    expect(container.querySelector('svg')).not.toBeInTheDocument();
+  });
+
+  it('shows the given empty text', () => {
+    renderInTheme(
+      <TimeSeriesChart series={[]} emptyText="No replica set members" />
+    );
+
+    expect(screen.getByText('No replica set members')).toBeInTheDocument();
+  });
+
+  it('forwards the ref and passes other props to the root', () => {
+    const ref = createRef<HTMLDivElement>();
+    renderInTheme(
+      <TimeSeriesChart ref={ref} series={[oplog]} width={400} id="oplog" />
+    );
+
+    expect(ref.current).toBe(screen.getByRole('group'));
+    expect(ref.current).toHaveAttribute('id', 'oplog');
+  });
+});
