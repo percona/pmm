@@ -73,14 +73,14 @@ Create the required Kubernetes secret and deploy PMM Server using Helm:
     kubectl get secret pmm-secret -o jsonpath='{.data.PMM_ADMIN_PASSWORD}' | base64 --decode
     ```
 
-3. Add the Percona repository and check available PMM versions:
+3. Add the Percona Helm repository:
 
     ```bash
     helm repo add percona https://percona.github.io/percona-helm-charts
     helm repo update
     ```
 
-4. Choose your PMM version by checking available chart versions. The **APP VERSION** column shows the PMM version that each chart installs:
+4. Optional: To install an older PMM version, find it in the **APP VERSION** column and note its **CHART VERSION**. Otherwise, the next step installs the latest version:
 
     ```bash
     helm search repo percona/pmm --versions
@@ -97,7 +97,7 @@ Create the required Kubernetes secret and deploy PMM Server using Helm:
         percona/pmm     1.8.1           3.8.1           A Helm chart for Percona Monitoring and Managem...
         ```
         
-5. Deploy PMM Server with your secret. The following commands install the latest chart, which ships the latest PMM version. To install the PMM version that you chose, add `--version <chart-version>` with the chart version from the previous step:
+5. Deploy PMM Server with your secret. The following commands install the latest chart. To install a specific version, add `--version <chart-version>` before `percona/pmm`:
 
     === "On Kubernetes"
         Use Helm to deploy PMM Server on standard Kubernetes clusters. This approach works with most Kubernetes distributions and cloud providers.
