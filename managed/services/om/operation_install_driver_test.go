@@ -242,7 +242,7 @@ func TestInstallDriverRescansWhenANodeWasNotScanned(t *testing.T) {
 	// driver requests a scan and leaves the operation checking rather than failing it fail-closed.
 	reader := installFactReader(map[string]map[string]any{"node-a": nodeFacts()})
 	scans := &fakeScanRequester{}
-	runner := NewRunner(db, logrus.WithField("test", t.Name()), reg, newFactCheckProvider(reader), pendingStepExecutorProvider{}, scans)
+	runner := NewRunner(db, logrus.WithField("test", t.Name()), reg, newFactCheckProvider(reader), pendingStepExecutorProvider{}, scans, nil)
 
 	runner.Tick(t.Context())
 
