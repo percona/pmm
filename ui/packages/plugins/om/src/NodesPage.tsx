@@ -262,6 +262,12 @@ const CLUSTER_BUSY_TITLE = 'This cluster already has an operation in progress.';
 const PMM_SERVER_TITLE =
   "This is the PMM Server. Operations can't install or change databases here.";
 
+const UNINSTALLING_TITLE =
+  'A managed cluster on this node is being uninstalled.';
+
+/** Whether a managed cluster on this node is mid-uninstall, so its teardown shows on the node. */
+const isUninstalling = (row: OmHostRow): boolean => row.uninstalling;
+
 const selectionBlockedTitle = (row: OmHostRow, busy: boolean): string | null =>
   row.is_pmm_server_node ? PMM_SERVER_TITLE : busy ? BUSY_TITLE : null;
 
@@ -355,6 +361,13 @@ const AutomationCell = ({ row, busy }: { row: OmHostRow; busy: boolean }) => {
     return (
       <Tooltip title={BUSY_TITLE}>
         <Chip size="small" color="info" label="Installing" />
+      </Tooltip>
+    );
+  }
+  if (isUninstalling(row)) {
+    return (
+      <Tooltip title={UNINSTALLING_TITLE}>
+        <Chip size="small" color="info" label="Uninstalling" />
       </Tooltip>
     );
   }
