@@ -4,18 +4,18 @@ import { alpha, useTheme } from '@mui/material/styles';
 import { lineClasses } from '@mui/x-charts/LineChart';
 import { SparkLineChart } from '@mui/x-charts/SparkLineChart';
 import { getChartColor } from '../../../design/chart-colors';
-import { SPARKLINE_DEFAULT_HEIGHT } from '../charts.constants';
+import {
+  CHART_FOCUS_RING,
+  SPARKLINE_DEFAULT_HEIGHT,
+} from '../charts.constants';
+import { defaultTimeFormatter, defaultValueFormatter } from '../charts.utils';
 import {
   SPARKLINE_HIDDEN,
   SPARKLINE_MARGIN,
   SPARKLINE_SLOTS,
 } from './sparkline.constants';
 import type { SparklineProps } from './sparkline.types';
-import {
-  defaultTimeFormatter,
-  defaultValueFormatter,
-  summarize,
-} from './sparkline.utils';
+import { summarize } from './sparkline.utils';
 
 const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
   (
@@ -94,16 +94,7 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
         minWidth={0}
         {...(decorative ? a11y : { role: 'group', ...a11y })}
         {...rest}
-        sx={[
-          {
-            borderRadius: `${theme.shape.borderRadiusXs}px`,
-            '&:has(:focus-visible)': {
-              outline: `2px solid ${theme.palette.primary.main}`,
-              outlineOffset: 2,
-            },
-          },
-          ...(Array.isArray(sx) ? sx : [sx]),
-        ]}
+        sx={[CHART_FOCUS_RING, ...(Array.isArray(sx) ? sx : [sx])]}
       >
         <SparkLineChart
           data={values}

@@ -1,10 +1,5 @@
 import { CHARTS_EMPTY_TEXT } from '../charts.constants';
-import { SPARKLINE_NUMBER_FORMAT } from './sparkline.constants';
 import type { SparklinePoint } from './sparkline.types';
-
-export const defaultValueFormatter = (value: number) =>
-  SPARKLINE_NUMBER_FORMAT.format(value);
-export const defaultTimeFormatter = (time: Date) => time.toLocaleString();
 
 export const summarize = (
   data: SparklinePoint[],
