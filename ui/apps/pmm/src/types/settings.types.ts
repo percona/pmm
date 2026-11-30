@@ -11,6 +11,7 @@ export interface ReadonlySettings {
   enableAccessControl: boolean;
   extensionsEnabled: boolean;
   omEnabled: boolean;
+  mcpEnabled?: boolean;
 }
 
 export interface MetricsResolutions {
@@ -62,6 +63,7 @@ export interface UpdateSettingsPayload {
   enableInternalPgQan?: boolean;
   awsPartitions?: string[];
   enableOm?: boolean;
+  enableMcp?: boolean;
 }
 
 export interface FrontendSettings extends GetFrontendSettingsResponse {}

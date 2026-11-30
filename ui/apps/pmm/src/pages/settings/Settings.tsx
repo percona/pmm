@@ -11,6 +11,7 @@ import { MetricsResolutionForm } from './components/metrics-resolution/MetricsRe
 import { AdvancedSettingsForm } from './components/advanced/AdvancedSettingsForm';
 import { AdvisorsForm } from './components/advisors/AdvisorsForm';
 import { ServiceNowConnectionTab } from './components/servicenow';
+import { AiClientsTab } from './components/ai-clients';
 import { Messages } from './Settings.messages';
 import { TabValue } from './Settings.types';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
@@ -97,6 +98,11 @@ export const Settings: FC = () => {
               label={Messages.tabs.serviceNow}
             />
           )}
+          <Tab
+            data-testid="settings-tab-ai-clients"
+            value="ai-clients"
+            label={Messages.tabs.aiClients}
+          />
         </Tabs>
 
         <Box sx={{ flex: 1 }} data-testid="settings-tab-content">
@@ -109,6 +115,7 @@ export const Settings: FC = () => {
           {tab === 'advisors' && <AdvisorsForm settings={settings!} />}
           {tab === 'ssh-key' && <SshKeyForm settings={settings!} />}
           {tab === 'servicenow-connection' && <ServiceNowConnectionTab />}
+          {tab === 'ai-clients' && <AiClientsTab settings={settings!} />}
         </Box>
       </Stack>
     </Page>

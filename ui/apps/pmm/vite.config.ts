@@ -155,6 +155,11 @@ export default defineConfig({
           });
         },
       },
+      '/mcp': {
+        target,
+        secure: false,
+        changeOrigin: true,
+      },
       '/logs.zip': {
         target,
         secure: false,

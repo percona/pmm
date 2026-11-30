@@ -9,6 +9,7 @@ export const Messages = {
     advanced: 'Advanced settings',
     advisors: 'Advisors',
     serviceNow: 'ServiceNow connection',
+    aiClients: 'AI clients',
   },
   advanced: {
     validation: {

@@ -11,6 +11,7 @@ import { FC, PropsWithChildren } from 'react';
 import { Outlet } from 'react-router-dom';
 import { useThemeSync } from 'hooks/useThemeSync';
 import { FirstLoginRedirect } from 'components/first-login-redirect';
+import { WebMcpTools } from 'webmcp/WebMcpTools';
 
 const ThemeSyncProvider: FC<PropsWithChildren> = ({ children }) => {
   useThemeSync();
@@ -27,6 +28,7 @@ const Providers: FC<PropsWithChildren> = () => (
             <UpdatesProvider>
               <GrafanaProvider>
                 <NavigationProvider>
+                  <WebMcpTools />
                   <TourProvider>
                     <GlobalStyles
                       styles={{
