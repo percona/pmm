@@ -517,6 +517,8 @@ export interface OmInventoryHost {
   /** The services on it. Empty is a meaningful answer, not a gap. */
   services: OmInventoryService[];
   pmm_agent_connected: boolean;
+  /** True while a managed cluster on this node is being uninstalled, for the whole teardown. */
+  uninstalling: boolean;
   automation_eligible: boolean;
   /** Every unmet condition behind `automation_eligible: false`. Empty when true. */
   automation_blocked_reasons: string[];
