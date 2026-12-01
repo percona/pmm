@@ -1948,6 +1948,50 @@ END $$`,
 		`ALTER TABLE om_operations ADD COLUMN confirm_phrase TEXT`,
 		`ALTER TABLE om_operations ADD COLUMN residual_hosts JSONB`,
 	},
+	133: {
+		// Operations for MongoDB (PMM-15859): projects group managed clusters by configuration
+		// scope; the Default project is always present and seeded here.
+		`CREATE TABLE om_projects (
+  id         UUID PRIMARY KEY,
+  name       TEXT NOT NULL,
+  is_default BOOLEAN NOT NULL,
+  created_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  removed_at TIMESTAMPTZ
+)`,
+		`CREATE UNIQUE INDEX om_projects_live_name ON om_projects (name) WHERE removed_at IS NULL`,
+		`CREATE UNIQUE INDEX om_projects_one_default ON om_projects (is_default) WHERE is_default AND removed_at IS NULL`,
+		`INSERT INTO om_projects (id, name, is_default, created_at, updated_at) VALUES ('00000000-0000-0000-0000-000000000001', 'Default', true, now(), now())`,
+	},
+	134: {
+		// Operations for MongoDB (PMM-15859): every managed cluster belongs to a project; backfill
+		// existing rows to Default, then drop the default so reform writes the column.
+		`ALTER TABLE om_clusters ADD COLUMN project_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001' REFERENCES om_projects (id)`,
+		`ALTER TABLE om_clusters ALTER COLUMN project_id DROP DEFAULT`,
+		`CREATE INDEX om_clusters_project_id ON om_clusters (project_id)`,
+	},
+	135: {
+		// Operations for MongoDB (PMM-15859): a setting may be scoped to a project; the global
+		// unique index excludes project rows, and a row is at most one of cluster or project.
+		`ALTER TABLE om_settings ADD COLUMN project_id UUID REFERENCES om_projects (id)`,
+		`ALTER TABLE om_settings ADD CONSTRAINT om_settings_scope_ck CHECK (num_nonnulls(cluster_id, project_id) <= 1)`,
+		`DROP INDEX om_settings_global`,
+		`CREATE UNIQUE INDEX om_settings_global ON om_settings (key) WHERE cluster_id IS NULL AND project_id IS NULL`,
+		`CREATE UNIQUE INDEX om_settings_project ON om_settings (key, project_id) WHERE project_id IS NOT NULL`,
+	},
+	136: {
+		// Operations for MongoDB (PMM-15859): a secret setting may be project-scoped, so the
+		// one-current global index excludes project rows and projects get their own index.
+		`ALTER TABLE om_secrets ADD COLUMN project_id UUID REFERENCES om_projects (id)`,
+		`DROP INDEX om_secrets_current_global`,
+		`CREATE UNIQUE INDEX om_secrets_current_global ON om_secrets
+  (purpose, COALESCE(discriminator, ''))
+  WHERE generation = 'current' AND cluster_id IS NULL AND project_id IS NULL AND operation_id IS NULL`,
+		`CREATE UNIQUE INDEX om_secrets_current_project ON om_secrets
+  (purpose, project_id, COALESCE(discriminator, ''))
+  WHERE generation = 'current' AND cluster_id IS NULL AND project_id IS NOT NULL AND operation_id IS NULL`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
