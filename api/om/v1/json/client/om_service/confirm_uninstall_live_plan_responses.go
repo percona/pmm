@@ -629,6 +629,10 @@ type ConfirmUninstallLivePlanOKBodyOperation struct {
 	// Per-host cleanup outcome a destructive kind records when a run is abandoned partway;
 	// empty for an operation that recorded none.
 	ResidualHosts []*ConfirmUninstallLivePlanOKBodyOperationResidualHostsItems0 `json:"residual_hosts"`
+
+	// The om_bootstrap run an install operation created to carry out the install, once it
+	// has one; unset while an install is still checking, and for kinds that run no bootstrap.
+	BootstrapRunID *string `json:"bootstrap_run_id,omitempty"`
 }
 
 // Validate validates this confirm uninstall live plan OK body operation

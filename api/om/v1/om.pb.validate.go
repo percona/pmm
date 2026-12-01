@@ -11140,6 +11140,10 @@ func (m *Operation) validate(all bool) error {
 		// no validation rules for CancelledBy
 	}
 
+	if m.BootstrapRunId != nil {
+		// no validation rules for BootstrapRunId
+	}
+
 	if len(errors) > 0 {
 		return OperationMultiError(errors)
 	}

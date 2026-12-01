@@ -40,7 +40,7 @@ func (s *Service) ListOperations(_ context.Context, req *omv1.ListOperationsRequ
 	}
 	out := make([]*omv1.Operation, len(ops))
 	for i := range ops {
-		out[i] = operationToProto(ops[i])
+		out[i] = operationToProto(s.db.Querier, ops[i])
 	}
 	return &omv1.ListOperationsResponse{Operations: out}, nil
 }
@@ -55,7 +55,7 @@ func (s *Service) GetOperation(_ context.Context, req *omv1.GetOperationRequest)
 	for i := range steps {
 		out[i] = operationStepToProto(steps[i])
 	}
-	return &omv1.GetOperationResponse{Operation: operationToProto(op), Steps: out}, nil
+	return &omv1.GetOperationResponse{Operation: operationToProto(s.db.Querier, op), Steps: out}, nil
 }
 
 // ConfirmOperation releases an operation awaiting confirmation to run, fencing on the reviewed version.
@@ -179,7 +179,7 @@ func (s *Service) reloadOperation(operationID string) (*omv1.Operation, error) {
 	if err != nil {
 		return nil, operationReadError(err)
 	}
-	return operationToProto(op), nil
+	return operationToProto(s.db.Querier, op), nil
 }
 
 // kindFor resolves an operation's registered kind, refusing one no feature has registered.
@@ -232,7 +232,7 @@ func confirmOutcomeError(outcome StartOutcome) error {
 }
 
 // operationToProto maps an operation row to its wire form; secret-bearing params and report are withheld.
-func operationToProto(op *models.OmOperation) *omv1.Operation {
+func operationToProto(q *reform.Querier, op *models.OmOperation) *omv1.Operation {
 	return &omv1.Operation{
 		Id:                op.ID,
 		Kind:              op.Kind,
@@ -253,7 +253,21 @@ func operationToProto(op *models.OmOperation) *omv1.Operation {
 		NotBefore:         optTimestamp(op.NotBefore),
 		DeadlineAt:        optTimestamp(op.DeadlineAt),
 		ResidualHosts:     residualHostsToProto(op),
+		BootstrapRunId:    bootstrapRunIDToProto(q, op),
 	}
+}
+
+// bootstrapRunIDToProto returns the om_bootstrap run an install operation created, once its bootstrap
+// step has recorded one; nil for other kinds, before the step runs, or when the lookup fails.
+func bootstrapRunIDToProto(q *reform.Querier, op *models.OmOperation) *string {
+	if op.Kind != installKind || op.StartedAt == nil {
+		return nil
+	}
+	runID, err := installRunID(q, op.ID)
+	if err != nil || runID == "" {
+		return nil
+	}
+	return &runID
 }
 
 // residualHostsToProto maps an operation's recorded residual hosts to their wire form; a record
