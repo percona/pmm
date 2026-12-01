@@ -115,6 +115,50 @@ export const Messages = {
     tolerates: (count: number) =>
       `tolerates ${count} ${pluralize(count, 'failure')}`,
   },
+  attention: {
+    title: 'Needs attention',
+    alerts: 'Firing alerts',
+    allAlerts: 'All alerts',
+    noAlerts: 'No alerts firing for this cluster.',
+    firingSince: 'started',
+    events: 'Important events',
+    noEvents: 'Nothing happened in the last 7 days.',
+    recommendations: 'Recommendations',
+    noRecommendations: 'Every advisor check passes.',
+    allRecommendations: 'All advisors',
+    readMore: 'Read more',
+    alertsError: 'Could not read firing alerts',
+    recommendationsError: 'Could not read advisor results',
+  },
+  events: {
+    title: 'Events',
+    summary: (count: number) =>
+      `${count} ${pluralize(count, 'event')} in the last 7 days`,
+    empty: 'Nothing happened to this cluster in the last 7 days.',
+    columns: {
+      time: 'Time',
+      category: 'Category',
+      entity: 'Entity',
+      event: 'Event',
+      source: 'Source',
+    },
+    categories: {
+      alert: 'Alert',
+      operation: 'Operation',
+      stateChange: 'State change',
+      backup: 'Backup',
+    },
+    sources: {
+      alerting: 'Alerting',
+      operations: 'Operations',
+      monitoring: 'Monitoring',
+      pbm: 'PBM',
+    },
+    install: (version: string, status: string) =>
+      `MongoDB ${version} install ${status.replace('_', ' ')}`,
+    memberDown: 'Stopped reporting; last seen up',
+    backupCompleted: 'Backup completed',
+  },
   metricsError: 'Could not read the cluster’s metrics',
   metricsErrorDetail:
     'Readings from VictoriaMetrics are missing below. The cluster and its members come from the Fleet snapshot and are unaffected.',

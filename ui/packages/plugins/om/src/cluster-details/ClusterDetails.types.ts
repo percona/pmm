@@ -62,3 +62,35 @@ export interface MemberRow extends OmService {
   metrics?: MemberMetrics;
   metricsStatus: MetricsStatus;
 }
+
+/** How loud an alert or a failed advisor check is, worst first. */
+export type AttentionSeverity = 'critical' | 'warning' | 'info';
+
+export interface ClusterAlert {
+  id: string;
+  title: string;
+  severity: AttentionSeverity;
+  /** The service, node or cluster the alert fires for. */
+  entity: string;
+  startsAt: string;
+}
+
+export interface Recommendation {
+  id: string;
+  title: string;
+  description: string;
+  severity: AttentionSeverity;
+  entity: string;
+  readMoreUrl?: string;
+}
+
+export type EventCategory = 'alert' | 'operation' | 'stateChange' | 'backup';
+
+export interface ClusterEvent {
+  id: string;
+  at: string;
+  category: EventCategory;
+  entity: string;
+  text: string;
+  source: string;
+}

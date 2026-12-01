@@ -17,19 +17,28 @@
 
 import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
+import Box from '@mui/material/Box';
 import LinearProgress from '@mui/material/LinearProgress';
 import Stack from '@mui/material/Stack';
 import { EmptyState } from '../components/EmptyState';
 import { OmError } from '../components/OmError';
 import { SnapshotBar } from '../components/SnapshotBar';
+import { useOmBootstrapRuns } from '../inventoryHooks';
 import { toClusterRows } from '../topology';
 import { useOmTopology } from '../topologyHooks';
 import type { OmClusterRow, OmTopologySnapshotEnvelope } from '../types';
 import { useOmBase } from '../useOmBase';
+import { clusterEvents } from './ClusterDetails.attention';
 import { Messages } from './ClusterDetails.messages';
 import { AtAGlance } from './components/at-a-glance';
 import { ClusterHeader } from './components/cluster-header';
+import { EventsTable } from './components/events-table';
 import { MembersTable } from './components/members-table';
+import { NeedsAttention } from './components/needs-attention';
+import {
+  useClusterAlerts,
+  useClusterRecommendations,
+} from './useClusterAttention';
 import { useClusterMetrics } from './useClusterMetrics';
 
 const ClusterDetails = ({
@@ -42,6 +51,21 @@ const ClusterDetails = ({
   snapshot: OmTopologySnapshotEnvelope;
 }) => {
   const metrics = useClusterMetrics(cluster);
+  const alerts = useClusterAlerts(cluster);
+  const recommendations = useClusterRecommendations(cluster);
+  const installs = useOmBootstrapRuns();
+  const events = useMemo(
+    () =>
+      clusterEvents({
+        cluster,
+        alerts: alerts.data ?? [],
+        installs: installs.data ?? [],
+        lastBackupAt: metrics.data?.lastBackupAt,
+      }),
+    [cluster, alerts.data, installs.data, metrics.data?.lastBackupAt]
+  );
+  const replicaSetLike = cluster.type !== 'CLUSTER_TYPE_SHARDED';
+
   return (
     <Stack gap={3} data-testid="om-cluster-details">
       <ClusterHeader
@@ -60,18 +84,36 @@ const ClusterDetails = ({
           />
         )}
       </Stack>
-      {cluster.type !== 'CLUSTER_TYPE_SHARDED' && (
-        <AtAGlance
-          cluster={cluster}
-          metrics={metrics.data}
-          metricsStatus={metrics.status}
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 3,
+          gridTemplateColumns: {
+            xs: '1fr',
+            xl: replicaSetLike ? 'minmax(0, 3fr) minmax(0, 2fr)' : '1fr',
+          },
+          alignItems: 'start',
+        }}
+      >
+        {replicaSetLike && (
+          <AtAGlance
+            cluster={cluster}
+            metrics={metrics.data}
+            metricsStatus={metrics.status}
+          />
+        )}
+        <NeedsAttention
+          alerts={alerts}
+          events={events.filter((event) => event.category !== 'alert')}
+          recommendations={recommendations}
         />
-      )}
+      </Box>
       <MembersTable
         cluster={cluster}
         metrics={metrics.data?.members}
         metricsStatus={metrics.status}
       />
+      <EventsTable events={events} />
     </Stack>
   );
 };

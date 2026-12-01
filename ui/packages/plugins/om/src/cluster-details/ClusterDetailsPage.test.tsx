@@ -30,15 +30,27 @@ import {
 import { LocationProbe, PmmTheme } from '../../tests/testUtils';
 import { ClusterDetailsPage } from './ClusterDetailsPage';
 
-const { useOmTopology, useClusterMetrics } = vi.hoisted(() => ({
+const {
+  useOmTopology,
+  useClusterMetrics,
+  useClusterAlerts,
+  useClusterRecommendations,
+} = vi.hoisted(() => ({
   useOmTopology: vi.fn(),
   useClusterMetrics: vi.fn(),
+  useClusterAlerts: vi.fn(),
+  useClusterRecommendations: vi.fn(),
 }));
 
 vi.mock('../topologyHooks', () => ({ useOmTopology }));
 vi.mock('./useClusterMetrics', () => ({ useClusterMetrics }));
+vi.mock('./useClusterAttention', () => ({
+  useClusterAlerts,
+  useClusterRecommendations,
+}));
 vi.mock('../inventoryHooks', () => ({
   useLastScanFinishedAt: () => ({ status: 'ready', finishedAt: null }),
+  useOmBootstrapRuns: () => ({ data: [] }),
 }));
 
 const loaded = (data: OmTopologyResponse) =>
@@ -124,6 +136,17 @@ describe('ClusterDetailsPage', () => {
   beforeEach(() => {
     loaded(estate());
     withMetrics(readings());
+    useClusterAlerts.mockReturnValue({
+      data: [],
+      isPending: false,
+      error: null,
+    });
+    useClusterRecommendations.mockReturnValue({
+      data: [],
+      isPending: false,
+      forbidden: false,
+      error: null,
+    });
   });
 
   it('shows progress while the snapshot loads', () => {
@@ -428,6 +451,109 @@ describe('ClusterDetailsPage', () => {
         within(memberRows()[0]).getAllByLabelText(/^Metrics unavailable/).length
       ).toBeGreaterThan(0);
       expect(memberRows()).toHaveLength(3);
+    });
+  });
+
+  describe('needs attention and events', () => {
+    const recentAlert = (id: string, severity: 'critical' | 'warning') => ({
+      id,
+      title: `Alert ${id}`,
+      severity,
+      entity: 'rpt-1',
+      startsAt: new Date().toISOString(),
+    });
+
+    const section = (title: string) =>
+      within(screen.getByTestId('om-needs-attention'))
+        .getByRole('heading', { name: title })
+        .closest('section') as HTMLElement;
+
+    it('lists the three worst firing alerts and counts them all', () => {
+      useClusterAlerts.mockReturnValue({
+        data: ['a', 'b', 'c', 'd'].map((id) => recentAlert(id, 'warning')),
+        isPending: false,
+        error: null,
+      });
+      renderPage('rs-id');
+
+      const alerts = section('Firing alerts');
+      expect(alerts).toHaveTextContent('4');
+      expect(within(alerts).getAllByTestId('om-attention-item')).toHaveLength(
+        3
+      );
+      expect(
+        within(alerts).getByRole('link', { name: 'All alerts' })
+      ).toHaveAttribute('href', '/alerting/status');
+    });
+
+    it('says so when nothing needs attention', () => {
+      renderPage('rs-id');
+
+      expect(
+        screen.getByText('No alerts firing for this cluster.')
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Every advisor check passes.')
+      ).toBeInTheDocument();
+    });
+
+    it('lists failed advisor checks', () => {
+      useClusterRecommendations.mockReturnValue({
+        data: [
+          {
+            id: 'r1',
+            title: 'Resize the oplog',
+            description: 'The window is short.',
+            severity: 'warning',
+            entity: 'rpt-1',
+            readMoreUrl: 'https://docs.percona.com/oplog',
+          },
+        ],
+        isPending: false,
+        forbidden: false,
+        error: null,
+      });
+      renderPage('rs-id');
+
+      const recommendations = section('Recommendations');
+      expect(recommendations).toHaveTextContent(
+        'Resize the oplogrpt-1 · The window is short.Read more'
+      );
+    });
+
+    it('leaves recommendations out for a reader who may not see advisors', () => {
+      useClusterRecommendations.mockReturnValue({
+        data: [],
+        isPending: false,
+        forbidden: true,
+        error: null,
+      });
+      renderPage('rs-id');
+
+      expect(
+        within(screen.getByTestId('om-needs-attention')).queryByRole(
+          'heading',
+          {
+            name: 'Recommendations',
+          }
+        )
+      ).toBeNull();
+    });
+
+    it('lists the week’s events, alerts included, in the Events table', () => {
+      useClusterAlerts.mockReturnValue({
+        data: [recentAlert('a', 'critical')],
+        isPending: false,
+        error: null,
+      });
+      renderPage('rs-id');
+
+      const events = screen.getByTestId('om-events');
+      expect(events).toHaveTextContent('1 event in the last 7 days');
+      expect(events).toHaveTextContent('Alert a');
+      expect(section('Important events')).toHaveTextContent(
+        'Nothing happened in the last 7 days.'
+      );
     });
   });
 });
