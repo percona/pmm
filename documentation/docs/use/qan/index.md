@@ -23,7 +23,7 @@ Query Analytics offers two ways to analyze queries:
 | **Database support** | MongoDB (Technical Preview), MySQL, PostgreSQL (Technical Preview) | MySQL, PostgreSQL, MongoDB |
 | **Data retention** | Temporary (refreshes with new data) | Persistent (stored for analysis) |
 | **Refresh rate** | Live updates (1-5 seconds, configurable) | Historical snapshots |
-| **Query details** | Raw operation data from `db.currentOp()` (MongoDB), the process list and Performance Schema (MySQL) or `pg_stat_activity` (PostgreSQL), with no aggregation, grouping, or processing | Aggregated metrics and query fingerprints |
+| **Query details** | Raw operation data from `db.currentOp()` (MongoDB), the process list and Performance Schema (MySQL) or `pg_stat_activity` (PostgreSQL), one row per running operation, not aggregated | Aggregated metrics and query fingerprints |
 | **Best for** | "What's slowing down my database right now?" | "Which queries should I optimize?" |
 
 ### Requirements for Profiler
