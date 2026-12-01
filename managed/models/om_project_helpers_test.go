@@ -16,8 +16,11 @@
 package models_test
 
 import (
+	"encoding/json"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/reform.v1"
@@ -102,5 +105,55 @@ func TestOmProjects(t *testing.T) {
 		live, err = models.OmProjectIsLive(q, "00000000-0000-0000-0000-0000000000ff")
 		require.NoError(t, err)
 		assert.False(t, live)
+	})
+}
+
+func TestDeleteOmProjectEmptyOnly(t *testing.T) {
+	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
+
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	q := db.Querier
+
+	t.Run("Default is undeletable", func(t *testing.T) {
+		require.Error(t, models.DeleteOmProject(q, models.DefaultOmProjectID))
+	})
+
+	t.Run("refused with a live cluster, allowed after the cluster is released", func(t *testing.T) {
+		p, err := models.CreateOmProject(q, "Owning", nil)
+		require.NoError(t, err)
+		cl := &models.OmCluster{ID: uuid.New().String(), Name: "rs", Kind: models.OmClusterReplicaSet, Origin: models.OmClusterInstalled, Status: models.OmClusterInstalling, CreatedBy: "t"}
+		require.NoError(t, models.CreateOmCluster(q, cl, p.ID))
+
+		require.Error(t, models.DeleteOmProject(q, p.ID))
+
+		now := time.Now()
+		cl.Status = models.OmClusterRemoved
+		cl.RemovedAt = &now
+		require.NoError(t, q.Update(cl))
+
+		require.NoError(t, models.DeleteOmProject(q, p.ID))
+	})
+
+	t.Run("deleting a project cleans up its settings and retires its secrets", func(t *testing.T) {
+		reg := models.NewOmSettingsRegistry()
+		require.NoError(t, reg.Register(models.OmSettingDef{Key: "repo", Default: json.RawMessage(`"base"`), Scopes: []models.OmSettingScope{models.OmSettingGlobal, models.OmSettingProject}}))
+		require.NoError(t, reg.Register(models.OmSettingDef{Key: "tok", Scopes: []models.OmSettingScope{models.OmSettingGlobal, models.OmSettingProject}, Secret: true}))
+		p, err := models.CreateOmProject(q, "Cleanup", nil)
+		require.NoError(t, err)
+		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, models.ProjectSettingTarget(p.ID), nil, "a", map[string]json.RawMessage{"repo": json.RawMessage(`"r"`), "tok": json.RawMessage(`"s"`)}))
+
+		require.NoError(t, models.DeleteOmProject(q, p.ID))
+
+		var settings, currentSecrets int
+		require.NoError(t, q.QueryRow("SELECT count(*) FROM om_settings WHERE project_id = $1", p.ID).Scan(&settings))
+		assert.Equal(t, 0, settings)
+		require.NoError(t, q.QueryRow("SELECT count(*) FROM om_secrets WHERE project_id = $1 AND generation = 'current'", p.ID).Scan(&currentSecrets))
+		assert.Equal(t, 0, currentSecrets)
+	})
+
+	t.Run("a blank project name is rejected", func(t *testing.T) {
+		_, err := models.CreateOmProject(q, "  ", nil)
+		require.Error(t, err)
 	})
 }

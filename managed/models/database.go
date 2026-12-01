@@ -1944,6 +1944,7 @@ END $$`,
 		// existing rows to Default, then drop the default so reform writes the column.
 		`ALTER TABLE om_clusters ADD COLUMN project_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001' REFERENCES om_projects (id)`,
 		`ALTER TABLE om_clusters ALTER COLUMN project_id DROP DEFAULT`,
+		`CREATE INDEX om_clusters_project_id ON om_clusters (project_id)`,
 	},
 	{
 		// Operations for MongoDB (PMM-15859): a setting may be scoped to a project; the global
