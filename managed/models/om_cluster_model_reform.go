@@ -30,6 +30,7 @@ func (v *omClusterTableType) Columns() []string {
 	return []string{
 		"id",
 		"name",
+		"project_id",
 		"kind",
 		"origin",
 		"status",
@@ -66,6 +67,7 @@ var OmClusterTable = &omClusterTableType{
 		Fields: []parse.FieldInfo{
 			{Name: "ID", Type: "string", Column: "id"},
 			{Name: "Name", Type: "string", Column: "name"},
+			{Name: "ProjectID", Type: "string", Column: "project_id"},
 			{Name: "Kind", Type: "OmClusterKind", Column: "kind"},
 			{Name: "Origin", Type: "OmClusterOrigin", Column: "origin"},
 			{Name: "Status", Type: "OmClusterStatus", Column: "status"},
@@ -84,19 +86,20 @@ var OmClusterTable = &omClusterTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmCluster) String() string {
-	res := make([]string, 12)
+	res := make([]string, 13)
 	res[0] = "ID: " + reform.Inspect(s.ID, true)
 	res[1] = "Name: " + reform.Inspect(s.Name, true)
-	res[2] = "Kind: " + reform.Inspect(s.Kind, true)
-	res[3] = "Origin: " + reform.Inspect(s.Origin, true)
-	res[4] = "Status: " + reform.Inspect(s.Status, true)
-	res[5] = "MongoClusterID: " + reform.Inspect(s.MongoClusterID, true)
-	res[6] = "StateVersion: " + reform.Inspect(s.StateVersion, true)
-	res[7] = "CreatedBy: " + reform.Inspect(s.CreatedBy, true)
-	res[8] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
-	res[9] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
-	res[10] = "RemovedAt: " + reform.Inspect(s.RemovedAt, true)
-	res[11] = "CleanupAbandoned: " + reform.Inspect(s.CleanupAbandoned, true)
+	res[2] = "ProjectID: " + reform.Inspect(s.ProjectID, true)
+	res[3] = "Kind: " + reform.Inspect(s.Kind, true)
+	res[4] = "Origin: " + reform.Inspect(s.Origin, true)
+	res[5] = "Status: " + reform.Inspect(s.Status, true)
+	res[6] = "MongoClusterID: " + reform.Inspect(s.MongoClusterID, true)
+	res[7] = "StateVersion: " + reform.Inspect(s.StateVersion, true)
+	res[8] = "CreatedBy: " + reform.Inspect(s.CreatedBy, true)
+	res[9] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
+	res[10] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
+	res[11] = "RemovedAt: " + reform.Inspect(s.RemovedAt, true)
+	res[12] = "CleanupAbandoned: " + reform.Inspect(s.CleanupAbandoned, true)
 	return strings.Join(res, ", ")
 }
 
@@ -106,6 +109,7 @@ func (s *OmCluster) Values() []interface{} {
 	return []interface{}{
 		s.ID,
 		s.Name,
+		s.ProjectID,
 		s.Kind,
 		s.Origin,
 		s.Status,
@@ -125,6 +129,7 @@ func (s *OmCluster) Pointers() []interface{} {
 	return []interface{}{
 		&s.ID,
 		&s.Name,
+		&s.ProjectID,
 		&s.Kind,
 		&s.Origin,
 		&s.Status,
