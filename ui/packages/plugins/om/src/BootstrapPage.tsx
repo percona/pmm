@@ -283,9 +283,9 @@ const ELECTION_SETTING_HELP = [
  * `NodesPage`'s eligibility table.
  *
  * PMM-15347 PoC only: one or three hosts, keyFile auth, TLS off. Once
- * bootstrap is triggered this navigates to Automations with the new run's row
- * unfolded (`?expand=<run_id>`, see {@link AutomationsPage}'s own doc
- * comment) rather than showing progress here — Automations is already the
+ * bootstrap is triggered this navigates to Automations with the new install
+ * operation's row unfolded (`?expand=<operation_id>`, see {@link AutomationsPage}'s
+ * own doc comment) rather than showing progress here — Automations is already the
  * page a run's progress survives a refresh on, so watching it there from the
  * start avoids two places that render the same thing.
  */
@@ -532,7 +532,7 @@ export const BootstrapPage = () => {
       password={generatedPassword}
       onSaved={() =>
         navigate(
-          `${omBase}/${OM_ROUTE_AUTOMATIONS}?expand=${bootstrap.data?.run_id}`
+          `${omBase}/${OM_ROUTE_AUTOMATIONS}?expand=${bootstrap.data?.operation_id}`
         )
       }
     />
@@ -617,7 +617,9 @@ export const BootstrapPage = () => {
     if (accepted.generated_admin_password) {
       return;
     }
-    navigate(`${omBase}/${OM_ROUTE_AUTOMATIONS}?expand=${accepted.run_id}`);
+    navigate(
+      `${omBase}/${OM_ROUTE_AUTOMATIONS}?expand=${accepted.operation_id}`
+    );
   };
 
   return (

@@ -29,10 +29,7 @@ import {
 } from '@mui/material';
 import { Table, type MRT_ColumnDef } from '@percona/percona-ui';
 import { RunTime } from '@pmm-extensions/framework';
-import { bootstrapRunDisplayStatus } from './api';
 import {
-  BOOTSTRAP_RUN_COLOR,
-  BOOTSTRAP_RUN_LABEL,
   OM_ROUTE_NODES,
   OPERATION_STATUS_COLOR,
   OPERATION_STATUS_LABEL,
@@ -68,113 +65,173 @@ import { OmError } from './components/OmError';
 const RUN_HISTORY_LIMIT = 100;
 
 /**
- * Whether a run is still going, as its status chip says - which outlasts
- * `finished_at` while pmm-managed is still confirming monitoring.
+ * One install: the operation that drives it, and the om_bootstrap run it created once it
+ * reached running. An install is an operation that spends a checking phase before it has a
+ * run, so the operation is what the row is keyed on and the run enriches it once it exists.
  */
-const isRunInFlight = (run: OmGetBootstrapRunResponse) =>
-  bootstrapRunDisplayStatus(run) === 'running';
+interface InstallRow {
+  operation: OmOperation;
+  run?: OmGetBootstrapRunResponse;
+}
 
 /**
- * A run's duration, counting up until PMM Extensions finishes it.
- *
- * Stops at `finished_at` even while monitoring is still being confirmed: nothing
- * on the wire says when that ends, so counting on would only jump back to
- * `finished_at` once it did. The sort key stays null in flight: a column sorting
- * on a number that moves every second would reshuffle rows under the reader.
+ * An install's duration, counting up until the operation settles. Anchored on the
+ * operation's creation so it does not jump when the run starts, and sorted on a number
+ * that stays null in flight - same reasoning as {@link UninstallDuration}.
  */
-const RunDuration = ({ run }: { run: OmGetBootstrapRunResponse }) => {
-  const now = useNow(isRunInFlight(run) && !run.finished_at);
-  return <>{formatRunElapsed(run.started_at, run.finished_at, now)}</>;
+const InstallDuration = ({ operation }: { operation: OmOperation }) => {
+  const now = useNow(
+    isOperationProgressing(operation) && !operation.finished_at
+  );
+  const start = operation.started_at ?? operation.created_at;
+  return <>{formatRunElapsed(start, operation.finished_at, now)}</>;
 };
 
-const RUN_COLUMNS: MRT_ColumnDef<OmGetBootstrapRunResponse>[] = [
+/** The step-by-step detail, or the operation's own state while it has no run yet. */
+const InstallDetail = ({ row }: { row: InstallRow }) => {
+  if (row.run) {
+    return <RunProgress run={row.run} />;
+  }
+  const { operation } = row;
+  if (isOperationProgressing(operation)) {
+    return (
+      <Stack direction="row" gap={1.5} alignItems="center" sx={{ p: 2 }}>
+        <CircularProgress size={18} />
+        <Typography variant="body2" color="text.secondary">
+          Preparing the install. Per-node progress appears once it starts.
+        </Typography>
+      </Stack>
+    );
+  }
+  return (
+    <Box sx={{ p: 2 }}>
+      <Typography variant="body2" color="text.secondary">
+        {operation.error_code
+          ? `This install did not start (${operation.error_code}).`
+          : 'This install did not start.'}
+      </Typography>
+    </Box>
+  );
+};
+
+const INSTALL_COLUMNS: MRT_ColumnDef<InstallRow>[] = [
   {
-    accessorFn: (row) => bootstrapRunDisplayStatus(row),
+    accessorFn: (row) =>
+      OPERATION_STATUS_LABEL[row.operation.status] ?? row.operation.status,
     id: 'status',
     header: 'Status',
-    Cell: ({ row: { original } }) => {
-      const status = bootstrapRunDisplayStatus(original);
-      return (
-        <Chip
-          size="small"
-          label={BOOTSTRAP_RUN_LABEL[status] ?? status}
-          color={BOOTSTRAP_RUN_COLOR[status] ?? 'default'}
-        />
-      );
-    },
+    Cell: ({ row: { original } }) => (
+      <Chip
+        size="small"
+        label={
+          OPERATION_STATUS_LABEL[original.operation.status] ??
+          original.operation.status
+        }
+        color={OPERATION_STATUS_COLOR[original.operation.status] ?? 'default'}
+      />
+    ),
   },
   {
-    accessorKey: 'replica_set_name',
+    accessorFn: (row) => row.run?.replica_set_name ?? '—',
+    id: 'replica_set',
     header: 'Replica set',
   },
   {
-    accessorKey: 'mongodb_version',
+    accessorFn: (row) => row.run?.mongodb_version ?? '—',
+    id: 'mongodb_version',
     header: 'MongoDB version',
   },
   {
-    accessorFn: (row) => row.environment || '—',
+    accessorFn: (row) => row.run?.environment || '—',
     id: 'environment',
     header: 'Environment',
   },
   {
-    accessorFn: (row) => row.cluster || '—',
+    accessorFn: (row) => row.run?.cluster || '—',
     id: 'cluster',
     header: 'Cluster',
   },
   {
-    accessorFn: (row) => row.hosts.length,
+    accessorFn: (row) => row.run?.hosts.length ?? null,
     id: 'hosts',
     header: 'Nodes',
+    Cell: ({ row: { original } }) => (
+      <>{original.run ? original.run.hosts.length : '—'}</>
+    ),
   },
   {
-    accessorKey: 'started_at',
+    accessorFn: (row) => row.operation.started_at ?? row.operation.created_at,
+    id: 'started',
     header: 'Started',
     // Room for the widest en-US date and time ("12/28/2025, 10:57:01 PM"): the cell
     // does not wrap, and the table ellipsizes anything wider.
     size: 230,
     muiTableBodyCellProps: { sx: { whiteSpace: 'nowrap' } },
-    Cell: ({ row: { original } }) => <RunTime value={original.started_at} />,
+    Cell: ({ row: { original } }) => (
+      <RunTime
+        value={original.operation.started_at ?? original.operation.created_at}
+      />
+    ),
   },
   {
     // Sorts on elapsed seconds, not the formatted string -- see AutomationsScansTab's own
     // duration column for why.
     accessorFn: (row) =>
-      isRunInFlight(row)
+      isOperationProgressing(row.operation)
         ? null
-        : runDurationSeconds(row.started_at, row.finished_at),
+        : runDurationSeconds(
+            row.operation.started_at ?? row.operation.created_at,
+            row.operation.finished_at
+          ),
     id: 'duration',
     header: 'Duration',
-    Cell: ({ row: { original } }) => <RunDuration run={original} />,
+    Cell: ({ row: { original } }) => (
+      <InstallDuration operation={original.operation} />
+    ),
   },
 ];
 
 /**
- * Bootstrap run history: every run this PMM server has driven, newest first,
- * each expandable in place to the same step-by-step progress {@link BootstrapPage}
- * shows live.
+ * Install history: every install this server has driven, newest first, each expandable in
+ * place to the same step-by-step progress {@link BootstrapPage} would show live.
  *
- * Exists so a run started from {@link BootstrapPage} is never lost by
- * navigating away -- starting a run is one thing, and reading its progress
- * back later is another that has to survive leaving the page it started on.
+ * Keyed on the install operation, not its om_bootstrap run: an install spends a checking
+ * phase before it has a run, so reading the runs alone would leave a just-triggered install
+ * invisible until its run appeared and the estate poll next fired. Listing the operations
+ * shows it the moment it is triggered and joins the run in once it exists, under one stable
+ * row. The run drives the fast poll while it is active; an operation still checking drives it
+ * too, so its run appears within a tick of being created rather than after the idle minute.
  *
- * `?expand=<run_id>` unfolds that run's row on landing -- BootstrapPage
- * navigates here with it set the moment a run is accepted, so triggering a
- * bootstrap goes straight to watching it live rather than to a page that
- * still requires an extra click to find the run just started.
+ * `?expand=<operation_id>` unfolds that install's row on landing -- BootstrapPage navigates
+ * here with it set the moment the install is accepted, so triggering one goes straight to
+ * watching it rather than to a page that still needs a click to find the install just started.
  */
 const AutomationsInstallsTab = () => {
   const omBase = useOmBase();
   const { canMutate } = useAuth();
-  const {
-    data: runs,
-    isLoading,
-    error,
-  } = useOmBootstrapRuns(RUN_HISTORY_LIMIT);
-  const rows = useMemo(() => runs ?? [], [runs]);
+  const { data: operations, isLoading, error } = useOmOperations();
+  const installOps = useMemo(
+    () => (operations ?? []).filter((op) => op.kind === 'install'),
+    [operations]
+  );
+  const fastPoll = useMemo(
+    () => installOps.some((op) => isOperationProgressing(op)),
+    [installOps]
+  );
+  const { data: runs } = useOmBootstrapRuns(RUN_HISTORY_LIMIT, fastPoll);
+  const rows = useMemo<InstallRow[]>(() => {
+    const runById = new Map((runs ?? []).map((run) => [run.run_id, run]));
+    return installOps.map((operation) => ({
+      operation,
+      run: operation.bootstrap_run_id
+        ? runById.get(operation.bootstrap_run_id)
+        : undefined,
+    }));
+  }, [installOps, runs]);
   const [params] = useSearchParams();
-  const expandRunId = params.get('expand');
+  const expandId = params.get('expand');
 
-  if (isLoading && !runs) {
+  if (isLoading && !operations) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
         <CircularProgress />
@@ -183,7 +240,7 @@ const AutomationsInstallsTab = () => {
   }
 
   // Returns rather than rendering above the table: a failed load has no rows to
-  // show, and an empty table under the error reads as "there are no runs", which
+  // show, and an empty table under the error reads as "there are no installs", which
   // is a different thing from "we could not find out". Same shape as NodesPage's
   // own isError branch.
   if (error) {
@@ -210,9 +267,9 @@ const AutomationsInstallsTab = () => {
       ) : (
         <Table
           tableName="om-automations-runs"
-          columns={RUN_COLUMNS}
+          columns={INSTALL_COLUMNS}
           data={rows}
-          getRowId={(row) => row.run_id}
+          getRowId={(row) => row.operation.id}
           enableGlobalFilter={false}
           enableColumnFilters={false}
           enableHiding={false}
@@ -220,9 +277,9 @@ const AutomationsInstallsTab = () => {
           enableStickyHeader
           enableExpanding
           initialState={
-            expandRunId ? { expanded: { [expandRunId]: true } } : undefined
+            expandId ? { expanded: { [expandId]: true } } : undefined
           }
-          renderDetailPanel={({ row }) => <RunProgress run={row.original} />}
+          renderDetailPanel={({ row }) => <InstallDetail row={row.original} />}
         />
       )}
     </Stack>
