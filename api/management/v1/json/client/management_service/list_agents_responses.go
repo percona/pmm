@@ -656,6 +656,9 @@ type ListAgentsOKBodyAgentsItems0 struct {
 	// Names of the environment variables passed to the exporter from pmm-agent's environment.
 	EnvironmentVariableNames []string `json:"environment_variable_names"`
 
+	// Path of the Vault secret holding the database credentials, if they are stored in Vault.
+	VaultPath string `json:"vault_path,omitempty"`
+
 	// azure options
 	AzureOptions *ListAgentsOKBodyAgentsItems0AzureOptions `json:"azure_options,omitempty"`
 
