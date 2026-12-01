@@ -29,6 +29,8 @@ const (
 	templatesPath = "/v1/alerting/templates"
 	pgSettingsKey = "pg_settings_max_connections"
 	agentsKey     = "pmm_managed_inventory_agents"
+	replicaKey    = "mysql_slave_status_source_server_id"
+	datasourceURL = "/graph/api/datasources/name/Metrics"
 )
 
 func loadTemplates(t *testing.T) map[string]alertTemplate {
@@ -50,7 +52,9 @@ func loadTemplates(t *testing.T) map[string]alertTemplate {
 func problemsHealthRoutes() map[string]fixture {
 	routes := problemsRoutes()
 	routes["GET "+templatesPath] = fixture{file: "problems_templates.json"}
-	routes["GET /graph/api/datasources/name/Metrics"] = fixture{file: "datasource_metrics.json"}
+	routes["GET "+datasourceURL] = fixture{file: "datasource_metrics.json"}
+	routes[vmQuery+" ?"+agentsKey] = fixture{file: "vm_empty.json"}
+	routes[vmQuery+" ?"+replicaKey] = fixture{file: "vm_empty.json"}
 	routes[vmQuery+" ?"+pgSettingsKey] = fixture{file: "problems_vm_pg_connections.json"}
 	return routes
 }
@@ -198,4 +202,53 @@ func TestProblemsHealthTemplatesFailureSkipsHealth(t *testing.T) {
 	assert.Equal(t, []string{"health"}, got.Skipped)
 	assert.Empty(t, problemsFrom(got, "health"))
 	assert.NotEmpty(t, problemsFrom(got, "alert"))
+}
+
+func TestProblemsHealthLooksUpDatasourceOnce(t *testing.T) {
+	t.Parallel()
+
+	_, fake := callProblems(t, problemsHealthRoutes())
+
+	assert.Len(t, fake.requestsTo(datasourceURL), 1)
+	assert.Len(t, fake.requestsTo(vmAPI+"query"), 3)
+}
+
+func TestProblemsHealthDatasourceFailureSkipsHealth(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsHealthRoutes()
+	routes["GET "+datasourceURL] = fixture{file: "error_500.json", status: http.StatusInternalServerError}
+	got, fake := callProblems(t, routes)
+
+	assert.Equal(t, []string{"health"}, got.Skipped)
+	assert.Empty(t, fake.requestsTo(vmAPI+"query"))
+}
+
+func TestProblemsHealthEveryQueryFailingSkipsHealth(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsHealthRoutes()
+	for _, key := range []string{pgSettingsKey, agentsKey, replicaKey} {
+		routes[vmQuery+" ?"+key] = fixture{status: http.StatusUnprocessableEntity, body: []byte("cannot parse query\n")}
+	}
+	got, _ := callProblems(t, routes)
+
+	assert.Equal(t, []string{"health"}, got.Skipped)
+	assert.Empty(t, problemsFrom(got, "health"))
+}
+
+func TestProblemsHealthDedupKeepsOtherNode(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsHealthRoutes()
+	routes["GET "+rulesPath] = fixture{body: []byte(`{"status":"success","data":{"groups":[{"name":"PG","file":"Alerts","folderUid":"alerts","rules":[
+		{"state":"firing","name":"PostgreSQL too many connections","folderUid":"alerts","uid":"pg-conn","alerts":[
+			{"labels":{"alertname":"PostgreSQL too many connections","node_name":"other-node","service_name":"pg-orders-02","severity":"warning","template_name":"pmm_postgresql_too_many_connections"},
+			 "annotations":{"summary":"PG connections"},"state":"Alerting","activeAt":"2026-09-14T11:00:00Z"}]}]}]}}`)}
+	got, _ := callProblems(t, routes)
+
+	health := problemsFrom(got, "health")
+	require.Len(t, health, 1)
+	assert.Equal(t, "pg-node", health[0].Node)
+	assert.Len(t, problemsFrom(got, "alert"), 1)
 }

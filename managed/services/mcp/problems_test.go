@@ -28,9 +28,10 @@ const insightsPath = "/v1/advisors/insights"
 
 func problemsRoutes() map[string]fixture {
 	return map[string]fixture{
-		"GET " + rulesPath:     {file: "problems_alerts.json"},
-		"GET " + insightsPath:  {file: "problems_insights.json"},
-		"GET " + templatesPath: {body: []byte(`{"templates":[]}`)},
+		"GET " + rulesPath:      {file: "problems_alerts.json"},
+		"GET " + insightsPath:   {file: "problems_insights.json"},
+		"GET " + templatesPath:  {body: []byte(`{"templates":[]}`)},
+		"POST " + qanReportPath: {file: "report_by_service_empty.json"},
 	}
 }
 

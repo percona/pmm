@@ -1,0 +1,5 @@
+{"total_rows":4,"offset":0,"limit":50,"rows":[
+{"rank":0,"dimension":"","fingerprint":"","num_queries":100,"load":1,"metrics":{"query_time":{"stats":{"avg":0.01}}}},
+{"rank":1,"dimension":"q1","fingerprint":"SELECT * FROM orders","num_queries":120,"load":1,"metrics":{"query_time":{"stats":{"avg":0.10}}}},
+{"rank":2,"dimension":"q2","fingerprint":"SELECT 2","num_queries":200,"load":1,"metrics":{"query_time":{"stats":{"avg":0.10}}}},
+{"rank":3,"dimension":"q3","fingerprint":"SELECT 3","num_queries":200,"load":1,"metrics":{"query_time":{"stats":{"avg":0.10}}}}]}

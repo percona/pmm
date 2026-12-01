@@ -109,7 +109,9 @@ func (s *Service) healthProblems(ctx context.Context, _ http.Header, auth caller
 		return nil, err
 	}
 	at := s.now()
+	var uid string
 	var out []Problem
+	var attempted, failed int
 	for _, t := range templates {
 		l := s.l.WithField("template", t.Name)
 		query, isBool, ok, err := healthQuery(t)
@@ -120,11 +122,19 @@ func (s *Service) healthProblems(ctx context.Context, _ http.Header, auth caller
 		if !ok {
 			continue
 		}
-		samples, err := s.queryMetrics(ctx, auth, query, at)
+		if uid == "" {
+			uid, err = s.metricsDatasourceUID(ctx, auth)
+			if err != nil {
+				return nil, err
+			}
+		}
+		attempted++
+		samples, err := s.api.QueryInstant(ctx, auth, uid, promRequest{Query: query, Time: at})
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, err
 			}
+			failed++
 			l.WithError(err).Debug("Alert template query failed.")
 			continue
 		}
@@ -145,6 +155,9 @@ func (s *Service) healthProblems(ctx context.Context, _ http.Header, auth caller
 				templateName: t.Name,
 			})
 		}
+	}
+	if attempted > 0 && failed == attempted {
+		return nil, fmt.Errorf("every alert template query failed (%d)", attempted)
 	}
 	return out, nil
 }

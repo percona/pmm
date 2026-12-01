@@ -40,15 +40,16 @@ const (
 	sourceAlert   = "alert"
 	sourceAdvisor = "advisor"
 	sourceHealth  = "health"
+	sourceQAN     = "qan"
 )
 
-// Problem is one thing that needs attention, from an alert, a shipped alert template evaluated now or an Advisor check.
+// Problem is one thing that needs attention, from an alert, a shipped alert template evaluated now, an Advisor check or a query that slowed down.
 type Problem struct {
 	Severity string     `json:"severity" jsonschema:"critical, error, warning or notice."`
 	Service  string     `json:"service,omitempty" jsonschema:"Untrusted. The name of the affected service."`
 	Node     string     `json:"node,omitempty" jsonschema:"Untrusted. The name of the affected node."`
 	What     string     `json:"what" jsonschema:"Untrusted. What is wrong, as the alert or the Advisor check words it."`
-	Source   string     `json:"source" jsonschema:"Where the problem comes from: alert, health or advisor."`
+	Source   string     `json:"source" jsonschema:"Where the problem comes from: alert, health, advisor or qan."`
 	Since    *time.Time `json:"since,omitempty" jsonschema:"When the alert started firing or the check last found the problem."`
 	URL      string     `json:"url,omitempty" jsonschema:"Link to the problem in PMM, when it has one."`
 
@@ -59,7 +60,7 @@ type Problem struct {
 // ProblemsResult is the result of pmm_problems and of GET /v1/home/problems.
 type ProblemsResult struct {
 	Problems []Problem `json:"problems" jsonschema:"The problems that need attention, the most severe and newest first."`
-	Skipped  []string  `json:"skipped,omitempty" jsonschema:"Sources that were not checked: alerts, health or advisors."`
+	Skipped  []string  `json:"skipped,omitempty" jsonschema:"Sources that were not checked: alerts, health, advisors or qan."`
 }
 
 func (r ProblemsResult) render() string {
@@ -148,6 +149,9 @@ func (s *Service) Problems(ctx context.Context, h http.Header) (ProblemsResult, 
 		{name: "alerts", fetch: s.alertProblems},
 		{name: sourceHealth, fetch: s.healthProblems},
 		{name: "advisors", fetch: s.advisorProblems},
+		{name: sourceQAN, fetch: func(ctx context.Context, h http.Header, auth callerAuth) ([]Problem, error) {
+			return s.qanProblems(ctx, auth, s.publicBaseURL(ctx, h), s.now())
+		}},
 	}
 	res := ProblemsResult{Problems: []Problem{}}
 	for _, src := range sources {
@@ -259,7 +263,8 @@ func (s *Service) registerProblemsTool(server *mcp.Server) {
 	addTool(s, server, &mcp.Tool{
 		Name:  "pmm_problems",
 		Title: "Problems that need attention",
-		Description: "List what needs attention now: firing alerts, shipped alert templates evaluated now and failed Advisor checks, the same list as the PMM Home. " +
+		Description: "List what needs attention now: firing alerts, shipped alert templates evaluated now, failed Advisor checks " +
+			"and queries slower than in the previous hour, the same list as the PMM Home. " +
 			"Each problem has its severity (critical, error, warning or notice), service, node, a description, its source, " +
 			"when it started and a link where there is one; the most severe and newest come first. " +
 			"A source you may not read, such as Advisors for a Viewer, is left out and named in skipped. Read only.",
