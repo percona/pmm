@@ -26,6 +26,12 @@ on:
 permissions:
   contents: read
 
+# One run per release tag at a time, so a manual run can't overwrite a release
+# that a tag run is publishing.
+concurrency:
+  group: release-doc-${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   release:
     permissions:
@@ -109,23 +115,33 @@ jobs:
           path = os.environ['CHANGELOG']
           text = open(path, encoding='utf-8').read()
 
-          def absolute(match):
-              bang, label, url = match.groups()
+          def absolute(url):
               if re.match(r'[a-z][a-z0-9+.-]*:', url, re.I):
-                  return match.group(0)
+                  return url
               page, _, anchor = url.partition('#')
               page = posixpath.normpath(posixpath.join('release-notes', page or f'{version}.md'))
               page = re.sub(r'\.md$', '.html', page)
-              return f'{bang}[{label}]({base}{page}{"#" + anchor if anchor else ""})'
+              return f'{base}{page}{"#" + anchor if anchor else ""}'
+
+          def inline(match):
+              bang, label, url, title = match.groups()
+              return f'{bang}[{label}]({absolute(url)}{title or ""})'
+
+          inline_link = r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s<]+)(\s+"[^"]*")?\)'
+          # Reference definitions such as [Previous]: 3.10.0.md, but not footnotes.
+          definition = r'^( {0,3}\[(?!\^)[^\]]+\]:[ \t]*)(\S+)'
 
           # Relative links and images only resolve on the docs site.
-          text = re.sub(r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)\)', absolute, text)
+          text = re.sub(inline_link, inline, text)
+          text = re.sub(definition, lambda m: m.group(1) + absolute(m.group(2)), text, flags=re.M)
           # mkdocs attribute lists such as {.power-number} have no meaning on GitHub.
           text = re.sub(r'^[ \t]*\{\.[\w-]+\}[ \t]*\n', '', text, flags=re.M)
           text = re.sub(r'\{\.[\w-]+\}', '', text)
 
           open(path, 'w', encoding='utf-8').write(text)
-          left = re.findall(r'\]\((?:\.\.?/|#)[^)]*\)', text)
+          urls = re.findall(r'\]\(\s*<?([^)\s>]*)', text)
+          urls += re.findall(r'^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*<?([^\s>]*)', text, flags=re.M)
+          left = [url for url in urls if absolute(url) != url]
           print(f'Relative links left: {len(left)}')
           if left:
               raise SystemExit('Some links were not converted: ' + ', '.join(left[:5]))
