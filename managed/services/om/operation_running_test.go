@@ -1,0 +1,282 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"context"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
+
+	"github.com/percona/pmm/managed/models"
+)
+
+type fakeExecutor struct {
+	result StepResultKind
+}
+
+func (f *fakeExecutor) Run(context.Context, StepPlan, string) (StepResultKind, []byte, error) {
+	return f.result, []byte(`{"kind":"` + string(f.result) + `"}`), nil
+}
+
+func runningKind(onSucceeded *bool) OperationKind {
+	return OperationKind{
+		Kind: "test",
+		LockSet: func(op *models.OmOperation) []LockResource {
+			return []LockResource{{Kind: "cluster", ID: *op.ClusterID, Mode: models.OmLockExclusive}}
+		},
+		Steps: func(op *models.OmOperation) []StepPlan {
+			return []StepPlan{{Phase: "run", Step: "do", TargetKind: models.OmStepTargetRun, TargetID: op.ID}}
+		},
+		OnSucceeded: func(_ *reform.TX, _ *models.OmOperation) error {
+			*onSucceeded = true
+			return nil
+		},
+	}
+}
+
+func runningOp(t *testing.T, db *reform.DB, clusterID string) (string, int64) {
+	t.Helper()
+	op := opWithStatus(t, db.Querier, clusterID, models.OmOperationRunning)
+	require.NoError(t, acquireLocks(db.Querier, op.ID, []LockResource{{Kind: "cluster", ID: clusterID, Mode: models.OmLockExclusive}}))
+	return op.ID, acquireLease(t, db.Querier, "driver")
+}
+
+func TestDriveRunningDispatchesAndSucceeds(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	ran := false
+	kind := runningKind(&ran)
+
+	outcome, err := driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultOk}, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepSucceeded, outcome)
+
+	outcome, err = driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultOk}, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunOperationSucceeded, outcome)
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationSucceeded), status)
+	assert.True(t, ran, "onSucceeded ran")
+	assert.Equal(t, 0, heldLocks(t, db, opID))
+}
+
+func multiTargetKind(targets ...string) OperationKind {
+	return OperationKind{
+		Kind: "test",
+		LockSet: func(op *models.OmOperation) []LockResource {
+			return []LockResource{{Kind: "cluster", ID: *op.ClusterID, Mode: models.OmLockExclusive}}
+		},
+		Steps: func(*models.OmOperation) []StepPlan {
+			plans := make([]StepPlan, 0, len(targets))
+			for _, target := range targets {
+				plans = append(plans, StepPlan{Phase: "teardown", Step: "stop", TargetKind: models.OmStepTargetNode, TargetID: target})
+			}
+			return plans
+		},
+	}
+}
+
+func TestDriveRunningDispatchesEachTargetDistinctly(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	kind := multiTargetKind(uuid.NewString(), uuid.NewString(), uuid.NewString())
+
+	for range 3 {
+		outcome, err := driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultOk}, epoch)
+		require.NoError(t, err)
+		assert.Equal(t, RunStepSucceeded, outcome)
+	}
+	outcome, err := driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultOk}, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunOperationSucceeded, outcome)
+
+	var targets int
+	require.NoError(t, db.QueryRow(
+		"SELECT count(DISTINCT target_id) FROM om_operation_steps WHERE operation_id = $1 AND status = 'succeeded'", opID).Scan(&targets))
+	assert.Equal(t, 3, targets, "each member's step is a distinct dispatch")
+}
+
+func TestDriveRunningRejectsDuplicateStepKeys(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	dup := uuid.NewString()
+	kind := multiTargetKind(dup, dup)
+
+	_, err := driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultOk}, epoch)
+	require.ErrorContains(t, err, "duplicate step")
+}
+
+func TestDriveRunningResumeOpensNextAttempt(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	ran := false
+	kind := runningKind(&ran)
+
+	outcome, err := driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultFailed}, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepFailed, outcome)
+
+	op, _, err := getOperation(db.Querier, opID)
+	require.NoError(t, err)
+	resumed, err := resumeOperation(t.Context(), db, op, op.Version)
+	require.NoError(t, err)
+	require.True(t, resumed)
+
+	outcome, err = driveRunning(t.Context(), db, opID, kind, &fakeExecutor{result: StepResultOk}, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepSucceeded, outcome)
+
+	var attempts []int
+	rows, err := db.Query("SELECT attempt FROM om_operation_steps WHERE operation_id = $1 ORDER BY attempt", opID)
+	require.NoError(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var a int
+		require.NoError(t, rows.Scan(&a))
+		attempts = append(attempts, a)
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []int{1, 2}, attempts, "resume opens a second attempt instead of colliding")
+}
+
+func TestDriveCancellingFinalizesToCancelled(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, _ := runningOp(t, db, clusterID)
+	op, _, err := getOperation(db.Querier, opID)
+	require.NoError(t, err)
+	terminal := false
+	kind := OperationKind{
+		Kind: "test", CancellableWhileRunning: true,
+		OnTerminal: func(_ *reform.TX, _ *models.OmOperation) error { terminal = true; return nil },
+	}
+
+	moved, err := cancelOperation(t.Context(), db, op, op.Version, "admin", kind)
+	require.NoError(t, err)
+	require.True(t, moved)
+	op, _, err = getOperation(db.Querier, opID)
+	require.NoError(t, err)
+	require.Equal(t, models.OmOperationCancelling, op.Status)
+
+	outcome, err := driveCancelling(t.Context(), db, op, kind)
+	require.NoError(t, err)
+	assert.Equal(t, RunOperationCancelled, outcome)
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationCancelled), status)
+	assert.True(t, terminal, "onTerminal ran")
+	assert.Equal(t, 0, heldLocks(t, db, opID))
+}
+
+func TestDriveCancellingDefersWhileStepInFlight(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	step := &models.OmOperationStep{
+		ID: uuid.NewString(), OperationID: opID, TargetKind: models.OmStepTargetRun, TargetID: opID,
+		Phase: "run", Step: "do", Attempt: 1, IdempotencyKey: opID + "/run/do/1", Epoch: epoch,
+		Status: models.OmStepDispatching,
+	}
+	require.NoError(t, db.Insert(step))
+
+	op, _, err := getOperation(db.Querier, opID)
+	require.NoError(t, err)
+	kind := OperationKind{Kind: "test", CancellableWhileRunning: true}
+	moved, err := cancelOperation(t.Context(), db, op, op.Version, "admin", kind)
+	require.NoError(t, err)
+	require.True(t, moved)
+
+	op, _, err = getOperation(db.Querier, opID)
+	require.NoError(t, err)
+	outcome, err := driveCancelling(t.Context(), db, op, kind)
+	require.NoError(t, err)
+	assert.Equal(t, RunCancelDeferred, outcome)
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationCancelling), status, "stays cancelling while a step is in flight")
+	assert.Positive(t, heldLocks(t, db, opID), "locks retained while a step is in flight")
+}
+
+func TestDriveRunningStepFailureFailsOperation(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	ran := false
+
+	outcome, err := driveRunning(t.Context(), db, opID, runningKind(&ran), &fakeExecutor{result: StepResultFailed}, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepFailed, outcome)
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationFailed), status)
+
+	var active int
+	require.NoError(t, db.QueryRow(
+		"SELECT count(*) FROM om_attention WHERE cluster_id = $1 AND reason = 'operation_failed' AND resolved_at IS NULL", clusterID).Scan(&active))
+	assert.Equal(t, 1, active)
+}
+
+func TestDriveRunningFencedByStaleEpoch(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, stale := runningOp(t, db, clusterID)
+	acquireLease(t, db.Querier, "newer-leader")
+	ran := false
+
+	outcome, err := driveRunning(t.Context(), db, opID, runningKind(&ran), &fakeExecutor{result: StepResultOk}, stale)
+	require.NoError(t, err)
+	assert.Equal(t, RunFenced, outcome)
+
+	var steps int
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM om_operation_steps WHERE operation_id = $1", opID).Scan(&steps))
+	assert.Equal(t, 0, steps)
+}
+
+func TestFailRunningOperationFencedByEpoch(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, stale := runningOp(t, db, clusterID)
+	acquireLease(t, db.Querier, "driver-b")
+
+	err := db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		return failRunningOperation(tx, opID, clusterID, "test_reason", stale)
+	})
+	require.NoError(t, err)
+	var st string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&st))
+	assert.Equal(t, string(models.OmOperationRunning), st, "a deposed leader's epoch cannot fail the operation")
+
+	current := acquireLease(t, db.Querier, "driver-b")
+	err = db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		return failRunningOperation(tx, opID, clusterID, "test_reason", current)
+	})
+	require.NoError(t, err)
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", opID).Scan(&st))
+	assert.Equal(t, string(models.OmOperationFailed), st)
+}
