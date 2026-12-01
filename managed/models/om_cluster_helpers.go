@@ -23,6 +23,23 @@ import (
 	"gopkg.in/reform.v1"
 )
 
+// CreateOmCluster inserts a cluster under a project, defaulting to Default and rejecting a
+// tombstoned or unknown one.
+func CreateOmCluster(q *reform.Querier, cluster *OmCluster, projectID string) error {
+	if projectID == "" {
+		projectID = DefaultOmProjectID
+	}
+	live, err := OmProjectIsLive(q, projectID)
+	if err != nil {
+		return err
+	}
+	if !live {
+		return fmt.Errorf("project '%s' is not a live project", projectID)
+	}
+	cluster.ProjectID = projectID
+	return q.Insert(cluster)
+}
+
 // ServiceCluster is the managed cluster a service belongs to, for an inventory read.
 type ServiceCluster struct {
 	ClusterID string
