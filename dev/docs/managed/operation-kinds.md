@@ -141,13 +141,26 @@ idempotently (keyed by the job id). The driver never claims an `external` row.
 
 ## Confirmation
 
-When a kind confirms (`ConfirmsFor` returns true for the trigger), the driver seals an
-immutable plan revision in `params` when the report is stored - including the declared
-settings snapshot (a secret setting contributes a reference only, never a decrypted value).
-`ConfirmOperation` carries the reviewed `version`, `report_digest` **and**
-`params_revision`; the opening CAS checks all three under `status = 'awaiting_confirmation'`.
-Sealing the plan at report time is what stops scope widening between review and run: the
-confirm binds the reviewed plan, not whatever settings are live at confirm.
+When a kind confirms (`ConfirmsFor` returns true for the trigger), the plan the confirm binds
+is the `params` revision already sealed on the operation - sealed at the trigger, or, for a
+kind that discovers its plan from the check facts, by its `SealPlan` hook during checking (see
+below). At report time the driver seals only the reviewed `report_digest`, not `params`.
+`ConfirmOperation` carries the reviewed `version`, `report_digest` **and** `params_revision`;
+the opening CAS checks all three under `status = 'awaiting_confirmation'`, so the confirm binds
+the reviewed plan and a plan that changed after review fails the CAS.
+
+### Sealing a plan discovered during checking
+
+Most kinds seal their whole plan at the trigger. A kind whose plan is not known until the
+check facts arrive - import discovers a replica set's members by scanning its seed - sets the
+optional `SealPlan` hook. The driver calls it each checking tick, before judging readiness:
+returning `Changed` writes the kind's rewritten `params` and bumps `params_revision` (leaving
+the operation checking so the next tick scans the newly sealed subjects); returning `Pending`
+rescans, because the facts to seal from are not present yet; returning neither falls through to
+readiness. `Pending` takes precedence over `Changed`, and `Params` is read only when `Changed`.
+`SealPlan` **must reach a fixpoint** - once the plan is sealed for a fact set it returns
+`Changed` false - or `params_revision` bumps every tick, the operation never converges, and
+every bump invalidates a confirm the operator raised.
 
 ## Hooks
 
