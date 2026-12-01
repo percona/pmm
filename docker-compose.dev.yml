@@ -9,6 +9,10 @@ services:
     hostname: pmm-server
     env_file:
       - .env
+    environment:
+      - PMM_ENABLE_MCP=true
+      # No value: taken from the shell that runs `make env-up`.
+      - ANTHROPIC_API_KEY
     # enable for delve
     cap_add:
       - SYS_PTRACE

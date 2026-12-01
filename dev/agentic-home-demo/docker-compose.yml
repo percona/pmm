@@ -1,0 +1,93 @@
+# Throwaway databases for the agentic Home demo. Demo credentials only.
+name: pmm-demo
+
+networks:
+  default:
+    name: pmm-demo
+
+services:
+  mysql-prod-source:
+    image: mysql:8.4
+    container_name: mysql-prod-source
+    environment:
+      MYSQL_ROOT_PASSWORD: demo-root
+      MYSQL_DATABASE: shop
+    command:
+      - --server-id=1
+      - --log-bin=mysql-bin
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --performance-schema=ON
+    volumes:
+      - ./mysql-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'MYSQL_PWD=demo-root mysqladmin ping -h 127.0.0.1']
+      interval: 5s
+      retries: 30
+
+  # Registered in PMM as mysql-prod-01: this is where the replication problem lands.
+  mysql-prod-01:
+    image: mysql:8.4
+    container_name: mysql-prod-01
+    environment:
+      MYSQL_ROOT_PASSWORD: demo-root
+    command:
+      - --server-id=2
+      - --log-bin=mysql-bin
+      - --log-replica-updates=ON
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --read-only=ON
+      - --performance-schema=ON
+    healthcheck:
+      test: ['CMD-SHELL', 'MYSQL_PWD=demo-root mysqladmin ping -h 127.0.0.1']
+      interval: 5s
+      retries: 30
+
+  mysql-load:
+    image: mysql:8.4
+    container_name: mysql-load
+    depends_on:
+      mysql-prod-source:
+        condition: service_healthy
+    environment:
+      MYSQL_PWD: demo-root
+    volumes:
+      - ./mysql-load.sh:/mysql-load.sh:ro
+    entrypoint: ['bash', '/mysql-load.sh']
+    restart: unless-stopped
+
+  pg-orders-02:
+    image: postgres:17
+    container_name: pg-orders-02
+    environment:
+      POSTGRES_PASSWORD: demo-pg
+      POSTGRES_DB: orders
+    command:
+      - postgres
+      - -c
+      - max_connections=50
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+    volumes:
+      - ./pg-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d orders']
+      interval: 5s
+      retries: 30
+
+  pg-load:
+    image: postgres:17
+    container_name: pg-load
+    depends_on:
+      pg-orders-02:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: demo-pg
+    entrypoint:
+      - bash
+      - -c
+      - |
+        pgbench -h pg-orders-02 -U postgres -i -s 5 orders
+        exec pgbench -h pg-orders-02 -U postgres -c 4 -j 2 -R 50 -T 31536000 orders
+    restart: unless-stopped
