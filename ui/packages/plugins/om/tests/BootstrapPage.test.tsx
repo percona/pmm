@@ -40,6 +40,7 @@ const host = (i: number): OmInventoryHost => ({
   automation_blocked_by_design: false,
   is_pmm_server_node: false,
   supported_mongodb_versions: ['7.0', '8.0'],
+  uninstalling: false,
 });
 
 const HOSTS = [host(1), host(2), host(3)];
@@ -80,8 +81,11 @@ vi.mock('../src/inventoryHooks', () => ({
       mutateAsync: async (request: Record<string, unknown>) => {
         triggerCalls.push(request);
         const accepted: OmHostBootstrapAccepted = request.adminPassword
-          ? { run_id: 'run-1' }
-          : { run_id: 'run-1', generated_admin_password: 'generated-secret' };
+          ? { operation_id: 'operation-1' }
+          : {
+              operation_id: 'operation-1',
+              generated_admin_password: 'generated-secret',
+            };
         setData(accepted);
         return accepted;
       },

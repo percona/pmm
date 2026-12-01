@@ -619,8 +619,8 @@ export interface OmBootstrapMemberConfig {
  * `POST /v1/om/inventory/hosts:bootstrap`.
  */
 export interface OmHostBootstrapAccepted {
-  /** The om_bootstrap run's id - pass to `useBootstrapRun` to watch its progress. */
-  run_id: string;
+  /** The install operation's id - pass to `useOmOperation` to watch its progress. */
+  operation_id: string;
   /** The password PMM generated for a named administrator, present only when none was typed; shown once. */
   generated_admin_password?: string;
 }
@@ -903,6 +903,11 @@ export interface OmOperation {
   deadline_at?: string | null;
   /** Per-host cleanup outcomes recorded when the operation was abandoned partway. Empty otherwise. */
   residual_hosts: OmResidualHost[];
+  /**
+   * The om_bootstrap run an install operation created to carry out the install, once it has
+   * one. Unset while an install is still checking, and for kinds that run no bootstrap run.
+   */
+  bootstrap_run_id?: string | null;
 }
 
 /** One dispatch within an operation, from `GET /v1/om/operations/{id}`. */
