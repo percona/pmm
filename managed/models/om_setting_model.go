@@ -24,13 +24,14 @@ import (
 
 //go:generate go tool reform
 
-// OmSetting is one Operations policy value, global when ClusterID is nil else a cluster override.
+// OmSetting is one Operations policy value: global, or scoped to a project or a cluster.
 //
 //reform:om_settings
 type OmSetting struct {
 	ID        string    `reform:"id,pk"`
 	Key       string    `reform:"key"`
 	ClusterID *string   `reform:"cluster_id"`
+	ProjectID *string   `reform:"project_id"`
 	Value     []byte    `reform:"value"`
 	UpdatedBy string    `reform:"updated_by"`
 	UpdatedAt time.Time `reform:"updated_at"`

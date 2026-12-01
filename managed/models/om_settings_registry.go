@@ -22,12 +22,13 @@ import (
 	"slices"
 )
 
-// OmSettingScope is where a setting value lives: global, or per cluster.
+// OmSettingScope is where a setting value lives: global, per project, or per cluster.
 type OmSettingScope string
 
 // Setting scopes.
 const (
 	OmSettingGlobal  = OmSettingScope("global")
+	OmSettingProject = OmSettingScope("project")
 	OmSettingCluster = OmSettingScope("cluster")
 )
 
@@ -37,6 +38,7 @@ type OmSettingSource string
 // Effective-value sources, in resolution order.
 const (
 	OmSettingSourceCluster = OmSettingSource("cluster")
+	OmSettingSourceProject = OmSettingSource("project")
 	OmSettingSourceGlobal  = OmSettingSource("global")
 	OmSettingSourceDefault = OmSettingSource("default")
 )

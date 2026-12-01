@@ -31,6 +31,7 @@ func (v *omSettingTableType) Columns() []string {
 		"id",
 		"key",
 		"cluster_id",
+		"project_id",
 		"value",
 		"updated_by",
 		"updated_at",
@@ -61,6 +62,7 @@ var OmSettingTable = &omSettingTableType{
 			{Name: "ID", Type: "string", Column: "id"},
 			{Name: "Key", Type: "string", Column: "key"},
 			{Name: "ClusterID", Type: "*string", Column: "cluster_id"},
+			{Name: "ProjectID", Type: "*string", Column: "project_id"},
 			{Name: "Value", Type: "[]uint8", Column: "value"},
 			{Name: "UpdatedBy", Type: "string", Column: "updated_by"},
 			{Name: "UpdatedAt", Type: "time.Time", Column: "updated_at"},
@@ -72,13 +74,14 @@ var OmSettingTable = &omSettingTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmSetting) String() string {
-	res := make([]string, 6)
+	res := make([]string, 7)
 	res[0] = "ID: " + reform.Inspect(s.ID, true)
 	res[1] = "Key: " + reform.Inspect(s.Key, true)
 	res[2] = "ClusterID: " + reform.Inspect(s.ClusterID, true)
-	res[3] = "Value: " + reform.Inspect(s.Value, true)
-	res[4] = "UpdatedBy: " + reform.Inspect(s.UpdatedBy, true)
-	res[5] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
+	res[3] = "ProjectID: " + reform.Inspect(s.ProjectID, true)
+	res[4] = "Value: " + reform.Inspect(s.Value, true)
+	res[5] = "UpdatedBy: " + reform.Inspect(s.UpdatedBy, true)
+	res[6] = "UpdatedAt: " + reform.Inspect(s.UpdatedAt, true)
 	return strings.Join(res, ", ")
 }
 
@@ -89,6 +92,7 @@ func (s *OmSetting) Values() []interface{} {
 		s.ID,
 		s.Key,
 		s.ClusterID,
+		s.ProjectID,
 		s.Value,
 		s.UpdatedBy,
 		s.UpdatedAt,
@@ -102,6 +106,7 @@ func (s *OmSetting) Pointers() []interface{} {
 		&s.ID,
 		&s.Key,
 		&s.ClusterID,
+		&s.ProjectID,
 		&s.Value,
 		&s.UpdatedBy,
 		&s.UpdatedAt,
