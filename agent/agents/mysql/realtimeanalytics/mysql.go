@@ -1450,14 +1450,30 @@ func waitingStatementMatches(row map[string]any, lock waiterLock) bool {
 		return true
 	}
 
-	// Both sources cut at 1024 bytes, maybe dropping a split multibyte character; a shorter text is
-	// whole, and as a prefix would match WHERE id=1 against WHERE id=12.
 	shorter, longer := statement, lock.waitingQuery
 	if len(shorter) > len(longer) {
 		shorter, longer = longer, shorter
 	}
 
-	return len(shorter) >= processlistInfoMaxLength-(utf8.UTFMax-1) && strings.HasPrefix(longer, shorter)
+	if !strings.HasPrefix(longer, shorter) {
+		return false
+	}
+
+	// Both sources cut at 1024 bytes, and one may drop a multibyte character split by the cut; any
+	// other shorter text is whole, and as a prefix would match WHERE id=1 against WHERE id=12.
+	if len(shorter) >= processlistInfoMaxLength {
+		return true
+	}
+
+	// The longer text may itself end inside that character.
+	rest := longer[len(shorter):]
+	if !utf8.FullRuneInString(rest) {
+		return true
+	}
+
+	_, size := utf8.DecodeRuneInString(rest)
+
+	return size > 1 && len(shorter)+size > processlistInfoMaxLength
 }
 
 // mapString reads a column from the row as a string regardless of its scanned type.

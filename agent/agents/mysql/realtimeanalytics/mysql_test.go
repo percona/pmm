@@ -1775,7 +1775,9 @@ func TestWaitIsAttachedOnlyToTheStatementThatWaited(t *testing.T) {
 	t.Parallel()
 
 	const update = "UPDATE sbtest1 SET k=k+1 WHERE id=1"
-	longUpdate := "UPDATE sbtest1 SET c='" + strings.Repeat("é", 600) + "' WHERE id=1"
+	// Offset by one byte so that an "é" straddles the 1024-byte cut.
+	longUpdate := "UPDATE sbtest1 SET c='x" + strings.Repeat("é", 600) + "' WHERE id=1"
+	longASCII := "UPDATE sbtest1 SET c='" + strings.Repeat("x", 1000) + "' WHERE id=1"
 
 	for _, tc := range []struct {
 		name     string
@@ -1827,8 +1829,21 @@ func TestWaitIsAttachedOnlyToTheStatementThatWaited(t *testing.T) {
 			// A cut through a multibyte character can leave one source a few bytes shorter.
 			name:     "TruncatedTextSplitCharacter",
 			row:      map[string]any{"conn_id": int64(411), "current_statement": longUpdate[:1024]},
-			graph:    waitOnConnection411(sql.NullInt64{}, longUpdate[:1022]),
+			graph:    waitOnConnection411(sql.NullInt64{}, longUpdate[:1023]),
 			expected: rtav1.BlockedStatus_BLOCKED_STATUS_BLOCKED,
+		},
+		{
+			name:     "TruncatedTextSplitCharacterAgainstTheWholeStatement",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": longUpdate},
+			graph:    waitOnConnection411(sql.NullInt64{}, longUpdate[:1023]),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_BLOCKED,
+		},
+		{
+			// Within a character of the limit, but the next byte is ASCII, so nothing was dropped.
+			name:     "WholeStatementNearTheLimit",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": longASCII[:1021]},
+			graph:    waitOnConnection411(sql.NullInt64{}, longASCII),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_UNATTRIBUTED,
 		},
 		{
 			// A whole statement that happens to start another is a different statement.
