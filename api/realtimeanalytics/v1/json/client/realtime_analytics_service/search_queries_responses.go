@@ -1159,7 +1159,9 @@ type SearchQueriesOKBodyQueriesItems0MySQLPayloadBlockedByItems0 struct {
 	Root bool `json:"root,omitempty"`
 
 	// Lock mode this transaction holds on the contended object, e.g. "X,REC_NOT_GAP" for a row
-	// lock or "SHARED_READ" for a metadata lock. Empty when the server did not report one.
+	// lock or "SHARED_READ" for a metadata lock. For a blocker that is itself waiting for a metadata
+	// lock with priority over this statement's request, such as a pending DDL, the mode it is waiting
+	// for, e.g. "EXCLUSIVE". Empty when the server did not report one.
 	BlockingLockMode string `json:"blocking_lock_mode,omitempty"`
 
 	// True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.

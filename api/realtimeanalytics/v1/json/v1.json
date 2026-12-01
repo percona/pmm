@@ -264,7 +264,7 @@
                                   "x-order": 6
                                 },
                                 "blocking_lock_mode": {
-                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. Empty when the server did not report one.",
+                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. For a blocker that is itself waiting for a metadata\nlock with priority over this statement's request, such as a pending DDL, the mode it is waiting\nfor, e.g. \"EXCLUSIVE\". Empty when the server did not report one.",
                                   "type": "string",
                                   "x-order": 7
                                 },
@@ -658,7 +658,7 @@
                         "x-order": 6
                       },
                       "status_message": {
-                        "description": "Human-readable explanation reported by the agent: why the session failed to start when status\nis ERROR, or what it cannot collect when status is RUNNING. Empty when there is nothing to report.",
+                        "description": "Human-readable explanation of the status: why the session failed to start, or why its pmm-agent\nversion cannot run it, when status is ERROR; what it cannot collect when status is RUNNING.\nEmpty when there is nothing to report.",
                         "type": "string",
                         "x-order": 7
                       }
@@ -796,7 +796,7 @@
                       "x-order": 6
                     },
                     "status_message": {
-                      "description": "Human-readable explanation reported by the agent: why the session failed to start when status\nis ERROR, or what it cannot collect when status is RUNNING. Empty when there is nothing to report.",
+                      "description": "Human-readable explanation of the status: why the session failed to start, or why its pmm-agent\nversion cannot run it, when status is ERROR; what it cannot collect when status is RUNNING.\nEmpty when there is nothing to report.",
                       "type": "string",
                       "x-order": 7
                     }
