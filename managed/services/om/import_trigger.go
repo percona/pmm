@@ -56,6 +56,10 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 		if txErr != nil {
 			return txErr
 		}
+		seedHost, txErr := resolveSeedHost(tx, seedServiceID)
+		if txErr != nil {
+			return txErr
+		}
 		existing, txErr := openImportOperation(tx, seedServiceID)
 		if txErr != nil {
 			return txErr
@@ -68,6 +72,7 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 		operationID = uuid.New().String()
 		params := importParams{
 			SeedServiceID: seedServiceID,
+			SeedHost:      seedHost,
 			AuthSource:    req.GetAuthSource(),
 			Mechanism:     req.GetMechanism(),
 			ProjectID:     req.GetProjectId(),
@@ -163,6 +168,23 @@ func classifyImportSeed(tx *reform.TX, seedServiceID string) (string, string, er
 	}
 	return "", "", status.Errorf(codes.FailedPrecondition,
 		"the seed's cluster %s is %s/%s, which import does not adopt", clusterID, cluster.Origin, cluster.Status)
+}
+
+// resolveSeedHost returns the host the seed scan connects to: the service's own address, or its node's
+// address when the service carries none.
+func resolveSeedHost(tx *reform.TX, seedServiceID string) (string, error) {
+	service, err := models.FindServiceByID(tx.Querier, seedServiceID)
+	if err != nil {
+		return "", status.Errorf(codes.NotFound, "seed service %s was not found", seedServiceID)
+	}
+	if service.Address != nil && *service.Address != "" {
+		return *service.Address, nil
+	}
+	node, err := models.FindNodeByID(tx.Querier, service.NodeID)
+	if err != nil {
+		return "", status.Errorf(codes.Internal, "failed to resolve the seed host: %s", err)
+	}
+	return node.Address, nil
 }
 
 // openImportOperation returns the id of a non-terminal import already open for the seed service so a
