@@ -78,6 +78,8 @@ psql_with_grafana_password() {
 # Gives the grafana role the password Grafana reads, creating the role and the database it owns when missing.
 ensure_grafana_db() {
     echo "Ensuring grafana role and database..."
+    # FILE_COPY makes CREATE DATABASE write the new database to disk itself, rather than leave it to the
+    # shutdown checkpoint, which pg_ctl stop waits for only up to its timeout.
     psql_with_grafana_password <<'SQL'
 SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grafana') AS grafana_role_exists \gset
 \if :grafana_role_exists
@@ -87,7 +89,7 @@ CREATE ROLE grafana LOGIN PASSWORD :'password';
 \endif
 SELECT NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'grafana') AS grafana_db_missing \gset
 \if :grafana_db_missing
-CREATE DATABASE grafana OWNER grafana;
+CREATE DATABASE grafana OWNER grafana STRATEGY FILE_COPY;
 \endif
 SQL
 }
