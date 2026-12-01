@@ -59,6 +59,8 @@ type ClientService interface {
 
 	ConfirmOperation(params *ConfirmOperationParams, opts ...ClientOption) (*ConfirmOperationOK, error)
 
+	ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams, opts ...ClientOption) (*ConfirmUninstallLivePlanOK, error)
+
 	DeleteInventoryConfigOverride(params *DeleteInventoryConfigOverrideParams, opts ...ClientOption) (*DeleteInventoryConfigOverrideOK, error)
 
 	DeleteInventoryHost(params *DeleteInventoryHostParams, opts ...ClientOption) (*DeleteInventoryHostOK, error)
@@ -85,6 +87,8 @@ type ClientService interface {
 
 	GetTopologyRun(params *GetTopologyRunParams, opts ...ClientOption) (*GetTopologyRunOK, error)
 
+	GetUninstallReport(params *GetUninstallReportParams, opts ...ClientOption) (*GetUninstallReportOK, error)
+
 	ListBootstrapRuns(params *ListBootstrapRunsParams, opts ...ClientOption) (*ListBootstrapRunsOK, error)
 
 	ListInventoryHosts(params *ListInventoryHostsParams, opts ...ClientOption) (*ListInventoryHostsOK, error)
@@ -104,6 +108,8 @@ type ClientService interface {
 	TriggerInventoryRefresh(params *TriggerInventoryRefreshParams, opts ...ClientOption) (*TriggerInventoryRefreshOK, error)
 
 	TriggerTopologyCollection(params *TriggerTopologyCollectionParams, opts ...ClientOption) (*TriggerTopologyCollectionOK, error)
+
+	TriggerUninstall(params *TriggerUninstallParams, opts ...ClientOption) (*TriggerUninstallOK, error)
 
 	UpdateInventoryConfig(params *UpdateInventoryConfigParams, opts ...ClientOption) (*UpdateInventoryConfigOK, error)
 
@@ -284,6 +290,50 @@ func (a *Client) ConfirmOperation(params *ConfirmOperationParams, opts ...Client
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*ConfirmOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ConfirmUninstallLivePlan adopts the live plan of a drifted uninstall
+
+Re-seals an uninstall operation that readiness blocked on package drift to the hosts' live package sets, bumps its plan revision and returns it to checking so readiness re-runs. The operator still confirms the re-sealed plan before any host is touched. Fenced by version.
+*/
+func (a *Client) ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams, opts ...ClientOption) (*ConfirmUninstallLivePlanOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewConfirmUninstallLivePlanParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ConfirmUninstallLivePlan",
+		Method:             "POST",
+		PathPattern:        "/v1/om/operations/{operation_id}:confirmLivePlan",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ConfirmUninstallLivePlanReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ConfirmUninstallLivePlanOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ConfirmUninstallLivePlanDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -861,6 +911,50 @@ func (a *Client) GetTopologyRun(params *GetTopologyRunParams, opts ...ClientOpti
 }
 
 /*
+GetUninstallReport gets an uninstall operation s readiness report
+
+Returns what an uninstall operation will remove -- the cluster, each member's host, the paths and packages the teardown deletes -- with each member's readiness, the confirm phrase and the reviewed report digest. The redacted review the operator confirms against; carries no secret.
+*/
+func (a *Client) GetUninstallReport(params *GetUninstallReportParams, opts ...ClientOption) (*GetUninstallReportOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetUninstallReportParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetUninstallReport",
+		Method:             "GET",
+		PathPattern:        "/v1/om/operations/{operation_id}/uninstallReport",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetUninstallReportReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetUninstallReportOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetUninstallReportDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 ListBootstrapRuns lists bootstrap runs po c
 
 Returns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.
@@ -1296,6 +1390,50 @@ func (a *Client) TriggerTopologyCollection(params *TriggerTopologyCollectionPara
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*TriggerTopologyCollectionDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+TriggerUninstall uninstalls a managed cluster
+
+Records a checking uninstall operation that removes a managed cluster PMM installed: it stops the members and deletes the packages, data and config PMM put on each host. Returns as soon as the operation is recorded; the operator confirms it before any host is touched. Poll GetOperation for progress.
+*/
+func (a *Client) TriggerUninstall(params *TriggerUninstallParams, opts ...ClientOption) (*TriggerUninstallOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewTriggerUninstallParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "TriggerUninstall",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}:uninstall",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &TriggerUninstallReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*TriggerUninstallOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*TriggerUninstallDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
