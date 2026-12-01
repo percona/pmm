@@ -86,6 +86,7 @@ import (
 	"github.com/percona/pmm/managed/services/dump"
 	"github.com/percona/pmm/managed/services/grafana"
 	"github.com/percona/pmm/managed/services/ha"
+	"github.com/percona/pmm/managed/services/home"
 	"github.com/percona/pmm/managed/services/inventory"
 	inventorygrpc "github.com/percona/pmm/managed/services/inventory/grpc"
 	"github.com/percona/pmm/managed/services/management"
@@ -397,9 +398,10 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 }
 
 type http1ServerDeps struct {
-	logs       *server.Logs
-	authServer *grafana.AuthServer
-	mcpHandler http.Handler
+	logs        *server.Logs
+	authServer  *grafana.AuthServer
+	mcpHandler  http.Handler
+	homeHandler http.Handler
 }
 
 // runHTTP1Server runs grpc-gateway and other HTTP 1.1 APIs (like auth_request and logs.zip)
@@ -481,6 +483,7 @@ func runHTTP1Server(ctx context.Context, deps *http1ServerDeps) {
 	mux.Handle("/auth_request", deps.authServer)
 	mux.Handle("/mcp", deps.mcpHandler)
 	mux.Handle("/mcp/", deps.mcpHandler)
+	mux.Handle("/v1/home/", deps.homeHandler)
 	mux.Handle("/", proxyMux)
 
 	server := &http.Server{ //nolint:gosec
@@ -1295,6 +1298,8 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		l.Fatalf("Failed to create MCP service: %+v.", err)
 	}
 
+	homeService := home.New(home.Params{Grafana: grafanaClient, L: logrus.WithField("component", "home")})
+
 	l.Info("Starting services...")
 	var wg sync.WaitGroup
 
@@ -1396,9 +1401,10 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	wg.Go(func() {
 		runHTTP1Server(ctx, &http1ServerDeps{
-			logs:       logs,
-			authServer: authServer,
-			mcpHandler: mcpService.Handler(),
+			logs:        logs,
+			authServer:  authServer,
+			mcpHandler:  mcpService.Handler(),
+			homeHandler: homeService.Handler(),
 		})
 	})
 

@@ -23,6 +23,9 @@ packages:
   github.com/percona/pmm/managed/services/checks:
     interfaces:
       agentsRegistry:
+  github.com/percona/pmm/managed/services/home:
+    interfaces:
+      grafanaAPI:
   github.com/percona/pmm/managed/services/inventory:
     interfaces:
       agentService:

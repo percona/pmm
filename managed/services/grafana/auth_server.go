@@ -136,6 +136,9 @@ var rules = map[string]role{
 	// is authorized by its own rule; Viewer is the floor for the endpoint itself.
 	"/mcp": viewer,
 
+	// Personal Home (managed/services/home). Grafana refuses the writes of users who cannot make them.
+	"/v1/home": viewer,
+
 	// kept for backwards compatibility with PMM v2
 	"/v1/readyz":  none,   // redirects to /v1/server/readyz
 	"/v1/version": viewer, // redirects to /v1/server/version

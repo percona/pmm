@@ -1,0 +1,29 @@
+{
+  "editable": true,
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "tags": ["pmm-home"],
+  "panels": [
+    {
+      "id": 1,
+      "type": "pmm-problems-panel",
+      "title": "Needs attention",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 10 }
+    },
+    {
+      "id": 2,
+      "type": "pmm-assistant-panel",
+      "title": "Ask PMM",
+      "gridPos": { "x": 0, "y": 10, "w": 24, "h": 9 }
+    },
+    {
+      "id": 3,
+      "type": "row",
+      "title": "My panels",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": { "x": 0, "y": 19, "w": 24, "h": 1 }
+    }
+  ]
+}
