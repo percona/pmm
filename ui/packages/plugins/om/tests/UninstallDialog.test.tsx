@@ -162,6 +162,18 @@ describe('UninstallDialog', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the confirm phrase verbatim, preserving significant spacing', () => {
+    useUninstallReport.mockReturnValue({
+      data: report({ confirm_phrase: 'REMOVE  ab12cd' }),
+      isError: false,
+    });
+    open();
+    const phrase = screen.getByText(
+      (_, el) => el?.tagName === 'SPAN' && el.textContent === 'REMOVE  ab12cd'
+    );
+    expect(phrase).toHaveStyle({ whiteSpace: 'pre-wrap' });
+  });
+
   it('enables Remove only once the exact confirm phrase is typed, then confirms with the version', () => {
     open();
     const remove = screen.getByRole('button', { name: /Remove cluster/i });
