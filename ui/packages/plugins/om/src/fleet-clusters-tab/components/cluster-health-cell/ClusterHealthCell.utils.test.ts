@@ -82,4 +82,16 @@ describe('healthReason', () => {
       text: 'No members found',
     });
   });
+
+  it('counts a member with a missing or unknown status as not reporting', () => {
+    const missing = undefined as unknown as OmService['status'];
+    const unknown = 'SERVICE_STATUS_PAUSED' as OmService['status'];
+
+    expect(
+      healthReason(rowOf(['SERVICE_STATUS_UP', missing, unknown]))
+    ).toEqual({
+      text: '2 of 3 not reporting',
+      members: ['host-2', 'host-3'],
+    });
+  });
 });
