@@ -658,6 +658,10 @@ type GetOperationOKBodyOperation struct {
 	// Per-host cleanup outcome a destructive kind records when a run is abandoned partway;
 	// empty for an operation that recorded none.
 	ResidualHosts []*GetOperationOKBodyOperationResidualHostsItems0 `json:"residual_hosts"`
+
+	// The om_bootstrap run an install operation created to carry out the install, once it
+	// has one; unset while an install is still checking, and for kinds that run no bootstrap.
+	BootstrapRunID *string `json:"bootstrap_run_id,omitempty"`
 }
 
 // Validate validates this get operation OK body operation

@@ -904,7 +904,10 @@ type Cluster struct {
 	// What buildDocument inferred about this group's shape.
 	Type ClusterType `protobuf:"varint,4,opt,name=type,proto3,enum=om.v1.ClusterType" json:"type,omitempty"`
 	// Reserved for the health pipeline. Always UNSPECIFIED today.
-	Health        ClusterHealth `protobuf:"varint,5,opt,name=health,proto3,enum=om.v1.ClusterHealth" json:"health,omitempty"`
+	Health ClusterHealth `protobuf:"varint,5,opt,name=health,proto3,enum=om.v1.ClusterHealth" json:"health,omitempty"`
+	// Whether Operations manages this cluster: at least one observed service is a live
+	// member of a managed cluster record. A plain monitored cluster is false.
+	Managed       bool `protobuf:"varint,6,opt,name=managed,proto3" json:"managed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -972,6 +975,13 @@ func (x *Cluster) GetHealth() ClusterHealth {
 		return x.Health
 	}
 	return ClusterHealth_CLUSTER_HEALTH_UNSPECIFIED
+}
+
+func (x *Cluster) GetManaged() bool {
+	if x != nil {
+		return x.Managed
+	}
+	return false
 }
 
 // Environment represents one monitoring environment.
@@ -4464,11 +4474,11 @@ func (x *BootstrapMemberConfig) GetBindIp() string {
 	return ""
 }
 
-// TriggerHostBootstrapResponse acknowledges a planned bootstrap run, before any host is touched.
+// TriggerHostBootstrapResponse acknowledges a managed install operation, before any host is touched.
 type TriggerHostBootstrapResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The om_bootstrap run's id. Poll GetBootstrapRun for its progress.
-	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// The install operation's id. Poll GetOperation for its progress.
+	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
 	// Password PMM generated when admin_username came without admin_password.
 	// Only returned here: PMM deletes its copy once the install no longer needs it.
 	GeneratedAdminPassword string `protobuf:"bytes,2,opt,name=generated_admin_password,json=generatedAdminPassword,proto3" json:"generated_admin_password,omitempty"`
@@ -4506,9 +4516,9 @@ func (*TriggerHostBootstrapResponse) Descriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{48}
 }
 
-func (x *TriggerHostBootstrapResponse) GetRunId() string {
+func (x *TriggerHostBootstrapResponse) GetOperationId() string {
 	if x != nil {
-		return x.RunId
+		return x.OperationId
 	}
 	return ""
 }
@@ -5800,8 +5810,11 @@ type Operation struct {
 	// Per-host cleanup outcome a destructive kind records when a run is abandoned partway;
 	// empty for an operation that recorded none.
 	ResidualHosts []*ResidualHost `protobuf:"bytes,19,rep,name=residual_hosts,json=residualHosts,proto3" json:"residual_hosts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The om_bootstrap run an install operation created to carry out the install, once it
+	// has one; unset while an install is still checking, and for kinds that run no bootstrap.
+	BootstrapRunId *string `protobuf:"bytes,20,opt,name=bootstrap_run_id,json=bootstrapRunId,proto3,oneof" json:"bootstrap_run_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Operation) Reset() {
@@ -5965,6 +5978,13 @@ func (x *Operation) GetResidualHosts() []*ResidualHost {
 		return x.ResidualHosts
 	}
 	return nil
+}
+
+func (x *Operation) GetBootstrapRunId() string {
+	if x != nil && x.BootstrapRunId != nil {
+		return *x.BootstrapRunId
+	}
+	return ""
 }
 
 // ResidualHost is one host's cleanup outcome in an abandoned operation's residual-hosts record.
@@ -6829,13 +6849,14 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\f_config_pathB\a\n" +
 	"\x05_argvB\x0e\n" +
 	"\f_observed_atB\r\n" +
-	"\v_last_up_at\"\xc5\x01\n" +
+	"\v_last_up_at\"\xdf\x01\n" +
 	"\aCluster\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tH\x00R\x04name\x88\x01\x01\x122\n" +
 	"\bservices\x18\x02 \x03(\v2\x16.om.v1.TopologyServiceR\bservices\x12\x0e\n" +
 	"\x02id\x18\x03 \x01(\tR\x02id\x12&\n" +
 	"\x04type\x18\x04 \x01(\x0e2\x12.om.v1.ClusterTypeR\x04type\x12,\n" +
-	"\x06health\x18\x05 \x01(\x0e2\x14.om.v1.ClusterHealthR\x06healthB\a\n" +
+	"\x06health\x18\x05 \x01(\x0e2\x14.om.v1.ClusterHealthR\x06health\x12\x18\n" +
+	"\amanaged\x18\x06 \x01(\bR\amanagedB\a\n" +
 	"\x05_name\"f\n" +
 	"\vEnvironment\x12\x1e\n" +
 	"\benv_name\x18\x01 \x01(\tH\x00R\aenvName\x88\x01\x01\x12*\n" +
@@ -7155,9 +7176,9 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\t_priorityB\b\n" +
 	"\x06_votesB\n" +
 	"\n" +
-	"\b_bind_ip\"u\n" +
-	"\x1cTriggerHostBootstrapResponse\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12>\n" +
+	"\b_bind_ip\"\x81\x01\n" +
+	"\x1cTriggerHostBootstrapResponse\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12>\n" +
 	"\x18generated_admin_password\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x16generatedAdminPassword\"\x88\x01\n" +
 	"\rBootstrapStep\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
@@ -7239,7 +7260,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x03key\x18\x02 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x03keyB\r\n" +
 	"\v_cluster_id\"9\n" +
 	"\x1dDeleteSettingOverrideResponse\x12\x18\n" +
-	"\aremoved\x18\x01 \x01(\bR\aremoved\"\x8f\a\n" +
+	"\aremoved\x18\x01 \x01(\bR\aremoved\"\xd3\a\n" +
 	"\tOperation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12!\n" +
@@ -7267,13 +7288,15 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"not_before\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tnotBefore\x12;\n" +
 	"\vdeadline_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"deadlineAt\x12:\n" +
-	"\x0eresidual_hosts\x18\x13 \x03(\v2\x13.om.v1.ResidualHostR\rresidualHostsB\r\n" +
+	"\x0eresidual_hosts\x18\x13 \x03(\v2\x13.om.v1.ResidualHostR\rresidualHosts\x12-\n" +
+	"\x10bootstrap_run_id\x18\x14 \x01(\tH\x06R\x0ebootstrapRunId\x88\x01\x01B\r\n" +
 	"\v_cluster_idB\x16\n" +
 	"\x14_parent_operation_idB\x10\n" +
 	"\x0e_report_digestB\r\n" +
 	"\v_error_codeB\x0f\n" +
 	"\r_confirmed_byB\x0f\n" +
-	"\r_cancelled_by\"U\n" +
+	"\r_cancelled_byB\x13\n" +
+	"\x11_bootstrap_run_id\"U\n" +
 	"\fResidualHost\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x121\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x19.om.v1.ResidualHostStatusR\x06status\"\x8e\x03\n" +

@@ -53,7 +53,7 @@ func TestDriveCheckingBlockingRuleFails(t *testing.T) {
 		Facts: []CheckFact{{Name: "ready"}},
 		Rules: []BlockingRule{func(CheckContext) RuleResult { return RuleResult{Blocked: true, Reason: "not_ready"} }},
 	}
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), blocking, map[string]any{"ready": false}, nil, &fakeScanRequester{}, nil)
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), blocking, map[string]any{"ready": false}, nil, nil, &fakeScanRequester{}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, CheckFailed, outcome)
 
@@ -70,7 +70,7 @@ func TestDriveCheckingAwaitsConfirmation(t *testing.T) {
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(true), passingCheckSet(), readyFacts(), nil, &fakeScanRequester{}, nil)
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(true), passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, AwaitingConfirmation, outcome)
 
@@ -86,7 +86,7 @@ func TestDriveCheckingRunsWithoutConfirmation(t *testing.T) {
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), passingCheckSet(), readyFacts(), nil, &fakeScanRequester{}, fakeCheckProvider{set: passingCheckSet(), facts: readyFacts()})
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, fakeCheckProvider{set: passingCheckSet(), facts: readyFacts()})
 	require.NoError(t, err)
 	assert.Equal(t, StartedRunning, outcome)
 
@@ -111,7 +111,7 @@ func TestDriveCheckingRechecksReadinessUnderLock(t *testing.T) {
 		}},
 	}
 	drifted := fakeCheckProvider{set: set, facts: map[string]any{"ready": false}}
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), set, readyFacts(), nil, &fakeScanRequester{}, drifted)
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), set, readyFacts(), nil, nil, &fakeScanRequester{}, drifted)
 	require.NoError(t, err)
 	assert.Equal(t, StartStaleInput, outcome, "the under-lock re-check catches readiness that drifted since the pre-lock read")
 
@@ -128,7 +128,7 @@ func TestDriveCheckingRequestsRescanWhenStale(t *testing.T) {
 	op.ReportDigest = new("stale-digest")
 
 	fake := &fakeScanRequester{}
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), passingCheckSet(), readyFacts(), nil, fake, nil)
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), passingCheckSet(), readyFacts(), nil, nil, fake, nil)
 	require.NoError(t, err)
 	assert.Equal(t, CheckRescanRequested, outcome)
 	assert.Len(t, fake.requests, 1)
@@ -148,7 +148,7 @@ func TestDriveCheckingRequestsRescanWhenOverAge(t *testing.T) {
 	op.ReportDigest = &digest
 
 	fake := &fakeScanRequester{}
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), checkSet, readyFacts(), map[string]time.Duration{"ready": time.Hour}, fake, nil)
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), checkSet, readyFacts(), map[string]time.Duration{"ready": time.Hour}, nil, fake, nil)
 	require.NoError(t, err)
 	assert.Equal(t, CheckRescanRequested, outcome)
 	assert.Len(t, fake.requests, 1)
