@@ -72,8 +72,8 @@ func TestSummaryCached(t *testing.T) {
 			return false
 		}
 		text := p.Messages[0].OfUser.Content[0].OfText
-		return p.Model == modelID && p.MaxTokens == 1024 && len(p.Tools) == 0 && len(p.System) == 1 &&
-			p.OutputConfig.Effort == anthropic.BetaOutputConfigEffortMedium &&
+		return p.Model == modelID && p.MaxTokens == 4000 && len(p.Tools) == 0 && len(p.System) == 1 &&
+			p.OutputConfig.Effort == anthropic.BetaOutputConfigEffortLow &&
 			text != nil && strings.Contains(text.Text, "Too many connections") && !strings.Contains(text.Text, "from=")
 	})).Return(loadMessage(t, "msg_summary.json"), nil).Once()
 
@@ -101,18 +101,21 @@ func TestSummaryModelFailureIsNotCached(t *testing.T) {
 	t.Parallel()
 
 	s, model, m, h := newSummaryService(t)
-	m.On("Problems", mock.Anything, h).Return(connectionsProblem(""), nil).Times(3)
+	m.On("Problems", mock.Anything, h).Return(connectionsProblem(""), nil).Times(4)
 	model.On("New", mock.Anything, mock.AnythingOfType("anthropic.BetaMessageNewParams")).Return(nil, errors.New("overloaded")).Once()
 	model.On("New", mock.Anything, mock.AnythingOfType("anthropic.BetaMessageNewParams")).Return(loadMessage(t, "msg_refusal.json"), nil).Once()
+	model.On("New", mock.Anything, mock.AnythingOfType("anthropic.BetaMessageNewParams")).Return(loadMessage(t, "msg_thinking_only.json"), nil).Once()
 	model.On("New", mock.Anything, mock.AnythingOfType("anthropic.BetaMessageNewParams")).Return(loadMessage(t, "msg_summary.json"), nil).Once()
 
 	rec := getSummary(t, s, h)
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
 	assert.JSONEq(t, `{"error": "call the model: overloaded"}`, rec.Body.String())
 
-	rec = getSummary(t, s, h)
-	assert.Equal(t, http.StatusInternalServerError, rec.Code)
-	assert.JSONEq(t, `{"error": "the model returned no summary"}`, rec.Body.String())
+	for range 2 {
+		rec = getSummary(t, s, h)
+		assert.Equal(t, http.StatusInternalServerError, rec.Code)
+		assert.JSONEq(t, `{"error": "the model returned no summary"}`, rec.Body.String())
+	}
 
 	rec = getSummary(t, s, h)
 	assert.Equal(t, http.StatusOK, rec.Code)

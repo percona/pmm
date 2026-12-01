@@ -33,7 +33,8 @@ import (
 
 const (
 	summaryTTL        = 5 * time.Minute
-	summaryMaxTokens  = 1024
+	summaryMaxTokens  = 4000
+	summaryEffort     = anthropic.BetaOutputConfigEffortLow
 	noProblemsSummary = "Nothing needs attention right now."
 )
 
@@ -97,7 +98,7 @@ func (s *Service) summarize(ctx context.Context, problems []mcp.Problem) (string
 		return cached.summary, nil
 	}
 
-	msg, err := s.model.New(ctx, modelParams(summarySystemPrompt, "The problems, as JSON:\n"+string(data), summaryMaxTokens))
+	msg, err := s.model.New(ctx, modelParams(summarySystemPrompt, "The problems, as JSON:\n"+string(data), summaryMaxTokens, summaryEffort))
 	if err != nil {
 		return "", fmt.Errorf("call the model: %w", err)
 	}

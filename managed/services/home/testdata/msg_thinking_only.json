@@ -1,0 +1,13 @@
+{
+  "id": "msg_07",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {"type": "thinking", "thinking": "", "signature": "sig-7"}
+  ],
+  "stop_reason": "max_tokens",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {"input_tokens": 500, "output_tokens": 4000}
+}

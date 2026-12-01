@@ -34,6 +34,7 @@ import (
 const (
 	modelID             = "claude-opus-5-5"
 	assistantMaxTokens  = 16000
+	assistantEffort     = anthropic.BetaOutputConfigEffortMedium
 	maxSteps            = 15
 	assistantTimeout    = 120 * time.Second
 	maxPromptRunes      = 1000
@@ -81,12 +82,12 @@ type toolCall struct {
 }
 
 // modelParams is a request to the model with the settings that every request of the Home uses.
-func modelParams(system, prompt string, maxTokens int64) anthropic.BetaMessageNewParams {
+func modelParams(system, prompt string, maxTokens int64, effort anthropic.BetaOutputConfigEffort) anthropic.BetaMessageNewParams {
 	return anthropic.BetaMessageNewParams{
 		Model:        modelID,
 		MaxTokens:    maxTokens,
 		System:       []anthropic.BetaTextBlockParam{{Text: system}},
-		OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortMedium},
+		OutputConfig: anthropic.BetaOutputConfigParam{Effort: effort},
 		Fallbacks:    anthropic.BetaFallbacksParamOfDefault(),
 		Betas:        []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
 		Messages:     []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(prompt))},
@@ -156,7 +157,7 @@ func (s *Service) runAssistant(ctx context.Context, h http.Header, prompt string
 	}
 	defer session.Close() //nolint:errcheck
 
-	params := modelParams(assistantSystemPrompt, prompt, assistantMaxTokens)
+	params := modelParams(assistantSystemPrompt, prompt, assistantMaxTokens, assistantEffort)
 	params.Tools, err = toolParams(ctx, session)
 	if err != nil {
 		return nil, err
