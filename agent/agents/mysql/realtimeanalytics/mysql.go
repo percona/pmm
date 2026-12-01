@@ -72,8 +72,7 @@ const (
 // PROCESSLIST_TIME orders rows when statement latency is NULL (events_statements_current off, the
 // MariaDB default) or belongs to a finished statement; the connection id keeps the order stable.
 // The outer PROCESSLIST_INFO filter drops statements that finished between the two threads reads.
-const currentQueriesSQLTemplate = "\n" + agents.RTAQueryHead + `
-    pps.THREAD_ID AS thd_id,
+const currentQueriesSQLTemplate = "\n" + agents.RTAProcesslistQueryHead + `
     pps.PROCESSLIST_ID AS conn_id,
     IF(pps.NAME IN ('thread/sql/one_connection', 'thread/thread_pool/tp_one_connection'),
        CONCAT(pps.PROCESSLIST_USER, '@', CONVERT(pps.PROCESSLIST_HOST USING utf8mb4)),
@@ -181,8 +180,7 @@ var optionalProcesslistSources = []struct {
 // ORDER BY keeps the deduplicated row stable between collections; rows with an index sort before
 // blocking_conn_id so the waiter's recorded lock keeps its index.
 // Durations are in microseconds but accurate only to a second: innodb_trx timestamps are DATETIME.
-const blockingTransactionsSQL = "\n" + agents.RTAStraightJoinQueryHead + `
-    r.trx_mysql_thread_id AS waiting_conn_id,
+const blockingTransactionsSQL = "\n" + agents.RTARowLockQueryHead + `
     b.trx_mysql_thread_id AS blocking_conn_id,
     TIMESTAMPDIFF(MICROSECOND, r.trx_wait_started, NOW(6)) AS wait_micros,
     TIMESTAMPDIFF(MICROSECOND, b.trx_started, NOW(6)) AS blocker_trx_micros,
@@ -213,8 +211,7 @@ LIMIT 5000`
 //
 // The lock_table column arrives quoted (`db`.`tbl`), so its backticks are stripped to match.
 // STRAIGHT_JOIN drives from INNODB_LOCK_WAITS for the same reason as in blockingTransactionsSQL.
-const innodbLockWaitsSQL = "\n" + agents.RTAStraightJoinQueryHead + `
-    r.trx_mysql_thread_id AS waiting_conn_id,
+const innodbLockWaitsSQL = "\n" + agents.RTARowLockQueryHead + `
     b.trx_mysql_thread_id AS blocking_conn_id,
     TIMESTAMPDIFF(MICROSECOND, r.trx_wait_started, NOW(6)) AS wait_micros,
     TIMESTAMPDIFF(MICROSECOND, b.trx_started, NOW(6)) AS blocker_trx_micros,
@@ -244,16 +241,16 @@ LIMIT 5000`
 // metadataLockWaitsSQL reads the metadata-lock wait graph (e.g. a DDL behind an open transaction),
 // which data_lock_waits never shows; sys.schema_table_lock_waits needs EXECUTE on sys too.
 //
-// MDL waits are not recorded as such, so each PENDING request is paired with every other lock on
-// the same object, GRANTED or PENDING, and metadataLockHoldsUp keeps the pairs MySQL's compatibility
-// rules make a wait: an incompatible holder, or a pending request with priority (a statement queued
-// behind a pending DDL names the DDL, which names its own holders). STRAIGHT_JOIN drives from the
-// PENDING side, empty on a healthy server.
+// MDL waits are not recorded as such, so each PENDING request is paired with the other locks on the
+// same object that can hold it up: every GRANTED one, and the PENDING ones whose mode can have
+// priority over it, so N statements queued behind one DDL make N rows, not N². Of those pairs, the
+// agent keeps the ones MySQL's compatibility rules make a wait (metadataLockHoldsUp): an incompatible
+// holder, or a pending request with priority (a statement queued behind a pending DDL names the DDL,
+// which names its own holders). STRAIGHT_JOIN drives from the PENDING side, empty on a healthy server.
 // Objects compare NULL-safely: GLOBAL, COMMIT and BACKUP LOCK rows have no schema or name.
 // ORDER BY puts a connection's granted lock before its pending one, so the held mode is reported.
 // The transaction timer is read only while ACTIVE: its row keeps the final value after commit.
-const metadataLockWaitsSQL = "\n" + agents.RTAStraightJoinQueryHead + `
-    tw.PROCESSLIST_ID AS waiting_conn_id,
+var metadataLockWaitsSQL = strings.Replace("\n"+agents.RTAMetadataLockQueryHead+`
     tg.PROCESSLIST_ID AS blocking_conn_id,
     w.LOCK_TYPE AS requested_mode,
     g.LOCK_TYPE AS blocking_mode,
@@ -277,7 +274,7 @@ JOIN performance_schema.metadata_locks g
   ON g.OBJECT_TYPE <=> w.OBJECT_TYPE
   AND g.OBJECT_SCHEMA <=> w.OBJECT_SCHEMA
   AND g.OBJECT_NAME <=> w.OBJECT_NAME
-  AND g.LOCK_STATUS IN ('GRANTED', 'PENDING')
+  AND (g.LOCK_STATUS = 'GRANTED' OR (g.LOCK_STATUS = 'PENDING' AND {{pending_priority}}))
   AND g.OWNER_THREAD_ID <> w.OWNER_THREAD_ID
 JOIN performance_schema.threads tw ON tw.THREAD_ID = w.OWNER_THREAD_ID
 JOIN performance_schema.threads tg ON tg.THREAD_ID = g.OWNER_THREAD_ID
@@ -287,7 +284,7 @@ LEFT JOIN performance_schema.events_statements_current ws ON ws.THREAD_ID = w.OW
 WHERE w.LOCK_STATUS = 'PENDING'
   AND tw.PROCESSLIST_ID IS NOT NULL
 ORDER BY waiting_conn_id, blocking_conn_id, blocking_pending
-LIMIT 5000`
+LIMIT 5000`, "{{pending_priority}}", mdlPendingPriorityCondition(), 1)
 
 // MySQLRTA extracts Real-Time Analytics data (currently running DB queries) from MySQL.
 type MySQLRTA struct {
@@ -317,8 +314,10 @@ type MySQLRTA struct {
 	metadataLockProbePending bool
 	// sqlTextMaxLength is performance_schema_max_sql_text_length, zero when it could not be read.
 	sqlTextMaxLength int
-	// warnings are startup findings reported in the RUNNING status message.
+	// warnings are findings reported in the RUNNING status message.
 	warnings []string
+	// reportedWarnings counts the warnings already sent, so a finding made later is sent too.
+	reportedWarnings int
 	// rowLockSource stays empty until selectRowLockSource finds this server's wait table.
 	rowLockSource lockSource
 }
@@ -423,10 +422,7 @@ func (m *MySQLRTA) Run(ctx context.Context) {
 		return
 	}
 
-	m.changes <- agents.Change{
-		Status:        inventoryv1.AgentStatus_AGENT_STATUS_RUNNING,
-		StatusMessage: strings.Join(m.warnings, "\n"),
-	}
+	m.changes <- *m.runningChange()
 
 	ticker := time.NewTicker(m.collectInterval)
 	defer ticker.Stop()
@@ -450,6 +446,16 @@ func (m *MySQLRTA) Run(ctx context.Context) {
 				defer collecting.Store(false)
 
 				rtaQueryBucket, err := m.collectProcessList(curCtx)
+
+				// A probe retried during collection can add a finding.
+				if change := m.newWarningsChange(); change != nil {
+					select {
+					case <-curCtx.Done():
+						return
+					case m.changes <- *change:
+					}
+				}
+
 				if err != nil {
 					m.l.Warnf("processlist collection failed: %v", err)
 					return
@@ -576,7 +582,26 @@ func enableRemedy(consumer string, consumerOn bool, instrument string, instrumen
 	return fmt.Sprintf("Enable %s (%s, or %s in the config)", pronoun, strings.Join(statements, "; "), strings.Join(config, " and "))
 }
 
-// warnUserf logs a startup finding and keeps it for the RUNNING status message.
+// runningChange reports RUNNING with every finding so far.
+func (m *MySQLRTA) runningChange() *agents.Change {
+	m.reportedWarnings = len(m.warnings)
+
+	return &agents.Change{
+		Status:        inventoryv1.AgentStatus_AGENT_STATUS_RUNNING,
+		StatusMessage: strings.Join(m.warnings, "\n"),
+	}
+}
+
+// newWarningsChange returns a RUNNING change when a finding was made since the last one, else nil.
+func (m *MySQLRTA) newWarningsChange() *agents.Change {
+	if len(m.warnings) == m.reportedWarnings {
+		return nil
+	}
+
+	return m.runningChange()
+}
+
+// warnUserf logs a finding and keeps it for the RUNNING status message.
 func (m *MySQLRTA) warnUserf(format string, args ...any) {
 	message := fmt.Sprintf(format, args...)
 	m.l.Warn(message)
@@ -1407,14 +1432,7 @@ func (m *MySQLRTA) buildQueryData(row map[string]any, graph *blockingGraph) *rta
 	}
 }
 
-// waitingStatementMatches reports whether row is the statement the lock graph saw waiting: by event
-// id when both have one, else by text, else assumed true.
-//
-// Both texts are cut at 1024 bytes: current_statement is PROCESSLIST_INFO, and the waiting query is
-// INNODB_TRX.trx_query (row locks) or PROCESSLIST_INFO (metadata locks). A cut can split a multibyte
-// character, which the server may drop, so a text within utf8.UTFMax-1 bytes of the limit counts as
-// cut and matches a longer text it starts. Any shorter text must be equal: as a prefix it would match
-// a different statement, such as WHERE id=1 against WHERE id=12.
+// waitingStatementMatches reports whether row is the statement the lock graph saw waiting: by event id, else by text, else true.
 func waitingStatementMatches(row map[string]any, lock waiterLock) bool {
 	if row["statement_event_id"] != nil && lock.waitingEventID.Valid {
 		return mapInt(row, "statement_event_id") == lock.waitingEventID.Int64
@@ -1428,6 +1446,12 @@ func waitingStatementMatches(row map[string]any, lock waiterLock) bool {
 	if statement == lock.waitingQuery {
 		return true
 	}
+
+	// Both texts are cut at 1024 bytes: current_statement is PROCESSLIST_INFO, and the waiting query
+	// is INNODB_TRX.trx_query (row locks) or PROCESSLIST_INFO (metadata locks). A cut can split a
+	// multibyte character, which the server may drop, so a text within utf8.UTFMax-1 bytes of the
+	// limit counts as cut. A shorter text is whole: as a prefix it would match a different statement,
+	// such as WHERE id=1 against WHERE id=12.
 
 	shorter, longer := statement, lock.waitingQuery
 	if len(shorter) > len(longer) {

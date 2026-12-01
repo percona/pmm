@@ -1017,6 +1017,8 @@ func TestMetadataLockInstrumentProbeRetryCanFindItDisabled(t *testing.T) {
 	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
 		WillReturnError(errors.New("invalid connection"))
 	m.checkMetadataLockInstrument(t.Context())
+	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, m.runningChange().Status)
+	assert.Nil(t, m.newWarningsChange(), "a transient error is not a finding")
 
 	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
 		WillReturnRows(sqlmock.NewRows([]string{"ENABLED"}).AddRow("NO"))
@@ -1025,6 +1027,13 @@ func TestMetadataLockInstrumentProbeRetryCanFindItDisabled(t *testing.T) {
 	require.NotNil(t, graph)
 	assert.False(t, graph.complete)
 	assert.True(t, m.metadataLocks.unsupported)
+
+	// The finding reaches the session's status message, once.
+	change := m.newWarningsChange()
+	require.NotNil(t, change)
+	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, change.Status)
+	assert.Contains(t, change.StatusMessage, "The "+metadataLockInstrument+" instrument is disabled")
+	assert.Nil(t, m.newWarningsChange())
 
 	// Disabled is permanent: neither the probe nor metadata_locks runs again.
 	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())

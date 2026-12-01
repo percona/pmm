@@ -14,6 +14,13 @@
 
 package realtimeanalytics
 
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
 // mdlModes is a set of metadata lock modes, one bit per LOCK_TYPE of performance_schema.metadata_locks.
 type mdlModes uint16
 
@@ -119,9 +126,9 @@ var mdlScopedObjectTypes = map[string]struct{}{
 	"CHECK CONSTRAINT": {},
 }
 
-// metadataLockHoldsUp reports whether another connection's lock, granted or pending, keeps a request
-// for requested on the same object waiting. An unknown mode, such as MariaDB's BACKUP_* ones, counts
-// as holding it up, so no real blocker is dropped.
+// metadataLockHoldsUp reports whether another connection's lock, granted or pending, keeps a request on the same object waiting.
+//
+// An unknown mode, such as MariaDB's BACKUP_* ones, counts as holding it up, so no real blocker is dropped.
 func metadataLockHoldsUp(objectType, requested, other string, otherPending bool) bool {
 	strategy := mdlObjectStrategy
 	if _, scoped := mdlScopedObjectTypes[objectType]; scoped {
@@ -141,4 +148,32 @@ func metadataLockHoldsUp(objectType, requested, other string, otherPending bool)
 	}
 
 	return modes&otherMode != 0
+}
+
+// mdlPendingPriorityCondition is SQL that is false for a pending lock g that cannot have priority over request w.
+//
+// It only narrows what metadataLockWaitsSQL reads; metadataLockHoldsUp still decides. The object and
+// scoped matrices agree on the modes they share, so one CASE on the requested mode serves both, and
+// an unknown mode on either side stays in.
+func mdlPendingPriorityCondition() string {
+	names := slices.Sorted(maps.Keys(mdlModeByName))
+
+	var condition strings.Builder
+	condition.WriteString("CASE w.LOCK_TYPE")
+	for _, requested := range names {
+		mode := mdlModeByName[requested]
+		priority := mdlObjectStrategy.pending[mode] | mdlScopedStrategy.pending[mode]
+
+		var never []string
+		for _, other := range names {
+			if mdlModeByName[other]&priority == 0 {
+				never = append(never, "'"+other+"'")
+			}
+		}
+
+		fmt.Fprintf(&condition, " WHEN '%s' THEN g.LOCK_TYPE NOT IN (%s)", requested, strings.Join(never, ", "))
+	}
+	condition.WriteString(" ELSE TRUE END")
+
+	return condition.String()
 }
