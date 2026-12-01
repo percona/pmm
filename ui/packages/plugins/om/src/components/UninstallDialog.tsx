@@ -356,7 +356,14 @@ export const UninstallDialog = ({
             {report.ready && (
               <Box>
                 <Typography variant="body2" sx={{ mb: 1 }}>
-                  Type <strong>{report.confirm_phrase}</strong> to confirm.
+                  Type{' '}
+                  <Box
+                    component="span"
+                    sx={{ fontWeight: 700, whiteSpace: 'pre-wrap' }}
+                  >
+                    {report.confirm_phrase}
+                  </Box>{' '}
+                  to confirm.
                 </Typography>
                 <TextField
                   fullWidth

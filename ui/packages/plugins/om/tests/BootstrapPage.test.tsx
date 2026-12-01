@@ -80,8 +80,11 @@ vi.mock('../src/inventoryHooks', () => ({
       mutateAsync: async (request: Record<string, unknown>) => {
         triggerCalls.push(request);
         const accepted: OmHostBootstrapAccepted = request.adminPassword
-          ? { run_id: 'run-1' }
-          : { run_id: 'run-1', generated_admin_password: 'generated-secret' };
+          ? { operation_id: 'operation-1' }
+          : {
+              operation_id: 'operation-1',
+              generated_admin_password: 'generated-secret',
+            };
         setData(accepted);
         return accepted;
       },
