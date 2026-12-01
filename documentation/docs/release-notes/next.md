@@ -14,6 +14,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
+- [PMM-12502](https://perconadev.atlassian.net/browse/PMM-12502): Added an **Environment** filter to the MySQL, PostgreSQL, MongoDB, PXC/Galera, ProxySQL and HAProxy dashboards that didn't have one, such as [MySQL InnoDB Details](../reference/dashboards/dashboard-mysql-innodb-details.md).
+
 ## ✅ Fixed issues
 
 - [PMM-15773](https://perconadev.atlassian.net/browse/PMM-15773): Fixed an issue where a node could stop sending metrics when another `vmagent` process held the metrics queue of PMM Client. PMM Client now stops a `vmagent` that was left running from before it started. If another process takes the queue later, PMM Client logs which process holds it. PMM Server load no longer rises while a `vmagent` keeps failing to start.
