@@ -238,3 +238,42 @@ func TestOmSettingsProjectScope(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+func TestOmSettingsProjectSecret(t *testing.T) {
+	db := omTestDB(t)
+	reg := models.NewOmSettingsRegistry()
+	require.NoError(t, reg.Register(models.OmSettingDef{Key: "api_token", Scopes: []models.OmSettingScope{models.OmSettingGlobal, models.OmSettingProject}, Secret: true}))
+
+	p1, err := models.CreateOmProject(db.Querier, "P1", nil)
+	require.NoError(t, err)
+	p2, err := models.CreateOmProject(db.Querier, "P2", nil)
+	require.NoError(t, err)
+
+	write := func(target models.OmSettingTarget, tok string) {
+		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, target, nil, "a", map[string]json.RawMessage{"api_token": json.RawMessage(`"` + tok + `"`)}))
+	}
+	currentCount := func(where string, args ...any) int {
+		var n int
+		require.NoError(t, db.QueryRow("SELECT count(*) FROM om_secrets WHERE purpose='setting' AND discriminator='api_token' AND generation='current' AND "+where, args...).Scan(&n))
+		return n
+	}
+
+	write(models.ProjectSettingTarget(p1.ID), "p1tok")
+	write(models.ProjectSettingTarget(p2.ID), "p2tok")
+	write(models.GlobalSettingTarget(), "gtok")
+
+	assert.Equal(t, 1, currentCount("project_id = $1", p1.ID))
+	assert.Equal(t, 1, currentCount("project_id = $1", p2.ID))
+	assert.Equal(t, 1, currentCount("cluster_id IS NULL AND project_id IS NULL"))
+
+	write(models.ProjectSettingTarget(p1.ID), "p1tok2")
+	assert.Equal(t, 1, currentCount("project_id = $1", p1.ID))
+	assert.Equal(t, 1, currentCount("project_id = $1", p2.ID))
+	assert.Equal(t, 1, currentCount("cluster_id IS NULL AND project_id IS NULL"))
+
+	got := effective(mustGet(t, db.Querier, reg, models.ProjectSettingTarget(p1.ID)), "api_token")
+	assert.True(t, got.Secret)
+	assert.True(t, got.IsSet)
+	assert.Equal(t, models.OmSettingSourceProject, got.Source)
+	assert.Nil(t, got.Value)
+}
