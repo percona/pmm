@@ -36,6 +36,18 @@ func driveChecking(
 	if op.ClusterID == nil && !kind.ClusterLess {
 		return "", errors.New("driver needs a cluster-scoped operation")
 	}
+	if kind.SealPlan != nil {
+		outcome, err := kind.SealPlan(op, facts, subjectFacts)
+		if err != nil {
+			return "", err
+		}
+		switch {
+		case outcome.Pending:
+			return requestRescan(op, scanRequester)
+		case outcome.Changed:
+			return resealPlan(ctx, db, op, outcome.Params)
+		}
+	}
 	digest, err := computeReportDigest(checkSet, facts)
 	if err != nil {
 		return "", err
@@ -121,6 +133,22 @@ func requestRescan(op *models.OmOperation, scanRequester ScanRequester) (StartOu
 	return CheckRescanRequested, nil
 }
 
+// resealPlan writes a kind's rewritten params and bumps the plan revision, leaving the operation checking
+// so the next tick scans the newly sealed subjects; the confirm CAS fences a confirm raised before it.
+func resealPlan(ctx context.Context, db *reform.DB, op *models.OmOperation, params []byte) (StartOutcome, error) {
+	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		_, err := tx.Exec(
+			"UPDATE om_operations SET params = $1, params_revision = params_revision + 1, version = version + 1 "+
+				"WHERE id = $2 AND status = 'checking' AND version = $3",
+			params, op.ID, op.Version)
+		return err
+	})
+	if err != nil {
+		return "", fmt.Errorf("failed to reseal plan: %w", err)
+	}
+	return CheckRescanRequested, nil
+}
+
 // failChecking moves a checking operation to failed with a stable error code naming the block.
 func failChecking(ctx context.Context, db *reform.DB, op *models.OmOperation, reason string) (StartOutcome, error) {
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
@@ -136,9 +164,8 @@ func failChecking(ctx context.Context, db *reform.DB, op *models.OmOperation, re
 	return CheckFailed, nil
 }
 
-// awaitConfirmation seals the reviewed report digest and moves a checking operation to
-// awaiting_confirmation; the plan revision sealed at report time is what the confirm CAS fences.
-// A kind that requires one also seals the server-validated confirm phrase here.
+// awaitConfirmation seals the reviewed report digest (and any confirm phrase) and moves a checking
+// operation to awaiting_confirmation; the confirm CAS fences that digest and the already-sealed plan.
 func awaitConfirmation(ctx context.Context, db *reform.DB, op *models.OmOperation, digest, phrase string) (StartOutcome, error) {
 	var phrasePtr *string
 	if phrase != "" {
