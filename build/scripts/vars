@@ -24,7 +24,7 @@ full_pmm_version=${full_pmm_version//\//-}
 
 # Only release branches get a clean version, dev-latest and FBs keep the
 # suffix so they don't send telemetry
-if [[ ${pmm_branch} =~ pmm-3.* ]]; then
+if [[ ${pmm_branch} =~ ^pmm-3\. ]]; then
     full_pmm_version=${pmm_base_version}
 fi
 
