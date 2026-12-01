@@ -44,4 +44,16 @@ describe('ClusterHealthBadge', () => {
       ).not.toBeNull();
     }
   );
+
+  it("spaces the icon as a chip icon, over the row's own background", () => {
+    render(
+      <ThemeContextProvider themeOptions={pmmThemeOptions}>
+        <ClusterHealthBadge health="healthy" />
+      </ThemeContextProvider>
+    );
+
+    const icon = screen.getByTestId('om-cluster-health-icon-healthy');
+    expect(icon).toHaveClass('MuiChip-icon');
+    expect(icon.querySelector('path')).toHaveAttribute('fill', 'transparent');
+  });
 });
