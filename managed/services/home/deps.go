@@ -23,9 +23,10 @@ import (
 	"github.com/percona/pmm/managed/services/mcp"
 )
 
-// pmmMCP lists the problems that need attention.
+// pmmMCP lists the problems that need attention and runs the queries of new panels.
 type pmmMCP interface {
 	Problems(ctx context.Context, h http.Header) (mcp.ProblemsResult, error)
+	PreviewQuery(ctx context.Context, h http.Header, expr string) (mcp.QueryPreview, error)
 }
 
 // grafanaAPI calls Grafana as the user who made the request.

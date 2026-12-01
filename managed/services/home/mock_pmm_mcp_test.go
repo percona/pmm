@@ -16,6 +16,34 @@ type mockPmmMCP struct {
 	mock.Mock
 }
 
+// PreviewQuery provides a mock function with given fields: ctx, h, expr
+func (_m *mockPmmMCP) PreviewQuery(ctx context.Context, h http.Header, expr string) (mcp.QueryPreview, error) {
+	ret := _m.Called(ctx, h, expr)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PreviewQuery")
+	}
+
+	var r0 mcp.QueryPreview
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, http.Header, string) (mcp.QueryPreview, error)); ok {
+		return rf(ctx, h, expr)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, http.Header, string) mcp.QueryPreview); ok {
+		r0 = rf(ctx, h, expr)
+	} else {
+		r0 = ret.Get(0).(mcp.QueryPreview)
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, http.Header, string) error); ok {
+		r1 = rf(ctx, h, expr)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // Problems provides a mock function with given fields: ctx, h
 func (_m *mockPmmMCP) Problems(ctx context.Context, h http.Header) (mcp.ProblemsResult, error) {
 	ret := _m.Called(ctx, h)

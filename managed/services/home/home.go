@@ -49,6 +49,7 @@ func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/home/ensure", s.handleEnsure)
 	mux.HandleFunc("GET /v1/home/problems", s.handleProblems)
+	mux.HandleFunc("POST /v1/home/panels", s.handleCreatePanel)
 	return mux
 }
 
