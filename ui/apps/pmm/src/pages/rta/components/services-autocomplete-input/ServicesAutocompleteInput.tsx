@@ -29,12 +29,11 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
   ...props
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  // MUI does not expose its highlighted option to the row, where the cluster toggle lives. Nor does
-  // it report a highlight it drops on close or typing, so those clear it here.
-  const [highlighted, setHighlighted] = useState<{
-    option: ServiceOption;
-    byKeyboard: boolean;
-  } | null>(null);
+  // MUI reports only highlights the user makes, so this holds the cluster toggle's Space to them; the
+  // highlighted row itself is read from aria-activedescendant, which MUI also moves on its own.
+  const [keyboardHighlightId, setKeyboardHighlightId] = useState<string | null>(
+    null
+  );
   const services = 'sessions' in props ? props.sessions : props.services;
   const serviceOptions = useMemo(() => getServiceOptions(services), [services]);
   const selectedServices = useMemo(
@@ -85,19 +84,25 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
       return;
     }
 
+    const input = event.target as HTMLInputElement;
+    const activeId = input.getAttribute('aria-activedescendant');
+    const optionId = activeId
+      ? input.ownerDocument.getElementById(activeId)?.dataset.optionId
+      : undefined;
+    const option = serviceOptions.find(({ id }) => id === optionId);
+
     if (
       !isOpen ||
-      !highlighted ||
-      highlighted.option.type !== 'cluster' ||
-      isOptionDisabled(highlighted.option)
+      !option ||
+      option.type !== 'cluster' ||
+      isOptionDisabled(option)
     ) {
       return;
     }
 
     if (
       event.key === ' ' &&
-      (!highlighted.byKeyboard ||
-        (event.target as HTMLInputElement).value !== '')
+      (keyboardHighlightId !== option.id || input.value !== '')
     ) {
       return;
     }
@@ -106,7 +111,7 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
     event.defaultMuiPrevented = true;
     event.preventDefault();
 
-    handleClusterToggle(highlighted.option);
+    handleClusterToggle(option);
   };
 
   return (
@@ -116,19 +121,14 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
       onOpen={() => setIsOpen(true)}
       onClose={() => {
         setIsOpen(false);
-        setHighlighted(null);
-      }}
-      onInputChange={(_event, _value, reason) => {
-        if (reason === 'input') {
-          setHighlighted(null);
-        }
+        setKeyboardHighlightId(null);
       }}
       options={serviceOptions}
       value={selectedServices}
       onChange={handleServiceChange}
       onHighlightChange={(_event, option, reason) =>
-        setHighlighted(
-          option ? { option, byKeyboard: reason === 'keyboard' } : null
+        setKeyboardHighlightId(
+          option && reason === 'keyboard' ? option.id : null
         )
       }
       onKeyDown={handleKeyDown}
@@ -163,6 +163,7 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
         <ServiceOptionComponent
           {...props}
           key={option.id}
+          data-option-id={option.id}
           option={option}
           selected={selected}
           disabled={isOptionDisabled(option)}

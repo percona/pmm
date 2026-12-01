@@ -199,6 +199,20 @@ describe('ServicesAutocompleteInput', () => {
     expect(onServiceIdsChange).not.toHaveBeenCalledWith(['a', 'b']);
   });
 
+  it('keeps a cluster highlighted through a search that leaves it listed', () => {
+    const { input, onServiceIdsChange } = renderPicker();
+
+    typeSearch(input, 'cl');
+    highlightByKeyboard(input, 'cluster-1');
+    typeSearch(input, 'clu');
+    expect(
+      document.querySelector('.MuiAutocomplete-option.Mui-focused')
+    ).toHaveTextContent('cluster-1');
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onServiceIdsChange).toHaveBeenCalledWith(['a', 'b']);
+  });
+
   it('clears a fully selected cluster with Enter', () => {
     const { input, onServiceIdsChange } = renderPicker(['a', 'b']);
 
