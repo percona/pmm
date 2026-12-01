@@ -312,6 +312,8 @@ type MySQLRTA struct {
 	metadataLocks lockSourceState
 	// metadataLockProbePending is set while the metadata lock instrument's state is unknown.
 	metadataLockProbePending bool
+	// metadataLockProbeFailing keeps a failing instrument probe's warning to once per outage.
+	metadataLockProbeFailing bool
 	// sqlTextMaxLength is performance_schema_max_sql_text_length, zero when it could not be read.
 	sqlTextMaxLength int
 	// warnings are findings reported in the RUNNING status message.
@@ -736,9 +738,7 @@ func (m *MySQLRTA) probeCurrentQueries(ctx context.Context) error {
 // MySQL 8.0) the table is empty, which looks like a server with no waits.
 const metadataLockInstrument = "wait/lock/metadata/sql/mdl"
 
-// checkMetadataLockInstrument disables the metadata lock source unless its instrument is on, so an
-// empty table is never reported as NOT_BLOCKED. An error that may be transient leaves the source
-// off until a later collection reads the instrument.
+// checkMetadataLockInstrument disables the metadata lock source unless its instrument is on, so an empty table is never reported as NOT_BLOCKED.
 func (m *MySQLRTA) checkMetadataLockInstrument(ctx context.Context) {
 	var enabled string
 	err := m.db.QueryRowContext(ctx,
@@ -761,10 +761,11 @@ func (m *MySQLRTA) checkMetadataLockInstrument(ctx context.Context) {
 		return
 	}
 
+	// A possibly transient error leaves the source off until a later collection reads the instrument.
 	if err != nil {
 		m.metadataLockProbePending = true
-		if !m.metadataLocks.unavailable {
-			m.metadataLocks.unavailable = true
+		if !m.metadataLockProbeFailing {
+			m.metadataLockProbeFailing = true
 			m.l.Warnf("Could not read the %s instrument state; will try again: %v", metadataLockInstrument, err)
 		}
 
@@ -772,6 +773,7 @@ func (m *MySQLRTA) checkMetadataLockInstrument(ctx context.Context) {
 	}
 
 	m.metadataLockProbePending = false
+	m.metadataLockProbeFailing = false
 
 	if !strings.EqualFold(enabled, "YES") {
 		m.metadataLocks.unsupported = true

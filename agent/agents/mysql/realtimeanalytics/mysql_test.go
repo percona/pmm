@@ -30,6 +30,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"github.com/percona/go-mysql/query"
 	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -1008,6 +1009,34 @@ func TestMetadataLockInstrumentProbeRetriesATransientError(t *testing.T) {
 	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows())
 	assert.NotNil(t, m.collectBlockingTransactionsOrWarn(t.Context()))
 	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestMetadataLockQueryFailureAfterAProbeOutageIsWarned(t *testing.T) {
+	t.Parallel()
+
+	m, mock := newMockedRTA(t)
+	logger, hook := logrustest.NewNullLogger()
+	m.l = logrus.NewEntry(logger)
+
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnError(context.DeadlineExceeded)
+	m.checkMetadataLockInstrument(t.Context())
+
+	// The probe recovers, then metadata_locks itself fails: that outage is warned on its own.
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnRows(sqlmock.NewRows([]string{"ENABLED"}).AddRow("YES"))
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	mock.ExpectQuery("metadata_locks").WillReturnError(errors.New("invalid connection"))
+	hook.Reset()
+	graph := m.collectBlockingTransactionsOrWarn(t.Context())
+	require.NotNil(t, graph)
+	assert.False(t, graph.complete)
+	require.NoError(t, mock.ExpectationsWereMet())
+
+	entry := hook.LastEntry()
+	require.NotNil(t, entry)
+	assert.Equal(t, logrus.WarnLevel, entry.Level)
+	assert.Equal(t, "metadata lock details are unavailable: failed to query the metadata lock wait graph: invalid connection", entry.Message)
 }
 
 func TestMetadataLockInstrumentProbeRetryCanFindItDisabled(t *testing.T) {
