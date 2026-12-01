@@ -43,6 +43,18 @@ var listMetricsCall = &mcp.CallToolParams{
 	Arguments: map[string]any{"search": "pg_stat_activity", "service_name": "pg-orders-02"},
 }
 
+var createPanelCall = &mcp.CallToolParams{
+	Name: "pmm_create_panel",
+	Arguments: map[string]any{
+		"title": "Active connections of pg-orders-02",
+		"type":  "timeseries",
+		"queries": []any{
+			map[string]any{"expr": `sum(pg_stat_activity_count{service_name="pg-orders-02"})`, "legend": "active"},
+			map[string]any{"expr": `pg_settings_max_connections{service_name="pg-orders-02"}`, "legend": "max_connections"},
+		},
+	},
+}
+
 func loadMessage(t *testing.T, name string) *anthropic.BetaMessage {
 	t.Helper()
 
@@ -152,17 +164,7 @@ func TestAssistantCreatesPanel(t *testing.T) {
 			result != nil && result.ToolUseID == "toolu_01" && !result.IsError.Value &&
 			len(result.Content) == 1 && result.Content[0].OfText.Text == "pg_stat_activity_count\npg_settings_max_connections"
 	})).Return(loadMessage(t, "msg_create_panel.json"), nil).Once()
-	session.On("CallTool", mock.Anything, &mcp.CallToolParams{
-		Name: "pmm_create_panel",
-		Arguments: map[string]any{
-			"title": "Active connections of pg-orders-02",
-			"type":  "timeseries",
-			"queries": []any{
-				map[string]any{"expr": `sum(pg_stat_activity_count{service_name="pg-orders-02"})`, "legend": "active"},
-				map[string]any{"expr": `pg_settings_max_connections{service_name="pg-orders-02"}`, "legend": "max_connections"},
-			},
-		},
-	}).Return(&mcp.CallToolResult{
+	session.On("CallTool", mock.Anything, createPanelCall).Return(&mcp.CallToolResult{
 		Content: []mcp.Content{&mcp.TextContent{Text: "Added panel 4 to your Home."}},
 		StructuredContent: map[string]any{
 			"panel_id":      float64(4),
@@ -265,23 +267,79 @@ func TestAssistantRefusesUnlistedTool(t *testing.T) {
 func TestAssistantToolError(t *testing.T) {
 	t.Parallel()
 
-	s, model, session, h := newAssistantService(t)
-	expectSession(session, toolList(allowedTools...))
-	model.On("New", mock.Anything, messagesLen(1)).Return(loadMessage(t, "msg_list_metrics.json"), nil).Once()
-	session.On("CallTool", mock.Anything, listMetricsCall).Return(&mcp.CallToolResult{
-		IsError: true,
-		Content: []mcp.Content{&mcp.TextContent{Text: "invalid_input: unknown service"}},
-	}, nil).Once()
-	model.On("New", mock.Anything, mock.MatchedBy(func(p anthropic.BetaMessageNewParams) bool {
-		result := toolResultOf(p)
-		return len(p.Messages) == 3 && result != nil && result.ToolUseID == "toolu_01" && result.IsError.Value &&
-			len(result.Content) == 1 && result.Content[0].OfText.Text == "invalid_input: unknown service"
-	})).Return(loadMessage(t, "msg_end_turn.json"), nil).Once()
+	for name, tc := range map[string]struct {
+		result *mcp.CallToolResult
+		err    error
+		text   string
+	}{
+		"error result": {
+			result: &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "invalid_input: unknown service"}}},
+			text:   "invalid_input: unknown service",
+		},
+		"failed call": {
+			err:  errors.New("connection reset by peer"),
+			text: "connection reset by peer",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	res := decodeAssistant(t, postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`))
+			s, model, session, h := newAssistantService(t)
+			expectSession(session, toolList(allowedTools...))
+			model.On("New", mock.Anything, messagesLen(1)).Return(loadMessage(t, "msg_list_metrics.json"), nil).Once()
+			session.On("CallTool", mock.Anything, listMetricsCall).Return(tc.result, tc.err).Once()
+			model.On("New", mock.Anything, mock.MatchedBy(func(p anthropic.BetaMessageNewParams) bool {
+				result := toolResultOf(p)
+				return len(p.Messages) == 3 && result != nil && result.ToolUseID == "toolu_01" && result.IsError.Value &&
+					len(result.Content) == 1 && result.Content[0].OfText.Text == tc.text
+			})).Return(loadMessage(t, "msg_end_turn.json"), nil).Once()
 
-	assert.Equal(t, []assistantStep{{Tool: "pmm_list_metrics", OK: false, Summary: "invalid_input: unknown service"}}, res.Steps)
-	assert.Nil(t, res.Panel)
+			res := decodeAssistant(t, postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`))
+
+			assert.Equal(t, []assistantStep{{Tool: "pmm_list_metrics", OK: false, Summary: tc.text}}, res.Steps)
+			assert.Nil(t, res.Panel)
+		})
+	}
+}
+
+func TestAssistantPanelOnlyFromSuccess(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		result *mcp.CallToolResult
+		ok     bool
+	}{
+		"error result": {
+			result: &mcp.CallToolResult{
+				IsError:           true,
+				Content:           []mcp.Content{&mcp.TextContent{Text: "invalid_input: query 1 returned no data"}},
+				StructuredContent: map[string]any{"panel_id": float64(4), "dashboard_url": "/graph/d/pmm-home-u7"},
+			},
+		},
+		"no panel id": {
+			result: &mcp.CallToolResult{
+				Content:           []mcp.Content{&mcp.TextContent{Text: "Added panel to your Home."}},
+				StructuredContent: map[string]any{"dashboard_url": "/graph/d/pmm-home-u7"},
+			},
+			ok: true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			s, model, session, h := newAssistantService(t)
+			expectSession(session, toolList(allowedTools...))
+			model.On("New", mock.Anything, messagesLen(1)).Return(loadMessage(t, "msg_create_panel.json"), nil).Once()
+			session.On("CallTool", mock.Anything, createPanelCall).Return(tc.result, nil).Once()
+			model.On("New", mock.Anything, messagesLen(3)).Return(loadMessage(t, "msg_end_turn.json"), nil).Once()
+
+			res := decodeAssistant(t, postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`))
+
+			require.Len(t, res.Steps, 1)
+			assert.Equal(t, tc.ok, res.Steps[0].OK)
+			assert.Nil(t, res.Panel)
+		})
+	}
 }
 
 func TestAssistantStepLimit(t *testing.T) {
@@ -302,20 +360,42 @@ func TestAssistantStepLimit(t *testing.T) {
 func TestAssistantTimeout(t *testing.T) {
 	t.Parallel()
 
-	s, model, session, h := newAssistantService(t)
-	s.assistantTimeout = 50 * time.Millisecond
-	expectSession(session, toolList(allowedTools...))
-	model.On("New", mock.Anything, messagesLen(1)).Return(loadMessage(t, "msg_list_metrics.json"), nil).Once()
-	session.On("CallTool", mock.Anything, listMetricsCall).Return(textResult("pg_stat_activity_count"), nil).Once()
-	model.On("New", mock.Anything, messagesLen(3)).Run(func(args mock.Arguments) {
+	waitForDeadline := func(args mock.Arguments) {
 		<-args.Get(0).(context.Context).Done()
-	}).Return(nil, context.DeadlineExceeded).Once()
+	}
 
-	res := decodeAssistant(t, postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`))
+	t.Run("in the model", func(t *testing.T) {
+		t.Parallel()
 
-	assert.Equal(t, "I ran out of time.", res.Message)
-	assert.Nil(t, res.Panel)
-	assert.Equal(t, []assistantStep{{Tool: "pmm_list_metrics", OK: true, Summary: "pg_stat_activity_count"}}, res.Steps)
+		s, model, session, h := newAssistantService(t)
+		s.assistantTimeout = 50 * time.Millisecond
+		expectSession(session, toolList(allowedTools...))
+		model.On("New", mock.Anything, messagesLen(1)).Return(loadMessage(t, "msg_list_metrics.json"), nil).Once()
+		session.On("CallTool", mock.Anything, listMetricsCall).Return(textResult("pg_stat_activity_count"), nil).Once()
+		model.On("New", mock.Anything, messagesLen(3)).Run(waitForDeadline).Return(nil, context.DeadlineExceeded).Once()
+
+		res := decodeAssistant(t, postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`))
+
+		assert.Equal(t, "I ran out of time.", res.Message)
+		assert.Nil(t, res.Panel)
+		assert.Equal(t, []assistantStep{{Tool: "pmm_list_metrics", OK: true, Summary: "pg_stat_activity_count"}}, res.Steps)
+	})
+
+	t.Run("in a tool", func(t *testing.T) {
+		t.Parallel()
+
+		s, model, session, h := newAssistantService(t)
+		s.assistantTimeout = 50 * time.Millisecond
+		expectSession(session, toolList(allowedTools...))
+		model.On("New", mock.Anything, messagesLen(1)).Return(loadMessage(t, "msg_list_metrics.json"), nil).Once()
+		session.On("CallTool", mock.Anything, listMetricsCall).Run(waitForDeadline).Return(nil, context.DeadlineExceeded).Once()
+
+		res := decodeAssistant(t, postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`))
+
+		assert.Equal(t, "I ran out of time.", res.Message)
+		assert.Nil(t, res.Panel)
+		assert.Equal(t, []assistantStep{{Tool: "pmm_list_metrics", OK: false, Summary: "context deadline exceeded"}}, res.Steps)
+	})
 }
 
 func TestAssistantRefusal(t *testing.T) {

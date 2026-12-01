@@ -46,6 +46,7 @@ type Service struct {
 	model            modelAPI
 	connect          connectFunc
 	assistantTimeout time.Duration
+	now              func() time.Time
 	l                *logrus.Entry
 
 	summariesMu sync.Mutex
@@ -60,6 +61,7 @@ func New(p Params) *Service {
 		model:            p.Model,
 		connect:          connectLoopback(cmp.Or(p.MCPEndpoint, defaultMCPEndpoint)),
 		assistantTimeout: assistantTimeout,
+		now:              time.Now,
 		l:                p.L,
 		summaries:        make(map[string]cachedSummary),
 	}

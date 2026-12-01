@@ -94,7 +94,7 @@ func (s *Service) summarize(ctx context.Context, problems []mcp.Problem) (string
 	s.summariesMu.Lock()
 	cached, ok := s.summaries[key]
 	s.summariesMu.Unlock()
-	if ok && time.Now().Before(cached.expires) {
+	if ok && s.now().Before(cached.expires) {
 		return cached.summary, nil
 	}
 
@@ -107,7 +107,7 @@ func (s *Service) summarize(ctx context.Context, problems []mcp.Problem) (string
 		return "", errNoSummary
 	}
 
-	now := time.Now()
+	now := s.now()
 	s.summariesMu.Lock()
 	defer s.summariesMu.Unlock()
 	maps.DeleteFunc(s.summaries, func(_ string, c cachedSummary) bool { return now.After(c.expires) })

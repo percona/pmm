@@ -32,12 +32,17 @@ func TestConnectLoopbackSendsCallerHeaders(t *testing.T) {
 	t.Parallel()
 
 	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, nil)
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true})
+	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
+		Stateless:                  true,
+		DisableLocalhostProtection: true,
+	})
 	var mu sync.Mutex
 	var got []http.Header
+	var hosts []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		got = append(got, r.Header.Clone())
+		hosts = append(hosts, r.Host)
 		mu.Unlock()
 		handler.ServeHTTP(w, r)
 	}))
@@ -59,6 +64,9 @@ func TestConnectLoopbackSendsCallerHeaders(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	require.NotEmpty(t, got)
+	for _, host := range hosts {
+		assert.Equal(t, "pmm.example.com", host)
+	}
 	for _, rh := range got {
 		assert.Equal(t, "Basic abc", rh.Get("Authorization"))
 		assert.Equal(t, "grafana_session=xyz", rh.Get("Cookie"))

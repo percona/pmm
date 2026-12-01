@@ -21,6 +21,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/sirupsen/logrus"
@@ -83,6 +84,35 @@ func TestSummaryCached(t *testing.T) {
 		assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		assert.JSONEq(t, `{"summary": "pg-orders-02 is close to max_connections and needs attention first."}`, rec.Body.String())
 	}
+}
+
+func TestSummaryCacheExpires(t *testing.T) {
+	t.Parallel()
+
+	s, model, m, h := newSummaryService(t)
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	m.On("Problems", mock.Anything, h).Return(connectionsProblem(""), nil).Times(3)
+	model.On("New", mock.Anything, mock.AnythingOfType("anthropic.BetaMessageNewParams")).Return(loadMessage(t, "msg_summary.json"), nil).Twice()
+
+	for _, after := range []time.Duration{0, 5*time.Minute - time.Second, 5*time.Minute + time.Second} {
+		now = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC).Add(after)
+		rec := getSummary(t, s, h)
+
+		assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	}
+}
+
+func TestSummaryProblemsError(t *testing.T) {
+	t.Parallel()
+
+	s, _, m, h := newSummaryService(t)
+	m.On("Problems", mock.Anything, h).Return(mcp.ProblemsResult{}, errors.New("loopback unavailable")).Once()
+
+	rec := getSummary(t, s, h)
+
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	assert.JSONEq(t, `{"error": "loopback unavailable"}`, rec.Body.String())
 }
 
 func TestSummaryNoProblems(t *testing.T) {
