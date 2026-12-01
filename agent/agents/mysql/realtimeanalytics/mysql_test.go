@@ -51,6 +51,23 @@ func TestCoerceValue(t *testing.T) {
 	emptyValue := coerceValue(sql.RawBytes(""))
 	assert.NotNil(t, emptyValue)
 	assert.Empty(t, emptyValue)
+
+	// ParseFloat accepts these, but JSON has no number for them.
+	for _, text := range []string{"NaN", "nan", "inf", "-Inf", "Infinity", "+infinity", "1e400"} {
+		assert.Equal(t, text, coerceValue(sql.RawBytes(text)), text)
+	}
+}
+
+func TestBuildQueryDataKeepsNonFiniteTextInRawJSON(t *testing.T) {
+	t.Parallel()
+
+	qd := (&MySQLRTA{l: logrus.NewEntry(logrus.New())}).buildQueryData(map[string]any{
+		"conn_id":           int64(1),
+		"current_statement": "SELECT 1",
+		"program_name":      coerceValue(sql.RawBytes("NaN")),
+	}, nil)
+	assert.Contains(t, qd.QueryRawJson, `"program_name": "NaN"`)
+	assert.Equal(t, "NaN", qd.GetMySqlPayload().GetProgramName())
 }
 
 func TestMapHelpers(t *testing.T) {
@@ -801,9 +818,10 @@ func TestCurrentQueriesSQLIsBounded(t *testing.T) {
 	assert.Less(t, limitAt, selAt, "the limit must sit inside the derived table, not after the whole query")
 	assert.Equal(t, 1, strings.Count(query, "LIMIT "), "exactly one limit, and it is the derived table's")
 	// Latency is NULL on stock MariaDB, so PROCESSLIST_TIME must come before the connection id:
-	// sorting by id alone would truncate away the newest connections of a pile-up.
+	// sorting by id alone would truncate away the newest connections of a pile-up. A finished
+	// statement's timer is stale, so it must not rank a long-running statement low.
 	assert.Contains(t, query,
-		"ORDER BY COALESCE(s.TIMER_WAIT, 0) DESC, COALESCE(t.PROCESSLIST_TIME, 0) DESC, t.PROCESSLIST_ID")
+		"ORDER BY IF(s.END_EVENT_ID IS NULL, COALESCE(s.TIMER_WAIT, 0), 0) DESC, COALESCE(t.PROCESSLIST_TIME, 0) DESC, t.PROCESSLIST_ID")
 	// The outer query repeats the filter in case a statement finishes between the two reads.
 	assert.Contains(t, query, "WHERE pps.PROCESSLIST_INFO IS NOT NULL")
 }
@@ -1717,6 +1735,7 @@ func TestWaitIsAttachedOnlyToTheStatementThatWaited(t *testing.T) {
 	t.Parallel()
 
 	const update = "UPDATE sbtest1 SET k=k+1 WHERE id=1"
+	longUpdate := "UPDATE sbtest1 SET c='" + strings.Repeat("é", 600) + "' WHERE id=1"
 
 	for _, tc := range []struct {
 		name     string
@@ -1758,11 +1777,38 @@ func TestWaitIsAttachedOnlyToTheStatementThatWaited(t *testing.T) {
 			expected: rtav1.BlockedStatus_BLOCKED_STATUS_BLOCKED,
 		},
 		{
-			// The processlist and INNODB_TRX cut a long statement at different lengths.
+			// Both sources cut a long statement at 1024 bytes.
 			name:     "TruncatedText",
-			row:      map[string]any{"conn_id": int64(411), "current_statement": update},
-			graph:    waitOnConnection411(sql.NullInt64{}, update[:12]),
+			row:      map[string]any{"conn_id": int64(411), "current_statement": longUpdate[:1024]},
+			graph:    waitOnConnection411(sql.NullInt64{}, longUpdate[:1024]),
 			expected: rtav1.BlockedStatus_BLOCKED_STATUS_BLOCKED,
+		},
+		{
+			// A cut through a multibyte character can leave one source a few bytes shorter.
+			name:     "TruncatedTextSplitCharacter",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": longUpdate[:1024]},
+			graph:    waitOnConnection411(sql.NullInt64{}, longUpdate[:1022]),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_BLOCKED,
+		},
+		{
+			// A whole statement that happens to start another is a different statement.
+			name:     "PrefixOfADifferentStatement",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": update},
+			graph:    waitOnConnection411(sql.NullInt64{}, update+"2"),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_UNATTRIBUTED,
+		},
+		{
+			name:     "PrefixOfADifferentStatementReversed",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": update + "2"},
+			graph:    waitOnConnection411(sql.NullInt64{}, update),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_UNATTRIBUTED,
+		},
+		{
+			// Short of the limit by more than a split character, so the text is whole.
+			name:     "ShortPrefixOfALongStatement",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": longUpdate[:1024]},
+			graph:    waitOnConnection411(sql.NullInt64{}, longUpdate[:1000]),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_UNATTRIBUTED,
 		},
 		{
 			// The source that answered saw this connection wait, even with the other one missing.

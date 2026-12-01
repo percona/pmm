@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,7 +70,7 @@ const (
 // The view is not used, nor its current_memory column: the per-thread memory aggregate costs ~10x.
 // LIMIT sits in the derived table so the outer joins run only for the rows kept.
 // PROCESSLIST_TIME orders rows when statement latency is NULL (events_statements_current off, the
-// MariaDB default); the connection id keeps the order stable between collections.
+// MariaDB default) or belongs to a finished statement; the connection id keeps the order stable.
 // The outer PROCESSLIST_INFO filter drops statements that finished between the two threads reads.
 const currentQueriesSQLTemplate = `
 SELECT /* pmm-agent:rta */
@@ -118,7 +119,7 @@ FROM (
       AND t.PROCESSLIST_ID <> CONNECTION_ID()
       AND t.PROCESSLIST_INFO IS NOT NULL
       AND t.PROCESSLIST_COMMAND NOT IN ('Sleep', 'Daemon')
-    ORDER BY COALESCE(s.TIMER_WAIT, 0) DESC, COALESCE(t.PROCESSLIST_TIME, 0) DESC, t.PROCESSLIST_ID
+    ORDER BY IF(s.END_EVENT_ID IS NULL, COALESCE(s.TIMER_WAIT, 0), 0) DESC, COALESCE(t.PROCESSLIST_TIME, 0) DESC, t.PROCESSLIST_ID
     LIMIT {{limit}}
 ) sel
 JOIN performance_schema.threads pps ON pps.THREAD_ID = sel.THREAD_ID
@@ -1311,6 +1312,7 @@ func scanRow(rows *sql.Rows, columns []string) (map[string]any, error) {
 
 // coerceValue turns a raw value into nil, int64, float64 or string for native JSON types. Any
 // numeric-looking string becomes a number, so it is unfit for zero-padded ids or wide integers.
+// NaN and infinities stay strings: JSON has no number for them.
 func coerceValue(b sql.RawBytes) any {
 	if b == nil {
 		return nil
@@ -1324,7 +1326,7 @@ func coerceValue(b sql.RawBytes) any {
 	}
 
 	f, floatErr := strconv.ParseFloat(s, 64)
-	if floatErr == nil {
+	if floatErr == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
 		return f
 	}
 
@@ -1414,7 +1416,13 @@ func (m *MySQLRTA) buildQueryData(row map[string]any, graph *blockingGraph) *rta
 }
 
 // waitingStatementMatches reports whether row is the statement the lock graph saw waiting: by event
-// id when both have one, else by text prefix (the sources truncate differently), else assumed true.
+// id when both have one, else by text, else assumed true.
+//
+// Both texts are cut at 1024 bytes: current_statement is PROCESSLIST_INFO, and the waiting query is
+// INNODB_TRX.trx_query (row locks) or PROCESSLIST_INFO (metadata locks). A cut can split a multibyte
+// character, which the server may drop, so a text within utf8.UTFMax-1 bytes of the limit counts as
+// cut and matches a longer text it starts. Any shorter text must be equal: as a prefix it would match
+// a different statement, such as WHERE id=1 against WHERE id=12.
 func waitingStatementMatches(row map[string]any, lock waiterLock) bool {
 	if row["statement_event_id"] != nil && lock.waitingEventID.Valid {
 		return mapInt(row, "statement_event_id") == lock.waitingEventID.Int64
@@ -1425,7 +1433,16 @@ func waitingStatementMatches(row map[string]any, lock waiterLock) bool {
 		return true
 	}
 
-	return strings.HasPrefix(statement, lock.waitingQuery) || strings.HasPrefix(lock.waitingQuery, statement)
+	if statement == lock.waitingQuery {
+		return true
+	}
+
+	shorter, longer := statement, lock.waitingQuery
+	if len(shorter) > len(longer) {
+		shorter, longer = longer, shorter
+	}
+
+	return len(shorter) >= processlistInfoMaxLength-(utf8.UTFMax-1) && strings.HasPrefix(longer, shorter)
 }
 
 // mapString reads a column from the row as a string regardless of its scanned type.
