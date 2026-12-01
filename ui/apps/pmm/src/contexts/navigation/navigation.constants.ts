@@ -46,6 +46,11 @@ import {
   SearchInsightsIcon,
   SupportDiagnosticsIcon,
 } from '@percona/peak-ui';
+import {
+  OM_ROUTE_AUTOMATIONS,
+  OM_ROUTE_NODES,
+  OM_ROUTE_SETTINGS,
+} from '@pmm/plugins-om';
 import { NavItem } from 'types/navigation.types';
 
 //
@@ -868,18 +873,18 @@ export const NAV_OM: NavItem[] = [
     // Its install form, at nodes/install, starts from a node selection here.
     id: 'om-nodes',
     text: 'Nodes',
-    url: `${OM_PATH}/nodes`,
+    url: `${OM_PATH}/${OM_ROUTE_NODES}`,
     matches: ['*'],
   },
   {
     id: 'om-automations',
     text: 'Automations',
-    url: `${OM_PATH}/automations`,
+    url: `${OM_PATH}/${OM_ROUTE_AUTOMATIONS}`,
   },
   {
     id: 'om-settings',
     text: 'Settings',
-    url: `${OM_PATH}/settings`,
+    url: `${OM_PATH}/${OM_ROUTE_SETTINGS}`,
   },
 ];
 
