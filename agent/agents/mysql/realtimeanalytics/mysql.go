@@ -249,10 +249,13 @@ LIMIT 5000`
 // metadataLockWaitsSQL reads the metadata-lock wait graph (e.g. a DDL behind an open transaction),
 // which data_lock_waits never shows; sys.schema_table_lock_waits needs EXECUTE on sys too.
 //
-// MDL waits are not recorded as such, so edges pair PENDING requests with GRANTED holders of
-// the same object; STRAIGHT_JOIN drives from the PENDING side, empty on a healthy server.
+// MDL waits are not recorded as such, so each PENDING request is paired with every other lock on
+// the same object, GRANTED or PENDING, and metadataLockHoldsUp keeps the pairs MySQL's compatibility
+// rules make a wait: an incompatible holder, or a pending request with priority (a statement queued
+// behind a pending DDL names the DDL, which names its own holders). STRAIGHT_JOIN drives from the
+// PENDING side, empty on a healthy server.
 // Objects compare NULL-safely: GLOBAL, COMMIT and BACKUP LOCK rows have no schema or name.
-// A holder with a compatible mode is still a blocker: MDL grants queue behind a pending EXCLUSIVE.
+// ORDER BY puts a connection's granted lock before its pending one, so the held mode is reported.
 // The transaction timer is read only while ACTIVE: its row keeps the final value after commit.
 const metadataLockWaitsSQL = `
 SELECT /* pmm-agent:rta */ STRAIGHT_JOIN
@@ -272,6 +275,8 @@ SELECT /* pmm-agent:rta */ STRAIGHT_JOIN
         WHEN w.OBJECT_SCHEMA IS NOT NULL THEN w.OBJECT_SCHEMA
         ELSE w.OBJECT_TYPE
     END AS locked_table,
+    w.OBJECT_TYPE AS object_type,
+    g.LOCK_STATUS = 'PENDING' AS blocking_pending,
     IF(ws.END_EVENT_ID IS NULL, ws.EVENT_ID, NULL) AS waiting_event_id,
     tw.PROCESSLIST_INFO AS waiting_query
 FROM performance_schema.metadata_locks w
@@ -279,7 +284,7 @@ JOIN performance_schema.metadata_locks g
   ON g.OBJECT_TYPE <=> w.OBJECT_TYPE
   AND g.OBJECT_SCHEMA <=> w.OBJECT_SCHEMA
   AND g.OBJECT_NAME <=> w.OBJECT_NAME
-  AND g.LOCK_STATUS = 'GRANTED'
+  AND g.LOCK_STATUS IN ('GRANTED', 'PENDING')
   AND g.OWNER_THREAD_ID <> w.OWNER_THREAD_ID
 JOIN performance_schema.threads tw ON tw.THREAD_ID = w.OWNER_THREAD_ID
 JOIN performance_schema.threads tg ON tg.THREAD_ID = g.OWNER_THREAD_ID
@@ -288,7 +293,7 @@ LEFT JOIN performance_schema.events_transactions_current tx ON tx.THREAD_ID = tg
 LEFT JOIN performance_schema.events_statements_current ws ON ws.THREAD_ID = w.OWNER_THREAD_ID
 WHERE w.LOCK_STATUS = 'PENDING'
   AND tw.PROCESSLIST_ID IS NOT NULL
-ORDER BY waiting_conn_id, blocking_conn_id
+ORDER BY waiting_conn_id, blocking_conn_id, blocking_pending
 LIMIT 5000`
 
 // MySQLRTA extracts Real-Time Analytics data (currently running DB queries) from MySQL.
@@ -916,6 +921,8 @@ type lockEdge struct {
 	blockingMode       string
 	waitingEventID     sql.NullInt64
 	waitingQuery       string
+	// compatible marks a lock that does not hold the waiter up; the row still identifies the waiter.
+	compatible bool
 }
 
 // lockSource is one of the two independent ways a MySQL statement can be stuck.
@@ -996,15 +1003,18 @@ var metadataLockSource = lockSource{
 	scan: func(rows *sql.Rows) (*lockEdge, error) {
 		var edge lockEdge
 		var blockerTrxPicos sql.NullInt64
-		var requestedMode, blockingMode sql.NullString
+		var requestedMode, blockingMode, objectType sql.NullString
 		var blockingCommand, blockingUser, blockingQuery, lockedTable, waitingQuery sql.NullString
+		var blockingPending bool
 
 		err := rows.Scan(new(sql.RawBytes), &edge.waitingConnID, &edge.blockingConnID, &requestedMode, &blockingMode,
 			&blockingCommand, &blockingUser, &blockerTrxPicos, &blockingQuery, &lockedTable,
-			&edge.waitingEventID, &waitingQuery)
+			&objectType, &blockingPending, &edge.waitingEventID, &waitingQuery)
 		if err != nil {
 			return nil, err
 		}
+
+		edge.compatible = !metadataLockHoldsUp(objectType.String, requestedMode.String, blockingMode.String, blockingPending)
 
 		edge.waitingQuery = waitingQuery.String
 
@@ -1169,7 +1179,7 @@ func (m *MySQLRTA) readLockEdges(ctx context.Context, source lockSource) (*sourc
 		}
 
 		// A background thread holding a metadata lock has no connection id; the waiter still counts.
-		if !edge.blockingConnID.Valid {
+		if edge.compatible || !edge.blockingConnID.Valid {
 			continue
 		}
 
