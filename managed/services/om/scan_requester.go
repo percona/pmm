@@ -78,13 +78,20 @@ func newInventoryScanRequester(db *reform.DB, l *logrus.Entry, client *extension
 // nodes and a cluster operation its members, so the request always carries a non-null subject list.
 func (r *inventoryScanRequester) RequestScan(operationID, profile, idempotencyKey string) error {
 	subjects := []scanSubject{}
-	if profile == scanProfileInstallCheck {
+	switch profile {
+	case scanProfileInstallCheck:
 		nodes, err := r.installSubjects(operationID)
 		if err != nil {
 			return err
 		}
 		subjects = append(subjects, nodes...)
-	} else {
+	case scanProfileImportCheck:
+		candidates, err := r.importSubjects(operationID)
+		if err != nil {
+			return err
+		}
+		subjects = append(subjects, candidates...)
+	default:
 		members, err := r.operationMemberSubjects(operationID)
 		if err != nil {
 			return err
@@ -133,6 +140,41 @@ func (r *inventoryScanRequester) installSubjects(operationID string) ([]scanSubj
 		subjects = append(subjects, scanSubject{
 			SubjectKind: subjectKindInstallNode, SubjectKey: nodeID, Host: params.Hosts[nodeID],
 		})
+	}
+	return subjects, nil
+}
+
+// importSubjects lists an import operation's scan subjects from params - the seed host until SealPlan
+// discovers the members, then one per preallocated member (import has no cluster members during checking).
+func (r *inventoryScanRequester) importSubjects(operationID string) ([]scanSubject, error) {
+	row, err := r.db.FindByPrimaryKeyFrom(models.OmOperationTable, operationID)
+	if err != nil {
+		if errors.Is(err, reform.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to read operation '%s': %w", operationID, err)
+	}
+	op := row.(*models.OmOperation) //nolint:forcetypeassert
+	if op.Kind != importKind {
+		return nil, nil
+	}
+	params := importParamsOf(op)
+	if len(params.Members) == 0 {
+		if params.SeedHost == "" {
+			return nil, nil
+		}
+		return []scanSubject{{
+			SubjectKind: subjectKindImportCandidate, SubjectKey: params.SeedHost,
+			Host: params.SeedHost, ServiceID: params.SeedServiceID,
+		}}, nil
+	}
+	subjects := make([]scanSubject, 0, len(params.Members))
+	for _, member := range params.Members {
+		subject := scanSubject{SubjectKind: subjectKindImportCandidate, SubjectKey: member.Host, Host: member.Host}
+		if member.ServiceID != nil {
+			subject.ServiceID = *member.ServiceID
+		}
+		subjects = append(subjects, subject)
 	}
 	return subjects, nil
 }
