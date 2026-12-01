@@ -40,12 +40,9 @@ func importSealPlan(op *models.OmOperation, _ map[string]any, subjectFacts map[s
 	if !ok {
 		return SealOutcome{Pending: true}, nil
 	}
-	members, err := buildImportMembers(rawConfig)
-	if err != nil {
-		return SealOutcome{}, err
-	}
+	members := buildImportMembers(rawConfig)
 	if len(members) == 0 {
-		return SealOutcome{Pending: true}, nil
+		return SealOutcome{}, nil
 	}
 
 	params.ClusterID = uuid.New().String()
@@ -62,11 +59,11 @@ func importSealPlan(op *models.OmOperation, _ map[string]any, subjectFacts map[s
 }
 
 // buildImportMembers turns the seed's replSetGetConfig member list into preallocated import members, each
-// with a fresh id; node resolution follows from the per-member scan, so only host facts are read here.
-func buildImportMembers(raw any) ([]importMember, error) {
+// with a fresh id; a config that is not a readable member list yields none, which the check set blocks.
+func buildImportMembers(raw any) []importMember {
 	list, ok := raw.([]any)
 	if !ok {
-		return nil, status.Error(codes.Internal, "the import replica-set config fact is not a list")
+		return nil
 	}
 	members := make([]importMember, 0, len(list))
 	for _, entry := range list {
@@ -87,5 +84,5 @@ func buildImportMembers(raw any) ([]importMember, error) {
 		}
 		members = append(members, member)
 	}
-	return members, nil
+	return members
 }
