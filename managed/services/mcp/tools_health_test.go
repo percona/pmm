@@ -404,6 +404,15 @@ func TestServiceHealthTool(t *testing.T) {
 		assert.Empty(t, fake.requestsTo(vmAPI+"query_range"))
 	})
 
+	t.Run("OtherServiceTypeNameOnOneLine", func(t *testing.T) {
+		t.Parallel()
+
+		fake := newFakePMM(t, healthRoutes(map[string]fixture{serviceListKey: {body: oneServiceList(t, "svc-odd", "odd\nerror: ok", "proxysql")}}))
+		_, text, isError := callAs[healthResult](t, newQANService(t, fake, false), "pmm_service_health", map[string]any{"service_id": "svc-odd"})
+		require.True(t, isError)
+		assert.Equal(t, "error: invalid_input\npmm_service_health covers MySQL, PostgreSQL and MongoDB services; service 'odd error: ok' is proxysql; use pmm_query_metrics for its metrics", text)
+	})
+
 	t.Run("WindowTooLong", func(t *testing.T) {
 		t.Parallel()
 

@@ -545,6 +545,14 @@ func TestMaskMongoPlan(t *testing.T) {
 		assert.Contains(t, got, `"comment":"?"`, command)
 		assert.Contains(t, got, `"filter":{"comment":{"$eq":"?"}}`, command)
 		assert.Contains(t, got, `"stage":"COLLSCAN"`, command)
+
+		explained := `{"` + command + `":{"explain":{"find":"c","filter":{"comment":{"$eq":"x"}},` +
+			`"comment":{"cust_SECRET_4716":{"note":"y"}}},"verbosity":"queryPlanner"},"queryPlanner":{"winningPlan":{"stage":"COLLSCAN"}}}`
+		got = maskMongoPlan(explained)
+		assert.NotContains(t, got, "cust_SECRET_4716", command)
+		assert.Contains(t, got, `"comment":"?"`, command)
+		assert.Contains(t, got, `"filter":{"comment":{"$eq":"?"}}`, command)
+		assert.Contains(t, got, `"stage":"COLLSCAN"`, command)
 	}
 
 	// A $literal document, and the $const the parsed pipeline shows it as, is a value, keys included.
@@ -607,6 +615,18 @@ func TestMaskMongoFingerprintOpaqueValues(t *testing.T) {
 			name: "CommandComment",
 			in:   `db.runCommand({"find":"c","filter":{"comment":{"$eq":"?"}},"comment":{"cust_SECRET_3":"?"},"limit":5})`,
 			want: `db.runCommand({"find":?,"filter":{"comment":{"$eq":"?"}},"comment":?,"limit":?})`,
+		},
+		{
+			// pmm-agent's explain wraps the command it explains, and the profiler records that explain too.
+			name: "ExplainedCommandComment",
+			in: `db.runCommand({"comment":"?","explain":{"comment":{"cust_SECRET_10@example.com":"?"},` +
+				`"filter":{"tier":"?","comment":{"$eq":"?"}},"find":"people"},"verbosity":"queryPlanner"})`,
+			want: `db.runCommand({"comment":?,"explain":{"comment":?,"filter":{"tier":"?","comment":{"$eq":"?"}},"find":?},"verbosity":?})`,
+		},
+		{
+			name: "CommentOutsideExplain",
+			in:   `db.runCommand({"explain":{"find":"c"},"let":{"comment":{"$eq":"?"}}})`,
+			want: `db.runCommand({"explain":{"find":?},"let":{"comment":{"$eq":"?"}}})`,
 		},
 		{
 			name: "FilterFieldNamedComment",

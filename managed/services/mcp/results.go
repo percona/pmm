@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -97,8 +98,8 @@ func partErrorOf(err error) *partError {
 	return &partError{Code: te.code, Message: te.message}
 }
 
-// lineBreak matches a line break: CRLF, or one of the characters that end a line.
-var lineBreak = regexp.MustCompile(`\r\n|[\n\v\f\r\x{85}\x{2028}\x{2029}]`)
+// lineBreak matches a line break: CRLF, or one of the characters that end a line, as Python's str.splitlines splits them.
+var lineBreak = regexp.MustCompile(`\r\n|[\n\v\f\r\x1c\x1d\x1e\x{85}\x{2028}\x{2029}]`)
 
 // indentLines indents every line of s by three spaces, so that a multi-line value such as a statement stays inside its entry of a text.
 func indentLines(s string) string {
@@ -110,10 +111,13 @@ func oneLine(s string) string {
 	return echo(collapseSpace(s))
 }
 
-// collapseSpace replaces each run of whitespace in s, newlines included, with one space.
+// collapseSpace replaces each run of whitespace and line breaks in s with one space.
 func collapseSpace(s string) string {
-	return strings.Join(strings.Fields(s), " ")
+	return strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(separators, r) }), " ")
 }
+
+// separators are the file, group and record separators, which lineBreak counts as line breaks and unicode.IsSpace not as space.
+const separators = "\x1c\x1d\x1e"
 
 // oneLineList joins the oneLine of each of names with ", ".
 func oneLineList(names []string) string {

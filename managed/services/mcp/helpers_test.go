@@ -374,6 +374,16 @@ func mustJSON(t *testing.T, v any) []byte {
 	return b
 }
 
+// oneServiceList is a service-list answer holding one service of the given id, name and type.
+func oneServiceList(t *testing.T, id, name, serviceType string) []byte {
+	t.Helper()
+
+	return mustJSON(t, map[string]any{"status": "success", "data": map[string]any{"resultType": "vector", "result": []any{map[string]any{
+		"metric": map[string]string{"service_id": id, "service_name": name, "service_type": serviceType, "node_id": "node-1", "node_name": "demo-node"},
+		"value":  []any{1789387200, "1789387140"},
+	}}}})
+}
+
 // listTools returns the server's tools by name.
 func listTools(t *testing.T, session *mcp.ClientSession) map[string]*mcp.Tool {
 	t.Helper()

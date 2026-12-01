@@ -621,4 +621,8 @@ func TestMetadataValues(t *testing.T) {
 	text := listedNames(names, len(names))
 	assert.True(t, strings.HasSuffix(text, "db19, and 5 more"), text)
 	assert.NotContains(t, text, "db20")
+
+	assert.Equal(t, "shop - x, tenant pg (svc-1)", listedNames([]string{"shop\n- x", "tenant\u2028pg (svc-1)"}, 2), "each name stays on one line")
+	long := strings.Repeat("n", 250) + " (6f1e8a52-3c1b-4b8e-9d2a-0a1b2c3d4e5f)"
+	assert.Equal(t, long, listedNames([]string{long}, 1), "a long name keeps the service id that follows it")
 }

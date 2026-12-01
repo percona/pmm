@@ -79,7 +79,7 @@ func (r configResult) render() string {
 
 	header := fmt.Sprintf("-- %d variables (numeric knobs from PMM metrics)", r.Page.Total)
 	if r.Version != "" {
-		header = fmt.Sprintf("-- %s %s - %d variables (numeric knobs from PMM metrics)", r.Engine, r.Version, r.Page.Total)
+		header = fmt.Sprintf("-- %s %s - %d variables (numeric knobs from PMM metrics)", r.Engine, oneLine(r.Version), r.Page.Total)
 	}
 	lines := []string{header, "-- " + at}
 	for _, v := range r.Variables {
@@ -157,7 +157,7 @@ func (s *Service) config(ctx context.Context, req *mcp.CallToolRequest, in confi
 	prefix, ok := configMetrics[engine]
 	if !ok {
 		return configResult{}, newToolError(codeInvalidInput,
-			"pmm_get_config covers MySQL and PostgreSQL services; service '%s' is %s", svc.ServiceName, engine)
+			"pmm_get_config covers MySQL and PostgreSQL services; service '%s' is %s", oneLine(svc.ServiceName), engine)
 	}
 
 	samples, err := s.queryMetrics(ctx, auth,
