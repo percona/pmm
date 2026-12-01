@@ -69,6 +69,12 @@ type DeleteSettingOverrideParams struct {
 	*/
 	Key string
 
+	/* ProjectID.
+
+	   Set to remove a project's override; at most one of cluster_id and project_id.
+	*/
+	ProjectID *string
+
 	timeout    time.Duration
 	Context    context.Context
 	HTTPClient *http.Client
@@ -144,6 +150,17 @@ func (o *DeleteSettingOverrideParams) SetKey(key string) {
 	o.Key = key
 }
 
+// WithProjectID adds the projectID to the delete setting override params
+func (o *DeleteSettingOverrideParams) WithProjectID(projectID *string) *DeleteSettingOverrideParams {
+	o.SetProjectID(projectID)
+	return o
+}
+
+// SetProjectID adds the projectId to the delete setting override params
+func (o *DeleteSettingOverrideParams) SetProjectID(projectID *string) {
+	o.ProjectID = projectID
+}
+
 // WriteToRequest writes these params to a swagger request
 func (o *DeleteSettingOverrideParams) WriteToRequest(r runtime.ClientRequest, reg strfmt.Registry) error {
 	if err := r.SetTimeout(o.timeout); err != nil {
@@ -170,6 +187,22 @@ func (o *DeleteSettingOverrideParams) WriteToRequest(r runtime.ClientRequest, re
 	// path param key
 	if err := r.SetPathParam("key", o.Key); err != nil {
 		return err
+	}
+
+	if o.ProjectID != nil {
+
+		// query param project_id
+		var qrProjectID string
+
+		if o.ProjectID != nil {
+			qrProjectID = *o.ProjectID
+		}
+		qProjectID := qrProjectID
+		if qProjectID != "" {
+			if err := r.SetQueryParam("project_id", qProjectID); err != nil {
+				return err
+			}
+		}
 	}
 
 	if len(res) > 0 {
