@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/reform.v1"
@@ -54,23 +55,23 @@ func TestOmSettingsResolution(t *testing.T) {
 	reg := settingsRegistry(t)
 	clusterID := newCluster(t, db.Querier)
 
-	g, err := models.GetOmSettings(db.Querier, reg, nil)
+	g, err := models.GetOmSettings(db.Querier, reg, models.GlobalSettingTarget())
 	require.NoError(t, err)
 	ret := effective(g, "retention_days")
 	assert.Equal(t, models.OmSettingSourceDefault, ret.Source)
 	assert.JSONEq(t, `7`, string(ret.Value))
 	assert.False(t, ret.HasOverride)
 
-	require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, nil, nil, "admin", map[string]json.RawMessage{"retention_days": json.RawMessage(`30`)}))
-	g, err = models.GetOmSettings(db.Querier, reg, nil)
+	require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, models.GlobalSettingTarget(), nil, "admin", map[string]json.RawMessage{"retention_days": json.RawMessage(`30`)}))
+	g, err = models.GetOmSettings(db.Querier, reg, models.GlobalSettingTarget())
 	require.NoError(t, err)
 	ret = effective(g, "retention_days")
 	assert.Equal(t, models.OmSettingSourceGlobal, ret.Source)
 	assert.JSONEq(t, `30`, string(ret.Value))
 	assert.True(t, ret.HasOverride)
 
-	require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, &clusterID, nil, "admin", map[string]json.RawMessage{"retention_days": json.RawMessage(`90`)}))
-	c, err := models.GetOmSettings(db.Querier, reg, &clusterID)
+	require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, models.ClusterSettingTarget(clusterID), nil, "admin", map[string]json.RawMessage{"retention_days": json.RawMessage(`90`)}))
+	c, err := models.GetOmSettings(db.Querier, reg, models.ClusterSettingTarget(clusterID))
 	require.NoError(t, err)
 	ret = effective(c, "retention_days")
 	assert.Equal(t, models.OmSettingSourceCluster, ret.Source)
@@ -78,7 +79,7 @@ func TestOmSettingsResolution(t *testing.T) {
 
 	t.Run("cluster inherits the global value when it has no override", func(t *testing.T) {
 		other := newCluster(t, db.Querier)
-		c, err := models.GetOmSettings(db.Querier, reg, &other)
+		c, err := models.GetOmSettings(db.Querier, reg, models.ClusterSettingTarget(other))
 		require.NoError(t, err)
 		assert.Equal(t, models.OmSettingSourceGlobal, effective(c, "retention_days").Source)
 	})
@@ -90,19 +91,19 @@ func TestOmSettingsValidation(t *testing.T) {
 	clusterID := newCluster(t, db.Querier)
 
 	t.Run("unknown key is refused", func(t *testing.T) {
-		err := models.UpdateOmSettings(t.Context(), db, reg, nil, nil, "admin", map[string]json.RawMessage{"nope": json.RawMessage(`1`)})
+		err := models.UpdateOmSettings(t.Context(), db, reg, models.GlobalSettingTarget(), nil, "admin", map[string]json.RawMessage{"nope": json.RawMessage(`1`)})
 		require.Error(t, err)
 	})
 	t.Run("invalid value is refused", func(t *testing.T) {
-		err := models.UpdateOmSettings(t.Context(), db, reg, nil, nil, "admin", map[string]json.RawMessage{"retention_days": json.RawMessage(`"not-an-int"`)})
+		err := models.UpdateOmSettings(t.Context(), db, reg, models.GlobalSettingTarget(), nil, "admin", map[string]json.RawMessage{"retention_days": json.RawMessage(`"not-an-int"`)})
 		require.Error(t, err)
 	})
 	t.Run("a global-only key rejects a cluster override", func(t *testing.T) {
-		err := models.UpdateOmSettings(t.Context(), db, reg, &clusterID, nil, "admin", map[string]json.RawMessage{"telemetry": json.RawMessage(`false`)})
+		err := models.UpdateOmSettings(t.Context(), db, reg, models.ClusterSettingTarget(clusterID), nil, "admin", map[string]json.RawMessage{"telemetry": json.RawMessage(`false`)})
 		require.Error(t, err)
 	})
 	t.Run("empty batch is refused", func(t *testing.T) {
-		err := models.UpdateOmSettings(t.Context(), db, reg, nil, nil, "admin", map[string]json.RawMessage{})
+		err := models.UpdateOmSettings(t.Context(), db, reg, models.GlobalSettingTarget(), nil, "admin", map[string]json.RawMessage{})
 		require.Error(t, err)
 	})
 }
@@ -112,9 +113,9 @@ func TestOmSettingsSecret(t *testing.T) {
 	reg := settingsRegistry(t)
 
 	const token = "tok-s3cret-xyz"
-	require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, nil, nil, "admin", map[string]json.RawMessage{"api_token": json.RawMessage(`"` + token + `"`)}))
+	require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, models.GlobalSettingTarget(), nil, "admin", map[string]json.RawMessage{"api_token": json.RawMessage(`"` + token + `"`)}))
 
-	g, err := models.GetOmSettings(db.Querier, reg, nil)
+	g, err := models.GetOmSettings(db.Querier, reg, models.GlobalSettingTarget())
 	require.NoError(t, err)
 	tok := effective(g, "api_token")
 	assert.True(t, tok.Secret)
@@ -130,7 +131,7 @@ func TestOmSettingsSecret(t *testing.T) {
 	assert.NotContains(t, settingValue, token)
 
 	t.Run("a second write retires the old secret and keeps one current", func(t *testing.T) {
-		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, nil, nil, "admin", map[string]json.RawMessage{"api_token": json.RawMessage(`"tok-rotated"`)}))
+		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, models.GlobalSettingTarget(), nil, "admin", map[string]json.RawMessage{"api_token": json.RawMessage(`"tok-rotated"`)}))
 		var current int
 		require.NoError(t, db.QueryRow("SELECT count(*) FROM om_secrets WHERE purpose = 'setting' AND discriminator = 'api_token' AND generation = 'current' AND cluster_id IS NULL").Scan(&current))
 		assert.Equal(t, 1, current)
@@ -141,7 +142,7 @@ func TestOmSettingsChangeAudit(t *testing.T) {
 	db := omTestDB(t)
 	reg := settingsRegistry(t)
 
-	require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, nil, nil, "admin", map[string]json.RawMessage{"api_token": json.RawMessage(`"tok-audit"`)}))
+	require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, models.GlobalSettingTarget(), nil, "admin", map[string]json.RawMessage{"api_token": json.RawMessage(`"tok-audit"`)}))
 
 	ops, err := db.SelectAllFrom(models.OmOperationTable, "WHERE kind = $1", "settings_change")
 	require.NoError(t, err)
@@ -153,7 +154,7 @@ func TestOmSettingsChangeAudit(t *testing.T) {
 
 	t.Run("deleting an absent override records nothing", func(t *testing.T) {
 		before := countOps(t, db.Querier)
-		removed, err := models.DeleteOmSettingOverride(t.Context(), db, reg, nil, "admin", nil, "retention_days")
+		removed, err := models.DeleteOmSettingOverride(t.Context(), db, reg, models.GlobalSettingTarget(), "admin", nil, "retention_days")
 		require.NoError(t, err)
 		assert.False(t, removed)
 		assert.Equal(t, before, countOps(t, db.Querier))
@@ -161,7 +162,7 @@ func TestOmSettingsChangeAudit(t *testing.T) {
 
 	t.Run("deleting a present override records one change", func(t *testing.T) {
 		before := countOps(t, db.Querier)
-		removed, err := models.DeleteOmSettingOverride(t.Context(), db, reg, nil, "admin", nil, "api_token")
+		removed, err := models.DeleteOmSettingOverride(t.Context(), db, reg, models.GlobalSettingTarget(), "admin", nil, "api_token")
 		require.NoError(t, err)
 		assert.True(t, removed)
 		assert.Equal(t, before+1, countOps(t, db.Querier))
@@ -173,4 +174,67 @@ func countOps(t *testing.T, q *reform.Querier) int {
 	var n int
 	require.NoError(t, q.QueryRow("SELECT count(*) FROM om_operations WHERE kind = 'settings_change'").Scan(&n))
 	return n
+}
+
+func mustGet(t *testing.T, q *reform.Querier, reg *models.OmSettingsRegistry, target models.OmSettingTarget) []models.OmEffectiveSetting {
+	t.Helper()
+	s, err := models.GetOmSettings(q, reg, target)
+	require.NoError(t, err)
+	return s
+}
+
+func TestOmSettingsProjectScope(t *testing.T) {
+	db := omTestDB(t)
+	reg := models.NewOmSettingsRegistry()
+	require.NoError(t, reg.Register(models.OmSettingDef{Key: "lag", Default: json.RawMessage(`5`), Scopes: []models.OmSettingScope{models.OmSettingGlobal, models.OmSettingProject, models.OmSettingCluster}, Validate: intValidate}))
+	require.NoError(t, reg.Register(models.OmSettingDef{Key: "repo", Default: json.RawMessage(`"base"`), Scopes: []models.OmSettingScope{models.OmSettingGlobal, models.OmSettingProject}}))
+	require.NoError(t, reg.Register(models.OmSettingDef{Key: "probe", Default: json.RawMessage(`1`), Scopes: []models.OmSettingScope{models.OmSettingGlobal, models.OmSettingCluster}, Validate: intValidate}))
+
+	proj, err := models.CreateOmProject(db.Querier, "P", nil)
+	require.NoError(t, err)
+	cl := &models.OmCluster{ID: uuid.New().String(), Name: "rs", Kind: models.OmClusterReplicaSet, Origin: models.OmClusterInstalled, Status: models.OmClusterInstalling, CreatedBy: "t"}
+	require.NoError(t, models.CreateOmCluster(db.Querier, cl, proj.ID))
+	clusterTarget := models.ClusterSettingTarget(cl.ID)
+	projTarget := models.ProjectSettingTarget(proj.ID)
+
+	t.Run("cluster over project over global", func(t *testing.T) {
+		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, models.GlobalSettingTarget(), nil, "a", map[string]json.RawMessage{"lag": json.RawMessage(`10`)}))
+		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, projTarget, nil, "a", map[string]json.RawMessage{"lag": json.RawMessage(`20`)}))
+
+		got := effective(mustGet(t, db.Querier, reg, clusterTarget), "lag")
+		assert.Equal(t, models.OmSettingSourceProject, got.Source)
+		assert.JSONEq(t, `20`, string(got.Value))
+		assert.Equal(t, models.OmSettingSourceProject, effective(mustGet(t, db.Querier, reg, projTarget), "lag").Source)
+
+		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, clusterTarget, nil, "a", map[string]json.RawMessage{"lag": json.RawMessage(`30`)}))
+		got = effective(mustGet(t, db.Querier, reg, clusterTarget), "lag")
+		assert.Equal(t, models.OmSettingSourceCluster, got.Source)
+		assert.JSONEq(t, `30`, string(got.Value))
+	})
+
+	t.Run("two projects set the same key independently", func(t *testing.T) {
+		p2, err := models.CreateOmProject(db.Querier, "P2", nil)
+		require.NoError(t, err)
+		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, models.ProjectSettingTarget(p2.ID), nil, "a", map[string]json.RawMessage{"repo": json.RawMessage(`"p2repo"`)}))
+		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, projTarget, nil, "a", map[string]json.RawMessage{"repo": json.RawMessage(`"prepo"`)}))
+		assert.JSONEq(t, `"prepo"`, string(effective(mustGet(t, db.Querier, reg, projTarget), "repo").Value))
+		assert.JSONEq(t, `"p2repo"`, string(effective(mustGet(t, db.Querier, reg, models.ProjectSettingTarget(p2.ID)), "repo").Value))
+	})
+
+	t.Run("global and project coexist for the same key", func(t *testing.T) {
+		require.NoError(t, models.UpdateOmSettings(t.Context(), db, reg, models.GlobalSettingTarget(), nil, "a", map[string]json.RawMessage{"repo": json.RawMessage(`"globalrepo"`)}))
+		assert.JSONEq(t, `"globalrepo"`, string(effective(mustGet(t, db.Querier, reg, models.GlobalSettingTarget()), "repo").Value))
+		assert.JSONEq(t, `"prepo"`, string(effective(mustGet(t, db.Querier, reg, projTarget), "repo").Value))
+	})
+
+	t.Run("a project value is ignored for a cluster-only key", func(t *testing.T) {
+		require.NoError(t, db.Querier.Insert(&models.OmSetting{Key: "probe", ProjectID: &proj.ID, Value: []byte(`99`), UpdatedBy: "x"}))
+		got := effective(mustGet(t, db.Querier, reg, clusterTarget), "probe")
+		assert.Equal(t, models.OmSettingSourceDefault, got.Source)
+	})
+
+	t.Run("num_nonnulls check rejects both cluster and project", func(t *testing.T) {
+		err := db.Querier.Insert(&models.OmSetting{Key: "lag", ClusterID: &cl.ID, ProjectID: &proj.ID, Value: []byte(`1`), UpdatedBy: "x"})
+		require.Error(t, err)
+	})
 }

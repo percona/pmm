@@ -1945,6 +1945,15 @@ END $$`,
 		`ALTER TABLE om_clusters ADD COLUMN project_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001' REFERENCES om_projects (id)`,
 		`ALTER TABLE om_clusters ALTER COLUMN project_id DROP DEFAULT`,
 	},
+	{
+		// Operations for MongoDB (PMM-15859): a setting may be scoped to a project; the global
+		// unique index excludes project rows, and a row is at most one of cluster or project.
+		`ALTER TABLE om_settings ADD COLUMN project_id UUID REFERENCES om_projects (id)`,
+		`ALTER TABLE om_settings ADD CONSTRAINT om_settings_scope_ck CHECK (num_nonnulls(cluster_id, project_id) <= 1)`,
+		`DROP INDEX om_settings_global`,
+		`CREATE UNIQUE INDEX om_settings_global ON om_settings (key) WHERE cluster_id IS NULL AND project_id IS NULL`,
+		`CREATE UNIQUE INDEX om_settings_project ON om_settings (key, project_id) WHERE project_id IS NOT NULL`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
