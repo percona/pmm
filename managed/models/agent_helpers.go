@@ -61,20 +61,27 @@ type MySQLOptionsParams interface {
 	GetExtraDsnParams() map[string]string
 }
 
-// MySQLOptionsFromRequest creates MySQLOptions object from request.
-func MySQLOptionsFromRequest(params MySQLOptionsParams) (MySQLOptions, error) {
-	if params.GetExtraDsnParams() != nil {
-		// keep a list of "supported" parameters and fail early if there are unsupported ones.
-		// this prevents unsupported parameters from being passed to the mysql config.
-		for k := range params.GetExtraDsnParams() {
-			switch k {
-			case "allowCleartextPasswords":
-				continue
-			default:
-				return MySQLOptions{}, status.Errorf(codes.InvalidArgument, "Unsupported DSN parameter: %s", k)
-			}
+// ValidateMySQLExtraDSNParams fails on extra DSN parameters that are not supported, so they never reach the MySQL config.
+func ValidateMySQLExtraDSNParams(params map[string]string) error {
+	for k := range params {
+		switch k {
+		case "allowCleartextPasswords":
+			continue
+		default:
+			return status.Errorf(codes.InvalidArgument, "Unsupported DSN parameter: %s", k)
 		}
 	}
+
+	return nil
+}
+
+// MySQLOptionsFromRequest creates MySQLOptions object from request.
+func MySQLOptionsFromRequest(params MySQLOptionsParams) (MySQLOptions, error) {
+	err := ValidateMySQLExtraDSNParams(params.GetExtraDsnParams())
+	if err != nil {
+		return MySQLOptions{}, err
+	}
+
 	return MySQLOptions{
 		TLSCa:          params.GetTlsCa(),
 		TLSCert:        params.GetTlsCert(),
@@ -261,31 +268,6 @@ type AgentFilters struct {
 	Disabled *bool
 }
 
-// decryptAgents decrypts Agent rows as returned by reform.
-func decryptAgents(structs []reform.Struct) []*Agent {
-	agents := make([]*Agent, len(structs))
-	for i, s := range structs {
-		agents[i] = new(DecryptAgent(*s.(*Agent))) //nolint:forcetypeassert
-	}
-
-	return agents
-}
-
-// insertAgent encrypts the Agent, inserts it and returns it decrypted again.
-func insertAgent(q *reform.Querier, agent Agent) (*Agent, error) {
-	encryptedAgent, err := EncryptAgent(agent)
-	if err != nil {
-		return nil, err
-	}
-
-	err = q.Insert(&encryptedAgent)
-	if err != nil {
-		return nil, err
-	}
-
-	return new(DecryptAgent(encryptedAgent)), nil
-}
-
 // FindAgents returns Agents by filters.
 //
 // An empty PMMAgentIDs matches every Agent, not none. An unknown PMMAgentID fails with NotFound; an
@@ -366,7 +348,12 @@ func FindAgents(q *reform.Querier, filters AgentFilters) ([]*Agent, error) {
 		return nil, err
 	}
 
-	return decryptAgents(structs), nil
+	agents := make([]*Agent, len(structs))
+	for i, s := range structs {
+		agents[i] = s.(*Agent) //nolint:forcetypeassert
+	}
+
+	return agents, nil
 }
 
 // IsInternalPgQANAgent reports whether the Agent is the QAN Agent of PMM Server's own PostgreSQL
@@ -418,9 +405,7 @@ func FindInternalPgQANAgent(q *reform.Querier) (*Agent, error) {
 		return nil, err
 	}
 
-	agent := DecryptAgent(*row)
-
-	return &agent, nil
+	return row, nil
 }
 
 // FindAgentByID finds Agent by ID.
@@ -434,7 +419,7 @@ func FindAgentByID(q *reform.Querier, id string) (*Agent, error) {
 	if err != nil {
 		return nil, agentLookupError(err, id)
 	}
-	return new(DecryptAgent(*agent)), nil
+	return agent, nil
 }
 
 // FindAgentByIDForUpdate finds Agent by ID and locks its row (SELECT ... FOR UPDATE) for the
@@ -455,8 +440,7 @@ func FindAgentByIDForUpdate(q *reform.Querier, id string) (*Agent, error) {
 		return nil, agentLookupError(err, id)
 	}
 
-	agent := row.(*Agent) //nolint:forcetypeassert
-	return new(DecryptAgent(*agent)), nil
+	return row.(*Agent), nil //nolint:forcetypeassert
 }
 
 // agentLookupError maps a failed single-agent lookup to the error both finders above return, so
@@ -486,7 +470,11 @@ func FindAgentsByIDs(q *reform.Querier, ids []string) ([]*Agent, error) {
 		return nil, err
 	}
 
-	return decryptAgents(structs), nil
+	res := make([]*Agent, len(structs))
+	for i, s := range structs {
+		res[i] = s.(*Agent) //nolint:forcetypeassert
+	}
+	return res, nil
 }
 
 // FindDBConfigForService find DB config from agents running on service specified by serviceID.
@@ -534,7 +522,10 @@ func FindDBConfigForService(q *reform.Querier, serviceID string) (*DBConfig, err
 		return nil, err
 	}
 
-	res := decryptAgents(structs)
+	res := make([]*Agent, len(structs))
+	for i, s := range structs {
+		res[i] = s.(*Agent) //nolint:forcetypeassert
+	}
 
 	if len(res) == 0 {
 		return nil, status.Error(codes.FailedPrecondition, "No agents available.")
@@ -558,7 +549,12 @@ func FindPMMAgentsRunningOnNode(q *reform.Querier, nodeID string) ([]*Agent, err
 		return nil, status.Errorf(codes.FailedPrecondition, "Couldn't get agents by runs_on_node_id, %s", nodeID)
 	}
 
-	return decryptAgents(structs), nil
+	res := make([]*Agent, 0, len(structs))
+	for _, str := range structs {
+		res = append(res, str.(*Agent)) //nolint:forcetypeassert
+	}
+
+	return res, nil
 }
 
 // FindPMMAgentsForService gets pmm-agents for service.
@@ -597,7 +593,12 @@ func FindPMMAgentsForService(q *reform.Querier, serviceID string) ([]*Agent, err
 	if err != nil {
 		return nil, status.Errorf(codes.FailedPrecondition, "Couldn't get pmm-agents for service %s", serviceID)
 	}
-	return decryptAgents(pmmAgentRecords), nil
+	res := make([]*Agent, 0, len(pmmAgentRecords))
+	for _, str := range pmmAgentRecords {
+		res = append(res, str.(*Agent)) //nolint:forcetypeassert
+	}
+
+	return res, nil
 }
 
 // FindPMMAgentsForServicesOnNode gets pmm-agents for Services running on Node.
@@ -673,7 +674,11 @@ func FindAgentsForScrapeConfig(q *reform.Querier, pmmAgentID *string, pushMetric
 		return nil, err
 	}
 
-	return decryptAgents(allAgents), nil
+	res := make([]*Agent, len(allAgents))
+	for i, s := range allAgents {
+		res[i] = s.(*Agent) //nolint:forcetypeassert
+	}
+	return res, nil
 }
 
 // FindAllPMMAgentsIDs returns pmm-agents-ids with agents.
@@ -715,12 +720,7 @@ func FindPmmAgentIDToRunActionOrJob(pmmAgentID string, agents []*Agent) (string,
 
 // UpdateAgent updates the Agent in the database.
 func UpdateAgent(q *reform.Querier, agent *Agent) error {
-	encryptedAgent, err := EncryptAgent(*agent)
-	if err != nil {
-		return err
-	}
-
-	err = q.Update(new(encryptedAgent))
+	err := q.Update(agent)
 	if err != nil {
 		return fmt.Errorf("failed to update Agent: %w", err)
 	}
@@ -821,7 +821,7 @@ func CreateNodeExporter(q *reform.Querier,
 		AgentType:     NodeExporterType,
 		PMMAgentID:    &pmmAgentID,
 		NodeID:        pmmAgent.RunsOnNodeID,
-		AgentPassword: agentPassword,
+		AgentPassword: EncryptedStringOrNil[AgentAgentPassword](pointer.GetString(agentPassword)),
 		ExporterOptions: ExporterOptions{
 			ExposeExporter:     exposeExporter,
 			PushMetrics:        pushMetrics,
@@ -834,7 +834,11 @@ func CreateNodeExporter(q *reform.Querier,
 		return nil, err
 	}
 
-	return insertAgent(q, *row)
+	err = q.Insert(row)
+	if err != nil {
+		return nil, err
+	}
+	return row, nil
 }
 
 // CreateExternalExporterParams params for add external exporter.
@@ -904,8 +908,8 @@ func CreateExternalExporter(q *reform.Querier, params *CreateExternalExporterPar
 		AgentType:    ExternalExporterType,
 		RunsOnNodeID: runsOnNodeID,
 		ServiceID:    pointer.ToStringOrNil(params.ServiceID),
-		Username:     pointer.ToStringOrNil(params.Username),
-		Password:     pointer.ToStringOrNil(params.Password),
+		Username:     EncryptedStringOrNil[AgentUsername](params.Username),
+		Password:     EncryptedStringOrNil[AgentPassword](params.Password),
 		ListenPort:   new(uint16(params.ListenPort)),
 		ExporterOptions: ExporterOptions{
 			PushMetrics:   params.PushMetrics,
@@ -919,7 +923,11 @@ func CreateExternalExporter(q *reform.Querier, params *CreateExternalExporterPar
 		return nil, err
 	}
 
-	return insertAgent(q, *row)
+	err = q.Insert(row)
+	if err != nil {
+		return nil, err
+	}
+	return row, nil
 }
 
 // CreateAgentParams params for add common exporter.
@@ -1096,9 +1104,9 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 		PMMAgentID:        &params.PMMAgentID,
 		ServiceID:         pointer.ToStringOrNil(params.ServiceID),
 		NodeID:            pointer.ToStringOrNil(params.NodeID),
-		Username:          pointer.ToStringOrNil(params.Username),
-		Password:          pointer.ToStringOrNil(params.Password),
-		AgentPassword:     pointer.ToStringOrNil(params.AgentPassword),
+		Username:          EncryptedStringOrNil[AgentUsername](params.Username),
+		Password:          EncryptedStringOrNil[AgentPassword](params.Password),
+		AgentPassword:     EncryptedStringOrNil[AgentAgentPassword](params.AgentPassword),
 		TLS:               params.TLS,
 		TLSSkipVerify:     params.TLSSkipVerify,
 		ExporterOptions:   exporterOptions,
@@ -1151,7 +1159,12 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 		}
 	}
 
-	return insertAgent(q, trimUnicodeNilsInCertFiles(*row))
+	trimmedAgent := trimUnicodeNilsInCertFiles(*row)
+	err = q.Insert(&trimmedAgent)
+	if err != nil {
+		return nil, err
+	}
+	return &trimmedAgent, nil
 }
 
 func trimUnicodeNilsInCertFiles(agent Agent) Agent {
@@ -1187,7 +1200,8 @@ type ChangeExporterOptions struct {
 	MetricsScheme      *string
 	MetricsPath        *string
 	MetricsResolutions *ChangeMetricsResolutionsParams
-	ConnectionTimeout  *time.Duration
+	// nil = no change, zero = default, positive = set
+	ConnectionTimeout *time.Duration
 }
 
 // ChangeQANOptions contains QANOptions fields that can be changed.
@@ -1235,6 +1249,8 @@ type ChangeMySQLOptions struct {
 	TLSCert                        *string
 	TLSKey                         *string
 	TableCountTablestatsGroupLimit *int32
+	// nil = no change, empty = clear, populated = set
+	ExtraDSNParams *map[string]string
 }
 
 // ChangePostgreSQLOptions contains PostgreSQLOptions fields that can be changed.
@@ -1296,7 +1312,7 @@ func (p *ChangeAgentParams) AffectsConnection() bool {
 	}
 
 	if o := p.MySQLOptions; o != nil {
-		if o.TLSCa != nil || o.TLSCert != nil || o.TLSKey != nil {
+		if o.TLSCa != nil || o.TLSCert != nil || o.TLSKey != nil || o.ExtraDSNParams != nil {
 			return true
 		}
 	}
@@ -1334,11 +1350,6 @@ func (p *ChangeAgentParams) AffectsConnection() bool {
 //
 // Callers that already had to load the row to inspect it before changing it (e.g. to check its
 // type or a precondition) pass it here directly, so the row is not fetched twice.
-//
-// The row must be decrypted, i.e. loaded through FindAgentByID, FindAgents or another helper that
-// runs DecryptAgent -- not read straight out of AgentTable. This function encrypts before writing,
-// so a still-encrypted row would have its credentials encrypted twice, and agentEncryption only
-// logs a failure rather than returning one.
 func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) (*Agent, error) { //nolint:cyclop,gocognit,maintidx
 	// Applied to a copy: the caller's row must not end up carrying the requested values when the
 	// change does not become durable, e.g. when a connection check later in the same transaction
@@ -1430,22 +1441,24 @@ func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) 
 			row.ExporterOptions.MetricsPath = *params.ExporterOptions.MetricsPath
 		}
 
-		if pointer.Get(params.ExporterOptions.ConnectionTimeout) == 0 {
-			row.ExporterOptions.ConnectionTimeout = nil
-		} else {
-			row.ExporterOptions.ConnectionTimeout = params.ExporterOptions.ConnectionTimeout
+		if params.ExporterOptions.ConnectionTimeout != nil {
+			if *params.ExporterOptions.ConnectionTimeout == 0 {
+				row.ExporterOptions.ConnectionTimeout = nil
+			} else {
+				row.ExporterOptions.ConnectionTimeout = params.ExporterOptions.ConnectionTimeout
+			}
 		}
 	}
 
 	// Update database connection fields
 	if params.Username != nil {
-		row.Username = params.Username
+		row.Username = EncryptedStringOrNil[AgentUsername](*params.Username)
 	}
 	if params.Password != nil {
-		row.Password = params.Password
+		row.Password = EncryptedStringOrNil[AgentPassword](*params.Password)
 	}
 	if params.AgentPassword != nil {
-		row.AgentPassword = params.AgentPassword
+		row.AgentPassword = EncryptedStringOrNil[AgentAgentPassword](*params.AgentPassword)
 	}
 
 	// Update ValkeyOptions fields
@@ -1545,6 +1558,17 @@ func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) 
 		if params.MySQLOptions.TableCountTablestatsGroupLimit != nil {
 			row.MySQLOptions.TableCountTablestatsGroupLimit = *params.MySQLOptions.TableCountTablestatsGroupLimit
 		}
+		if params.MySQLOptions.ExtraDSNParams != nil {
+			err = ValidateMySQLExtraDSNParams(*params.MySQLOptions.ExtraDSNParams)
+			if err != nil {
+				return nil, err
+			}
+
+			row.MySQLOptions.ExtraDSNParams = nil
+			if len(*params.MySQLOptions.ExtraDSNParams) != 0 {
+				row.MySQLOptions.ExtraDSNParams = *params.MySQLOptions.ExtraDSNParams
+			}
+		}
 	}
 
 	// Update PostgreSQLOptions fields
@@ -1638,19 +1662,12 @@ func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) 
 		}
 	}
 
-	// need to encrypt Agent's sensitive data before update
-	encryptedAgent, err := EncryptAgent(*row)
-	if err != nil {
-		return nil, err
-	}
-
-	row = new(encryptedAgent)
 	err = q.Update(row)
 	if err != nil {
 		return nil, err
 	}
 
-	return new(DecryptAgent(*row)), nil
+	return row, nil
 }
 
 // RemoveAgent removes Agent by ID.

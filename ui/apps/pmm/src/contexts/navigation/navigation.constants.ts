@@ -221,9 +221,29 @@ export const NAV_MONGO: NavItem = {
       url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-unused-indexes/mongodb-unused-indexes`,
     },
     {
+      id: 'mongo-top-queries',
+      text: 'Top queries',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-top-queries/mongodb-top-queries`,
+    },
+    {
       id: 'mongo-oplog-details',
       text: 'Oplog',
       url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-oplog-details/mongodb-oplog-details`,
+    },
+    {
+      id: 'mongo-clustersync-details',
+      text: 'ClusterSync',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-clustersync-details/mongodb-clustersync-details`,
+    },
+    {
+      id: 'mongo-search-health',
+      text: 'Search health',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-search-health/mongodb-search-health`,
+    },
+    {
+      id: 'mongo-search-details',
+      text: 'Search details',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-search-details/mongodb-search-details`,
     },
   ],
 };
