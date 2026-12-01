@@ -41,6 +41,7 @@ type OmSecret struct {
 	Purpose       string             `reform:"purpose"`
 	Discriminator *string            `reform:"discriminator"`
 	ClusterID     *string            `reform:"cluster_id"`
+	ProjectID     *string            `reform:"project_id"`
 	ReplicaSetRef *string            `reform:"replica_set_ref"`
 	OperationID   *string            `reform:"operation_id"`
 	OwnerKind     *string            `reform:"owner_kind"`
