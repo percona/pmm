@@ -114,6 +114,9 @@ func uninstallConfirmPhrase(op *models.OmOperation) string {
 	if len(shortID) > uninstallConfirmShortIDLen {
 		shortID = shortID[:uninstallConfirmShortIDLen]
 	}
+	if params.ClusterName == "" {
+		return fmt.Sprintf("%s %s", uninstallConfirmVerb, shortID)
+	}
 	return fmt.Sprintf("%s %s %s", uninstallConfirmVerb, params.ClusterName, shortID)
 }
 

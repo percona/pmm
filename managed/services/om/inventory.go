@@ -1132,7 +1132,12 @@ func confirmMonitoringStep(runStatus, executorHost string, registered bool, host
 	return &omv1.BootstrapStep{Name: confirmMonitoringStepName, Status: stepStatus}
 }
 
-func bootstrapRunToProto(run *extensionsBootstrapRun, hostsByExecutor map[string]extensionsHost, registered bool, environment, cluster string) *omv1.GetBootstrapRunResponse {
+func bootstrapRunToProto(
+	run *extensionsBootstrapRun,
+	hostsByExecutor map[string]extensionsHost,
+	registered bool,
+	environment, cluster string,
+) *omv1.GetBootstrapRunResponse {
 	hosts := make([]*omv1.BootstrapHost, 0, len(run.Hosts))
 	for _, host := range run.Hosts {
 		finalizeSteps := bootstrapStepsToProto(host.FinalizeSteps)
