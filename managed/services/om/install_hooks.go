@@ -91,7 +91,7 @@ func installOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	if err != nil {
 		return err
 	}
-	runID, err := installRunID(tx, op.ID)
+	runID, err := installRunID(tx.Querier, op.ID)
 	if err != nil {
 		return err
 	}
@@ -99,9 +99,9 @@ func installOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 }
 
 // installRunID reads the om_bootstrap run id the bootstrap step recorded, for the install marker.
-func installRunID(tx *reform.TX, operationID string) (string, error) {
+func installRunID(q *reform.Querier, operationID string) (string, error) {
 	var result []byte
-	err := tx.QueryRow(
+	err := q.QueryRow(
 		"SELECT result FROM om_operation_steps WHERE operation_id = $1 AND phase = $2 AND step = $3 ORDER BY attempt DESC LIMIT 1",
 		operationID, installBootstrapPhase, installBootstrapStep).Scan(&result)
 	if errors.Is(err, sql.ErrNoRows) {
