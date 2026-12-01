@@ -9,7 +9,7 @@ const renderAt = (initialEntries: string[]) =>
   render(
     <TestWrapper routerProps={{ initialEntries }}>
       <Routes>
-        <Route path="/graph/d/pmm-home" element={<div>Home dashboard</div>} />
+        <Route path="/graph/" element={<div>Home dashboard</div>} />
         <Route path="/help" element={<div>Help page</div>} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
@@ -49,7 +49,7 @@ describe('NotFoundPage', () => {
 
     expect(screen.getByTestId('not-found-home-button')).toHaveAttribute(
       'href',
-      '/graph/d/pmm-home'
+      '/graph/'
     );
   });
 

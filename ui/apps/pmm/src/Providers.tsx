@@ -11,6 +11,7 @@ import { FC, PropsWithChildren } from 'react';
 import { Outlet } from 'react-router-dom';
 import { useThemeSync } from 'hooks/useThemeSync';
 import { FirstLoginRedirect } from 'components/first-login-redirect';
+import { EnsureHome } from 'components/ensure-home';
 
 const ThemeSyncProvider: FC<PropsWithChildren> = ({ children }) => {
   useThemeSync();
@@ -22,6 +23,7 @@ const Providers: FC<PropsWithChildren> = () => (
     <VersionProvider>
       <UserProvider>
         <FirstLoginRedirect />
+        <EnsureHome />
         <ThemeSyncProvider>
           <SettingsProvider>
             <UpdatesProvider>
