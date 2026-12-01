@@ -22,13 +22,19 @@ import { browserTimezone } from '@pmm-extensions/framework';
 import { AutomationsPage } from '../src/AutomationsPage';
 import { ADMIN_REQUIRED } from '../src/components/AdminAction';
 import { asReadOnlyReader } from './auth';
-import type { OmGetBootstrapRunResponse } from '../src/types';
+import type { OmGetBootstrapRunResponse, OmOperation } from '../src/types';
 
-const { useOmBootstrapRuns } = vi.hoisted(() => ({
+const { useOmBootstrapRuns, useOmOperations } = vi.hoisted(() => ({
   useOmBootstrapRuns: vi.fn(),
+  useOmOperations: vi.fn(),
 }));
 
 vi.mock('../src/inventoryHooks', () => ({ useOmBootstrapRuns }));
+// Keeps the real isOperationProgressing the Installs tab reads; only the list is mocked.
+vi.mock('../src/operationHooks', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useOmOperations,
+}));
 // The header is what these tests read; the Scans tab's content has its own suite.
 vi.mock('../src/AutomationsScansTab', () => ({
   AutomationsScansTab: () => null,
@@ -38,20 +44,46 @@ const NOW = '2026-10-06T12:00:00Z';
 const RECENT = '2026-10-06T09:45:00Z';
 const OLD = '2026-09-13T14:57:01Z';
 
-const run = (
-  run_id: string,
-  started_at: string
-): OmGetBootstrapRunResponse => ({
-  run_id,
+const run = (id: string, started_at: string): OmGetBootstrapRunResponse => ({
+  run_id: `run-${id}`,
   status: 'succeeded',
   hosts: [],
   run_steps: [],
-  replica_set_name: `rs-${run_id}`,
+  replica_set_name: `rs-${id}`,
   mongodb_version: '8.0.4',
   started_at,
   finished_at: started_at.replace(':00Z', ':40Z'),
   cancel_requested: false,
 });
+
+const installOp = (id: string, started_at: string): OmOperation => ({
+  id,
+  kind: 'install',
+  kind_version: 1,
+  status: 'succeeded',
+  version: 1,
+  params_revision: 1,
+  trigger: 'user',
+  created_at: started_at,
+  started_at,
+  finished_at: started_at.replace(':00Z', ':40Z'),
+  residual_hosts: [],
+  bootstrap_run_id: `run-${id}`,
+});
+
+/** Mock both lists the Installs tab reads: the install operations and the runs they created. */
+const mockInstalls = (ids: Array<[string, string]>) => {
+  useOmOperations.mockReturnValue({
+    data: ids.map(([id, at]) => installOp(id, at)),
+    isLoading: false,
+    error: null,
+  });
+  useOmBootstrapRuns.mockReturnValue({
+    data: ids.map(([id, at]) => run(id, at)),
+    isLoading: false,
+    error: null,
+  });
+};
 
 const hover = (iso: string) =>
   `${new Date(iso).toLocaleString()} (${browserTimezone()})`;
@@ -60,11 +92,10 @@ describe('AutomationsPage installs', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(NOW));
-    useOmBootstrapRuns.mockReturnValue({
-      data: [run('recent', RECENT), run('old', OLD)],
-      isLoading: false,
-      error: null,
-    });
+    mockInstalls([
+      ['recent', RECENT],
+      ['old', OLD],
+    ]);
     render(
       <MemoryRouter initialEntries={['/operations/automations']}>
         <AutomationsPage />
@@ -101,11 +132,7 @@ describe('AutomationsPage header', () => {
   };
 
   beforeEach(() => {
-    useOmBootstrapRuns.mockReturnValue({
-      data: [run('recent', RECENT)],
-      isLoading: false,
-      error: null,
-    });
+    mockInstalls([['recent', RECENT]]);
   });
 
   it.each(['installs', 'scans'])(
@@ -155,11 +182,7 @@ describe('AutomationsPage header', () => {
 
   it('does not tell a reader who may not act to start an install', () => {
     asReadOnlyReader();
-    useOmBootstrapRuns.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: null,
-    });
+    mockInstalls([]);
     render(
       <MemoryRouter initialEntries={['/operations/automations']}>
         <AutomationsPage />
