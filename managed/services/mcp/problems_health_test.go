@@ -1,0 +1,201 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package mcp
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	templatesPath = "/v1/alerting/templates"
+	pgSettingsKey = "pg_settings_max_connections"
+	agentsKey     = "pmm_managed_inventory_agents"
+)
+
+func loadTemplates(t *testing.T) map[string]alertTemplate {
+	t.Helper()
+
+	raw, err := os.ReadFile("testdata/problems_templates.json")
+	require.NoError(t, err)
+	var resp struct {
+		Templates []alertTemplate `json:"templates"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &resp))
+	out := map[string]alertTemplate{}
+	for _, tpl := range resp.Templates {
+		out[tpl.Name] = tpl
+	}
+	return out
+}
+
+func problemsHealthRoutes() map[string]fixture {
+	routes := problemsRoutes()
+	routes["GET "+templatesPath] = fixture{file: "problems_templates.json"}
+	routes["GET /graph/api/datasources/name/Metrics"] = fixture{file: "datasource_metrics.json"}
+	routes[vmQuery+" ?"+pgSettingsKey] = fixture{file: "problems_vm_pg_connections.json"}
+	return routes
+}
+
+func TestHealthQuery(t *testing.T) {
+	t.Parallel()
+
+	templates := loadTemplates(t)
+	require.Len(t, templates, 5)
+
+	t.Run("bool comparison", func(t *testing.T) {
+		t.Parallel()
+
+		query, isBool, ok, err := healthQuery(templates["pmm_agent_down"])
+		require.NoError(t, err)
+		assert.True(t, ok)
+		assert.True(t, isBool)
+		assert.Equal(t, templates["pmm_agent_down"].Expr, query)
+		assert.Contains(t, query, "== bool 0")
+	})
+
+	t.Run("plain expression", func(t *testing.T) {
+		t.Parallel()
+
+		tpl := templates["pmm_mysql_replication_sql_running"]
+		query, isBool, ok, err := healthQuery(tpl)
+		require.NoError(t, err)
+		assert.True(t, ok)
+		assert.False(t, isBool)
+		assert.Equal(t, tpl.Expr, query)
+	})
+
+	t.Run("one query and a math condition", func(t *testing.T) {
+		t.Parallel()
+
+		tpl := templates["pmm_postgresql_too_many_connections"]
+		query, isBool, ok, err := healthQuery(tpl)
+		require.NoError(t, err)
+		assert.True(t, ok)
+		assert.False(t, isBool)
+		assert.Equal(t, "("+tpl.Queries[0].Expr+") > 80", query)
+		assert.Contains(t, query, "pg_stat_activity_count")
+	})
+
+	t.Run("two queries are ignored", func(t *testing.T) {
+		t.Parallel()
+
+		_, _, ok, err := healthQuery(templates["pmm_clickhouse_down"])
+		require.NoError(t, err)
+		assert.False(t, ok)
+	})
+
+	t.Run("a ClickHouse query is ignored", func(t *testing.T) {
+		t.Parallel()
+
+		_, _, ok, err := healthQuery(templates["pmm_qan_slow_queries"])
+		require.NoError(t, err)
+		assert.False(t, ok)
+	})
+
+	t.Run("a missing parameter is an error", func(t *testing.T) {
+		t.Parallel()
+
+		_, _, _, err := healthQuery(alertTemplate{Name: "x", Expr: "up > [[ .missing ]]"})
+		require.ErrorContains(t, err, "failed to fill expression placeholders")
+	})
+}
+
+func TestProblemsHealthFromTemplates(t *testing.T) {
+	t.Parallel()
+
+	got, fake := callProblems(t, problemsHealthRoutes())
+
+	assert.Empty(t, got.Skipped)
+	assert.Equal(t, []Problem{{
+		Severity: "warning",
+		Service:  "pg-orders-02",
+		Node:     "pg-node",
+		What:     "PostgreSQL connections in use (92)",
+		Source:   "health",
+	}}, problemsFrom(got, "health"))
+
+	reqs := fake.requestsTo(templatesPath)
+	require.Len(t, reqs, 1)
+	assert.Contains(t, reqs[0].query, "page_size=1000")
+}
+
+func TestProblemsHealthBoolOnlyFiringSamples(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsHealthRoutes()
+	routes[vmQuery+" ?"+agentsKey] = fixture{body: []byte(`{"status":"success","data":{"resultType":"vector","result":[
+		{"metric":{"node_name":"n1"},"value":[1782379897,"1"]},
+		{"metric":{"node_name":"n2"},"value":[1782379897,"0"]}]}}`)}
+	got, _ := callProblems(t, routes)
+
+	health := problemsFrom(got, "health")
+	var nodes []string
+	for _, p := range health {
+		if p.What == "PMM agent down" {
+			nodes = append(nodes, p.Node)
+		}
+	}
+	assert.Equal(t, []string{"n1"}, nodes)
+}
+
+func TestProblemsHealthDedupWithAlert(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsHealthRoutes()
+	routes["GET "+rulesPath] = fixture{body: []byte(`{"status":"success","data":{"groups":[{"name":"PG","file":"Alerts","folderUid":"alerts","rules":[
+		{"state":"firing","name":"PostgreSQL too many connections","folderUid":"alerts","uid":"pg-conn","alerts":[
+			{"labels":{"alertname":"PostgreSQL too many connections","node_name":"pg-node","service_name":"pg-orders-02","severity":"warning","template_name":"pmm_postgresql_too_many_connections"},
+			 "annotations":{"summary":"PG connections"},"state":"Alerting","activeAt":"2026-09-14T11:00:00Z"}]}]}]}}`)}
+	got, _ := callProblems(t, routes)
+
+	assert.Empty(t, problemsFrom(got, "health"))
+	alerts := problemsFrom(got, "alert")
+	require.Len(t, alerts, 1)
+	assert.Equal(t, "PG connections", alerts[0].What)
+}
+
+func TestProblemsHealthQueryErrorSkipsTemplate(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsHealthRoutes()
+	routes[vmQuery+" ?"+pgSettingsKey] = fixture{status: http.StatusUnprocessableEntity, body: []byte("cannot parse query\n")}
+	routes[vmQuery+" ?"+agentsKey] = fixture{body: []byte(`{"status":"success","data":{"resultType":"vector","result":[
+		{"metric":{"node_name":"n1"},"value":[1782379897,"1"]}]}}`)}
+	got, _ := callProblems(t, routes)
+
+	assert.Empty(t, got.Skipped)
+	health := problemsFrom(got, "health")
+	require.Len(t, health, 1)
+	assert.Equal(t, "n1", health[0].Node)
+}
+
+func TestProblemsHealthTemplatesFailureSkipsHealth(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsHealthRoutes()
+	routes["GET "+templatesPath] = fixture{file: "error_500.json", status: http.StatusInternalServerError}
+	got, _ := callProblems(t, routes)
+
+	assert.Equal(t, []string{"health"}, got.Skipped)
+	assert.Empty(t, problemsFrom(got, "health"))
+	assert.NotEmpty(t, problemsFrom(got, "alert"))
+}

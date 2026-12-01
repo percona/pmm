@@ -543,6 +543,19 @@ func (c *client) FailedInsights(ctx context.Context, auth callerAuth) ([]advisor
 	return resp.Results, nil
 }
 
+// AlertTemplates returns the alert templates the caller may read, up to 1000.
+func (c *client) AlertTemplates(ctx context.Context, auth callerAuth) ([]alertTemplate, error) {
+	var resp struct {
+		Templates []alertTemplate `json:"templates"`
+	}
+	query := url.Values{"page_size": {"1000"}}
+	err := c.do(ctx, auth, http.MethodGet, "v1/alerting/templates", query, nil, &resp, maxAlertingResponseBytes)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Templates, nil
+}
+
 // parseSampleValue reads a Prometheus sample value, a JSON string that may be NaN or Inf.
 func parseSampleValue(raw json.RawMessage) (float64, bool) {
 	var s string

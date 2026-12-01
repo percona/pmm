@@ -1,0 +1,150 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package mcp
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"fmt"
+	"math"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"text/template"
+)
+
+const datasourceClickHouse = "DATASOURCE_TYPE_CLICKHOUSE"
+
+var (
+	// The bool modifier on the last comparison (boolResultRe) makes every series come back as 0 or 1.
+	boolResultRe  = regexp.MustCompile(`(>=|<=|==|!=|>|<)\s*bool\b[^<>=!]*$`)
+	mathCompareRe = regexp.MustCompile(`^\s*\$(\w+)\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*$`)
+)
+
+// fillParams fills the [[ .name ]] placeholders of an alert template expression.
+func fillParams(expr string, values map[string]string) (string, error) {
+	t, err := template.New("").Option("missingkey=error").Delims("[[", "]]").Parse(expr)
+	if err != nil {
+		return "", fmt.Errorf("failed to parse expression: %w", err)
+	}
+	var buf bytes.Buffer
+	err = t.Execute(&buf, values)
+	if err != nil {
+		return "", fmt.Errorf("failed to fill expression placeholders: %w", err)
+	}
+	return buf.String(), nil
+}
+
+func (t alertTemplate) paramDefaults() map[string]string {
+	values := make(map[string]string, len(t.Params))
+	for _, p := range t.Params {
+		switch {
+		case p.Float != nil && p.Float.Default != nil:
+			values[p.Name] = strconv.FormatFloat(*p.Float.Default, 'f', -1, 64)
+		case p.Bool != nil && p.Bool.Default != nil:
+			values[p.Name] = strconv.FormatBool(*p.Bool.Default)
+		case p.String != nil && p.String.Default != nil:
+			values[p.Name] = *p.String.Default
+		}
+	}
+	return values
+}
+
+// healthQuery builds the instant query whose samples are the template's firing series.
+// A template that cannot run as one metrics query (several queries, ClickHouse, another condition) is not ok.
+func healthQuery(t alertTemplate) (string, bool, bool, error) {
+	values := t.paramDefaults()
+	if len(t.Queries) == 0 {
+		if strings.TrimSpace(t.Expr) == "" {
+			return "", false, false, nil
+		}
+		query, err := fillParams(t.Expr, values)
+		if err != nil {
+			return "", false, false, err
+		}
+		return query, boolResultRe.MatchString(query), true, nil
+	}
+
+	if len(t.Queries) != 1 || len(t.Expressions) != 1 {
+		return "", false, false, nil
+	}
+	q, e := t.Queries[0], t.Expressions[0]
+	if e.Type != "math" || t.Condition != e.RefID || q.Datasource == datasourceClickHouse {
+		return "", false, false, nil
+	}
+	m := mathCompareRe.FindStringSubmatch(e.Expression)
+	if m == nil || m[1] != q.RefID || strings.Contains(m[3], "$") {
+		return "", false, false, nil
+	}
+	expr, err := fillParams(q.Expr, values)
+	if err != nil {
+		return "", false, false, err
+	}
+	rhs, err := fillParams(m[3], values)
+	if err != nil {
+		return "", false, false, err
+	}
+	return "(" + expr + ") " + m[2] + " " + rhs, false, true, nil
+}
+
+// healthProblems evaluates the shipped alert templates now, so a problem shows without waiting for its alert rule.
+func (s *Service) healthProblems(ctx context.Context, _ http.Header, auth callerAuth) ([]Problem, error) {
+	templates, err := s.api.AlertTemplates(ctx, auth)
+	if err != nil {
+		return nil, err
+	}
+	at := s.now()
+	var out []Problem
+	for _, t := range templates {
+		l := s.l.WithField("template", t.Name)
+		query, isBool, ok, err := healthQuery(t)
+		if err != nil {
+			l.WithError(err).Debug("Alert template cannot be evaluated.")
+			continue
+		}
+		if !ok {
+			continue
+		}
+		samples, err := s.queryMetrics(ctx, auth, query, at)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, err
+			}
+			l.WithError(err).Debug("Alert template query failed.")
+			continue
+		}
+		for _, sample := range samples {
+			if isBool && sample.Value != 1 {
+				continue
+			}
+			what := cmp.Or(t.Summary, t.Name)
+			if !isBool && !math.IsNaN(sample.Value) {
+				what += fmt.Sprintf(" (%.4g)", sample.Value)
+			}
+			out = append(out, Problem{
+				Severity:     normalizeSeverity(t.Severity),
+				Service:      sample.Labels["service_name"],
+				Node:         sample.Labels["node_name"],
+				What:         capAlertText(what),
+				Source:       sourceHealth,
+				templateName: t.Name,
+			})
+		}
+	}
+	return out, nil
+}

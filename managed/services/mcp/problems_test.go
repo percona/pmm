@@ -28,8 +28,9 @@ const insightsPath = "/v1/advisors/insights"
 
 func problemsRoutes() map[string]fixture {
 	return map[string]fixture{
-		"GET " + rulesPath:    {file: "problems_alerts.json"},
-		"GET " + insightsPath: {file: "problems_insights.json"},
+		"GET " + rulesPath:     {file: "problems_alerts.json"},
+		"GET " + insightsPath:  {file: "problems_insights.json"},
+		"GET " + templatesPath: {body: []byte(`{"templates":[]}`)},
 	}
 }
 
@@ -141,4 +142,55 @@ func TestNormalizeSeverity(t *testing.T) {
 	} {
 		assert.Equal(t, want, normalizeSeverity(in), in)
 	}
+}
+
+func TestProblemsOrderTieBreaks(t *testing.T) {
+	t.Parallel()
+
+	in := []Problem{
+		{Severity: "warning", Service: "b", Node: "a", What: "x"},
+		{Severity: "warning", Service: "a", Node: "b", What: "x"},
+		{Severity: "warning", Service: "a", Node: "a", What: "z"},
+		{Severity: "warning", Service: "a", Node: "a", What: "y"},
+	}
+	sortProblems(in)
+
+	keys := make([]string, 0, len(in))
+	for _, p := range in {
+		keys = append(keys, p.Service+p.Node+p.What)
+	}
+	assert.Equal(t, []string{"aay", "aaz", "abx", "bax"}, keys)
+}
+
+func TestProblemsAdvisorsKeepNodeScopedChecks(t *testing.T) {
+	t.Parallel()
+
+	body := `{"results":[
+		{"check_name":"os_swap","summary":"Swap on a","node_name":"node-a","severity":"SEVERITY_WARNING","checked_at":"2026-09-14T10:00:00Z"},
+		{"check_name":"os_swap","summary":"Swap on b","node_name":"node-b","severity":"SEVERITY_WARNING","checked_at":"2026-09-14T10:00:00Z"}]}`
+	routes := problemsRoutes()
+	routes["GET "+insightsPath] = fixture{body: []byte(body)}
+	got, _ := callProblems(t, routes)
+
+	advisors := problemsFrom(got, "advisor")
+	require.Len(t, advisors, 2)
+	assert.Equal(t, "node-a", advisors[0].Node)
+	assert.Equal(t, "node-b", advisors[1].Node)
+}
+
+func TestProblemsAdvisorsLink(t *testing.T) {
+	t.Parallel()
+
+	got, _ := callProblems(t, problemsRoutes())
+
+	for _, p := range problemsFrom(got, "advisor") {
+		assert.Equal(t, "https://pmm.example.com/pmm-ui/advisors/insights", p.URL)
+	}
+}
+
+func TestAdvisorsURLRelativeWithoutBase(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "/pmm-ui/advisors/insights", advisorsURL(""))
+	assert.Equal(t, "https://h/pmm-ui/advisors/insights", advisorsURL("https://h/"))
 }

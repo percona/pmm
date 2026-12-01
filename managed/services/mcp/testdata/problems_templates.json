@@ -1,0 +1,115 @@
+{
+  "total_items": 5,
+  "total_pages": 1,
+  "templates": [
+    {
+      "name": "pmm_postgresql_too_many_connections",
+      "summary": "PostgreSQL connections in use",
+      "expr": "sum by(agent_id, agent_type, instance, node_id, node_name, service_name) (pg_stat_activity_count{datname!~\"template.*|postgres\"})\n/ on(agent_id, agent_type, instance, node_id, node_name, service_name) pg_settings_max_connections\n* 100",
+      "severity": "SEVERITY_WARNING",
+      "params": [
+        {
+          "name": "threshold",
+          "summary": "A percentage from configured maximum",
+          "unit": "PARAM_UNIT_PERCENTAGE",
+          "type": "PARAM_TYPE_FLOAT",
+          "float": {
+            "default": 80,
+            "min": 0,
+            "max": 100
+          }
+        }
+      ],
+      "queries": [
+        {
+          "ref_id": "A",
+          "expr": "sum by(agent_id, agent_type, instance, node_id, node_name, service_name) (pg_stat_activity_count{datname!~\"template.*|postgres\"})\n/ on(agent_id, agent_type, instance, node_id, node_name, service_name) pg_settings_max_connections\n* 100"
+        }
+      ],
+      "expressions": [
+        {
+          "ref_id": "C",
+          "type": "math",
+          "expression": "$A > [[ .threshold ]]"
+        }
+      ],
+      "condition": "C"
+    },
+    {
+      "name": "pmm_clickhouse_down",
+      "summary": "PMM ClickHouse is down",
+      "expr": "label_replace(sum by(job) (last_over_time(up{job=\"clickhouse\",pod!=\"\"}[2m]) == bool 0), \"service_name\", \"$1\", \"job\", \"(.*)\")\nor label_replace(last_over_time(up{job=\"clickhouse\",pod=\"\"}[2m]) == bool 0, \"node_name\", \"$1\", \"instance\", \"(.*)\")",
+      "severity": "SEVERITY_CRITICAL",
+      "queries": [
+        {
+          "ref_id": "A",
+          "expr": "label_replace(sum by(job) (last_over_time(up{job=\"clickhouse\",pod!=\"\"}[2m]) == bool 0), \"service_name\", \"$1\", \"job\", \"(.*)\")\nor label_replace(last_over_time(up{job=\"clickhouse\",pod=\"\"}[2m]) == bool 0, \"node_name\", \"$1\", \"instance\", \"(.*)\")"
+        },
+        {
+          "ref_id": "B",
+          "expr": "label_replace(count by(job) (last_over_time(up{job=\"clickhouse\",pod!=\"\"}[2m])), \"service_name\", \"$1\", \"job\", \"(.*)\")\nor label_replace(count by(job, instance) (last_over_time(up{job=\"clickhouse\",pod=\"\"}[2m])), \"node_name\", \"$1\", \"instance\", \"(.*)\")"
+        }
+      ],
+      "expressions": [
+        {
+          "ref_id": "C",
+          "type": "math",
+          "expression": "$A > 0"
+        }
+      ],
+      "condition": "C"
+    },
+    {
+      "name": "pmm_qan_slow_queries",
+      "summary": "QAN slow queries",
+      "expr": "SELECT $__toTime AS time, * EXCEPT (queryid, query_time), max(query_time) AS query_time\nFROM (\n  SELECT queryid,\n         service_name, service_id, service_type, node_name, node_id, node_type, node_model, machine_id,\n         container_id, container_name, environment, cluster, replication_set, region, az,\n         greatest(max(m_query_time_max), ifNull(sum(m_query_time_sum) / nullIf(sum(m_query_time_cnt), 0), 0)) AS query_time\n  FROM pmm.metrics\n  WHERE period_start >= $__fromTime AND period_start <= $__toTime\n  GROUP BY ALL\n)\nGROUP BY ALL",
+      "severity": "SEVERITY_WARNING",
+      "params": [
+        {
+          "name": "threshold",
+          "summary": "Query execution time",
+          "unit": "PARAM_UNIT_UNSPECIFIED",
+          "type": "PARAM_TYPE_FLOAT",
+          "float": {
+            "default": 10,
+            "min": 0,
+            "max": 3600
+          }
+        }
+      ],
+      "queries": [
+        {
+          "ref_id": "A",
+          "expr": "SELECT $__toTime AS time, * EXCEPT (queryid, query_time), max(query_time) AS query_time\nFROM (\n  SELECT queryid,\n         service_name, service_id, service_type, node_name, node_id, node_type, node_model, machine_id,\n         container_id, container_name, environment, cluster, replication_set, region, az,\n         greatest(max(m_query_time_max), ifNull(sum(m_query_time_sum) / nullIf(sum(m_query_time_cnt), 0), 0)) AS query_time\n  FROM pmm.metrics\n  WHERE period_start >= $__fromTime AND period_start <= $__toTime\n  GROUP BY ALL\n)\nGROUP BY ALL",
+          "datasource": "DATASOURCE_TYPE_CLICKHOUSE"
+        }
+      ],
+      "expressions": [
+        {
+          "ref_id": "B",
+          "type": "reduce",
+          "expression": "$A",
+          "reducer": "max"
+        },
+        {
+          "ref_id": "C",
+          "type": "math",
+          "expression": "$B > [[ .threshold ]]"
+        }
+      ],
+      "condition": "C"
+    },
+    {
+      "name": "pmm_agent_down",
+      "summary": "PMM agent down",
+      "expr": "pmm_managed_inventory_agents{agent_type=\"pmm-agent\"} == bool 0 ",
+      "severity": "SEVERITY_CRITICAL"
+    },
+    {
+      "name": "pmm_mysql_replication_sql_running",
+      "summary": "MySQL replication running SQL",
+      "expr": "(mysql_slave_status_source_server_id > 0 and ON (instance) mysql_slave_status_replica_sql_running == 0) or\n(mysql_slave_status_master_server_id > 0 and ON (instance) mysql_slave_status_slave_sql_running == 0)",
+      "severity": "SEVERITY_CRITICAL"
+    }
+  ]
+}

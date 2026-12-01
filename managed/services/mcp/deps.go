@@ -165,6 +165,44 @@ type advisorInsight struct {
 	CheckedAt   time.Time `json:"checked_at"`
 }
 
+// alertTemplate is one alert template of GET /v1/alerting/templates.
+type alertTemplate struct {
+	Name        string               `json:"name"`
+	Summary     string               `json:"summary"`
+	Expr        string               `json:"expr"`
+	Severity    string               `json:"severity"`
+	Condition   string               `json:"condition"`
+	Params      []templateParam      `json:"params"`
+	Queries     []templateQuery      `json:"queries"`
+	Expressions []templateExpression `json:"expressions"`
+}
+
+// templateParam is a template parameter; its default is the one of its oneof value that is set.
+type templateParam struct {
+	Name  string `json:"name"`
+	Float *struct {
+		Default *float64 `json:"default"`
+	} `json:"float"`
+	Bool *struct {
+		Default *bool `json:"default"`
+	} `json:"bool"`
+	String *struct {
+		Default *string `json:"default"`
+	} `json:"string"`
+}
+
+type templateQuery struct {
+	RefID      string `json:"ref_id"`
+	Expr       string `json:"expr"`
+	Datasource string `json:"datasource"`
+}
+
+type templateExpression struct {
+	RefID      string `json:"ref_id"`
+	Type       string `json:"type"`
+	Expression string `json:"expression"`
+}
+
 // grafanaAlert is one firing, recovering or pending alert of a rule that Grafana's rules API returned to the caller.
 type grafanaAlert struct {
 	RuleUID     string
@@ -224,4 +262,5 @@ type pmmAPI interface {
 	SilencedAlerts(ctx context.Context, auth callerAuth) ([]amAlert, error)
 	Silences(ctx context.Context, auth callerAuth) ([]amSilence, error)
 	FailedInsights(ctx context.Context, auth callerAuth) ([]advisorInsight, error)
+	AlertTemplates(ctx context.Context, auth callerAuth) ([]alertTemplate, error)
 }

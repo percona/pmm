@@ -1076,7 +1076,7 @@
   },
   {
     "name": "pmm_problems",
-    "description": "List what needs attention now: firing alerts and failed Advisor checks, the same list as the PMM Home. Each problem has its severity (critical, error, warning or notice), service, node, a description, its source, when it started and a link where there is one; the most severe and newest come first. A source you may not read, such as Advisors for a Viewer, is left out and named in skipped. Read only.",
+    "description": "List what needs attention now: firing alerts, shipped alert templates evaluated now and failed Advisor checks, the same list as the PMM Home. Each problem has its severity (critical, error, warning or notice), service, node, a description, its source, when it started and a link where there is one; the most severe and newest come first. A source you may not read, such as Advisors for a Viewer, is left out and named in skipped. Read only.",
     "inputSchema": {
       "additionalProperties": false,
       "type": "object"
@@ -1109,7 +1109,7 @@
                 ]
               },
               "source": {
-                "description": "Where the problem comes from: alert or advisor.",
+                "description": "Where the problem comes from: alert, health or advisor.",
                 "type": "string"
               },
               "url": {
@@ -1134,7 +1134,7 @@
           ]
         },
         "skipped": {
-          "description": "Sources that were not checked: alerts or advisors.",
+          "description": "Sources that were not checked: alerts, health or advisors.",
           "items": {
             "type": "string"
           },

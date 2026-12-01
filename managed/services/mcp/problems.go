@@ -39,15 +39,16 @@ const (
 const (
 	sourceAlert   = "alert"
 	sourceAdvisor = "advisor"
+	sourceHealth  = "health"
 )
 
-// Problem is one thing that needs attention, from an alert or an Advisor check.
+// Problem is one thing that needs attention, from an alert, a shipped alert template evaluated now or an Advisor check.
 type Problem struct {
 	Severity string     `json:"severity" jsonschema:"critical, error, warning or notice."`
 	Service  string     `json:"service,omitempty" jsonschema:"Untrusted. The name of the affected service."`
 	Node     string     `json:"node,omitempty" jsonschema:"Untrusted. The name of the affected node."`
 	What     string     `json:"what" jsonschema:"Untrusted. What is wrong, as the alert or the Advisor check words it."`
-	Source   string     `json:"source" jsonschema:"Where the problem comes from: alert or advisor."`
+	Source   string     `json:"source" jsonschema:"Where the problem comes from: alert, health or advisor."`
 	Since    *time.Time `json:"since,omitempty" jsonschema:"When the alert started firing or the check last found the problem."`
 	URL      string     `json:"url,omitempty" jsonschema:"Link to the problem in PMM, when it has one."`
 
@@ -58,7 +59,7 @@ type Problem struct {
 // ProblemsResult is the result of pmm_problems and of GET /v1/home/problems.
 type ProblemsResult struct {
 	Problems []Problem `json:"problems" jsonschema:"The problems that need attention, the most severe and newest first."`
-	Skipped  []string  `json:"skipped,omitempty" jsonschema:"Sources that were not checked: alerts or advisors."`
+	Skipped  []string  `json:"skipped,omitempty" jsonschema:"Sources that were not checked: alerts, health or advisors."`
 }
 
 func (r ProblemsResult) render() string {
@@ -106,7 +107,7 @@ func normalizeSeverity(s string) string {
 
 var problemSeverityOrder = []string{severityCritical, severityError, severityWarning, severityNotice}
 
-// sortProblems orders problems by severity, then newest first, with rows without a time last.
+// sortProblems orders problems by severity, then newest first with rows without a time last, then by service, node and description.
 func sortProblems(problems []Problem) {
 	slices.SortStableFunc(problems, func(a, b Problem) int {
 		c := cmp.Compare(slices.Index(problemSeverityOrder, a.Severity), slices.Index(problemSeverityOrder, b.Severity))
@@ -114,15 +115,17 @@ func sortProblems(problems []Problem) {
 			return c
 		}
 		switch {
-		case a.Since == nil && b.Since == nil:
-			return strings.Compare(a.What, b.What)
-		case a.Since == nil:
+		case a.Since == nil && b.Since != nil:
 			return 1
-		case b.Since == nil:
+		case a.Since != nil && b.Since == nil:
 			return -1
-		default:
-			return b.Since.Compare(*a.Since)
+		case a.Since != nil:
+			c = b.Since.Compare(*a.Since)
+			if c != 0 {
+				return c
+			}
 		}
+		return cmp.Or(strings.Compare(a.Service, b.Service), strings.Compare(a.Node, b.Node), strings.Compare(a.What, b.What))
 	})
 }
 
@@ -143,6 +146,7 @@ func (s *Service) Problems(ctx context.Context, h http.Header) (ProblemsResult, 
 
 	sources := []problemSource{
 		{name: "alerts", fetch: s.alertProblems},
+		{name: sourceHealth, fetch: s.healthProblems},
 		{name: "advisors", fetch: s.advisorProblems},
 	}
 	res := ProblemsResult{Problems: []Problem{}}
@@ -164,8 +168,23 @@ func (s *Service) Problems(ctx context.Context, h http.Header) (ProblemsResult, 
 		}
 		res.Problems = append(res.Problems, rows...)
 	}
+	res.Problems = dropHealthDuplicates(res.Problems)
 	sortProblems(res.Problems)
 	return res, nil
+}
+
+// dropHealthDuplicates removes the health rows whose alert is already firing for the same template, service and node.
+func dropHealthDuplicates(problems []Problem) []Problem {
+	type key struct{ template, service, node string }
+	firing := map[key]bool{}
+	for _, p := range problems {
+		if p.Source == sourceAlert && p.templateName != "" {
+			firing[key{p.templateName, p.Service, p.Node}] = true
+		}
+	}
+	return slices.DeleteFunc(problems, func(p Problem) bool {
+		return p.Source == sourceHealth && firing[key{p.templateName, p.Service, p.Node}]
+	})
 }
 
 func (s *Service) alertProblems(ctx context.Context, h http.Header, auth callerAuth) ([]Problem, error) {
@@ -197,15 +216,21 @@ func (s *Service) alertProblems(ctx context.Context, h http.Header, auth callerA
 	return out, nil
 }
 
-func (s *Service) advisorProblems(ctx context.Context, _ http.Header, auth callerAuth) ([]Problem, error) {
+// advisorsURL links to the Advisor insights page; it is a path from the root when base is empty.
+func advisorsURL(base string) string {
+	return strings.TrimRight(base, "/") + "/pmm-ui/advisors/insights"
+}
+
+func (s *Service) advisorProblems(ctx context.Context, h http.Header, auth callerAuth) ([]Problem, error) {
 	insights, err := s.api.FailedInsights(ctx, auth)
 	if err != nil {
 		return nil, err
 	}
-	type key struct{ check, service string }
+	base := s.publicBaseURL(ctx, h)
+	type key struct{ check, service, node string }
 	latest := map[key]advisorInsight{}
 	for _, in := range insights {
-		k := key{in.CheckName, in.ServiceName}
+		k := key{in.CheckName, in.ServiceName, in.NodeName}
 		prev, ok := latest[k]
 		if !ok || in.CheckedAt.After(prev.CheckedAt) {
 			latest[k] = in
@@ -219,6 +244,7 @@ func (s *Service) advisorProblems(ctx context.Context, _ http.Header, auth calle
 			Node:     in.NodeName,
 			What:     capAlertText(cmp.Or(in.Summary, in.CheckName)),
 			Source:   sourceAdvisor,
+			URL:      advisorsURL(base),
 		}
 		if !in.CheckedAt.IsZero() {
 			since := in.CheckedAt
@@ -233,7 +259,7 @@ func (s *Service) registerProblemsTool(server *mcp.Server) {
 	addTool(s, server, &mcp.Tool{
 		Name:  "pmm_problems",
 		Title: "Problems that need attention",
-		Description: "List what needs attention now: firing alerts and failed Advisor checks, the same list as the PMM Home. " +
+		Description: "List what needs attention now: firing alerts, shipped alert templates evaluated now and failed Advisor checks, the same list as the PMM Home. " +
 			"Each problem has its severity (critical, error, warning or notice), service, node, a description, its source, " +
 			"when it started and a link where there is one; the most severe and newest come first. " +
 			"A source you may not read, such as Advisors for a Viewer, is left out and named in skipped. Read only.",
