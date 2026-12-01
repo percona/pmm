@@ -14,6 +14,7 @@ OS_VARIANT=${OS_VARIANT:-ol8}
 # * full_pmm_version to contain full version and build metadata: '2.0.0-alpha3-PMM-1234-fb-branch-123abc';
 # * pmm_version to contain only MAJOR.MINOR.PATCH: '2.0.0';
 # * pmm_release to contain only pre-release part (can be empty): 'alpha3'.
+# Branch of the pmm-submodules checkout the build runs in, not of percona/pmm
 pmm_branch=$(git rev-parse --abbrev-ref HEAD)
 
 pmm_base_version=$(< "${root_dir}/VERSION")
@@ -21,7 +22,9 @@ full_pmm_version=${pmm_base_version}-${pmm_branch}-$(git rev-parse --short HEAD)
 # Replace '/' with '-' to prevent sed from failing on dependabot-authored PRs
 full_pmm_version=${full_pmm_version//\//-}
 
-if [[ ${pmm_branch} =~ pmm-3.* || ${pmm_branch} == "main" ]]; then
+# Only release branches get a clean version, dev-latest and FBs keep the
+# suffix so they don't send telemetry
+if [[ ${pmm_branch} =~ pmm-3.* ]]; then
     full_pmm_version=${pmm_base_version}
 fi
 
