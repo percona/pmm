@@ -436,17 +436,17 @@ func makeBuckets(
 			continue
 		}
 
-		// Real-Time Analytics polling is PMM's own load, not the monitored workload.
-		if agents.IsRTAQuery(v.Fingerprint) {
-			continue
-		}
-
 		// In fingerprint field there is no fingerprint yet.
 		// It contains whole query without any changes.
 		// This in workaround to keep original query until field "Query" will be
 		// added here: https://github.com/percona/go-mysql/blob/v3/event/class.go#L56
 		q := v.Fingerprint
 		v.Fingerprint = query.Fingerprint(v.Fingerprint)
+
+		// Real-Time Analytics polling is PMM's own load, not the monitored workload.
+		if agents.IsRTAQuery(v.Fingerprint) {
+			continue
+		}
 		fingerprint, isTruncated := truncate.Query(v.Fingerprint, maxQueryLength, truncate.GetDefaultMaxQueryLength())
 		mb := &agentv1.MetricsBucket{
 			Common: &agentv1.MetricsBucket_Common{

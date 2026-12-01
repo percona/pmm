@@ -72,9 +72,7 @@ const (
 // PROCESSLIST_TIME orders rows when statement latency is NULL (events_statements_current off, the
 // MariaDB default) or belongs to a finished statement; the connection id keeps the order stable.
 // The outer PROCESSLIST_INFO filter drops statements that finished between the two threads reads.
-const currentQueriesSQLTemplate = `
-SELECT /* pmm-agent:rta */
-    NULL AS pmm_agent_rta,
+const currentQueriesSQLTemplate = "\n" + agents.RTAQueryHead + `
     pps.THREAD_ID AS thd_id,
     pps.PROCESSLIST_ID AS conn_id,
     IF(pps.NAME IN ('thread/sql/one_connection', 'thread/thread_pool/tp_one_connection'),
@@ -183,9 +181,7 @@ var optionalProcesslistSources = []struct {
 // ORDER BY keeps the deduplicated row stable between collections; rows with an index sort before
 // blocking_conn_id so the waiter's recorded lock keeps its index.
 // Durations are in microseconds but accurate only to a second: innodb_trx timestamps are DATETIME.
-const blockingTransactionsSQL = `
-SELECT /* pmm-agent:rta */ STRAIGHT_JOIN
-    NULL AS pmm_agent_rta,
+const blockingTransactionsSQL = "\n" + agents.RTAStraightJoinQueryHead + `
     r.trx_mysql_thread_id AS waiting_conn_id,
     b.trx_mysql_thread_id AS blocking_conn_id,
     TIMESTAMPDIFF(MICROSECOND, r.trx_wait_started, NOW(6)) AS wait_micros,
@@ -217,9 +213,7 @@ LIMIT 5000`
 //
 // The lock_table column arrives quoted (`db`.`tbl`), so its backticks are stripped to match.
 // STRAIGHT_JOIN drives from INNODB_LOCK_WAITS for the same reason as in blockingTransactionsSQL.
-const innodbLockWaitsSQL = `
-SELECT /* pmm-agent:rta */ STRAIGHT_JOIN
-    NULL AS pmm_agent_rta,
+const innodbLockWaitsSQL = "\n" + agents.RTAStraightJoinQueryHead + `
     r.trx_mysql_thread_id AS waiting_conn_id,
     b.trx_mysql_thread_id AS blocking_conn_id,
     TIMESTAMPDIFF(MICROSECOND, r.trx_wait_started, NOW(6)) AS wait_micros,
@@ -258,9 +252,7 @@ LIMIT 5000`
 // Objects compare NULL-safely: GLOBAL, COMMIT and BACKUP LOCK rows have no schema or name.
 // ORDER BY puts a connection's granted lock before its pending one, so the held mode is reported.
 // The transaction timer is read only while ACTIVE: its row keeps the final value after commit.
-const metadataLockWaitsSQL = `
-SELECT /* pmm-agent:rta */ STRAIGHT_JOIN
-    NULL AS pmm_agent_rta,
+const metadataLockWaitsSQL = "\n" + agents.RTAStraightJoinQueryHead + `
     tw.PROCESSLIST_ID AS waiting_conn_id,
     tg.PROCESSLIST_ID AS blocking_conn_id,
     w.LOCK_TYPE AS requested_mode,

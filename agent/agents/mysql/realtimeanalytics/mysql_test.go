@@ -28,6 +28,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/go-sql-driver/mysql"
+	"github.com/percona/go-mysql/query"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1882,17 +1883,20 @@ func TestEveryPollingQueryIsTagged(t *testing.T) {
 	// perfschema digests strip comments, so the tag must survive as an identifier.
 	digestLike := regexp.MustCompile(`/\*.*?\*/`)
 
-	for name, query := range map[string]string{
+	for name, text := range map[string]string{
 		"statements": currentQueriesSQLTemplate,
 		"row locks":  blockingTransactionsSQL,
 		"innodb":     innodbLockWaitsSQL,
 		"metadata":   metadataLockWaitsSQL,
 	} {
-		assert.Contains(t, query, "/* pmm-agent:rta */", name)
-		assert.True(t, agents.IsRTAQuery(digestLike.ReplaceAllString(query, "")), "%s must stay recognisable without its comment", name)
+		assert.Contains(t, text, "/* pmm-agent:rta */", name)
+		assert.True(t, agents.IsRTAQuery(digestLike.ReplaceAllString(text, "")), "%s must stay recognisable without its comment", name)
+		// The slowlog QAN agent checks the fingerprint.
+		assert.True(t, agents.IsRTAQuery(query.Fingerprint(text)), "%s must stay recognisable as a fingerprint", name)
 	}
 
 	assert.False(t, agents.IsRTAQuery("SELECT THREAD_ID FROM performance_schema.threads t"))
+	assert.False(t, agents.IsRTAQuery("SELECT pmm_agent_rta FROM t"), "an application query may use the tag as an identifier")
 }
 
 func TestQueryTagIsTheFirstColumn(t *testing.T) {

@@ -14,9 +14,39 @@
 
 package agents
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
 
 // TestAgents is a test function for the Agents module.
 func TestAgents(_ *testing.T) {
 	// we need at least one test per package to correctly calculate coverage
+}
+
+func TestIsRTAQuery(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name  string
+		query string
+		rta   bool
+	}{
+		{"statement list as sent", RTAQueryHead + "\n    pps.THREAD_ID AS thd_id FROM performance_schema.threads pps", true},
+		{"lock query as sent", RTAStraightJoinQueryHead + "\n    r.trx_mysql_thread_id AS waiting_conn_id", true},
+		{"MySQL digest text", "SELECT NULL AS `pmm_agent_rta` , `pps` . `THREAD_ID` AS `thd_id`", true},
+		{"digest text with the NULL replaced", "SELECT STRAIGHT_JOIN ? AS `pmm_agent_rta` , `tw` . `PROCESSLIST_ID`", true},
+		{"slowlog fingerprint", "select straight_join ? as pmm_agent_rta, r.trx_mysql_thread_id as waiting_conn_id", true},
+		{"digest cut right after the tag", "SELECT NULL AS `pmm_agent_rta` ,", true},
+		{"tag as a column", "SELECT `pmm_agent_rta` FROM `t`", false},
+		{"tag as an alias of another value", "select c as pmm_agent_rta from t", false},
+		{"tag in a literal", "select c from t where note = 'pmm_agent_rta'", false},
+		{"tag in a comment", "SELECT /* pmm_agent_rta */ NULL AS x, c FROM t", false},
+		{"tag as a later NULL alias", "SELECT c, NULL AS `pmm_agent_rta` FROM `t`", false},
+		{"unrelated", "SELECT `c` FROM `sbtest1` WHERE `id` = ?", false},
+		{"empty", "", false},
+	} {
+		assert.Equal(t, tc.rta, IsRTAQuery(tc.query), tc.name)
+	}
 }

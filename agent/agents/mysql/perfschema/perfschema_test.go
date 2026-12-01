@@ -648,9 +648,14 @@ func TestPerfSchemaMakeBucketsSkipsRealTimeAnalyticsQueries(t *testing.T) {
 	current := map[string]*eventsStatementsSummaryByDigest{
 		"rta":  {Digest: new("rta"), DigestText: new(rtaDigest), CountStar: 30},
 		"user": {Digest: new("user"), DigestText: new("SELECT `c` FROM `sbtest1` WHERE `id` = ?"), CountStar: 7},
+		// An application query that uses the tag as an identifier is the monitored workload.
+		"app": {Digest: new("app"), DigestText: new("SELECT `c` AS `pmm_agent_rta` FROM `pmm_agent_rta` WHERE `id` = ?"), CountStar: 3},
 	}
 
 	actual := makeBuckets(current, map[string]*eventsStatementsSummaryByDigest{}, logrus.WithField("test", t.Name()), truncate.GetDefaultMaxQueryLength())
-	require.Len(t, actual, 1)
-	assert.Equal(t, "user", actual[0].Common.Queryid)
+	queryIDs := make([]string, 0, len(actual))
+	for _, bucket := range actual {
+		queryIDs = append(queryIDs, bucket.Common.Queryid)
+	}
+	assert.ElementsMatch(t, []string{"user", "app"}, queryIDs)
 }

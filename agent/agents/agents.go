@@ -30,9 +30,81 @@ import (
 // because perfschema digests strip comments and are cut at max_digest_length.
 const RTAQueryTag = "pmm_agent_rta"
 
-// IsRTAQuery reports whether a query or digest text is a MySQL Real-Time Analytics polling query.
+// RTAQueryHead and RTAStraightJoinQueryHead start every MySQL Real-Time Analytics polling query;
+// IsRTAQuery recognizes the queries by them.
+const (
+	RTAQueryHead             = "SELECT /* pmm-agent:rta */\n    NULL AS " + RTAQueryTag + ","
+	RTAStraightJoinQueryHead = "SELECT /* pmm-agent:rta */ STRAIGHT_JOIN\n    NULL AS " + RTAQueryTag + ","
+)
+
+var rtaQueryHeads = []string{
+	queryShape(RTAQueryHead, len(RTAQueryHead)),
+	queryShape(RTAStraightJoinQueryHead, len(RTAStraightJoinQueryHead)),
+}
+
+// IsRTAQuery reports whether a perfschema digest text or a slowlog query fingerprint starts like a
+// MySQL Real-Time Analytics polling query, so an application query that merely mentions
+// RTAQueryTag is not taken for one.
 func IsRTAQuery(query string) bool {
-	return strings.Contains(query, RTAQueryTag)
+	shape := queryShape(query, len(RTAStraightJoinQueryHead))
+	for _, head := range rtaQueryHeads {
+		if strings.HasPrefix(shape, head) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// queryShape reduces the start of a query, a digest text or a fingerprint to the same form, until
+// it is at least limit bytes long: comments, whitespace and identifier quotes dropped, words
+// lowercased and separated by one space, NULL replaced by "?" as digests and fingerprints do.
+func queryShape(query string, limit int) string {
+	var shape strings.Builder
+	lastWasWord := false
+
+	for i := 0; i < len(query) && shape.Len() < limit; {
+		c := query[i]
+		switch {
+		case strings.HasPrefix(query[i:], "/*"):
+			end := strings.Index(query[i+2:], "*/")
+			if end < 0 {
+				return shape.String()
+			}
+			i += end + 4
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '`':
+			i++
+		case isWordByte(c):
+			start := i
+			for i < len(query) && isWordByte(query[i]) {
+				i++
+			}
+
+			word := strings.ToLower(query[start:i])
+			if word == "null" {
+				shape.WriteByte('?')
+				lastWasWord = false
+
+				continue
+			}
+
+			if lastWasWord {
+				shape.WriteByte(' ')
+			}
+			shape.WriteString(word)
+			lastWasWord = true
+		default:
+			shape.WriteByte(c)
+			lastWasWord = false
+			i++
+		}
+	}
+
+	return shape.String()
+}
+
+func isWordByte(c byte) bool {
+	return c == '_' || c == '$' || ('0' <= c && c <= '9') || ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') || c >= 0x80
 }
 
 // Change represents built-in Agent status change and/or QAN collect request.
