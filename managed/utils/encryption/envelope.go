@@ -63,7 +63,7 @@ func wrapEnvelope(ciphertext []byte) string {
 func unwrapEnvelope(stored string) ([]byte, error) {
 	encoded, ok := strings.CutPrefix(stored, EnvelopePrefix)
 	if !ok {
-		return nil, fmt.Errorf("value is not in the %q envelope format", EnvelopePrefix)
+		return nil, fmt.Errorf("value is not in the %s envelope format", EnvelopePrefix)
 	}
 
 	ciphertext, err := base64.StdEncoding.DecodeString(encoded)
