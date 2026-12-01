@@ -948,6 +948,68 @@ func TestMetadataLockInstrumentUnreadableDoesNotStopTheAgent(t *testing.T) {
 
 	m.checkMetadataLockInstrument(t.Context())
 	assert.True(t, m.metadataLocks.unsupported)
+
+	// A missing grant stays missing, so collections neither probe again nor read metadata_locks.
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	assert.NotNil(t, m.collectBlockingTransactionsOrWarn(t.Context()))
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestMetadataLockInstrumentProbeRetriesATransientError(t *testing.T) {
+	t.Parallel()
+
+	m, mock := newMockedRTA(t)
+	// The startup probes share one budget; running out of it says nothing about the instrument.
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnError(context.DeadlineExceeded)
+
+	m.checkMetadataLockInstrument(t.Context())
+	assert.False(t, m.metadataLocks.unsupported, "a transient error must not disable the source for good")
+	assert.Empty(t, m.warnings)
+
+	// The next collection probes again before the metadata source is trusted; it fails once more.
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnError(context.DeadlineExceeded)
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	graph := m.collectBlockingTransactionsOrWarn(t.Context())
+	require.NotNil(t, graph)
+	assert.False(t, graph.complete, "with the instrument state unknown, absence proves nothing")
+
+	// Once the probe answers, metadata locks are read in the same collection.
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnRows(sqlmock.NewRows([]string{"ENABLED"}).AddRow("YES"))
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows())
+	graph = m.collectBlockingTransactionsOrWarn(t.Context())
+	require.NotNil(t, graph)
+	assert.True(t, graph.complete)
+
+	// After that the instrument is not probed again.
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows())
+	assert.NotNil(t, m.collectBlockingTransactionsOrWarn(t.Context()))
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestMetadataLockInstrumentProbeRetryCanFindItDisabled(t *testing.T) {
+	t.Parallel()
+
+	m, mock := newMockedRTA(t)
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnError(errors.New("invalid connection"))
+	m.checkMetadataLockInstrument(t.Context())
+
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnRows(sqlmock.NewRows([]string{"ENABLED"}).AddRow("NO"))
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	graph := m.collectBlockingTransactionsOrWarn(t.Context())
+	require.NotNil(t, graph)
+	assert.False(t, graph.complete)
+	assert.True(t, m.metadataLocks.unsupported)
+
+	// Disabled is permanent: neither the probe nor metadata_locks runs again.
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	assert.NotNil(t, m.collectBlockingTransactionsOrWarn(t.Context()))
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 

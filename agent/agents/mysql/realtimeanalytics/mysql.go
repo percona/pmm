@@ -320,6 +320,8 @@ type MySQLRTA struct {
 	// The two lock sources fail independently, so each keeps its own state.
 	rowLocks      lockSourceState
 	metadataLocks lockSourceState
+	// metadataLockProbePending is set while the metadata lock instrument's state is unknown.
+	metadataLockProbePending bool
 	// sqlTextMaxLength is performance_schema_max_sql_text_length, zero when it could not be read.
 	sqlTextMaxLength int
 	// warnings are startup findings reported in the RUNNING status message.
@@ -717,24 +719,41 @@ func (m *MySQLRTA) probeCurrentQueries(ctx context.Context) error {
 const metadataLockInstrument = "wait/lock/metadata/sql/mdl"
 
 // checkMetadataLockInstrument disables the metadata lock source unless its instrument is on, so an
-// empty table is never reported as NOT_BLOCKED.
+// empty table is never reported as NOT_BLOCKED. An error that may be transient leaves the source
+// off until a later collection reads the instrument.
 func (m *MySQLRTA) checkMetadataLockInstrument(ctx context.Context) {
 	var enabled string
 	err := m.db.QueryRowContext(ctx,
 		"SELECT ENABLED FROM performance_schema.setup_instruments WHERE NAME = ?", metadataLockInstrument).Scan(&enabled)
 	if errors.Is(err, sql.ErrNoRows) {
+		m.metadataLockProbePending = false
 		m.metadataLocks.unsupported = true
 		m.warnUserf("This server has no %s instrument, so metadata lock waits cannot be detected", metadataLockInstrument)
 
 		return
 	}
-	if err != nil {
+
+	var mysqlErr *mysql.MySQLError
+	if errors.As(err, &mysqlErr) && permanentBlockingError(mysqlErr.Number) {
+		m.metadataLockProbePending = false
 		m.metadataLocks.unsupported = true
 		m.warnUserf("Could not read the %s instrument state, so metadata lock waits will not be collected: %v",
 			metadataLockInstrument, err)
 
 		return
 	}
+
+	if err != nil {
+		m.metadataLockProbePending = true
+		if !m.metadataLocks.unavailable {
+			m.metadataLocks.unavailable = true
+			m.l.Warnf("Could not read the %s instrument state; will try again: %v", metadataLockInstrument, err)
+		}
+
+		return
+	}
+
+	m.metadataLockProbePending = false
 
 	if !strings.EqualFold(enabled, "YES") {
 		m.metadataLocks.unsupported = true
@@ -1041,9 +1060,14 @@ func (m *MySQLRTA) collectBlockingTransactionsOrWarn(ctx context.Context) *block
 		m.selectRowLockSource(ctx)
 	}
 
+	if m.metadataLockProbePending {
+		m.checkMetadataLockInstrument(ctx)
+	}
+
 	rowOK := m.rowLockSource.sql != "" &&
 		m.readLockSource(ctx, m.rowLockSource, &m.rowLocks, graph, waiting)
-	metadataOK := m.readLockSource(ctx, metadataLockSource, &m.metadataLocks, graph, waiting)
+	metadataOK := !m.metadataLockProbePending &&
+		m.readLockSource(ctx, metadataLockSource, &m.metadataLocks, graph, waiting)
 
 	if !rowOK && !metadataOK {
 		return nil
