@@ -530,6 +530,19 @@ func (c *client) Silences(ctx context.Context, auth callerAuth) ([]amSilence, er
 	return out, nil
 }
 
+// FailedInsights returns the failed Advisor check results the caller may read, up to 500.
+func (c *client) FailedInsights(ctx context.Context, auth callerAuth) ([]advisorInsight, error) {
+	var resp struct {
+		Results []advisorInsight `json:"results"`
+	}
+	query := url.Values{"status": {"ADVISOR_CHECK_RESULT_STATUS_FAILED"}, "page_size": {"500"}}
+	err := c.do(ctx, auth, http.MethodGet, "v1/advisors/insights", query, nil, &resp, maxAlertingResponseBytes)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Results, nil
+}
+
 // parseSampleValue reads a Prometheus sample value, a JSON string that may be NaN or Inf.
 func parseSampleValue(raw json.RawMessage) (float64, bool) {
 	var s string

@@ -66,6 +66,36 @@ func (_m *mockPmmAPI) CancelAction(ctx context.Context, auth callerAuth, actionI
 	return r0
 }
 
+// FailedInsights provides a mock function with given fields: ctx, auth
+func (_m *mockPmmAPI) FailedInsights(ctx context.Context, auth callerAuth) ([]advisorInsight, error) {
+	ret := _m.Called(ctx, auth)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FailedInsights")
+	}
+
+	var r0 []advisorInsight
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth) ([]advisorInsight, error)); ok {
+		return rf(ctx, auth)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth) []advisorInsight); ok {
+		r0 = rf(ctx, auth)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]advisorInsight)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, callerAuth) error); ok {
+		r1 = rf(ctx, auth)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // GetAction provides a mock function with given fields: ctx, auth, actionID
 func (_m *mockPmmAPI) GetAction(ctx context.Context, auth callerAuth, actionID string) (*actions_service.GetActionOKBody, error) {
 	ret := _m.Called(ctx, auth, actionID)

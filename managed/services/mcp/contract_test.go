@@ -149,6 +149,7 @@ func TestUntrustedFieldsMarked(t *testing.T) {
 	untrusted := map[string][]string{
 		"pmm_version":     {},
 		"pmm_alerts":      {"alerts[].name", "alerts[].severity", "alerts[].labels", "alerts[].summary", "alerts[].description"},
+		"pmm_problems":    {"problems[].service", "problems[].node", "problems[].what"},
 		"pmm_inventory":   {"services[].service_name", "services[].node_name", "services[].version", "services[].environment", "services[].cluster"},
 		"pmm_top_queries": {"rows[].fingerprint", "rows[].dimension"},
 		"pmm_query_detail": {
@@ -196,7 +197,8 @@ func TestErrorsCarryNoStructuredContent(t *testing.T) {
 		"pmm_list_metrics":   nil,
 		"pmm_service_health": {"service_id": "svc-1"},
 	}
-	requireEntries(t, listedTools(t), slices.Collect(maps.Keys(calls)))
+	// pmm_problems leaves out a source that fails and names it in skipped, so a failing PMM is not an error for it.
+	requireEntries(t, listedTools(t), append(slices.Collect(maps.Keys(calls)), "pmm_problems"))
 
 	for name, args := range calls {
 		t.Run(name, func(t *testing.T) {
@@ -303,6 +305,7 @@ func TestRedactionInBothRenderings(t *testing.T) {
 	exempt := map[string]string{
 		"pmm_version":        "returns no statement text",
 		"pmm_alerts":         "returns no statement text",
+		"pmm_problems":       "returns no statement text",
 		"pmm_inventory":      "returns no statement text",
 		"pmm_catalog":        "returns no statement text",
 		"pmm_get_config":     "returns no statement text",
@@ -547,6 +550,10 @@ func TestEmptyAndDegradedResults(t *testing.T) {
 			{name: "RulesFail", fake: routed(withRoutes(alertsRoutes(), map[string]fixture{"GET " + rulesPath: failed})), wantErr: true},
 			{name: "SilencesFail", fake: routed(withRoutes(alertsRoutes(), map[string]fixture{"GET " + silencesPath: failed})), wantErr: true},
 		},
+		"pmm_problems": {
+			{name: "NoProblems", fake: routed(map[string]fixture{"GET " + rulesPath: {body: []byte(`{"status":"success","data":{"groups":[]}}`)}, "GET " + insightsPath: {body: []byte(`{"results":[]}`)}})},
+			{name: "SourcesFail", fake: routed(withRoutes(problemsRoutes(), map[string]fixture{"GET " + rulesPath: failed, "GET " + insightsPath: failed}))},
+		},
 		"pmm_list_metrics": {
 			{name: "NoNames", fake: routed(listRoutes(map[string]fixture{vmNames: {body: stringsBody(nil)}}))},
 			{
@@ -653,6 +660,7 @@ func TestResultMapsAreOmitempty(t *testing.T) {
 	results := map[string]reflect.Type{
 		"pmm_version":        reflect.TypeFor[versionResult](),
 		"pmm_alerts":         reflect.TypeFor[alertsResult](),
+		"pmm_problems":       reflect.TypeFor[ProblemsResult](),
 		"pmm_inventory":      reflect.TypeFor[inventoryResult](),
 		"pmm_top_queries":    reflect.TypeFor[topQueriesResult](),
 		"pmm_query_detail":   reflect.TypeFor[queryDetailResult](),

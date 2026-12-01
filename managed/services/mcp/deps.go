@@ -155,6 +155,16 @@ type queryMetrics struct {
 	Metadata    *queryMetadata         `json:"metadata"`
 }
 
+// advisorInsight is one failed check result of GET /v1/advisors/insights.
+type advisorInsight struct {
+	CheckName   string    `json:"check_name"`
+	Summary     string    `json:"summary"`
+	ServiceName string    `json:"service_name"`
+	NodeName    string    `json:"node_name"`
+	Severity    string    `json:"severity"`
+	CheckedAt   time.Time `json:"checked_at"`
+}
+
 // grafanaAlert is one firing, recovering or pending alert of a rule that Grafana's rules API returned to the caller.
 type grafanaAlert struct {
 	RuleUID     string
@@ -213,4 +223,5 @@ type pmmAPI interface {
 	Alerts(ctx context.Context, auth callerAuth) ([]grafanaAlert, error)
 	SilencedAlerts(ctx context.Context, auth callerAuth) ([]amAlert, error)
 	Silences(ctx context.Context, auth callerAuth) ([]amSilence, error)
+	FailedInsights(ctx context.Context, auth callerAuth) ([]advisorInsight, error)
 }

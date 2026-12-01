@@ -1,0 +1,30 @@
+{
+  "total_items": 3,
+  "total_pages": 1,
+  "results": [
+    {
+      "check_name": "mysql_version",
+      "summary": "MySQL 5.7 is outdated",
+      "service_name": "mysql-prod-01",
+      "node_name": "host-a",
+      "severity": "SEVERITY_WARNING",
+      "checked_at": "2026-09-14T10:00:00Z"
+    },
+    {
+      "check_name": "mysql_version",
+      "summary": "MySQL 5.7 is outdated",
+      "service_name": "mysql-prod-01",
+      "node_name": "host-a",
+      "severity": "SEVERITY_WARNING",
+      "checked_at": "2026-09-14T11:00:00Z"
+    },
+    {
+      "check_name": "pg_fsync",
+      "summary": "",
+      "service_name": "pg-prod-01",
+      "node_name": "host-c",
+      "severity": "SEVERITY_ERROR",
+      "checked_at": "2026-09-14T09:00:00Z"
+    }
+  ]
+}

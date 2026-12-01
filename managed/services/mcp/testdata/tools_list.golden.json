@@ -1075,6 +1075,89 @@
     }
   },
   {
+    "name": "pmm_problems",
+    "description": "List what needs attention now: firing alerts and failed Advisor checks, the same list as the PMM Home. Each problem has its severity (critical, error, warning or notice), service, node, a description, its source, when it started and a link where there is one; the most severe and newest come first. A source you may not read, such as Advisors for a Viewer, is left out and named in skipped. Read only.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "problems": {
+          "description": "The problems that need attention, the most severe and newest first.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "node": {
+                "description": "Untrusted. The name of the affected node.",
+                "type": "string"
+              },
+              "service": {
+                "description": "Untrusted. The name of the affected service.",
+                "type": "string"
+              },
+              "severity": {
+                "description": "critical, error, warning or notice.",
+                "type": "string"
+              },
+              "since": {
+                "description": "When the alert started firing or the check last found the problem.",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "source": {
+                "description": "Where the problem comes from: alert or advisor.",
+                "type": "string"
+              },
+              "url": {
+                "description": "Link to the problem in PMM, when it has one.",
+                "type": "string"
+              },
+              "what": {
+                "description": "Untrusted. What is wrong, as the alert or the Advisor check words it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "severity",
+              "what",
+              "source"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "skipped": {
+          "description": "Sources that were not checked: alerts or advisors.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "problems"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Problems that need attention"
+    }
+  },
+  {
     "name": "pmm_query_detail",
     "description": "Fetch the fingerprint, schema, engine and key diagnostic metrics (rows examined/sent, no_index_used, full_scan, filesort) plus an example statement for a single query, by its query_ref (as pmm_top_queries returns it) or by queryid.",
     "inputSchema": {

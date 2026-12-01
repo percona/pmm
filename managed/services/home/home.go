@@ -28,24 +28,27 @@ import (
 // Params are the dependencies of Service.
 type Params struct {
 	Grafana grafanaAPI
+	MCP     pmmMCP
 	L       *logrus.Entry
 }
 
 // Service serves the /v1/home API.
 type Service struct {
 	grafana grafanaAPI
+	mcp     pmmMCP
 	l       *logrus.Entry
 }
 
 // New creates a Service.
 func New(p Params) *Service {
-	return &Service{grafana: p.Grafana, l: p.L}
+	return &Service{grafana: p.Grafana, mcp: p.MCP, l: p.L}
 }
 
 // Handler returns the HTTP handler of the /v1/home API.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/home/ensure", s.handleEnsure)
+	mux.HandleFunc("GET /v1/home/problems", s.handleProblems)
 	return mux
 }
 

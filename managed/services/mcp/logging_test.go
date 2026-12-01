@@ -55,6 +55,7 @@ func TestNoCredentialsInLogs(t *testing.T) {
 	calls := map[string][]map[string]any{
 		"pmm_version":      {nil},
 		"pmm_alerts":       {nil},
+		"pmm_problems":     {nil},
 		"pmm_inventory":    {nil},
 		"pmm_top_queries":  {nil},
 		"pmm_query_detail": {{"queryid": "QID-AAA"}},

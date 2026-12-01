@@ -1298,7 +1298,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		l.Fatalf("Failed to create MCP service: %+v.", err)
 	}
 
-	homeService := home.New(home.Params{Grafana: grafanaClient, L: logrus.WithField("component", "home")})
+	homeService := home.New(home.Params{Grafana: grafanaClient, MCP: mcpService, L: logrus.WithField("component", "home")})
 
 	l.Info("Starting services...")
 	var wg sync.WaitGroup

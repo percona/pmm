@@ -1,0 +1,144 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package mcp
+
+import (
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const insightsPath = "/v1/advisors/insights"
+
+func problemsRoutes() map[string]fixture {
+	return map[string]fixture{
+		"GET " + rulesPath:    {file: "problems_alerts.json"},
+		"GET " + insightsPath: {file: "problems_insights.json"},
+	}
+}
+
+func callProblems(t *testing.T, routes map[string]fixture) (ProblemsResult, *fakePMM) {
+	t.Helper()
+
+	fake := newFakePMM(t, routes)
+	got, text, isErr := callAs[ProblemsResult](t, newQANService(t, fake, false), "pmm_problems", nil)
+	require.False(t, isErr, text)
+	return got, fake
+}
+
+func problemsFrom(got ProblemsResult, source string) []Problem {
+	var out []Problem
+	for _, p := range got.Problems {
+		if p.Source == source {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func TestProblemsAlertsOnlyFiring(t *testing.T) {
+	t.Parallel()
+
+	got, _ := callProblems(t, problemsRoutes())
+
+	alerts := problemsFrom(got, "alert")
+	require.Len(t, alerts, 1)
+	p := alerts[0]
+	assert.Equal(t, "critical", p.Severity)
+	assert.Equal(t, "mysql-prod-01", p.Service)
+	assert.Equal(t, "host-a", p.Node)
+	assert.Equal(t, "Replication lag 340 s", p.What)
+	require.NotNil(t, p.Since)
+	assert.True(t, p.Since.Equal(time.Date(2026, 9, 14, 11, 0, 0, 0, time.UTC)))
+	assert.Contains(t, p.URL, "mysql-lag")
+}
+
+func TestProblemsAdvisorsLatestPerCheckAndService(t *testing.T) {
+	t.Parallel()
+
+	got, fake := callProblems(t, problemsRoutes())
+
+	advisors := problemsFrom(got, "advisor")
+	require.Len(t, advisors, 2)
+	byService := map[string]Problem{}
+	for _, p := range advisors {
+		byService[p.Service] = p
+	}
+	mysql := byService["mysql-prod-01"]
+	require.NotNil(t, mysql.Since)
+	assert.True(t, mysql.Since.Equal(time.Date(2026, 9, 14, 11, 0, 0, 0, time.UTC)))
+	assert.Equal(t, "warning", mysql.Severity)
+	assert.Equal(t, "MySQL 5.7 is outdated", mysql.What)
+	assert.Equal(t, "pg_fsync", byService["pg-prod-01"].What)
+
+	reqs := fake.requestsTo(insightsPath)
+	require.Len(t, reqs, 1)
+	assert.Contains(t, reqs[0].query, "status=ADVISOR_CHECK_RESULT_STATUS_FAILED")
+	assert.Contains(t, reqs[0].query, "page_size=500")
+}
+
+func TestProblemsAdvisors403Skipped(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsRoutes()
+	routes["GET "+insightsPath] = fixture{file: "error_403.json", status: http.StatusForbidden}
+	got, _ := callProblems(t, routes)
+
+	assert.Equal(t, []string{"advisors"}, got.Skipped)
+	require.Len(t, got.Problems, 1)
+	assert.Equal(t, "alert", got.Problems[0].Source)
+}
+
+func TestProblemsOrder(t *testing.T) {
+	t.Parallel()
+
+	at := func(h int) *time.Time {
+		v := time.Date(2026, 9, 14, h, 0, 0, 0, time.UTC)
+		return &v
+	}
+	in := []Problem{
+		{Severity: "warning", What: "w10", Since: at(10)},
+		{Severity: "critical", What: "c09", Since: at(9)},
+		{Severity: "notice", What: "n"},
+		{Severity: "warning", What: "w11", Since: at(11)},
+	}
+	sortProblems(in)
+
+	whats := make([]string, 0, len(in))
+	for _, p := range in {
+		whats = append(whats, p.What)
+	}
+	assert.Equal(t, []string{"c09", "w11", "w10", "n"}, whats)
+}
+
+func TestNormalizeSeverity(t *testing.T) {
+	t.Parallel()
+
+	for in, want := range map[string]string{
+		"SEVERITY_ALERT":   "critical",
+		"emergency":        "critical",
+		"Critical":         "critical",
+		"error":            "error",
+		"SEVERITY_WARNING": "warning",
+		"info":             "notice",
+		"":                 "notice",
+	} {
+		assert.Equal(t, want, normalizeSeverity(in), in)
+	}
+}

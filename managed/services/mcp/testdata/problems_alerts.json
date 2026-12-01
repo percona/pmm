@@ -1,0 +1,42 @@
+{
+  "status": "success",
+  "data": {
+    "groups": [
+      {
+        "name": "MySQL",
+        "file": "Alerts",
+        "folderUid": "alerts",
+        "rules": [
+          {
+            "state": "firing",
+            "name": "MySQL replication lag",
+            "folderUid": "alerts",
+            "uid": "mysql-lag",
+            "alerts": [
+              {
+                "labels": {"alertname": "MySQL replication lag", "node_name": "host-a", "service_name": "mysql-prod-01", "severity": "critical", "template_name": "pmm_mysql_lag"},
+                "annotations": {"summary": "Replication lag 340 s"},
+                "state": "Alerting",
+                "activeAt": "2026-09-14T11:00:00Z"
+              }
+            ]
+          },
+          {
+            "state": "pending",
+            "name": "Disk almost full",
+            "folderUid": "alerts",
+            "uid": "disk-full",
+            "alerts": [
+              {
+                "labels": {"alertname": "Disk almost full", "node_name": "host-b", "severity": "warning"},
+                "annotations": {"summary": "Disk 91% full"},
+                "state": "Pending",
+                "activeAt": "2026-09-14T11:30:00Z"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

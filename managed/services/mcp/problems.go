@@ -1,0 +1,246 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package mcp
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// The severities of a Problem, from the most to the least severe.
+const (
+	severityCritical = "critical"
+	severityError    = "error"
+	severityWarning  = "warning"
+	severityNotice   = "notice"
+)
+
+// The sources of a Problem.
+const (
+	sourceAlert   = "alert"
+	sourceAdvisor = "advisor"
+)
+
+// Problem is one thing that needs attention, from an alert or an Advisor check.
+type Problem struct {
+	Severity string     `json:"severity" jsonschema:"critical, error, warning or notice."`
+	Service  string     `json:"service,omitempty" jsonschema:"Untrusted. The name of the affected service."`
+	Node     string     `json:"node,omitempty" jsonschema:"Untrusted. The name of the affected node."`
+	What     string     `json:"what" jsonschema:"Untrusted. What is wrong, as the alert or the Advisor check words it."`
+	Source   string     `json:"source" jsonschema:"Where the problem comes from: alert or advisor."`
+	Since    *time.Time `json:"since,omitempty" jsonschema:"When the alert started firing or the check last found the problem."`
+	URL      string     `json:"url,omitempty" jsonschema:"Link to the problem in PMM, when it has one."`
+
+	// templateName is the alert template of an alert row.
+	templateName string
+}
+
+// ProblemsResult is the result of pmm_problems and of GET /v1/home/problems.
+type ProblemsResult struct {
+	Problems []Problem `json:"problems" jsonschema:"The problems that need attention, the most severe and newest first."`
+	Skipped  []string  `json:"skipped,omitempty" jsonschema:"Sources that were not checked: alerts or advisors."`
+}
+
+func (r ProblemsResult) render() string {
+	var lines []string
+	if len(r.Problems) == 0 {
+		lines = append(lines, "No problems found.")
+	}
+	for _, p := range r.Problems {
+		parts := []string{p.Severity, oneLine(p.What)}
+		if p.Service != "" {
+			parts = append(parts, "service="+oneLine(p.Service))
+		}
+		if p.Node != "" {
+			parts = append(parts, "node="+oneLine(p.Node))
+		}
+		parts = append(parts, p.Source)
+		if p.Since != nil {
+			parts = append(parts, "since "+p.Since.UTC().Format(time.RFC3339))
+		}
+		if p.URL != "" {
+			parts = append(parts, link("View in PMM", p.URL))
+		}
+		lines = append(lines, "- "+strings.Join(parts, " | "))
+	}
+	if len(r.Skipped) > 0 {
+		lines = append(lines, "Not checked: "+strings.Join(r.Skipped, ", ")+".")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// normalizeSeverity maps an alert label or an Advisor severity to critical, error, warning or notice.
+func normalizeSeverity(s string) string {
+	s = strings.TrimPrefix(strings.ToLower(s), "severity_")
+	switch s {
+	case "emergency", "alert", severityCritical:
+		return severityCritical
+	case severityError:
+		return severityError
+	case severityWarning:
+		return severityWarning
+	default:
+		return severityNotice
+	}
+}
+
+var problemSeverityOrder = []string{severityCritical, severityError, severityWarning, severityNotice}
+
+// sortProblems orders problems by severity, then newest first, with rows without a time last.
+func sortProblems(problems []Problem) {
+	slices.SortStableFunc(problems, func(a, b Problem) int {
+		c := cmp.Compare(slices.Index(problemSeverityOrder, a.Severity), slices.Index(problemSeverityOrder, b.Severity))
+		if c != 0 {
+			return c
+		}
+		switch {
+		case a.Since == nil && b.Since == nil:
+			return strings.Compare(a.What, b.What)
+		case a.Since == nil:
+			return 1
+		case b.Since == nil:
+			return -1
+		default:
+			return b.Since.Compare(*a.Since)
+		}
+	})
+}
+
+// problemSource is one source of problems; its name is what Skipped lists when it fails.
+type problemSource struct {
+	name  string
+	fetch func(ctx context.Context, h http.Header, auth callerAuth) ([]Problem, error)
+}
+
+// Problems lists what needs attention from every source the caller may read. A source that fails is left out and named in Skipped.
+func (s *Service) Problems(ctx context.Context, h http.Header) (ProblemsResult, error) {
+	auth := callerAuthFromHeader(h)
+	release, err := s.startMetricCall(auth)
+	if err != nil {
+		return ProblemsResult{}, err
+	}
+	defer release()
+
+	sources := []problemSource{
+		{name: "alerts", fetch: s.alertProblems},
+		{name: "advisors", fetch: s.advisorProblems},
+	}
+	res := ProblemsResult{Problems: []Problem{}}
+	for _, src := range sources {
+		rows, err := src.fetch(ctx, h, auth)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ProblemsResult{}, err
+			}
+			res.Skipped = append(res.Skipped, src.name)
+			l := s.l.WithField("source", src.name).WithError(err)
+			se, ok := errors.AsType[*statusError](err)
+			if ok && se.status == http.StatusForbidden {
+				l.Debug("Problems source is not allowed for the caller.")
+			} else {
+				l.Warn("Problems source failed.")
+			}
+			continue
+		}
+		res.Problems = append(res.Problems, rows...)
+	}
+	sortProblems(res.Problems)
+	return res, nil
+}
+
+func (s *Service) alertProblems(ctx context.Context, h http.Header, auth callerAuth) ([]Problem, error) {
+	alerts, err := s.api.Alerts(ctx, auth)
+	if err != nil {
+		return nil, err
+	}
+	base := s.publicBaseURL(ctx, h)
+	var out []Problem
+	for _, a := range alerts {
+		if a.Pending || a.Recovering {
+			continue
+		}
+		p := Problem{
+			Severity:     normalizeSeverity(labelValue(a.Labels, "severity")),
+			Service:      labelValue(a.Labels, "service_name"),
+			Node:         labelValue(a.Labels, "node_name"),
+			What:         capAlertText(cmp.Or(a.Annotations["summary"], a.Labels["alertname"])),
+			Source:       sourceAlert,
+			URL:          alertRuleURL(base, a.RuleUID),
+			templateName: labelValue(a.Labels, "template_name"),
+		}
+		if !a.StartsAt.IsZero() {
+			since := a.StartsAt
+			p.Since = &since
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+func (s *Service) advisorProblems(ctx context.Context, _ http.Header, auth callerAuth) ([]Problem, error) {
+	insights, err := s.api.FailedInsights(ctx, auth)
+	if err != nil {
+		return nil, err
+	}
+	type key struct{ check, service string }
+	latest := map[key]advisorInsight{}
+	for _, in := range insights {
+		k := key{in.CheckName, in.ServiceName}
+		prev, ok := latest[k]
+		if !ok || in.CheckedAt.After(prev.CheckedAt) {
+			latest[k] = in
+		}
+	}
+	var out []Problem
+	for _, in := range latest {
+		p := Problem{
+			Severity: normalizeSeverity(in.Severity),
+			Service:  in.ServiceName,
+			Node:     in.NodeName,
+			What:     capAlertText(cmp.Or(in.Summary, in.CheckName)),
+			Source:   sourceAdvisor,
+		}
+		if !in.CheckedAt.IsZero() {
+			since := in.CheckedAt
+			p.Since = &since
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+func (s *Service) registerProblemsTool(server *mcp.Server) {
+	addTool(s, server, &mcp.Tool{
+		Name:  "pmm_problems",
+		Title: "Problems that need attention",
+		Description: "List what needs attention now: firing alerts and failed Advisor checks, the same list as the PMM Home. " +
+			"Each problem has its severity (critical, error, warning or notice), service, node, a description, its source, " +
+			"when it started and a link where there is one; the most severe and newest come first. " +
+			"A source you may not read, such as Advisors for a Viewer, is left out and named in skipped. Read only.",
+		Annotations: readOnly("Problems that need attention"),
+	}, s.problems)
+}
+
+func (s *Service) problems(ctx context.Context, req *mcp.CallToolRequest, _ struct{}) (ProblemsResult, error) {
+	return s.Problems(ctx, req.Extra.Header)
+}
