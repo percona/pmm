@@ -1923,6 +1923,22 @@ END $$`,
 		`ALTER TABLE om_bootstrap_secrets ADD COLUMN automation_password VARCHAR NOT NULL DEFAULT ''`,
 		`ALTER TABLE om_bootstrap_secrets ALTER COLUMN automation_username DROP DEFAULT, ALTER COLUMN automation_password DROP DEFAULT`,
 	},
+	{
+		// Operations for MongoDB (PMM-15859): projects group managed clusters by configuration
+		// scope; the Default project is always present and seeded here.
+		`CREATE TABLE om_projects (
+  id         UUID PRIMARY KEY,
+  name       TEXT NOT NULL,
+  is_default BOOLEAN NOT NULL,
+  created_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  removed_at TIMESTAMPTZ
+)`,
+		`CREATE UNIQUE INDEX om_projects_live_name ON om_projects (name) WHERE removed_at IS NULL`,
+		`CREATE UNIQUE INDEX om_projects_one_default ON om_projects (is_default) WHERE is_default AND removed_at IS NULL`,
+		`INSERT INTO om_projects (id, name, is_default, created_at, updated_at) VALUES ('00000000-0000-0000-0000-000000000001', 'Default', true, now(), now())`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
