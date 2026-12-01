@@ -173,7 +173,7 @@ func TestRTAAgentConfigChangesWithSession(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			row := &models.Agent{AgentID: "rta-1", AgentType: tc.typ, Username: new("user"), CreatedAt: firstStart}
+			row := &models.Agent{AgentID: "rta-1", AgentType: tc.typ, Username: new(models.AgentUsername("user")), CreatedAt: firstStart}
 			before := tc.config(tc.service, row, pmmAgentVersion)
 
 			row.CreatedAt = restart
