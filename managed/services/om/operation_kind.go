@@ -33,6 +33,18 @@ type OperationHook func(tx *reform.TX, op *models.OmOperation) error
 // app and so cannot run inside the finalize transaction. Best-effort: it returns no error.
 type OperationAftermath func(ctx context.Context, op *models.OmOperation, fx OperationEffects)
 
+// SealPlanHook lets a kind rewrite its sealed params from the checking facts (import expands a seed into
+// its members); it MUST reach a fixpoint, returning Changed false once the plan is sealed for a fact set.
+type SealPlanHook func(op *models.OmOperation, facts map[string]any, subjectFacts map[string]map[string]any) (SealOutcome, error)
+
+// SealOutcome is a SealPlanHook's result; the driver honours Pending before Changed and reads Params only
+// when Changed: Pending rescans, Changed reseals and bumps the plan revision, neither falls through.
+type SealOutcome struct {
+	Params  []byte
+	Changed bool
+	Pending bool
+}
+
 // AttentionPolicy declares which active attention reasons block a kind from entering running. A
 // feature kind registers its own; the gate defaults an unregistered kind to blocked-by-any.
 type AttentionPolicy struct {
@@ -60,6 +72,7 @@ type OperationKind struct {
 	Steps                   func(op *models.OmOperation) []StepPlan
 	CheckSet                func(op *models.OmOperation) CheckSet
 	Subjects                func(op *models.OmOperation) []CheckSubject
+	SealPlan                SealPlanHook
 	Deadline                time.Duration
 	Attention               AttentionPolicy
 	AuthMethods             []string
