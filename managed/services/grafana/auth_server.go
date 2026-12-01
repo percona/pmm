@@ -84,6 +84,9 @@ var rules = map[string]role{
 	"/om.v1.OmService/ResumeOperation":               admin,
 	"/om.v1.OmService/AbandonOperation":              admin,
 	"/om.v1.OmService/TriggerUninstall":              admin,
+	"/om.v1.OmService/CreateProject":                 admin,
+	"/om.v1.OmService/UpdateProject":                 admin,
+	"/om.v1.OmService/DeleteProject":                 admin,
 
 	// Advisor check authoring and testing; see methodRules.
 	"/advisors.v1.AdvisorService/CreateAdvisorCheck": admin,
@@ -185,6 +188,11 @@ var methodRules = map[string]role{
 	// OM settings writes share /v1/om/settings (GET reads it) and sit under it.
 	http.MethodPut + " /v1/om/settings":               admin,
 	http.MethodDelete + " /v1/om/settings/overrides/": admin,
+
+	// OM project writes share /v1/om/projects (GET lists it) and sit under it.
+	http.MethodPost + " /v1/om/projects":    admin,
+	http.MethodPut + " /v1/om/projects/":    admin,
+	http.MethodDelete + " /v1/om/projects/": admin,
 
 	// OM operation actions are colon verbs under /v1/om/operations/, whose GET reads are viewer.
 	http.MethodPost + " /v1/om/operations/": admin,
