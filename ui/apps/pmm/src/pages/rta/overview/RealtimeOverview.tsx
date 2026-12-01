@@ -48,6 +48,10 @@ const EMPTY_QUERIES: QueryData[] = [];
 // Narrowest width that fits the paused MySQL toolbar on one row with the sidebar expanded.
 const TOOLBAR_ONE_ROW = '@media (min-width: 1660px)';
 
+// Prefixed like the table's own URL state, which uses 'overview'.
+const HIDE_COMMIT_PARAM = 'overview.hideCommit';
+const BLOCKED_ONLY_PARAM = 'overview.blockedOnly';
+
 const RealtimeOverviewPage: FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   // "?serviceIds=" yields an empty string, which the API rejects.
@@ -74,8 +78,21 @@ const RealtimeOverviewPage: FC = () => {
       refetchInterval: refreshInterval,
     }
   );
-  const [hideCommit, setHideCommit] = useState(false);
-  const [blockedOnly, setBlockedOnly] = useState(false);
+  const hideCommit = searchParams.get(HIDE_COMMIT_PARAM) === 'true';
+  const blockedOnly = searchParams.get(BLOCKED_ONLY_PARAM) === 'true';
+  const setFlagParam = (key: string, on: boolean) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (on) {
+          next.set(key, 'true');
+        } else {
+          next.delete(key);
+        }
+        return next;
+      },
+      { replace: true }
+    );
   const isMySqlSelection = serviceType === ServiceType.mysql;
   // Synced from the table after filters; details-pane arrows use this list, not the full API result.
   const [navigableQueries, setNavigableQueries] = useState<QueryData[]>([]);
@@ -352,7 +369,7 @@ const RealtimeOverviewPage: FC = () => {
                         size="small"
                         checked={blockedOnly && !blockingUnknown}
                         onChange={(event) =>
-                          setBlockedOnly(event.target.checked)
+                          setFlagParam(BLOCKED_ONLY_PARAM, event.target.checked)
                         }
                       />
                     }
@@ -373,7 +390,7 @@ const RealtimeOverviewPage: FC = () => {
                         size="small"
                         checked={hideCommit}
                         onChange={(event) =>
-                          setHideCommit(event.target.checked)
+                          setFlagParam(HIDE_COMMIT_PARAM, event.target.checked)
                         }
                       />
                     }

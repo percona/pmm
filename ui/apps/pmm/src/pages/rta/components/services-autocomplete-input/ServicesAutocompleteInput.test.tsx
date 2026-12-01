@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { ServiceType } from 'types/services.types';
 import { ServicesAutocompleteInput } from './index';
@@ -90,6 +90,26 @@ const highlight = (label: string) => {
   fireEvent.mouseMove(option);
 };
 
+// MUI resets the search of an unfocused input.
+const typeSearch = (input: HTMLElement, text: string) => {
+  act(() => input.focus());
+  fireEvent.change(input, { target: { value: text } });
+  expect(input).toHaveValue(text);
+};
+
+const highlightByKeyboard = (input: HTMLElement, label: string) => {
+  for (let i = 0; i < 10; i++) {
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    const focused = document.querySelector(
+      '.MuiAutocomplete-option.Mui-focused'
+    );
+    if (focused?.textContent === label) {
+      return;
+    }
+  }
+  throw new Error(`the arrow keys never reached ${label}`);
+};
+
 describe('ServicesAutocompleteInput', () => {
   it('keeps the one-line summary on one line', () => {
     expect(wrapOf('label')).toBe('nowrap');
@@ -113,10 +133,70 @@ describe('ServicesAutocompleteInput', () => {
   it('toggles a cluster with Space', () => {
     const { input, onServiceIdsChange } = renderPicker();
 
-    highlight('cluster-1');
+    highlightByKeyboard(input, 'cluster-1');
     fireEvent.keyDown(input, { key: ' ' });
 
     expect(onServiceIdsChange).toHaveBeenCalledWith(['a', 'b']);
+  });
+
+  it('leaves Space to the input over a hovered cluster', () => {
+    const { input, onServiceIdsChange } = renderPicker();
+
+    highlight('cluster-1');
+    const event = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(event);
+
+    expect(onServiceIdsChange).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('leaves Space to a search in progress', () => {
+    const { input, onServiceIdsChange } = renderPicker();
+
+    typeSearch(input, 'clu');
+    highlightByKeyboard(input, 'cluster-1');
+    fireEvent.keyDown(input, { key: ' ' });
+
+    expect(onServiceIdsChange).not.toHaveBeenCalled();
+  });
+
+  it('still toggles a cluster found by a search with Enter', () => {
+    const { input, onServiceIdsChange } = renderPicker();
+
+    typeSearch(input, 'clu');
+    highlightByKeyboard(input, 'cluster-1');
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onServiceIdsChange).toHaveBeenCalledWith(['a', 'b']);
+  });
+
+  it('forgets the highlight when the list closes', () => {
+    const { input, onServiceIdsChange } = renderPicker();
+
+    highlightByKeyboard(input, 'cluster-1');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    // Reopened, the list highlights nothing until the user moves to a row.
+    fireEvent.mouseDown(input);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onServiceIdsChange).not.toHaveBeenCalled();
+  });
+
+  it('forgets the highlight when the search changes', () => {
+    const { input, onServiceIdsChange } = renderPicker();
+
+    highlightByKeyboard(input, 'cluster-1');
+    typeSearch(input, 'b');
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onServiceIdsChange).not.toHaveBeenCalledWith(['a', 'b']);
   });
 
   it('clears a fully selected cluster with Enter', () => {
