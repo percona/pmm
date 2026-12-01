@@ -69,6 +69,7 @@ func TestNoCredentialsInLogs(t *testing.T) {
 		"pmm_query_metrics":  {{"query": "mysql_up"}},
 		"pmm_list_metrics":   {{"kind": "labels"}},
 		"pmm_service_health": {{"service_id": "svc-1"}},
+		"pmm_create_panel":   {panelArgs()},
 	}
 	requireEntries(t, listedTools(t), slices.Collect(maps.Keys(calls)))
 

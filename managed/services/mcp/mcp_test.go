@@ -67,11 +67,11 @@ func TestInitializeAndListTools(t *testing.T) {
 		names = append(names, tool.Name)
 		assert.True(t, strings.HasPrefix(tool.Name, "pmm_"), "tool %s", tool.Name)
 		require.NotNil(t, tool.Annotations, "tool %s", tool.Name)
-		assert.True(t, tool.Annotations.ReadOnlyHint, "tool %s", tool.Name)
+		assert.Equal(t, tool.Name != "pmm_create_panel", tool.Annotations.ReadOnlyHint, "tool %s", tool.Name)
 		require.NotNil(t, tool.Annotations.DestructiveHint, "tool %s", tool.Name)
 		assert.False(t, *tool.Annotations.DestructiveHint, "tool %s", tool.Name)
 	}
-	assert.Equal(t, []string{"pmm_alerts", "pmm_catalog", "pmm_get_config", "pmm_get_explain", "pmm_get_schema", "pmm_inventory", "pmm_list_metrics", "pmm_problems", "pmm_query_detail", "pmm_query_metrics", "pmm_service_health", "pmm_top_queries", "pmm_version"}, names)
+	assert.Equal(t, []string{"pmm_alerts", "pmm_catalog", "pmm_create_panel", "pmm_get_config", "pmm_get_explain", "pmm_get_schema", "pmm_inventory", "pmm_list_metrics", "pmm_problems", "pmm_query_detail", "pmm_query_metrics", "pmm_service_health", "pmm_top_queries", "pmm_version"}, names)
 }
 
 func TestDisabled(t *testing.T) {

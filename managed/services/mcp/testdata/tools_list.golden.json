@@ -246,6 +246,133 @@
     }
   },
   {
+    "name": "pmm_create_panel",
+    "description": "Add one panel to the caller's personal PMM Home. A panel has a title (plain text, up to 80 characters), a type (timeseries, stat, table or bargauge), 1 to 4 MetricsQL queries (each with an optional legend), and optionally a Grafana unit and a description. Check metric names with pmm_list_metrics or pmm_catalog before writing MetricsQL; panels use metrics only. To compare with the past, add a second query with offset 1h. A query that returns no data is an error: fix the query and try again. The result has the panel id, the link to the Home and what each query returns now.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "Plain text, up to 200 characters",
+          "type": "string"
+        },
+        "queries": {
+          "description": "1 to 4 MetricsQL queries",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "expr": {
+                "description": "MetricsQL expression",
+                "type": "string"
+              },
+              "legend": {
+                "description": "Legend of the series, may use {{label}} templates",
+                "type": "string"
+              }
+            },
+            "required": [
+              "expr"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "title": {
+          "description": "Plain text, 1-80 characters",
+          "type": "string"
+        },
+        "type": {
+          "description": "One of timeseries, stat, table, bargauge",
+          "type": "string"
+        },
+        "unit": {
+          "description": "Grafana unit id, for example s, percent, short, bytes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "type",
+        "queries"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dashboard_url": {
+          "description": "Relative link to the caller's Home.",
+          "type": "string"
+        },
+        "panel_id": {
+          "description": "Id of the new panel on the caller's Home.",
+          "type": "integer"
+        },
+        "preview": {
+          "description": "What each query returns now, in the order of the queries.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "sample": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "labels": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Untrusted. The series labels, from the monitored databases.",
+                      "type": "object"
+                    },
+                    "value": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "labels",
+                    "value"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "series": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "series",
+              "sample"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "panel_id",
+        "dashboard_url",
+        "preview"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Add a panel to my PMM Home"
+    }
+  },
+  {
     "name": "pmm_get_config",
     "description": "Retrieve a monitored database's server configuration (tuning variables) from PMM's collected metrics, as SHOW GLOBAL VARIABLES-style name<TAB>value lines plus the server version. Limitation: exporters publish numeric variables only; string-valued knobs such as sql_mode are not in metrics.",
     "inputSchema": {

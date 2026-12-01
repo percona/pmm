@@ -41,7 +41,7 @@ type QueryPreview struct {
 
 // SeriesPreview is one series of a QueryPreview.
 type SeriesPreview struct {
-	Labels map[string]string `json:"labels"`
+	Labels map[string]string `json:"labels" jsonschema:"Untrusted. The series labels, from the monitored databases."`
 	Value  float64           `json:"value"`
 }
 

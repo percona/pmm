@@ -16,7 +16,8 @@
 // Package mcp implements PMM Server's Model Context Protocol (MCP) endpoint.
 //
 // The endpoint is served at /mcp over MCP Streamable HTTP and exposes a small,
-// read-only tool surface (inventory, Query Analytics, EXPLAIN, schema,
+// tool surface, read-only except pmm_create_panel, which adds a panel to the
+// caller's own Home through the same REST loopback (inventory, Query Analytics, EXPLAIN, schema,
 // configuration, metrics and alerts) to any MCP client such as Claude Code or
 // Cursor.
 //

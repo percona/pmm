@@ -96,6 +96,36 @@ func (_m *mockPmmAPI) CancelAction(ctx context.Context, auth callerAuth, actionI
 	return r0
 }
 
+// CreateHomePanel provides a mock function with given fields: ctx, auth, body
+func (_m *mockPmmAPI) CreateHomePanel(ctx context.Context, auth callerAuth, body homePanelRequest) (*homePanelResult, error) {
+	ret := _m.Called(ctx, auth, body)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CreateHomePanel")
+	}
+
+	var r0 *homePanelResult
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth, homePanelRequest) (*homePanelResult, error)); ok {
+		return rf(ctx, auth, body)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, callerAuth, homePanelRequest) *homePanelResult); ok {
+		r0 = rf(ctx, auth, body)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*homePanelResult)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, callerAuth, homePanelRequest) error); ok {
+		r1 = rf(ctx, auth, body)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // FailedInsights provides a mock function with given fields: ctx, auth
 func (_m *mockPmmAPI) FailedInsights(ctx context.Context, auth callerAuth) ([]advisorInsight, error) {
 	ret := _m.Called(ctx, auth)

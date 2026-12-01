@@ -543,6 +543,16 @@ func (c *client) FailedInsights(ctx context.Context, auth callerAuth) ([]advisor
 	return resp.Results, nil
 }
 
+// CreateHomePanel adds a panel to the caller's personal Home.
+func (c *client) CreateHomePanel(ctx context.Context, auth callerAuth, body homePanelRequest) (*homePanelResult, error) {
+	var out homePanelResult
+	err := c.do(ctx, auth, http.MethodPost, "v1/home/panels", nil, body, &out, 0)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // AlertTemplates returns the alert templates the caller may read, up to 1000.
 func (c *client) AlertTemplates(ctx context.Context, auth callerAuth) ([]alertTemplate, error) {
 	var resp struct {
