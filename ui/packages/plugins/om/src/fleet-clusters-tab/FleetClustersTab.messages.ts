@@ -44,9 +44,6 @@ export const Messages = {
     healthy: (total: number) => `${pluralize(total, 'cluster')} healthy`,
     showUnhealthy: 'Show unhealthy clusters',
   },
-  install: 'Install new cluster',
-  installTooltip:
-    'Pick the nodes to install on, on the Nodes page, then install from there.',
   columns: {
     environment: 'Environment',
     cluster: 'Cluster name',
