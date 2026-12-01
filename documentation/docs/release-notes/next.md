@@ -17,6 +17,7 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 - [PMM-15773](https://perconadev.atlassian.net/browse/PMM-15773): Fixed an issue where a node could stop sending metrics when another `vmagent` process held the metrics queue of PMM Client. PMM Client now stops a `vmagent` that was left running from before it started. If another process takes the queue later, PMM Client logs which process holds it. PMM Server load no longer rises while a `vmagent` keeps failing to start.
 
 - [PMM-15364](https://perconadev.atlassian.net/browse/PMM-15364): Fixed an issue where, on a PMM Server without internet access, the Home dashboard took up to a minute to load and PMM showed **Internal server error.** The Home dashboard now loads right away. The update check stops after 10 seconds, and PMM shows **Failed to check for PMM Server updates.** To skip the check in an air-gapped environment, turn off [Check for updates](../configure-pmm/advanced_settings.md#check-for-updates).
+- [PMM-15964](https://perconadev.atlassian.net/browse/PMM-15964): Fixed an issue where, on slow storage, PMM Server could stop with `pg_ctl: server does not shut down` on first start or during the PostgreSQL 14 to 18 upgrade. PMM Server now waits up to 10 minutes for its built-in PostgreSQL to start or stop.
 
 ## 🔶 Known issues
 
