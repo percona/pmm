@@ -60,6 +60,7 @@ const (
 type OmCluster struct {
 	ID             string          `reform:"id,pk"`
 	Name           string          `reform:"name"`
+	ProjectID      string          `reform:"project_id"`
 	Kind           OmClusterKind   `reform:"kind"`
 	Origin         OmClusterOrigin `reform:"origin"`
 	Status         OmClusterStatus `reform:"status"`
@@ -75,6 +76,9 @@ type OmCluster struct {
 
 // BeforeInsert implements reform.BeforeInserter.
 func (c *OmCluster) BeforeInsert() error {
+	if c.ProjectID == "" {
+		c.ProjectID = DefaultOmProjectID
+	}
 	now := Now()
 	if c.CreatedAt.IsZero() {
 		c.CreatedAt = now

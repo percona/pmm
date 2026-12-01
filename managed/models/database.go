@@ -1939,6 +1939,12 @@ END $$`,
 		`CREATE UNIQUE INDEX om_projects_one_default ON om_projects (is_default) WHERE is_default AND removed_at IS NULL`,
 		`INSERT INTO om_projects (id, name, is_default, created_at, updated_at) VALUES ('00000000-0000-0000-0000-000000000001', 'Default', true, now(), now())`,
 	},
+	{
+		// Operations for MongoDB (PMM-15859): every managed cluster belongs to a project; backfill
+		// existing rows to Default, then drop the default so reform writes the column.
+		`ALTER TABLE om_clusters ADD COLUMN project_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001' REFERENCES om_projects (id)`,
+		`ALTER TABLE om_clusters ALTER COLUMN project_id DROP DEFAULT`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
