@@ -312,7 +312,7 @@ To clear a lock pile-up, kill the **Root** blocker, not the statements queued be
 
 ## Export RTA data
 
-You can export a snapshot of the current view to CSV. This captures statements that are still running and may never appear in QAN. For example, a long-running statement that's killed before it finishes never reaches QAN, because QAN only records queries that finish.
+You can export a snapshot of the current view to CSV. This captures statements that are still running, which QAN doesn't show yet, because QAN records a statement only once it has ended.
 
 To export the current view:
 {.power-number}
