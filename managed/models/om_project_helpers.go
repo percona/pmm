@@ -16,8 +16,11 @@
 package models
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"gopkg.in/reform.v1"
 )
@@ -64,8 +67,22 @@ func ListOmProjects(q *reform.Querier) ([]*OmProject, error) {
 	return projects, nil
 }
 
+// CountLiveClustersInProject counts the clusters in a project that are not tombstoned; a released
+// cluster keeps its project but must not count.
+func CountLiveClustersInProject(q *reform.Querier, projectID string) (int, error) {
+	var n int
+	err := q.QueryRow("SELECT count(*) FROM om_clusters WHERE project_id = $1 AND removed_at IS NULL", projectID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("failed to count clusters in project: %w", err)
+	}
+	return n, nil
+}
+
 // CreateOmProject inserts a new project with the given name.
 func CreateOmProject(q *reform.Querier, name string, createdBy *string) (*OmProject, error) {
+	if strings.TrimSpace(name) == "" {
+		return nil, NewInvalidArgumentError("project name must not be empty")
+	}
 	project := &OmProject{Name: name, CreatedBy: createdBy}
 	err := q.Insert(project)
 	if err != nil {
@@ -74,32 +91,61 @@ func CreateOmProject(q *reform.Querier, name string, createdBy *string) (*OmProj
 	return project, nil
 }
 
-// RenameOmProject changes a project's name.
+// RenameOmProject changes a live project's name, writing only the name so it cannot clobber a
+// concurrent delete.
 func RenameOmProject(q *reform.Querier, id, name string) (*OmProject, error) {
-	project, err := FindOmProject(q, id)
+	if strings.TrimSpace(name) == "" {
+		return nil, NewInvalidArgumentError("project name must not be empty")
+	}
+	res, err := q.Exec("UPDATE om_projects SET name = $1, updated_at = now() WHERE id = $2 AND removed_at IS NULL", name, id)
 	if err != nil {
 		return nil, err
 	}
-	project.Name = name
-	err = q.Update(project)
+	n, err := res.RowsAffected()
 	if err != nil {
 		return nil, err
 	}
-	return project, nil
+	if n == 0 {
+		return nil, fmt.Errorf("project '%s' not found or removed", id)
+	}
+	return FindOmProject(q, id)
 }
 
-// DeleteOmProject tombstones a project by setting removed_at.
+// DeleteOmProject tombstones an empty project, refusing the Default project and one that still has
+// a live cluster; it locks the project row so a concurrent cluster create cannot slip in.
 func DeleteOmProject(q *reform.Querier, id string) error {
-	project, err := FindOmProject(q, id)
+	var isDefault bool
+	var removedAt *time.Time
+	err := q.QueryRow("SELECT is_default, removed_at FROM om_projects WHERE id = $1 FOR UPDATE", id).Scan(&isDefault, &removedAt)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("project '%s' not found", id)
+		}
+		return err
+	}
+	if removedAt != nil {
+		return nil
+	}
+	if isDefault {
+		return NewInvalidArgumentError("the Default project cannot be deleted")
+	}
+	count, err := CountLiveClustersInProject(q, id)
 	if err != nil {
 		return err
 	}
-	if project.RemovedAt != nil {
-		return nil
+	if count > 0 {
+		return NewInvalidArgumentError("project '%s' still has %d live cluster(s)", id, count)
 	}
-	now := Now()
-	project.RemovedAt = &now
-	return q.Update(project)
+	_, err = q.Exec("DELETE FROM om_settings WHERE project_id = $1", id)
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec("UPDATE om_secrets SET generation = 'retired', rotated_at = now() WHERE project_id = $1 AND generation = 'current'", id)
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec("UPDATE om_projects SET removed_at = now(), updated_at = now() WHERE id = $1", id)
+	return err
 }
 
 // OmProjectIsLive reports whether a project exists and is not tombstoned.
