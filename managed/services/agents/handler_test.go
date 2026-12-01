@@ -151,6 +151,8 @@ func TestCheckEnteredRunning(t *testing.T) {
 
 func TestCheckPortChanged(t *testing.T) {
 	t.Parallel()
+	// FindAgentByID scans the encrypted columns, which needs the default cipher.
+	testdb.SetupEncryption(t)
 
 	// Define the columns that reform expects when querying the agents table
 	agentColumns := []string{

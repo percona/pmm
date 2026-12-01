@@ -22,7 +22,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AlekSi/pointer"
 	grpc_middleware "github.com/grpc-ecosystem/go-grpc-middleware"
 	grpc_validator "github.com/grpc-ecosystem/go-grpc-middleware/validator"
 	grpc_gateway "github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
@@ -1248,7 +1247,7 @@ func TestPostgreSQLSession(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.Len(t, agents, 1)
-		assert.Equal(t, "pmm", pointer.GetString(agents[0].Username))
+		assert.Equal(t, "pmm", agents[0].Username.Reveal())
 		assert.Equal(t, 2*time.Second, *agents[0].RTAOptions.CollectInterval)
 	})
 }
