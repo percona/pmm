@@ -5,8 +5,8 @@ Upgrade a [PMM Server High Availability (HA) Cluster](../install-pmm/HA-clustere
 !!! caution "Requires PMM 3.10.0 and `percona/pmm-ha` chart 1.8.0 or later"
     In-place Helm upgrades for HA clusters are not supported on earlier versions. If you're running an earlier version, you cannot use this procedure.
 
-!!! caution "Upgrading from PMM 3.10.0: stop the PMM Server pods first"
-    The first start after an upgrade from PMM 3.10.0 re-encrypts the stored credentials, and pods that still run 3.10.0 can't read them. Don't let the chart upgrade the pods one at a time: stop them before you run `helm upgrade`, as described in [Upgrade from PMM 3.10.0 or earlier](../admin/security/data_encryption.md#upgrade-from-pmm-3100-or-earlier). PMM is unavailable until the first upgraded pod is ready.
+!!! caution "Upgrading from PMM 3.11.0 or earlier: stop the PMM Server pods first"
+    The first start after an upgrade from PMM 3.11.0 or earlier re-encrypts the stored credentials, and pods that still run the earlier version can't read them. Don't let the chart upgrade the pods one at a time: stop them before you run `helm upgrade`, as described in [Upgrade from PMM 3.11.0 or earlier](../admin/security/data_encryption.md#upgrade-from-pmm-3110-or-earlier). PMM is unavailable until the first upgraded pod is ready.
 
 ## How PMM HA Helm upgrades work
 

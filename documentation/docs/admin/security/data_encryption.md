@@ -97,7 +97,7 @@ If you set up HA nodes yourself with the [HA variables](../../install-pmm/instal
 
 If a node has a different key, it logs that the encryption key `cannot decrypt stored credentials` and doesn't start. To fix it, copy the key file from a node that works to the same path on that node, then restart the node.
 
-## Upgrade from PMM 3.10.0 or earlier
+## Upgrade from PMM 3.11.0 or earlier
 
 Earlier versions stored encrypted values without the `pmm1$` prefix, and some sensitive data (backup location S3 credentials, Valkey TLS certificates and keys) without encryption. The first start after the upgrade re-encrypts all of it in the new format with your existing key; the key file is used as is.
 
