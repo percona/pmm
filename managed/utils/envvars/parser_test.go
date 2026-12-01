@@ -66,6 +66,7 @@ func TestEnvVarValidator(t *testing.T) {
 			"PMM_MCP_RAW_SQL=0",
 			"PMM_MCP_ACTION_TIMEOUT=30s",
 			"PMM_DEV_MCP_LOOPBACK_URL=http://127.0.0.1:8080/",
+			"ANTHROPIC_API_KEY=sk-ant-test",
 		}
 		// PMM_MCP_RAW_SQL and PMM_MCP_ACTION_TIMEOUT are validated but not stored in the settings.
 		expectedEnvVars := &models.ChangeSettingsParams{

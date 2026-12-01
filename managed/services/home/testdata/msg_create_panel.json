@@ -1,0 +1,14 @@
+{
+  "id": "msg_02",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {"type": "thinking", "thinking": "", "signature": "sig-2"},
+    {"type": "tool_use", "id": "toolu_02", "name": "pmm_create_panel", "input": {"title": "Active connections of pg-orders-02", "type": "timeseries", "queries": [{"expr": "sum(pg_stat_activity_count{service_name=\"pg-orders-02\"})", "legend": "active"}, {"expr": "pg_settings_max_connections{service_name=\"pg-orders-02\"}", "legend": "max_connections"}]}}
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {"input_tokens": 2600, "output_tokens": 150}
+}

@@ -19,14 +19,30 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/percona/pmm/managed/services/grafana"
-	"github.com/percona/pmm/managed/services/mcp"
+	pmmmcp "github.com/percona/pmm/managed/services/mcp"
 )
 
 // pmmMCP lists the problems that need attention and runs the queries of new panels.
 type pmmMCP interface {
-	Problems(ctx context.Context, h http.Header) (mcp.ProblemsResult, error)
-	PreviewQuery(ctx context.Context, h http.Header, expr string) (mcp.QueryPreview, error)
+	Problems(ctx context.Context, h http.Header) (pmmmcp.ProblemsResult, error)
+	PreviewQuery(ctx context.Context, h http.Header, expr string) (pmmmcp.QueryPreview, error)
+}
+
+// modelAPI sends messages to the model; *anthropic.BetaMessageService implements it.
+type modelAPI interface {
+	New(ctx context.Context, params anthropic.BetaMessageNewParams, opts ...option.RequestOption) (*anthropic.BetaMessage, error)
+}
+
+// toolSession calls the tools of PMM's MCP server; *mcp.ClientSession implements it.
+type toolSession interface {
+	ListTools(ctx context.Context, params *mcp.ListToolsParams) (*mcp.ListToolsResult, error)
+	CallTool(ctx context.Context, params *mcp.CallToolParams) (*mcp.CallToolResult, error)
+	Close() error
 }
 
 // grafanaAPI calls Grafana as the user who made the request.

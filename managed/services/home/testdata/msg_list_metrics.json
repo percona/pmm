@@ -1,0 +1,14 @@
+{
+  "id": "msg_01",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {"type": "thinking", "thinking": "", "signature": "sig-1"},
+    {"type": "tool_use", "id": "toolu_01", "name": "pmm_list_metrics", "input": {"search": "pg_stat_activity", "service_name": "pg-orders-02"}}
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {"input_tokens": 2100, "output_tokens": 80}
+}

@@ -17,8 +17,11 @@
 package home
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/sirupsen/logrus"
 
@@ -29,19 +32,37 @@ import (
 type Params struct {
 	Grafana grafanaAPI
 	MCP     pmmMCP
-	L       *logrus.Entry
+	// Model is nil when no model is configured; the summary and the assistant then answer 501.
+	Model modelAPI
+	// MCPEndpoint is the URL of PMM's MCP endpoint that the assistant calls; defaults to nginx's loopback listener.
+	MCPEndpoint string
+	L           *logrus.Entry
 }
 
 // Service serves the /v1/home API.
 type Service struct {
-	grafana grafanaAPI
-	mcp     pmmMCP
-	l       *logrus.Entry
+	grafana          grafanaAPI
+	mcp              pmmMCP
+	model            modelAPI
+	connect          connectFunc
+	assistantTimeout time.Duration
+	l                *logrus.Entry
+
+	summariesMu sync.Mutex
+	summaries   map[string]cachedSummary
 }
 
 // New creates a Service.
 func New(p Params) *Service {
-	return &Service{grafana: p.Grafana, mcp: p.MCP, l: p.L}
+	return &Service{
+		grafana:          p.Grafana,
+		mcp:              p.MCP,
+		model:            p.Model,
+		connect:          connectLoopback(cmp.Or(p.MCPEndpoint, defaultMCPEndpoint)),
+		assistantTimeout: assistantTimeout,
+		l:                p.L,
+		summaries:        make(map[string]cachedSummary),
+	}
 }
 
 // Handler returns the HTTP handler of the /v1/home API.
@@ -50,6 +71,8 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/home/ensure", s.handleEnsure)
 	mux.HandleFunc("GET /v1/home/problems", s.handleProblems)
 	mux.HandleFunc("POST /v1/home/panels", s.handleCreatePanel)
+	mux.HandleFunc("GET /v1/home/summary", s.handleSummary)
+	mux.HandleFunc("POST /v1/home/assistant", s.handleAssistant)
 	return mux
 }
 

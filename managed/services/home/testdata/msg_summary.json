@@ -1,0 +1,14 @@
+{
+  "id": "msg_06",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {"type": "thinking", "thinking": "", "signature": "sig-6"},
+    {"type": "text", "text": "pg-orders-02 is close to max_connections and needs attention first."}
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {"input_tokens": 500, "output_tokens": 40}
+}

@@ -1,0 +1,14 @@
+{
+  "id": "msg_03",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {"type": "thinking", "thinking": "", "signature": "sig-3"},
+    {"type": "text", "text": "Created a panel with the active connections of pg-orders-02 against max_connections."}
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {"input_tokens": 2900, "output_tokens": 30}
+}

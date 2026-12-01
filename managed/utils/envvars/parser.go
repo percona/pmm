@@ -285,6 +285,10 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 			// Development only; read at startup by pmm-managed, not persisted.
 			continue
 
+		case pkgenv.AnthropicAPIKey:
+			// A secret read at startup by pmm-managed; the unknown-variable warning would log its value.
+			continue
+
 		case pkgenv.EnableMCP:
 			b, err := strconv.ParseBool(v)
 			if err != nil {

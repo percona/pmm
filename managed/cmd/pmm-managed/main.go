@@ -17,6 +17,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -38,6 +39,7 @@ import (
 
 	_ "github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/alecthomas/kingpin/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2"
 	grpc_middleware "github.com/grpc-ecosystem/go-grpc-middleware"
 	grpc_validator "github.com/grpc-ecosystem/go-grpc-middleware/validator"
 	grpc_gateway "github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
@@ -1298,7 +1300,17 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		l.Fatalf("Failed to create MCP service: %+v.", err)
 	}
 
-	homeService := home.New(home.Params{Grafana: grafanaClient, MCP: mcpService, L: logrus.WithField("component", "home")})
+	homeParams := home.Params{
+		Grafana:     grafanaClient,
+		MCP:         mcpService,
+		MCPEndpoint: strings.TrimSuffix(cmp.Or(os.Getenv(pkgenv.MCPLoopbackURL), mcp.DefaultLoopbackURL), "/") + "/mcp",
+		L:           logrus.WithField("component", "home"),
+	}
+	if os.Getenv(pkgenv.AnthropicAPIKey) != "" {
+		anthropicClient := anthropic.NewClient()
+		homeParams.Model = &anthropicClient.Beta.Messages
+	}
+	homeService := home.New(homeParams)
 
 	l.Info("Starting services...")
 	var wg sync.WaitGroup

@@ -1,0 +1,13 @@
+{
+  "id": "msg_05",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {"type": "tool_use", "id": "toolu_05", "name": "pmm_explain", "input": {"query_id": "abc"}}
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {"input_tokens": 2000, "output_tokens": 40}
+}
