@@ -457,6 +457,7 @@ func (m *UpdateMongoDBServiceParams) validate(all bool) error {
 	}
 
 	if m.Port != nil {
+
 		if m.GetPort() >= 65536 {
 			err := UpdateMongoDBServiceParamsValidationError{
 				field:  "Port",
@@ -467,6 +468,7 @@ func (m *UpdateMongoDBServiceParams) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
+
 	}
 
 	if m.Socket != nil {
@@ -554,6 +556,7 @@ func (m *UpdateMongoDBServiceParams) validate(all bool) error {
 	}
 
 	if m.LogLevel != nil {
+
 		if _, ok := inventoryv1.LogLevel_name[int32(m.GetLogLevel())]; !ok {
 			err := UpdateMongoDBServiceParamsValidationError{
 				field:  "LogLevel",
@@ -564,6 +567,7 @@ func (m *UpdateMongoDBServiceParams) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
+
 	}
 
 	if m.ExposeExporter != nil {

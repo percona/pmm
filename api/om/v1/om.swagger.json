@@ -1,0 +1,3552 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "om/v1/om.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "OmService",
+      "description": "OmService provides the Operations for MongoDB topology and health API."
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/v1/om/clusters/{cluster_id}:uninstall": {
+      "post": {
+        "summary": "Uninstall a managed cluster",
+        "description": "Records a checking uninstall operation that removes a managed cluster PMM installed: it stops the members and deletes the packages, data and config PMM put on each host. Returns as soon as the operation is recorded; the operator confirms it before any host is touched. Poll GetOperation for progress.",
+        "operationId": "TriggerUninstall",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriggerUninstallResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "description": "The managed cluster to uninstall.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OmServiceTriggerUninstallBody"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/clusters:import": {
+      "post": {
+        "summary": "Import a replica set as a managed cluster",
+        "description": "Records a checking import operation that adopts an already-running replica set, from a seed MongoDB service PMM monitors, as a managed cluster. PMM restarts no member and changes no data; it scans the set, reports what it found, and -- once the operator confirms -- creates its automation user. Returns as soon as the operation is recorded. Poll GetOperation for progress.",
+        "operationId": "TriggerImport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriggerImportResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "TriggerImportRequest asks to import an already-running replica set as a managed cluster, from a seed\nMongoDB service PMM already monitors. PMM restarts no member; it adopts the cluster where it runs.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1TriggerImportRequest"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/bootstrap-runs": {
+      "get": {
+        "summary": "List bootstrap runs (PoC)",
+        "description": "Returns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.",
+        "operationId": "ListBootstrapRuns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListBootstrapRunsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "description": "How many to return, newest first. Defaults to 20, capped at 100.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/bootstrap-runs/{run_id}": {
+      "get": {
+        "summary": "Get a bootstrap run's progress (PoC)",
+        "description": "Returns one bootstrap run's current status and every host's step-by-step progress, reconciled against its in-flight dispatches as of this call. Poll this to watch a run started by TriggerHostBootstrap.",
+        "operationId": "GetBootstrapRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetBootstrapRunResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "run_id",
+            "description": "The run to fetch, from TriggerHostBootstrapResponse.run_id.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/bootstrap-runs/{run_id}:cancel": {
+      "post": {
+        "summary": "Cancel a bootstrap run (PoC)",
+        "description": "Requests that a running bootstrap run stop and roll back every host. Returns as soon as the request is recorded; PMM's own stepper drives the rollback forward in the background. Idempotent while the run is still running.",
+        "operationId": "CancelBootstrapRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CancelBootstrapRunResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "run_id",
+            "description": "The run to cancel, from TriggerHostBootstrapResponse.run_id.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/config": {
+      "get": {
+        "summary": "Get the inventory configuration",
+        "description": "Returns every configuration field of the inventory app, its effective value, and whether an override is in effect.",
+        "operationId": "GetInventoryConfig",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetInventoryConfigResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "OmService"
+        ]
+      },
+      "put": {
+        "summary": "Change the inventory configuration",
+        "description": "Applies a batch of configuration changes atomically: one invalid field rejects the whole batch and writes nothing. Only runtime-changeable fields are accepted.",
+        "operationId": "UpdateInventoryConfig",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateInventoryConfigResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "values",
+            "description": "The fields to change, as `{key: value}`.\n\nA map of arbitrary JSON rather than named fields, because the app owns which\nfields exist and what they are typed as; mirroring them here would mean a proto\nchange and a `make gen` every time it grows a setting. The app validates and\nrejects the batch as a whole.\n\nBound to the HTTP body directly (`body: \"values\"`, not `body: \"*\"`), so the request\nthis endpoint takes is the same object it forwards. The alternative wraps it as\n`{\"values\": {...}}`, which would make the proxy's shape differ from the shape of the\nthing being proxied for no gain to anyone reading either.\n\nA `Struct` carries no field rules, so \"name at least one field\" is enforced in the\nhandler rather than declared here -- the only precondition on this surface that a\ngenerated validator does not express.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/config/overrides/{key}": {
+      "delete": {
+        "summary": "Revert an inventory configuration field",
+        "description": "Removes the override for one field so it returns to whatever the deployment configured. Idempotent.",
+        "operationId": "DeleteInventoryConfigOverride",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteInventoryConfigOverrideResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "key",
+            "description": "The field whose override to remove, putting it back to its deployed value. Also the\nresource ID within the `overrides` collection.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/hosts": {
+      "get": {
+        "summary": "List inventory hosts",
+        "description": "Returns every host the inventory app has a row for, whether or not a database was found on it, with the services on each and how current the observations are.",
+        "operationId": "ListInventoryHosts",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListInventoryHostsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "has_service",
+            "description": "When set, return only hosts that do (or do not) carry a registered service.\nUnset returns both, which is the ordinary listing.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "failing",
+            "description": "When true, return only hosts currently failing.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "executor",
+            "description": "When set, return only hosts that do (or do not) have an executor to run a probe\non. Not a client name: the app filters on whether one is matched at all, and\n\"which machines can nothing be dispatched to\" is the question worth asking.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "automation_eligible",
+            "description": "When set, return only hosts that are (or are not) automation_eligible. Applied\nin pmm-managed, after executor's own filter: om_inventory has no notion of\npmm_agent_connected to filter on itself.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/hosts/{node_id}": {
+      "get": {
+        "summary": "Get an inventory host",
+        "description": "Returns one host by PMM node ID, with the services on it.",
+        "operationId": "GetInventoryHost",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetInventoryHostResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "node_id",
+            "description": "PMM's node ID.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      },
+      "delete": {
+        "summary": "Forget an inventory host",
+        "description": "Removes a host row and its services from the inventory app's estate. Not suppression: a host PMM still knows about comes back on the next refresh. For clearing rows left behind when a node was replaced and given a new ID.",
+        "operationId": "DeleteInventoryHost",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteInventoryHostResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "node_id",
+            "description": "PMM's node ID.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/hosts:bootstrap": {
+      "post": {
+        "summary": "Bootstrap one or three hosts (PoC)",
+        "description": "Plans installing MongoDB on one or three hosts through the Nomad client and initializing them as one replica set, monitored by PMM once it comes up. PMM-15347 proof-of-concept scope only. Returns as soon as the run is planned; PMM's own stepper drives it forward in the background.",
+        "operationId": "TriggerHostBootstrap",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriggerHostBootstrapResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "TriggerHostBootstrapRequest is the request for TriggerHostBootstrap.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1TriggerHostBootstrapRequest"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/runs": {
+      "get": {
+        "summary": "List inventory refreshes",
+        "description": "Returns the inventory app's refresh history, newest first. Distinct from /v1/om/topology/runs, which is PMM's own collection pass and never probes a host.",
+        "operationId": "ListInventoryRuns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListInventoryRunsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "description": "How many to return, newest first. Defaults to 20, capped at 100.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "since",
+            "description": "Inclusive lower bound on start_time. Unset means no lower bound.\n\nApplied before limit, so a week window is the newest runs *in that week*,\nnot the newest overall then those that happen to fall in it.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "date-time"
+          },
+          {
+            "name": "until",
+            "description": "Inclusive upper bound on start_time. Unset means no upper bound.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "date-time"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/runs/{run_id}": {
+      "get": {
+        "summary": "Get an inventory refresh",
+        "description": "Returns one refresh by ID, with what it saw and which hosts it covered.",
+        "operationId": "GetInventoryRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetInventoryRunResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "run_id",
+            "description": "The run's ID.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/runs:trigger": {
+      "post": {
+        "summary": "Refresh the inventory",
+        "description": "Dispatches an on-host probe per executor host and returns as soon as the refresh is accepted. Takes tens of seconds, unlike /v1/om/topology/runs. Pass node_ids to refresh only those hosts; 409 when another refresh already holds one of them.",
+        "operationId": "TriggerInventoryRefresh",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriggerInventoryRefreshResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "TriggerInventoryRefreshRequest is the request for TriggerInventoryRefresh.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1TriggerInventoryRefreshRequest"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/services": {
+      "get": {
+        "summary": "List inventory services",
+        "description": "Returns every MongoDB service the inventory app has a row for, with what each last reported and when.",
+        "operationId": "ListInventoryServices",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListInventoryServicesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "node_id",
+            "description": "When set, return only the services on this host.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "failing",
+            "description": "When true, return only services currently failing.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/inventory/services/{service_id}": {
+      "get": {
+        "summary": "Get an inventory service",
+        "description": "Returns one service by PMM service ID.",
+        "operationId": "GetInventoryService",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetInventoryServiceResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "service_id",
+            "description": "PMM's service ID.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      },
+      "delete": {
+        "summary": "Forget an inventory service",
+        "description": "Removes one service row from the inventory app's estate. Not suppression: a service PMM still knows about comes back on the next refresh.",
+        "operationId": "DeleteInventoryService",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteInventoryServiceResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "service_id",
+            "description": "PMM's service ID.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/operations": {
+      "get": {
+        "summary": "List operations",
+        "description": "Returns the managed-cluster operations, newest first, with each one's lifecycle status and provenance. Pass cluster_id to scope the list to one cluster.",
+        "operationId": "ListOperations",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListOperationsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "description": "When set, return only this cluster's operations; unset returns all of them.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/operations/{operation_id}": {
+      "get": {
+        "summary": "Get an operation",
+        "description": "Returns one operation by ID, with its lifecycle status and every step it has dispatched.",
+        "operationId": "GetOperation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetOperationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "operation_id",
+            "description": "The operation to return.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/operations/{operation_id}/uninstallReport": {
+      "get": {
+        "summary": "Get an uninstall operation's readiness report",
+        "description": "Returns what an uninstall operation will remove -- the cluster, each member's host, the paths and packages the teardown deletes -- with each member's readiness, the confirm phrase and the reviewed report digest. The redacted review the operator confirms against; carries no secret.",
+        "operationId": "GetUninstallReport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetUninstallReportResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "operation_id",
+            "description": "The uninstall operation to report on.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/operations/{operation_id}:abandon": {
+      "post": {
+        "summary": "Abandon an operation",
+        "description": "Resolves a failed operation that will not be resumed: releases its locks and clears the attention it raised, leaving it abandoned. Fenced by version.",
+        "operationId": "AbandonOperation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AbandonOperationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "operation_id",
+            "description": "The failed operation to abandon.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OmServiceAbandonOperationBody"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/operations/{operation_id}:cancel": {
+      "post": {
+        "summary": "Cancel an operation",
+        "description": "Cancels a pre-running operation outright, releasing its locks; a running operation whose kind allows it goes to cancelling for compensation. Fenced by version.",
+        "operationId": "CancelOperation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CancelOperationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "operation_id",
+            "description": "The operation to cancel.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OmServiceCancelOperationBody"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/operations/{operation_id}:confirm": {
+      "post": {
+        "summary": "Confirm an operation",
+        "description": "Releases an operation awaiting confirmation to run, binding the reviewed plan by version: a rescan or other change since the review moves nothing and returns 409.",
+        "operationId": "ConfirmOperation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmOperationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "operation_id",
+            "description": "The operation awaiting confirmation.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OmServiceConfirmOperationBody"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/operations/{operation_id}:confirmLivePlan": {
+      "post": {
+        "summary": "Adopt the live plan of a drifted uninstall",
+        "description": "Re-seals an uninstall operation that readiness blocked on package drift to the hosts' live package sets, bumps its plan revision and returns it to checking so readiness re-runs. The operator still confirms the re-sealed plan before any host is touched. Fenced by version.",
+        "operationId": "ConfirmUninstallLivePlan",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmUninstallLivePlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "operation_id",
+            "description": "The uninstall operation blocked on drift.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OmServiceConfirmUninstallLivePlanBody"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/operations/{operation_id}:resume": {
+      "post": {
+        "summary": "Resume an operation",
+        "description": "Returns a failed, resumable operation to running, keeping the locks it held and clearing the attention it raised. Refused when the kind's contract version has moved. Fenced by version.",
+        "operationId": "ResumeOperation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ResumeOperationResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "operation_id",
+            "description": "The failed operation to resume.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OmServiceResumeOperationBody"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/projects": {
+      "get": {
+        "summary": "List projects",
+        "description": "Returns every live project with its live cluster count.",
+        "operationId": "ListProjects",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListProjectsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "OmService"
+        ]
+      },
+      "post": {
+        "summary": "Create a project",
+        "description": "Creates a project. The name must be non-blank and unique among live projects.",
+        "operationId": "CreateProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateProjectResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "CreateProjectRequest is the request for CreateProject.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateProjectRequest"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/projects/{project_id}": {
+      "get": {
+        "summary": "Get a project",
+        "description": "Returns one project with its live cluster count.",
+        "operationId": "GetProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetProjectResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      },
+      "delete": {
+        "summary": "Delete a project",
+        "description": "Deletes a project that has no live clusters. The Default project cannot be deleted; a released cluster keeps its project but does not block deletion.",
+        "operationId": "DeleteProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteProjectResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      },
+      "put": {
+        "summary": "Rename a project",
+        "description": "Changes a live project's name.",
+        "operationId": "UpdateProject",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateProjectResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OmServiceUpdateProjectBody"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/settings": {
+      "get": {
+        "summary": "Get Operations settings",
+        "description": "Returns every Operations policy setting resolved for a scope: a cluster override, else the global value, else the registry default. A secret setting reports only whether it is set.",
+        "operationId": "GetSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetSettingsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "description": "Unset selects the global scope; set selects a cluster's effective settings.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "project_id",
+            "description": "Set to resolve a project's effective settings; at most one of cluster_id and project_id.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      },
+      "put": {
+        "summary": "Change Operations settings",
+        "description": "Applies a batch of settings changes atomically for a scope: one invalid field rejects the whole batch and writes nothing.",
+        "operationId": "UpdateSettings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateSettingsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "UpdateSettingsRequest is the request for UpdateSettings.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateSettingsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/settings/overrides/{key}": {
+      "delete": {
+        "summary": "Revert an Operations setting",
+        "description": "Removes a scope's override for one setting. Idempotent: removing an absent override changes nothing.",
+        "operationId": "DeleteSettingOverride",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteSettingOverrideResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "key",
+            "description": "The setting whose override to remove for the scope.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "cluster_id",
+            "description": "Unset selects the global scope; set selects a cluster.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "project_id",
+            "description": "Set to remove a project's override; at most one of cluster_id and project_id.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/topology": {
+      "get": {
+        "summary": "Get the MongoDB topology",
+        "description": "Returns every monitored MongoDB service, grouped by environment then cluster, with its identity, replica-set state, reachability and load.",
+        "operationId": "GetTopology",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetTopologyResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/topology/runs": {
+      "get": {
+        "summary": "List collection runs",
+        "description": "Returns the recorded collection runs, newest first, with what each one saw and any errors it hit.",
+        "operationId": "ListTopologyRuns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTopologyRunsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "description": "How many runs to return, newest first. Defaults to 25, capped at 100.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/topology/runs/{run_id}": {
+      "get": {
+        "summary": "Get a collection run",
+        "description": "Returns one recorded collection run, with what it saw, how each source answered, and any errors it hit.",
+        "operationId": "GetTopologyRun",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetTopologyRunResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "run_id",
+            "description": "The run to return.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
+    "/v1/om/topology/runs:collect": {
+      "post": {
+        "summary": "Trigger a collection run",
+        "description": "Rebuilds the topology document from PMM inventory and VictoriaMetrics, and records the run.",
+        "operationId": "TriggerTopologyCollection",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriggerTopologyCollectionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "TriggerTopologyCollectionRequest is the request for TriggerTopologyCollection.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1TriggerTopologyCollectionRequest"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "OmServiceAbandonOperationBody": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The version the caller read, fencing the abandon against a concurrent change."
+        },
+        "confirm_phrase": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The server-validated confirm phrase, for a kind that seals one on the operation; a\nkind that seals none ignores it."
+        }
+      },
+      "description": "AbandonOperationRequest is the request for AbandonOperation."
+    },
+    "OmServiceCancelOperationBody": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The version the caller read, fencing the cancel against a concurrent change."
+        }
+      },
+      "description": "CancelOperationRequest is the request for CancelOperation."
+    },
+    "OmServiceConfirmOperationBody": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The version the caller reviewed. The confirm's optimistic fence: a rescan or any other\nchange since the review has bumped it, so a stale confirm moves nothing."
+        },
+        "confirm_phrase": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The server-validated confirm phrase, for a kind that seals one on the operation; a\nkind that seals none ignores it."
+        }
+      },
+      "description": "ConfirmOperationRequest is the request for ConfirmOperation."
+    },
+    "OmServiceConfirmUninstallLivePlanBody": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The version the caller read, fencing the reseal against a concurrent change."
+        }
+      },
+      "description": "ConfirmUninstallLivePlanRequest asks to re-seal an uninstall plan that readiness blocked on drift to\nthe hosts' live package sets, so the operator adopts what is on the hosts now and readiness re-runs."
+    },
+    "OmServiceResumeOperationBody": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The version the caller read, fencing the resume against a concurrent change."
+        }
+      },
+      "description": "ResumeOperationRequest is the request for ResumeOperation."
+    },
+    "OmServiceTriggerUninstallBody": {
+      "type": "object",
+      "description": "TriggerUninstallRequest asks to uninstall one managed cluster PMM installed."
+    },
+    "OmServiceUpdateProjectBody": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The new name; must not be blank."
+        }
+      },
+      "description": "UpdateProjectRequest is the request for UpdateProject."
+    },
+    "omV1Operation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The operation's ID."
+        },
+        "kind": {
+          "type": "string",
+          "description": "The operation kind, a feature's registered name."
+        },
+        "kind_version": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The kind's contract version at creation; a resume refuses a different one."
+        },
+        "cluster_id": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The cluster it acts on; unset for a cluster-less operation."
+        },
+        "parent_operation_id": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The parent operation, when this is a child."
+        },
+        "status": {
+          "type": "string",
+          "description": "One of: checking, awaiting_confirmation, queued, running, cancelling, succeeded,\nfailed, cancelled, rolled_back, abandoned, external. A string, not an enum, because\nthe set is this service's own and a caller renders it rather than branching on it."
+        },
+        "version": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The monotonic version the optimistic-concurrency fence reads; pass it back to a\nconfirm, cancel, resume or abandon to bind the action to the state that was read."
+        },
+        "params_revision": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The plan revision a confirm binds to; a return-to-checking bumps it."
+        },
+        "trigger": {
+          "type": "string",
+          "description": "What started it: user, schedule or policy."
+        },
+        "report_digest": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The reviewed report's digest, sealed when the operation awaits confirmation."
+        },
+        "error_code": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "A stable machine-readable failure code, set once it fails."
+        },
+        "confirmed_by": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Who confirmed it, when a confirmation was required."
+        },
+        "cancelled_by": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Who cancelled it."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it was created."
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it entered running. Unset until it does."
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it reached a terminal status. Unset while not terminal."
+        },
+        "not_before": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The earliest it may run, for a scheduled operation."
+        },
+        "deadline_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it will be abandoned if still unfinished."
+        },
+        "residual_hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ResidualHost"
+          },
+          "description": "Per-host cleanup outcome a destructive kind records when a run is abandoned partway;\nempty for an operation that recorded none."
+        },
+        "bootstrap_run_id": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap."
+        }
+      },
+      "description": "Operation is one managed-cluster operation's history row: its lifecycle status and the\nprovenance around it.\n\nThe inputs (params) and the review report are deliberately not on this surface. Both can\ncarry secrets, and until a caller's role reaches this service there is nothing to redact\nthem against, so they are withheld from every reader rather than shown to the wrong one.\nreport_digest, a hash, is safe and stands in for the reviewed report."
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "protobufNullValue": {
+      "type": "string",
+      "enum": [
+        "NULL_VALUE"
+      ],
+      "default": "NULL_VALUE",
+      "description": "`NullValue` is a singleton enumeration to represent the null value for the\n`Value` type union.\n\nThe JSON representation for `NullValue` is JSON `null`.\n\n - NULL_VALUE: Null value."
+    },
+    "rpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "v1AbandonOperationResponse": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "$ref": "#/definitions/omV1Operation",
+          "description": "The operation."
+        }
+      },
+      "description": "AbandonOperationResponse returns the operation as it now stands."
+    },
+    "v1BootstrapHost": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string",
+          "description": "The node id this progress belongs to."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BootstrapStep"
+          },
+          "description": "This host's own install steps, in the order they run."
+        },
+        "rollback_steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BootstrapStep"
+          },
+          "description": "This host's teardown steps, planned up front alongside `steps` -- see\nom_bootstrap's own HostBootstrapState doc comment. Every entry stays\n\"pending\" unless the run actually rolls this host back."
+        },
+        "finalize_steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BootstrapStep"
+          },
+          "description": "This host's post-install steps, dispatched only once every run-level step has\nsucceeded -- e.g. enabling MongoDB authorization once the run's own\ncreate_pmm_monitoring_user step has created the first user. See\nom_bootstrap's own HostBootstrapState doc comment for why these are a\ndistinct phase from `steps` rather than appended to them.\n\nThe last entry, named \"confirm_monitoring\", is PMM's own -- PMM Extensions never\ndispatches it. It stays \"pending\" until the run itself has succeeded, then\n\"running\" until PMM's inventory app notices the registered service, then\n\"succeeded\"."
+        }
+      },
+      "description": "BootstrapHost is one host's progress within a run."
+    },
+    "v1BootstrapMemberConfig": {
+      "type": "object",
+      "properties": {
+        "priority": {
+          "type": "integer",
+          "format": "int64",
+          "x-nullable": true,
+          "description": "Relative election priority. 0 means this member can never become primary.\n\nOptional because MongoDB's default is 1, and a proto3 uint32 cannot tell\n\"leave it alone\" from \"0\": a caller setting only `hidden` on every member\nwould otherwise ask for a replica set no member of which can be elected.\nUnset means MongoDB's own default, exactly as a host absent from\nmember_configs gets."
+        },
+        "votes": {
+          "type": "boolean",
+          "x-nullable": true,
+          "description": "Whether this member gets a vote in elections. Optional for the same reason\nas `priority`, whose comment has the detail: unset means MongoDB's own\ndefault, which is on."
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "Whether this member is hidden from client read preference and\ndb.hello()'s own output."
+        },
+        "delay_secs": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Seconds this member's data intentionally lags the primary\n(secondaryDelaySecs). 0 means no delay. MongoDB requires priority 0 and\nvotes off whenever this is nonzero -- TriggerHostBootstrap rejects a\nrequest that sets this without also setting those."
+        },
+        "bind_ip": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The interface(s) this member's mongod listens on, overriding the run-level\nbind_ip for this host alone. Unset keeps the run's value.\n\nExists because the safe default is a host's *own* address and a three-member set\nhas three different ones, so one run-level value can only be 0.0.0.0 -- the\nunsafe default this replaces -- or wrong for two of the three.\n\nOptional, so \"leave it alone\" is distinguishable from a deliberate empty string,\nthe same reason priority and votes are."
+        }
+      },
+      "description": "BootstrapMemberConfig is one host's replica-set election settings, for\nTriggerHostBootstrapRequest.member_configs."
+    },
+    "v1BootstrapStep": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The step's name, e.g. \"pre_check\", \"rs_initiate\", \"stop_service\". Not a\nfixed enum -- the step list itself is per-strategy (only \"packages\" exists\nyet) and per-spec, so a reader renders whatever names actually came back."
+        },
+        "status": {
+          "type": "string",
+          "description": "\"pending\", \"running\", \"succeeded\", \"failed\", or \"skipped\" -- PMM Extensions' own\nStepStatus values, passed through verbatim rather than re-enumerated here,\nsince this proto has no logic of its own to gate on them."
+        },
+        "detail": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "A human-readable outcome, set once the step reaches a terminal status."
+        },
+        "attempt_count": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many times this step has been dispatched, including the current or\nmost recent attempt."
+        }
+      },
+      "description": "BootstrapStep is one step's progress -- a host's own, one of its rollback\nsteps, or one of the run's run-level steps. One shape for all three, the\nsame way om_bootstrap's own StepRecord is (see its doc comment): none of\nthe three contexts needs a field the others don't."
+    },
+    "v1CancelBootstrapRunResponse": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "$ref": "#/definitions/v1GetBootstrapRunResponse",
+          "description": "The run's state as of recording the cancellation request, in the same\nfull shape GetBootstrapRun answers with -- see ListBootstrapRunsResponse\nfor the same embedding, for the same reason."
+        }
+      },
+      "description": "CancelBootstrapRunResponse is the response for CancelBootstrapRun."
+    },
+    "v1CancelOperationResponse": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "$ref": "#/definitions/omV1Operation",
+          "description": "The operation."
+        }
+      },
+      "description": "CancelOperationResponse returns the operation as it now stands."
+    },
+    "v1Cluster": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Cluster label, unset when its services carry none. Not a stable identity: two\nclusters can share this label (a second generation of a sandbox reusing a name), and\n`id` is what tells them apart."
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TopologyService"
+          },
+          "description": "Its services, ordered by name."
+        },
+        "id": {
+          "type": "string",
+          "description": "Opaque, server-issued, stable across a rename of `name`. Derived from\n(environment, cluster, replication_set) so the same estate group always gets the\nsame id -- clients must not parse it or assume a derivation."
+        },
+        "type": {
+          "$ref": "#/definitions/v1ClusterType",
+          "description": "What buildDocument inferred about this group's shape."
+        },
+        "health": {
+          "$ref": "#/definitions/v1ClusterHealth",
+          "description": "Reserved for the health pipeline. Always UNSPECIFIED today."
+        },
+        "managed": {
+          "type": "boolean",
+          "description": "Whether Operations manages this cluster: at least one observed service is a live\nmember of a managed cluster record. A plain monitored cluster is false."
+        }
+      },
+      "description": "Cluster represents one grouped service inventory: every service PMM's inventory\nlabelled with the same (environment, cluster) or (environment, replication_set), not a\nreconstructed replica-set or sharded-cluster topology. A sharded cluster here is a flat\nlist of mongos, configsvr and shardsvr rows that share a label -- see ClusterType for\nthe one thing inferred about that shape, and the package comment for what is\ndeliberately not."
+    },
+    "v1ClusterHealth": {
+      "type": "string",
+      "enum": [
+        "CLUSTER_HEALTH_UNSPECIFIED"
+      ],
+      "default": "CLUSTER_HEALTH_UNSPECIFIED",
+      "description": "ClusterHealth is a reserved verdict slot, not yet computed by anything.\n\nUNSPECIFIED is the only value that exists today. It is declared now, alongside the\napplyHealth seam in the collector, so a rollup status has a field to land in without a\nlater schema change -- see the om package's health-pipeline comment."
+    },
+    "v1ClusterType": {
+      "type": "string",
+      "enum": [
+        "CLUSTER_TYPE_UNSPECIFIED",
+        "CLUSTER_TYPE_REPLICA_SET",
+        "CLUSTER_TYPE_SHARDED",
+        "CLUSTER_TYPE_STANDALONE"
+      ],
+      "default": "CLUSTER_TYPE_UNSPECIFIED",
+      "description": "ClusterType is the shape buildDocument inferred for one grouped service inventory.\n\nInferred, not reconstructed: this package groups services by label and infers a shape\nfrom what is in the group, it does not walk a replica set's own config to build a\nmember list. See the package comment.\n\n - CLUSTER_TYPE_REPLICA_SET: Exactly one replication_set label under this cluster, and no mongos.\n - CLUSTER_TYPE_SHARDED: A mongos is present, or more than one replication_set label shares this cluster\nlabel.\n - CLUSTER_TYPE_STANDALONE: Neither: services grouped under one label with no replica-set identity at all."
+    },
+    "v1ConfirmOperationResponse": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "$ref": "#/definitions/omV1Operation",
+          "description": "The operation."
+        }
+      },
+      "description": "ConfirmOperationResponse returns the operation as it now stands."
+    },
+    "v1ConfirmUninstallLivePlanResponse": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "$ref": "#/definitions/omV1Operation",
+          "description": "The operation."
+        }
+      },
+      "description": "ConfirmUninstallLivePlanResponse returns the re-sealed operation, back in checking."
+    },
+    "v1CreateProjectRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The new project's name; must not be blank."
+        }
+      },
+      "description": "CreateProjectRequest is the request for CreateProject."
+    },
+    "v1CreateProjectResponse": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "$ref": "#/definitions/v1OmProject"
+        }
+      },
+      "description": "CreateProjectResponse returns the created project."
+    },
+    "v1DeleteInventoryConfigOverrideResponse": {
+      "type": "object",
+      "description": "DeleteInventoryConfigOverrideResponse acknowledges the revert."
+    },
+    "v1DeleteInventoryHostResponse": {
+      "type": "object",
+      "description": "DeleteInventoryHostResponse acknowledges forgetting a host."
+    },
+    "v1DeleteInventoryServiceResponse": {
+      "type": "object",
+      "description": "DeleteInventoryServiceResponse acknowledges forgetting a service."
+    },
+    "v1DeleteProjectResponse": {
+      "type": "object",
+      "description": "DeleteProjectResponse acknowledges the deletion."
+    },
+    "v1DeleteSettingOverrideResponse": {
+      "type": "object",
+      "properties": {
+        "removed": {
+          "type": "boolean",
+          "description": "Whether an override was removed; false when none was in effect."
+        }
+      },
+      "description": "DeleteSettingOverrideResponse acknowledges the revert."
+    },
+    "v1Environment": {
+      "type": "object",
+      "properties": {
+        "env_name": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Environment label, unset when its services carry none."
+        },
+        "clusters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Cluster"
+          },
+          "description": "Its clusters, ordered by name."
+        }
+      },
+      "description": "Environment represents one monitoring environment."
+    },
+    "v1ExecutorResolution": {
+      "type": "string",
+      "enum": [
+        "EXECUTOR_RESOLUTION_UNSPECIFIED",
+        "EXECUTOR_RESOLUTION_NAME",
+        "EXECUTOR_RESOLUTION_ADDRESS",
+        "EXECUTOR_RESOLUTION_ORPHANED"
+      ],
+      "default": "EXECUTOR_RESOLUTION_UNSPECIFIED",
+      "description": "ExecutorResolution is how a host was matched to the client its probe ran on.\n\nORPHANED is why nothing ran, and it is not an error: a host with no executor is a fact\nabout onboarding. NAME and ADDRESS record *which* of the two joins matched, because a\nhost reachable only by address is a different estate problem from one matched by name.\n\n - EXECUTOR_RESOLUTION_NAME: Matched on the node's registered name.\n - EXECUTOR_RESOLUTION_ADDRESS: Matched on the node's address.\n - EXECUTOR_RESOLUTION_ORPHANED: Not matched, so nothing was dispatched."
+    },
+    "v1GetBootstrapRunResponse": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "\"running\", \"succeeded\", \"failed\", or \"rolled_back\" -- PMM Extensions' own\nBootstrapRunStatus values, passed through verbatim."
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BootstrapHost"
+          },
+          "description": "Every host's progress, in the order the run was created with."
+        },
+        "run_steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BootstrapStep"
+          },
+          "description": "The run-level steps (rs.initiate, creating PMM's monitoring user) -- see\nBootstrapStep's own doc comment for why these share its shape."
+        },
+        "error": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Set when the run itself failed outside any single step -- e.g. PMM Extensions\nrejected the request before planning anything."
+        },
+        "replica_set_name": {
+          "type": "string",
+          "description": "The replica set this run is building."
+        },
+        "mongodb_version": {
+          "type": "string",
+          "description": "The MongoDB version this run is installing."
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When this run was created."
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true,
+          "description": "When this run reached a terminal status. Unset while it is still going."
+        },
+        "environment": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The monitoring environment this run's service will be (or was) labelled\nwith, from TriggerHostBootstrapRequest.environment. Unset means the caller\nleft it blank, or triggered this run before PMM tracked the field at all."
+        },
+        "cluster": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The cluster this run's service will be (or was) labelled with, same terms\nas `environment`."
+        },
+        "cancel_requested": {
+          "type": "boolean",
+          "description": "Whether an operator has asked this run to stop -- see CancelBootstrapRun.\nOnce set, PMM's own stepper rolls back every host, the same as a step that\nexhausted its retries (bootstrap_decision.go's runNeedsRollback), so a\ncaller can show a run as \"aborting\" rather than simply \"running\" while\nthat rollback is still in flight."
+        }
+      },
+      "description": "GetBootstrapRunResponse is one run, in full, as of this call.\n\nA thin proxy onto PMM Extensions' om_bootstrap GET /runs/{id}, which reconciles the\nrun's in-flight dispatches before answering -- so polling this is enough to\nsee a step's real outcome, not a stale snapshot."
+    },
+    "v1GetInventoryConfigResponse": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InventorySetting"
+          },
+          "description": "Every field, whether or not it is overridden."
+        }
+      },
+      "description": "GetInventoryConfigResponse returns the inventory app's configuration."
+    },
+    "v1GetInventoryHostResponse": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "$ref": "#/definitions/v1InventoryHost",
+          "description": "The host."
+        }
+      },
+      "description": "GetInventoryHostResponse returns one host."
+    },
+    "v1GetInventoryRunResponse": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "$ref": "#/definitions/v1InventoryRun",
+          "description": "The run."
+        },
+        "entities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InventoryRunEntity"
+          },
+          "description": "What it attempted, one entry per entity.\n\nOnly on the detail response, never on the list: a refresh of a real estate has a\nrow per service, and a history of twenty-five would carry the lot to render a\npage that shows one at a time."
+        }
+      },
+      "description": "GetInventoryRunResponse returns one refresh, with the rows behind its counters."
+    },
+    "v1GetInventoryServiceResponse": {
+      "type": "object",
+      "properties": {
+        "service": {
+          "$ref": "#/definitions/v1InventoryService",
+          "description": "The service."
+        }
+      },
+      "description": "GetInventoryServiceResponse returns one service."
+    },
+    "v1GetOperationResponse": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "$ref": "#/definitions/omV1Operation",
+          "description": "The operation."
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OperationStep"
+          },
+          "description": "Its steps, by attempt then step."
+        }
+      },
+      "description": "GetOperationResponse returns one operation and its dispatched steps."
+    },
+    "v1GetProjectResponse": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "$ref": "#/definitions/v1OmProject"
+        }
+      },
+      "description": "GetProjectResponse returns one project."
+    },
+    "v1GetSettingsResponse": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OmSetting"
+          }
+        }
+      },
+      "description": "GetSettingsResponse returns the settings resolved for a scope."
+    },
+    "v1GetTopologyResponse": {
+      "type": "object",
+      "properties": {
+        "snapshot": {
+          "$ref": "#/definitions/v1Snapshot",
+          "description": "Which run produced this, when, and whether it is stale."
+        },
+        "origin_node": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The PMM node the document was assembled on."
+        },
+        "source_queries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The VictoriaMetrics queries the document was derived from."
+        },
+        "summary": {
+          "$ref": "#/definitions/v1Summary",
+          "description": "Fleet-level counts."
+        },
+        "environments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Environment"
+          },
+          "description": "The estate, grouped environment then cluster."
+        }
+      },
+      "description": "GetTopologyResponse is the whole topology document plus the provenance of the run\nbehind it."
+    },
+    "v1GetTopologyRunResponse": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "$ref": "#/definitions/v1TopologyRun",
+          "description": "The run."
+        }
+      },
+      "description": "GetTopologyRunResponse returns one collection run."
+    },
+    "v1GetUninstallReportResponse": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "$ref": "#/definitions/v1UninstallReport",
+          "description": "The report."
+        }
+      },
+      "description": "GetUninstallReportResponse returns one uninstall operation's readiness report."
+    },
+    "v1InventoryExecutor": {
+      "type": "object",
+      "properties": {
+        "registered": {
+          "type": "boolean",
+          "description": "Whether the Tasks backend knows this node at all."
+        },
+        "reachable": {
+          "type": "boolean",
+          "description": "Whether it is currently up."
+        },
+        "driver_healthy": {
+          "type": "boolean",
+          "description": "Whether its raw_exec driver is healthy, which is what a probe actually needs."
+        },
+        "detail": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Whatever detail the backend gave, when it gave any."
+        }
+      },
+      "description": "InventoryExecutor reports whether PMM Extensions can run anything on a host.\n\nThree flags rather than one, because \"orphaned\" hid three different problems with\nthree different fixes: never onboarded (registered false), onboarded and down\n(reachable false), and up with a broken raw_exec driver (driver_healthy false). This\nis PMM Extensions' own knowledge rather than probe output, so it is filled in for every host\non every sweep, including hosts no probe reached."
+    },
+    "v1InventoryFreshness": {
+      "type": "object",
+      "properties": {
+        "first_seen_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When OM first wrote a row for this entity."
+        },
+        "last_attempt_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When a refresh last tried it."
+        },
+        "last_success_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it last answered. Unset means it never has, which is different from having\nanswered nothing."
+        },
+        "failing_since": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The first failure after the last success. Unset means it is not failing."
+        },
+        "consecutive_failures": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Failures since the last success."
+        },
+        "last_error": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The most recent failure detail."
+        },
+        "last_error_code": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "What kind of failure last_error is, so a reader can be told what to do about it\nwithout parsing the message. Unset while healthy, and for a failure recorded\nbefore the code existed. One of: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error, unknown. A string\nrather than an enum so PMM Extensions can add a kind without a proto change;\ntreat an unrecognised value as unknown."
+        },
+        "last_run_id": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The PMM Extensions scan run that last attempted this entity, so a page stating\nits failure can link to the run that produced it. Unset until a run has."
+        }
+      },
+      "description": "InventoryFreshness says how current the rest of a row is, and how it is failing.\n\nCarried on hosts and services alike because the estate is upserted rather than\nrebuilt: a row keeps what it last reported, so every attribute is only meaningful\nbeside the time it was collected. `failing_since` is the *first* failure after the\nlast success, which is what makes \"failing for three days\" expressible rather than\nonly \"failed a minute ago\"."
+    },
+    "v1InventoryHost": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "description": "PMM's node ID. Also what a scoped refresh is addressed by."
+        },
+        "name": {
+          "type": "string",
+          "description": "The node name PMM registered."
+        },
+        "address": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The node address PMM registered."
+        },
+        "executor_host": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The Nomad client that serves it. Unset means nothing can be run there, which is a\nfact about the estate rather than a probe failure."
+        },
+        "os": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The operating system, as the host reports it. Worth having from a probe because\nPMM does not know it for some nodes."
+        },
+        "kernel": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The kernel release."
+        },
+        "executor": {
+          "$ref": "#/definitions/v1InventoryExecutor",
+          "description": "Whether anything can be run here, in three parts."
+        },
+        "unregistered_mongods": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1UnregisteredMongod"
+          },
+          "description": "Mongods running that PMM has no service for."
+        },
+        "observed": {
+          "type": "object",
+          "description": "Everything the probe recorded about the host, including attributes with no field\nabove."
+        },
+        "freshness": {
+          "$ref": "#/definitions/v1InventoryFreshness",
+          "description": "How current the above is, and how it is failing."
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InventoryService"
+          },
+          "description": "The services on it. Empty is a meaningful answer, not a gap."
+        },
+        "pmm_agent_connected": {
+          "type": "boolean",
+          "description": "Whether PMM's own agent registry currently has a connected pmm-agent for this\nnode, independent of anything the probe collected. This is the \"PMM-Client\ninstalled and healthy\" signal om_inventory has no way to answer on its own: a\nnode existing in the inventory only means PMM registered it once, not that its\nagent is alive now."
+        },
+        "automation_eligible": {
+          "type": "boolean",
+          "description": "Whether this host is eligible for OM automation -- provisioning via\nTriggerHostBootstrap, not just probing: pmm_agent_connected is true, and\nexecutor reports reachable and driver-healthy. Computed once here so every\nconsumer agrees on one definition rather than recomputing it from the\nfields above separately."
+        },
+        "automation_blocked_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Why automation_eligible is false, one entry per unmet condition. Empty when it\nis true."
+        },
+        "automation_blocked_by_design": {
+          "type": "boolean",
+          "description": "Whether the block is a property of this node rather than a fault on it.\n\nBoth kinds make automation_eligible false, and a reader has to tell them apart:\n\"the PMM Server's own node\" and \"a MongoDB service is already registered here\"\ndescribe nodes that are working exactly as intended, while an unreachable agent\nor an unhealthy driver is something to go and fix. Without this a consumer can\nonly guess from the reason strings, and would paint a healthy replica-set member\nas needing attention.\n\nFalse when eligible, so it never has to be read alongside automation_eligible to\nmean anything."
+        },
+        "is_pmm_server_node": {
+          "type": "boolean",
+          "description": "Whether this is the node PMM Server itself runs on.\n\nCarried as its own field rather than left to be inferred from\nautomation_blocked_reasons, because a consumer that matched on the sentence would\nbreak the first time it is reworded, and automation_blocked_by_design cannot say\nit: a registered replica-set member sets that flag too, and Forget is a perfectly\nreasonable thing to offer on one of those.\n\nWhat it is for: Operations offers no automation action on this node at all, Forget\nincluded. Forgetting it would clear Operations' record of the machine PMM runs on,\nthe next scan would put it straight back, and in between the fleet would be wrong."
+        },
+        "supported_mongodb_versions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The MongoDB versions, as major.minor and oldest first, that Operations installs onto\nthis node's OS release. Empty when it installs none there, the release is not known,\nor PMM could not read the supported releases; automation_blocked_reasons says which."
+        },
+        "uninstalling": {
+          "type": "boolean",
+          "description": "True while a managed cluster on this node is being uninstalled, so the node reads as\nuninstalling for the whole teardown even after its service is forgotten."
+        }
+      },
+      "description": "InventoryHost is one machine OM knows about, with the services on it.\n\nA host is a row whether or not any MongoDB was found on it. That is what makes\n\"which machines have no database\" a query rather than an absence, and it is the only\nway a machine that has never run one appears at all - which is the case installing a\ndatabase somewhere later depends on."
+    },
+    "v1InventoryRun": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "description": "The run's ID."
+        },
+        "status": {
+          "$ref": "#/definitions/v1RunStatus",
+          "description": "How it ended."
+        },
+        "start_time": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it began."
+        },
+        "end_time": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it stopped. Unset while it is still going."
+        },
+        "counts": {
+          "$ref": "#/definitions/v1InventoryRunCounts",
+          "description": "What it saw."
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The hosts it was limited to. Empty means it refreshed the whole estate, which is\nwhat the scheduled sweep does."
+        },
+        "error": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "What went wrong, when something did."
+        },
+        "failing_nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InventoryRunFailingNode"
+          },
+          "description": "The nodes this run failed to scan, sorted by name: the node's own scan failed, or\na service on it did. What tells one run from the next, so the history can group\nruns that failed the same way and link each failure to its node."
+        }
+      },
+      "description": "InventoryRun is one refresh of the estate."
+    },
+    "v1InventoryRunCounts": {
+      "type": "object",
+      "properties": {
+        "total_services": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Services enumeration found."
+        },
+        "resolved_services": {
+          "type": "integer",
+          "format": "int32",
+          "description": "...of which matched a host something could be run on."
+        },
+        "orphaned_services": {
+          "type": "integer",
+          "format": "int32",
+          "description": "...of which did not. Not an error."
+        },
+        "answered_services": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Services that answered a probe."
+        },
+        "total_hosts": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Hosts in scope this run, service or no service.\n\nA refresh attempts hosts as well as the services on them, so counting only\nservices makes a refresh of a host with no database read as \"0 of 0\" - which is\nexactly what a run that did nothing looks like, on the one kind of host OM most\nexists to describe."
+        },
+        "probeable_hosts": {
+          "type": "integer",
+          "format": "int32",
+          "description": "...of which had somewhere to run a probe. The gap is the estate nothing can be\ndispatched to, which is a fact about onboarding rather than a failed run."
+        },
+        "answered_hosts": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Hosts that answered."
+        },
+        "finished_hosts": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Hosts whose scan has come back, answered or not. Counted up while the run is\nstill going, so a page can say how far it has got."
+        }
+      },
+      "description": "InventoryRunCounts is what one refresh saw."
+    },
+    "v1InventoryRunEntity": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "description": "PMM's node ID, the key OM holds this host under."
+        },
+        "host_name": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The node's registered name."
+        },
+        "executor_host": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The client its probe ran on. Unset when none matched."
+        },
+        "resolution": {
+          "$ref": "#/definitions/v1ExecutorResolution",
+          "description": "How that client was matched, or that it was not."
+        },
+        "answered": {
+          "type": "boolean",
+          "description": "Whether the *host* answered. A different question from whether its services did:\na host with no database answers perfectly well and has no services at all."
+        },
+        "duration_seconds": {
+          "type": "number",
+          "format": "double",
+          "x-nullable": true,
+          "description": "The host's wall clock, dispatch to collected output."
+        },
+        "error": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The host-level failure, when its probe failed."
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InventoryRunEntityService"
+          },
+          "description": "The services on it. Empty is a meaningful answer, not a gap."
+        },
+        "task_history_id": {
+          "type": "string",
+          "format": "int64",
+          "x-nullable": true,
+          "description": "The task history id of the dispatch, so a reader can open the probe's own log.\nUnset when the dispatch never got one."
+        }
+      },
+      "description": "InventoryRunEntity is one host a refresh attempted, and what came of it.\n\nHost-oriented, because a refresh attempts hosts. A flat list of services - which\nthis was - cannot show a machine carrying a PMM client and no database, however\nmany times it is probed, and that machine is the case OM most exists to describe:\nit is where a database can be installed.\n\nOne dispatch covers every service on a host, so the host owns the timing and the\nfailure and its services carry only what is theirs. Previously the duration was\ncopied onto each service, which read as several measurements when it was one.\n\nDeliberately outcomes and not observations. What the probe *found* lives on the\nestate, where it is upserted and stays current; a receipt that also carried the\nattributes would be a second copy that goes stale the moment the next refresh runs."
+    },
+    "v1InventoryRunEntityService": {
+      "type": "object",
+      "properties": {
+        "service_id": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "PMM's service ID, when OM could key one."
+        },
+        "service_name": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Its name, so a reader is not left joining UUIDs by hand."
+        },
+        "answered": {
+          "type": "boolean",
+          "description": "Whether the host returned a usable record for it."
+        },
+        "error": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Why it did not, when it did not."
+        }
+      },
+      "description": "InventoryRunEntityService is one service on a host, as a refresh saw it."
+    },
+    "v1InventoryRunFailingNode": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "description": "PMM's node ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "The node name, which is what the Nodes page is addressed by. Empty when the run\nrecorded none."
+        }
+      },
+      "description": "InventoryRunFailingNode names one node a run failed to scan."
+    },
+    "v1InventoryService": {
+      "type": "object",
+      "properties": {
+        "service_id": {
+          "type": "string",
+          "description": "PMM's service ID. The join key against the topology document."
+        },
+        "node_id": {
+          "type": "string",
+          "description": "The node it runs on, as PMM's node ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "The service name PMM registered."
+        },
+        "port": {
+          "type": "integer",
+          "format": "int32",
+          "x-nullable": true,
+          "description": "The port it listens on, where OM knows it."
+        },
+        "role": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "PRIMARY, SECONDARY, ARBITER, or unset."
+        },
+        "installed_version": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The MongoDB binary installed on the node, which is not necessarily the one\nrunning. Divergence from running_version is the upgraded-but-not-restarted case,\nand no metric anywhere carries it."
+        },
+        "running_version": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The version the running server reports."
+        },
+        "config_path": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The configuration file the running server read."
+        },
+        "argv": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The command line it was started with."
+        },
+        "probe_status": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "What the last probe of this service concluded, in the payload's own words."
+        },
+        "server_running": {
+          "type": "boolean",
+          "x-nullable": true,
+          "description": "Whether a server was found running. Unset where no probe has looked."
+        },
+        "uptime_seconds": {
+          "type": "number",
+          "format": "double",
+          "x-nullable": true,
+          "description": "How long it has been up, seconds."
+        },
+        "replication_set": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The replica set it belongs to, or unset for a standalone or a router."
+        },
+        "observed": {
+          "type": "object",
+          "description": "Everything the probe recorded, including attributes with no field above."
+        },
+        "freshness": {
+          "$ref": "#/definitions/v1InventoryFreshness",
+          "description": "How current the above is, and how it is failing."
+        },
+        "om_cluster_id": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The managed cluster this service is a member of, as PMM's cluster ID. Unset for a\nservice OM does not manage as part of a cluster."
+        },
+        "cluster_origin": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The owning cluster's origin, \"installed\" or \"imported\". Unset when om_cluster_id is."
+        },
+        "cluster_kind": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The owning cluster's kind, \"replica_set\" or \"sharded\". Unset when om_cluster_id is."
+        }
+      },
+      "description": "InventoryService is one MongoDB service OM has probed, or tried to.\n\nThe typed fields are the ones a table sorts by; `observed` carries the whole\ndocument besides. That split is deliberate: the app stores observations as JSON so\nthat collecting a new attribute is a payload change rather than a schema change, and\nenumerating every attribute here would put that coupling straight back. A new\nattribute appears in `observed` the day it is collected and is promoted to a field\nof its own only when something wants to sort by it."
+    },
+    "v1InventorySetting": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The field name. Nested fields arrive `__`-delimited, e.g. SCHEDULE__every."
+        },
+        "value": {
+          "description": "The value in effect."
+        },
+        "default_value": {
+          "description": "What it would be with no override."
+        },
+        "type": {
+          "type": "string",
+          "description": "The field's type, for rendering an input. A string because the app's own schema\nnames it, so this contract does not get to enumerate the possibilities."
+        },
+        "reload": {
+          "$ref": "#/definitions/v1SettingReload",
+          "description": "Whether it can be changed at runtime."
+        },
+        "has_override": {
+          "type": "boolean",
+          "description": "Whether an override is in effect, which is how \"why is it set to this\" is\nanswerable without also reading the deployment's configuration file."
+        },
+        "is_advanced": {
+          "type": "boolean",
+          "description": "Whether to hide it behind an \"advanced\" disclosure."
+        },
+        "description": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The field's documentation, where it has any."
+        }
+      },
+      "description": "InventorySetting is one of the inventory app's configuration fields."
+    },
+    "v1ListBootstrapRunsResponse": {
+      "type": "object",
+      "properties": {
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1GetBootstrapRunResponse"
+          },
+          "description": "Each run in the same full shape GetBootstrapRun answers with, not a\ntrimmed summary -- PMM Extensions' own GET /runs already returns every host's steps\nper row (see bootstrapRunToProto's doc comment), so there is no cheaper\nshape to ask it for."
+        }
+      },
+      "description": "ListBootstrapRunsResponse returns the bootstrap run history, newest first."
+    },
+    "v1ListInventoryHostsResponse": {
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InventoryHost"
+          },
+          "description": "The hosts."
+        }
+      },
+      "description": "ListInventoryHostsResponse returns the hosts OM knows about."
+    },
+    "v1ListInventoryRunsResponse": {
+      "type": "object",
+      "properties": {
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InventoryRun"
+          },
+          "description": "The runs."
+        }
+      },
+      "description": "ListInventoryRunsResponse returns the refresh history, newest first."
+    },
+    "v1ListInventoryServicesResponse": {
+      "type": "object",
+      "properties": {
+        "services": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InventoryService"
+          },
+          "description": "The services."
+        }
+      },
+      "description": "ListInventoryServicesResponse returns the services OM knows about, flat."
+    },
+    "v1ListOperationsResponse": {
+      "type": "object",
+      "properties": {
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/omV1Operation"
+          },
+          "description": "The operations."
+        }
+      },
+      "description": "ListOperationsResponse returns the operation history, newest first."
+    },
+    "v1ListProjectsResponse": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OmProject"
+          }
+        }
+      },
+      "description": "ListProjectsResponse returns the live projects."
+    },
+    "v1ListTopologyRunsResponse": {
+      "type": "object",
+      "properties": {
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TopologyRun"
+          },
+          "description": "The runs."
+        }
+      },
+      "description": "ListTopologyRunsResponse returns the run history, newest first."
+    },
+    "v1OmProject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The project's ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "The project's display name."
+        },
+        "is_default": {
+          "type": "boolean",
+          "description": "Whether this is the always-present Default project, which cannot be deleted."
+        },
+        "cluster_count": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The number of live (not-removed) clusters in the project."
+        }
+      },
+      "description": "OmProject is a configuration-grouping project for managed clusters."
+    },
+    "v1OmSetting": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The setting key."
+        },
+        "value": {
+          "description": "The effective value; omitted for a secret key."
+        },
+        "source": {
+          "$ref": "#/definitions/v1OmSettingSource",
+          "description": "Where the effective value came from."
+        },
+        "has_override": {
+          "type": "boolean",
+          "description": "Whether an override is in effect, i.e. the value is not the registry default."
+        },
+        "secret": {
+          "type": "boolean",
+          "description": "Whether the value is held encrypted and never returned."
+        },
+        "is_set": {
+          "type": "boolean",
+          "description": "Whether a secret key has a value set."
+        },
+        "description": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The setting's documentation, where it has any."
+        }
+      },
+      "description": "OmSetting is one Operations policy setting's effective value for a scope."
+    },
+    "v1OmSettingSource": {
+      "type": "string",
+      "enum": [
+        "OM_SETTING_SOURCE_UNSPECIFIED",
+        "OM_SETTING_SOURCE_CLUSTER",
+        "OM_SETTING_SOURCE_GLOBAL",
+        "OM_SETTING_SOURCE_DEFAULT",
+        "OM_SETTING_SOURCE_PROJECT"
+      ],
+      "default": "OM_SETTING_SOURCE_UNSPECIFIED",
+      "description": "OmSettingSource says where an effective setting value came from."
+    },
+    "v1OperationStep": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The step's ID."
+        },
+        "target_kind": {
+          "type": "string",
+          "description": "What the step targets: member, replica_set, node or run."
+        },
+        "target_id": {
+          "type": "string",
+          "description": "The targeted resource's ID."
+        },
+        "phase": {
+          "type": "string",
+          "description": "The phase it belongs to, e.g. \"run\"."
+        },
+        "step": {
+          "type": "string",
+          "description": "The step name within the phase."
+        },
+        "attempt": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Which attempt this is, from 1."
+        },
+        "status": {
+          "type": "string",
+          "description": "One of: planned, dispatching, running, succeeded, failed, unknown."
+        },
+        "epoch": {
+          "type": "string",
+          "format": "int64",
+          "description": "The leader epoch it was dispatched under."
+        },
+        "task_history_id": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The executor's task history ID, when it has one."
+        },
+        "dispatched_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it was dispatched. Unset until it is."
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it finished. Unset while it runs."
+        }
+      },
+      "description": "OperationStep is one dispatch within an operation.\n\nThe step's result payload is withheld for the same reason as the operation's params: it is\narbitrary executor output that can carry secrets, and this surface cannot yet gate it."
+    },
+    "v1ProcessRole": {
+      "type": "string",
+      "enum": [
+        "PROCESS_ROLE_UNSPECIFIED",
+        "PROCESS_ROLE_MONGOD",
+        "PROCESS_ROLE_MONGOS",
+        "PROCESS_ROLE_CONFIGSVR",
+        "PROCESS_ROLE_SHARDSVR",
+        "PROCESS_ROLE_ARBITER"
+      ],
+      "default": "PROCESS_ROLE_UNSPECIFIED",
+      "description": "ProcessRole is what a mongod or mongos is doing in the deployment.\n\nNot the same axis as replica-set state: a SHARDSVR can be PRIMARY or SECONDARY. This\nis the role the process was started in, which is a property of the deployment's shape.\n\n - PROCESS_ROLE_MONGOD: A standalone or replica-set member with no sharding role.\n - PROCESS_ROLE_MONGOS: A router.\n - PROCESS_ROLE_CONFIGSVR: A config-server member.\n - PROCESS_ROLE_SHARDSVR: A shard member.\n - PROCESS_ROLE_ARBITER: An arbiter, in a shard or a plain replica set: it votes but holds no data."
+    },
+    "v1ResidualHost": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string",
+          "description": "The host the outcome is for."
+        },
+        "status": {
+          "$ref": "#/definitions/v1ResidualHostStatus",
+          "description": "What remained on the host when the operation was abandoned."
+        }
+      },
+      "description": "ResidualHost is one host's cleanup outcome in an abandoned operation's residual-hosts record."
+    },
+    "v1ResidualHostStatus": {
+      "type": "string",
+      "enum": [
+        "RESIDUAL_HOST_STATUS_UNSPECIFIED",
+        "RESIDUAL_HOST_STATUS_REMOVED",
+        "RESIDUAL_HOST_STATUS_NOT_REMOVED",
+        "RESIDUAL_HOST_STATUS_STILL_RUNNING"
+      ],
+      "default": "RESIDUAL_HOST_STATUS_UNSPECIFIED",
+      "description": "ResidualHostStatus is a host's cleanup outcome after a destructive operation is abandoned."
+    },
+    "v1ResumeOperationResponse": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "$ref": "#/definitions/omV1Operation",
+          "description": "The operation."
+        }
+      },
+      "description": "ResumeOperationResponse returns the operation as it now stands."
+    },
+    "v1RunStatus": {
+      "type": "string",
+      "enum": [
+        "RUN_STATUS_UNSPECIFIED",
+        "RUN_STATUS_RUNNING",
+        "RUN_STATUS_SUCCESS",
+        "RUN_STATUS_PARTIAL",
+        "RUN_STATUS_FAILED",
+        "RUN_STATUS_SKIPPED"
+      ],
+      "default": "RUN_STATUS_UNSPECIFIED",
+      "description": "RunStatus is how a run ended, for both kinds of run.\n\nShared by the topology collection pass and the inventory refresh deliberately: the two\nruns differ in what they do, not in how they finish, and two identical enums would\ninvite them to drift apart for no reason.\n\n - RUN_STATUS_RUNNING: Still going. Not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Some of it did. The counts say which. For an inventory refresh this is the common\nsteady state rather than an alarm: a row routinely outlives the executor that served\nit.\n - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.\n - RUN_STATUS_SKIPPED: Refused before doing any work, because another refresh already held the hosts it\nwould have covered. Neither a failure nor a success: it did nothing, deliberately,\nand it is recorded so a schedule cannot look like it fired and found nothing.\n\nOnly an inventory refresh reaches this. The collection pass has a single-flight\nguard too, but a refusal there never reaches a run row at all -- the RPC answers\nAborted (already running) or FailedPrecondition (not the HA leader) and nothing is\nrecorded, so this status never applies to it."
+    },
+    "v1ServiceStatus": {
+      "type": "string",
+      "enum": [
+        "SERVICE_STATUS_UNSPECIFIED",
+        "SERVICE_STATUS_UP",
+        "SERVICE_STATUS_DOWN"
+      ],
+      "default": "SERVICE_STATUS_UNSPECIFIED",
+      "description": "ServiceStatus is whether the exporter reached a service.\n\nTwo values and no third: this is the exporter's reachability, not the server's health.\n\"we did not look\" is UNSPECIFIED, which the collector never emits.\n\n - SERVICE_STATUS_UP: The exporter reached the service.\n - SERVICE_STATUS_DOWN: It did not."
+    },
+    "v1SettingReload": {
+      "type": "string",
+      "enum": [
+        "SETTING_RELOAD_UNSPECIFIED",
+        "SETTING_RELOAD_HOT",
+        "SETTING_RELOAD_NESTED_ONLY",
+        "SETTING_RELOAD_NOT_OVERRIDABLE"
+      ],
+      "default": "SETTING_RELOAD_UNSPECIFIED",
+      "description": "SettingReload is how a configuration field may be overridden, if at all.\n\nMirrors the app's own three-valued classification rather than collapsing it to\neditable/not. NESTED_ONLY is the one that would be lost: the parent object rejects a\nwhole-object write while its children accept one, so a form that read it as\n\"not overridable\" would refuse to edit a leaf the API would have accepted.\n\nThe distinction a form has to respect: rendering a NOT_OVERRIDABLE field as editable\npromises a change the API cannot deliver.\n\n - SETTING_RELOAD_HOT: Overridable at runtime; the new value takes effect on the next snapshot refresh.\n - SETTING_RELOAD_NESTED_ONLY: A nested object whose children are overridable, but which rejects being written\nwhole.\n - SETTING_RELOAD_NOT_OVERRIDABLE: Not overridable at all: YAML and environment variables remain the only sources."
+    },
+    "v1Snapshot": {
+      "type": "object",
+      "properties": {
+        "generated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the document was assembled."
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The newest observation in it, unset when nothing was observed at all."
+        },
+        "stale": {
+          "type": "boolean",
+          "description": "Whether the document is older than the staleness grace period. Also true, with\nobserved_at unset and every environment empty, on a genuinely cold estate -- no\ncollection has completed anywhere yet. That is a startup state, not a statement that\nthe estate itself is empty; a reader should render it as \"collecting\" rather than as\nan empty result."
+        },
+        "schema_version": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The document schema version."
+        },
+        "run_id": {
+          "type": "string",
+          "description": "The collection run that produced it."
+        }
+      },
+      "description": "Snapshot carries the provenance every snapshot-backed response repeats."
+    },
+    "v1SourceReport": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "The source key, e.g. \"inventory\", \"metrics\" or \"probe\". An open set on purpose: a\nsource is named by whatever produced it, so this stays a string where the statuses\nbeside it are enums."
+        },
+        "status": {
+          "$ref": "#/definitions/v1SourceStatus",
+          "description": "How completely it answered."
+        },
+        "facts": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many facts it produced."
+        },
+        "detail": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source-specific counters, rendered as strings so a source can report whatever it has\nwithout this contract naming every counter."
+        }
+      },
+      "description": "SourceReport says how completely one collection source answered, and what it saw.\n\nRecorded per source so a thin document is legible rather than merely thin: a snapshot\nassembled with metrics=ok and probe=failed is still correct about every version and\nhonest about reachability."
+    },
+    "v1SourceStatus": {
+      "type": "string",
+      "enum": [
+        "SOURCE_STATUS_UNSPECIFIED",
+        "SOURCE_STATUS_OK",
+        "SOURCE_STATUS_PARTIAL",
+        "SOURCE_STATUS_FAILED",
+        "SOURCE_STATUS_DISABLED"
+      ],
+      "default": "SOURCE_STATUS_UNSPECIFIED",
+      "description": "SourceStatus is how completely one collection source answered.\n\nSeparate from RunStatus because it carries DISABLED, which a run cannot be: a source\nswitched off in configuration is a deliberate state, not a degraded one.\n\n - SOURCE_STATUS_OK: Answered everything asked of it.\n - SOURCE_STATUS_PARTIAL: Answered some of it.\n - SOURCE_STATUS_FAILED: Did not answer.\n - SOURCE_STATUS_DISABLED: Switched off in configuration, so it was never asked."
+    },
+    "v1Summary": {
+      "type": "object",
+      "properties": {
+        "environments": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Environments in the document."
+        },
+        "clusters": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Clusters across all of them."
+        },
+        "total_services": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Services in the document."
+        },
+        "up_services": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Services the exporter reached."
+        },
+        "down_services": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Services it did not."
+        },
+        "process_role_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": "Service counts per process role, keyed by the ProcessRole enum's name."
+        }
+      },
+      "description": "Summary carries the fleet-level counts, so a caller need not re-derive them."
+    },
+    "v1TopologyRun": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "description": "The run's ID, also the snapshot key."
+        },
+        "status": {
+          "$ref": "#/definitions/v1RunStatus",
+          "description": "How it ended."
+        },
+        "start_time": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the run began."
+        },
+        "end_time": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it reached a terminal status; unset while running."
+        },
+        "counts": {
+          "$ref": "#/definitions/v1TopologyRunCounts",
+          "description": "What it saw."
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TopologyRunError"
+          },
+          "description": "Query-level, service-level and run-level failures."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SourceReport"
+          },
+          "description": "How completely each collection source answered."
+        }
+      },
+      "description": "TopologyRun represents one collection run."
+    },
+    "v1TopologyRunCounts": {
+      "type": "object",
+      "properties": {
+        "total_services": {
+          "type": "integer",
+          "format": "int32",
+          "description": "MongoDB services inventory reported."
+        },
+        "resolved_services": {
+          "type": "integer",
+          "format": "int32",
+          "description": "...of which carried a service ID to join metrics on."
+        },
+        "orphaned_services": {
+          "type": "integer",
+          "format": "int32",
+          "description": "...of which did not. Not an error."
+        },
+        "successful_probes": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Services metrics actually observed as reachable."
+        },
+        "stale_services": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Services carrying at least one volatile fact too old to read as current."
+        }
+      },
+      "description": "TopologyRunCounts counts what one collection run saw."
+    },
+    "v1TopologyRunError": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "string",
+          "description": "What the error is about, e.g. \"run\" or \"query\"."
+        },
+        "service_name": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The service it concerns, when scoped to one."
+        },
+        "code": {
+          "type": "string",
+          "description": "A machine-readable cause."
+        },
+        "message": {
+          "type": "string",
+          "description": "The human-readable detail."
+        }
+      },
+      "description": "TopologyRunError describes one thing that went wrong during a collection run."
+    },
+    "v1TopologyService": {
+      "type": "object",
+      "properties": {
+        "service_name": {
+          "type": "string",
+          "description": "Service name as PMM inventory registered it."
+        },
+        "host": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Node the service runs on."
+        },
+        "endpoint": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "host:port as the replica set itself addresses the member."
+        },
+        "service_id": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "PMM's service ID. The join key against VictoriaMetrics."
+        },
+        "service_type": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Always \"mongodb\" today."
+        },
+        "version": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Running server version."
+        },
+        "vendor": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "MongoDB or Percona."
+        },
+        "edition": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Community or Enterprise."
+        },
+        "replication_set": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Replica set, or unset for a router or a standalone."
+        },
+        "state": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "PRIMARY, SECONDARY or ARBITER, or unset where there is no replica-set state."
+        },
+        "status": {
+          "$ref": "#/definitions/v1ServiceStatus",
+          "description": "Whether the exporter reached the service."
+        },
+        "cpu_usage_percent": {
+          "type": "number",
+          "format": "double",
+          "description": "CPU percentage, or -1 when not measured."
+        },
+        "connections_free_percent": {
+          "type": "number",
+          "format": "double",
+          "description": "Percentage of free connections, or -1 when not measured."
+        },
+        "process_role": {
+          "$ref": "#/definitions/v1ProcessRole",
+          "description": "What this process is doing in the deployment."
+        },
+        "replication_lag_seconds": {
+          "type": "number",
+          "format": "double",
+          "x-nullable": true,
+          "description": "Seconds this member trails the primary; unset where there is no primary to trail."
+        },
+        "oplog_window_seconds": {
+          "type": "number",
+          "format": "double",
+          "x-nullable": true,
+          "description": "Seconds of history the oplog holds; unset where there is no replica-set oplog."
+        },
+        "installed_version": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The MongoDB binary installed on the node, which is not necessarily the one\nrunning. Divergence from `version` is the upgraded-but-not-restarted case. Only\nan on-host probe can see it, so this is unset wherever one has not run."
+        },
+        "config_path": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The configuration file the running server read. Probe-only."
+        },
+        "argv": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The command line the running server was started with. Probe-only."
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true,
+          "description": "When the newest *live* field on this row was observed, unset when every field on it\nis either absent or not time-bounded (inventory only, no metric and no probe ever\nseen). This is the row's own provenance -- Snapshot.observed_at is the newest across\nthe whole estate, which cannot tell \"this row is current\" from \"this row is the one\nthat made the snapshot look fresh\". A field's own MergedField.ObservedAt exists\ninternally; this is the first one exposed on the wire."
+        },
+        "last_up_at": {
+          "type": "string",
+          "format": "date-time",
+          "x-nullable": true,
+          "description": "When this service was last seen up, to the minute: the newest moment its mongodb_up\nread 1 within the 24 hours collection reads metrics over. Set only while status is\nDOWN, so a reader can say how long it has been down - from metrics rather than the\nscan, because a scan can succeed while mongod is down. Unset while UP, and on a DOWN\nservice that was not up at any point in those 24 hours."
+        }
+      },
+      "description": "TopologyService represents one monitored MongoDB service as the topology document\nrecords it.\n\nTwo conventions for \"no value\", and they differ on purpose. cpu_usage_percent and\nconnections_free_percent are -1 when not measured, never absent and never 0, because\nzero CPU is a legitimate reading and a numeric column must keep \"idle\" and \"unknown\"\napart. replication_lag_seconds and oplog_window_seconds are `optional`, so the key is\nabsent when they do not apply -- a router and a standalone have no replica-set oplog --\nwhich is a different statement from -1's \"we could not measure it\".\n\nThe optional fields were wrapper messages until the REST contract was checked:\nprotoc-gen-openapiv2 does not mark a wrapper field x-nullable, so the swagger schema\nand the generated Go client both collapsed to a value type and lost the distinction\nentirely. `optional` gives x-nullable and a pointer, at the cost of protojson omitting\nthe key rather than emitting an explicit null."
+    },
+    "v1TriggerHostBootstrapRequest": {
+      "type": "object",
+      "properties": {
+        "node_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "PMM's node IDs for the hosts to bootstrap into one replica set. Adamo's\ndecided phase-1 scope (PMM-15347/questions.md Q5/Q12): exactly one or\nthree, checked server-side since protoc-gen-validate has no \"one of these\ncounts\" rule to state it declaratively."
+        },
+        "replica_set_name": {
+          "type": "string",
+          "description": "The replica set's name: letters, digits, \"-\" and \"_\". PMM Extensions writes it\nunescaped into mongod.conf and the connection URI, and enforces the same rule."
+        },
+        "mongodb_version": {
+          "type": "string",
+          "description": "The MongoDB version to install, e.g. \"7.0.8\". Only the major version\nselects the install source; PSMDB does not ship parallel repos per minor\nversion. Every node's OS release has to support it, as each node's\nInventoryHost.supported_mongodb_versions lists."
+        },
+        "environment": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The monitoring environment to label the resulting service with, same free-form\nstring as ManagementService's own AddMongoDBServiceParams.environment. Unset\nmeans unlabelled, same as adding a service without one today. Not sent to PMM Extensions\nat all -- see OmBootstrapRunConfig's own doc comment on PMM's side."
+        },
+        "cluster": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The cluster to label the resulting service with, same terms as `environment`."
+        },
+        "data_path": {
+          "type": "string",
+          "description": "Where mongod stores its data on every host, e.g. \"/var/lib/mongo\"."
+        },
+        "log_path": {
+          "type": "string",
+          "description": "Where mongod writes its log file on every host."
+        },
+        "port": {
+          "type": "integer",
+          "format": "int64",
+          "description": "The port mongod listens on, on every host."
+        },
+        "bind_ip": {
+          "type": "string",
+          "description": "The interface(s) mongod listens on, on every host, e.g. \"0.0.0.0\"."
+        },
+        "member_configs": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/v1BootstrapMemberConfig"
+          },
+          "description": "Per-host replica-set election settings, keyed by entries of node_ids. A\nhost missing from this map -- including every host, when this is left\nempty -- gets MongoDB's own defaults (priority 1, votes on, not hidden,\nno delay), the phase-A behavior before per-member settings existed\n(PMM-15347/plan.md §6 Phase B). A field left unset on a host that *is*\nnamed gets the same default, rather than its proto3 zero value; see\nBootstrapMemberConfig.priority. A key outside node_ids is rejected."
+        },
+        "admin_username": {
+          "type": "string",
+          "description": "MongoDB administrator to create with the root role; empty creates none."
+        },
+        "admin_password": {
+          "type": "string",
+          "description": "Administrator's password, valid under SASLprep; requires admin_username.\nEmpty means PMM generates one and returns it in generated_admin_password."
+        }
+      },
+      "description": "TriggerHostBootstrapRequest is the request for TriggerHostBootstrap."
+    },
+    "v1TriggerHostBootstrapResponse": {
+      "type": "object",
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "description": "The install operation's id. Poll GetOperation for its progress."
+        },
+        "generated_admin_password": {
+          "type": "string",
+          "description": "Password PMM generated when admin_username came without admin_password.\nOnly returned here: PMM deletes its copy once the install no longer needs it."
+        }
+      },
+      "description": "TriggerHostBootstrapResponse acknowledges a managed install operation, before any host is touched."
+    },
+    "v1TriggerImportRequest": {
+      "type": "object",
+      "properties": {
+        "seed_service_id": {
+          "type": "string",
+          "description": "A monitored MongoDB service on one replica-set member; PMM expands from it to the whole set."
+        },
+        "admin_username": {
+          "type": "string",
+          "description": "An administrator that can create PMM's automation user. Leave empty to be shown a command to run on\nthe database instead, after which PMM verifies the user rather than creating it."
+        },
+        "admin_password": {
+          "type": "string",
+          "description": "The administrator password, when admin_username is set. Never stored in the clear."
+        },
+        "auth_source": {
+          "type": "string",
+          "description": "The administrator's authentication database. Empty defaults to admin."
+        },
+        "mechanism": {
+          "type": "string",
+          "description": "The authentication mechanism PMM uses; must be one the cluster enables."
+        },
+        "tls_ca": {
+          "type": "string",
+          "description": "Optional TLS CA certificate (PEM) used to reach the members."
+        },
+        "tls_client": {
+          "type": "string",
+          "description": "Optional TLS client certificate and key (PEM)."
+        },
+        "project_id": {
+          "type": "string",
+          "description": "The project to place the imported cluster in. Empty uses the default project."
+        }
+      },
+      "description": "TriggerImportRequest asks to import an already-running replica set as a managed cluster, from a seed\nMongoDB service PMM already monitors. PMM restarts no member; it adopts the cluster where it runs."
+    },
+    "v1TriggerImportResponse": {
+      "type": "object",
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "description": "The import operation's id. Poll GetOperation for its progress."
+        }
+      },
+      "description": "TriggerImportResponse acknowledges a checking import operation, before any credential is used."
+    },
+    "v1TriggerInventoryRefreshRequest": {
+      "type": "object",
+      "properties": {
+        "node_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The hosts to refresh, by PMM node ID. Empty refreshes the whole estate.\n\nPlural on purpose: PMM's node ID is also OM's key, so ids pass through\nuntranslated, and one host is a list of one. A surface taking a single id where\nthe app takes a list would be a translation step in disguise.\n\nBounded because a refresh dispatches a Nomad job per host: the empty list already\nmeans \"the whole estate\", so a caller naming hosts individually is naming a few,\nand an unbounded list is only reachable by accident. An empty string is rejected\nrather than forwarded, where it would read as a node ID that matches nothing."
+        }
+      },
+      "description": "TriggerInventoryRefreshRequest is the request for TriggerInventoryRefresh."
+    },
+    "v1TriggerInventoryRefreshResponse": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "description": "The run's ID, to follow with GetInventoryRun."
+        },
+        "status": {
+          "$ref": "#/definitions/v1RunStatus",
+          "description": "Its status, which is RUN_STATUS_RUNNING."
+        },
+        "start_time": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it began."
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The hosts it will refresh. Empty means the whole estate."
+        }
+      },
+      "description": "TriggerInventoryRefreshResponse acknowledges an accepted refresh.\n\nAccepted, not finished. A refresh dispatches a Nomad job per host and takes tens of\nseconds, unlike PMM's own collection pass, which never probes and completes in\nmilliseconds. Two triggers that different must not look alike to a caller."
+    },
+    "v1TriggerTopologyCollectionRequest": {
+      "type": "object",
+      "description": "TriggerTopologyCollectionRequest is the request for TriggerTopologyCollection."
+    },
+    "v1TriggerTopologyCollectionResponse": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "description": "The run's ID."
+        },
+        "status": {
+          "$ref": "#/definitions/v1RunStatus",
+          "description": "The run's terminal status."
+        },
+        "start_time": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the run began."
+        }
+      },
+      "description": "TriggerTopologyCollectionResponse acknowledges a completed collection run."
+    },
+    "v1TriggerUninstallResponse": {
+      "type": "object",
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "description": "The uninstall operation's id. Poll GetOperation for its progress."
+        }
+      },
+      "description": "TriggerUninstallResponse acknowledges a checking uninstall operation, before any host is touched."
+    },
+    "v1UninstallReport": {
+      "type": "object",
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "description": "The operation this report is for."
+        },
+        "cluster_id": {
+          "type": "string",
+          "description": "The cluster being uninstalled."
+        },
+        "cluster_name": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The cluster's name, for display. Unset when the cluster has none."
+        },
+        "confirm_phrase": {
+          "type": "string",
+          "description": "The phrase the operator types to confirm, e.g. \"REMOVE rs-prod ab12cd\" -- pass it to\nConfirmOperation, or to AbandonOperation. The short id disambiguates non-unique cluster names."
+        },
+        "report_digest": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The reviewed report's digest, echoing Operation.report_digest, to pass to ConfirmOperation. Unset\nuntil the operation awaits confirmation."
+        },
+        "ready": {
+          "type": "boolean",
+          "description": "Whether every member is ready and the operation can be confirmed."
+        },
+        "drifted": {
+          "type": "boolean",
+          "description": "Whether readiness blocked on package drift, so the operator may adopt the live plan with\nConfirmUninstallLivePlan rather than being hard-refused."
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1UninstallReportMember"
+          },
+          "description": "Each member the teardown will remove, and whether it is ready."
+        }
+      },
+      "description": "UninstallReport is an uninstall operation's readiness report: what the teardown will remove and\nwhether each member is ready, for the operator to review before confirming. It carries no secret --\nthe sealed plan's host paths and package names and the members' readiness, never the operation's\nparams or the executor output."
+    },
+    "v1UninstallReportMember": {
+      "type": "object",
+      "properties": {
+        "member_id": {
+          "type": "string",
+          "description": "The member's id."
+        },
+        "host": {
+          "type": "string",
+          "description": "The host the member runs on."
+        },
+        "node_id": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "PMM's node id for the host, when the plan sealed one."
+        },
+        "data_path": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The data directory the teardown deletes. Unset when the plan recorded none."
+        },
+        "config_file": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The config file the teardown deletes. Unset when the plan recorded none."
+        },
+        "keyfile_path": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The keyfile the teardown deletes. Unset when the plan recorded none."
+        },
+        "log_path": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The log file the teardown deletes. Unset when the plan recorded none."
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The packages the teardown purges."
+        },
+        "readiness": {
+          "type": "string",
+          "description": "This member's readiness: \"ready\", \"checking\" when no fresh scan has reported, or a reason code --\n\"marker_absent\", \"marker_mismatch\", \"host_unreachable\", \"cannot_elevate\" or \"drift\"."
+        }
+      },
+      "description": "UninstallReportMember is one member's entry in an uninstall readiness report: what the teardown\ndeletes on its host and whether it is ready."
+    },
+    "v1UnregisteredMongod": {
+      "type": "object",
+      "properties": {
+        "port": {
+          "type": "integer",
+          "format": "int32",
+          "x-nullable": true,
+          "description": "The port it is listening on."
+        },
+        "config_path": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The configuration file it read."
+        },
+        "argv": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The command line it was started with."
+        },
+        "program": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The process name, e.g. \"mongod\"."
+        },
+        "pid": {
+          "type": "integer",
+          "format": "int32",
+          "x-nullable": true,
+          "description": "Its process ID at the time of the probe."
+        }
+      },
+      "description": "UnregisteredMongod is a mongod found running that PMM has no service for.\n\nMost often an arbiter that was not added to PMM, which nothing else in OM would\nreport at all. Also what stands in the way of installing anything over a port that\nis already taken."
+    },
+    "v1UpdateInventoryConfigResponse": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1InventorySetting"
+          },
+          "description": "Every field, not only the ones the request named.\n\nThe whole resource, because an Update answers with the resource. It is also the only\nhonest answer for a nested write: overriding a parent object changes what its\nchildren effectively resolve to, and a response scoped to the submitted keys would\nreport the parent and leave a stale child beside it."
+        }
+      },
+      "description": "UpdateInventoryConfigResponse returns the configuration as it now stands."
+    },
+    "v1UpdateProjectResponse": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "$ref": "#/definitions/v1OmProject"
+        }
+      },
+      "description": "UpdateProjectResponse returns the updated project."
+    },
+    "v1UpdateSettingsRequest": {
+      "type": "object",
+      "properties": {
+        "cluster_id": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Unset selects the global scope; set selects a cluster."
+        },
+        "values": {
+          "type": "object",
+          "description": "The keys to change, as `{key: value}`; the batch is validated and applied atomically."
+        },
+        "project_id": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Set to write a project's settings; at most one of cluster_id and project_id."
+        }
+      },
+      "description": "UpdateSettingsRequest is the request for UpdateSettings."
+    },
+    "v1UpdateSettingsResponse": {
+      "type": "object",
+      "properties": {
+        "settings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1OmSetting"
+          }
+        }
+      },
+      "description": "UpdateSettingsResponse returns the settings as they now stand for the scope."
+    }
+  }
+}

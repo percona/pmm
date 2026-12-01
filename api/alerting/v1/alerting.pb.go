@@ -7,18 +7,16 @@
 package alertingv1
 
 import (
-	reflect "reflect"
-	sync "sync"
-	unsafe "unsafe"
-
 	_ "github.com/envoyproxy/protoc-gen-validate/validate"
+	v1 "github.com/percona/pmm/api/management/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
-
-	v1 "github.com/percona/pmm/api/management/v1"
+	reflect "reflect"
+	sync "sync"
+	unsafe "unsafe"
 )
 
 const (
@@ -2429,54 +2427,51 @@ func file_alerting_v1_alerting_proto_rawDescGZIP() []byte {
 	return file_alerting_v1_alerting_proto_rawDescData
 }
 
-var (
-	file_alerting_v1_alerting_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-	file_alerting_v1_alerting_proto_msgTypes  = make([]protoimpl.MessageInfo, 32)
-	file_alerting_v1_alerting_proto_goTypes   = []any{
-		TemplateSource(0),                     // 0: alerting.v1.TemplateSource
-		DatasourceType(0),                     // 1: alerting.v1.DatasourceType
-		FilterType(0),                         // 2: alerting.v1.FilterType
-		ThresholdScope(0),                     // 3: alerting.v1.ThresholdScope
-		(*BoolParamDefinition)(nil),           // 4: alerting.v1.BoolParamDefinition
-		(*FloatParamDefinition)(nil),          // 5: alerting.v1.FloatParamDefinition
-		(*StringParamDefinition)(nil),         // 6: alerting.v1.StringParamDefinition
-		(*ParamDefinition)(nil),               // 7: alerting.v1.ParamDefinition
-		(*TemplateQuery)(nil),                 // 8: alerting.v1.TemplateQuery
-		(*TemplateExpression)(nil),            // 9: alerting.v1.TemplateExpression
-		(*Template)(nil),                      // 10: alerting.v1.Template
-		(*ListTemplatesRequest)(nil),          // 11: alerting.v1.ListTemplatesRequest
-		(*ListTemplatesResponse)(nil),         // 12: alerting.v1.ListTemplatesResponse
-		(*CreateTemplateRequest)(nil),         // 13: alerting.v1.CreateTemplateRequest
-		(*CreateTemplateResponse)(nil),        // 14: alerting.v1.CreateTemplateResponse
-		(*UpdateTemplateRequest)(nil),         // 15: alerting.v1.UpdateTemplateRequest
-		(*UpdateTemplateResponse)(nil),        // 16: alerting.v1.UpdateTemplateResponse
-		(*DeleteTemplateRequest)(nil),         // 17: alerting.v1.DeleteTemplateRequest
-		(*DeleteTemplateResponse)(nil),        // 18: alerting.v1.DeleteTemplateResponse
-		(*Filter)(nil),                        // 19: alerting.v1.Filter
-		(*ParamValue)(nil),                    // 20: alerting.v1.ParamValue
-		(*CreateRuleRequest)(nil),             // 21: alerting.v1.CreateRuleRequest
-		(*CreateRuleResponse)(nil),            // 22: alerting.v1.CreateRuleResponse
-		(*Threshold)(nil),                     // 23: alerting.v1.Threshold
-		(*ListThresholdsRequest)(nil),         // 24: alerting.v1.ListThresholdsRequest
-		(*ListThresholdsResponse)(nil),        // 25: alerting.v1.ListThresholdsResponse
-		(*SetThresholdRequest)(nil),           // 26: alerting.v1.SetThresholdRequest
-		(*SetThresholdResponse)(nil),          // 27: alerting.v1.SetThresholdResponse
-		(*ClearThresholdRequest)(nil),         // 28: alerting.v1.ClearThresholdRequest
-		(*ClearThresholdResponse)(nil),        // 29: alerting.v1.ClearThresholdResponse
-		(*ThresholdUpdate)(nil),               // 30: alerting.v1.ThresholdUpdate
-		(*BatchUpdateThresholdsRequest)(nil),  // 31: alerting.v1.BatchUpdateThresholdsRequest
-		(*BatchUpdateThresholdsResponse)(nil), // 32: alerting.v1.BatchUpdateThresholdsResponse
-		nil,                                   // 33: alerting.v1.Template.LabelsEntry
-		nil,                                   // 34: alerting.v1.Template.AnnotationsEntry
-		nil,                                   // 35: alerting.v1.CreateRuleRequest.CustomLabelsEntry
-		ParamUnit(0),                          // 36: alerting.v1.ParamUnit
-		ParamType(0),                          // 37: alerting.v1.ParamType
-		(*durationpb.Duration)(nil),           // 38: google.protobuf.Duration
-		v1.Severity(0),                        // 39: management.v1.Severity
-		(*timestamppb.Timestamp)(nil),         // 40: google.protobuf.Timestamp
-	}
-)
-
+var file_alerting_v1_alerting_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_alerting_v1_alerting_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_alerting_v1_alerting_proto_goTypes = []any{
+	(TemplateSource)(0),                   // 0: alerting.v1.TemplateSource
+	(DatasourceType)(0),                   // 1: alerting.v1.DatasourceType
+	(FilterType)(0),                       // 2: alerting.v1.FilterType
+	(ThresholdScope)(0),                   // 3: alerting.v1.ThresholdScope
+	(*BoolParamDefinition)(nil),           // 4: alerting.v1.BoolParamDefinition
+	(*FloatParamDefinition)(nil),          // 5: alerting.v1.FloatParamDefinition
+	(*StringParamDefinition)(nil),         // 6: alerting.v1.StringParamDefinition
+	(*ParamDefinition)(nil),               // 7: alerting.v1.ParamDefinition
+	(*TemplateQuery)(nil),                 // 8: alerting.v1.TemplateQuery
+	(*TemplateExpression)(nil),            // 9: alerting.v1.TemplateExpression
+	(*Template)(nil),                      // 10: alerting.v1.Template
+	(*ListTemplatesRequest)(nil),          // 11: alerting.v1.ListTemplatesRequest
+	(*ListTemplatesResponse)(nil),         // 12: alerting.v1.ListTemplatesResponse
+	(*CreateTemplateRequest)(nil),         // 13: alerting.v1.CreateTemplateRequest
+	(*CreateTemplateResponse)(nil),        // 14: alerting.v1.CreateTemplateResponse
+	(*UpdateTemplateRequest)(nil),         // 15: alerting.v1.UpdateTemplateRequest
+	(*UpdateTemplateResponse)(nil),        // 16: alerting.v1.UpdateTemplateResponse
+	(*DeleteTemplateRequest)(nil),         // 17: alerting.v1.DeleteTemplateRequest
+	(*DeleteTemplateResponse)(nil),        // 18: alerting.v1.DeleteTemplateResponse
+	(*Filter)(nil),                        // 19: alerting.v1.Filter
+	(*ParamValue)(nil),                    // 20: alerting.v1.ParamValue
+	(*CreateRuleRequest)(nil),             // 21: alerting.v1.CreateRuleRequest
+	(*CreateRuleResponse)(nil),            // 22: alerting.v1.CreateRuleResponse
+	(*Threshold)(nil),                     // 23: alerting.v1.Threshold
+	(*ListThresholdsRequest)(nil),         // 24: alerting.v1.ListThresholdsRequest
+	(*ListThresholdsResponse)(nil),        // 25: alerting.v1.ListThresholdsResponse
+	(*SetThresholdRequest)(nil),           // 26: alerting.v1.SetThresholdRequest
+	(*SetThresholdResponse)(nil),          // 27: alerting.v1.SetThresholdResponse
+	(*ClearThresholdRequest)(nil),         // 28: alerting.v1.ClearThresholdRequest
+	(*ClearThresholdResponse)(nil),        // 29: alerting.v1.ClearThresholdResponse
+	(*ThresholdUpdate)(nil),               // 30: alerting.v1.ThresholdUpdate
+	(*BatchUpdateThresholdsRequest)(nil),  // 31: alerting.v1.BatchUpdateThresholdsRequest
+	(*BatchUpdateThresholdsResponse)(nil), // 32: alerting.v1.BatchUpdateThresholdsResponse
+	nil,                                   // 33: alerting.v1.Template.LabelsEntry
+	nil,                                   // 34: alerting.v1.Template.AnnotationsEntry
+	nil,                                   // 35: alerting.v1.CreateRuleRequest.CustomLabelsEntry
+	(ParamUnit)(0),                        // 36: alerting.v1.ParamUnit
+	(ParamType)(0),                        // 37: alerting.v1.ParamType
+	(*durationpb.Duration)(nil),           // 38: google.protobuf.Duration
+	(v1.Severity)(0),                      // 39: management.v1.Severity
+	(*timestamppb.Timestamp)(nil),         // 40: google.protobuf.Timestamp
+}
 var file_alerting_v1_alerting_proto_depIdxs = []int32{
 	36, // 0: alerting.v1.ParamDefinition.unit:type_name -> alerting.v1.ParamUnit
 	37, // 1: alerting.v1.ParamDefinition.type:type_name -> alerting.v1.ParamType

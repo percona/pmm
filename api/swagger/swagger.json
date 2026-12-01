@@ -34176,6 +34176,117 @@
         }
       }
     },
+    "/v1/om/clusters:import": {
+      "post": {
+        "description": "Records a checking import operation that adopts an already-running replica set, from a seed MongoDB service PMM monitors, as a managed cluster. PMM restarts no member and changes no data; it scans the set, reports what it found, and -- once the operator confirms -- creates its automation user. Returns as soon as the operation is recorded. Poll GetOperation for progress.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Import a replica set as a managed cluster",
+        "operationId": "TriggerImport",
+        "parameters": [
+          {
+            "description": "TriggerImportRequest asks to import an already-running replica set as a managed cluster, from a seed\nMongoDB service PMM already monitors. PMM restarts no member; it adopts the cluster where it runs.",
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "TriggerImportRequest asks to import an already-running replica set as a managed cluster, from a seed\nMongoDB service PMM already monitors. PMM restarts no member; it adopts the cluster where it runs.",
+              "type": "object",
+              "properties": {
+                "seed_service_id": {
+                  "description": "A monitored MongoDB service on one replica-set member; PMM expands from it to the whole set.",
+                  "type": "string",
+                  "x-order": 0
+                },
+                "admin_username": {
+                  "description": "An administrator that can create PMM's automation user. Leave empty to be shown a command to run on\nthe database instead, after which PMM verifies the user rather than creating it.",
+                  "type": "string",
+                  "x-order": 1
+                },
+                "admin_password": {
+                  "description": "The administrator password, when admin_username is set. Never stored in the clear.",
+                  "type": "string",
+                  "x-order": 2
+                },
+                "auth_source": {
+                  "description": "The administrator's authentication database. Empty defaults to admin.",
+                  "type": "string",
+                  "x-order": 3
+                },
+                "mechanism": {
+                  "description": "The authentication mechanism PMM uses; must be one the cluster enables.",
+                  "type": "string",
+                  "x-order": 4
+                },
+                "tls_ca": {
+                  "description": "Optional TLS CA certificate (PEM) used to reach the members.",
+                  "type": "string",
+                  "x-order": 5
+                },
+                "tls_client": {
+                  "description": "Optional TLS client certificate and key (PEM).",
+                  "type": "string",
+                  "x-order": 6
+                },
+                "project_id": {
+                  "description": "The project to place the imported cluster in. Empty uses the default project.",
+                  "type": "string",
+                  "x-order": 7
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "TriggerImportResponse acknowledges a checking import operation, before any credential is used.",
+              "type": "object",
+              "properties": {
+                "operation_id": {
+                  "description": "The import operation's id. Poll GetOperation for its progress.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/inventory/bootstrap-runs": {
       "get": {
         "description": "Returns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.",

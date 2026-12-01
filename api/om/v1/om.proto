@@ -1021,6 +1021,34 @@ message TriggerUninstallResponse {
   string operation_id = 1;
 }
 
+// TriggerImportRequest asks to import an already-running replica set as a managed cluster, from a seed
+// MongoDB service PMM already monitors. PMM restarts no member; it adopts the cluster where it runs.
+message TriggerImportRequest {
+  // A monitored MongoDB service on one replica-set member; PMM expands from it to the whole set.
+  string seed_service_id = 1 [(validate.rules).string.min_len = 1];
+  // An administrator that can create PMM's automation user. Leave empty to be shown a command to run on
+  // the database instead, after which PMM verifies the user rather than creating it.
+  string admin_username = 2;
+  // The administrator password, when admin_username is set. Never stored in the clear.
+  string admin_password = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // The administrator's authentication database. Empty defaults to admin.
+  string auth_source = 4;
+  // The authentication mechanism PMM uses; must be one the cluster enables.
+  string mechanism = 5;
+  // Optional TLS CA certificate (PEM) used to reach the members.
+  string tls_ca = 6 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // Optional TLS client certificate and key (PEM).
+  string tls_client = 7 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // The project to place the imported cluster in. Empty uses the default project.
+  string project_id = 8;
+}
+
+// TriggerImportResponse acknowledges a checking import operation, before any credential is used.
+message TriggerImportResponse {
+  // The import operation's id. Poll GetOperation for its progress.
+  string operation_id = 1;
+}
+
 // ConfirmUninstallLivePlanRequest asks to re-seal an uninstall plan that readiness blocked on drift to
 // the hosts' live package sets, so the operator adopts what is on the hosts now and readiness re-runs.
 message ConfirmUninstallLivePlanRequest {
@@ -2012,6 +2040,18 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Get an uninstall operation's readiness report"
       description: "Returns what an uninstall operation will remove -- the cluster, each member's host, the paths and packages the teardown deletes -- with each member's readiness, the confirm phrase and the reviewed report digest. The redacted review the operator confirms against; carries no secret."
+    };
+  }
+
+  // TriggerImport starts importing an already-running replica set as a managed cluster.
+  rpc TriggerImport(TriggerImportRequest) returns (TriggerImportResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters:import"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Import a replica set as a managed cluster"
+      description: "Records a checking import operation that adopts an already-running replica set, from a seed MongoDB service PMM monitors, as a managed cluster. PMM restarts no member and changes no data; it scans the set, reports what it found, and -- once the operator confirms -- creates its automation user. Returns as soon as the operation is recorded. Poll GetOperation for progress."
     };
   }
 }
