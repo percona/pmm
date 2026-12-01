@@ -74,6 +74,8 @@ const SERVICES_KEY = ['om', 'inventory', 'services'] as const;
 const RUNS_KEY = ['om', 'inventory', 'runs'] as const;
 const CONFIG_KEY = ['om', 'inventory', 'config'] as const;
 const BOOTSTRAP_RUNS_KEY = ['om', 'inventory', 'bootstrap-runs'] as const;
+/** The operation list key, owned by `operationHooks.ts`; repeated to invalidate it from here. */
+const OPERATIONS_KEY = ['om', 'operations'] as const;
 
 /** Poll cadence while a refresh is in flight (ms). */
 const REFRESH_POLL_MS = 3000;
@@ -511,10 +513,11 @@ export function useTriggerHostBootstrap() {
           ...(adminPassword ? { admin_password: adminPassword } : {}),
         }),
       }),
-    // The page navigates to Automations on success; invalidate the run list so the new
-    // run's row is there on landing rather than after the next poll or a refresh.
+    // The trigger records a checking install operation; the page navigates to Automations on
+    // success. Invalidate the operation list so that operation's row is there on landing rather
+    // than after the next poll - the om_bootstrap run it drives only appears once it runs.
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: BOOTSTRAP_RUNS_KEY });
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
     },
   });
 }
@@ -583,8 +586,13 @@ export function useBootstrapRun(runId: string | null) {
  * and steps, so there is nothing cheaper to ask for and nothing more to fetch once
  * a row is expanded. Polls fast while any run in the page is still active, same as
  * {@link useOmInventoryRuns}, and slowly otherwise.
+ *
+ * `fastPoll` forces the fast cadence even when no run reads as active: an install operation
+ * can be in flight before it has created its run, and the Installs tab passes it so that run
+ * appears within a tick of creation rather than after the idle minute. It is not part of the
+ * query key, so toggling it re-paces the same cache entry rather than refetching from scratch.
  */
-export function useOmBootstrapRuns(limit?: number) {
+export function useOmBootstrapRuns(limit?: number, fastPoll = false) {
   return useQuery<OmGetBootstrapRunResponse[]>({
     queryKey: [...BOOTSTRAP_RUNS_KEY, limit],
     queryFn: async () => {
@@ -595,6 +603,7 @@ export function useOmBootstrapRuns(limit?: number) {
       return runs ?? [];
     },
     refetchInterval: (query) =>
+      fastPoll ||
       (query.state.data ?? []).some((run) => isBootstrapRunActive(run))
         ? REFRESH_POLL_MS
         : ESTATE_POLL_MS,
