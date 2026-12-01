@@ -440,6 +440,21 @@ func TestExplainTool(t *testing.T) {
 		assert.Equal(t, "error: unauthorized\nPMM returned 403 on POST /v1/qan/query:getExample: Access denied", textOf(t, res))
 	})
 
+	// Without placeholders, a count error means the row read records some, whether or not QAN stored an example.
+	t.Run("PlaceholdersCountAfterExampleLookupFailed", func(t *testing.T) {
+		t.Parallel()
+
+		fake := newFakePMM(t, withRoutes(resolveRoutes(reportOne), map[string]fixture{
+			startAction:                     {file: "error_400_placeholders.json", status: http.StatusBadRequest},
+			"POST /v1/qan/query:getExample": {file: "error_403.json", status: http.StatusForbidden},
+		}))
+		session := connect(t, newQANService(t, fake, true))
+
+		text, isError := callText(t, session, "pmm_get_explain", map[string]any{"queryid": "QID-AAA"})
+		assert.True(t, isError)
+		assert.Equal(t, "error: invalid_input\n"+rowWithPlaceholdersMessage, text)
+	})
+
 	// QAN stored an example in the window, but the action read a stored row without one.
 	t.Run("RowWithoutExample", func(t *testing.T) {
 		t.Parallel()
@@ -470,7 +485,12 @@ func TestExplainTool(t *testing.T) {
 					stub.errs = map[string]string{"explain-": syntaxError1064}
 					return fake
 				},
-				codeNoQuerySource, rowWithoutStatementMessage,
+				codeNoQuerySource,
+				"EXPLAIN could not run: Error 1064 (42000): (message withheld: it can quote the statement, and PMM_MCP_RAW_SQL is off). " +
+					"QAN stored an example of this query, but MySQL couldn't parse the statement that PMM's EXPLAIN read for it: either the " +
+					"stored row it reads has no example and records no placeholders, so it explained the fingerprint, or the row's example " +
+					"needs a session setting, such as an sql_mode, that pmm-agent's connection lacks. Placeholders fit neither, and calling " +
+					"again usually reads the same row. pmm_query_detail shows the stored example, which can be explained in a database client",
 			},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
@@ -1101,7 +1121,7 @@ func TestSchemaTool(t *testing.T) {
 		res := callTool(t, session, "pmm_get_schema", map[string]any{"queryid": "QID-AAA"})
 		assert.True(t, res.IsError)
 		assert.Equal(t, map[string]any{"code": "no_query_source", "retryable": false}, res.Meta["com.percona/error"])
-		assert.Equal(t, "error: no_query_source\n"+rowWithoutStatementMessage+schemaCountAlternative, textOf(t, res))
+		assert.Equal(t, "error: no_query_source\nEXPLAIN could not run: "+syntaxError1064+". "+rowWithoutStatementMessage+schemaCountAlternative, textOf(t, res))
 		require.Len(t, stub.starts, 1, "no DDL action after a failed EXPLAIN")
 	})
 
@@ -2365,6 +2385,46 @@ func TestRunActionPollErrorOutlastedByCancel(t *testing.T) {
 	_, err = s.runAction(ctx, callerAuth{}, actions_service.StartServiceActionBody{}, false)
 	require.Error(t, err)
 	assert.Equal(t, codePMMUnavailable, mapError(err).code, err.Error())
+}
+
+// TestRunActionAfterCallEnded pins that an action is not started for a call that has already ended.
+func TestRunActionAfterCallEnded(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		ctx     func(t *testing.T) context.Context
+		message string
+	}{
+		"Canceled": {
+			ctx: func(t *testing.T) context.Context {
+				t.Helper()
+				ctx, cancel := context.WithCancel(t.Context())
+				cancel()
+				return ctx
+			},
+			message: "error: canceled\nthe call was canceled: context canceled",
+		},
+		"DeadlineExceeded": {
+			ctx: func(t *testing.T) context.Context {
+				t.Helper()
+				ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+				t.Cleanup(cancel)
+				return ctx
+			},
+			message: "error: timeout\nthe action did not start within 15s (PMM_MCP_ACTION_TIMEOUT)",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			s, err := New(Params{API: newMockPmmAPI(t)})
+			require.NoError(t, err)
+
+			_, err = s.runAction(tc.ctx(t), callerAuth{}, actions_service.StartServiceActionBody{}, false)
+			require.Error(t, err)
+			assert.Equal(t, tc.message, mapError(err).Error())
+		})
+	}
 }
 
 // TestRunActionStartOutlivesCall pins that an action whose start answers after the call ended is cancelled on

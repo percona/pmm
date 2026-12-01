@@ -56,11 +56,17 @@ var severityOrder = []string{"emergency", "alert", "critical", "error", "warning
 // alertStateOrder lists the states of pmm_alerts rows in the order they are listed.
 var alertStateOrder = []string{alertFiring, alertRecovering, alertPending}
 
-// shownLabels are the labels that the first text line of an alert shows: its name, severity, service and node.
-var shownLabels = []string{"alertname", "severity", "service_name", "service_id", "node_name", "node_id"}
-
 // templateLabels mark an alert of a PMM alert template and are the same on all of its alerts, so its text leaves them out.
 var templateLabels = []string{"percona_alerting", "template_name"}
+
+// shownLabel returns which of a name label and its ID label the first text line of an alert shows: the name, or the ID
+// when the name is absent.
+func shownLabel(labels map[string]string, name, id string) string {
+	if labelValue(labels, name) != "" {
+		return name
+	}
+	return id
+}
 
 // labelValue returns a label's value, empty when the label is absent or [no value].
 func labelValue(labels map[string]string, name string) string {
@@ -137,10 +143,11 @@ func capAlertText(s string) string {
 // otherLabels writes an alert's labels that its first text line leaves out, other than templateLabels and empty and [no value] ones,
 // as name=value pairs on one line.
 func otherLabels(labels map[string]string) string {
+	shown := []string{"alertname", "severity", shownLabel(labels, "service_name", "service_id"), shownLabel(labels, "node_name", "node_id")}
 	var pairs []string
 	for _, name := range slices.Sorted(maps.Keys(labels)) {
 		value := labelValue(labels, name)
-		if value != "" && !slices.Contains(shownLabels, name) && !slices.Contains(templateLabels, name) {
+		if value != "" && !slices.Contains(shown, name) && !slices.Contains(templateLabels, name) {
 			pairs = append(pairs, oneLine(name)+"="+oneLine(value))
 		}
 	}
@@ -164,10 +171,10 @@ func (r alertsResult) render() string {
 		if a.State == alertRecovering || a.State == alertPending {
 			parts = append(parts, a.State)
 		}
-		if svc := cmp.Or(labelValue(a.Labels, "service_name"), labelValue(a.Labels, "service_id")); svc != "" {
+		if svc := labelValue(a.Labels, shownLabel(a.Labels, "service_name", "service_id")); svc != "" {
 			parts = append(parts, "service="+oneLine(svc))
 		}
-		if node := cmp.Or(labelValue(a.Labels, "node_name"), labelValue(a.Labels, "node_id")); node != "" {
+		if node := labelValue(a.Labels, shownLabel(a.Labels, "node_name", "node_id")); node != "" {
 			parts = append(parts, "node="+oneLine(node))
 		}
 		if !a.StartsAt.IsZero() {

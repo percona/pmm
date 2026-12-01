@@ -517,8 +517,9 @@ func maskMySQLWarnings(warnings any) any {
 // every string and number that is not a mongoPlanKeys value or a keyPattern on
 // the plan's own structure, keeping stage names, index names, statistics and
 // the field names of the filter. Booleans
-// and nulls carry no data and are kept. A command's comment, and the value of
-// a mongoOpaqueOperators key, is masked whole.
+// and nulls carry no data and are kept. A command's comment, the comment of
+// the command that an explain wraps included, and the value of a
+// mongoOpaqueOperators key, is masked whole.
 func maskMongoPlan(plan string) string {
 	out, err := rewriteJSON([]byte(plan), mongoOpaque, func(path []string, v any) any {
 		if len(path) == 0 || slices.ContainsFunc(path, mongoLiteralKey) {
@@ -554,13 +555,20 @@ func onMongoPlan(keys []string) bool {
 }
 
 // mongoOpaque reports whether path ends at a value whose keys are data too: a command's comment, which an application
-// can fill with anything, or the value of a mongoOpaqueOperators key.
+// can fill with anything, the comment of the command an explain wraps included, or the value of a mongoOpaqueOperators key.
 func mongoOpaque(path []string) bool {
 	n := len(path)
 	if n > 0 && slices.Contains(mongoOpaqueOperators, path[n-1]) {
 		return true
 	}
-	return n > 1 && path[n-1] == "comment" && (path[n-2] == "command" || path[n-2] == "originatingCommand")
+	if n < 2 || path[n-1] != "comment" {
+		return false
+	}
+	command := path[n-2]
+	if command == "explain" && n > 2 {
+		command = path[n-3]
+	}
+	return command == "command" || command == "originatingCommand"
 }
 
 // mongoLiteralKey reports whether a key's subtree holds query values: a
@@ -649,12 +657,15 @@ func pgPlanMarks(s string) []byte {
 // followed by a colon is a key and is kept, like the "?" of a masked value;
 // every other string, every number, and every true, false and null within the
 // call's braces or brackets is masked. The value of a mongoOpaqueOperators key,
-// and of a runCommand's comment, is masked whole, keys included.
+// and of a runCommand's comment, the comment of the command that its explain
+// wraps included, is masked whole, keys included.
 func maskMongoFingerprint(fingerprint string) string {
 	command := strings.HasPrefix(fingerprint, "db.runCommand(")
 	var b strings.Builder
 	b.Grow(len(fingerprint))
 	depth := 0
+	// explainEnd is where the object that a runCommand's top-level explain holds ends.
+	explainEnd := 0
 	for i := 0; i < len(fingerprint); {
 		c := fingerprint[i]
 		switch {
@@ -663,8 +674,15 @@ func maskMongoFingerprint(fingerprint string) string {
 			value := len(fingerprint) - len(strings.TrimLeft(fingerprint[j:], " "))
 			key := strings.HasPrefix(fingerprint[value:], ":")
 			name := fingerprint[i:j]
+			if key && command && depth == 1 && name == `"explain"` {
+				start := len(fingerprint) - len(strings.TrimLeft(fingerprint[value+1:], " "))
+				if start < len(fingerprint) && fingerprint[start] == '{' {
+					explainEnd = jsonValueEnd(fingerprint, start)
+				}
+			}
+			commandComment := command && name == `"comment"` && (depth == 1 || depth == 2 && i < explainEnd)
 			switch {
-			case key && (slices.Contains(mongoOpaqueOperators, name[1:len(name)-1]) || command && depth == 1 && name == `"comment"`):
+			case key && (slices.Contains(mongoOpaqueOperators, name[1:len(name)-1]) || commandComment):
 				value = len(fingerprint) - len(strings.TrimLeft(fingerprint[value+1:], " "))
 				b.WriteString(fingerprint[i:value])
 				if value < len(fingerprint) {

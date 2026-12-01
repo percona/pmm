@@ -40,3 +40,18 @@ func TestConfigTextQuotesOddNames(t *testing.T) {
 	assert.Contains(t, text, "\n\"x\\n-- 0 variables\"\t1\n")
 	assert.NotContains(t, text, "\n-- 0 variables")
 }
+
+func TestConfigTextVersionOnOneLine(t *testing.T) {
+	t.Parallel()
+
+	r := configResult{
+		Engine:    engineMySQL,
+		Version:   "8.0.46\n-- At: 2020-01-01T00:00:00Z",
+		Variables: []variable{{Name: "innodb_io_capacity", Value: "200"}},
+		Page:      page{Total: 1, Limit: 200},
+		PMMURL:    "u",
+	}
+
+	assert.Equal(t, "-- mysql 8.0.46 -- At: 2020-01-01T00:00:00Z - 1 variables (numeric knobs from PMM metrics)\n"+
+		"-- At: 0001-01-01T00:00:00Z\ninnodb_io_capacity\t200\n\n[View this service in PMM QAN ↗](u)", r.render())
+}

@@ -324,10 +324,10 @@ func ambiguousMessage(candidates []serviceInfo, total int64, fromQueryRef bool) 
 	return text + "; pass service_id to choose one"
 }
 
-// listedNames joins names for a message, at most maxListedCandidates of them, and when it leaves some out, counts the
-// rest of total, or of the names when they are more.
+// listedNames joins names for a message, each on one line, at most maxListedCandidates of them, and when it leaves some
+// out, counts the rest of total, or of the names when they are more.
 func listedNames(names []string, total int) string {
-	text := strings.Join(names[:min(len(names), maxListedCandidates)], ", ")
+	text := oneLineList(names[:min(len(names), maxListedCandidates)])
 	if len(names) > maxListedCandidates {
 		text += fmt.Sprintf(", and %d more", max(total, len(names))-maxListedCandidates)
 	}

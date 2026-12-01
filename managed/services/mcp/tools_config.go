@@ -79,7 +79,7 @@ func (r configResult) render() string {
 
 	header := fmt.Sprintf("-- %d variables (numeric knobs from PMM metrics)", r.Page.Total)
 	if r.Version != "" {
-		header = fmt.Sprintf("-- %s %s - %d variables (numeric knobs from PMM metrics)", r.Engine, r.Version, r.Page.Total)
+		header = fmt.Sprintf("-- %s %s - %d variables (numeric knobs from PMM metrics)", r.Engine, oneLine(r.Version), r.Page.Total)
 	}
 	lines := []string{header, "-- " + at}
 	for _, v := range r.Variables {

@@ -580,11 +580,6 @@ func (s *Service) tableInfo(ctx context.Context, auth callerAuth, svc serviceInf
 	g.SetLimit(maxActionsInFlight)
 	for i, job := range jobs {
 		g.Go(func() error {
-			err := ctx.Err()
-			if err != nil {
-				errs[i] = s.deadlineOr(ctx, "", err)
-				return nil
-			}
 			// SHOW CREATE TABLE and SHOW INDEX errors quote only the caller's
 			// identifiers, never a value, so they are not masked.
 			errs[i] = recoverPanic(s.l, func() error {
@@ -670,6 +665,9 @@ func schemaPart(indexes bool, text string, cut bool, pe *partError) string {
 // until it is done or ctx ends; ctx carries the tool call's one action
 // deadline. With redact set, literals in the action's error are masked.
 func (s *Service) runAction(ctx context.Context, auth callerAuth, body actions_service.StartServiceActionBody, redact bool) (string, error) {
+	if ctx.Err() != nil {
+		return "", s.deadlineOr(ctx, "", ctx.Err())
+	}
 	// The start can outlast the call by cancelTimeout, so that an action that pmm-agent got as the call ended is cancelled.
 	startCtx, cancelStart := context.WithCancel(context.WithoutCancel(ctx))
 	stopStart := context.AfterFunc(ctx, func() { time.AfterFunc(cancelTimeout, cancelStart) })
@@ -791,14 +789,15 @@ func mysqlExplainError(err error, hint, alternative string, resolved *resolvedQu
 	syntaxError := strings.HasPrefix(te.message, "Error 1064 ")
 	storedExample := resolved.Example != ""
 	// pmm-managed wants as many placeholders as the stored row it reads records, none when the row holds an example:
-	// without placeholders, a count error means that the row records some, and a 1064 that it records none.
+	// without placeholders, a count error means that the row records some, and a 1064 that it records none or that its
+	// example didn't parse.
 	switch {
 	case len(placeholders) > 0 && countError:
 		return newToolError(codeInvalidInput, "%s%s", placeholdersCountMessage, alternative)
 	case len(placeholders) > 0 && syntaxError:
 		// The placeholders fit the row's count, so their values made the statement invalid.
 		return newToolError(codeInvalidInput, "EXPLAIN could not run on the fingerprint (placeholder syntax): %s. %s", te.message, hint)
-	case (countError || syntaxError) && resolved.ExampleErr != nil:
+	case syntaxError && resolved.ExampleErr != nil:
 		// The remediation depends on whether QAN stored an example, which the failed lookup can't tell.
 		return resolved.ExampleErr
 	case countError && storedExample:
@@ -806,7 +805,7 @@ func mysqlExplainError(err error, hint, alternative string, resolved *resolvedQu
 	case countError:
 		return newToolError(codeInvalidInput, "%s%s", rowWithPlaceholdersMessage, alternative)
 	case syntaxError && storedExample:
-		return newToolError(codeNoQuerySource, "%s%s", rowWithoutStatementMessage, alternative)
+		return newToolError(codeNoQuerySource, "EXPLAIN could not run: %s. %s%s", te.message, rowWithoutStatementMessage, alternative)
 	case syntaxError:
 		return newToolError(codeNoQuerySource, "EXPLAIN could not run on the fingerprint: %s. %s%s", te.message, rowWithoutPlaceholdersMessage, alternative)
 	default:
@@ -830,9 +829,11 @@ const (
 		"placeholders: pass one value per ? in the fingerprint, in order"
 	rowWithoutExampleMessage = "QAN stored an example of this query, but the stored row that PMM's EXPLAIN reads for it has none: " +
 		"pass one value per ? in the fingerprint, in order"
-	rowWithoutStatementMessage = "QAN stored an example of this query, but the stored row that PMM's EXPLAIN reads for it has " +
-		"none and records no placeholders, so there is no statement to explain and placeholders don't fit it; calling again " +
-		"usually reads the same row. pmm_query_detail shows the stored example, which can be explained in a database client"
+	rowWithoutStatementMessage = "QAN stored an example of this query, but MySQL couldn't parse the statement that PMM's EXPLAIN " +
+		"read for it: either the stored row it reads has no example and records no placeholders, so it explained the fingerprint, " +
+		"or the row's example needs a session setting, such as an sql_mode, that pmm-agent's connection lacks. Placeholders fit " +
+		"neither, and calling again usually reads the same row. pmm_query_detail shows the stored example, which can be explained " +
+		"in a database client"
 	rowWithoutPlaceholdersMessage = "QAN stored no example of this query in the window, and the stored row that PMM's EXPLAIN " +
 		"reads for it records no placeholders, so placeholders don't fit it; calling again usually reads the same row. Enable " +
 		"query examples for this service in PMM, or explain an example that pmm_query_detail shows for another window in a database client"

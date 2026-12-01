@@ -284,12 +284,12 @@ func TestAlertsTool(t *testing.T) {
 			note,
 			"- critical | MySQL down | service=shop-a | node=host-a | since 2026-09-14T11:00:00Z | " +
 				"[View in PMM ↗](https://pmm.example.com/graph/alerting/grafana/mysql-down/view)",
-			"  labels: grafana_folder=Alerts",
+			"  labels: grafana_folder=Alerts, service_id=svc-a",
 			"  MySQL down (shop-a)",
 			"  MySQL shop-a on host-a is down.",
 			"- warning | Too many connections | service=shop-a | node=host-a | since 2026-09-14T10:00:00Z | silenced until 2026-09-15T08:00:00Z | " +
 				"[View in PMM ↗](https://pmm.example.com/graph/alerting/grafana/conn/view)",
-			"  labels: environment=dev, grafana_folder=Alerts, node_type=generic, service_type=mysql",
+			"  labels: environment=dev, grafana_folder=Alerts, node_id=node-a, node_type=generic, service_id=svc-a, service_type=mysql",
 			"  MySQL too many connections (shop-a)",
 			"  95% of connections (more than 80%) are used by shop-a on host-a.",
 		}, "\n"), text)
@@ -795,6 +795,28 @@ func TestAlertsTextOneLinePerAlert(t *testing.T) {
 		"  labels: job=a - b, x y=z",
 		"  line one line two",
 		"  line three - critical | line four",
+	}, "\n"), r.render())
+}
+
+func TestAlertsTextShowsIDsTheFirstLineLacks(t *testing.T) {
+	t.Parallel()
+
+	r := alertsResult{
+		Note: "note",
+		Page: page{Total: 3, Limit: 50},
+		Alerts: []alertRow{
+			{Name: "Down", Labels: map[string]string{"service_name": "shop", "service_id": "svc-1", "node_name": "host", "node_id": "node-1"}},
+			{Name: "Down", Labels: map[string]string{"service_name": "shop", "service_id": "svc-2", "node_name": "host", "node_id": "node-1"}},
+			{Name: "Down", Labels: map[string]string{"service_id": "svc-3", "node_id": "node-3"}},
+		},
+	}
+	assert.Equal(t, strings.Join([]string{
+		"note",
+		"- Down | service=shop | node=host | [View in PMM ↗]()",
+		"  labels: node_id=node-1, service_id=svc-1",
+		"- Down | service=shop | node=host | [View in PMM ↗]()",
+		"  labels: node_id=node-1, service_id=svc-2",
+		"- Down | service=svc-3 | node=node-3 | [View in PMM ↗]()",
 	}, "\n"), r.render())
 }
 

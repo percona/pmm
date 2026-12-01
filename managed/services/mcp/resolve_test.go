@@ -621,4 +621,6 @@ func TestMetadataValues(t *testing.T) {
 	text := listedNames(names, len(names))
 	assert.True(t, strings.HasSuffix(text, "db19, and 5 more"), text)
 	assert.NotContains(t, text, "db20")
+
+	assert.Equal(t, "shop - x, tenant pg (svc-1)", listedNames([]string{"shop\n- x", "tenant\u2028pg (svc-1)"}, 2), "each name stays on one line")
 }

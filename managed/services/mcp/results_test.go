@@ -17,6 +17,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -100,6 +101,15 @@ func TestPaginate(t *testing.T) {
 			require.Error(t, err)
 			assert.Equal(t, codeInvalidInput, mapError(err).code)
 		})
+	}
+}
+
+func TestLineBreaks(t *testing.T) {
+	t.Parallel()
+
+	for _, br := range []string{"\n", "\r\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\u0085", "\u2028", "\u2029"} {
+		assert.Equal(t, "a b", oneLine("a"+br+"b"), strconv.QuoteToASCII(br))
+		assert.Equal(t, "   a\n   b", indentLines("a"+br+"b"), strconv.QuoteToASCII(br))
 	}
 }
 
