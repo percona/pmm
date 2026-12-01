@@ -107,6 +107,16 @@ func TestBlockingChains(t *testing.T) {
 		assert.Equal(t, map[int64][]int64{2: {7, 50}}, chains)
 	})
 
+	t.Run("ParallelLeader", func(t *testing.T) {
+		t.Parallel()
+
+		// pg_blocking_pids() of a parallel leader names a blocker once per worker waiting on it.
+		blk := map[int64][]int64{103: {96, 96}, 96: nil}
+		chains, complete := blockingChains(blk, []int64{103}, blockerLimit)
+		assert.True(t, complete)
+		assert.Equal(t, map[int64][]int64{103: {96}}, chains)
+	})
+
 	t.Run("QueueOnOneRow", func(t *testing.T) {
 		t.Parallel()
 
@@ -140,11 +150,28 @@ func TestBlockingChains(t *testing.T) {
 	t.Run("RootsDoNotFit", func(t *testing.T) {
 		t.Parallel()
 
-		// 1 and 2 each wait for the same three holders; only 1 fits.
+		// 1 and 2 each wait for the same three holders; only the roots of 1 fit, and 2 keeps its first root.
 		blk := map[int64][]int64{1: {10, 11, 12}, 2: {10, 11, 12}, 10: nil, 11: nil, 12: nil}
 		chains, complete := blockingChains(blk, []int64{1, 2}, 4)
 		assert.False(t, complete)
-		assert.Equal(t, map[int64][]int64{1: {10, 11, 12}}, chains)
+		assert.Equal(t, map[int64][]int64{1: {10, 11, 12}, 2: {10}}, chains)
+	})
+
+	t.Run("PileUpBehindDDL", func(t *testing.T) {
+		t.Parallel()
+
+		// 101-106 hold the table, ALTER TABLE 50 waits for them, and 1-5 queue behind 50.
+		blk := map[int64][]int64{50: {101, 102, 103, 104, 105, 106}}
+		waiters := []int64{1, 2, 3, 4, 5}
+		for _, w := range waiters {
+			blk[w] = []int64{50}
+		}
+
+		// The roots of 1, 2 and 3 take 18 entries; 4 and 5 still show as blocked, by their first root.
+		chains, complete := blockingChains(blk, waiters, 20)
+		assert.False(t, complete)
+		roots := []int64{101, 102, 103, 104, 105, 106}
+		assert.Equal(t, map[int64][]int64{1: roots, 2: roots, 3: roots, 4: {101}, 5: {101}}, chains)
 	})
 }
 
@@ -264,6 +291,32 @@ func TestRunProbe(t *testing.T) {
 		assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_STARTING, changes[0].Status)
 		assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR, changes[1].Status)
 		assert.Contains(t, changes[1].StatusMessage, "pg_blocking_pids(integer) does not exist")
+	})
+
+	t.Run("RoleCheckHangs", func(t *testing.T) {
+		t.Parallel()
+
+		db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+		require.NoError(t, err)
+		mock.ExpectQuery("SELECT pg_has_role('pg_read_all_stats', 'USAGE')").
+			WillDelayFor(time.Hour).
+			WillReturnRows(sqlmock.NewRows([]string{"pg_has_role"}).AddRow(true))
+
+		m := &PostgreSQLRTA{
+			db:              db,
+			l:               logrus.NewEntry(logrus.New()),
+			collectInterval: 10 * time.Millisecond,
+			changes:         make(chan agents.Change, 10),
+		}
+		go m.Run(t.Context())
+
+		var changes []agents.Change
+		for c := range m.Changes() {
+			changes = append(changes, c)
+		}
+		require.Len(t, changes, 2)
+		assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR, changes[1].Status)
+		assert.Equal(t, "Cannot connect to PostgreSQL: canceling query due to user request", changes[1].StatusMessage)
 	})
 
 	t.Run("QueryRuns", func(t *testing.T) {
