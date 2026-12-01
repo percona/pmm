@@ -1,0 +1,138 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/percona/pmm/managed/models"
+)
+
+// importKind is the operation kind that adopts an already-running replica set as a managed cluster,
+// without restarting a member. Its scan profile is derived as importKind+"_check".
+const importKind = "import"
+
+// Import origins, stored in importParams.Origin: a fresh adoption creates the cluster record, a reuse
+// binds a pre-epic install that was migrated to monitored (S1 D2) and creates no new rows.
+const (
+	importOriginImported  = "imported"
+	importOriginInstalled = "installed"
+)
+
+// Import credential routes, stored in importParams.Route: with admin credentials PMM creates the
+// automation user itself; with show-command PMM shows a createUser command and verifies the result.
+const (
+	importRouteAdminCreds  = "admin_creds"
+	importRouteShowCommand = "show_command"
+)
+
+// subjectKindImportCandidate labels a replica-set member as an import subject, the key its import_check
+// facts are read under (the member host).
+const subjectKindImportCandidate = "import_candidate"
+
+// importFactMaxAge bounds how old an import-readiness fact may be before it reads as missing.
+const importFactMaxAge = 5 * time.Minute
+
+// importDeadline bounds how long an import may stay queued and running before it is timed out.
+const importDeadline = 30 * time.Minute
+
+// importAdminSecretTTL bounds how long the operation-scoped administrator secret lives before the import
+// is cancelled and the secret deleted (D9); it is never longer than one hour.
+const importAdminSecretTTL = time.Hour
+
+// importMember is a preallocated member in the sealed plan: its UUID is the row the confirm transaction
+// locks and inserts, bound to the host the scan resolved and the PMM node that host maps to.
+type importMember struct {
+	MemberID   string  `json:"member_id"`
+	Host       string  `json:"host"`
+	RSMemberID int32   `json:"rs_member_id"`
+	NodeID     *string `json:"node_id,omitempty"`
+	ServiceID  *string `json:"service_id,omitempty"`
+	IsArbiter  bool    `json:"is_arbiter,omitempty"`
+}
+
+// importParams is an import operation's sealed, non-secret plan in om_operations.params: the connection
+// inputs the trigger seals and the cluster and member UUIDs the report preallocates, never a password.
+type importParams struct {
+	SeedServiceID  string         `json:"seed_service_id"`
+	AuthSource     string         `json:"auth_source,omitempty"`
+	Mechanism      string         `json:"mechanism,omitempty"`
+	AdminSecretID  string         `json:"admin_secret_id,omitempty"`
+	TLSCARef       string         `json:"tls_ca_ref,omitempty"`
+	TLSClientRef   string         `json:"tls_client_ref,omitempty"`
+	ProjectID      string         `json:"project_id,omitempty"`
+	Route          string         `json:"route"`
+	Origin         string         `json:"origin"`
+	ClusterID      string         `json:"cluster_id,omitempty"`
+	ReplicaSetID   string         `json:"replica_set_id,omitempty"`
+	ReplicaSetName string         `json:"replica_set_name,omitempty"`
+	Members        []importMember `json:"members,omitempty"`
+}
+
+// importParamsOf reads an import operation's params, returning an empty value when they are unset or
+// malformed; the trigger validates the connection inputs before the row is written.
+func importParamsOf(op *models.OmOperation) importParams {
+	params := importParams{}
+	if len(op.Params) > 0 {
+		_ = json.Unmarshal(op.Params, &params)
+	}
+	return params
+}
+
+// ImportKind returns the import kind: cluster-less until confirm creates the record, confirmable,
+// resumable, and locking the preallocated member rows its sealed plan carries.
+func ImportKind() OperationKind {
+	return OperationKind{
+		Kind:        importKind,
+		ClusterLess: true,
+		Resumable:   true,
+		Deadline:    importDeadline,
+		Attention:   AttentionPolicy{ExemptAll: true},
+		AuthMethods: []string{"admin"},
+		ConfirmsFor: func(models.OmOperationTrigger) bool { return true },
+		LockSet: func(op *models.OmOperation) []LockResource {
+			params := importParamsOf(op)
+			resources := make([]LockResource, 0, len(params.Members))
+			for _, member := range params.Members {
+				resources = append(resources, LockResource{Kind: "member", ID: member.MemberID, Mode: models.OmLockExclusive})
+			}
+			return resources
+		},
+		Steps:          importSteps,
+		OnEnterRunning: importOnEnterRunning,
+		OnSucceeded:    importOnSucceeded,
+		OnTerminal:     importOnTerminal,
+		CheckSet:       func(*models.OmOperation) CheckSet { return importCheckSet() },
+		Subjects: func(op *models.OmOperation) []CheckSubject {
+			params := importParamsOf(op)
+			subjects := make([]CheckSubject, 0, len(params.Members))
+			for _, member := range params.Members {
+				subjects = append(subjects, CheckSubject{Kind: subjectKindImportCandidate, Key: member.Host})
+			}
+			return subjects
+		},
+	}
+}
+
+// importCheckSet declares import readiness's facts and blocking rules over the scanned replica set; the
+// facts and rules land with the import_check scan phase.
+func importCheckSet() CheckSet {
+	return CheckSet{
+		Facts: []CheckFact{},
+		Rules: []BlockingRule{},
+	}
+}

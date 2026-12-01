@@ -1,0 +1,208 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gopkg.in/reform.v1"
+
+	omv1 "github.com/percona/pmm/api/om/v1"
+	"github.com/percona/pmm/managed/models"
+)
+
+// Import secret purposes, written operation-scoped during checking and swapped to cluster-scoped copies at
+// confirm; the administrator secret is deleted on any terminal state.
+const (
+	importSecretAdministrator = "administrator"
+	importSecretTLSCA         = "tls_ca"
+	importSecretTLSClient     = "tls_client"
+)
+
+// TriggerImport records a checking import operation that adopts the replica set a seed MongoDB service
+// belongs to; it stores the connection secrets operation-scoped and is idempotent per seed, admin-only.
+func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequest) (*omv1.TriggerImportResponse, error) {
+	seedServiceID := req.GetSeedServiceId()
+	if seedServiceID == "" {
+		return nil, status.Error(codes.InvalidArgument, "seed_service_id is required")
+	}
+	route := importRouteShowCommand
+	if req.GetAdminUsername() != "" {
+		route = importRouteAdminCreds
+	}
+
+	var operationID string
+	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		origin, boundClusterID, txErr := classifyImportSeed(tx, seedServiceID)
+		if txErr != nil {
+			return txErr
+		}
+		existing, txErr := openImportOperation(tx, seedServiceID)
+		if txErr != nil {
+			return txErr
+		}
+		if existing != "" {
+			operationID = existing
+			return nil
+		}
+
+		operationID = uuid.New().String()
+		params := importParams{
+			SeedServiceID: seedServiceID,
+			AuthSource:    req.GetAuthSource(),
+			Mechanism:     req.GetMechanism(),
+			ProjectID:     req.GetProjectId(),
+			Route:         route,
+			Origin:        origin,
+			ClusterID:     boundClusterID,
+		}
+		if route == importRouteAdminCreds {
+			secretID, secretErr := storeImportSecret(tx, operationID, importSecretAdministrator,
+				req.GetAdminUsername(), req.GetAdminPassword(), true)
+			if secretErr != nil {
+				return secretErr
+			}
+			params.AdminSecretID = secretID
+		}
+		if req.GetTlsCa() != "" {
+			ref, secretErr := storeImportSecret(tx, operationID, importSecretTLSCA, "", req.GetTlsCa(), false)
+			if secretErr != nil {
+				return secretErr
+			}
+			params.TLSCARef = ref
+		}
+		if req.GetTlsClient() != "" {
+			ref, secretErr := storeImportSecret(tx, operationID, importSecretTLSClient, "", req.GetTlsClient(), false)
+			if secretErr != nil {
+				return secretErr
+			}
+			params.TLSClientRef = ref
+		}
+
+		encoded, marshalErr := json.Marshal(params)
+		if marshalErr != nil {
+			return status.Errorf(codes.Internal, "failed to seal the import plan: %s", marshalErr)
+		}
+		op := &models.OmOperation{
+			ID:             operationID,
+			Kind:           importKind,
+			KindVersion:    1,
+			ClusterID:      nil,
+			Status:         models.OmOperationChecking,
+			Version:        1,
+			ParamsRevision: 1,
+			Trigger:        models.OmTriggerUser,
+			Principal:      []byte(`{"actor":"operator"}`),
+			Params:         encoded,
+			ErrorFields:    []byte("{}"),
+		}
+		insertErr := tx.Insert(op)
+		if insertErr != nil {
+			return status.Errorf(codes.Internal, "failed to record the import operation: %s", insertErr)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &omv1.TriggerImportResponse{OperationId: operationID}, nil
+}
+
+// classifyImportSeed validates the seed is a MongoDB service and decides the import's origin: a managed
+// cluster is refused, a monitored installed cluster is a reuse, and a service with no record is an import.
+func classifyImportSeed(tx *reform.TX, seedServiceID string) (string, string, error) {
+	service, err := models.FindServiceByID(tx.Querier, seedServiceID)
+	if err != nil {
+		return "", "", status.Errorf(codes.NotFound, "seed service %s was not found", seedServiceID)
+	}
+	if service.ServiceType != models.MongoDBServiceType {
+		return "", "", status.Errorf(codes.FailedPrecondition, "seed service %s is not a MongoDB service", seedServiceID)
+	}
+
+	var clusterID string
+	err = tx.QueryRow(
+		"SELECT c.id FROM om_cluster_members m JOIN om_clusters c ON c.id = m.cluster_id "+
+			"WHERE m.service_id = $1 AND m.removed_at IS NULL AND c.removed_at IS NULL LIMIT 1",
+		seedServiceID).Scan(&clusterID)
+	if err != nil {
+		if errors.Is(err, reform.ErrNoRows) {
+			return importOriginImported, "", nil
+		}
+		return "", "", status.Errorf(codes.Internal, "failed to check the seed's cluster: %s", err)
+	}
+
+	row, err := tx.FindByPrimaryKeyFrom(models.OmClusterTable, clusterID)
+	if err != nil {
+		return "", "", status.Errorf(codes.Internal, "failed to load the seed's cluster: %s", err)
+	}
+	cluster := row.(*models.OmCluster) //nolint:forcetypeassert
+	if cluster.Status == models.OmClusterManaged {
+		return "", "", status.Errorf(codes.FailedPrecondition, "the seed's cluster %s is already managed", clusterID)
+	}
+	if cluster.Origin == models.OmClusterInstalled && cluster.Status == models.OmClusterMonitored {
+		return importOriginInstalled, clusterID, nil
+	}
+	return "", "", status.Errorf(codes.FailedPrecondition,
+		"the seed's cluster %s is %s/%s, which import does not adopt", clusterID, cluster.Origin, cluster.Status)
+}
+
+// openImportOperation returns the id of a non-terminal import already open for the seed service so a
+// repeated trigger returns it, or an empty string when none is open.
+func openImportOperation(tx *reform.TX, seedServiceID string) (string, error) {
+	var id string
+	err := tx.QueryRow(
+		"SELECT id FROM om_operations "+
+			"WHERE kind = $1 AND params->>'seed_service_id' = $2 "+
+			"AND status NOT IN ('succeeded', 'cancelled', 'rolled_back', 'abandoned', 'external') "+
+			"ORDER BY created_at DESC LIMIT 1",
+		importKind, seedServiceID).Scan(&id)
+	if err != nil {
+		if errors.Is(err, reform.ErrNoRows) {
+			return "", nil
+		}
+		return "", status.Errorf(codes.Internal, "failed to check for an open import: %s", err)
+	}
+	return id, nil
+}
+
+// storeImportSecret writes one operation-scoped import secret through the encrypting writer and returns
+// its id; an administrator secret is given a short expiry (D9), after which the import is cancelled.
+func storeImportSecret(tx *reform.TX, operationID, purpose, username, payload string, expiring bool) (string, error) {
+	secret := &models.OmSecret{
+		Purpose:     purpose,
+		OperationID: &operationID,
+		Generation:  models.OmSecretCurrent,
+		Payload:     models.OmSecretPayload(payload),
+	}
+	if username != "" {
+		secret.Username = &username
+	}
+	if expiring {
+		expiresAt := time.Now().Add(importAdminSecretTTL)
+		secret.ExpiresAt = &expiresAt
+	}
+	err := models.CreateOmSecret(tx.Querier, secret)
+	if err != nil {
+		return "", status.Errorf(codes.Internal, "failed to store the import %s secret: %s", purpose, err)
+	}
+	return secret.ID, nil
+}
