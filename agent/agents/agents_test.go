@@ -35,8 +35,11 @@ func TestIsRTAQuery(t *testing.T) {
 	}{
 		{"statement list as sent", RTAQueryHead + "\n    pps.THREAD_ID AS thd_id FROM performance_schema.threads pps", true},
 		{"lock query as sent", RTAStraightJoinQueryHead + "\n    r.trx_mysql_thread_id AS waiting_conn_id", true},
-		{"MySQL digest text", "SELECT NULL AS `pmm_agent_rta` , `pps` . `THREAD_ID` AS `thd_id`", true},
-		{"digest text with the NULL replaced", "SELECT STRAIGHT_JOIN ? AS `pmm_agent_rta` , `tw` . `PROCESSLIST_ID`", true},
+		// DIGEST_TEXT as MySQL 8.0 and 8.4 record the polling queries.
+		{"statement list digest", "SELECT ? AS `pmm_agent_rta` , `pps` . `THREAD_ID` AS `thd_id` , `pps` . `PROCESSLIST_ID` AS `conn_id` , IF ( `", true},
+		{"row lock digest", "SELECT STRAIGHT_JOIN ? AS `pmm_agent_rta` , `r` . `trx_mysql_thread_id` AS `waiting_conn_id` , `b` . `trx_mysq", true},
+		{"metadata lock digest", "SELECT STRAIGHT_JOIN ? AS `pmm_agent_rta` , `tw` . `PROCESSLIST_ID` AS `waiting_conn_id` , `tg` . `PROCESSLIST", true},
+		{"digest text keeping NULL", "SELECT NULL AS `pmm_agent_rta` , `pps` . `THREAD_ID` AS `thd_id`", true},
 		{"slowlog fingerprint", "select straight_join ? as pmm_agent_rta, r.trx_mysql_thread_id as waiting_conn_id", true},
 		{"digest cut right after the tag", "SELECT NULL AS `pmm_agent_rta` ,", true},
 		{"tag as a column", "SELECT `pmm_agent_rta` FROM `t`", false},

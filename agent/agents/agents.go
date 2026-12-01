@@ -67,11 +67,11 @@ func queryShape(query string, limit int) string {
 		c := query[i]
 		switch {
 		case strings.HasPrefix(query[i:], "/*"):
-			end := strings.Index(query[i+2:], "*/")
+			end := strings.Index(query[i+len("/*"):], "*/")
 			if end < 0 {
 				return shape.String()
 			}
-			i += end + 4
+			i += len("/*") + end + len("*/")
 		case c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '`':
 			i++
 		case isWordByte(c):

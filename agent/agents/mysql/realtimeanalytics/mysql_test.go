@@ -564,7 +564,7 @@ func TestCollectMetadataLockWaits(t *testing.T) {
 	// queues behind the pending EXCLUSIVE; 412's own pending request does not hold up the ALTER.
 	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
 		AddRow(nil, 411, 409, "EXCLUSIVE", "SHARED_READ", "Sleep", "u@h", 154_000_000_000_000, "SELECT COUNT(*) FROM t", "db.t", "TABLE", false, nil, nil).
-		AddRow(nil, 411, 412, "EXCLUSIVE", "SHARED_READ", "Query", "u@h", nil, "SELECT * FROM t", "db.t", "TABLE", true, nil, nil).
+		AddRow(nil, 411, 412, "EXCLUSIVE", "SHARED_READ", "Query", "u@h", nil, "SELECT c FROM t", "db.t", "TABLE", true, nil, nil).
 		AddRow(nil, 412, 409, "SHARED_READ", "SHARED_READ", "Sleep", "u@h", 154_000_000_000_000, "SELECT COUNT(*) FROM t", "db.t", "TABLE", false, nil, nil).
 		AddRow(nil, 412, 411, "SHARED_READ", "SHARED_UPGRADABLE", "Query", "u@h", 20_000_000_000_000, "ALTER TABLE t ADD COLUMN c INT", "db.t", "TABLE", false, nil, nil).
 		AddRow(nil, 412, 411, "SHARED_READ", "EXCLUSIVE", "Query", "u@h", 20_000_000_000_000, "ALTER TABLE t ADD COLUMN c INT", "db.t", "TABLE", true, nil, nil))
@@ -604,7 +604,7 @@ func TestCollectMetadataLockWaitsSkipsCompatibleHolders(t *testing.T) {
 	// SHARED_WRITE: only the LOCK TABLES conflicts with it.
 	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
 		AddRow(nil, 411, 409, "SHARED_WRITE", "SHARED_READ_ONLY", "Sleep", "u@h", nil, "LOCK TABLES t READ", "db.t", "TABLE", false, nil, nil).
-		AddRow(nil, 411, 410, "SHARED_WRITE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT * FROM t", "db.t", "TABLE", false, nil, nil))
+		AddRow(nil, 411, 410, "SHARED_WRITE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT c FROM t", "db.t", "TABLE", false, nil, nil))
 
 	graph := m.collectBlockingTransactionsOrWarn(t.Context())
 	require.NotNil(t, graph)
@@ -622,7 +622,7 @@ func TestCollectMetadataLockWaitsKeepsAWaiterWithOnlyCompatibleLocks(t *testing.
 	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
 	// The lock that held 411 up was released between the server's check and this read.
 	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
-		AddRow(nil, 411, 410, "SHARED_WRITE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT * FROM t", "db.t", "TABLE", false, nil, nil))
+		AddRow(nil, 411, 410, "SHARED_WRITE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT c FROM t", "db.t", "TABLE", false, nil, nil))
 
 	graph := m.collectBlockingTransactionsOrWarn(t.Context())
 	require.NotNil(t, graph)
