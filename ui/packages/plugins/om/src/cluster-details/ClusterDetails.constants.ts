@@ -31,6 +31,8 @@ export const ROLE_RANK: Record<MemberRole, number> = {
 
 export const MEMBERS_TABLE_NAME = 'om-cluster-members';
 
+export const MEMBERS_VIEW_PARAM = 'members.view';
+
 export const MEMBERS_URL_STATE = {
   paramPrefix: 'members',
   sync: { pagination: false, filters: false, globalFilter: false },

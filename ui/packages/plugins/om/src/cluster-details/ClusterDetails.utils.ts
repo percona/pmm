@@ -20,7 +20,11 @@ import { isArbiter, isRouter } from '../topology';
 import type { OmClusterRow, OmService } from '../types';
 import { CLUSTER_DASHBOARD, ROLE_RANK } from './ClusterDetails.constants';
 import { Messages } from './ClusterDetails.messages';
-import type { MemberGroup, MemberRole } from './ClusterDetails.types';
+import type {
+  MemberGroup,
+  MemberMetrics,
+  MemberRole,
+} from './ClusterDetails.types';
 
 /** A replica set's name; null for any other type, or when its members disagree. */
 export const singleReplicaSet = (cluster: OmClusterRow): string | null => {
@@ -140,3 +144,73 @@ export const roleRank = (service: OmService) => {
 /** Primary first, then secondaries, arbiters, routers and the rest, each by host. */
 export const compareMembers = (a: OmService, b: OmService) =>
   roleRank(a) - roleRank(b) || memberHost(a).localeCompare(memberHost(b));
+
+/** The member with the smallest oplog window: the first to need a resync after an outage. */
+export const minOplogWindow = (cluster: OmClusterRow) => {
+  let min: { seconds: number; host: string } | null = null;
+  for (const service of cluster.services) {
+    const seconds = service.oplog_window_seconds;
+    if (seconds != null && (!min || seconds < min.seconds)) {
+      min = { seconds, host: memberHost(service) };
+    }
+  }
+  return min;
+};
+
+/**
+ * The secondaries that could take over, least behind first. Without each member's
+ * priority this is an estimate: MongoDB elects the highest priority among those
+ * caught up.
+ */
+export const failoverCandidates = (cluster: OmClusterRow) =>
+  cluster.services
+    .filter(
+      (service) =>
+        memberRole(service) === 'secondary' &&
+        service.status === 'SERVICE_STATUS_UP'
+    )
+    .sort(
+      (a, b) =>
+        (memberLag(a) ?? Infinity) - (memberLag(b) ?? Infinity) ||
+        memberHost(a).localeCompare(memberHost(b))
+    );
+
+/** Members up against the majority an election needs, counting every member as voting. */
+export const memberQuorum = (cluster: OmClusterRow) => {
+  const members = cluster.services.filter((service) => !isRouter(service));
+  const up = members.filter(
+    (service) => service.status === 'SERVICE_STATUS_UP'
+  ).length;
+  const majority = Math.floor(members.length / 2) + 1;
+  return {
+    up,
+    total: members.length,
+    majority,
+    tolerates: Math.max(0, up - majority),
+  };
+};
+
+export const memberMetrics = (
+  service: OmService,
+  metrics: Record<string, MemberMetrics> | undefined
+) => (service.service_id ? metrics?.[service.service_id] : undefined);
+
+/** The member with the least free space on its data directory's filesystem. */
+export const lowestFreeDisk = (
+  cluster: OmClusterRow,
+  metrics: Record<string, MemberMetrics> | undefined
+) => {
+  let min: { bytes: number; host: string; daysLeft?: number } | null = null;
+  for (const service of cluster.services) {
+    const reading = memberMetrics(service, metrics);
+    const bytes = reading?.diskFreeBytes;
+    if (bytes !== undefined && (!min || bytes < min.bytes)) {
+      min = {
+        bytes,
+        host: memberHost(service),
+        daysLeft: reading?.diskDaysLeft,
+      };
+    }
+  }
+  return min;
+};

@@ -184,3 +184,32 @@ export function pluralize(
 ): string {
   return count === 1 ? singular : plural;
 }
+
+/** `12.3%`: the plugin's one percentage format. */
+export function formatPercent(percent: number, digits = 1): string {
+  return `${percent.toFixed(digits)}%`;
+}
+
+const COMPACT_NUMBER = new Intl.NumberFormat('en', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+/** `3.1K`, `650`, `1.2M`: rates and counts that only need their magnitude. */
+export function formatCompactNumber(value: number): string {
+  return COMPACT_NUMBER.format(value);
+}
+
+const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+
+/** `61 GiB`, `1.6 TiB`: one decimal below 10, whole numbers above. */
+export function formatBytes(bytes: number): string {
+  let value = Math.max(0, bytes);
+  let unit = 0;
+  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const digits = value < 10 && unit > 0 ? 1 : 0;
+  return `${value.toFixed(digits)} ${BYTE_UNITS[unit]}`;
+}

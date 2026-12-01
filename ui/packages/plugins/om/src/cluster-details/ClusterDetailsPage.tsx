@@ -24,10 +24,57 @@ import { OmError } from '../components/OmError';
 import { SnapshotBar } from '../components/SnapshotBar';
 import { toClusterRows } from '../topology';
 import { useOmTopology } from '../topologyHooks';
+import type { OmClusterRow, OmTopologySnapshotEnvelope } from '../types';
 import { useOmBase } from '../useOmBase';
 import { Messages } from './ClusterDetails.messages';
+import { AtAGlance } from './components/at-a-glance';
 import { ClusterHeader } from './components/cluster-header';
 import { MembersTable } from './components/members-table';
+import { useClusterMetrics } from './useClusterMetrics';
+
+const ClusterDetails = ({
+  cluster,
+  clusters,
+  snapshot,
+}: {
+  cluster: OmClusterRow;
+  clusters: OmClusterRow[];
+  snapshot: OmTopologySnapshotEnvelope;
+}) => {
+  const metrics = useClusterMetrics(cluster);
+  return (
+    <Stack gap={3} data-testid="om-cluster-details">
+      <ClusterHeader
+        cluster={cluster}
+        clusters={clusters}
+        metrics={metrics.data}
+      />
+      <Stack gap={1}>
+        <SnapshotBar envelope={snapshot} />
+        {metrics.error && (
+          <OmError
+            placement="load"
+            severity="warning"
+            title={Messages.metricsError}
+            messages={[Messages.metricsErrorDetail, metrics.error.message]}
+          />
+        )}
+      </Stack>
+      {cluster.type !== 'CLUSTER_TYPE_SHARDED' && (
+        <AtAGlance
+          cluster={cluster}
+          metrics={metrics.data}
+          metricsStatus={metrics.status}
+        />
+      )}
+      <MembersTable
+        cluster={cluster}
+        metrics={metrics.data?.members}
+        metricsStatus={metrics.status}
+      />
+    </Stack>
+  );
+};
 
 /** One cluster, read out of the same snapshot the Fleet list shows. */
 export const ClusterDetailsPage = () => {
@@ -63,10 +110,10 @@ export const ClusterDetailsPage = () => {
   }
 
   return (
-    <Stack gap={3} data-testid="om-cluster-details">
-      <ClusterHeader cluster={cluster} clusters={clusters} />
-      <SnapshotBar envelope={data.snapshot} />
-      <MembersTable cluster={cluster} />
-    </Stack>
+    <ClusterDetails
+      cluster={cluster}
+      clusters={clusters}
+      snapshot={data.snapshot}
+    />
   );
 };

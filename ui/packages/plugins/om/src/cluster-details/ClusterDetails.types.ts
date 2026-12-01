@@ -15,10 +15,50 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { OmService } from '../types';
+
 export type MemberRole = 'primary' | 'secondary' | 'arbiter' | 'router';
+
+/** Which readings the Members table shows. */
+export type MemberView = 'database' | 'infrastructure';
 
 export interface MemberGroup {
   /** Sorts groups in display order and tells them apart. */
   key: string;
   label: string;
+}
+
+/** One member's live readings; a missing one was not collected. */
+export interface MemberMetrics {
+  opsPerSecond?: number;
+  /** Assertions per operation. */
+  errorRatio?: number;
+  connections?: number;
+  memoryRatio?: number;
+  networkBytesPerSecond?: number;
+  /** Of the filesystem holding the data directory. */
+  diskUsedRatio?: number;
+  diskFreeBytes?: number;
+  /** How long the free space lasts at the last 6 hours' rate; absent when not shrinking. */
+  diskDaysLeft?: number;
+}
+
+export interface ClusterMetrics {
+  /** Keyed by service id. */
+  members: Record<string, MemberMetrics>;
+  region?: string;
+  fcv?: number;
+  writeLatencyMs?: number;
+  writeLatencyBaselineMs?: number;
+  lastBackupAt: string | null;
+  pitrEnabled?: boolean;
+}
+
+/** Whether the cluster's readings have arrived, or could not be read. */
+export type MetricsStatus = 'pending' | 'unavailable' | 'ready';
+
+export interface MemberRow extends OmService {
+  /** Absent until the readings arrive, and when the member has no service id. */
+  metrics?: MemberMetrics;
+  metricsStatus: MetricsStatus;
 }

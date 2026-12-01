@@ -16,99 +16,101 @@
  */
 
 import { useMemo } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { Table } from '@percona/peak-ui';
 import { MRT_ExpandButton } from 'material-react-table';
-import { RowOverflowMenu } from '../../../components/RowOverflowMenu';
-import { serviceDashboardPath } from '../../../components/ServiceLink';
-import type { OmClusterRow, OmService } from '../../../types';
+import type { OmClusterRow } from '../../../types';
 import { useTableUrlState } from '../../../useTableUrlState';
-import { availableMemberActions } from '../../ClusterDetails.actions';
 import {
   MEMBERS_TABLE_NAME,
   MEMBERS_URL_STATE,
 } from '../../ClusterDetails.constants';
 import { Messages } from '../../ClusterDetails.messages';
+import type {
+  MemberMetrics,
+  MemberRow,
+  MemberView,
+  MetricsStatus,
+} from '../../ClusterDetails.types';
 import {
   compareMembers,
   memberGroup,
-  memberHost,
-  memberRole,
+  memberMetrics,
 } from '../../ClusterDetails.utils';
+import { MemberActions } from './MemberActions';
+import { MembersSummary } from './MembersSummary';
 import {
+  COLUMN_VISIBILITY,
   GROUPED,
-  HIDE_GROUP_COLUMN,
   MEMBER_COLUMNS,
   UNGROUPED,
 } from './MembersTable.constants';
+import { useMemberView } from './MembersTable.hooks';
 
-const MembersSummary = ({ cluster }: { cluster: OmClusterRow }) => (
-  <Stack direction="row" alignItems="baseline" gap={1.5} flexWrap="wrap">
-    <Typography variant="h6" component="h2">
-      {Messages.members.title}
-    </Typography>
-    <Typography
-      variant="body2"
-      color="text.secondary"
-      data-testid="om-members-reachable"
-    >
-      {Messages.members.reachable(cluster.up_services, cluster.total_services)}
-    </Typography>
-    <Typography
-      variant="body2"
-      color={cluster.down_services ? 'error.main' : 'success.main'}
-    >
-      {cluster.down_services
-        ? Messages.members.down(cluster.down_services)
-        : Messages.members.allHealthy}
-    </Typography>
-  </Stack>
-);
-
-const MemberActions = ({ service }: { service: OmService }) => (
-  <RowOverflowMenu label={Messages.members.actions(memberHost(service))}>
-    {(close) => [
-      <MenuItem
-        key="dashboards"
-        component={RouterLink}
-        to={serviceDashboardPath(service.service_name)}
-        onClick={close}
-      >
-        {Messages.members.openDashboards}
-      </MenuItem>,
-      ...availableMemberActions(memberRole(service)).map((action) => (
-        <MenuItem key={action.id} onClick={close}>
-          {action.label}
-        </MenuItem>
-      )),
-    ]}
-  </RowOverflowMenu>
-);
-
-export const MembersTable = ({ cluster }: { cluster: OmClusterRow }) => {
+export const MembersTable = ({
+  cluster,
+  metrics,
+  metricsStatus,
+}: {
+  cluster: OmClusterRow;
+  /** Keyed by service id. */
+  metrics?: Record<string, MemberMetrics>;
+  metricsStatus: MetricsStatus;
+}) => {
   const grouped = cluster.type === 'CLUSTER_TYPE_SHARDED';
+  const [view, setView] = useMemberView();
   // Groups appear in the order their first row arrives, so sort into group order first.
-  const data = useMemo(
+  const data = useMemo<MemberRow[]>(
     () =>
-      [...cluster.services].sort(
-        grouped
-          ? (a, b) =>
-              memberGroup(a).key.localeCompare(memberGroup(b).key) ||
-              compareMembers(a, b)
-          : compareMembers
-      ),
-    [cluster.services, grouped]
+      [...cluster.services]
+        .sort(
+          grouped
+            ? (a, b) =>
+                memberGroup(a).key.localeCompare(memberGroup(b).key) ||
+                compareMembers(a, b)
+            : compareMembers
+        )
+        .map((service) => ({
+          ...service,
+          metrics: memberMetrics(service, metrics),
+          metricsStatus,
+        })),
+    [cluster.services, grouped, metrics, metricsStatus]
   );
   const tableProps = useTableUrlState(MEMBERS_URL_STATE);
 
   return (
     <Paper variant="outlined" sx={{ p: 2 }} data-testid="om-members-section">
       <Stack gap={2}>
-        <MembersSummary cluster={cluster} />
+        <Stack
+          direction="row"
+          justifyContent="space-between"
+          alignItems="center"
+          gap={2}
+          flexWrap="wrap"
+        >
+          <MembersSummary cluster={cluster} />
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={view}
+            onChange={(_event, next: MemberView | null) =>
+              next && setView(next)
+            }
+            aria-label={Messages.members.views.label}
+          >
+            <ToggleButton value="infrastructure">
+              {Messages.members.views.infrastructure}
+            </ToggleButton>
+            <ToggleButton value="database">
+              {Messages.members.views.database}
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
         <Table
           {...tableProps}
           tableName={MEMBERS_TABLE_NAME}
@@ -178,7 +180,7 @@ export const MembersTable = ({ cluster }: { cluster: OmClusterRow }) => {
           state={{
             ...tableProps.state,
             grouping: grouped ? GROUPED : UNGROUPED,
-            columnVisibility: HIDE_GROUP_COLUMN,
+            columnVisibility: COLUMN_VISIBILITY[view],
           }}
           initialState={{ density: 'compact', expanded: true }}
         />

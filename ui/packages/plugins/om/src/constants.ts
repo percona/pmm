@@ -307,6 +307,8 @@ export const UNAVAILABLE_PHRASE: Record<OmUnavailableReason, string> = {
   // The fleet document answers in a tenth of a second while the scan results are a
   // second request that may still be in flight; reporting "not scanned yet" during
   // that window states a fact about them before they have answered.
+  metrics_unavailable:
+    'Metrics unavailable — Operations could not read them from VictoriaMetrics, so this says nothing about the value itself.',
   inventory_pending:
     'Loading scan results — Operations has not answered yet, so whether it has a row for this service is not known. The monitoring columns come from PMM and are already current.',
 };

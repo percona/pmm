@@ -19,6 +19,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OmTopologyResponse } from '../types';
+import type { ClusterMetrics, MetricsStatus } from './ClusterDetails.types';
 import {
   cluster,
   replicaSetCluster,
@@ -29,9 +30,13 @@ import {
 import { LocationProbe, PmmTheme } from '../../tests/testUtils';
 import { ClusterDetailsPage } from './ClusterDetailsPage';
 
-const { useOmTopology } = vi.hoisted(() => ({ useOmTopology: vi.fn() }));
+const { useOmTopology, useClusterMetrics } = vi.hoisted(() => ({
+  useOmTopology: vi.fn(),
+  useClusterMetrics: vi.fn(),
+}));
 
 vi.mock('../topologyHooks', () => ({ useOmTopology }));
+vi.mock('./useClusterMetrics', () => ({ useClusterMetrics }));
 vi.mock('../inventoryHooks', () => ({
   useLastScanFinishedAt: () => ({ status: 'ready', finishedAt: null }),
 }));
@@ -44,6 +49,35 @@ const loaded = (data: OmTopologyResponse) =>
     error: null,
     dataUpdatedAt: 0,
   });
+
+const withMetrics = (
+  data: ClusterMetrics | undefined,
+  rest: { status?: MetricsStatus; error?: Error | null } = {}
+) =>
+  useClusterMetrics.mockReturnValue({
+    data,
+    status: 'ready',
+    error: null,
+    ...rest,
+  });
+
+const readings = (): ClusterMetrics => ({
+  members: {
+    'rpt-1-id': {
+      opsPerSecond: 3100,
+      errorRatio: 0.0005,
+      connections: 340,
+      diskFreeBytes: 180 * 1024 ** 3,
+    },
+    'rpt-3-id': { diskFreeBytes: 61 * 1024 ** 3, diskDaysLeft: 26.4 },
+  },
+  region: 'eu-central-1',
+  fcv: 6,
+  writeLatencyMs: 31.2,
+  writeLatencyBaselineMs: 18,
+  lastBackupAt: null,
+  pitrEnabled: true,
+});
 
 const estate = () =>
   topology([
@@ -89,6 +123,7 @@ const memberRows = () =>
 describe('ClusterDetailsPage', () => {
   beforeEach(() => {
     loaded(estate());
+    withMetrics(readings());
   });
 
   it('shows progress while the snapshot loads', () => {
@@ -285,6 +320,114 @@ describe('ClusterDetailsPage', () => {
         'rs-a1 member',
         'rs-b1 member',
       ]);
+    });
+  });
+
+  describe('metrics', () => {
+    const tile = (title: string) =>
+      screen
+        .getAllByTestId('om-glance-tile')
+        .find((element) => element.textContent?.includes(title)) as HTMLElement;
+
+    it('adds FCV and region to the header', () => {
+      renderPage('rs-id');
+
+      const chips = screen.getByTestId('om-cluster-chips');
+      expect(chips).toHaveTextContent('FCV 6.0');
+      expect(chips).toHaveTextContent('eu-central-1');
+    });
+
+    it('sums up a replica set at a glance', () => {
+      renderPage('rs-id');
+
+      expect(tile('Min oplog window')).toHaveTextContent(
+        /55m.*rpt-1\.eu.*target ≥ 1h/
+      );
+      expect(
+        within(tile('Min oplog window')).getByTestId('om-glance-status-warning')
+      ).toBeInTheDocument();
+      expect(tile('Last successful backup')).toHaveTextContent(
+        '—No PBM backup foundPITR continuous'
+      );
+      expect(tile('Lowest free disk')).toHaveTextContent(
+        '61 GiBrpt-3.eu~26 days at current growth'
+      );
+      expect(tile('Write latency (avg)')).toHaveTextContent(
+        '31 mslast 5 min7-day average 18 ms'
+      );
+      expect(tile('Failover candidate')).toHaveTextContent(
+        /rpt-2\.eu.*lag 0s.*next: rpt-3\.eu \(lag 45s\)/
+      );
+      expect(tile('Members up')).toHaveTextContent(
+        '3 / 3majority needs 2tolerates 1 failure'
+      );
+    });
+
+    it('leaves the replica set tiles off a standalone, and the section off a sharded cluster', () => {
+      renderPage('solo-id');
+      expect(screen.getAllByTestId('om-glance-tile')).toHaveLength(4);
+      expect(screen.getByText('Standalone at a glance')).toBeInTheDocument();
+    });
+
+    it('shows no at-a-glance section for a sharded cluster', () => {
+      renderPage('sharded-id');
+      expect(screen.queryByTestId('om-at-a-glance')).toBeNull();
+    });
+
+    it('fills the members’ database readings, and says what was not collected', () => {
+      renderPage('rs-id');
+
+      const [primary, secondary] = memberRows();
+      expect(primary).toHaveTextContent('3.1K');
+      expect(primary).toHaveTextContent('0.05%');
+      expect(primary).toHaveTextContent('340');
+      expect(
+        within(secondary).getAllByLabelText(/^Not collected/).length
+      ).toBeGreaterThan(0);
+    });
+
+    it('switches the members to infrastructure readings, kept in the URL', () => {
+      renderPage('rs-id');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Infrastructure metrics' })
+      );
+
+      expect(screen.getByRole('columnheader', { name: /^CPU/ })).toBeVisible();
+      expect(
+        screen.queryByRole('columnheader', { name: /^Ops\/s/ })
+      ).toBeNull();
+      expect(memberRows()[0]).toHaveTextContent('1.0%');
+      expect(memberRows()[0]).toHaveTextContent('180 GiB');
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        'members.view=infrastructure'
+      );
+    });
+
+    it('shows placeholders while the readings load', () => {
+      withMetrics(undefined, { status: 'pending' });
+      renderPage('rs-id');
+
+      expect(
+        within(tile('Write latency (avg)')).queryByText('31 ms')
+      ).toBeNull();
+      expect(memberRows()[0].querySelector('.MuiSkeleton-root')).not.toBeNull();
+    });
+
+    it('warns when the readings cannot be read, and keeps the rest of the page', () => {
+      withMetrics(undefined, {
+        status: 'unavailable',
+        error: new Error('Forbidden'),
+      });
+      renderPage('rs-id');
+
+      expect(
+        screen.getByText('Could not read the cluster’s metrics')
+      ).toBeInTheDocument();
+      expect(screen.getByText('Forbidden')).toBeInTheDocument();
+      expect(
+        within(memberRows()[0]).getAllByLabelText(/^Metrics unavailable/).length
+      ).toBeGreaterThan(0);
+      expect(memberRows()).toHaveLength(3);
     });
   });
 });

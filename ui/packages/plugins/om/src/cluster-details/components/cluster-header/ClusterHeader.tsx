@@ -26,6 +26,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import InsightsIcon from '@mui/icons-material/Insights';
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import { MenuButton } from '@percona/peak-ui';
 import { CLUSTER_TYPE_LABEL } from '../../../constants';
 import { ClusterHealthBadge } from '../../../fleet-clusters-tab/components/cluster-health-badge';
@@ -39,6 +40,7 @@ import type { OmClusterRow } from '../../../types';
 import { useOmBase } from '../../../useOmBase';
 import { AVAILABLE_CLUSTER_ACTIONS } from '../../ClusterDetails.actions';
 import { Messages } from '../../ClusterDetails.messages';
+import type { ClusterMetrics } from '../../ClusterDetails.types';
 import {
   buildConnectionString,
   clusterDashboardPath,
@@ -70,9 +72,11 @@ const HeaderChip = ({
 export const ClusterHeader = ({
   cluster,
   clusters,
+  metrics,
 }: {
   cluster: OmClusterRow;
   clusters: OmClusterRow[];
+  metrics?: ClusterMetrics;
 }) => {
   const base = useOmBase();
   const replicaSet = singleReplicaSet(cluster);
@@ -125,10 +129,20 @@ export const ClusterHeader = ({
           {cluster.versions.length > 0 && (
             <HeaderChip label={<ClusterVersionCell cluster={cluster} />} />
           )}
+          {metrics?.fcv !== undefined && (
+            <HeaderChip label={Messages.header.fcv(metrics.fcv.toFixed(1))} />
+          )}
           <HeaderChip
             label={environmentLabel(cluster)}
             title={Messages.header.environment}
           />
+          {metrics?.region && (
+            <HeaderChip
+              icon={<LocationOnOutlinedIcon fontSize="small" />}
+              label={metrics.region}
+              title={Messages.header.region}
+            />
+          )}
         </Stack>
       </Stack>
       <Stack

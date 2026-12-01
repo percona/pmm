@@ -29,6 +29,10 @@ import {
   buildConnectionString,
   clusterDashboardPath,
   compareMembers,
+  failoverCandidates,
+  lowestFreeDisk,
+  memberQuorum,
+  minOplogWindow,
   memberGroup,
   memberHost,
   memberLag,
@@ -176,5 +180,67 @@ describe('members', () => {
 
   it('counts shards without the config servers', () => {
     expect(shardCount(row(shardedCluster()))).toBe(2);
+  });
+});
+
+describe('glance readings', () => {
+  it('finds the smallest oplog window and its host', () => {
+    expect(minOplogWindow(row(replicaSetCluster()))).toEqual({
+      seconds: 3300,
+      host: 'rpt-1.eu',
+    });
+    expect(
+      minOplogWindow(row(cluster({ services: [service({})] })))
+    ).toBeNull();
+  });
+
+  it('offers healthy secondaries as failover candidates, least behind first', () => {
+    const candidates = failoverCandidates(
+      row(
+        replicaSetCluster({
+          services: [
+            ...replicaSetCluster().services,
+            service({
+              service_name: 'rpt-4',
+              host: 'rpt-4.eu',
+              state: 'SECONDARY',
+              status: 'SERVICE_STATUS_DOWN',
+              replication_lag_seconds: 0,
+            }),
+          ],
+        })
+      )
+    );
+    expect(candidates.map((member) => member.host)).toEqual([
+      'rpt-2.eu',
+      'rpt-3.eu',
+    ]);
+  });
+
+  it('weighs members up against the majority an election needs', () => {
+    const quorum = memberQuorum(
+      row(
+        cluster({
+          services: [
+            service({}),
+            service({}),
+            service({ status: 'SERVICE_STATUS_DOWN' }),
+            service({ process_role: 'PROCESS_ROLE_MONGOS' }),
+          ],
+        })
+      )
+    );
+    expect(quorum).toEqual({ up: 2, total: 3, majority: 2, tolerates: 0 });
+  });
+
+  it('finds the member with the least free disk', () => {
+    const rs = row(replicaSetCluster());
+    expect(
+      lowestFreeDisk(rs, {
+        'rpt-1-id': { diskFreeBytes: 500 },
+        'rpt-2-id': { diskFreeBytes: 100, diskDaysLeft: 12 },
+      })
+    ).toEqual({ bytes: 100, host: 'rpt-2.eu', daysLeft: 12 });
+    expect(lowestFreeDisk(rs, undefined)).toBeNull();
   });
 });

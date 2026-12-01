@@ -17,8 +17,8 @@
 
 import type { ReactNode } from 'react';
 import Stack from '@mui/material/Stack';
-import Tooltip from '@mui/material/Tooltip';
 import type { MRT_ColumnDef } from 'material-react-table';
+import { withTooltip } from '../../../components/HeaderTooltip';
 import { Percent } from '../../../components/Metric';
 import { Unavailable } from '../../../components/Unavailable';
 import { clusterHealthRank } from '../../../topology';
@@ -41,13 +41,6 @@ import { OplogWindowValue, ReplicationLagValue } from '../threshold-value';
 import { UpdateAvailableChip } from '../update-available-chip';
 
 const { columns, columnTooltips } = Messages;
-
-/** A header with its definition on hover. */
-const withTooltip = (label: string, tooltip: string) => () => (
-  <Tooltip title={tooltip}>
-    <span>{label}</span>
-  </Tooltip>
-);
 
 export const DEFAULT_COLUMN: Partial<MRT_ColumnDef<OmClusterRow>> = {
   enableGlobalFilter: false,
