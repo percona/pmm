@@ -72,12 +72,14 @@ message BlockingTransaction {
   // Several blockers of a statement can be marked; none are when the lock graph is a cycle.
   bool root = 7;
   // Lock mode this transaction holds on the contended object, e.g. "X,REC_NOT_GAP" for a row
-  // lock or "SHARED_READ" for a metadata lock. For a blocker that is itself waiting for a metadata
-  // lock with priority over this statement's request, such as a pending DDL, the mode it is waiting
-  // for, e.g. "EXCLUSIVE". Empty when the server did not report one.
+  // lock or "SHARED_READ" for a metadata lock, or the mode it is waiting for when
+  // blocking_lock_pending is set. Empty when the server did not report one.
   string blocking_lock_mode = 8;
   // True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.
   bool blocking_query_truncated = 9;
+  // True when blocking_lock_mode is a metadata lock this transaction is still waiting for, such as
+  // a pending DDL's EXCLUSIVE, which takes priority over this statement's request.
+  bool blocking_lock_pending = 10;
 }
 
 // QueryMySQLData holds MySQL-specific Real-Time Analytics query information, read from

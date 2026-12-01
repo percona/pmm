@@ -293,6 +293,36 @@ describe('BlockedByPanel', () => {
     expect(screen.getByText('SHARED_READ')).toBeInTheDocument();
   });
 
+  it('shows a pending DDL mode as one the blocker waits for, not one it holds', () => {
+    renderPanel(
+      [{ ...MDL_DDL, blockingLockMode: 'EXCLUSIVE', blockingLockPending: true }],
+      'sbtest.sbtest2',
+      '',
+      LockType.metadata,
+      'SHARED_READ'
+    );
+
+    expect(screen.getByText("Blocker's mode")).toBeInTheDocument();
+    expect(screen.getByText('Waiting for EXCLUSIVE')).toBeInTheDocument();
+    expect(screen.queryByText('EXCLUSIVE')).not.toBeInTheDocument();
+  });
+
+  it('marks a pending mode in the list of other blockers', () => {
+    renderPanel(
+      [
+        MDL_ROOT,
+        { ...MDL_DDL, blockingLockMode: 'EXCLUSIVE', blockingLockPending: true },
+      ],
+      'sbtest.sbtest2',
+      '',
+      LockType.metadata,
+      'SHARED_WRITE'
+    );
+
+    expect(screen.getByText('Waiting for EXCLUSIVE')).toBeInTheDocument();
+    expect(screen.getByText('SHARED_READ')).toBeInTheDocument();
+  });
+
   it('does not call an independent holder a transaction queued ahead', () => {
     renderPanel(
       [MDL_ROOT, { ...MDL_DDL, root: true, blockingLockMode: 'SHARED_WRITE' }],

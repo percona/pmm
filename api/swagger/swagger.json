@@ -41527,7 +41527,7 @@
                                   "x-order": 6
                                 },
                                 "blocking_lock_mode": {
-                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. For a blocker that is itself waiting for a metadata\nlock with priority over this statement's request, such as a pending DDL, the mode it is waiting\nfor, e.g. \"EXCLUSIVE\". Empty when the server did not report one.",
+                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock, or the mode it is waiting for when\nblocking_lock_pending is set. Empty when the server did not report one.",
                                   "type": "string",
                                   "x-order": 7
                                 },
@@ -41535,6 +41535,11 @@
                                   "description": "True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.",
                                   "type": "boolean",
                                   "x-order": 8
+                                },
+                                "blocking_lock_pending": {
+                                  "description": "True when blocking_lock_mode is a metadata lock this transaction is still waiting for, such as\na pending DDL's EXCLUSIVE, which takes priority over this statement's request.",
+                                  "type": "boolean",
+                                  "x-order": 9
                                 }
                               }
                             },

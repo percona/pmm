@@ -585,6 +585,7 @@ func TestCollectMetadataLockWaits(t *testing.T) {
 	assert.Nil(t, graph.blockers["411"][0].WaitDuration, "MDL waits have no recorded start time")
 	assert.Equal(t, 154*time.Second, graph.blockers["411"][0].BlockerTransactionDuration.AsDuration())
 	assert.Equal(t, "SHARED_READ", graph.blockers["411"][0].BlockingLockMode)
+	assert.False(t, graph.blockers["411"][0].BlockingLockPending, "409 holds its lock")
 
 	// The queued SELECT names the pending ALTER, not the compatible holder; the ALTER names 409,
 	// the root.
@@ -592,6 +593,7 @@ func TestCollectMetadataLockWaits(t *testing.T) {
 	require.Len(t, graph.blockers["412"], 1)
 	assert.Equal(t, int64(411), graph.blockers["412"][0].BlockingConnId)
 	assert.Equal(t, "EXCLUSIVE", graph.blockers["412"][0].BlockingLockMode, "the mode the ALTER waits for")
+	assert.True(t, graph.blockers["412"][0].BlockingLockPending, "the ALTER does not hold EXCLUSIVE yet")
 	assert.False(t, graph.blockers["412"][0].Root, "the ALTER is itself waiting, so it is not the cause")
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

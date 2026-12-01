@@ -196,7 +196,8 @@ A DDL statement that waits for an open transaction, such as an `ALTER TABLE`, re
 | `queries[].my_sql_payload.blocked_by[].blocking_query_truncated` | boolean | Whether `blocking_query` might be cut short, by the same limits as `query_text_truncated` |
 | `queries[].my_sql_payload.blocked_by[].blocking_command` | string | Command the blocking connection is running. `Sleep` means it's idle inside an open transaction |
 | `queries[].my_sql_payload.blocked_by[].blocking_username` | string | MySQL user of the blocking connection |
-| `queries[].my_sql_payload.blocked_by[].blocking_lock_mode` | string | Lock mode the blocking transaction holds |
+| `queries[].my_sql_payload.blocked_by[].blocking_lock_mode` | string | Lock mode the blocking transaction holds, or is waiting for when `blocking_lock_pending` is `true` |
+| `queries[].my_sql_payload.blocked_by[].blocking_lock_pending` | boolean | Whether `blocking_lock_mode` is a metadata lock the blocking transaction is still waiting for, such as the `EXCLUSIVE` lock of a queued DDL statement, which MySQL grants before the statement's own request |
 | `queries[].my_sql_payload.blocked_by[].wait_duration` | string | How long the statement has been waiting for this transaction. `null` for metadata locks |
 | `queries[].my_sql_payload.blocked_by[].blocker_transaction_duration` | string | How long the blocking transaction has been open |
 | `queries[].my_sql_payload.blocked_by[].root` | boolean | Whether the blocking transaction isn't waiting for a lock itself, which puts it at the head of the chain |

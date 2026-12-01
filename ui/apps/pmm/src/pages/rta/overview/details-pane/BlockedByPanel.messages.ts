@@ -27,6 +27,7 @@ export const Messages = {
     row: 'Row lock (InnoDB)',
     metadata: 'Metadata lock (MDL)',
   },
+  pendingMode: (mode: string) => `Waiting for ${mode}`,
   idleInTransaction: (age: string) => `Sleep · idle in transaction ${age}`,
   otherBlockers: (count: number) =>
     count === 1

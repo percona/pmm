@@ -960,6 +960,8 @@ type lockEdge struct {
 	blockingMode       string
 	waitingEventID     sql.NullInt64
 	waitingQuery       string
+	// blockingPending marks blockingMode as a metadata lock the blocker is still waiting for.
+	blockingPending bool
 	// compatible marks a lock that does not hold the waiter up; the row still identifies the waiter.
 	compatible bool
 }
@@ -1044,16 +1046,15 @@ var metadataLockSource = lockSource{
 		var blockerTrxPicos sql.NullInt64
 		var requestedMode, blockingMode, objectType sql.NullString
 		var blockingCommand, blockingUser, blockingQuery, lockedTable, waitingQuery sql.NullString
-		var blockingPending bool
 
 		err := rows.Scan(new(sql.RawBytes), &edge.waitingConnID, &edge.blockingConnID, &requestedMode, &blockingMode,
 			&blockingCommand, &blockingUser, &blockerTrxPicos, &blockingQuery, &lockedTable,
-			&objectType, &blockingPending, &edge.waitingEventID, &waitingQuery)
+			&objectType, &edge.blockingPending, &edge.waitingEventID, &waitingQuery)
 		if err != nil {
 			return nil, err
 		}
 
-		edge.compatible = !metadataLockHoldsUp(objectType.String, requestedMode.String, blockingMode.String, blockingPending)
+		edge.compatible = !metadataLockHoldsUp(objectType.String, requestedMode.String, blockingMode.String, edge.blockingPending)
 
 		edge.waitingQuery = waitingQuery.String
 
@@ -1243,6 +1244,7 @@ func (m *MySQLRTA) readLockEdges(ctx context.Context, source lockSource) (*sourc
 			WaitDuration:               edge.waitDuration,
 			BlockerTransactionDuration: edge.blockerTrxDuration,
 			BlockingLockMode:           edge.blockingMode,
+			BlockingLockPending:        edge.blockingPending,
 		})
 	}
 
