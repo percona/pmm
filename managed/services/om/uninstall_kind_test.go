@@ -247,6 +247,12 @@ func TestUninstallKindSubjectsAreMembersByID(t *testing.T) {
 func TestUninstallConfirmPhrase(t *testing.T) {
 	phrase := uninstallConfirmPhrase(uninstallOp(t, sampleUninstallParams()))
 	assert.Equal(t, "REMOVE rs-prod 012345", phrase)
+
+	nameless := sampleUninstallParams()
+	nameless.ClusterName = ""
+	phrase = uninstallConfirmPhrase(uninstallOp(t, nameless))
+	assert.Equal(t, "REMOVE 012345", phrase)
+	assert.NotContains(t, phrase, "  ")
 }
 
 func TestUninstallKindDeclaration(t *testing.T) {
