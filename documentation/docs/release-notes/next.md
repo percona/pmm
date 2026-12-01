@@ -12,6 +12,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
+- [PMM-15182](https://perconadev.atlassian.net/browse/PMM-15182): PMM Server no longer ships vmalert, an unused leftover from the old Integrated Alerting. Alerting is unaffected and stays in PMM Alerting. If you added your own rule files under `/srv/prometheus/rules` or through `rule_files` in `prometheus.base.yml`, they are no longer evaluated: recreate them as [Grafana alert or recording rules](../alert/alert_rules.md).
+
 ## ✅ Fixed issues
 
 - [PMM-15773](https://perconadev.atlassian.net/browse/PMM-15773): Fixed an issue where a node could stop sending metrics when another `vmagent` process held the metrics queue of PMM Client. PMM Client now stops a `vmagent` that was left running from before it started. If another process takes the queue later, PMM Client logs which process holds it. PMM Server load no longer rises while a `vmagent` keeps failing to start.
