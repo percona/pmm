@@ -5810,8 +5810,11 @@ type Operation struct {
 	// Per-host cleanup outcome a destructive kind records when a run is abandoned partway;
 	// empty for an operation that recorded none.
 	ResidualHosts []*ResidualHost `protobuf:"bytes,19,rep,name=residual_hosts,json=residualHosts,proto3" json:"residual_hosts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The om_bootstrap run an install operation created to carry out the install, once it
+	// has one; unset while an install is still checking, and for kinds that run no bootstrap.
+	BootstrapRunId *string `protobuf:"bytes,20,opt,name=bootstrap_run_id,json=bootstrapRunId,proto3,oneof" json:"bootstrap_run_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Operation) Reset() {
@@ -5975,6 +5978,13 @@ func (x *Operation) GetResidualHosts() []*ResidualHost {
 		return x.ResidualHosts
 	}
 	return nil
+}
+
+func (x *Operation) GetBootstrapRunId() string {
+	if x != nil && x.BootstrapRunId != nil {
+		return *x.BootstrapRunId
+	}
+	return ""
 }
 
 // ResidualHost is one host's cleanup outcome in an abandoned operation's residual-hosts record.
@@ -7250,7 +7260,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x03key\x18\x02 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x03keyB\r\n" +
 	"\v_cluster_id\"9\n" +
 	"\x1dDeleteSettingOverrideResponse\x12\x18\n" +
-	"\aremoved\x18\x01 \x01(\bR\aremoved\"\x8f\a\n" +
+	"\aremoved\x18\x01 \x01(\bR\aremoved\"\xd3\a\n" +
 	"\tOperation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12!\n" +
@@ -7278,13 +7288,15 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"not_before\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tnotBefore\x12;\n" +
 	"\vdeadline_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"deadlineAt\x12:\n" +
-	"\x0eresidual_hosts\x18\x13 \x03(\v2\x13.om.v1.ResidualHostR\rresidualHostsB\r\n" +
+	"\x0eresidual_hosts\x18\x13 \x03(\v2\x13.om.v1.ResidualHostR\rresidualHosts\x12-\n" +
+	"\x10bootstrap_run_id\x18\x14 \x01(\tH\x06R\x0ebootstrapRunId\x88\x01\x01B\r\n" +
 	"\v_cluster_idB\x16\n" +
 	"\x14_parent_operation_idB\x10\n" +
 	"\x0e_report_digestB\r\n" +
 	"\v_error_codeB\x0f\n" +
 	"\r_confirmed_byB\x0f\n" +
-	"\r_cancelled_by\"U\n" +
+	"\r_cancelled_byB\x13\n" +
+	"\x11_bootstrap_run_id\"U\n" +
 	"\fResidualHost\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x121\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x19.om.v1.ResidualHostStatusR\x06status\"\x8e\x03\n" +

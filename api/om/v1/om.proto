@@ -1293,6 +1293,9 @@ message Operation {
   // Per-host cleanup outcome a destructive kind records when a run is abandoned partway;
   // empty for an operation that recorded none.
   repeated ResidualHost residual_hosts = 19;
+  // The om_bootstrap run an install operation created to carry out the install, once it
+  // has one; unset while an install is still checking, and for kinds that run no bootstrap.
+  optional string bootstrap_run_id = 20;
 }
 
 // ResidualHostStatus is a host's cleanup outcome after a destructive operation is abandoned.

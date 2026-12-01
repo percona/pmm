@@ -38471,6 +38471,12 @@
                           }
                         },
                         "x-order": 18
+                      },
+                      "bootstrap_run_id": {
+                        "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 19
                       }
                     }
                   },
@@ -38672,6 +38678,12 @@
                         }
                       },
                       "x-order": 18
+                    },
+                    "bootstrap_run_id": {
+                      "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -38966,6 +38978,12 @@
                         }
                       },
                       "x-order": 18
+                    },
+                    "bootstrap_run_id": {
+                      "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -39183,6 +39201,12 @@
                         }
                       },
                       "x-order": 18
+                    },
+                    "bootstrap_run_id": {
+                      "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -39406,6 +39430,12 @@
                         }
                       },
                       "x-order": 18
+                    },
+                    "bootstrap_run_id": {
+                      "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
@@ -39623,6 +39653,12 @@
                         }
                       },
                       "x-order": 18
+                    },
+                    "bootstrap_run_id": {
+                      "description": "The om_bootstrap run an install operation created to carry out the install, once it\nhas one; unset while an install is still checking, and for kinds that run no bootstrap.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0
