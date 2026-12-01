@@ -20,9 +20,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
 	"gopkg.in/reform.v1"
 	"gopkg.in/reform.v1/dialects/postgresql"
@@ -47,6 +50,29 @@ func settingsService(t *testing.T) *Service {
 		Validate: func(v json.RawMessage) error { var n int; return json.Unmarshal(v, &n) },
 	}))
 	return &Service{db: db, l: logrus.WithField("test", t.Name()), settingsRegistry: reg}
+}
+
+func TestSettingsScope(t *testing.T) {
+	s := settingsService(t)
+	ctx := t.Context()
+
+	t.Run("both cluster_id and project_id is rejected", func(t *testing.T) {
+		cid, pid := "c", "p"
+		_, err := s.GetSettings(ctx, &omv1.GetSettingsRequest{ClusterId: &cid, ProjectId: &pid})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err))
+	})
+
+	t.Run("empty project_id is rejected", func(t *testing.T) {
+		empty := ""
+		_, err := s.GetSettings(ctx, &omv1.GetSettingsRequest{ProjectId: &empty})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err))
+	})
+
+	t.Run("a non-live project is rejected", func(t *testing.T) {
+		dead := uuid.New().String()
+		_, err := s.GetSettings(ctx, &omv1.GetSettingsRequest{ProjectId: &dead})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err))
+	})
 }
 
 func findSetting(settings []*omv1.OmSetting, key string) *omv1.OmSetting {

@@ -61,11 +61,15 @@ type ClientService interface {
 
 	ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams, opts ...ClientOption) (*ConfirmUninstallLivePlanOK, error)
 
+	CreateProject(params *CreateProjectParams, opts ...ClientOption) (*CreateProjectOK, error)
+
 	DeleteInventoryConfigOverride(params *DeleteInventoryConfigOverrideParams, opts ...ClientOption) (*DeleteInventoryConfigOverrideOK, error)
 
 	DeleteInventoryHost(params *DeleteInventoryHostParams, opts ...ClientOption) (*DeleteInventoryHostOK, error)
 
 	DeleteInventoryService(params *DeleteInventoryServiceParams, opts ...ClientOption) (*DeleteInventoryServiceOK, error)
+
+	DeleteProject(params *DeleteProjectParams, opts ...ClientOption) (*DeleteProjectOK, error)
 
 	DeleteSettingOverride(params *DeleteSettingOverrideParams, opts ...ClientOption) (*DeleteSettingOverrideOK, error)
 
@@ -80,6 +84,8 @@ type ClientService interface {
 	GetInventoryService(params *GetInventoryServiceParams, opts ...ClientOption) (*GetInventoryServiceOK, error)
 
 	GetOperation(params *GetOperationParams, opts ...ClientOption) (*GetOperationOK, error)
+
+	GetProject(params *GetProjectParams, opts ...ClientOption) (*GetProjectOK, error)
 
 	GetSettings(params *GetSettingsParams, opts ...ClientOption) (*GetSettingsOK, error)
 
@@ -99,6 +105,8 @@ type ClientService interface {
 
 	ListOperations(params *ListOperationsParams, opts ...ClientOption) (*ListOperationsOK, error)
 
+	ListProjects(params *ListProjectsParams, opts ...ClientOption) (*ListProjectsOK, error)
+
 	ListTopologyRuns(params *ListTopologyRunsParams, opts ...ClientOption) (*ListTopologyRunsOK, error)
 
 	ResumeOperation(params *ResumeOperationParams, opts ...ClientOption) (*ResumeOperationOK, error)
@@ -112,6 +120,8 @@ type ClientService interface {
 	TriggerUninstall(params *TriggerUninstallParams, opts ...ClientOption) (*TriggerUninstallOK, error)
 
 	UpdateInventoryConfig(params *UpdateInventoryConfigParams, opts ...ClientOption) (*UpdateInventoryConfigOK, error)
+
+	UpdateProject(params *UpdateProjectParams, opts ...ClientOption) (*UpdateProjectOK, error)
 
 	UpdateSettings(params *UpdateSettingsParams, opts ...ClientOption) (*UpdateSettingsOK, error)
 
@@ -339,6 +349,50 @@ func (a *Client) ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams
 }
 
 /*
+CreateProject creates a project
+
+Creates a project. The name must be non-blank and unique among live projects.
+*/
+func (a *Client) CreateProject(params *CreateProjectParams, opts ...ClientOption) (*CreateProjectOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewCreateProjectParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "CreateProject",
+		Method:             "POST",
+		PathPattern:        "/v1/om/projects",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &CreateProjectReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*CreateProjectOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*CreateProjectDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 DeleteInventoryConfigOverride reverts an inventory configuration field
 
 Removes the override for one field so it returns to whatever the deployment configured. Idempotent.
@@ -466,6 +520,50 @@ func (a *Client) DeleteInventoryService(params *DeleteInventoryServiceParams, op
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*DeleteInventoryServiceDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+DeleteProject deletes a project
+
+Deletes a project that has no live clusters. The Default project cannot be deleted; a released cluster keeps its project but does not block deletion.
+*/
+func (a *Client) DeleteProject(params *DeleteProjectParams, opts ...ClientOption) (*DeleteProjectOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewDeleteProjectParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "DeleteProject",
+		Method:             "DELETE",
+		PathPattern:        "/v1/om/projects/{project_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &DeleteProjectReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*DeleteProjectOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*DeleteProjectDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -774,6 +872,50 @@ func (a *Client) GetOperation(params *GetOperationParams, opts ...ClientOption) 
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*GetOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetProject gets a project
+
+Returns one project with its live cluster count.
+*/
+func (a *Client) GetProject(params *GetProjectParams, opts ...ClientOption) (*GetProjectOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetProjectParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetProject",
+		Method:             "GET",
+		PathPattern:        "/v1/om/projects/{project_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetProjectReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetProjectOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetProjectDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -1175,6 +1317,50 @@ func (a *Client) ListOperations(params *ListOperationsParams, opts ...ClientOpti
 }
 
 /*
+ListProjects lists projects
+
+Returns every live project with its live cluster count.
+*/
+func (a *Client) ListProjects(params *ListProjectsParams, opts ...ClientOption) (*ListProjectsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListProjectsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListProjects",
+		Method:             "GET",
+		PathPattern:        "/v1/om/projects",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListProjectsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListProjectsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListProjectsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 ListTopologyRuns lists collection runs
 
 Returns the recorded collection runs, newest first, with what each one saw and any errors it hit.
@@ -1478,6 +1664,50 @@ func (a *Client) UpdateInventoryConfig(params *UpdateInventoryConfigParams, opts
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*UpdateInventoryConfigDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+UpdateProject renames a project
+
+Changes a live project's name.
+*/
+func (a *Client) UpdateProject(params *UpdateProjectParams, opts ...ClientOption) (*UpdateProjectOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewUpdateProjectParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "UpdateProject",
+		Method:             "PUT",
+		PathPattern:        "/v1/om/projects/{project_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &UpdateProjectReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*UpdateProjectOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*UpdateProjectDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
