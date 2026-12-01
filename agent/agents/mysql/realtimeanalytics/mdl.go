@@ -126,9 +126,8 @@ var mdlScopedObjectTypes = map[string]struct{}{
 	"CHECK CONSTRAINT": {},
 }
 
-// metadataLockHoldsUp reports whether another connection's lock, granted or pending, keeps a request on the same object waiting.
-//
-// An unknown mode, such as MariaDB's BACKUP_* ones, counts as holding it up, so no real blocker is dropped.
+// metadataLockHoldsUp reports whether another connection's lock, granted or pending, keeps a request on the
+// same object waiting, counting an unknown mode such as MariaDB's BACKUP_* as holding it up.
 func metadataLockHoldsUp(objectType, requested, other string, otherPending bool) bool {
 	strategy := mdlObjectStrategy
 	if _, scoped := mdlScopedObjectTypes[objectType]; scoped {
@@ -150,11 +149,8 @@ func metadataLockHoldsUp(objectType, requested, other string, otherPending bool)
 	return modes&otherMode != 0
 }
 
-// mdlPendingPriorityCondition is SQL that is false for a pending lock g that cannot have priority over request w.
-//
-// It only narrows what metadataLockWaitsSQL reads; metadataLockHoldsUp still decides. The object and
-// scoped matrices agree on the modes they share, so one CASE on the requested mode serves both, and
-// an unknown mode on either side stays in.
+// mdlPendingPriorityCondition is SQL, one CASE for both strategies as they agree on shared modes, that is
+// false for a pending lock g that cannot have priority over request w.
 func mdlPendingPriorityCondition() string {
 	names := slices.Sorted(maps.Keys(mdlModeByName))
 

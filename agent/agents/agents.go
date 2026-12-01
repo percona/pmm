@@ -71,7 +71,7 @@ func IsRTAQuery(query string) bool {
 		// DIGEST_TEXT cut at max_digest_length carries no marker; a text ending inside a head, past
 		// the comma after RTAQueryTag and between tokens, cannot be a whole valid statement.
 		if len(shape) >= head.minLength && strings.HasPrefix(head.shape, shape) &&
-			!(isWordByte(shape[len(shape)-1]) && isWordByte(head.shape[len(shape)])) {
+			(!isWordByte(shape[len(shape)-1]) || !isWordByte(head.shape[len(shape)])) {
 			return true
 		}
 	}

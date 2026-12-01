@@ -42500,7 +42500,7 @@
                                   "x-order": 6
                                 },
                                 "blocking_lock_mode": {
-                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock, or the mode it is waiting for when\nblocking_lock_pending is set. Empty when the server did not report one.",
+                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" or \"SHARED_READ\",\nor waits for when blocking_lock_pending is set; empty when the server did not report one.",
                                   "type": "string",
                                   "x-order": 7
                                 },
@@ -42899,7 +42899,7 @@
                         "x-order": 6
                       },
                       "status_message": {
-                        "description": "Human-readable explanation of the status: why the session failed to start, or why its pmm-agent\nversion cannot run it, when status is ERROR; what it cannot collect when status is RUNNING.\nEmpty when there is nothing to report.",
+                        "description": "Why the session failed to start or its pmm-agent version cannot run it (status ERROR), or what it\ncannot collect (status RUNNING); empty when there is nothing to report.",
                         "type": "string",
                         "x-order": 7
                       }
@@ -43037,7 +43037,7 @@
                       "x-order": 6
                     },
                     "status_message": {
-                      "description": "Human-readable explanation of the status: why the session failed to start, or why its pmm-agent\nversion cannot run it, when status is ERROR; what it cannot collect when status is RUNNING.\nEmpty when there is nothing to report.",
+                      "description": "Why the session failed to start or its pmm-agent version cannot run it (status ERROR), or what it\ncannot collect (status RUNNING); empty when there is nothing to report.",
                       "type": "string",
                       "x-order": 7
                     }

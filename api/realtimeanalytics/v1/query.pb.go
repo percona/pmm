@@ -269,9 +269,8 @@ type BlockingTransaction struct {
 	// True when this blocker is not itself waiting for a lock (head of the blocking chain).
 	// Several blockers of a statement can be marked; none are when the lock graph is a cycle.
 	Root bool `protobuf:"varint,7,opt,name=root,proto3" json:"root,omitempty"`
-	// Lock mode this transaction holds on the contended object, e.g. "X,REC_NOT_GAP" for a row
-	// lock or "SHARED_READ" for a metadata lock, or the mode it is waiting for when
-	// blocking_lock_pending is set. Empty when the server did not report one.
+	// Lock mode this transaction holds on the contended object, e.g. "X,REC_NOT_GAP" or "SHARED_READ",
+	// or waits for when blocking_lock_pending is set; empty when the server did not report one.
 	BlockingLockMode string `protobuf:"bytes,8,opt,name=blocking_lock_mode,json=blockingLockMode,proto3" json:"blocking_lock_mode,omitempty"`
 	// True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.
 	BlockingQueryTruncated bool `protobuf:"varint,9,opt,name=blocking_query_truncated,json=blockingQueryTruncated,proto3" json:"blocking_query_truncated,omitempty"`

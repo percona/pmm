@@ -560,9 +560,8 @@ func TestCollectMetadataLockWaits(t *testing.T) {
 
 	m, mock := newMockedRTA(t)
 	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
-	// 409 holds SHARED_READ in an open transaction. 411's ALTER holds SHARED_UPGRADABLE and waits
-	// for EXCLUSIVE, which 409 blocks. 412's SELECT is compatible with every granted lock but
-	// queues behind the pending EXCLUSIVE; 412's own pending request does not hold up the ALTER.
+	// 409 holds SHARED_READ; 411's ALTER holds SHARED_UPGRADABLE and waits for EXCLUSIVE; 412's
+	// SELECT queues behind that pending EXCLUSIVE, and its own request does not hold up the ALTER.
 	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
 		AddRow(nil, 411, 409, "EXCLUSIVE", "SHARED_READ", "Sleep", "u@h", 154_000_000_000_000, "SELECT COUNT(*) FROM t", "db.t", "TABLE", false, nil, nil).
 		AddRow(nil, 411, 412, "EXCLUSIVE", "SHARED_READ", "Query", "u@h", nil, "SELECT c FROM t", "db.t", "TABLE", true, nil, nil).

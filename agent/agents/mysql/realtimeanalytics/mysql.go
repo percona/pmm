@@ -241,12 +241,9 @@ LIMIT 5000`
 // metadataLockWaitsSQL reads the metadata-lock wait graph (e.g. a DDL behind an open transaction),
 // which data_lock_waits never shows; sys.schema_table_lock_waits needs EXECUTE on sys too.
 //
-// MDL waits are not recorded as such, so each PENDING request is paired with the other locks on the
-// same object that can hold it up: every GRANTED one, and the PENDING ones whose mode can have
-// priority over it, so N statements queued behind one DDL make N rows, not N². Of those pairs, the
-// agent keeps the ones MySQL's compatibility rules make a wait (metadataLockHoldsUp): an incompatible
-// holder, or a pending request with priority (a statement queued behind a pending DDL names the DDL,
-// which names its own holders). STRAIGHT_JOIN drives from the PENDING side, empty on a healthy server.
+// MDL waits are not recorded, so each PENDING request is paired with the GRANTED and higher-priority
+// PENDING locks on its object, for metadataLockHoldsUp to judge.
+// STRAIGHT_JOIN drives from the PENDING side, empty on a healthy server.
 // Objects compare NULL-safely: GLOBAL, COMMIT and BACKUP LOCK rows have no schema or name.
 // ORDER BY puts a connection's granted lock before its pending one, so the held mode is reported.
 // The transaction timer is read only while ACTIVE: its row keeps the final value after commit.
@@ -738,7 +735,8 @@ func (m *MySQLRTA) probeCurrentQueries(ctx context.Context) error {
 // MySQL 8.0) the table is empty, which looks like a server with no waits.
 const metadataLockInstrument = "wait/lock/metadata/sql/mdl"
 
-// checkMetadataLockInstrument disables the metadata lock source unless its instrument is on, so an empty table is never reported as NOT_BLOCKED.
+// checkMetadataLockInstrument disables the metadata lock source unless its instrument is on, so an
+// empty table is never reported as NOT_BLOCKED.
 func (m *MySQLRTA) checkMetadataLockInstrument(ctx context.Context) {
 	var enabled string
 	err := m.db.QueryRowContext(ctx,
@@ -1436,7 +1434,8 @@ func (m *MySQLRTA) buildQueryData(row map[string]any, graph *blockingGraph) *rta
 	}
 }
 
-// waitingStatementMatches reports whether row is the statement the lock graph saw waiting: by event id, else by text, else true.
+// waitingStatementMatches reports whether row is the statement the lock graph saw waiting: by event
+// id, else by text, else true.
 func waitingStatementMatches(row map[string]any, lock waiterLock) bool {
 	if row["statement_event_id"] != nil && lock.waitingEventID.Valid {
 		return mapInt(row, "statement_event_id") == lock.waitingEventID.Int64
@@ -1451,12 +1450,8 @@ func waitingStatementMatches(row map[string]any, lock waiterLock) bool {
 		return true
 	}
 
-	// Both texts are cut at 1024 bytes: current_statement is PROCESSLIST_INFO, and the waiting query
-	// is INNODB_TRX.trx_query (row locks) or PROCESSLIST_INFO (metadata locks). A cut can split a
-	// multibyte character, which the server may drop, so a text within utf8.UTFMax-1 bytes of the
-	// limit counts as cut. A shorter text is whole: as a prefix it would match a different statement,
-	// such as WHERE id=1 against WHERE id=12.
-
+	// Both sources cut at 1024 bytes, maybe dropping a split multibyte character; a shorter text is
+	// whole, and as a prefix would match WHERE id=1 against WHERE id=12.
 	shorter, longer := statement, lock.waitingQuery
 	if len(shorter) > len(longer) {
 		shorter, longer = longer, shorter

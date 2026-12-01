@@ -74,9 +74,8 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
     onServiceIdsChange(serviceIds);
   };
 
-  // The keyboard never reaches the cluster row's onClick: MUI's Enter selection drops cluster
-  // options (see getServiceIds). Space toggles only a row reached with the arrow keys while the
-  // search is empty, so it still types a space into a search.
+  // The keyboard never reaches the cluster row's onClick (MUI's Enter drops cluster options, see
+  // getServiceIds); Space toggles an arrow-key row only while the search is empty, else types a space.
   const handleKeyDown = (
     event: React.KeyboardEvent<HTMLDivElement> & {
       defaultMuiPrevented?: boolean;
