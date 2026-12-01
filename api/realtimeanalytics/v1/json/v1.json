@@ -209,7 +209,7 @@
                             "x-order": 8
                           },
                           "blocked_status": {
-                            "description": "BlockedStatus says whether a statement is waiting for a lock.\n\n - BLOCKED_STATUS_UNSPECIFIED: The lock graph could not be read, so nothing is known about this statement's waiting.\n - BLOCKED_STATUS_NOT_BLOCKED: The lock graph was read and this statement is not waiting for a lock.\n - BLOCKED_STATUS_BLOCKED: The statement is waiting for a lock; blocked_by names the transactions holding it and\nlock_type says which kind of lock is being waited on.\n - BLOCKED_STATUS_UNATTRIBUTED: The connection was waiting for a lock on a later statement than the one reported, so\nwhether the reported statement was blocked is unknown.",
+                            "description": "BlockedStatus says whether a statement is waiting for a lock.\n\n - BLOCKED_STATUS_UNSPECIFIED: Nothing is known about this statement's waiting: the lock graph could not be read or, for\nPostgreSQL, was too large to describe it within the agent's limit.\n - BLOCKED_STATUS_NOT_BLOCKED: The lock graph was read and this statement is not waiting for a lock.\n - BLOCKED_STATUS_BLOCKED: The statement is waiting for a lock; blocked_by names the transactions holding it and, for\nMySQL, lock_type says which kind of lock is being waited on.\n - BLOCKED_STATUS_UNATTRIBUTED: The connection was waiting for a lock on a later statement than the one reported, so\nwhether the reported statement was blocked is unknown.",
                             "type": "string",
                             "default": "BLOCKED_STATUS_UNSPECIFIED",
                             "enum": [
@@ -228,7 +228,7 @@
                               "type": "object",
                               "properties": {
                                 "blocking_conn_id": {
-                                  "description": "Connection id (processlist id) of the blocking transaction.",
+                                  "description": "Connection id of the blocking transaction: the processlist id for MySQL, the backend pid for PostgreSQL.",
                                   "type": "string",
                                   "format": "int64",
                                   "x-order": 0
@@ -239,17 +239,17 @@
                                   "x-order": 1
                                 },
                                 "blocking_command": {
-                                  "description": "Command the blocking connection is executing (\"Query\", \"Execute\", ...).\n\"Sleep\" means it is idle inside an open transaction and is running nothing at all.",
+                                  "description": "Command the blocking connection is executing (\"Query\", \"Execute\", ...).\n\"Sleep\" means it is idle inside an open transaction and is running nothing at all.\nFor PostgreSQL, the blocking session's state, such as \"idle in transaction\", or its backend\ntype for a background process.",
                                   "type": "string",
                                   "x-order": 2
                                 },
                                 "blocking_username": {
-                                  "description": "MySQL user name of the blocking connection.",
+                                  "description": "User name of the blocking connection.",
                                   "type": "string",
                                   "x-order": 3
                                 },
                                 "wait_duration": {
-                                  "description": "How long the waiting statement has been waiting on this blocker.",
+                                  "description": "How long the waiting statement has been waiting on this blocker. For PostgreSQL, how long the\nsession has waited for its lock, the same for each of its blockers.",
                                   "type": "string",
                                   "x-order": 4
                                 },
@@ -264,7 +264,7 @@
                                   "x-order": 6
                                 },
                                 "blocking_lock_mode": {
-                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. Empty when the server did not report one.",
+                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. Empty when the server did not report one, and\nalways for PostgreSQL.",
                                   "type": "string",
                                   "x-order": 7
                                 },
@@ -379,7 +379,7 @@
                             "x-order": 10
                           },
                           "blocked_status": {
-                            "description": "BlockedStatus says whether a statement is waiting for a lock.\n\n - BLOCKED_STATUS_UNSPECIFIED: The lock graph could not be read, so nothing is known about this statement's waiting.\n - BLOCKED_STATUS_NOT_BLOCKED: The lock graph was read and this statement is not waiting for a lock.\n - BLOCKED_STATUS_BLOCKED: The statement is waiting for a lock; blocked_by names the transactions holding it and\nlock_type says which kind of lock is being waited on.\n - BLOCKED_STATUS_UNATTRIBUTED: The connection was waiting for a lock on a later statement than the one reported, so\nwhether the reported statement was blocked is unknown.",
+                            "description": "BlockedStatus says whether a statement is waiting for a lock.\n\n - BLOCKED_STATUS_UNSPECIFIED: Nothing is known about this statement's waiting: the lock graph could not be read or, for\nPostgreSQL, was too large to describe it within the agent's limit.\n - BLOCKED_STATUS_NOT_BLOCKED: The lock graph was read and this statement is not waiting for a lock.\n - BLOCKED_STATUS_BLOCKED: The statement is waiting for a lock; blocked_by names the transactions holding it and, for\nMySQL, lock_type says which kind of lock is being waited on.\n - BLOCKED_STATUS_UNATTRIBUTED: The connection was waiting for a lock on a later statement than the one reported, so\nwhether the reported statement was blocked is unknown.",
                             "type": "string",
                             "default": "BLOCKED_STATUS_UNSPECIFIED",
                             "enum": [
@@ -391,14 +391,14 @@
                             "x-order": 11
                           },
                           "blocked_by": {
-                            "description": "Sessions holding up this one, ordered by pid: its pg_blocking_pids() and, transitively, theirs;\npast the agent's limit on blocker entries, only the roots of that chain.\nblocking_conn_id is the blocker's pid, 0 for a prepared transaction, and blocking_command its\nstate, or its backend type for a background process.",
+                            "description": "Sessions holding up this one, ordered by pid: its pg_blocking_pids() and, transitively, theirs;\npast the agent's limit on blocker entries, only the roots of that chain, or only the first of them.\nblocking_conn_id is the blocker's pid, 0 for a prepared transaction, and blocking_command its\nstate, or its backend type for a background process.",
                             "type": "array",
                             "items": {
                               "description": "BlockingTransaction describes a transaction holding a lock that a statement is waiting for.",
                               "type": "object",
                               "properties": {
                                 "blocking_conn_id": {
-                                  "description": "Connection id (processlist id) of the blocking transaction.",
+                                  "description": "Connection id of the blocking transaction: the processlist id for MySQL, the backend pid for PostgreSQL.",
                                   "type": "string",
                                   "format": "int64",
                                   "x-order": 0
@@ -409,17 +409,17 @@
                                   "x-order": 1
                                 },
                                 "blocking_command": {
-                                  "description": "Command the blocking connection is executing (\"Query\", \"Execute\", ...).\n\"Sleep\" means it is idle inside an open transaction and is running nothing at all.",
+                                  "description": "Command the blocking connection is executing (\"Query\", \"Execute\", ...).\n\"Sleep\" means it is idle inside an open transaction and is running nothing at all.\nFor PostgreSQL, the blocking session's state, such as \"idle in transaction\", or its backend\ntype for a background process.",
                                   "type": "string",
                                   "x-order": 2
                                 },
                                 "blocking_username": {
-                                  "description": "MySQL user name of the blocking connection.",
+                                  "description": "User name of the blocking connection.",
                                   "type": "string",
                                   "x-order": 3
                                 },
                                 "wait_duration": {
-                                  "description": "How long the waiting statement has been waiting on this blocker.",
+                                  "description": "How long the waiting statement has been waiting on this blocker. For PostgreSQL, how long the\nsession has waited for its lock, the same for each of its blockers.",
                                   "type": "string",
                                   "x-order": 4
                                 },
@@ -434,7 +434,7 @@
                                   "x-order": 6
                                 },
                                 "blocking_lock_mode": {
-                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. Empty when the server did not report one.",
+                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. Empty when the server did not report one, and\nalways for PostgreSQL.",
                                   "type": "string",
                                   "x-order": 7
                                 },

@@ -939,10 +939,11 @@ type SearchQueriesOKBodyQueriesItems0MySQLPayload struct {
 
 	// BlockedStatus says whether a statement is waiting for a lock.
 	//
-	//  - BLOCKED_STATUS_UNSPECIFIED: The lock graph could not be read, so nothing is known about this statement's waiting.
+	//  - BLOCKED_STATUS_UNSPECIFIED: Nothing is known about this statement's waiting: the lock graph could not be read or, for
+	// PostgreSQL, was too large to describe it within the agent's limit.
 	//  - BLOCKED_STATUS_NOT_BLOCKED: The lock graph was read and this statement is not waiting for a lock.
-	//  - BLOCKED_STATUS_BLOCKED: The statement is waiting for a lock; blocked_by names the transactions holding it and
-	// lock_type says which kind of lock is being waited on.
+	//  - BLOCKED_STATUS_BLOCKED: The statement is waiting for a lock; blocked_by names the transactions holding it and, for
+	// MySQL, lock_type says which kind of lock is being waited on.
 	//  - BLOCKED_STATUS_UNATTRIBUTED: The connection was waiting for a lock on a later statement than the one reported, so
 	// whether the reported statement was blocked is unknown.
 	// Enum: ["BLOCKED_STATUS_UNSPECIFIED","BLOCKED_STATUS_NOT_BLOCKED","BLOCKED_STATUS_BLOCKED","BLOCKED_STATUS_UNATTRIBUTED"]
@@ -1192,7 +1193,7 @@ SearchQueriesOKBodyQueriesItems0MySQLPayloadBlockedByItems0 BlockingTransaction 
 swagger:model SearchQueriesOKBodyQueriesItems0MySQLPayloadBlockedByItems0
 */
 type SearchQueriesOKBodyQueriesItems0MySQLPayloadBlockedByItems0 struct {
-	// Connection id (processlist id) of the blocking transaction.
+	// Connection id of the blocking transaction: the processlist id for MySQL, the backend pid for PostgreSQL.
 	BlockingConnID string `json:"blocking_conn_id,omitempty"`
 
 	// The blocking connection's statement: its current statement, or the last statement
@@ -1201,12 +1202,15 @@ type SearchQueriesOKBodyQueriesItems0MySQLPayloadBlockedByItems0 struct {
 
 	// Command the blocking connection is executing ("Query", "Execute", ...).
 	// "Sleep" means it is idle inside an open transaction and is running nothing at all.
+	// For PostgreSQL, the blocking session's state, such as "idle in transaction", or its backend
+	// type for a background process.
 	BlockingCommand string `json:"blocking_command,omitempty"`
 
-	// MySQL user name of the blocking connection.
+	// User name of the blocking connection.
 	BlockingUsername string `json:"blocking_username,omitempty"`
 
-	// How long the waiting statement has been waiting on this blocker.
+	// How long the waiting statement has been waiting on this blocker. For PostgreSQL, how long the
+	// session has waited for its lock, the same for each of its blockers.
 	WaitDuration string `json:"wait_duration,omitempty"`
 
 	// How long the blocking transaction has been open.
@@ -1217,7 +1221,8 @@ type SearchQueriesOKBodyQueriesItems0MySQLPayloadBlockedByItems0 struct {
 	Root bool `json:"root,omitempty"`
 
 	// Lock mode this transaction holds on the contended object, e.g. "X,REC_NOT_GAP" for a row
-	// lock or "SHARED_READ" for a metadata lock. Empty when the server did not report one.
+	// lock or "SHARED_READ" for a metadata lock. Empty when the server did not report one, and
+	// always for PostgreSQL.
 	BlockingLockMode string `json:"blocking_lock_mode,omitempty"`
 
 	// True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.
@@ -1295,17 +1300,18 @@ type SearchQueriesOKBodyQueriesItems0PostgresqlPayload struct {
 
 	// BlockedStatus says whether a statement is waiting for a lock.
 	//
-	//  - BLOCKED_STATUS_UNSPECIFIED: The lock graph could not be read, so nothing is known about this statement's waiting.
+	//  - BLOCKED_STATUS_UNSPECIFIED: Nothing is known about this statement's waiting: the lock graph could not be read or, for
+	// PostgreSQL, was too large to describe it within the agent's limit.
 	//  - BLOCKED_STATUS_NOT_BLOCKED: The lock graph was read and this statement is not waiting for a lock.
-	//  - BLOCKED_STATUS_BLOCKED: The statement is waiting for a lock; blocked_by names the transactions holding it and
-	// lock_type says which kind of lock is being waited on.
+	//  - BLOCKED_STATUS_BLOCKED: The statement is waiting for a lock; blocked_by names the transactions holding it and, for
+	// MySQL, lock_type says which kind of lock is being waited on.
 	//  - BLOCKED_STATUS_UNATTRIBUTED: The connection was waiting for a lock on a later statement than the one reported, so
 	// whether the reported statement was blocked is unknown.
 	// Enum: ["BLOCKED_STATUS_UNSPECIFIED","BLOCKED_STATUS_NOT_BLOCKED","BLOCKED_STATUS_BLOCKED","BLOCKED_STATUS_UNATTRIBUTED"]
 	BlockedStatus *string `json:"blocked_status,omitempty"`
 
 	// Sessions holding up this one, ordered by pid: its pg_blocking_pids() and, transitively, theirs;
-	// past the agent's limit on blocker entries, only the roots of that chain.
+	// past the agent's limit on blocker entries, only the roots of that chain, or only the first of them.
 	// blocking_conn_id is the blocker's pid, 0 for a prepared transaction, and blocking_command its
 	// state, or its backend type for a background process.
 	BlockedBy []*SearchQueriesOKBodyQueriesItems0PostgresqlPayloadBlockedByItems0 `json:"blocked_by"`
@@ -1505,7 +1511,7 @@ SearchQueriesOKBodyQueriesItems0PostgresqlPayloadBlockedByItems0 BlockingTransac
 swagger:model SearchQueriesOKBodyQueriesItems0PostgresqlPayloadBlockedByItems0
 */
 type SearchQueriesOKBodyQueriesItems0PostgresqlPayloadBlockedByItems0 struct {
-	// Connection id (processlist id) of the blocking transaction.
+	// Connection id of the blocking transaction: the processlist id for MySQL, the backend pid for PostgreSQL.
 	BlockingConnID string `json:"blocking_conn_id,omitempty"`
 
 	// The blocking connection's statement: its current statement, or the last statement
@@ -1514,12 +1520,15 @@ type SearchQueriesOKBodyQueriesItems0PostgresqlPayloadBlockedByItems0 struct {
 
 	// Command the blocking connection is executing ("Query", "Execute", ...).
 	// "Sleep" means it is idle inside an open transaction and is running nothing at all.
+	// For PostgreSQL, the blocking session's state, such as "idle in transaction", or its backend
+	// type for a background process.
 	BlockingCommand string `json:"blocking_command,omitempty"`
 
-	// MySQL user name of the blocking connection.
+	// User name of the blocking connection.
 	BlockingUsername string `json:"blocking_username,omitempty"`
 
-	// How long the waiting statement has been waiting on this blocker.
+	// How long the waiting statement has been waiting on this blocker. For PostgreSQL, how long the
+	// session has waited for its lock, the same for each of its blockers.
 	WaitDuration string `json:"wait_duration,omitempty"`
 
 	// How long the blocking transaction has been open.
@@ -1530,7 +1539,8 @@ type SearchQueriesOKBodyQueriesItems0PostgresqlPayloadBlockedByItems0 struct {
 	Root bool `json:"root,omitempty"`
 
 	// Lock mode this transaction holds on the contended object, e.g. "X,REC_NOT_GAP" for a row
-	// lock or "SHARED_READ" for a metadata lock. Empty when the server did not report one.
+	// lock or "SHARED_READ" for a metadata lock. Empty when the server did not report one, and
+	// always for PostgreSQL.
 	BlockingLockMode string `json:"blocking_lock_mode,omitempty"`
 
 	// True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.

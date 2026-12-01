@@ -202,7 +202,7 @@ Queries from a PostgreSQL service carry `postgresql_payload`, read from `pg_stat
 >
 > `blocked_by` holds the sessions that `pg_blocking_pids()` reports for this one and, transitively, theirs, with `root` marking the ones that are not waiting themselves. `blocking_conn_id` is the blocker's process ID, or `0` for a prepared transaction. `blocking_command` is the blocker's state, or its backend type for a background process such as an autovacuum worker. PostgreSQL reports no lock facts, so `lock_type`, `locked_table` and the lock modes are MySQL-only.
 >
-> RTA lists at most 1000 sessions per collection, longest-running first, and at most 5000 `blocked_by` entries. Every blocked session gets its roots first. Past that limit a session lists only its roots, and if even those do not fit, its `blocked_status` is `BLOCKED_STATUS_UNSPECIFIED`. `BLOCKED_STATUS_UNATTRIBUTED` is never reported for PostgreSQL.
+> RTA lists at most 1000 sessions per collection, longest-running first, and at most 5000 `blocked_by` entries. Every blocked session gets its roots first. Past that limit a session lists only its roots, or only the first of them, so it still shows as blocked. Only a session in a lock cycle, which has no root, can then be left with `BLOCKED_STATUS_UNSPECIFIED`. A parallel query's session also shows the lock waits of its parallel workers. `BLOCKED_STATUS_UNATTRIBUTED` is never reported for PostgreSQL.
 
 ### Response schema
 
@@ -266,7 +266,7 @@ Queries from a PostgreSQL service carry `postgresql_payload`, read from `pg_stat
 | `queries[].postgresql_payload.transaction_start_time` | string (date-time) | When the current transaction started |
 | `queries[].postgresql_payload.query_start_time` | string (date-time) | When the current or last statement started. For a session idle in transaction, `query_execution_duration` is the transaction's age |
 | `queries[].postgresql_payload.query_text_truncated` | boolean | `query_text` is cut at `track_activity_query_size` bytes (1024 by default) |
-| `queries[].postgresql_payload.blocked_status` | string | `BLOCKED_STATUS_BLOCKED` while waiting for a heavyweight lock, otherwise `BLOCKED_STATUS_NOT_BLOCKED`; `BLOCKED_STATUS_UNSPECIFIED` when the session's blockers did not fit the limit |
+| `queries[].postgresql_payload.blocked_status` | string | `BLOCKED_STATUS_BLOCKED` while the session, or one of its parallel workers, waits for a heavyweight lock, otherwise `BLOCKED_STATUS_NOT_BLOCKED`; `BLOCKED_STATUS_UNSPECIFIED` when a session in a lock cycle did not fit the limit |
 | `queries[].postgresql_payload.blocked_by` | array | Sessions holding up this one, ordered by process ID; same fields as `my_sql_payload.blocked_by[]` except `blocking_lock_mode` |
 
 #### Read `my_sql_payload` fields

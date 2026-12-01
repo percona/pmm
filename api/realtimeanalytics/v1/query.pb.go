@@ -30,12 +30,13 @@ const (
 type BlockedStatus int32
 
 const (
-	// The lock graph could not be read, so nothing is known about this statement's waiting.
+	// Nothing is known about this statement's waiting: the lock graph could not be read or, for
+	// PostgreSQL, was too large to describe it within the agent's limit.
 	BlockedStatus_BLOCKED_STATUS_UNSPECIFIED BlockedStatus = 0
 	// The lock graph was read and this statement is not waiting for a lock.
 	BlockedStatus_BLOCKED_STATUS_NOT_BLOCKED BlockedStatus = 1
-	// The statement is waiting for a lock; blocked_by names the transactions holding it and
-	// lock_type says which kind of lock is being waited on.
+	// The statement is waiting for a lock; blocked_by names the transactions holding it and, for
+	// MySQL, lock_type says which kind of lock is being waited on.
 	BlockedStatus_BLOCKED_STATUS_BLOCKED BlockedStatus = 2
 	// The connection was waiting for a lock on a later statement than the one reported, so
 	// whether the reported statement was blocked is unknown.
@@ -252,17 +253,20 @@ func (x *QueryMongoDBData) GetPlanSummary() string {
 // BlockingTransaction describes a transaction holding a lock that a statement is waiting for.
 type BlockingTransaction struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Connection id (processlist id) of the blocking transaction.
+	// Connection id of the blocking transaction: the processlist id for MySQL, the backend pid for PostgreSQL.
 	BlockingConnId int64 `protobuf:"varint,1,opt,name=blocking_conn_id,json=blockingConnId,proto3" json:"blocking_conn_id,omitempty"`
 	// The blocking connection's statement: its current statement, or the last statement
 	// it ran when it sits idle inside an open transaction.
 	BlockingQuery string `protobuf:"bytes,2,opt,name=blocking_query,json=blockingQuery,proto3" json:"blocking_query,omitempty"`
 	// Command the blocking connection is executing ("Query", "Execute", ...).
 	// "Sleep" means it is idle inside an open transaction and is running nothing at all.
+	// For PostgreSQL, the blocking session's state, such as "idle in transaction", or its backend
+	// type for a background process.
 	BlockingCommand string `protobuf:"bytes,3,opt,name=blocking_command,json=blockingCommand,proto3" json:"blocking_command,omitempty"`
-	// MySQL user name of the blocking connection.
+	// User name of the blocking connection.
 	BlockingUsername string `protobuf:"bytes,4,opt,name=blocking_username,json=blockingUsername,proto3" json:"blocking_username,omitempty"`
-	// How long the waiting statement has been waiting on this blocker.
+	// How long the waiting statement has been waiting on this blocker. For PostgreSQL, how long the
+	// session has waited for its lock, the same for each of its blockers.
 	WaitDuration *durationpb.Duration `protobuf:"bytes,5,opt,name=wait_duration,json=waitDuration,proto3" json:"wait_duration,omitempty"`
 	// How long the blocking transaction has been open.
 	BlockerTransactionDuration *durationpb.Duration `protobuf:"bytes,6,opt,name=blocker_transaction_duration,json=blockerTransactionDuration,proto3" json:"blocker_transaction_duration,omitempty"`
@@ -270,7 +274,8 @@ type BlockingTransaction struct {
 	// Several blockers of a statement can be marked; none are when the lock graph is a cycle.
 	Root bool `protobuf:"varint,7,opt,name=root,proto3" json:"root,omitempty"`
 	// Lock mode this transaction holds on the contended object, e.g. "X,REC_NOT_GAP" for a row
-	// lock or "SHARED_READ" for a metadata lock. Empty when the server did not report one.
+	// lock or "SHARED_READ" for a metadata lock. Empty when the server did not report one, and
+	// always for PostgreSQL.
 	BlockingLockMode string `protobuf:"bytes,8,opt,name=blocking_lock_mode,json=blockingLockMode,proto3" json:"blocking_lock_mode,omitempty"`
 	// True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.
 	BlockingQueryTruncated bool `protobuf:"varint,9,opt,name=blocking_query_truncated,json=blockingQueryTruncated,proto3" json:"blocking_query_truncated,omitempty"`
@@ -598,11 +603,12 @@ type QueryPostgreSQLData struct {
 	// True when query_text was cut at track_activity_query_size.
 	QueryTextTruncated bool `protobuf:"varint,11,opt,name=query_text_truncated,json=queryTextTruncated,proto3" json:"query_text_truncated,omitempty"`
 	// Whether the session is waiting for a heavyweight lock. Only sessions waiting on a lock
-	// (wait_event_type "Lock") are looked up, so NOT_BLOCKED covers every other session.
-	// UNSPECIFIED marks a waiting session left undescribed by the agent's limit on blocker entries.
+	// (wait_event_type "Lock"), or whose parallel workers are, are looked up, so NOT_BLOCKED covers
+	// every other session. UNSPECIFIED marks a waiting session in a lock cycle that the agent's
+	// limit on blocker entries left undescribed.
 	BlockedStatus BlockedStatus `protobuf:"varint,12,opt,name=blocked_status,json=blockedStatus,proto3,enum=realtimeanalytics.v1.BlockedStatus" json:"blocked_status,omitempty"`
 	// Sessions holding up this one, ordered by pid: its pg_blocking_pids() and, transitively, theirs;
-	// past the agent's limit on blocker entries, only the roots of that chain.
+	// past the agent's limit on blocker entries, only the roots of that chain, or only the first of them.
 	// blocking_conn_id is the blocker's pid, 0 for a prepared transaction, and blocking_command its
 	// state, or its backend type for a background process.
 	BlockedBy []*BlockingTransaction `protobuf:"bytes,13,rep,name=blocked_by,json=blockedBy,proto3" json:"blocked_by,omitempty"`
