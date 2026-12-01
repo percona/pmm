@@ -523,7 +523,7 @@ describe('RealtimeOverview', () => {
     });
 
     renderComponent({
-      initialEntry: `/rta/overview?serviceIds=${TEST_REAL_TIME_SESSION_MYSQL.serviceId}&overview.hideCommit=true&overview.blockedOnly=true`,
+      initialEntry: `/rta/overview?serviceIds=${TEST_REAL_TIME_SESSION_MYSQL.serviceId}&overview.f.transactionControl=false&overview.f.blockedOrUndecided=true`,
     });
 
     await waitFor(() =>
@@ -575,9 +575,9 @@ describe('RealtimeOverview', () => {
     fireEvent.click(hideCommit);
     fireEvent.click(blockedOnly);
     await waitFor(() =>
-      expect(search().get('overview.hideCommit')).toBe('true')
+      expect(search().get('overview.f.transactionControl')).toBe('false')
     );
-    expect(search().get('overview.blockedOnly')).toBe('true');
+    expect(search().get('overview.f.blockedOrUndecided')).toBe('true');
     expect(search().get('serviceIds')).toBe(
       TEST_REAL_TIME_SESSION_MYSQL.serviceId
     );
@@ -585,9 +585,9 @@ describe('RealtimeOverview', () => {
     fireEvent.click(hideCommit);
     fireEvent.click(blockedOnly);
     await waitFor(() =>
-      expect(search().has('overview.hideCommit')).toBe(false)
+      expect(search().has('overview.f.transactionControl')).toBe(false)
     );
-    expect(search().has('overview.blockedOnly')).toBe(false);
+    expect(search().has('overview.f.blockedOrUndecided')).toBe(false);
   });
 
   it('should not offer services of another technology while one is selected', async () => {

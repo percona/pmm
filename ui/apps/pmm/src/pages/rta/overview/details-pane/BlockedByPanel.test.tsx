@@ -295,7 +295,13 @@ describe('BlockedByPanel', () => {
 
   it('shows a pending DDL mode as one the blocker waits for, not one it holds', () => {
     renderPanel(
-      [{ ...MDL_DDL, blockingLockMode: 'EXCLUSIVE', blockingLockPending: true }],
+      [
+        {
+          ...MDL_DDL,
+          blockingLockMode: 'EXCLUSIVE',
+          blockingLockPending: true,
+        },
+      ],
       'sbtest.sbtest2',
       '',
       LockType.metadata,
@@ -311,7 +317,11 @@ describe('BlockedByPanel', () => {
     renderPanel(
       [
         MDL_ROOT,
-        { ...MDL_DDL, blockingLockMode: 'EXCLUSIVE', blockingLockPending: true },
+        {
+          ...MDL_DDL,
+          blockingLockMode: 'EXCLUSIVE',
+          blockingLockPending: true,
+        },
       ],
       'sbtest.sbtest2',
       '',

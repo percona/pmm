@@ -8,13 +8,11 @@ import {
 import { RealtimePage } from '../components/rta-page';
 import { useRealtimeQueries, useRealtimeSessions } from 'hooks/api/useRealtime';
 import OverviewTable from './table/OverviewTable';
+import { isSameStatement } from './table/OverviewTable.utils';
 import {
-  isBlocked,
-  isBlockingUnattributed,
-  isBlockingUnknown,
-  isSameStatement,
-  isTransactionControl,
-} from './table/OverviewTable.utils';
+  BLOCKED_ONLY_FILTER,
+  HIDE_TRANSACTION_CONTROL_FILTER,
+} from './table/OverviewTable.constants';
 import { useStatementNavigation } from './useStatementNavigation';
 import { DetailsPane } from './details-pane';
 import type { QueryData } from 'types/rta.types';
@@ -39,18 +37,17 @@ import { exportRtaQueriesToCsv } from './export/exportRtaQueriesToCsv';
 import { ServiceType } from 'types/services.types';
 import {
   blockedOnlyTooltip,
+  blockingSummary,
+  hasColumnFilter,
   resolveSelection,
   sessionErrorsMessage,
+  withColumnFilter,
 } from './RealtimeOverview.utils';
 
 const EMPTY_QUERIES: QueryData[] = [];
 
 // Narrowest width that fits the paused MySQL toolbar on one row with the sidebar expanded.
 const TOOLBAR_ONE_ROW = '@media (min-width: 1660px)';
-
-// Prefixed like the table's own URL state, which uses 'overview'.
-const HIDE_COMMIT_PARAM = 'overview.hideCommit';
-const BLOCKED_ONLY_PARAM = 'overview.blockedOnly';
 
 const RealtimeOverviewPage: FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -78,77 +75,16 @@ const RealtimeOverviewPage: FC = () => {
       refetchInterval: refreshInterval,
     }
   );
-  const hideCommit = searchParams.get(HIDE_COMMIT_PARAM) === 'true';
-  const blockedOnly = searchParams.get(BLOCKED_ONLY_PARAM) === 'true';
-  const setFlagParam = (key: string, on: boolean) =>
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (on) {
-          next.set(key, 'true');
-        } else {
-          next.delete(key);
-        }
-        return next;
-      },
-      { replace: true }
-    );
   const isMySqlSelection = serviceType === ServiceType.mysql;
   // Synced from the table after filters; details-pane arrows use this list, not the full API result.
   const [navigableQueries, setNavigableQueries] = useState<QueryData[]>([]);
   const [selectedQuery, setSelectedQuery] = useState<QueryData>();
   // We need to store the previous fetching state to restore it when the details pane is closed
   const previousFetchingState = useRef<boolean>(fetching);
-  // Gated on the toggle being on screen, so a hidden filter cannot hide rows or shrink the CSV.
-  const hideTransactionControl = hideCommit && isMySqlSelection;
-  // Gated the same way: lock waits are reported for MySQL only.
-  const showBlockedOnly = blockedOnly && isMySqlSelection;
-  // The blocked count excludes hidden transaction-control rows, but not MRT's column filters,
-  // so a Database or User filter can leave the label higher than the row count.
-  const visibleQueries = useMemo(() => {
-    const allQueries = queries ?? EMPTY_QUERIES;
-
-    return hideTransactionControl
-      ? allQueries.filter((query) => !isTransactionControl(query))
-      : allQueries;
-  }, [queries, hideTransactionControl]);
-  // "Blocked only (0)" here would present a monitoring gap as a healthy server.
-  const blockingUnknown = useMemo(
-    () => visibleQueries.length > 0 && visibleQueries.every(isBlockingUnknown),
-    [visibleQueries]
-  );
-  // Only one lock source answered, as on a stock MariaDB without the metadata-lock instrument.
-  const blockingPartial = useMemo(
-    () => !blockingUnknown && visibleQueries.some(isBlockingUnknown),
-    [blockingUnknown, visibleQueries]
-  );
-  // Only confirmed waits are counted: an undecided row is not evidence of waiting.
-  const blockedQueries = useMemo(
-    () => visibleQueries.filter(isBlocked),
-    [visibleQueries]
-  );
-  // Counted apart from blockingPartial so the tooltip asks for a refresh, not a config change.
-  const unattributedCount = useMemo(
-    () => visibleQueries.filter(isBlockingUnattributed).length,
-    [visibleQueries]
-  );
-  // Undecided rows stay visible, so the filter never hides a statement that may be waiting.
-  const filteredQueries = useMemo(
-    () =>
-      visibleQueries.filter(
-        (query) =>
-          isBlocked(query) ||
-          isBlockingUnknown(query) ||
-          isBlockingUnattributed(query)
-      ),
-    [visibleQueries]
-  );
-  const tableQueries = showBlockedOnly ? filteredQueries : visibleQueries;
   const noDataMessage = useMemo(
     () => sessionErrorsMessage(serviceIds, sessions),
     [serviceIds, sessions]
   );
-  const blockedCount = blockedQueries.length;
 
   const handleQuerySelected = (query: QueryData) => {
     // Previous and next also select here while the pane has paused the view; saving then would
@@ -217,214 +153,246 @@ const RealtimeOverviewPage: FC = () => {
   return (
     <RealtimePage>
       <OverviewTable
-        queries={tableQueries}
+        queries={queries ?? EMPTY_QUERIES}
         serviceType={serviceType}
         noDataMessage={noDataMessage}
         onQuerySelected={handleQuerySelected}
         onNavigableQueriesChange={setNavigableQueries}
-        actions={({ table }) => (
-          <Stack
-            flex={1}
-            direction="row"
-            alignItems="center"
-            alignContent="flex-start"
-            rowGap={1}
-            columnGap={1}
-            sx={{
-              width: '100%',
-              minWidth: 0,
-              // Narrower than TOOLBAR_ONE_ROW, the row filters wrap to a second row so
-              // "All sessions" keeps its place at the right end of the first.
-              flexWrap: 'wrap',
-              [TOOLBAR_ONE_ROW]: { flexWrap: 'nowrap' },
-            }}
-          >
-            {/* Sized from its minimum, so the paused controls and "All sessions" share the first row. */}
-            <Box
-              sx={{
-                flex: '1 1 200px',
-                minWidth: 200,
-                maxWidth: { xs: '100%', md: 320 },
-                pr: { md: 1 },
-              }}
-            >
-              <ServicesAutocompleteInput
-                data-testid="overview-table-services-autocomplete-input"
-                sessions={sessions}
-                serviceIds={serviceIds}
-                singleTechnology
-                onServiceIdsChange={handleServiceIdsChange}
-                inputProps={{
-                  size: 'small',
-                }}
-              />
-            </Box>
+        actions={({ table }) => {
+          const { columnFilters } = table.getState();
+          const hideCommit = hasColumnFilter(
+            columnFilters,
+            HIDE_TRANSACTION_CONTROL_FILTER
+          );
+          const blockedOnly = hasColumnFilter(
+            columnFilters,
+            BLOCKED_ONLY_FILTER
+          );
+          const blocking = blockingSummary(
+            queries ?? EMPTY_QUERIES,
+            hideCommit
+          );
+          const setToggleFilter = (
+            filter: typeof BLOCKED_ONLY_FILTER,
+            on: boolean
+          ) =>
+            table.setColumnFilters((filters) =>
+              withColumnFilter(filters, filter, on)
+            );
+
+          return (
             <Stack
+              flex={1}
               direction="row"
               alignItems="center"
-              gap={1}
-              sx={{ minWidth: 0, flex: '0 0 auto' }}
+              alignContent="flex-start"
+              rowGap={1}
+              columnGap={1}
+              sx={{
+                width: '100%',
+                minWidth: 0,
+                // Narrower than TOOLBAR_ONE_ROW, the row filters wrap to a second row so
+                // "All sessions" keeps its place at the right end of the first.
+                flexWrap: 'wrap',
+                [TOOLBAR_ONE_ROW]: { flexWrap: 'nowrap' },
+              }}
             >
-              <AutoRefreshSelect
-                isFetching={fetching}
-                refreshInterval={refreshInterval}
-                onRefreshIntervalChange={setRefreshInterval}
-              />
-              <Button
-                data-testid={
-                  fetching
-                    ? 'overview-table-pause-button'
-                    : 'overview-table-resume-button'
-                }
-                size="medium"
-                startIcon={fetching ? <Pause /> : <PlayArrow />}
-                disabled={serviceIds.length === 0}
-                color="inherit"
-                variant="text"
-                onClick={() => setFetching(!fetching)}
-                disableElevation
-                sx={
-                  !fetching && serviceIds.length > 0
-                    ? { backgroundColor: 'action.selected' }
-                    : undefined
-                }
+              {/* Sized from its minimum, so the paused controls and "All sessions" share the first row. */}
+              <Box
+                sx={{
+                  flex: '1 1 200px',
+                  minWidth: 200,
+                  maxWidth: { xs: '100%', md: 320 },
+                  pr: { md: 1 },
+                }}
               >
-                {fetching ? Messages.pause : Messages.resume}
-              </Button>
-              {/* An icon, not a labelled button, so the toolbar fits one line at common widths. */}
-              {!fetching && serviceIds.length !== 0 && (
-                <Tooltip title={Messages.refresh} arrow>
-                  <IconButton
-                    data-testid="overview-table-refresh-button"
-                    aria-label={Messages.refresh}
-                    onClick={() => refetch()}
-                    color="inherit"
-                  >
-                    <Refresh />
-                  </IconButton>
-                </Tooltip>
-              )}
-              {!fetching && (
-                <ExportButton
-                  data-testid="overview-table-export-button"
-                  size="small"
-                  variant="text"
-                  disabled={
-                    serviceIds.length === 0 ||
-                    table.getPrePaginationRowModel().rows.length === 0
-                  }
-                  onClick={() =>
-                    exportRtaQueriesToCsv(
-                      table
-                        .getPrePaginationRowModel()
-                        .rows.map((row) => row.original),
-                      serviceType
-                    )
-                  }
-                  color="inherit"
-                  disableElevation
-                  sx={{
-                    width: 100,
-                    height: 36,
+                <ServicesAutocompleteInput
+                  data-testid="overview-table-services-autocomplete-input"
+                  sessions={sessions}
+                  serviceIds={serviceIds}
+                  singleTechnology
+                  onServiceIdsChange={handleServiceIdsChange}
+                  inputProps={{
+                    size: 'small',
                   }}
                 />
-              )}
-            </Stack>
-            {/* Row filters, wrapped as one unit so a narrow toolbar never splits them. */}
-            {isMySqlSelection && (
+              </Box>
               <Stack
                 direction="row"
                 alignItems="center"
                 gap={1}
+                sx={{ minWidth: 0, flex: '0 0 auto' }}
+              >
+                <AutoRefreshSelect
+                  isFetching={fetching}
+                  refreshInterval={refreshInterval}
+                  onRefreshIntervalChange={setRefreshInterval}
+                />
+                <Button
+                  data-testid={
+                    fetching
+                      ? 'overview-table-pause-button'
+                      : 'overview-table-resume-button'
+                  }
+                  size="medium"
+                  startIcon={fetching ? <Pause /> : <PlayArrow />}
+                  disabled={serviceIds.length === 0}
+                  color="inherit"
+                  variant="text"
+                  onClick={() => setFetching(!fetching)}
+                  disableElevation
+                  sx={
+                    !fetching && serviceIds.length > 0
+                      ? { backgroundColor: 'action.selected' }
+                      : undefined
+                  }
+                >
+                  {fetching ? Messages.pause : Messages.resume}
+                </Button>
+                {/* An icon, not a labelled button, so the toolbar fits one line at common widths. */}
+                {!fetching && serviceIds.length !== 0 && (
+                  <Tooltip title={Messages.refresh} arrow>
+                    <IconButton
+                      data-testid="overview-table-refresh-button"
+                      aria-label={Messages.refresh}
+                      onClick={() => refetch()}
+                      color="inherit"
+                    >
+                      <Refresh />
+                    </IconButton>
+                  </Tooltip>
+                )}
+                {!fetching && (
+                  <ExportButton
+                    data-testid="overview-table-export-button"
+                    size="small"
+                    variant="text"
+                    disabled={
+                      serviceIds.length === 0 ||
+                      table.getPrePaginationRowModel().rows.length === 0
+                    }
+                    onClick={() =>
+                      exportRtaQueriesToCsv(
+                        table
+                          .getPrePaginationRowModel()
+                          .rows.map((row) => row.original),
+                        serviceType
+                      )
+                    }
+                    color="inherit"
+                    disableElevation
+                    sx={{
+                      width: 100,
+                      height: 36,
+                    }}
+                  />
+                )}
+              </Stack>
+              {/* Row filters, wrapped as one unit so a narrow toolbar never splits them. */}
+              {isMySqlSelection && (
+                <Stack
+                  direction="row"
+                  alignItems="center"
+                  gap={1}
+                  sx={{
+                    flex: '0 0 auto',
+                    order: 3,
+                    flexBasis: '100%',
+                    [TOOLBAR_ONE_ROW]: { order: 0, flexBasis: 'auto' },
+                  }}
+                >
+                  <Divider
+                    orientation="vertical"
+                    flexItem
+                    sx={{
+                      my: 1,
+                      mx: 0.5,
+                      display: 'none',
+                      [TOOLBAR_ONE_ROW]: { display: 'block' },
+                    }}
+                  />
+                  <Tooltip
+                    title={
+                      blocking.unknown
+                        ? Messages.blockedUnknownTooltip
+                        : blockedOnlyTooltip(
+                            blocking.partial,
+                            blocking.unattributedCount
+                          )
+                    }
+                    arrow
+                  >
+                    <FormControlLabel
+                      data-testid="overview-table-blocked-only-toggle"
+                      disabled={blocking.unknown}
+                      control={
+                        <Switch
+                          size="small"
+                          checked={blockedOnly && !blocking.unknown}
+                          onChange={(event) =>
+                            setToggleFilter(
+                              BLOCKED_ONLY_FILTER,
+                              event.target.checked
+                            )
+                          }
+                        />
+                      }
+                      label={
+                        blocking.unknown
+                          ? Messages.blockedUnknown
+                          : Messages.blockedOnly(blocking.blockedCount)
+                      }
+                      // ml: 0 lines a wrapped row up with the service picker; see below.
+                      sx={{ whiteSpace: 'nowrap', ml: 0, mr: 1 }}
+                    />
+                  </Tooltip>
+                  <Tooltip title={Messages.hideCommitTooltip} arrow>
+                    <FormControlLabel
+                      data-testid="overview-table-hide-commit-toggle"
+                      control={
+                        <Switch
+                          size="small"
+                          checked={hideCommit}
+                          onChange={(event) =>
+                            setToggleFilter(
+                              HIDE_TRANSACTION_CONTROL_FILTER,
+                              event.target.checked
+                            )
+                          }
+                        />
+                      }
+                      label={Messages.hideCommit}
+                      // ml resets FormControlLabel's negative margin, which would pull this
+                      // toggle flush against the previous label.
+                      sx={{ whiteSpace: 'nowrap', ml: 0, mr: 0 }}
+                    />
+                  </Tooltip>
+                </Stack>
+              )}
+              <Box
                 sx={{
                   flex: '0 0 auto',
-                  order: 3,
-                  flexBasis: '100%',
-                  [TOOLBAR_ONE_ROW]: { order: 0, flexBasis: 'auto' },
+                  ml: { md: 'auto' },
+                  my: 1,
+                  whiteSpace: 'nowrap',
+                  order: 2,
+                  [TOOLBAR_ONE_ROW]: { order: 0 },
                 }}
               >
-                <Divider
-                  orientation="vertical"
-                  flexItem
-                  sx={{
-                    my: 1,
-                    mx: 0.5,
-                    display: 'none',
-                    [TOOLBAR_ONE_ROW]: { display: 'block' },
-                  }}
-                />
-                <Tooltip
-                  title={
-                    blockingUnknown
-                      ? Messages.blockedUnknownTooltip
-                      : blockedOnlyTooltip(blockingPartial, unattributedCount)
-                  }
-                  arrow
+                <Button
+                  color="inherit"
+                  data-testid="overview-table-all-sessions-button"
+                  startIcon={<DynamicFeed />}
+                  component={RouterLink}
+                  size="medium"
+                  to={createRealtimeSessionsUrl(serviceIds)}
                 >
-                  <FormControlLabel
-                    data-testid="overview-table-blocked-only-toggle"
-                    disabled={blockingUnknown}
-                    control={
-                      <Switch
-                        size="small"
-                        checked={blockedOnly && !blockingUnknown}
-                        onChange={(event) =>
-                          setFlagParam(BLOCKED_ONLY_PARAM, event.target.checked)
-                        }
-                      />
-                    }
-                    label={
-                      blockingUnknown
-                        ? Messages.blockedUnknown
-                        : Messages.blockedOnly(blockedCount)
-                    }
-                    // ml: 0 lines a wrapped row up with the service picker; see below.
-                    sx={{ whiteSpace: 'nowrap', ml: 0, mr: 1 }}
-                  />
-                </Tooltip>
-                <Tooltip title={Messages.hideCommitTooltip} arrow>
-                  <FormControlLabel
-                    data-testid="overview-table-hide-commit-toggle"
-                    control={
-                      <Switch
-                        size="small"
-                        checked={hideCommit}
-                        onChange={(event) =>
-                          setFlagParam(HIDE_COMMIT_PARAM, event.target.checked)
-                        }
-                      />
-                    }
-                    label={Messages.hideCommit}
-                    // ml resets FormControlLabel's negative margin, which would pull this
-                    // toggle flush against the previous label.
-                    sx={{ whiteSpace: 'nowrap', ml: 0, mr: 0 }}
-                  />
-                </Tooltip>
-              </Stack>
-            )}
-            <Box
-              sx={{
-                flex: '0 0 auto',
-                ml: { md: 'auto' },
-                my: 1,
-                whiteSpace: 'nowrap',
-                order: 2,
-                [TOOLBAR_ONE_ROW]: { order: 0 },
-              }}
-            >
-              <Button
-                color="inherit"
-                data-testid="overview-table-all-sessions-button"
-                startIcon={<DynamicFeed />}
-                component={RouterLink}
-                size="medium"
-                to={createRealtimeSessionsUrl(serviceIds)}
-              >
-                {Messages.allSessions}
-              </Button>
-            </Box>
-          </Stack>
-        )}
+                  {Messages.allSessions}
+                </Button>
+              </Box>
+            </Stack>
+          );
+        }}
       />
       <DetailsPane
         query={selectedQuery}
