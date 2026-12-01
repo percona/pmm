@@ -184,6 +184,9 @@ func resolveSeedHost(tx *reform.TX, seedServiceID string) (string, error) {
 	if err != nil {
 		return "", status.Errorf(codes.Internal, "failed to resolve the seed host: %s", err)
 	}
+	if node.Address == "" {
+		return "", status.Errorf(codes.FailedPrecondition, "seed service %s has no reachable address", seedServiceID)
+	}
 	return node.Address, nil
 }
 

@@ -124,7 +124,7 @@ func ImportKind() OperationKind {
 		OnEnterRunning: importOnEnterRunning,
 		OnSucceeded:    importOnSucceeded,
 		OnTerminal:     importOnTerminal,
-		CheckSet:       func(*models.OmOperation) CheckSet { return importCheckSet() },
+		CheckSet:       func(op *models.OmOperation) CheckSet { return importCheckSet(op) },
 		SealPlan:       importSealPlan,
 		Subjects:       importSubjects,
 	}
@@ -147,11 +147,33 @@ func importSubjects(op *models.OmOperation) []CheckSubject {
 	return subjects
 }
 
-// importCheckSet declares import readiness's facts and blocking rules over the scanned replica set; the
-// facts and rules land with the import_check scan phase.
-func importCheckSet() CheckSet {
+// importCheckSet declares import readiness's blocking rules over the scanned replica set; the seed's
+// replica-set facts are subject-scoped, so the rules read them from SubjectFacts rather than the digest.
+func importCheckSet(op *models.OmOperation) CheckSet {
+	params := importParamsOf(op)
 	return CheckSet{
 		Facts: []CheckFact{},
-		Rules: []BlockingRule{},
+		Rules: []BlockingRule{
+			seedConfigReadableRule(params.SeedHost),
+		},
+	}
+}
+
+// seedConfigReadableRule blocks when the seed's scanned replica-set configuration is present but yields no
+// members, failing a malformed config cleanly instead of stalling the import until its deadline.
+func seedConfigReadableRule(seedHost string) BlockingRule {
+	return func(ctx CheckContext) RuleResult {
+		facts, ok := ctx.SubjectFacts[seedHost]
+		if !ok {
+			return RuleResult{}
+		}
+		raw, ok := facts[factReplSetConfig]
+		if !ok {
+			return RuleResult{}
+		}
+		if len(buildImportMembers(raw)) == 0 {
+			return RuleResult{Blocked: true, Reason: "the seed's replica-set configuration could not be read", Path: factReplSetConfig}
+		}
+		return RuleResult{}
 	}
 }

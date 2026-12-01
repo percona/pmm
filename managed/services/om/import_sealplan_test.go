@@ -84,4 +84,15 @@ func TestImportSealPlan(t *testing.T) {
 		assert.True(t, outcome.Pending)
 		assert.False(t, outcome.Changed)
 	})
+
+	t.Run("a present but unreadable config neither seals nor pends", func(t *testing.T) {
+		op := opWith(importParams{SeedServiceID: "svc-1", SeedHost: seedHost})
+		outcome, err := importSealPlan(op, nil, map[string]map[string]any{
+			seedHost: {factReplSetName: "rs0", factReplSetConfig: "not-a-list"},
+		})
+		require.NoError(t, err)
+		assert.False(t, outcome.Changed)
+		assert.False(t, outcome.Pending)
+		assert.Nil(t, outcome.Params)
+	})
 }
