@@ -45,6 +45,10 @@
       "name": "pmm-problems-panel"
     },
     {
+      "type": "panel",
+      "name": "pmm-assistant-panel"
+    },
+    {
       "type": "dashboard",
       "name": "Home Dashboard",
       "path": "dashboards/Insight/Home_Dashboard.json",
