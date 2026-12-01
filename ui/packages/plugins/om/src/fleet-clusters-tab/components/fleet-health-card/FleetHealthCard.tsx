@@ -37,7 +37,7 @@ import {
 
 const { healthCard } = Messages;
 
-/** How many clusters are not healthy, of the whole fleet, and a way to list them. */
+/** How many clusters are healthy, of the whole fleet, and a way to list the rest. */
 export const FleetHealthCard = ({
   table,
   rows,
@@ -65,13 +65,13 @@ export const FleetHealthCard = ({
         </Stack>
         <Stack direction="row" alignItems="baseline" gap={1}>
           <Typography variant="h4" component="span">
-            {unhealthyCount}
+            {byHealth.healthy ?? 0}
           </Typography>
           <Typography variant="h6" component="span" color="text.secondary">
             / {rows.length}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {healthCard.unhealthy(rows.length)}
+            {healthCard.healthy(rows.length)}
           </Typography>
         </Stack>
         <Stack direction="row" gap={0.5} aria-hidden>
@@ -87,29 +87,33 @@ export const FleetHealthCard = ({
             />
           ))}
         </Stack>
-        <Box
-          sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', rowGap: 0.5 }}
-        >
-          {present.map((health) => (
-            <Stack
-              key={health}
-              direction="row"
-              alignItems="center"
-              gap={0.75}
-              data-testid={`om-fleet-health-${health}`}
-            >
-              <ClusterHealthIcon health={health} />
-              <Typography variant="body2" color="text.secondary">
-                {Messages.summary.health(
-                  byHealth[health],
-                  CLUSTER_HEALTH_LABEL[health]
-                )}
-              </Typography>
-            </Stack>
-          ))}
-        </Box>
         {unhealthyCount > 0 && (
           <>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                rowGap: 0.5,
+              }}
+            >
+              {present.map((health) => (
+                <Stack
+                  key={health}
+                  direction="row"
+                  alignItems="center"
+                  gap={0.75}
+                  data-testid={`om-fleet-health-${health}`}
+                >
+                  <ClusterHealthIcon health={health} />
+                  <Typography variant="body2" color="text.secondary">
+                    {Messages.summary.health(
+                      byHealth[health],
+                      CLUSTER_HEALTH_LABEL[health]
+                    )}
+                  </Typography>
+                </Stack>
+              ))}
+            </Box>
             <Divider />
             <Box>
               <Button

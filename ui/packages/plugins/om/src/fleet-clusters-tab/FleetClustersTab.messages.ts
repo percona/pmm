@@ -41,7 +41,7 @@ export const Messages = {
   },
   healthCard: {
     title: 'Fleet health',
-    unhealthy: (total: number) => `${pluralize(total, 'cluster')} unhealthy`,
+    healthy: (total: number) => `${pluralize(total, 'cluster')} healthy`,
     showUnhealthy: 'Show unhealthy clusters',
   },
   install: 'Install new cluster',

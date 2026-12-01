@@ -218,7 +218,7 @@ To view fleet health:
 {.power-number}
 
 1. Go to **MongoDB > Operations > Fleet**.
-2. On the **Clusters** tab, check the **Fleet health** card: how many clusters are not healthy, out of all clusters, and how many are **Down**, **Degraded**, **Unknown** or **Healthy**. To list only the clusters that are not healthy, click **Show unhealthy clusters**. The page title shows how many clusters and members PMM monitors.
+2. On the **Clusters** tab, check the **Fleet health** card: how many clusters are healthy, out of all clusters. If any cluster isn't healthy, the card also shows how many are **Down**, **Degraded**, **Unknown** or **Healthy**. To list only the clusters that are not healthy, click **Show unhealthy clusters**. The page title shows how many clusters and members PMM monitors.
 3. To narrow the list, type part of a cluster name in **Filter clusters by name**, or select values in the **Health**, **Type**, **Environment**, and **Version** filters. Each option shows how many clusters it matches with the other filters and the search applied. A cluster must match the search and every filter that you set. Within one filter, any selected value matches. The search and filters are saved in the page URL, so you can share the filtered view. To reset them, click **Clear all**.
 4. In **Group by**, select how to group the clusters: **Health status**, **Environment**, **Type**, **Version**, or **None**. If PMM monitors more than one environment, clusters are grouped by environment by default, and otherwise by health status. The table keeps your choice for the browser session. Next to **Group by**, the page shows how many groups and clusters match, and how long ago the data was refreshed.
 5. For each cluster, check the following columns:
