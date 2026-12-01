@@ -19,6 +19,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 
@@ -38,24 +39,54 @@ type OmEffectiveSetting struct {
 	Description string
 }
 
-// scopeOf returns the scope a clusterID selects.
-func scopeOf(clusterID *string) OmSettingScope {
-	if clusterID == nil {
-		return OmSettingGlobal
-	}
-	return OmSettingCluster
+// OmSettingTarget selects the scope a settings read or write acts on.
+type OmSettingTarget struct {
+	Scope     OmSettingScope
+	ProjectID *string
+	ClusterID *string
 }
 
-// GetOmSettings resolves every registered key for a scope: a cluster override wins over the global
-// value, which wins over the registry default. A secret key reports only set/unset and its source.
-func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, clusterID *string) ([]OmEffectiveSetting, error) {
-	global, err := settingRows(q, nil)
+// GlobalSettingTarget targets the global scope.
+func GlobalSettingTarget() OmSettingTarget {
+	return OmSettingTarget{Scope: OmSettingGlobal}
+}
+
+// ProjectSettingTarget targets a project scope.
+func ProjectSettingTarget(projectID string) OmSettingTarget {
+	return OmSettingTarget{Scope: OmSettingProject, ProjectID: &projectID}
+}
+
+// ClusterSettingTarget targets a cluster scope.
+func ClusterSettingTarget(clusterID string) OmSettingTarget {
+	return OmSettingTarget{Scope: OmSettingCluster, ClusterID: &clusterID}
+}
+
+// GetOmSettings resolves each registered key for a target as cluster > project > global >
+// default, consulting a layer only when the key allows that scope; a secret reports set/unset only.
+func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, target OmSettingTarget) ([]OmEffectiveSetting, error) {
+	global, err := settingRows(q, GlobalSettingTarget())
 	if err != nil {
 		return nil, err
 	}
-	cluster := map[string]json.RawMessage{}
-	if clusterID != nil {
-		cluster, err = settingRows(q, clusterID)
+	var project, cluster map[string]json.RawMessage
+	switch target.Scope {
+	case OmSettingCluster:
+		projectID, perr := clusterProjectID(q, *target.ClusterID)
+		if perr != nil {
+			return nil, perr
+		}
+		if projectID != "" {
+			project, err = settingRows(q, ProjectSettingTarget(projectID))
+			if err != nil {
+				return nil, err
+			}
+		}
+		cluster, err = settingRows(q, target)
+		if err != nil {
+			return nil, err
+		}
+	case OmSettingProject:
+		project, err = settingRows(q, target)
 		if err != nil {
 			return nil, err
 		}
@@ -66,12 +97,16 @@ func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, clusterID *string
 		def, _ := reg.Def(key)
 		eff := OmEffectiveSetting{Key: key, Secret: def.Secret, Description: def.Description}
 		clusterVal, hasCluster := cluster[key]
+		projectVal, hasProject := project[key]
 		globalVal, hasGlobal := global[key]
 		switch {
-		case clusterID != nil && hasCluster:
+		case target.Scope == OmSettingCluster && hasCluster && def.AllowsScope(OmSettingCluster):
 			eff.Source = OmSettingSourceCluster
 			eff.Value = clusterVal
-		case hasGlobal:
+		case hasProject && def.AllowsScope(OmSettingProject):
+			eff.Source = OmSettingSourceProject
+			eff.Value = projectVal
+		case hasGlobal && def.AllowsScope(OmSettingGlobal):
 			eff.Source = OmSettingSourceGlobal
 			eff.Value = globalVal
 		default:
@@ -88,14 +123,30 @@ func GetOmSettings(q *reform.Querier, reg *OmSettingsRegistry, clusterID *string
 	return out, nil
 }
 
+// clusterProjectID returns the project a cluster belongs to, or "" when the cluster is unknown.
+func clusterProjectID(q *reform.Querier, clusterID string) (string, error) {
+	cluster := &OmCluster{}
+	err := q.SelectOneTo(cluster, "WHERE id = $1", clusterID)
+	if err != nil {
+		if errors.Is(err, reform.ErrNoRows) {
+			return "", nil
+		}
+		return "", fmt.Errorf("failed to read cluster project: %w", err)
+	}
+	return cluster.ProjectID, nil
+}
+
 // settingRows reads the stored values for one scope keyed by setting key.
-func settingRows(q *reform.Querier, clusterID *string) (map[string]json.RawMessage, error) {
+func settingRows(q *reform.Querier, target OmSettingTarget) (map[string]json.RawMessage, error) {
 	var rows *sql.Rows
 	var err error
-	if clusterID == nil {
-		rows, err = q.Query("SELECT key, value FROM om_settings WHERE cluster_id IS NULL")
-	} else {
-		rows, err = q.Query("SELECT key, value FROM om_settings WHERE cluster_id = $1", *clusterID)
+	switch target.Scope {
+	case OmSettingProject:
+		rows, err = q.Query("SELECT key, value FROM om_settings WHERE project_id = $1", *target.ProjectID)
+	case OmSettingCluster:
+		rows, err = q.Query("SELECT key, value FROM om_settings WHERE cluster_id = $1", *target.ClusterID)
+	default:
+		rows, err = q.Query("SELECT key, value FROM om_settings WHERE cluster_id IS NULL AND project_id IS NULL")
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to read settings: %w", err)
@@ -117,16 +168,15 @@ func settingRows(q *reform.Querier, clusterID *string) (map[string]json.RawMessa
 // UpdateOmSettings validates the whole batch, then stores each value and writes one
 // settings_change operation in a single transaction; a secret value is stored encrypted by reference.
 func UpdateOmSettings(
-	ctx context.Context, db *reform.DB, reg *OmSettingsRegistry, clusterID *string,
+	ctx context.Context, db *reform.DB, reg *OmSettingsRegistry, target OmSettingTarget,
 	principal json.RawMessage, who string, values map[string]json.RawMessage,
 ) error {
 	if len(values) == 0 {
 		return NewInvalidArgumentError("at least one value is required")
 	}
-	scope := scopeOf(clusterID)
 	keys := make([]string, 0, len(values))
 	for key := range values {
-		_, err := reg.validateValue(key, scope, values[key])
+		_, err := reg.validateValue(key, target.Scope, values[key])
 		if err != nil {
 			return err
 		}
@@ -139,25 +189,25 @@ func UpdateOmSettings(
 			def, _ := reg.Def(key)
 			stored := values[key]
 			if def.Secret {
-				ref, err := storeSettingSecret(tx.Querier, clusterID, key, values[key])
+				ref, err := storeSettingSecret(tx.Querier, target, key, values[key])
 				if err != nil {
 					return err
 				}
 				stored = ref
 			}
-			err := upsertSetting(tx.Querier, clusterID, key, stored, who)
+			err := upsertSetting(tx.Querier, target, key, stored, who)
 			if err != nil {
 				return err
 			}
 		}
-		return recordSettingsChange(tx.Querier, clusterID, principal, who, "update", keys)
+		return recordSettingsChange(tx.Querier, target, principal, who, "update", keys)
 	})
 }
 
 // DeleteOmSettingOverride removes one scope's override. A delete of an absent override is a no-op
 // that records nothing. Returns whether an override was removed.
 func DeleteOmSettingOverride(
-	ctx context.Context, db *reform.DB, reg *OmSettingsRegistry, clusterID *string,
+	ctx context.Context, db *reform.DB, reg *OmSettingsRegistry, target OmSettingTarget,
 	who string, principal json.RawMessage, key string,
 ) (bool, error) {
 	_, ok := reg.Def(key)
@@ -166,7 +216,7 @@ func DeleteOmSettingOverride(
 	}
 	removed := false
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		res, err := deleteSettingRow(tx.Querier, clusterID, key)
+		res, err := deleteSettingRow(tx.Querier, target, key)
 		if err != nil {
 			return err
 		}
@@ -180,26 +230,26 @@ func DeleteOmSettingOverride(
 		removed = true
 		def, _ := reg.Def(key)
 		if def.Secret {
-			err = retireSettingSecret(tx.Querier, clusterID, key)
+			err = retireSettingSecret(tx.Querier, target, key)
 			if err != nil {
 				return err
 			}
 		}
-		return recordSettingsChange(tx.Querier, clusterID, principal, who, "delete", []string{key})
+		return recordSettingsChange(tx.Querier, target, principal, who, "delete", []string{key})
 	})
 	return removed, err
 }
 
 // storeSettingSecret retires the current setting secret for a scope and stores the new value
 // encrypted, returning the {"secret_id": ...} reference for om_settings.value.
-func storeSettingSecret(q *reform.Querier, clusterID *string, key string, value json.RawMessage) (json.RawMessage, error) {
-	err := retireSettingSecret(q, clusterID, key)
+func storeSettingSecret(q *reform.Querier, target OmSettingTarget, key string, value json.RawMessage) (json.RawMessage, error) {
+	err := retireSettingSecret(q, target, key)
 	if err != nil {
 		return nil, err
 	}
 	discriminator := key
 	secret := &OmSecret{
-		Purpose: "setting", Discriminator: &discriminator, ClusterID: clusterID,
+		Purpose: "setting", Discriminator: &discriminator, ClusterID: target.ClusterID,
 		Generation: OmSecretCurrent, Payload: OmSecretPayload(value),
 	}
 	err = CreateOmSecret(q, secret)
@@ -218,12 +268,12 @@ func storeSettingSecret(q *reform.Querier, clusterID *string, key string, value 
 const retireSettingSecretSQL = "UPDATE om_secrets SET generation = 'retired', rotated_at = now()" +
 	" WHERE purpose = 'setting' AND discriminator = $1 AND generation = 'current'"
 
-func retireSettingSecret(q *reform.Querier, clusterID *string, key string) error {
+func retireSettingSecret(q *reform.Querier, target OmSettingTarget, key string) error {
 	var err error
-	if clusterID == nil {
+	if target.ClusterID == nil {
 		_, err = q.Exec(retireSettingSecretSQL+" AND cluster_id IS NULL AND operation_id IS NULL", key)
 	} else {
-		_, err = q.Exec(retireSettingSecretSQL+" AND cluster_id = $2 AND replica_set_ref IS NULL", key, *clusterID)
+		_, err = q.Exec(retireSettingSecretSQL+" AND cluster_id = $2 AND replica_set_ref IS NULL", key, *target.ClusterID)
 	}
 	if err != nil {
 		return fmt.Errorf("failed to retire setting secret: %w", err)
@@ -232,8 +282,8 @@ func retireSettingSecret(q *reform.Querier, clusterID *string, key string) error
 }
 
 // upsertSetting writes a scope's stored value for one key.
-func upsertSetting(q *reform.Querier, clusterID *string, key string, value json.RawMessage, who string) error {
-	res, err := settingUpdate(q, clusterID, key, value, who)
+func upsertSetting(q *reform.Querier, target OmSettingTarget, key string, value json.RawMessage, who string) error {
+	res, err := settingUpdate(q, target, key, value, who)
 	if err != nil {
 		return fmt.Errorf("failed to update setting: %w", err)
 	}
@@ -244,7 +294,7 @@ func upsertSetting(q *reform.Querier, clusterID *string, key string, value json.
 	if n > 0 {
 		return nil
 	}
-	row := &OmSetting{Key: key, ClusterID: clusterID, Value: value, UpdatedBy: who}
+	row := &OmSetting{Key: key, ClusterID: target.ClusterID, ProjectID: target.ProjectID, Value: value, UpdatedBy: who}
 	err = q.Insert(row)
 	if err != nil {
 		return fmt.Errorf("failed to insert setting: %w", err)
@@ -252,24 +302,32 @@ func upsertSetting(q *reform.Querier, clusterID *string, key string, value json.
 	return nil
 }
 
-func settingUpdate(q *reform.Querier, clusterID *string, key string, value json.RawMessage, who string) (sql.Result, error) {
-	if clusterID == nil {
-		return q.Exec("UPDATE om_settings SET value = $1, updated_by = $2, updated_at = now() WHERE key = $3 AND cluster_id IS NULL", []byte(value), who, key)
+func settingUpdate(q *reform.Querier, target OmSettingTarget, key string, value json.RawMessage, who string) (sql.Result, error) {
+	switch target.Scope {
+	case OmSettingProject:
+		return q.Exec("UPDATE om_settings SET value = $1, updated_by = $2, updated_at = now() WHERE key = $3 AND project_id = $4", []byte(value), who, key, *target.ProjectID)
+	case OmSettingCluster:
+		return q.Exec("UPDATE om_settings SET value = $1, updated_by = $2, updated_at = now() WHERE key = $3 AND cluster_id = $4", []byte(value), who, key, *target.ClusterID)
+	default:
+		return q.Exec("UPDATE om_settings SET value = $1, updated_by = $2, updated_at = now() WHERE key = $3 AND cluster_id IS NULL AND project_id IS NULL", []byte(value), who, key)
 	}
-	return q.Exec("UPDATE om_settings SET value = $1, updated_by = $2, updated_at = now() WHERE key = $3 AND cluster_id = $4", []byte(value), who, key, *clusterID)
 }
 
-func deleteSettingRow(q *reform.Querier, clusterID *string, key string) (sql.Result, error) {
-	if clusterID == nil {
-		return q.Exec("DELETE FROM om_settings WHERE key = $1 AND cluster_id IS NULL", key)
+func deleteSettingRow(q *reform.Querier, target OmSettingTarget, key string) (sql.Result, error) {
+	switch target.Scope {
+	case OmSettingProject:
+		return q.Exec("DELETE FROM om_settings WHERE key = $1 AND project_id = $2", key, *target.ProjectID)
+	case OmSettingCluster:
+		return q.Exec("DELETE FROM om_settings WHERE key = $1 AND cluster_id = $2", key, *target.ClusterID)
+	default:
+		return q.Exec("DELETE FROM om_settings WHERE key = $1 AND cluster_id IS NULL AND project_id IS NULL", key)
 	}
-	return q.Exec("DELETE FROM om_settings WHERE key = $1 AND cluster_id = $2", key, *clusterID)
 }
 
 // recordSettingsChange writes one succeeded settings_change operation, with params holding the verb,
 // keys and scope and never a secret value.
-func recordSettingsChange(q *reform.Querier, clusterID *string, principal json.RawMessage, who, verb string, keys []string) error {
-	params, err := json.Marshal(map[string]any{"verb": verb, "keys": keys, "scope": scopeOf(clusterID)})
+func recordSettingsChange(q *reform.Querier, target OmSettingTarget, principal json.RawMessage, who, verb string, keys []string) error {
+	params, err := json.Marshal(map[string]any{"verb": verb, "keys": keys, "scope": target.Scope})
 	if err != nil {
 		return fmt.Errorf("failed to marshal settings_change params: %w", err)
 	}
@@ -282,7 +340,7 @@ func recordSettingsChange(q *reform.Querier, clusterID *string, principal json.R
 	}
 	now := Now()
 	op := &OmOperation{
-		ID: uuid.New().String(), Kind: "settings_change", KindVersion: 1, ClusterID: clusterID,
+		ID: uuid.New().String(), Kind: "settings_change", KindVersion: 1, ClusterID: target.ClusterID,
 		Status: OmOperationSucceeded, Trigger: OmTriggerUser, Principal: principal, Params: params,
 		FinishedAt: &now,
 	}
