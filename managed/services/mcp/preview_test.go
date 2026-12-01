@@ -48,7 +48,7 @@ func TestPreviewQuery(t *testing.T) {
 		_, err := newQANService(t, fake, false).PreviewQuery(t.Context(), http.Header{}, "nope")
 
 		require.ErrorIs(t, err, ErrNoData)
-		assert.False(t, IsQueryError(err))
+		assert.NotErrorIs(t, err, ErrBadQuery)
 	})
 
 	t.Run("BadQuery", func(t *testing.T) {
@@ -57,8 +57,7 @@ func TestPreviewQuery(t *testing.T) {
 		fake := newFakePMM(t, metricsRoutes(map[string]fixture{vmQuery: {status: http.StatusUnprocessableEntity, body: []byte("cannot parse query\n")}}))
 		_, err := newQANService(t, fake, false).PreviewQuery(t.Context(), http.Header{}, "up{")
 
-		require.Error(t, err)
-		assert.True(t, IsQueryError(err))
+		require.ErrorIs(t, err, ErrBadQuery)
 		assert.Contains(t, err.Error(), "cannot parse query")
 	})
 }

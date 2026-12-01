@@ -29,6 +29,9 @@ const previewSamples = 3
 // ErrNoData is returned by PreviewQuery when the query matches no series.
 var ErrNoData = errors.New("query returned no data")
 
+// ErrBadQuery is returned by PreviewQuery when VictoriaMetrics refuses the query itself, for example a syntax error.
+var ErrBadQuery = errors.New("query rejected")
+
 // QueryPreview is what a query returns now.
 type QueryPreview struct {
 	DatasourceUID string          `json:"-"`
@@ -42,12 +45,6 @@ type SeriesPreview struct {
 	Value  float64           `json:"value"`
 }
 
-// IsQueryError reports whether err is VictoriaMetrics refusing the query itself, for example a syntax error.
-func IsQueryError(err error) bool {
-	se, ok := errors.AsType[*statusError](err)
-	return ok && (se.status == http.StatusBadRequest || se.status == http.StatusUnprocessableEntity)
-}
-
 // PreviewQuery runs expr as an instant query as the caller and returns the number of series and the first few.
 func (s *Service) PreviewQuery(ctx context.Context, h http.Header, expr string) (QueryPreview, error) {
 	auth := callerAuthFromHeader(h)
@@ -58,6 +55,10 @@ func (s *Service) PreviewQuery(ctx context.Context, h http.Header, expr string) 
 	defer release()
 
 	samples, err := s.api.QueryInstant(ctx, auth, uid, promRequest{Query: expr, Time: s.now()})
+	se, ok := errors.AsType[*statusError](err)
+	if ok && (se.status == http.StatusBadRequest || se.status == http.StatusUnprocessableEntity) {
+		return QueryPreview{}, fmt.Errorf("%w: %w", ErrBadQuery, err)
+	}
 	if err != nil {
 		return QueryPreview{}, fmt.Errorf("run the query: %w", err)
 	}

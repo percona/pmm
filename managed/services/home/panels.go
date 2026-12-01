@@ -242,7 +242,7 @@ func (s *Service) handleCreatePanel(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, mcp.ErrNoData):
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": fmt.Sprintf("query %d returned no data: %s", i+1, q.Expr)})
 			return
-		case mcp.IsQueryError(err):
+		case errors.Is(err, mcp.ErrBadQuery):
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": fmt.Sprintf("query %d failed: %s", i+1, err)})
 			return
 		case err != nil:

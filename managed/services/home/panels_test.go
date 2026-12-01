@@ -16,6 +16,8 @@
 package home
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -265,4 +267,99 @@ func TestCreatePanelConflictTwice(t *testing.T) {
 
 	assert.Equal(t, http.StatusConflict, rec.Code)
 	assert.JSONEq(t, `{"error":"the Home changed while saving; try again"}`, rec.Body.String())
+}
+
+func TestCreatePanelQueryRejected(t *testing.T) {
+	t.Parallel()
+
+	s, api, m, h := newPanelsService(t)
+	expectEnsure(api, h, baseDashboard())
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{}, fmt.Errorf("%w: cannot parse query", mcp.ErrBadQuery)).Once()
+
+	rec := postPanel(t, s, h, panelBody)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+	assert.JSONEq(t, `{"error":"query 1 failed: query rejected: cannot parse query"}`, rec.Body.String())
+}
+
+func TestCreatePanelPreviewFails(t *testing.T) {
+	t.Parallel()
+
+	s, api, m, h := newPanelsService(t)
+	expectEnsure(api, h, baseDashboard())
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{}, errors.New("boom")).Once()
+
+	rec := postPanel(t, s, h, panelBody)
+
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	assert.JSONEq(t, `{"error":"boom"}`, rec.Body.String())
+}
+
+func TestCreatePanelEnsureFails(t *testing.T) {
+	t.Parallel()
+
+	s, api, _, h := newPanelsService(t)
+	api.On("CallerUser", mock.Anything, h).Return(nil, errors.New("boom")).Once()
+
+	rec := postPanel(t, s, h, panelBody)
+
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	assert.JSONEq(t, `{"error":"get the current user: boom"}`, rec.Body.String())
+}
+
+func TestCreatePanelSaveFails(t *testing.T) {
+	t.Parallel()
+
+	s, api, m, h := newPanelsService(t)
+	expectEnsure(api, h, baseDashboard())
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
+	api.On("CallerSaveDashboard", mock.Anything, h, mock.Anything, false).Return(errors.New("boom")).Once()
+
+	rec := postPanel(t, s, h, panelBody)
+
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	assert.JSONEq(t, `{"error":"save the home dashboard: boom"}`, rec.Body.String())
+}
+
+func TestCreatePanelRetryReadFails(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{
+		"error":   {errors.New("boom"), `{"error":"get the home dashboard: boom"}`},
+		"deleted": {nil, `{"error":"the Home was deleted while saving"}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			s, api, m, h := newPanelsService(t)
+			expectEnsure(api, h, baseDashboard())
+			m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
+			api.On("CallerSaveDashboard", mock.Anything, h, mock.Anything, false).Return(grafana.ErrDashboardChanged).Once()
+			api.On("CallerDashboard", mock.Anything, h, "pmm-home-u7").Return(nil, tc.err).Once()
+
+			rec := postPanel(t, s, h, panelBody)
+
+			assert.Equal(t, http.StatusInternalServerError, rec.Code)
+			assert.JSONEq(t, tc.want, rec.Body.String())
+		})
+	}
+}
+
+func TestCreatePanelMissingRow(t *testing.T) {
+	t.Parallel()
+
+	d := baseDashboard()
+	panels, _ := d.Model["panels"].([]any)
+	d.Model["panels"] = panels[:2]
+	s, api, m, h := newPanelsService(t)
+	expectEnsure(api, h, d)
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
+
+	rec := postPanel(t, s, h, panelBody)
+
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	assert.JSONEq(t, `{"error":"save the home dashboard: the Home has no 'My panels' row"}`, rec.Body.String())
 }
