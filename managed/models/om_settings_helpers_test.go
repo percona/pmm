@@ -228,13 +228,13 @@ func TestOmSettingsProjectScope(t *testing.T) {
 	})
 
 	t.Run("a project value is ignored for a cluster-only key", func(t *testing.T) {
-		require.NoError(t, db.Querier.Insert(&models.OmSetting{Key: "probe", ProjectID: &proj.ID, Value: []byte(`99`), UpdatedBy: "x"}))
+		require.NoError(t, db.Insert(&models.OmSetting{Key: "probe", ProjectID: &proj.ID, Value: []byte(`99`), UpdatedBy: "x"}))
 		got := effective(mustGet(t, db.Querier, reg, clusterTarget), "probe")
 		assert.Equal(t, models.OmSettingSourceDefault, got.Source)
 	})
 
 	t.Run("num_nonnulls check rejects both cluster and project", func(t *testing.T) {
-		err := db.Querier.Insert(&models.OmSetting{Key: "lag", ClusterID: &cl.ID, ProjectID: &proj.ID, Value: []byte(`1`), UpdatedBy: "x"})
+		err := db.Insert(&models.OmSetting{Key: "lag", ClusterID: &cl.ID, ProjectID: &proj.ID, Value: []byte(`1`), UpdatedBy: "x"})
 		require.Error(t, err)
 	})
 }
