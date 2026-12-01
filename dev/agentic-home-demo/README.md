@@ -12,21 +12,33 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
 
 ## Order of commands
 
-1. Export the model key in the shell that runs `make env-up`. It is passed through `docker-compose.dev.yml` and never written to a file:
+1. Free the container name and ports without deleting anything. From the environment of the main checkout:
+
+   ```sh
+   docker stop pmm-server && docker rename pmm-server pmm-server-previous
+   ```
+
+   To go back later: run `make env-down` in the worktree, `docker rm pmm-server` (the demo container only), then `docker rename pmm-server-previous pmm-server && docker start pmm-server`. Do not use `make env-remove`: it also removes the shared Go and node caches.
+
+2. In the worktree, create the env file if it does not exist: `cp .env.dev.example .env`.
+
+3. In your own terminal (never in a shared session, never written to a file) export the model key and start the environment with its own data volume. The key is passed through `docker-compose.dev.yml`:
 
    ```sh
    export ANTHROPIC_API_KEY=...
-   make env-up
+   PMM_DATA_VOLUME=pmm-data-demo make env-up
    ```
 
-2. Rebuild the pieces inside the dev container:
+   Re-running `make env-up` later without the exported key recreates the container without it; keep `PMM_DATA_VOLUME=pmm-data-demo` on every run too, or the container comes back on the default `pmm-data` volume.
+
+4. Rebuild the pieces inside the dev container:
 
    ```sh
    make env-root TARGET=run-managed-ci
    make env-root TARGET=build-qan-ui
    ```
 
-3. Allow the unsigned panel plugins. In the container, add `pmm-problems-panel,pmm-assistant-panel` to `allow_loading_unsigned_plugins` in `/etc/grafana/grafana.ini`, then restart Grafana:
+5. Allow the unsigned panel plugins. In the container, add `pmm-problems-panel,pmm-assistant-panel` to `allow_loading_unsigned_plugins` in `/etc/grafana/grafana.ini`, then restart Grafana:
 
    ```sh
    make env-root          # opens a shell in the container
@@ -34,19 +46,19 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
    supervisorctl restart grafana
    ```
 
-4. Build and serve the UI (`make run-ui` inside the container for HMR on port 5173, or `make build-ui`).
+6. Build and serve the UI (`make run-ui` inside the container for HMR on port 5173, or `make build-ui`).
 
-5. Check the backend: `curl -sk -u admin:admin https://localhost/v1/home/summary` answers 200.
+7. Check the backend: `curl -sk -u admin:admin https://localhost/v1/home/summary` answers 200.
 
-6. Bring up the demo databases, the load and the PMM registrations (needs Docker on the host):
+8. Bring up the demo databases, the load and the PMM registrations (needs Docker on the host):
 
    ```sh
    dev/agentic-home-demo/setup.sh
    ```
 
-7. Wait at least 20 minutes. The QAN regression compares the last 15 minutes with the previous hour and needs at least 10 calls in each window, so the load has to run before the index is dropped.
+9. Wait at least 20 minutes. The QAN regression compares the last 15 minutes with the previous hour and needs at least 10 calls in each window, so the load has to run before the index is dropped.
 
-8. Stage the problems:
+10. Stage the problems:
 
    ```sh
    dev/agentic-home-demo/stage.sh
@@ -54,9 +66,9 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
 
    Within about 5 minutes `curl -sk -u admin:admin https://localhost/v1/home/problems` lists the replica, the PostgreSQL connections, the QAN regression and the Advisor.
 
-9. Open PMM once in the browser before recording, so the Home preference is set.
+11. Open PMM once in the browser before recording, so the Home preference is set.
 
-10. Between takes: `dev/agentic-home-demo/reset.sh`. It deletes the Home dashboard and recreates it (no panels under `My panels`), recreates the index, starts the SQL thread, closes the held connections and runs `stage.sh` again.
+12. Between takes: `dev/agentic-home-demo/reset.sh`. It deletes the Home dashboard and recreates it (no panels under `My panels`), recreates the index, starts the SQL thread, closes the held connections and runs `stage.sh` again.
 
 ## What `stage.sh` stages
 

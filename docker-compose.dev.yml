@@ -88,6 +88,6 @@ volumes:
   go-cache:
     name: go-cache
   pmm-data:
-    name: pmm-data
+    name: ${PMM_DATA_VOLUME:-pmm-data}
   node-modules:
     name: node-modules
