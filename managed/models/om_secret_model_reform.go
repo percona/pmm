@@ -32,6 +32,7 @@ func (v *omSecretTableType) Columns() []string {
 		"purpose",
 		"discriminator",
 		"cluster_id",
+		"project_id",
 		"replica_set_ref",
 		"operation_id",
 		"owner_kind",
@@ -69,6 +70,7 @@ var OmSecretTable = &omSecretTableType{
 			{Name: "Purpose", Type: "string", Column: "purpose"},
 			{Name: "Discriminator", Type: "*string", Column: "discriminator"},
 			{Name: "ClusterID", Type: "*string", Column: "cluster_id"},
+			{Name: "ProjectID", Type: "*string", Column: "project_id"},
 			{Name: "ReplicaSetRef", Type: "*string", Column: "replica_set_ref"},
 			{Name: "OperationID", Type: "*string", Column: "operation_id"},
 			{Name: "OwnerKind", Type: "*string", Column: "owner_kind"},
@@ -86,20 +88,21 @@ var OmSecretTable = &omSecretTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmSecret) String() string {
-	res := make([]string, 13)
+	res := make([]string, 14)
 	res[0] = "ID: " + reform.Inspect(s.ID, true)
 	res[1] = "Purpose: " + reform.Inspect(s.Purpose, true)
 	res[2] = "Discriminator: " + reform.Inspect(s.Discriminator, true)
 	res[3] = "ClusterID: " + reform.Inspect(s.ClusterID, true)
-	res[4] = "ReplicaSetRef: " + reform.Inspect(s.ReplicaSetRef, true)
-	res[5] = "OperationID: " + reform.Inspect(s.OperationID, true)
-	res[6] = "OwnerKind: " + reform.Inspect(s.OwnerKind, true)
-	res[7] = "Generation: " + reform.Inspect(s.Generation, true)
-	res[8] = "Username: " + reform.Inspect(s.Username, true)
-	res[9] = "Payload: " + reform.Inspect(s.Payload, true)
-	res[10] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
-	res[11] = "RotatedAt: " + reform.Inspect(s.RotatedAt, true)
-	res[12] = "ExpiresAt: " + reform.Inspect(s.ExpiresAt, true)
+	res[4] = "ProjectID: " + reform.Inspect(s.ProjectID, true)
+	res[5] = "ReplicaSetRef: " + reform.Inspect(s.ReplicaSetRef, true)
+	res[6] = "OperationID: " + reform.Inspect(s.OperationID, true)
+	res[7] = "OwnerKind: " + reform.Inspect(s.OwnerKind, true)
+	res[8] = "Generation: " + reform.Inspect(s.Generation, true)
+	res[9] = "Username: " + reform.Inspect(s.Username, true)
+	res[10] = "Payload: " + reform.Inspect(s.Payload, true)
+	res[11] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
+	res[12] = "RotatedAt: " + reform.Inspect(s.RotatedAt, true)
+	res[13] = "ExpiresAt: " + reform.Inspect(s.ExpiresAt, true)
 	return strings.Join(res, ", ")
 }
 
@@ -111,6 +114,7 @@ func (s *OmSecret) Values() []interface{} {
 		s.Purpose,
 		s.Discriminator,
 		s.ClusterID,
+		s.ProjectID,
 		s.ReplicaSetRef,
 		s.OperationID,
 		s.OwnerKind,
@@ -131,6 +135,7 @@ func (s *OmSecret) Pointers() []interface{} {
 		&s.Purpose,
 		&s.Discriminator,
 		&s.ClusterID,
+		&s.ProjectID,
 		&s.ReplicaSetRef,
 		&s.OperationID,
 		&s.OwnerKind,

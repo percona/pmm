@@ -249,7 +249,7 @@ func storeSettingSecret(q *reform.Querier, target OmSettingTarget, key string, v
 	}
 	discriminator := key
 	secret := &OmSecret{
-		Purpose: "setting", Discriminator: &discriminator, ClusterID: target.ClusterID,
+		Purpose: "setting", Discriminator: &discriminator, ClusterID: target.ClusterID, ProjectID: target.ProjectID,
 		Generation: OmSecretCurrent, Payload: OmSecretPayload(value),
 	}
 	err = CreateOmSecret(q, secret)
@@ -270,10 +270,13 @@ const retireSettingSecretSQL = "UPDATE om_secrets SET generation = 'retired', ro
 
 func retireSettingSecret(q *reform.Querier, target OmSettingTarget, key string) error {
 	var err error
-	if target.ClusterID == nil {
-		_, err = q.Exec(retireSettingSecretSQL+" AND cluster_id IS NULL AND operation_id IS NULL", key)
-	} else {
+	switch target.Scope {
+	case OmSettingProject:
+		_, err = q.Exec(retireSettingSecretSQL+" AND cluster_id IS NULL AND project_id = $2 AND operation_id IS NULL", key, *target.ProjectID)
+	case OmSettingCluster:
 		_, err = q.Exec(retireSettingSecretSQL+" AND cluster_id = $2 AND replica_set_ref IS NULL", key, *target.ClusterID)
+	default:
+		_, err = q.Exec(retireSettingSecretSQL+" AND cluster_id IS NULL AND project_id IS NULL AND operation_id IS NULL", key)
 	}
 	if err != nil {
 		return fmt.Errorf("failed to retire setting secret: %w", err)

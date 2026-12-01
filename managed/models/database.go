@@ -1954,6 +1954,18 @@ END $$`,
 		`CREATE UNIQUE INDEX om_settings_global ON om_settings (key) WHERE cluster_id IS NULL AND project_id IS NULL`,
 		`CREATE UNIQUE INDEX om_settings_project ON om_settings (key, project_id) WHERE project_id IS NOT NULL`,
 	},
+	{
+		// Operations for MongoDB (PMM-15859): a secret setting may be project-scoped, so the
+		// one-current global index excludes project rows and projects get their own index.
+		`ALTER TABLE om_secrets ADD COLUMN project_id UUID REFERENCES om_projects (id)`,
+		`DROP INDEX om_secrets_current_global`,
+		`CREATE UNIQUE INDEX om_secrets_current_global ON om_secrets
+  (purpose, COALESCE(discriminator, ''))
+  WHERE generation = 'current' AND cluster_id IS NULL AND project_id IS NULL AND operation_id IS NULL`,
+		`CREATE UNIQUE INDEX om_secrets_current_project ON om_secrets
+  (purpose, project_id, COALESCE(discriminator, ''))
+  WHERE generation = 'current' AND cluster_id IS NULL AND project_id IS NOT NULL AND operation_id IS NULL`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
