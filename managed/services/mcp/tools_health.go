@@ -322,7 +322,7 @@ func (s *Service) serviceHealth(ctx context.Context, req *mcp.CallToolRequest, i
 			kind = "has no service type"
 		}
 		return healthResult{}, newToolError(codeInvalidInput,
-			"pmm_service_health covers MySQL, PostgreSQL and MongoDB services; service '%s' %s; use pmm_query_metrics for its metrics", svc.ServiceName, kind)
+			"pmm_service_health covers MySQL, PostgreSQL and MongoDB services; service '%s' %s; use pmm_query_metrics for its metrics", oneLine(svc.ServiceName), kind)
 	}
 
 	signals := slices.Concat(healthSignals[svc.Engine], healthSignals[engineNode])

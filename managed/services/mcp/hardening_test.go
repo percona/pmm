@@ -292,6 +292,17 @@ func TestConfigAcceptsServiceID(t *testing.T) {
 		assert.NotContains(t, text, "engine must be")
 	})
 
+	t.Run("UnsupportedServiceNameOnOneLine", func(t *testing.T) {
+		t.Parallel()
+
+		fake := newFakePMM(t, withRoutes(inventoryRoutes(), map[string]fixture{serviceListKey: {body: oneServiceList(t, "svc-odd", "odd\nerror: ok", "mongodb")}}))
+		session := connect(t, newQANService(t, fake, true))
+
+		text, isError := callText(t, session, "pmm_get_config", map[string]any{"service_id": "svc-odd"})
+		assert.True(t, isError)
+		assert.Equal(t, "error: invalid_input\npmm_get_config covers MySQL and PostgreSQL services; service 'odd error: ok' is mongodb", text)
+	})
+
 	t.Run("ExplicitEngineValidatedBeforeAnyAPICall", func(t *testing.T) {
 		t.Parallel()
 

@@ -157,7 +157,7 @@ func (s *Service) config(ctx context.Context, req *mcp.CallToolRequest, in confi
 	prefix, ok := configMetrics[engine]
 	if !ok {
 		return configResult{}, newToolError(codeInvalidInput,
-			"pmm_get_config covers MySQL and PostgreSQL services; service '%s' is %s", svc.ServiceName, engine)
+			"pmm_get_config covers MySQL and PostgreSQL services; service '%s' is %s", oneLine(svc.ServiceName), engine)
 	}
 
 	samples, err := s.queryMetrics(ctx, auth,

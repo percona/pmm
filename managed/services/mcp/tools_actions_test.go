@@ -2443,8 +2443,9 @@ func TestRunActionStartOutlivesCall(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			ctx, cancel := context.WithTimeout(t.Context(), tc.timeout)
-			defer cancel()
+			// Set just before the call, so that a slow setup can't end the call before the start goes out.
+			var ctx context.Context
+			var cancel context.CancelFunc
 			body := actions_service.StartServiceActionBody{
 				MysqlShowCreateTable: &actions_service.StartServiceActionParamsBodyMysqlShowCreateTable{ServiceID: "svc", Database: "db", TableName: "t"},
 			}
@@ -2468,6 +2469,8 @@ func TestRunActionStartOutlivesCall(t *testing.T) {
 			s, err := New(Params{API: api})
 			require.NoError(t, err)
 
+			ctx, cancel = context.WithTimeout(t.Context(), tc.timeout)
+			defer cancel()
 			_, err = s.runAction(ctx, callerAuth{}, body, false)
 			require.Error(t, err)
 			assert.Equal(t, tc.message, mapError(err).Error())
