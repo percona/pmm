@@ -40,9 +40,16 @@ const (
 	importRouteShowCommand = "show_command"
 )
 
-// subjectKindImportCandidate labels a replica-set member as an import subject, the key its import_check
-// facts are read under (the member host).
+// subjectKindImportCandidate labels a replica-set member (or the seed, before members are known) as an
+// import subject, the key its import_check facts are read under (the host).
 const subjectKindImportCandidate = "import_candidate"
+
+// Import discovery facts the import_check scan stores for the seed subject: the replica set's name and
+// its members, from replSetGetConfig; SealPlan expands the plan from them.
+const (
+	factReplSetName   = "import.replset_name"
+	factReplSetConfig = "import.replset_config"
+)
 
 // importFactMaxAge bounds how old an import-readiness fact may be before it reads as missing.
 const importFactMaxAge = 5 * time.Minute
@@ -69,6 +76,7 @@ type importMember struct {
 // inputs the trigger seals and the cluster and member UUIDs the report preallocates, never a password.
 type importParams struct {
 	SeedServiceID  string         `json:"seed_service_id"`
+	SeedHost       string         `json:"seed_host,omitempty"`
 	AuthSource     string         `json:"auth_source,omitempty"`
 	Mechanism      string         `json:"mechanism,omitempty"`
 	AdminSecretID  string         `json:"admin_secret_id,omitempty"`
@@ -117,15 +125,26 @@ func ImportKind() OperationKind {
 		OnSucceeded:    importOnSucceeded,
 		OnTerminal:     importOnTerminal,
 		CheckSet:       func(*models.OmOperation) CheckSet { return importCheckSet() },
-		Subjects: func(op *models.OmOperation) []CheckSubject {
-			params := importParamsOf(op)
-			subjects := make([]CheckSubject, 0, len(params.Members))
-			for _, member := range params.Members {
-				subjects = append(subjects, CheckSubject{Kind: subjectKindImportCandidate, Key: member.Host})
-			}
-			return subjects
-		},
+		SealPlan:       importSealPlan,
+		Subjects:       importSubjects,
 	}
+}
+
+// importSubjects yields the seed host alone until SealPlan has expanded the plan, then one subject per
+// discovered member; its facts are read under the host key.
+func importSubjects(op *models.OmOperation) []CheckSubject {
+	params := importParamsOf(op)
+	if len(params.Members) == 0 {
+		if params.SeedHost == "" {
+			return nil
+		}
+		return []CheckSubject{{Kind: subjectKindImportCandidate, Key: params.SeedHost}}
+	}
+	subjects := make([]CheckSubject, 0, len(params.Members))
+	for _, member := range params.Members {
+		subjects = append(subjects, CheckSubject{Kind: subjectKindImportCandidate, Key: member.Host})
+	}
+	return subjects
 }
 
 // importCheckSet declares import readiness's facts and blocking rules over the scanned replica set; the
