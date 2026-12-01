@@ -10,7 +10,7 @@ You can edit users by changing the information or settings for an individual use
 You can grant or revoke admin access to a user as follows:
 {.power-number}
 
-1. Go to **Configuration > Users**.
+1. Go to **Configuration > Users and access > Users**.
 
 2. Locate the user account you want to update and click the Edit (pencil) icon. 
 

@@ -153,6 +153,13 @@ export const addConfiguration = (
   // Without a dev build's suffix, which would not fit the menu.
   const version = installed?.version?.split('-')[0];
   const children = (NAV_CONFIGURATION.children || []).map((child) => {
+    if (child.id === 'users-and-access' && settings?.enableAccessControl) {
+      return {
+        ...child,
+        children: [...(child.children || []), NAV_ACCESS_CONTROL],
+      };
+    }
+
     if (child.id !== 'updates') {
       return child;
     }
@@ -172,10 +179,6 @@ export const addConfiguration = (
           : undefined,
     };
   });
-
-  if (settings?.enableAccessControl) {
-    children.push(NAV_ACCESS_CONTROL);
-  }
 
   return { ...NAV_CONFIGURATION, children };
 };

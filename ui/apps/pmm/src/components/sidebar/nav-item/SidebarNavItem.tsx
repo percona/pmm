@@ -53,10 +53,8 @@ const SidebarNavItem: FC<NavItemProps> = ({
   // group stands in for its active child once the child is hidden.
   const childInView = open && drawerOpen;
   const standsInForChild = hasActiveChild && !childInView;
-  // A heading has no page, so it never stands in for its group.
   const defaultChild =
-    item.children?.find((child) => child.isDefault) ??
-    item.children?.find((child) => child.url);
+    item.children?.find((child) => child.isDefault) ?? item.children?.[0];
   const url = useLinkWithVariables(defaultChild ? defaultChild.url : item.url);
   const linkProps = getLinkProps(item, url);
   const theme = useTheme();
@@ -248,41 +246,17 @@ const SidebarNavItem: FC<NavItemProps> = ({
   }
 
   if (item.type === 'menu-section') {
-    const showHeading = drawerOpen || level > 0;
-    // A badge keeps to the heading's last word, so a heading too long for both
-    // breaks before that word rather than leave the badge on a line of its own.
-    const text = item.text ?? '';
-    const headingStart = text.slice(0, text.lastIndexOf(' ') + 1);
-    const headingEnd = text.slice(headingStart.length);
-
     // The collapsed rail has no room for a label, so the section reads as a
     // divider. One element serves both states so its height can animate.
     return (
       <ListItem
-        data-testid={dataTestid + (showHeading ? '-section' : '-divider')}
+        data-testid={dataTestid + (drawerOpen ? '-section' : '-divider')}
         disableGutters
         disablePadding
-        sx={[styles.sectionRow, !!inFlyout && styles.flyoutSection]}
+        sx={styles.sectionRow}
       >
-        <Box sx={styles.sectionLabel} aria-hidden={!showHeading}>
-          <ListItemText
-            primary={
-              item.badge ? (
-                <>
-                  {headingStart}
-                  <Box component="span" sx={styles.headingEnd}>
-                    {headingEnd}
-                    <Box component="span" sx={styles.sectionBadge}>
-                      <NavItemBadge badge={item.badge} />
-                    </Box>
-                  </Box>
-                </>
-              ) : (
-                item.text
-              )
-            }
-            sx={[styles.sectionHeading, !!item.badge && styles.headingWraps]}
-          />
+        <Box sx={styles.sectionLabel} aria-hidden={!drawerOpen}>
+          <ListItemText primary={item.text} sx={styles.sectionHeading} />
         </Box>
         <Box sx={styles.sectionLine} aria-hidden />
       </ListItem>

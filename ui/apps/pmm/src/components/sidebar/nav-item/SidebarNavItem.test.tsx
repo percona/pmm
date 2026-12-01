@@ -214,26 +214,6 @@ describe('SidebarNavItem', () => {
     );
   });
 
-  it('links a group that starts with a heading to its first page', () => {
-    renderNavItem({
-      props: {
-        item: {
-          id: 'apps',
-          text: 'Apps',
-          children: [
-            { id: 'section-backups', type: 'menu-section', text: 'Backups' },
-            { id: 'backup-inventory', text: 'All backups', url: '/backups' },
-          ],
-        },
-      },
-    });
-
-    expect(screen.getByTestId('navitem-apps')).toHaveAttribute(
-      'href',
-      '/backups'
-    );
-  });
-
   it('links Inventory to the Services list', () => {
     renderNavItem({ props: { item: NAV_INVENTORY } });
 
@@ -390,47 +370,6 @@ describe('SidebarNavItem', () => {
 
     expect(screen.getByTestId('navitem-browse-section')).toBeInTheDocument();
     expect(screen.getByText('Browse')).toBeInTheDocument();
-  });
-
-  it("shows a heading's badge next to its label", () => {
-    renderNavItem({
-      props: {
-        item: {
-          id: 'app',
-          type: 'menu-section',
-          text: 'App',
-          badge: { label: 'Preview' },
-          badgeAlwaysVisible: true,
-        },
-      },
-    });
-
-    expect(screen.getByTestId('navitem-app-section')).toHaveTextContent(
-      'AppPreview'
-    );
-  });
-
-  it('renders a heading inside an open group', () => {
-    renderNavItem({
-      props: {
-        item: {
-          id: 'group',
-          text: 'group',
-          url: '/group',
-          children: [
-            { id: 'first', text: 'first', url: '/group/first' },
-            { id: 'heading', type: 'menu-section', text: 'More' },
-            { id: 'second', text: 'second', url: '/group/second' },
-          ],
-        },
-      },
-    });
-
-    fireEvent.click(screen.getByTestId('navitem-group'));
-
-    const heading = screen.getByTestId('navitem-heading-section');
-    expect(heading).toHaveTextContent('More');
-    expect(heading.querySelector('a')).toBeNull();
   });
 
   it('renders a section as a divider when the sidebar is collapsed', () => {

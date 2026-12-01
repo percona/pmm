@@ -168,7 +168,7 @@ To start PMM Server without the lost key:
 4. Re-enter the credentials that the log lists:
 
     - `agent <ID> <field>`: re-enter the credentials of the service that the agent monitors, or remove and re-add the service. PMM Server restores the credentials it monitors its own PostgreSQL database with, and doesn't list them.
-    - `backup location <ID> s3_config`: go to **Apps > Storage locations**, edit the location, and enter its access key and secret key again.
+    - `backup location <ID> s3_config`: go to **Apps > Backups > Storage locations**, edit the location, and enter its access key and secret key again.
     - `OM bootstrap secret <run ID> <field>`: the users and keyfile of a replica set that [Operations for MongoDB](../../use/mongodb-operations.md) installs. PMM uses them only until the installation has registered the replica set's services, so they matter only for an installation that hadn't finished.
 
 5. Remove `PMM_ENCRYPTION_ACCEPT_KEY_LOSS` from the container configuration. The setting accepts the loss only for the key that it names, so a key file that is replaced later is refused again.

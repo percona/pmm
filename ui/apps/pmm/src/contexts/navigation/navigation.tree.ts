@@ -140,8 +140,6 @@ export const buildNavTree = ({
 
   const apps: NavItem[] = [];
 
-  // First, as it has no heading: after another app's entries it would read
-  // as one of them.
   if (extensions) {
     apps.push(NAV_EXTENSIONS_MYSQL_BACKUPS);
   }
@@ -149,11 +147,11 @@ export const buildNavTree = ({
   // OM is served by pmm-managed, so it is not gated with PMM Extensions: any
   // signed-in user while the switch is on. Actions inside are admin-only.
   if (user && settings?.omEnabled) {
-    apps.push(...NAV_OM);
+    apps.push(NAV_OM);
   }
 
   if (user?.isPMMAdmin && settings?.backupManagementEnabled) {
-    apps.push(...NAV_BACKUPS);
+    apps.push(NAV_BACKUPS);
   }
 
   const browse: NavItem[] = [addDashboards(serviceTypes, user)];

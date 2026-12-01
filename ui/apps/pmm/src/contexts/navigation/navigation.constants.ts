@@ -684,8 +684,6 @@ export const NAV_SECTIONS = {
 //
 // Configuration
 //
-// Grafana's organization and user pages are listed under headings, so the
-// group stays one level deep.
 export const NAV_CONFIGURATION: NavItem = {
   id: 'configuration',
   icon: SettingsOutlined,
@@ -717,41 +715,53 @@ export const NAV_CONFIGURATION: NavItem = {
       text: 'Updates',
       url: `${PMM_NEW_NAV_PATH}/updates`,
     },
-    section('organization', 'Organization'),
     {
-      id: 'organizations',
-      text: 'Organizations',
+      id: 'org-management',
+      text: 'Organization',
       url: `${PMM_NEW_NAV_GRAFANA_PATH}/admin/orgs`,
-      matches: ['*'],
+      children: [
+        {
+          id: 'organizations',
+          text: 'Organizations',
+          url: `${PMM_NEW_NAV_GRAFANA_PATH}/admin/orgs`,
+          matches: ['*'],
+        },
+        {
+          id: 'stats-and-licenses',
+          text: 'Stats and licenses',
+          url: `${PMM_NEW_NAV_GRAFANA_PATH}/admin/upgrading`,
+        },
+        {
+          id: 'default-preferences',
+          text: 'Default preferences',
+          url: `${PMM_NEW_NAV_GRAFANA_PATH}/org`,
+        },
+      ],
     },
     {
-      id: 'stats-and-licenses',
-      text: 'Stats and licenses',
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/admin/upgrading`,
-    },
-    {
-      id: 'default-preferences',
-      text: 'Default preferences',
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/org`,
-    },
-    section('users-and-access', 'Users and access'),
-    {
-      id: 'users',
-      text: 'Users',
-      url: PMM_NEW_NAV_GRAFANA_PATH + '/admin/users',
-      matches: ['*'],
-    },
-    {
-      id: 'teams',
-      text: 'Teams',
-      url: PMM_NEW_NAV_GRAFANA_PATH + '/org/teams',
-      matches: ['*'],
-    },
-    {
-      id: 'service-accounts',
-      text: 'Service accounts',
-      url: PMM_NEW_NAV_GRAFANA_PATH + '/org/serviceaccounts',
-      matches: ['*'],
+      id: 'users-and-access',
+      text: 'Users and access',
+      url: PMM_NEW_NAV_GRAFANA_PATH + '/admin/access',
+      children: [
+        {
+          id: 'users',
+          text: 'Users',
+          url: PMM_NEW_NAV_GRAFANA_PATH + '/admin/users',
+          matches: ['*'],
+        },
+        {
+          id: 'teams',
+          text: 'Teams',
+          url: PMM_NEW_NAV_GRAFANA_PATH + '/org/teams',
+          matches: ['*'],
+        },
+        {
+          id: 'service-accounts',
+          text: 'Service accounts',
+          url: PMM_NEW_NAV_GRAFANA_PATH + '/org/serviceaccounts',
+          matches: ['*'],
+        },
+      ],
     },
   ],
 };
@@ -867,62 +877,66 @@ export const NAV_APPS: NavItem = {
   text: 'Apps',
 };
 
-// Listed under Apps, under its heading.
-export const NAV_OM: NavItem[] = [
-  {
-    ...section('operations-for-mongodb', 'Operations for MongoDB'),
-    badge: createElement(PreviewChip, { level: 'developer' }),
-    badgeAlwaysVisible: true,
-  },
-  {
-    id: 'om-fleet',
-    text: 'Fleet',
-    url: OM_PATH,
-  },
-  {
-    // Its install form, at nodes/install, starts from a node selection here.
-    id: 'om-nodes',
-    text: 'Nodes',
-    url: `${OM_PATH}/${OM_ROUTE_NODES}`,
-    matches: ['*'],
-  },
-  {
-    id: 'om-automations',
-    text: 'Automations',
-    url: `${OM_PATH}/${OM_ROUTE_AUTOMATIONS}`,
-  },
-  {
-    id: 'om-settings',
-    text: 'Settings',
-    url: `${OM_PATH}/${OM_ROUTE_SETTINGS}`,
-  },
-];
+export const NAV_OM: NavItem = {
+  id: 'om',
+  text: 'Operations for MongoDB',
+  url: OM_PATH,
+  badge: createElement(PreviewChip, { level: 'developer' }),
+  badgeAlwaysVisible: true,
+  children: [
+    {
+      id: 'om-fleet',
+      text: 'Fleet',
+      url: OM_PATH,
+    },
+    {
+      // Its install form, at nodes/install, starts from a node selection here.
+      id: 'om-nodes',
+      text: 'Nodes',
+      url: `${OM_PATH}/${OM_ROUTE_NODES}`,
+      matches: ['*'],
+    },
+    {
+      id: 'om-automations',
+      text: 'Automations',
+      url: `${OM_PATH}/${OM_ROUTE_AUTOMATIONS}`,
+    },
+    {
+      id: 'om-settings',
+      text: 'Settings',
+      url: `${OM_PATH}/${OM_ROUTE_SETTINGS}`,
+    },
+  ],
+};
 
-// Listed under Apps, under their heading.
-export const NAV_BACKUPS: NavItem[] = [
-  section('backups', 'Backups'),
-  {
-    id: 'backup-inventory',
-    text: 'All backups',
-    url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/inventory`,
-    matches: [`${PMM_NEW_NAV_GRAFANA_PATH}/backup/new`],
-  },
-  {
-    id: 'scheduled-backups',
-    text: 'Scheduled backup jobs',
-    url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/scheduled`,
-  },
-  {
-    id: 'restore-history',
-    text: 'Restores',
-    url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/restore`,
-  },
-  {
-    id: 'storage-locations',
-    text: 'Storage locations',
-    url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/locations`,
-  },
-];
+export const NAV_BACKUPS: NavItem = {
+  id: 'backups',
+  text: 'Backups',
+  url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/inventory`,
+  children: [
+    {
+      id: 'backup-inventory',
+      text: 'All backups',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/inventory`,
+      matches: [`${PMM_NEW_NAV_GRAFANA_PATH}/backup/new`],
+    },
+    {
+      id: 'scheduled-backups',
+      text: 'Scheduled backup jobs',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/scheduled`,
+    },
+    {
+      id: 'restore-history',
+      text: 'Restores',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/restore`,
+    },
+    {
+      id: 'storage-locations',
+      text: 'Storage locations',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/locations`,
+    },
+  ],
+};
 
 export const NAV_EXTENSIONS_MYSQL_BACKUPS: NavItem = {
   id: 'extensions-mysql-backups',

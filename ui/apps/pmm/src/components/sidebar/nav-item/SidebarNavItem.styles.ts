@@ -7,9 +7,6 @@ const RAIL_LABEL_HEIGHT = 24;
 
 export const getStyles = (theme: Theme, drawerOpen: boolean, level: number) => {
   const drawerTiming = drawerTransition(theme, drawerOpen);
-  // A heading inside a group always shows, since a group opens only in the
-  // open drawer; that also lets the group measure its full height.
-  const showHeading = drawerOpen || level > 0;
   const sectionPaddingTop = 3;
   const sectionPaddingBottom = 1;
   // Gap between an expanded item's end and the edge of its list, at every
@@ -107,15 +104,12 @@ export const getStyles = (theme: Theme, drawerOpen: boolean, level: number) => {
     listItemButton: {
       px: 2,
     },
-    // Inside an open group a heading takes the group's indent; collapsed, the
-    // row closes to a divider with 8px either side.
+    // Collapsed, the row closes to a divider with 8px either side.
     sectionRow: {
       overflowX: 'clip',
-      // Nested headings line up with the label of an icon-less NavItem: 16px
-      // button padding, -14px spacer, 8px text padding.
-      pl: level === 0 ? 2 : 1.25,
+      pl: 2,
       pr: 1,
-      pt: showHeading ? sectionPaddingTop : 1,
+      pt: drawerOpen ? sectionPaddingTop : 1,
       pb: sectionPaddingBottom,
       minHeight: 17,
       gap: 0.5,
@@ -125,9 +119,9 @@ export const getStyles = (theme: Theme, drawerOpen: boolean, level: number) => {
     // from nothing, which a height of auto can't do.
     sectionLabel: {
       display: 'grid',
-      gridTemplateRows: showHeading ? '1fr' : '0fr',
+      gridTemplateRows: drawerOpen ? '1fr' : '0fr',
       minWidth: 0,
-      opacity: showHeading ? 1 : 0,
+      opacity: drawerOpen ? 1 : 0,
       transition: theme.transitions.create(
         ['grid-template-rows', 'opacity'],
         drawerTiming
@@ -140,28 +134,8 @@ export const getStyles = (theme: Theme, drawerOpen: boolean, level: number) => {
       right: theme.spacing(1),
       borderTop: 1,
       borderColor: 'divider',
-      opacity: showHeading ? 0 : 1,
+      opacity: drawerOpen ? 0 : 1,
       transition: theme.transitions.create('opacity', drawerTiming),
-    },
-    headingEnd: {
-      whiteSpace: 'nowrap',
-    },
-    // In the chip's own lettering, not the heading's.
-    sectionBadge: {
-      display: 'inline-flex',
-      verticalAlign: 'middle',
-      ml: 1,
-      my: -0.25,
-      textTransform: 'none',
-      letterSpacing: 'normal',
-    },
-    // A heading with a badge wraps rather than lose its end under it, with
-    // room between its lines for the badge.
-    headingWraps: {
-      [`.${listItemTextClasses.primary}`]: {
-        whiteSpace: 'normal',
-        lineHeight: '16px',
-      },
     },
     sectionHeading: {
       m: 0,
@@ -175,10 +149,6 @@ export const getStyles = (theme: Theme, drawerOpen: boolean, level: number) => {
         color: theme.palette.text.secondary,
         whiteSpace: 'nowrap',
       },
-    },
-    // A heading inside the panel starts in line with the entries' labels.
-    flyoutSection: {
-      pl: 2,
     },
     // Already there when the panel opens, 8px in from its edge like a menu
     // row's action.

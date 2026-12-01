@@ -251,33 +251,31 @@ describe('buildNavTree', () => {
     ]);
   });
 
-  it('lists the real apps only', () => {
+  it('lists the real apps only, each app with several pages as a group', () => {
     const apps = findById(build(), 'apps')?.children;
+    const om = findById(apps, 'om');
 
-    expect(ids(apps)).toEqual([
-      'extensions-mysql-backups',
-      'section-operations-for-mongodb',
+    expect(ids(apps)).toEqual(['extensions-mysql-backups', 'om', 'backups']);
+    expect(ids(om?.children)).toEqual([
       'om-fleet',
       'om-nodes',
       'om-automations',
       'om-settings',
-      'section-backups',
+    ]);
+    expect(findById(om?.children, 'om-fleet')?.url).toBe(OM_PATH);
+    expect(ids(findById(apps, 'backups')?.children)).toEqual([
       'backup-inventory',
       'scheduled-backups',
       'restore-history',
       'storage-locations',
     ]);
-    expect(findById(apps, 'om-fleet')?.url).toBe(OM_PATH);
   });
 
-  it('marks the Operations for MongoDB heading as a developer preview', () => {
-    const heading = findById(
-      findById(build(), 'apps')?.children,
-      'section-operations-for-mongodb'
-    );
+  it('marks Operations for MongoDB as a developer preview', () => {
+    const om = findById(findById(build(), 'apps')?.children, 'om');
 
-    expect(heading?.badge).toBeDefined();
-    expect(heading?.badgeAlwaysVisible).toBe(true);
+    expect(om?.badge).toBeDefined();
+    expect(om?.badgeAlwaysVisible).toBe(true);
   });
 
   it.each([
@@ -335,25 +333,34 @@ describe('buildNavTree', () => {
     ).toBe('extensions-atw');
   });
 
-  it('lists the Org. management and Users and access pages directly under Configuration, with headings', () => {
+  it('groups the organization and user pages inside Configuration', () => {
     const tree = build();
     const children = findById(tree, 'configuration')?.children;
 
     expect(ids(children)).toEqual([
       'configuration-settings',
       'updates',
-      'section-organization',
+      'org-management',
+      'users-and-access',
+    ]);
+    expect(ids(findById(children, 'org-management')?.children)).toEqual([
       'organizations',
       'stats-and-licenses',
       'default-preferences',
-      'section-users-and-access',
+    ]);
+    expect(ids(findById(children, 'users-and-access')?.children)).toEqual([
       'users',
       'teams',
       'service-accounts',
       'rbac-roles',
     ]);
-    expect(children?.every((child) => !child.children)).toBe(true);
     expect(ids(tree)).not.toContain('users-and-access');
+    expect(findActiveNavItem(tree, '/graph/admin/access')?.id).toBe(
+      'users-and-access'
+    );
+    expect(findActiveNavItem(tree, '/graph/admin/orgs/edit/2')?.id).toBe(
+      'organizations'
+    );
   });
 
   it('lists Access roles only while access control is on', () => {
@@ -362,7 +369,11 @@ describe('buildNavTree', () => {
       'configuration'
     )?.children;
 
-    expect(ids(children)).not.toContain('rbac-roles');
+    expect(ids(findById(children, 'users-and-access')?.children)).toEqual([
+      'users',
+      'teams',
+      'service-accounts',
+    ]);
   });
 
   it('keeps the Account at the top level, named after the signed-in user', () => {
@@ -416,11 +427,7 @@ describe('buildNavTree', () => {
     expect(ids(tree)).not.toContain('inventory');
     expect(ids(findById(tree, 'apps')?.children)).toEqual([
       'extensions-mysql-backups',
-      'section-operations-for-mongodb',
-      'om-fleet',
-      'om-nodes',
-      'om-automations',
-      'om-settings',
+      'om',
     ]);
   });
 
