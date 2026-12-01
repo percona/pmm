@@ -162,6 +162,7 @@ func TestRTAAgentConfigChangesWithSession(t *testing.T) {
 	// session start time is what tells it to restart the agent, so that it reports a fresh status.
 	mysql := &models.Service{ServiceID: "service-mysql", ServiceType: models.MySQLServiceType, Address: new("127.0.0.1"), Port: new(uint16(3306))}
 	mongo := &models.Service{ServiceID: "service-mongo", ServiceType: models.MongoDBServiceType, Address: new("127.0.0.1"), Port: new(uint16(27017))}
+	postgres := &models.Service{ServiceID: "service-postgres", ServiceType: models.PostgreSQLServiceType, Address: new("127.0.0.1"), Port: new(uint16(5432))}
 	pmmAgentVersion := version.MustParse("3.12.0")
 	firstStart := time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC)
 	restart := firstStart.Add(500 * time.Millisecond)
@@ -174,6 +175,7 @@ func TestRTAAgentConfigChangesWithSession(t *testing.T) {
 	}{
 		{name: "MySQL", service: mysql, config: rtaMySQLAgentConfig, typ: models.RTAMySQLAgentType},
 		{name: "MongoDB", service: mongo, config: rtaMongoDBAgentConfig, typ: models.RTAMongoDBAgentType},
+		{name: "PostgreSQL", service: postgres, config: rtaPostgreSQLAgentConfig, typ: models.RTAPostgreSQLAgentType},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

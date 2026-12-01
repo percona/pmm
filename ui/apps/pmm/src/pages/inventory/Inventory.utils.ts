@@ -38,6 +38,7 @@ export const isAgentFailed = (agent: ManagedAgent) =>
 const RTA_AGENT_TYPES: AgentType[] = [
   AgentType.rtaMongodbAgent,
   AgentType.rtaMysqlAgent,
+  AgentType.rtaPostgresqlAgent,
 ];
 
 export const getAgentsMonitoringStatus = (allAgents: ManagedAgent[]) => {

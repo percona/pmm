@@ -48,7 +48,8 @@ import (
 //   - Blockers are matched to waiters in Go: done here, the match grows with the cube of a lock queue.
 //   - pg_locks is read once, and only while a session waits on a lock: each read copies the whole lock table.
 //   - query_text_truncated allows for a multibyte character cut short (up to 3 bytes) below track_activity_query_size.
-//   - Parallel workers are left out; their leader is listed and carries the query.
+//   - Parallel workers are left out; their leader is listed and carries the query and their lock waits:
+//     pg_blocking_pids() of a leader covers its whole group, and a worker's wait start counts as the leader's.
 //   - query_id (14+) and pg_locks.waitstart (14+) are read through to_jsonb, so one query serves 12 and 13 too.
 //   - For sessions idle in transaction the duration is the transaction's, not the last query's.
 //   - Without pg_read_all_stats, other users' sessions have a NULL backend_type, so they are left out;
@@ -58,12 +59,14 @@ import (
 //
 //nolint:unqueryvet
 const activityQuery = `WITH ` + agents.RTAQueryTag + ` AS (SELECT *, to_jsonb(a) AS j,
-  CASE WHEN wait_event_type = 'Lock' THEN pg_blocking_pids(pid) END AS blk FROM pg_stat_activity a),
+  CASE WHEN wait_event_type = 'Lock' OR pid IN (SELECT (to_jsonb(p)->>'leader_pid')::int FROM pg_stat_activity p
+    WHERE p.wait_event_type = 'Lock') THEN pg_blocking_pids(pid) END AS blk FROM pg_stat_activity a),
 listed AS (SELECT pid, row_number() OVER (ORDER BY CASE WHEN state LIKE 'idle in transaction%' THEN xact_start ELSE query_start END NULLS LAST, pid) AS n
   FROM ` + agents.RTAQueryTag + ` WHERE backend_type = 'client backend' AND state IS DISTINCT FROM 'idle' AND pid <> pg_backend_pid()
   ORDER BY n LIMIT 1000),
-waits AS (SELECT pid, min((to_jsonb(lk)->>'waitstart')::timestamptz) AS since FROM pg_locks lk
-  WHERE NOT granted AND EXISTS (SELECT FROM ` + agents.RTAQueryTag + ` WHERE blk IS NOT NULL) GROUP BY pid)
+waits AS (SELECT COALESCE((g.j->>'leader_pid')::int, lk.pid) AS pid, min((to_jsonb(lk)->>'waitstart')::timestamptz) AS since
+  FROM pg_locks lk LEFT JOIN ` + agents.RTAQueryTag + ` g ON g.pid = lk.pid
+  WHERE NOT lk.granted AND EXISTS (SELECT FROM ` + agents.RTAQueryTag + ` WHERE blk IS NOT NULL) GROUP BY 1)
 SELECT w.pid, l.pid IS NOT NULL, CASE WHEN l.pid IS NOT NULL THEN jsonb_pretty(w.j) END,
   COALESCE(w.datname, ''), COALESCE(w.usename, ''), COALESCE(w.application_name, ''),
   COALESCE(w.state, ''), COALESCE(w.backend_type, ''), COALESCE(w.wait_event_type, ''), COALESCE(w.wait_event, ''),
@@ -148,8 +151,11 @@ func (m *PostgreSQLRTA) Run(ctx context.Context) {
 
 	m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_STARTING}
 
+	// Bounded as probe is, so a server that stops answering fails the start instead of leaving it STARTING.
 	var canReadAllStats bool
-	err := m.db.QueryRowContext(ctx, "SELECT pg_has_role('pg_read_all_stats', 'USAGE')").Scan(&canReadAllStats)
+	roleCtx, cancel := context.WithTimeout(ctx, m.collectInterval)
+	err := m.db.QueryRowContext(roleCtx, "SELECT pg_has_role('pg_read_all_stats', 'USAGE')").Scan(&canReadAllStats)
+	cancel()
 	if err != nil {
 		if ctx.Err() == nil {
 			m.l.Errorf("Can't run Real-Time Analytics agent, reason: %v", err)
@@ -325,7 +331,7 @@ func (m *PostgreSQLRTA) setBlockers(
 	chains, complete := blockingChains(blk, waiters, blockerLimit)
 	if !complete {
 		m.l.Warnf("The lock waits need more than %d blocker entries, so some blocked sessions are shown "+
-			"with only the sessions at the head of their chain, or without their blockers", blockerLimit)
+			"with only the sessions at the head of their chain, or only one of them", blockerLimit)
 	}
 
 	for _, q := range res {
@@ -335,7 +341,8 @@ func (m *PostgreSQLRTA) setBlockers(
 			continue
 		}
 
-		// Blocked, but not described within blockerLimit: as for MySQL, unknown rather than a guess.
+		// Blocked, but not described within blockerLimit, which only a deadlock cycle without a root can be:
+		// as for MySQL, unknown rather than a guess.
 		if len(chains[pid]) == 0 {
 			p.BlockedStatus = rtav1.BlockedStatus_BLOCKED_STATUS_UNSPECIFIED
 			continue
@@ -371,8 +378,9 @@ func instanceAddress(dsn string) string {
 }
 
 // blockingChains returns the sessions each waiter waits for, directly or not, ordered by pid, in at most limit
-// entries in all. Every waiter gets its roots first, the sessions holding up the whole chain; then whole chains
-// are filled in the order of waiters until one no longer fits. The second result reports whether all of them did.
+// entries in all. Every waiter gets its roots first, the sessions holding up the whole chain, or only the first of
+// them once all no longer fit, so that it still shows as blocked; then whole chains are filled in the order of
+// waiters until one no longer fits. The second result reports whether all of them did.
 func blockingChains(blk map[int64][]int64, waiters []int64, limit int) (map[int64][]int64, bool) {
 	waitingFor := make(map[int64][]int64)
 	for pid, blockers := range blk {
@@ -403,15 +411,21 @@ func blockingChains(blk map[int64][]int64, waiters []int64, limit int) (map[int6
 	chains := make(map[int64][]int64, len(waiters))
 	entries := 0
 	complete := true
-	for _, w := range waiters {
-		if entries+len(roots[w]) > limit {
+	for i, w := range waiters {
+		slices.Sort(roots[w])
+		chain := roots[w]
+		// Every later waiter is kept an entry for its first root.
+		kept := len(waiters) - i - 1
+		if entries+len(chain)+kept > limit {
 			complete = false
-			break
+			chain = chain[:min(len(chain), 1)]
+			if entries+len(chain)+kept > limit {
+				break
+			}
 		}
 
-		slices.Sort(roots[w])
-		chains[w] = roots[w]
-		entries += len(roots[w])
+		chains[w] = chain
+		entries += len(chain)
 	}
 
 	for _, w := range waiters {
