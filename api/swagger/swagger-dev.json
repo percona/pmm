@@ -40858,6 +40858,432 @@
         }
       }
     },
+    "/v1/om/projects": {
+      "get": {
+        "description": "Returns every live project with its live cluster count.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "List projects",
+        "operationId": "ListProjects",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "ListProjectsResponse returns the live projects.",
+              "type": "object",
+              "properties": {
+                "projects": {
+                  "type": "array",
+                  "items": {
+                    "description": "OmProject is a configuration-grouping project for managed clusters.",
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "description": "The project's ID.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "name": {
+                        "description": "The project's display name.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "is_default": {
+                        "description": "Whether this is the always-present Default project, which cannot be deleted.",
+                        "type": "boolean",
+                        "x-order": 2
+                      },
+                      "cluster_count": {
+                        "description": "The number of live (not-removed) clusters in the project.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-order": 3
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "description": "Creates a project. The name must be non-blank and unique among live projects.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Create a project",
+        "operationId": "CreateProject",
+        "parameters": [
+          {
+            "description": "CreateProjectRequest is the request for CreateProject.",
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "CreateProjectRequest is the request for CreateProject.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "description": "The new project's name; must not be blank.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "CreateProjectResponse returns the created project.",
+              "type": "object",
+              "properties": {
+                "project": {
+                  "description": "OmProject is a configuration-grouping project for managed clusters.",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "description": "The project's ID.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "name": {
+                      "description": "The project's display name.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "is_default": {
+                      "description": "Whether this is the always-present Default project, which cannot be deleted.",
+                      "type": "boolean",
+                      "x-order": 2
+                    },
+                    "cluster_count": {
+                      "description": "The number of live (not-removed) clusters in the project.",
+                      "type": "integer",
+                      "format": "int32",
+                      "x-order": 3
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/om/projects/{project_id}": {
+      "get": {
+        "description": "Returns one project with its live cluster count.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Get a project",
+        "operationId": "GetProject",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "GetProjectResponse returns one project.",
+              "type": "object",
+              "properties": {
+                "project": {
+                  "description": "OmProject is a configuration-grouping project for managed clusters.",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "description": "The project's ID.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "name": {
+                      "description": "The project's display name.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "is_default": {
+                      "description": "Whether this is the always-present Default project, which cannot be deleted.",
+                      "type": "boolean",
+                      "x-order": 2
+                    },
+                    "cluster_count": {
+                      "description": "The number of live (not-removed) clusters in the project.",
+                      "type": "integer",
+                      "format": "int32",
+                      "x-order": 3
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "description": "Changes a live project's name.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Rename a project",
+        "operationId": "UpdateProject",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "description": "UpdateProjectRequest is the request for UpdateProject.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "description": "The new name; must not be blank.",
+                  "type": "string",
+                  "x-order": 0
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "UpdateProjectResponse returns the updated project.",
+              "type": "object",
+              "properties": {
+                "project": {
+                  "description": "OmProject is a configuration-grouping project for managed clusters.",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "description": "The project's ID.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "name": {
+                      "description": "The project's display name.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "is_default": {
+                      "description": "Whether this is the always-present Default project, which cannot be deleted.",
+                      "type": "boolean",
+                      "x-order": 2
+                    },
+                    "cluster_count": {
+                      "description": "The number of live (not-removed) clusters in the project.",
+                      "type": "integer",
+                      "format": "int32",
+                      "x-order": 3
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "description": "Deletes a project that has no live clusters. The Default project cannot be deleted; a released cluster keeps its project but does not block deletion.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Delete a project",
+        "operationId": "DeleteProject",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "project_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "DeleteProjectResponse acknowledges the deletion.",
+              "type": "object"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/settings": {
       "get": {
         "description": "Returns every Operations policy setting resolved for a scope: a cluster override, else the global value, else the registry default. A secret setting reports only whether it is set.",
@@ -40871,6 +41297,12 @@
             "type": "string",
             "description": "Unset selects the global scope; set selects a cluster's effective settings.",
             "name": "cluster_id",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Set to resolve a project's effective settings; at most one of cluster_id and project_id.",
+            "name": "project_id",
             "in": "query"
           }
         ],
@@ -40904,7 +41336,8 @@
                           "OM_SETTING_SOURCE_UNSPECIFIED",
                           "OM_SETTING_SOURCE_CLUSTER",
                           "OM_SETTING_SOURCE_GLOBAL",
-                          "OM_SETTING_SOURCE_DEFAULT"
+                          "OM_SETTING_SOURCE_DEFAULT",
+                          "OM_SETTING_SOURCE_PROJECT"
                         ],
                         "x-order": 2
                       },
@@ -40996,6 +41429,12 @@
                   "description": "The keys to change, as `{key: value}`; the batch is validated and applied atomically.",
                   "type": "object",
                   "x-order": 1
+                },
+                "project_id": {
+                  "description": "Set to write a project's settings; at most one of cluster_id and project_id.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 2
                 }
               }
             }
@@ -41031,7 +41470,8 @@
                           "OM_SETTING_SOURCE_UNSPECIFIED",
                           "OM_SETTING_SOURCE_CLUSTER",
                           "OM_SETTING_SOURCE_GLOBAL",
-                          "OM_SETTING_SOURCE_DEFAULT"
+                          "OM_SETTING_SOURCE_DEFAULT",
+                          "OM_SETTING_SOURCE_PROJECT"
                         ],
                         "x-order": 2
                       },
@@ -41117,6 +41557,12 @@
             "type": "string",
             "description": "Unset selects the global scope; set selects a cluster.",
             "name": "cluster_id",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Set to remove a project's override; at most one of cluster_id and project_id.",
+            "name": "project_id",
             "in": "query"
           }
         ],
