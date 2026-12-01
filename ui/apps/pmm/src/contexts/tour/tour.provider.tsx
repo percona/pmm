@@ -7,9 +7,9 @@ import {
   useEffect,
   useRef,
 } from 'react';
-import { TourProvider as ReactTourProvider, StepType } from '@reactour/tour';
+import { TourProvider as ReactTourProvider } from '@reactour/tour';
 import { TourContext } from './tour.context';
-import { StepsMap, TourName } from './tour.context.types';
+import { StepsMap, TourName, TourStepType } from './tour.context.types';
 import { TourNavigation } from 'components/tour-navigation';
 import { DRAWER_WIDTH } from 'components/sidebar/drawer/Drawer.constants';
 import { waitForVisible } from 'utils/dom.utils';
@@ -19,9 +19,19 @@ import { useSettings } from 'contexts/settings';
 import { getProductTourSteps } from './steps/product.steps';
 import { getAlertingTourSteps } from './steps/alerting.steps';
 import { TourCloseButton } from 'components/tour-close-button';
+import { TourHighlightGaps } from 'components/tour-highlight-gaps';
 import { useNavigation } from 'contexts/navigation';
 import { useLocation } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
+
+// Reactour's default, shared with the gaps between highlight groups.
+const MASK_PADDING = 10;
+
+// Reactour highlights the elements it is given; the groups only add the gaps.
+const withGroupHighlights = (step: TourStepType): TourStepType =>
+  step.highlightedGroups
+    ? { ...step, highlightedSelectors: step.highlightedGroups.flat() }
+    : step;
 
 export const TourProvider: FC<PropsWithChildren> = ({ children }) => {
   const theme = useTheme();
@@ -32,14 +42,14 @@ export const TourProvider: FC<PropsWithChildren> = ({ children }) => {
   const { navTree, navOpen, setNavOpen } = useNavigation();
   const stepsMap = useMemo<StepsMap>(
     () => ({
-      product: getProductTourSteps(user),
-      alerting: getAlertingTourSteps(navTree),
+      product: getProductTourSteps(user).map(withGroupHighlights),
+      alerting: getAlertingTourSteps(navTree).map(withGroupHighlights),
     }),
     [user, navTree]
   );
   const [isOpen, setIsOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
-  const [steps, setSteps] = useState<StepType[]>([]);
+  const [steps, setSteps] = useState<TourStepType[]>([]);
   // Closing the tour re-runs the auto-start effect before the saved
   // completion reaches user.info, which would restart the tour.
   const alertingAutoStarted = useRef(false);
@@ -116,6 +126,10 @@ export const TourProvider: FC<PropsWithChildren> = ({ children }) => {
     }
   }, [isOpen, location.pathname, user?.info, settings, startTour]);
 
+  const maskWidth = tourName === 'alerting' ? DRAWER_WIDTH - 22 : DRAWER_WIDTH;
+  const maskRadius = Number(theme.shape.borderRadius);
+  const highlightedGroups = steps[currentStep]?.highlightedGroups;
+
   return (
     <TourContext.Provider
       value={{
@@ -135,6 +149,7 @@ export const TourProvider: FC<PropsWithChildren> = ({ children }) => {
             // Prevent tour from closing when clicking on backdrop
           }}
           position="right"
+          padding={MASK_PADDING}
           components={{
             Badge: () => null,
             Close: () => <TourCloseButton endTour={endTour} />,
@@ -150,8 +165,8 @@ export const TourProvider: FC<PropsWithChildren> = ({ children }) => {
           styles={{
             maskArea: (props) => ({
               ...props,
-              width: tourName === 'alerting' ? DRAWER_WIDTH - 22 : DRAWER_WIDTH,
-              rx: Number(theme.shape.borderRadius),
+              width: maskWidth,
+              rx: maskRadius,
             }),
             popover: (props) => ({
               ...props,
@@ -167,6 +182,14 @@ export const TourProvider: FC<PropsWithChildren> = ({ children }) => {
           {/* Render outside of the main tree to keep the Grafana iframe from re-mounting */}
           <></>
         </ReactTourProvider>
+      )}
+      {isOpen && highlightedGroups && (
+        <TourHighlightGaps
+          groups={highlightedGroups}
+          width={maskWidth}
+          padding={MASK_PADDING}
+          radius={maskRadius}
+        />
       )}
       {children}
     </TourContext.Provider>

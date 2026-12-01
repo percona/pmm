@@ -1,22 +1,24 @@
-import { StepType } from '@reactour/tour';
 import { Messages } from './product.messages';
 import { TourStep } from 'components/tour-step';
 import { User } from 'types/user.types';
+import type { TourStepType } from '../tour.context.types';
 import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 
-export const getProductTourSteps = (user?: User): StepType[] => {
-  const steps: StepType[] = [
+export const getProductTourSteps = (user?: User): TourStepType[] => {
+  const steps: TourStepType[] = [
     {
       selector: '[data-testid="navitem-system-list-item"]',
-      highlightedSelectors: [
-        '[data-testid="navitem-mysql-list-item"]',
-        '[data-testid="navitem-mongo-list-item"]',
-        '[data-testid="navitem-postgre-list-item"]',
-        '[data-testid="navitem-system-list-item"]',
-        '[data-testid="navitem-haproxy-list-item"]',
-        '[data-testid="navitem-proxysql-list-item"]',
-        '[data-testid="navitem-dashboards-list-item"]',
+      // Analyze sits between the two in the menu.
+      highlightedGroups: [
+        [
+          '[data-testid="navitem-mongo-list-item"]',
+          '[data-testid="navitem-mysql-list-item"]',
+          '[data-testid="navitem-postgre-list-item"]',
+          '[data-testid="navitem-valkey-list-item"]',
+          '[data-testid="navitem-system-list-item"]',
+        ],
+        ['[data-testid="navitem-dashboards-list-item"]'],
       ],
       content: (
         <TourStep title={Messages.perconaDashboards.title}>

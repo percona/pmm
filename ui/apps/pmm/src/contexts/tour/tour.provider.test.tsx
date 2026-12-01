@@ -6,6 +6,7 @@ import { User } from 'types/user.types';
 import { NavItem } from 'types/navigation.types';
 import { NAV_QAN } from 'contexts/navigation/navigation.constants';
 import { TourProvider } from './tour.provider';
+import { useTour } from './tour.hooks';
 
 const mocks = vi.hoisted(() => ({
   user: undefined as User | undefined,
@@ -47,10 +48,73 @@ const renderAtAlerting = (user: User | undefined) => {
   );
 };
 
+const ProductTourButton = () => {
+  const { startTour } = useTour();
+
+  return <button onClick={() => startTour('product')}>Start tour</button>;
+};
+
+// The menu entries of the product tour's first tip, with Analyze between them.
+const MENU_ROWS: Record<string, [number, number]> = {
+  'navitem-mongo-list-item': [100, 140],
+  'navitem-system-list-item': [140, 180],
+  'navitem-qan-list-item': [220, 260],
+  'navitem-dashboards-list-item': [400, 440],
+};
+
+const renderProductTour = () => {
+  mocks.user = TEST_USER_ADMIN;
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: Element) {
+      const [top, bottom] = MENU_ROWS[
+        (this as HTMLElement).dataset.testid ?? ''
+      ] ?? [0, 0];
+
+      return {
+        top,
+        bottom,
+        left: 0,
+        right: 256,
+        height: bottom - top,
+        width: 256,
+      } as DOMRect;
+    }
+  );
+
+  return render(
+    <MemoryRouter initialEntries={['/help']}>
+      <TourProvider>
+        {Object.keys(MENU_ROWS).map((testId) => (
+          <div key={testId} data-testid={testId} />
+        ))}
+        <ProductTourButton />
+      </TourProvider>
+    </MemoryRouter>
+  );
+};
+
 describe('TourProvider', () => {
   beforeEach(() => {
     mocks.navAbove = [];
     mocks.updateUserInfo.mockReset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('masks Analyze between the two highlights of the first product tip', async () => {
+    renderProductTour();
+
+    fireEvent.click(screen.getByText('Start tour'));
+
+    expect(await screen.findByTestId('tour-highlight-gap')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('tour-next-step-button'));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('tour-highlight-gap')).not.toBeInTheDocument()
+    );
   });
 
   it('starts the alerting tour on an alerting page', async () => {
