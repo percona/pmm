@@ -30,9 +30,17 @@ import (
 // settingsPrincipal is the recorded actor for a settings change until caller identity is wired in.
 const settingsPrincipal = "operator"
 
+// settingTarget maps an optional request cluster id to a settings scope target.
+func settingTarget(clusterID *string) models.OmSettingTarget {
+	if clusterID != nil {
+		return models.ClusterSettingTarget(*clusterID)
+	}
+	return models.GlobalSettingTarget()
+}
+
 // GetSettings resolves the Operations policy settings for a scope.
 func (s *Service) GetSettings(_ context.Context, req *omv1.GetSettingsRequest) (*omv1.GetSettingsResponse, error) {
-	settings, err := models.GetOmSettings(s.db.Querier, s.settingsRegistry, req.ClusterId)
+	settings, err := models.GetOmSettings(s.db.Querier, s.settingsRegistry, settingTarget(req.ClusterId))
 	if err != nil {
 		return nil, settingsError(err, codes.Internal)
 	}
@@ -46,11 +54,11 @@ func (s *Service) UpdateSettings(ctx context.Context, req *omv1.UpdateSettingsRe
 	if err != nil {
 		return nil, settingsError(err, codes.InvalidArgument)
 	}
-	err = models.UpdateOmSettings(ctx, s.db, s.settingsRegistry, req.ClusterId, nil, settingsPrincipal, values)
+	err = models.UpdateOmSettings(ctx, s.db, s.settingsRegistry, settingTarget(req.ClusterId), nil, settingsPrincipal, values)
 	if err != nil {
 		return nil, settingsError(err, codes.InvalidArgument)
 	}
-	current, err := models.GetOmSettings(s.db.Querier, s.settingsRegistry, req.ClusterId)
+	current, err := models.GetOmSettings(s.db.Querier, s.settingsRegistry, settingTarget(req.ClusterId))
 	if err != nil {
 		return nil, settingsError(err, codes.Internal)
 	}
@@ -59,7 +67,7 @@ func (s *Service) UpdateSettings(ctx context.Context, req *omv1.UpdateSettingsRe
 
 // DeleteSettingOverride removes a scope's override for one setting.
 func (s *Service) DeleteSettingOverride(ctx context.Context, req *omv1.DeleteSettingOverrideRequest) (*omv1.DeleteSettingOverrideResponse, error) {
-	removed, err := models.DeleteOmSettingOverride(ctx, s.db, s.settingsRegistry, req.ClusterId, settingsPrincipal, nil, req.GetKey())
+	removed, err := models.DeleteOmSettingOverride(ctx, s.db, s.settingsRegistry, settingTarget(req.ClusterId), settingsPrincipal, nil, req.GetKey())
 	if err != nil {
 		return nil, settingsError(err, codes.InvalidArgument)
 	}
