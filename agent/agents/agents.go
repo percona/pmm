@@ -30,9 +30,8 @@ import (
 // because perfschema digests strip comments and are cut at max_digest_length.
 const RTAQueryTag = "pmm_agent_rta"
 
-// The MySQL Real-Time Analytics polling queries start with these heads, by which IsRTAQuery
-// recognizes them; each names the query's first real column too, so an application query that only
-// aliases a value as RTAQueryTag does not match.
+// The MySQL Real-Time Analytics polling queries start with these heads; each names the first real
+// column too, so an application query that only aliases a value as RTAQueryTag does not match.
 const (
 	rtaSelect                = "SELECT /* pmm-agent:rta */\n    NULL AS " + RTAQueryTag + ",\n    "
 	rtaStraightJoinSelect    = "SELECT /* pmm-agent:rta */ STRAIGHT_JOIN\n    NULL AS " + RTAQueryTag + ",\n    "
@@ -41,10 +40,23 @@ const (
 	RTAMetadataLockQueryHead = rtaStraightJoinSelect + "tw.PROCESSLIST_ID AS waiting_conn_id,"
 )
 
-var rtaQueryHeads = []string{
-	queryShape(RTAProcesslistQueryHead, len(RTAProcesslistQueryHead)),
-	queryShape(RTARowLockQueryHead, len(RTARowLockQueryHead)),
-	queryShape(RTAMetadataLockQueryHead, len(RTAMetadataLockQueryHead)),
+// rtaQueryHead is a head's shape and the shortest prefix of it a cut digest text must keep.
+type rtaQueryHead struct {
+	shape     string
+	minLength int
+}
+
+var rtaQueryHeads = []rtaQueryHead{
+	newRTAQueryHead(rtaSelect, RTAProcesslistQueryHead),
+	newRTAQueryHead(rtaStraightJoinSelect, RTARowLockQueryHead),
+	newRTAQueryHead(rtaStraightJoinSelect, RTAMetadataLockQueryHead),
+}
+
+func newRTAQueryHead(prefix, head string) rtaQueryHead {
+	return rtaQueryHead{
+		shape:     queryShape(head, len(head)),
+		minLength: len(queryShape(prefix, len(prefix))),
+	}
 }
 
 // IsRTAQuery reports whether a perfschema digest text or a slowlog query fingerprint starts like a
@@ -52,7 +64,14 @@ var rtaQueryHeads = []string{
 func IsRTAQuery(query string) bool {
 	shape := queryShape(query, len(RTARowLockQueryHead))
 	for _, head := range rtaQueryHeads {
-		if strings.HasPrefix(shape, head) {
+		if strings.HasPrefix(shape, head.shape) {
+			return true
+		}
+
+		// DIGEST_TEXT cut at max_digest_length carries no marker; a text ending inside a head, past
+		// the comma after RTAQueryTag and between tokens, cannot be a whole valid statement.
+		if len(shape) >= head.minLength && strings.HasPrefix(head.shape, shape) &&
+			!(isWordByte(shape[len(shape)-1]) && isWordByte(head.shape[len(shape)])) {
 			return true
 		}
 	}
@@ -60,10 +79,8 @@ func IsRTAQuery(query string) bool {
 	return false
 }
 
-// queryShape reduces the start of a query, digest text or fingerprint to one form, at least limit bytes long.
-//
-// Comments, whitespace and identifier quotes are dropped, words lowercased and separated by one
-// space, and NULL read as "?", as digests and fingerprints do.
+// queryShape reduces the start of a query, digest text or fingerprint to one form of at least limit
+// bytes: no comments, whitespace or identifier quotes, lowercased words one space apart, NULL as "?".
 func queryShape(query string, limit int) string {
 	var shape strings.Builder
 	lastWasWord := false
