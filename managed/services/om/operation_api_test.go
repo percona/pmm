@@ -18,6 +18,7 @@ package om
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
@@ -278,6 +279,64 @@ func TestResidualHostsReadModel(t *testing.T) {
 		assert.Equal(t, "h1", proto[0].Host)
 		assert.Equal(t, omv1.ResidualHostStatus_RESIDUAL_HOST_STATUS_REMOVED, proto[0].Status)
 		assert.Equal(t, omv1.ResidualHostStatus_RESIDUAL_HOST_STATUS_STILL_RUNNING, proto[1].Status)
+	})
+}
+
+func TestBootstrapRunIDReadModel(t *testing.T) {
+	db := lockTestDB(t)
+	svc := operationAPIService(t, db)
+	clusterID := lockCluster(t, db.Querier)
+
+	runningInstall := func(t *testing.T) string {
+		t.Helper()
+		started := time.Now()
+		op := &models.OmOperation{
+			ID: uuid.New().String(), Kind: installKind, KindVersion: 1, ClusterID: &clusterID,
+			Status: models.OmOperationRunning, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
+			StartedAt: &started,
+		}
+		require.NoError(t, db.Querier.Insert(op))
+		return op.ID
+	}
+	bootstrapStep := func(t *testing.T, opID, runID string) {
+		t.Helper()
+		result, err := json.Marshal(installRunRef{RunID: runID})
+		require.NoError(t, err)
+		step := &models.OmOperationStep{
+			ID: uuid.New().String(), OperationID: opID, TargetKind: models.OmStepTargetRun,
+			TargetID: opID, Phase: installBootstrapPhase, Step: installBootstrapStep, Attempt: 1,
+			IdempotencyKey: uuid.New().String(), Epoch: 1, Status: models.OmStepSucceeded, Result: result,
+		}
+		require.NoError(t, db.Querier.Insert(step))
+	}
+
+	t.Run("a running install surfaces its bootstrap run id", func(t *testing.T) {
+		opID := runningInstall(t)
+		runID := uuid.New().String()
+		bootstrapStep(t, opID, runID)
+
+		got, err := svc.GetOperation(t.Context(), &omv1.GetOperationRequest{OperationId: opID})
+		require.NoError(t, err)
+		assert.Equal(t, runID, got.Operation.GetBootstrapRunId())
+	})
+
+	t.Run("a checking install with no step yet carries none", func(t *testing.T) {
+		op := &models.OmOperation{
+			ID: uuid.New().String(), Kind: installKind, KindVersion: 1, ClusterID: &clusterID,
+			Status: models.OmOperationChecking, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
+		}
+		require.NoError(t, db.Querier.Insert(op))
+
+		got, err := svc.GetOperation(t.Context(), &omv1.GetOperationRequest{OperationId: op.ID})
+		require.NoError(t, err)
+		assert.Nil(t, got.Operation.BootstrapRunId)
+	})
+
+	t.Run("a non-install operation carries none", func(t *testing.T) {
+		op := opWithStatus(t, db.Querier, clusterID, models.OmOperationRunning)
+		got, err := svc.GetOperation(t.Context(), &omv1.GetOperationRequest{OperationId: op.ID})
+		require.NoError(t, err)
+		assert.Nil(t, got.Operation.BootstrapRunId)
 	})
 }
 
