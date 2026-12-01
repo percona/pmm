@@ -4,6 +4,7 @@ import {
 } from '@testing-library/react';
 import { PanelProps } from '@grafana/data';
 import { AssistantPanel, NO_MODEL_TEXT } from './AssistantPanel';
+import { AssistantResponse } from './assistant.types';
 import { askAssistant, getDashboardVersion, getSummary } from './assistant.service';
 
 jest.mock('./assistant.service');
@@ -112,6 +113,27 @@ describe('AssistantPanel', () => {
     expect(reload).not.toHaveBeenCalled();
     await advance(100);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload when the response arrives after unmount', async () => {
+    let resolveAsk: (r: AssistantResponse) => void = () => {};
+
+    askAssistantMock.mockReturnValue(new Promise((resolve) => {
+      resolveAsk = resolve;
+    }));
+
+    const { unmount } = render(<AssistantPanel {...makeProps('')} />);
+
+    await screen.findByText('All good');
+    await ask('x');
+
+    unmount();
+
+    await act(async () => {
+      resolveAsk({ message: 'Done', panel: { panel_id: 4, dashboard_url: '/graph/d/x' } });
+    });
+    await advance(2000);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('shows the server error text', async () => {

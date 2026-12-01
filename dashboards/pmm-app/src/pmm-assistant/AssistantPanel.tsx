@@ -71,12 +71,15 @@ export const AssistantPanel: FC<PanelProps> = ({ replaceVariables }) => {
   const [result, setResult] = useState<AssistantResponse | null>(null);
   const [error, setError] = useState('');
   const reloadTimer = useRef<ReturnType<typeof setTimeout>>();
+  const mounted = useRef(true);
 
   const uid = replaceVariables(DASHBOARD_UID_VARIABLE);
   const watchUid = uid === DASHBOARD_UID_VARIABLE ? '' : uid;
 
   useEffect(() => {
     let active = true;
+
+    mounted.current = true;
 
     getSummary()
       .then((data) => {
@@ -94,6 +97,7 @@ export const AssistantPanel: FC<PanelProps> = ({ replaceVariables }) => {
 
     return () => {
       active = false;
+      mounted.current = false;
       clearTimeout(reloadTimer.current);
     };
   }, []);
@@ -110,15 +114,23 @@ export const AssistantPanel: FC<PanelProps> = ({ replaceVariables }) => {
     try {
       const response = await askAssistant(prompt);
 
+      if (!mounted.current) {
+        return;
+      }
+
       setResult(response);
 
       if (response.panel) {
         reloadTimer.current = setTimeout(reload, RELOAD_DELAY_MS);
       }
     } catch (e) {
-      setError(errorText(e));
+      if (mounted.current) {
+        setError(errorText(e));
+      }
     } finally {
-      setWorking(false);
+      if (mounted.current) {
+        setWorking(false);
+      }
     }
   };
 
