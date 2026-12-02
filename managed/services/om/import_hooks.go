@@ -119,7 +119,7 @@ func ensureAutomationSecret(tx *reform.TX, op *models.OmOperation, params import
 // for the admin-credential route, or the trigger-generated one the show-a-command route already displayed.
 func automationPasswordForRoute(tx *reform.TX, op *models.OmOperation, params importParams) (string, error) {
 	if params.Route == importRouteShowCommand {
-		return operationScopedAutomationPassword(tx, op.ID)
+		return operationScopedAutomationPassword(tx.Querier, op.ID)
 	}
 	password, err := newRandomPassword()
 	if err != nil {
@@ -130,15 +130,15 @@ func automationPasswordForRoute(tx *reform.TX, op *models.OmOperation, params im
 
 // operationScopedAutomationPassword reads the password the trigger generated and stored operation-scoped
 // for the show-a-command route, the one the shown command set on the database.
-func operationScopedAutomationPassword(tx *reform.TX, operationID string) (string, error) {
+func operationScopedAutomationPassword(q *reform.Querier, operationID string) (string, error) {
 	var secretID string
-	err := tx.QueryRow(
+	err := q.QueryRow(
 		"SELECT id FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND cluster_id IS NULL AND generation = $3",
 		operationID, importSecretAutomation, models.OmSecretPending).Scan(&secretID)
 	if err != nil {
 		return "", fmt.Errorf("failed to find the operation's automation secret: %w", err)
 	}
-	secret, err := models.FindOmSecretByID(tx.Querier, secretID)
+	secret, err := models.FindOmSecretByID(q, secretID)
 	if err != nil {
 		return "", fmt.Errorf("failed to read the operation's automation secret: %w", err)
 	}
