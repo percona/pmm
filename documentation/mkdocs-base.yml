@@ -259,7 +259,9 @@ nav:
                 - Details panel: use/qan/panels/details.md
             - use/qan/mysql.md
             - use/qan/qan_mongo.md
-          - Real-time analytics: use/qan/QAN-realtime-analytics.md
+          - Real-time analytics:
+            - use/qan/QAN-realtime-analytics.md
+            - use/qan/QAN-realtime-analytics-mysql.md
 
       - Operations for MongoDB: use/mongodb-operations.md
 
@@ -479,7 +481,7 @@ nav:
       - Troubleshoot PMM HA Cluster: troubleshoot/ha_issues.md
   - Release notes:
       - Release notes index: release-notes/index.md
-      - "PMM 3.11.0": release-notes/3.11.0.md
+      - "PMM 3.11.0 (2026-11-26)": release-notes/3.11.0.md
       - "PMM 3.10.0 (2026-10-22)": release-notes/3.10.0.md
       - "PMM 3.9.1 (2026-08-19)": release-notes/3.9.1.md
       - "PMM 3.9.0 (2026-07-30)": release-notes/3.9.0.md
