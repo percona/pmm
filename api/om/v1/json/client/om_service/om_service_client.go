@@ -75,6 +75,8 @@ type ClientService interface {
 
 	GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOption) (*GetBootstrapRunOK, error)
 
+	GetImportReport(params *GetImportReportParams, opts ...ClientOption) (*GetImportReportOK, error)
+
 	GetInventoryConfig(params *GetInventoryConfigParams, opts ...ClientOption) (*GetInventoryConfigOK, error)
 
 	GetInventoryHost(params *GetInventoryHostParams, opts ...ClientOption) (*GetInventoryHostOK, error)
@@ -654,6 +656,50 @@ func (a *Client) GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOp
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*GetBootstrapRunDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetImportReport gets an import operation s review report
+
+Returns what an import will adopt -- the replica set, its members, and whether PMM already monitors each -- with the credential route, whether it is ready to confirm, and the reviewed report digest. The redacted review the operator confirms against; carries no secret.
+*/
+func (a *Client) GetImportReport(params *GetImportReportParams, opts ...ClientOption) (*GetImportReportOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetImportReportParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetImportReport",
+		Method:             "GET",
+		PathPattern:        "/v1/om/operations/{operation_id}/importReport",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetImportReportReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetImportReportOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetImportReportDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
