@@ -47,14 +47,16 @@ func (f *fakeDbopsRunner) getRun(_ context.Context, _ string) (*extensionsDbopsR
 	return f.run, nil
 }
 
-func importOpWithMembers(t *testing.T, db *reform.DB, members []importMember) *models.OmOperation {
+// importRunningOp creates a confirmed admin-creds import and runs its enter-running hook, so the cluster,
+// replica set, members and the pending automation secret exist as they do when the createUser step runs.
+func importRunningOp(t *testing.T, db *reform.DB, members []importMember) *models.OmOperation {
 	t.Helper()
 	operationID := uuid.New().String()
 	adminSecretID := uuid.New().String()
 	params, err := json.Marshal(importParams{
 		Route: importRouteAdminCreds, Origin: importOriginImported,
 		ReplicaSetName: "rs0", ReplicaSetID: uuid.New().String(),
-		AdminSecretID: adminSecretID, Members: members,
+		ClusterID: uuid.New().String(), AdminSecretID: adminSecretID, Members: members,
 	})
 	require.NoError(t, err)
 	op := &models.OmOperation{
@@ -69,6 +71,9 @@ func importOpWithMembers(t *testing.T, db *reform.DB, members []importMember) *m
 		ID: adminSecretID, Purpose: importSecretAdministrator, OperationID: &operationID, ExpiresAt: &expiresAt,
 		Generation: models.OmSecretCurrent, Username: &adminUsername, Payload: "admin-pw",
 	}))
+	require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		return importOnEnterRunning(tx, op)
+	}))
 	return op
 }
 
@@ -82,20 +87,20 @@ func insertImportStep(t *testing.T, db *reform.DB, op *models.OmOperation, key s
 	}))
 }
 
-func storeTestAutomationSecret(t *testing.T, db *reform.DB, op *models.OmOperation) string {
+func automationSecretPassword(t *testing.T, db *reform.DB, op *models.OmOperation) string {
 	t.Helper()
-	username := automationUsername
-	secret := &models.OmSecret{
-		Purpose: importSecretAutomation, OperationID: &op.ID, Generation: models.OmSecretCurrent,
-		Username: &username, Payload: "auto-pw",
-	}
-	require.NoError(t, models.CreateOmSecret(db.Querier, secret))
-	return secret.ID
+	var secretID string
+	require.NoError(t, db.QueryRow(
+		"SELECT id FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND generation = $3",
+		op.ID, importSecretAutomation, models.OmSecretPending).Scan(&secretID))
+	secret, err := models.FindOmSecretByID(db.Querier, secretID)
+	require.NoError(t, err)
+	return secret.Payload
 }
 
 func TestImportExecutorDispatchesTheFirstMember(t *testing.T) {
 	db := lockTestDB(t)
-	op := importOpWithMembers(t, db, []importMember{
+	op := importRunningOp(t, db, []importMember{
 		{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0},
 		{MemberID: uuid.New().String(), Host: "node-b", RSMemberID: 1},
 	})
@@ -112,7 +117,7 @@ func TestImportExecutorDispatchesTheFirstMember(t *testing.T) {
 	assert.Equal(t, "opadmin", req.AdminUsername)
 	assert.Equal(t, "admin-pw", req.AdminPassword)
 	assert.Equal(t, automationUsername, req.AutomationUsername)
-	assert.NotEmpty(t, req.AutomationPassword)
+	assert.Equal(t, automationSecretPassword(t, db, op), req.AutomationPassword, "the provisioned automation password is sent")
 	assert.Equal(t, automationUserRoles, req.Roles)
 	assert.Equal(t, uint32(27017), req.Port, "a member with no registered service port uses the default")
 
@@ -120,7 +125,6 @@ func TestImportExecutorDispatchesTheFirstMember(t *testing.T) {
 	require.NoError(t, json.Unmarshal(resultJSON, &ref))
 	assert.Equal(t, "dbops-1", ref.RunID)
 	assert.Equal(t, 0, ref.MemberIndex)
-	assert.NotEmpty(t, ref.AutomationSecretID, "the generated automation secret is recorded for re-use")
 }
 
 func TestImportExecutorMapsOutcome(t *testing.T) {
@@ -137,7 +141,7 @@ func TestImportExecutorMapsOutcome(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := lockTestDB(t)
-			op := importOpWithMembers(t, db, []importMember{{MemberID: uuid.New().String(), Host: "node-a"}})
+			op := importRunningOp(t, db, []importMember{{MemberID: uuid.New().String(), Host: "node-a"}})
 			key := op.ID + "/create/1"
 			insertImportStep(t, db, op, key, []byte(`{"run_id":"dbops-1","member_index":0}`))
 			fake := &fakeDbopsRunner{run: tc.run}
@@ -153,15 +157,12 @@ func TestImportExecutorMapsOutcome(t *testing.T) {
 
 func TestImportExecutorAdvancesToTheNextMemberOnNotPrimary(t *testing.T) {
 	db := lockTestDB(t)
-	op := importOpWithMembers(t, db, []importMember{
-		{MemberID: uuid.New().String(), Host: "node-a"},
-		{MemberID: uuid.New().String(), Host: "node-b"},
+	op := importRunningOp(t, db, []importMember{
+		{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0},
+		{MemberID: uuid.New().String(), Host: "node-b", RSMemberID: 1},
 	})
-	automationSecretID := storeTestAutomationSecret(t, db, op)
 	key := op.ID + "/create/1"
-	ref, err := json.Marshal(importRunRef{RunID: "dbops-1", MemberIndex: 0, AutomationSecretID: automationSecretID})
-	require.NoError(t, err)
-	insertImportStep(t, db, op, key, ref)
+	insertImportStep(t, db, op, key, []byte(`{"run_id":"dbops-1","member_index":0}`))
 	timedOut := dbopsResultTimedOut
 	fake := &fakeDbopsRunner{run: &extensionsDbopsRun{Status: dbopsRunDone, ResultKind: &timedOut}}
 	executor := &importStepExecutor{db: db, dbops: fake, op: op, l: logrus.WithField("test", t.Name())}
@@ -171,22 +172,19 @@ func TestImportExecutorAdvancesToTheNextMemberOnNotPrimary(t *testing.T) {
 	assert.Equal(t, StepResultTimedOut, result)
 	require.Len(t, fake.triggered, 1)
 	assert.Equal(t, "node-b", fake.triggered[0].TargetHost, "a non-primary target advances to the next member")
-	assert.Equal(t, "auto-pw", fake.triggered[0].AutomationPassword, "the automation password is re-used so the user converges")
+	assert.Equal(t, automationSecretPassword(t, db, op), fake.triggered[0].AutomationPassword,
+		"the same automation password is sent so create-or-update converges")
 
 	next := importRunRef{}
 	require.NoError(t, json.Unmarshal(resultJSON, &next))
 	assert.Equal(t, 1, next.MemberIndex)
-	assert.Equal(t, automationSecretID, next.AutomationSecretID)
 }
 
 func TestImportExecutorFailsWhenNoMemberIsPrimary(t *testing.T) {
 	db := lockTestDB(t)
-	op := importOpWithMembers(t, db, []importMember{{MemberID: uuid.New().String(), Host: "node-a"}})
-	automationSecretID := storeTestAutomationSecret(t, db, op)
+	op := importRunningOp(t, db, []importMember{{MemberID: uuid.New().String(), Host: "node-a"}})
 	key := op.ID + "/create/1"
-	ref, err := json.Marshal(importRunRef{RunID: "dbops-1", MemberIndex: 0, AutomationSecretID: automationSecretID})
-	require.NoError(t, err)
-	insertImportStep(t, db, op, key, ref)
+	insertImportStep(t, db, op, key, []byte(`{"run_id":"dbops-1","member_index":0}`))
 	timedOut := dbopsResultTimedOut
 	fake := &fakeDbopsRunner{run: &extensionsDbopsRun{Status: dbopsRunDone, ResultKind: &timedOut}}
 	executor := &importStepExecutor{db: db, dbops: fake, op: op, l: logrus.WithField("test", t.Name())}
