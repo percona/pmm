@@ -1068,7 +1068,9 @@ func (x *ListTemplatesResponse) GetTemplates() []*Template {
 type CreateTemplateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// YAML template file content.
-	Yaml          string `protobuf:"bytes,1,opt,name=yaml,proto3" json:"yaml,omitempty"`
+	Yaml string `protobuf:"bytes,1,opt,name=yaml,proto3" json:"yaml,omitempty"`
+	// Validate the templates and return them without storing them.
+	DryRun        bool `protobuf:"varint,2,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1110,8 +1112,17 @@ func (x *CreateTemplateRequest) GetYaml() string {
 	return ""
 }
 
+func (x *CreateTemplateRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
 type CreateTemplateResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Templates as created, or as they would be with dry_run.
+	Templates     []*Template `protobuf:"bytes,1,rep,name=templates,proto3" json:"templates,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1146,12 +1157,21 @@ func (*CreateTemplateResponse) Descriptor() ([]byte, []int) {
 	return file_alerting_v1_alerting_proto_rawDescGZIP(), []int{10}
 }
 
+func (x *CreateTemplateResponse) GetTemplates() []*Template {
+	if x != nil {
+		return x.Templates
+	}
+	return nil
+}
+
 type UpdateTemplateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Machine-readable name (ID).
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// YAML template file content.
-	Yaml          string `protobuf:"bytes,2,opt,name=yaml,proto3" json:"yaml,omitempty"`
+	Yaml string `protobuf:"bytes,2,opt,name=yaml,proto3" json:"yaml,omitempty"`
+	// Validate the template and return it without storing it.
+	DryRun        bool `protobuf:"varint,3,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1200,8 +1220,17 @@ func (x *UpdateTemplateRequest) GetYaml() string {
 	return ""
 }
 
+func (x *UpdateTemplateRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
 type UpdateTemplateResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Template as updated, or as it would be with dry_run.
+	Template      *Template `protobuf:"bytes,1,opt,name=template,proto3" json:"template,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1234,6 +1263,13 @@ func (x *UpdateTemplateResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use UpdateTemplateResponse.ProtoReflect.Descriptor instead.
 func (*UpdateTemplateResponse) Descriptor() ([]byte, []int) {
 	return file_alerting_v1_alerting_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *UpdateTemplateResponse) GetTemplate() *Template {
+	if x != nil {
+		return x.Template
+	}
+	return nil
 }
 
 type DeleteTemplateRequest struct {
@@ -2378,14 +2414,18 @@ const file_alerting_v1_alerting_proto_rawDesc = "" +
 	"totalItems\x12\x1f\n" +
 	"\vtotal_pages\x18\x02 \x01(\x05R\n" +
 	"totalPages\x123\n" +
-	"\ttemplates\x18\x03 \x03(\v2\x15.alerting.v1.TemplateR\ttemplates\"4\n" +
+	"\ttemplates\x18\x03 \x03(\v2\x15.alerting.v1.TemplateR\ttemplates\"M\n" +
 	"\x15CreateTemplateRequest\x12\x1b\n" +
-	"\x04yaml\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x04yaml\"\x18\n" +
-	"\x16CreateTemplateResponse\"Q\n" +
+	"\x04yaml\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x04yaml\x12\x17\n" +
+	"\adry_run\x18\x02 \x01(\bR\x06dryRun\"M\n" +
+	"\x16CreateTemplateResponse\x123\n" +
+	"\ttemplates\x18\x01 \x03(\v2\x15.alerting.v1.TemplateR\ttemplates\"j\n" +
 	"\x15UpdateTemplateRequest\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x04name\x12\x1b\n" +
-	"\x04yaml\x18\x02 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x04yaml\"\x18\n" +
-	"\x16UpdateTemplateResponse\"4\n" +
+	"\x04yaml\x18\x02 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x04yaml\x12\x17\n" +
+	"\adry_run\x18\x03 \x01(\bR\x06dryRun\"K\n" +
+	"\x16UpdateTemplateResponse\x121\n" +
+	"\btemplate\x18\x01 \x01(\v2\x15.alerting.v1.TemplateR\btemplate\"4\n" +
 	"\x15DeleteTemplateRequest\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x04name\"\x18\n" +
 	"\x16DeleteTemplateResponse\"c\n" +
@@ -2591,47 +2631,49 @@ var file_alerting_v1_alerting_proto_depIdxs = []int32{
 	10, // 14: alerting.v1.Template.expressions:type_name -> alerting.v1.TemplateExpression
 	1,  // 15: alerting.v1.Template.category:type_name -> alerting.v1.TemplateCategory
 	11, // 16: alerting.v1.ListTemplatesResponse.templates:type_name -> alerting.v1.Template
-	3,  // 17: alerting.v1.Filter.type:type_name -> alerting.v1.FilterType
-	38, // 18: alerting.v1.ParamValue.type:type_name -> alerting.v1.ParamType
-	21, // 19: alerting.v1.CreateRuleRequest.params:type_name -> alerting.v1.ParamValue
-	39, // 20: alerting.v1.CreateRuleRequest.for:type_name -> google.protobuf.Duration
-	40, // 21: alerting.v1.CreateRuleRequest.severity:type_name -> management.v1.Severity
-	36, // 22: alerting.v1.CreateRuleRequest.custom_labels:type_name -> alerting.v1.CreateRuleRequest.CustomLabelsEntry
-	20, // 23: alerting.v1.CreateRuleRequest.filters:type_name -> alerting.v1.Filter
-	39, // 24: alerting.v1.CreateRuleRequest.interval:type_name -> google.protobuf.Duration
-	37, // 25: alerting.v1.Threshold.unit:type_name -> alerting.v1.ParamUnit
-	4,  // 26: alerting.v1.Threshold.scope:type_name -> alerting.v1.ThresholdScope
-	4,  // 27: alerting.v1.ListThresholdsRequest.scope:type_name -> alerting.v1.ThresholdScope
-	24, // 28: alerting.v1.ListThresholdsResponse.thresholds:type_name -> alerting.v1.Threshold
-	4,  // 29: alerting.v1.SetThresholdRequest.scope:type_name -> alerting.v1.ThresholdScope
-	24, // 30: alerting.v1.SetThresholdResponse.threshold:type_name -> alerting.v1.Threshold
-	4,  // 31: alerting.v1.ClearThresholdRequest.scope:type_name -> alerting.v1.ThresholdScope
-	4,  // 32: alerting.v1.ThresholdUpdate.scope:type_name -> alerting.v1.ThresholdScope
-	31, // 33: alerting.v1.BatchUpdateThresholdsRequest.updates:type_name -> alerting.v1.ThresholdUpdate
-	24, // 34: alerting.v1.BatchUpdateThresholdsResponse.thresholds:type_name -> alerting.v1.Threshold
-	12, // 35: alerting.v1.AlertingService.ListTemplates:input_type -> alerting.v1.ListTemplatesRequest
-	14, // 36: alerting.v1.AlertingService.CreateTemplate:input_type -> alerting.v1.CreateTemplateRequest
-	16, // 37: alerting.v1.AlertingService.UpdateTemplate:input_type -> alerting.v1.UpdateTemplateRequest
-	18, // 38: alerting.v1.AlertingService.DeleteTemplate:input_type -> alerting.v1.DeleteTemplateRequest
-	22, // 39: alerting.v1.AlertingService.CreateRule:input_type -> alerting.v1.CreateRuleRequest
-	25, // 40: alerting.v1.AlertingService.ListThresholds:input_type -> alerting.v1.ListThresholdsRequest
-	27, // 41: alerting.v1.AlertingService.SetThreshold:input_type -> alerting.v1.SetThresholdRequest
-	29, // 42: alerting.v1.AlertingService.ClearThreshold:input_type -> alerting.v1.ClearThresholdRequest
-	32, // 43: alerting.v1.AlertingService.BatchUpdateThresholds:input_type -> alerting.v1.BatchUpdateThresholdsRequest
-	13, // 44: alerting.v1.AlertingService.ListTemplates:output_type -> alerting.v1.ListTemplatesResponse
-	15, // 45: alerting.v1.AlertingService.CreateTemplate:output_type -> alerting.v1.CreateTemplateResponse
-	17, // 46: alerting.v1.AlertingService.UpdateTemplate:output_type -> alerting.v1.UpdateTemplateResponse
-	19, // 47: alerting.v1.AlertingService.DeleteTemplate:output_type -> alerting.v1.DeleteTemplateResponse
-	23, // 48: alerting.v1.AlertingService.CreateRule:output_type -> alerting.v1.CreateRuleResponse
-	26, // 49: alerting.v1.AlertingService.ListThresholds:output_type -> alerting.v1.ListThresholdsResponse
-	28, // 50: alerting.v1.AlertingService.SetThreshold:output_type -> alerting.v1.SetThresholdResponse
-	30, // 51: alerting.v1.AlertingService.ClearThreshold:output_type -> alerting.v1.ClearThresholdResponse
-	33, // 52: alerting.v1.AlertingService.BatchUpdateThresholds:output_type -> alerting.v1.BatchUpdateThresholdsResponse
-	44, // [44:53] is the sub-list for method output_type
-	35, // [35:44] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	11, // 17: alerting.v1.CreateTemplateResponse.templates:type_name -> alerting.v1.Template
+	11, // 18: alerting.v1.UpdateTemplateResponse.template:type_name -> alerting.v1.Template
+	3,  // 19: alerting.v1.Filter.type:type_name -> alerting.v1.FilterType
+	38, // 20: alerting.v1.ParamValue.type:type_name -> alerting.v1.ParamType
+	21, // 21: alerting.v1.CreateRuleRequest.params:type_name -> alerting.v1.ParamValue
+	39, // 22: alerting.v1.CreateRuleRequest.for:type_name -> google.protobuf.Duration
+	40, // 23: alerting.v1.CreateRuleRequest.severity:type_name -> management.v1.Severity
+	36, // 24: alerting.v1.CreateRuleRequest.custom_labels:type_name -> alerting.v1.CreateRuleRequest.CustomLabelsEntry
+	20, // 25: alerting.v1.CreateRuleRequest.filters:type_name -> alerting.v1.Filter
+	39, // 26: alerting.v1.CreateRuleRequest.interval:type_name -> google.protobuf.Duration
+	37, // 27: alerting.v1.Threshold.unit:type_name -> alerting.v1.ParamUnit
+	4,  // 28: alerting.v1.Threshold.scope:type_name -> alerting.v1.ThresholdScope
+	4,  // 29: alerting.v1.ListThresholdsRequest.scope:type_name -> alerting.v1.ThresholdScope
+	24, // 30: alerting.v1.ListThresholdsResponse.thresholds:type_name -> alerting.v1.Threshold
+	4,  // 31: alerting.v1.SetThresholdRequest.scope:type_name -> alerting.v1.ThresholdScope
+	24, // 32: alerting.v1.SetThresholdResponse.threshold:type_name -> alerting.v1.Threshold
+	4,  // 33: alerting.v1.ClearThresholdRequest.scope:type_name -> alerting.v1.ThresholdScope
+	4,  // 34: alerting.v1.ThresholdUpdate.scope:type_name -> alerting.v1.ThresholdScope
+	31, // 35: alerting.v1.BatchUpdateThresholdsRequest.updates:type_name -> alerting.v1.ThresholdUpdate
+	24, // 36: alerting.v1.BatchUpdateThresholdsResponse.thresholds:type_name -> alerting.v1.Threshold
+	12, // 37: alerting.v1.AlertingService.ListTemplates:input_type -> alerting.v1.ListTemplatesRequest
+	14, // 38: alerting.v1.AlertingService.CreateTemplate:input_type -> alerting.v1.CreateTemplateRequest
+	16, // 39: alerting.v1.AlertingService.UpdateTemplate:input_type -> alerting.v1.UpdateTemplateRequest
+	18, // 40: alerting.v1.AlertingService.DeleteTemplate:input_type -> alerting.v1.DeleteTemplateRequest
+	22, // 41: alerting.v1.AlertingService.CreateRule:input_type -> alerting.v1.CreateRuleRequest
+	25, // 42: alerting.v1.AlertingService.ListThresholds:input_type -> alerting.v1.ListThresholdsRequest
+	27, // 43: alerting.v1.AlertingService.SetThreshold:input_type -> alerting.v1.SetThresholdRequest
+	29, // 44: alerting.v1.AlertingService.ClearThreshold:input_type -> alerting.v1.ClearThresholdRequest
+	32, // 45: alerting.v1.AlertingService.BatchUpdateThresholds:input_type -> alerting.v1.BatchUpdateThresholdsRequest
+	13, // 46: alerting.v1.AlertingService.ListTemplates:output_type -> alerting.v1.ListTemplatesResponse
+	15, // 47: alerting.v1.AlertingService.CreateTemplate:output_type -> alerting.v1.CreateTemplateResponse
+	17, // 48: alerting.v1.AlertingService.UpdateTemplate:output_type -> alerting.v1.UpdateTemplateResponse
+	19, // 49: alerting.v1.AlertingService.DeleteTemplate:output_type -> alerting.v1.DeleteTemplateResponse
+	23, // 50: alerting.v1.AlertingService.CreateRule:output_type -> alerting.v1.CreateRuleResponse
+	26, // 51: alerting.v1.AlertingService.ListThresholds:output_type -> alerting.v1.ListThresholdsResponse
+	28, // 52: alerting.v1.AlertingService.SetThreshold:output_type -> alerting.v1.SetThresholdResponse
+	30, // 53: alerting.v1.AlertingService.ClearThreshold:output_type -> alerting.v1.ClearThresholdResponse
+	33, // 54: alerting.v1.AlertingService.BatchUpdateThresholds:output_type -> alerting.v1.BatchUpdateThresholdsResponse
+	46, // [46:55] is the sub-list for method output_type
+	37, // [37:46] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_alerting_v1_alerting_proto_init() }

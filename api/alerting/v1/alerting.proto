@@ -171,18 +171,28 @@ message ListTemplatesResponse {
 message CreateTemplateRequest {
   // YAML template file content.
   string yaml = 1 [(validate.rules).string.min_len = 1];
+  // Validate the templates and return them without storing them.
+  bool dry_run = 2;
 }
 
-message CreateTemplateResponse {}
+message CreateTemplateResponse {
+  // Templates as created, or as they would be with dry_run.
+  repeated Template templates = 1;
+}
 
 message UpdateTemplateRequest {
   // Machine-readable name (ID).
   string name = 1 [(validate.rules).string.min_len = 1];
   // YAML template file content.
   string yaml = 2 [(validate.rules).string.min_len = 1];
+  // Validate the template and return it without storing it.
+  bool dry_run = 3;
 }
 
-message UpdateTemplateResponse {}
+message UpdateTemplateResponse {
+  // Template as updated, or as it would be with dry_run.
+  Template template = 1;
+}
 
 message DeleteTemplateRequest {
   string name = 1 [(validate.rules).string.min_len = 1];

@@ -57,6 +57,9 @@ const (
 	dirPerm = os.FileMode(0o775)
 )
 
+// errDryRun rolls back the transaction of a dry run.
+var errDryRun = errors.New("dry run")
+
 // Service is responsible alerting templates and rules creation from them.
 type Service struct {
 	alerting.UnimplementedAlertingServiceServer
@@ -252,21 +255,21 @@ func loadBuiltinTemplatesFromDir(builtinTemplatesDir string) ([]*models.Template
 func validateBuiltinTemplate(file string, t *alert.Template) error {
 	filename := filepath.Base(file)
 	if strings.HasPrefix(filename, "pmm_") {
-		return fmt.Errorf("%q file name should not start with 'pmm_' prefix", file)
+		return fmt.Errorf("%s file name should not start with 'pmm_' prefix", file)
 	}
 	if !strings.HasPrefix(t.Name, "pmm_") {
-		return fmt.Errorf("%s %q: template name should start with 'pmm_' prefix", file, t.Name)
+		return fmt.Errorf("%s %s: template name should start with 'pmm_' prefix", file, t.Name)
 	}
 	if expected := strings.TrimPrefix(t.Name, "pmm_") + ".yml"; filename != expected {
-		return fmt.Errorf("template file name %q should be %q", filename, expected)
+		return fmt.Errorf("template file name %s should be %s", filename, expected)
 	}
 	if len(t.Annotations) != 2 || t.Annotations["summary"] == "" || t.Annotations["description"] == "" {
-		return fmt.Errorf("%s %q: template should contain exactly two annotations: summary and description", file, t.Name)
+		return fmt.Errorf("%s %s: template should contain exactly two annotations: summary and description", file, t.Name)
 	}
 	// Unlike user templates, a built-in must state its category explicitly: silently
 	// defaulting to unknown would drop it out of the UI's category filter unnoticed.
 	if t.Category == "" {
-		return fmt.Errorf("%s %q: built-in template should declare a category", file, t.Name)
+		return fmt.Errorf("%s %s: built-in template should declare a category", file, t.Name)
 	}
 
 	return nil
@@ -521,7 +524,7 @@ func (s *Service) CreateTemplate(ctx context.Context, req *alerting.CreateTempla
 
 	templates, err := alert.Parse(strings.NewReader(req.Yaml), pParams)
 	if err != nil {
-		s.l.Errorf("failed to parse rule template form request: %+v", err)
+		s.l.WithError(err).Debug("Failed to parse rule template from request.")
 		return nil, status.Errorf(codes.InvalidArgument, "Failed to parse rule template: %v.", err)
 	}
 
@@ -537,25 +540,36 @@ func (s *Service) CreateTemplate(ctx context.Context, req *alerting.CreateTempla
 		}
 	}
 
+	res := &alerting.CreateTemplateResponse{Templates: make([]*alerting.Template, 0, len(templates))}
 	errTx := s.db.InTransaction(func(tx *reform.TX) error {
 		for _, t := range templates {
-			_, err = models.CreateTemplate(tx.Querier, &models.CreateTemplateParams{
+			row, err := models.CreateTemplate(tx.Querier, &models.CreateTemplateParams{
 				Template: &t,
 				Source:   models.UserAPISource,
 			})
 			if err != nil {
 				return err
 			}
+			template, err := convertTemplate(s.l, *row, &t)
+			if err != nil {
+				return err
+			}
+			res.Templates = append(res.Templates, template)
+		}
+		if req.DryRun {
+			return errDryRun
 		}
 		return nil
 	})
-	if errTx != nil {
+	if errTx != nil && !errors.Is(errTx, errDryRun) {
 		return nil, errTx
 	}
 
-	s.CollectTemplates(ctx)
+	if !req.DryRun {
+		s.CollectTemplates(ctx)
+	}
 
-	return &alerting.CreateTemplateResponse{}, nil
+	return res, nil
 }
 
 // UpdateTemplate updates existing template, previously created via API.
@@ -576,8 +590,8 @@ func (s *Service) UpdateTemplate(ctx context.Context, req *alerting.UpdateTempla
 
 	templates, err := alert.Parse(strings.NewReader(req.Yaml), parseParams)
 	if err != nil {
-		s.l.Errorf("failed to parse rule template form request: %+v", err)
-		return nil, status.Error(codes.InvalidArgument, "Failed to parse rule template.")
+		s.l.WithError(err).Debug("Failed to parse rule template from request.")
+		return nil, status.Errorf(codes.InvalidArgument, "Failed to parse rule template: %v.", err)
 	}
 
 	if len(templates) != 1 {
@@ -596,18 +610,30 @@ func (s *Service) UpdateTemplate(ctx context.Context, req *alerting.UpdateTempla
 		Name:     req.Name,
 	}
 
+	res := &alerting.UpdateTemplateResponse{}
 	e := s.db.InTransaction(func(tx *reform.TX) error {
-		var err error
-		_, err = models.ChangeTemplate(tx.Querier, changeParams)
-		return err
+		row, err := models.ChangeTemplate(tx.Querier, changeParams)
+		if err != nil {
+			return err
+		}
+		res.Template, err = convertTemplate(s.l, *row, &tmpl)
+		if err != nil {
+			return err
+		}
+		if req.DryRun {
+			return errDryRun
+		}
+		return nil
 	})
-	if e != nil {
+	if e != nil && !errors.Is(e, errDryRun) {
 		return nil, e
 	}
 
-	s.CollectTemplates(ctx)
+	if !req.DryRun {
+		s.CollectTemplates(ctx)
+	}
 
-	return &alerting.UpdateTemplateResponse{}, nil
+	return res, nil
 }
 
 // DeleteTemplate deletes existing, previously created via API.

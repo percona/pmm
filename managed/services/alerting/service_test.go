@@ -117,7 +117,7 @@ func TestShippedBuiltinTemplates(t *testing.T) {
 		t.Run(filepath.Base(file), func(t *testing.T) {
 			t.Parallel()
 
-			b, err := os.ReadFile(file) //nolint:gosec
+			b, err := os.ReadFile(file)
 			require.NoError(t, err)
 
 			templates, err := alert.Parse(strings.NewReader(string(b)), &alert.ParseParams{
@@ -152,8 +152,7 @@ func TestValidateBuiltinTemplateRequiresCategory(t *testing.T) {
 	}
 
 	err := validateBuiltinTemplate("no_category.yml", &template)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "should declare a category")
+	require.EqualError(t, err, "no_category.yml pmm_no_category: built-in template should declare a category")
 
 	template.Category = alert.CategoryPMM
 	require.NoError(t, validateBuiltinTemplate("no_category.yml", &template))
@@ -1141,3 +1140,127 @@ const clickhouseWiringYAML = `templates:
     annotations:
       summary: Slow queries on {{ $labels.service_name }} ({{ $values.B.Value }}s)
 `
+
+func TestTemplateDryRun(t *testing.T) {
+	ctx := t.Context()
+	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+
+	enabled := true
+	_, err := models.UpdateSettings(db, &models.ChangeSettingsParams{EnableAlerting: &enabled})
+	require.NoError(t, err)
+
+	svc, err := NewService(db, nil)
+	require.NoError(t, err)
+
+	templateYAML := func(name, summary string) string {
+		return `templates:
+  - name: ` + name + `
+    version: 1
+    summary: ` + summary + `
+    expr: up == 0
+    for: 5m
+    severity: warning
+    annotations:
+      summary: s
+      description: d
+`
+	}
+
+	t.Run("create returns the template without storing it", func(t *testing.T) {
+		resp, err := svc.CreateTemplate(ctx, &alerting.CreateTemplateRequest{
+			Yaml:   templateYAML("dry_run_create", "Dry run create"),
+			DryRun: true,
+		})
+		require.NoError(t, err)
+		require.Len(t, resp.Templates, 1)
+		assert.Equal(t, "dry_run_create", resp.Templates[0].Name)
+		assert.Equal(t, "Dry run create", resp.Templates[0].Summary)
+		assert.Equal(t, alerting.TemplateSource_TEMPLATE_SOURCE_USER_API, resp.Templates[0].Source)
+
+		_, err = models.FindTemplateByName(db.Querier, "dry_run_create")
+		require.EqualError(t, err, `rpc error: code = NotFound desc = Template with name "dry_run_create" not found.`)
+	})
+
+	t.Run("create rejects invalid YAML", func(t *testing.T) {
+		resp, err := svc.CreateTemplate(ctx, &alerting.CreateTemplateRequest{
+			Yaml:   "templates: [",
+			DryRun: true,
+		})
+		assert.Nil(t, resp)
+		require.EqualError(t, err, "rpc error: code = InvalidArgument desc = Failed to parse rule template: "+
+			"yaml: line 1: did not find expected node content.")
+	})
+
+	t.Run("create rejects a reserved prefix", func(t *testing.T) {
+		resp, err := svc.CreateTemplate(ctx, &alerting.CreateTemplateRequest{
+			Yaml:   templateYAML("pmm_dry_run", "Reserved"),
+			DryRun: true,
+		})
+		assert.Nil(t, resp)
+		require.EqualError(t, err, "rpc error: code = InvalidArgument desc = "+
+			"pmm_dry_run: template name should not start with 'pmm_' or 'saas_' prefix.")
+	})
+
+	_, err = svc.CreateTemplate(ctx, &alerting.CreateTemplateRequest{Yaml: templateYAML("dry_run_existing", "Stored")})
+	require.NoError(t, err)
+
+	t.Run("create rejects a duplicate name", func(t *testing.T) {
+		resp, err := svc.CreateTemplate(ctx, &alerting.CreateTemplateRequest{
+			Yaml:   templateYAML("dry_run_existing", "Duplicate"),
+			DryRun: true,
+		})
+		assert.Nil(t, resp)
+		require.EqualError(t, err, `rpc error: code = AlreadyExists desc = Template with name "dry_run_existing" already exists.`)
+	})
+
+	t.Run("update returns the template without storing it", func(t *testing.T) {
+		resp, err := svc.UpdateTemplate(ctx, &alerting.UpdateTemplateRequest{
+			Name:   "dry_run_existing",
+			Yaml:   templateYAML("dry_run_existing", "Changed"),
+			DryRun: true,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "Changed", resp.Template.Summary)
+
+		stored, err := models.FindTemplateByName(db.Querier, "dry_run_existing")
+		require.NoError(t, err)
+		assert.Equal(t, "Stored", stored.Summary)
+	})
+
+	t.Run("update rejects an unknown template", func(t *testing.T) {
+		resp, err := svc.UpdateTemplate(ctx, &alerting.UpdateTemplateRequest{
+			Name:   "dry_run_missing",
+			Yaml:   templateYAML("dry_run_missing", "Missing"),
+			DryRun: true,
+		})
+		assert.Nil(t, resp)
+		require.EqualError(t, err, `rpc error: code = NotFound desc = Template with name "dry_run_missing" not found.`)
+	})
+
+	t.Run("update reports the parse error", func(t *testing.T) {
+		resp, err := svc.UpdateTemplate(ctx, &alerting.UpdateTemplateRequest{
+			Name:   "dry_run_existing",
+			Yaml:   "templates: [",
+			DryRun: true,
+		})
+		assert.Nil(t, resp)
+		require.EqualError(t, err, "rpc error: code = InvalidArgument desc = Failed to parse rule template: "+
+			"yaml: line 1: did not find expected node content.")
+	})
+
+	t.Run("without dry run the template is stored and listed", func(t *testing.T) {
+		resp, err := svc.UpdateTemplate(ctx, &alerting.UpdateTemplateRequest{
+			Name: "dry_run_existing",
+			Yaml: templateYAML("dry_run_existing", "Updated"),
+		})
+		require.NoError(t, err)
+		assert.Equal(t, "Updated", resp.Template.Summary)
+
+		stored, err := models.FindTemplateByName(db.Querier, "dry_run_existing")
+		require.NoError(t, err)
+		assert.Equal(t, "Updated", stored.Summary)
+		assert.Equal(t, "Updated", svc.GetTemplates()["dry_run_existing"].Summary)
+	})
+}

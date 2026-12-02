@@ -5162,6 +5162,11 @@
                   "description": "YAML template file content.",
                   "type": "string",
                   "x-order": 0
+                },
+                "dry_run": {
+                  "description": "Validate the templates and return them without storing them.",
+                  "type": "boolean",
+                  "x-order": 1
                 }
               }
             }
@@ -5171,7 +5176,285 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "templates": {
+                  "description": "Templates as created, or as they would be with dry_run.",
+                  "type": "array",
+                  "items": {
+                    "description": "Template represents Alert Template that is used to create Alert Rule.",
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "description": "Machine-readable name (ID).",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "summary": {
+                        "description": "Short human-readable summary.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "expr": {
+                        "description": "Query expression with templating parameters; for multi-query templates, a copy of queries[0].expr.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "params": {
+                        "description": "Query parameters definitions.",
+                        "type": "array",
+                        "items": {
+                          "description": "ParamDefinition represents a single query parameter.",
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "description": "Machine-readable name (ID) that is used in expression.",
+                              "type": "string",
+                              "x-order": 0
+                            },
+                            "summary": {
+                              "description": "Short human-readable parameter summary.",
+                              "type": "string",
+                              "x-order": 1
+                            },
+                            "unit": {
+                              "description": "ParamUnit represents template parameter unit.\n\n - PARAM_UNIT_UNSPECIFIED: Invalid, unknown or absent.\n - PARAM_UNIT_PERCENTAGE: %\n - PARAM_UNIT_SECONDS: s",
+                              "type": "string",
+                              "default": "PARAM_UNIT_UNSPECIFIED",
+                              "enum": [
+                                "PARAM_UNIT_UNSPECIFIED",
+                                "PARAM_UNIT_PERCENTAGE",
+                                "PARAM_UNIT_SECONDS"
+                              ],
+                              "x-order": 2
+                            },
+                            "type": {
+                              "description": "ParamType represents template parameter type.",
+                              "type": "string",
+                              "default": "PARAM_TYPE_UNSPECIFIED",
+                              "enum": [
+                                "PARAM_TYPE_UNSPECIFIED",
+                                "PARAM_TYPE_BOOL",
+                                "PARAM_TYPE_FLOAT",
+                                "PARAM_TYPE_STRING"
+                              ],
+                              "x-order": 3
+                            },
+                            "bool": {
+                              "description": "BoolParamDefinition represents boolean parameter's default value.",
+                              "type": "object",
+                              "properties": {
+                                "default": {
+                                  "type": "boolean",
+                                  "x-nullable": true,
+                                  "x-order": 0
+                                }
+                              },
+                              "x-order": 4
+                            },
+                            "float": {
+                              "description": "FloatParamDefinition represents float parameter's default value and valid range.",
+                              "type": "object",
+                              "properties": {
+                                "default": {
+                                  "description": "Default value.",
+                                  "type": "number",
+                                  "format": "double",
+                                  "x-nullable": true,
+                                  "x-order": 0
+                                },
+                                "min": {
+                                  "description": "Minimum valid value (inclusive).",
+                                  "type": "number",
+                                  "format": "double",
+                                  "x-nullable": true,
+                                  "x-order": 1
+                                },
+                                "max": {
+                                  "description": "Maximum valid value (inclusive).",
+                                  "type": "number",
+                                  "format": "double",
+                                  "x-nullable": true,
+                                  "x-order": 2
+                                }
+                              },
+                              "x-order": 5
+                            },
+                            "string": {
+                              "description": "StringParamDefinition represents string parameter's default value.",
+                              "type": "object",
+                              "properties": {
+                                "default": {
+                                  "description": "Default value.",
+                                  "type": "string",
+                                  "x-nullable": true,
+                                  "x-order": 0
+                                }
+                              },
+                              "x-order": 6
+                            },
+                            "overridable": {
+                              "description": "Whether this parameter's threshold can be overridden per target without editing the\nrule. Only set for templates that support it; the scopes it may be set at are\nreported per rule by ListThresholds.",
+                              "type": "boolean",
+                              "x-order": 7
+                            }
+                          }
+                        },
+                        "x-order": 3
+                      },
+                      "for": {
+                        "description": "Default duration value.",
+                        "type": "string",
+                        "x-order": 4
+                      },
+                      "severity": {
+                        "description": "Severity represents severity level of the check result or alert.",
+                        "type": "string",
+                        "default": "SEVERITY_UNSPECIFIED",
+                        "enum": [
+                          "SEVERITY_UNSPECIFIED",
+                          "SEVERITY_EMERGENCY",
+                          "SEVERITY_ALERT",
+                          "SEVERITY_CRITICAL",
+                          "SEVERITY_ERROR",
+                          "SEVERITY_WARNING",
+                          "SEVERITY_NOTICE",
+                          "SEVERITY_INFO",
+                          "SEVERITY_DEBUG"
+                        ],
+                        "x-order": 5
+                      },
+                      "labels": {
+                        "description": "Labels.",
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "x-order": 6
+                      },
+                      "annotations": {
+                        "description": "Annotations.",
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "x-order": 7
+                      },
+                      "source": {
+                        "description": "TemplateSource defines template source.\n\n - TEMPLATE_SOURCE_BUILT_IN: Template that is shipped with PMM Server releases.\n - TEMPLATE_SOURCE_SAAS: Template that is downloaded from check.percona.com. Deprecated.\n - TEMPLATE_SOURCE_USER_FILE: Templated loaded from user-suplied file.\n - TEMPLATE_SOURCE_USER_API: Templated created via API.",
+                        "type": "string",
+                        "default": "TEMPLATE_SOURCE_UNSPECIFIED",
+                        "enum": [
+                          "TEMPLATE_SOURCE_UNSPECIFIED",
+                          "TEMPLATE_SOURCE_BUILT_IN",
+                          "TEMPLATE_SOURCE_SAAS",
+                          "TEMPLATE_SOURCE_USER_FILE",
+                          "TEMPLATE_SOURCE_USER_API"
+                        ],
+                        "x-order": 8
+                      },
+                      "created_at": {
+                        "description": "Template creation time. Empty for built-in and SaaS templates.",
+                        "type": "string",
+                        "format": "date-time",
+                        "x-order": 9
+                      },
+                      "yaml": {
+                        "description": "YAML template file content. Empty for built-in and SaaS templates.",
+                        "type": "string",
+                        "x-order": 10
+                      },
+                      "queries": {
+                        "description": "Query steps for multi-query templates. Empty for single-expression templates.",
+                        "type": "array",
+                        "items": {
+                          "description": "TemplateQuery represents a query step in a multi-query alert template.",
+                          "type": "object",
+                          "properties": {
+                            "ref_id": {
+                              "description": "Reference ID of the query (e.g. \"A\").",
+                              "type": "string",
+                              "x-order": 0
+                            },
+                            "expr": {
+                              "description": "Query expression with templating parameters (placeholders kept intact).",
+                              "type": "string",
+                              "x-order": 1
+                            },
+                            "datasource": {
+                              "description": "DatasourceType is the built-in Grafana datasource a template query runs against.\n\n - DATASOURCE_TYPE_METRICS: VictoriaMetrics, queried with MetricsQL.\n - DATASOURCE_TYPE_CLICKHOUSE: ClickHouse (QAN data), queried with SQL as a time series.",
+                              "type": "string",
+                              "default": "DATASOURCE_TYPE_UNSPECIFIED",
+                              "enum": [
+                                "DATASOURCE_TYPE_UNSPECIFIED",
+                                "DATASOURCE_TYPE_METRICS",
+                                "DATASOURCE_TYPE_CLICKHOUSE"
+                              ],
+                              "x-order": 2
+                            }
+                          }
+                        },
+                        "x-order": 11
+                      },
+                      "expressions": {
+                        "description": "Server-side expression steps for multi-query templates. Empty for single-expression templates.",
+                        "type": "array",
+                        "items": {
+                          "description": "TemplateExpression represents a server-side expression step in a multi-query alert template.",
+                          "type": "object",
+                          "properties": {
+                            "ref_id": {
+                              "description": "Reference ID of the expression (e.g. \"C\").",
+                              "type": "string",
+                              "x-order": 0
+                            },
+                            "type": {
+                              "description": "Expression type: \"math\" or \"reduce\".",
+                              "type": "string",
+                              "x-order": 1
+                            },
+                            "expression": {
+                              "description": "Expression body referencing other steps by ref ID (e.g. \"$A \u003e $B\", or \"$A\" for reduce).",
+                              "type": "string",
+                              "x-order": 2
+                            },
+                            "reducer": {
+                              "description": "Reducer of a \"reduce\" expression (e.g. \"max\").",
+                              "type": "string",
+                              "x-order": 3
+                            }
+                          }
+                        },
+                        "x-order": 12
+                      },
+                      "condition": {
+                        "description": "Reference ID of the step used as the alert condition (e.g. \"C\"). Empty for single-expression templates.",
+                        "type": "string",
+                        "x-order": 13
+                      },
+                      "category": {
+                        "description": "TemplateCategory defines the technology an alert template applies to.\n\n - TEMPLATE_CATEGORY_UNSPECIFIED: Invalid, unknown or absent.\n - TEMPLATE_CATEGORY_PMM: PMM's own components, such as agents and backups.\n - TEMPLATE_CATEGORY_QAN: Query Analytics data, queried in ClickHouse.",
+                        "type": "string",
+                        "default": "TEMPLATE_CATEGORY_UNSPECIFIED",
+                        "enum": [
+                          "TEMPLATE_CATEGORY_UNSPECIFIED",
+                          "TEMPLATE_CATEGORY_PMM",
+                          "TEMPLATE_CATEGORY_MONGODB",
+                          "TEMPLATE_CATEGORY_MYSQL",
+                          "TEMPLATE_CATEGORY_NODE",
+                          "TEMPLATE_CATEGORY_POSTGRESQL",
+                          "TEMPLATE_CATEGORY_PROXYSQL",
+                          "TEMPLATE_CATEGORY_VALKEY",
+                          "TEMPLATE_CATEGORY_HAPROXY",
+                          "TEMPLATE_CATEGORY_QAN"
+                        ],
+                        "x-order": 14
+                      }
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
             }
           },
           "default": {
@@ -5234,6 +5517,11 @@
                   "description": "YAML template file content.",
                   "type": "string",
                   "x-order": 0
+                },
+                "dry_run": {
+                  "description": "Validate the template and return it without storing it.",
+                  "type": "boolean",
+                  "x-order": 1
                 }
               }
             }
@@ -5243,7 +5531,281 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "template": {
+                  "description": "Template represents Alert Template that is used to create Alert Rule.",
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "description": "Machine-readable name (ID).",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "summary": {
+                      "description": "Short human-readable summary.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "expr": {
+                      "description": "Query expression with templating parameters; for multi-query templates, a copy of queries[0].expr.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "params": {
+                      "description": "Query parameters definitions.",
+                      "type": "array",
+                      "items": {
+                        "description": "ParamDefinition represents a single query parameter.",
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "description": "Machine-readable name (ID) that is used in expression.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "summary": {
+                            "description": "Short human-readable parameter summary.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "unit": {
+                            "description": "ParamUnit represents template parameter unit.\n\n - PARAM_UNIT_UNSPECIFIED: Invalid, unknown or absent.\n - PARAM_UNIT_PERCENTAGE: %\n - PARAM_UNIT_SECONDS: s",
+                            "type": "string",
+                            "default": "PARAM_UNIT_UNSPECIFIED",
+                            "enum": [
+                              "PARAM_UNIT_UNSPECIFIED",
+                              "PARAM_UNIT_PERCENTAGE",
+                              "PARAM_UNIT_SECONDS"
+                            ],
+                            "x-order": 2
+                          },
+                          "type": {
+                            "description": "ParamType represents template parameter type.",
+                            "type": "string",
+                            "default": "PARAM_TYPE_UNSPECIFIED",
+                            "enum": [
+                              "PARAM_TYPE_UNSPECIFIED",
+                              "PARAM_TYPE_BOOL",
+                              "PARAM_TYPE_FLOAT",
+                              "PARAM_TYPE_STRING"
+                            ],
+                            "x-order": 3
+                          },
+                          "bool": {
+                            "description": "BoolParamDefinition represents boolean parameter's default value.",
+                            "type": "object",
+                            "properties": {
+                              "default": {
+                                "type": "boolean",
+                                "x-nullable": true,
+                                "x-order": 0
+                              }
+                            },
+                            "x-order": 4
+                          },
+                          "float": {
+                            "description": "FloatParamDefinition represents float parameter's default value and valid range.",
+                            "type": "object",
+                            "properties": {
+                              "default": {
+                                "description": "Default value.",
+                                "type": "number",
+                                "format": "double",
+                                "x-nullable": true,
+                                "x-order": 0
+                              },
+                              "min": {
+                                "description": "Minimum valid value (inclusive).",
+                                "type": "number",
+                                "format": "double",
+                                "x-nullable": true,
+                                "x-order": 1
+                              },
+                              "max": {
+                                "description": "Maximum valid value (inclusive).",
+                                "type": "number",
+                                "format": "double",
+                                "x-nullable": true,
+                                "x-order": 2
+                              }
+                            },
+                            "x-order": 5
+                          },
+                          "string": {
+                            "description": "StringParamDefinition represents string parameter's default value.",
+                            "type": "object",
+                            "properties": {
+                              "default": {
+                                "description": "Default value.",
+                                "type": "string",
+                                "x-nullable": true,
+                                "x-order": 0
+                              }
+                            },
+                            "x-order": 6
+                          },
+                          "overridable": {
+                            "description": "Whether this parameter's threshold can be overridden per target without editing the\nrule. Only set for templates that support it; the scopes it may be set at are\nreported per rule by ListThresholds.",
+                            "type": "boolean",
+                            "x-order": 7
+                          }
+                        }
+                      },
+                      "x-order": 3
+                    },
+                    "for": {
+                      "description": "Default duration value.",
+                      "type": "string",
+                      "x-order": 4
+                    },
+                    "severity": {
+                      "description": "Severity represents severity level of the check result or alert.",
+                      "type": "string",
+                      "default": "SEVERITY_UNSPECIFIED",
+                      "enum": [
+                        "SEVERITY_UNSPECIFIED",
+                        "SEVERITY_EMERGENCY",
+                        "SEVERITY_ALERT",
+                        "SEVERITY_CRITICAL",
+                        "SEVERITY_ERROR",
+                        "SEVERITY_WARNING",
+                        "SEVERITY_NOTICE",
+                        "SEVERITY_INFO",
+                        "SEVERITY_DEBUG"
+                      ],
+                      "x-order": 5
+                    },
+                    "labels": {
+                      "description": "Labels.",
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "x-order": 6
+                    },
+                    "annotations": {
+                      "description": "Annotations.",
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "x-order": 7
+                    },
+                    "source": {
+                      "description": "TemplateSource defines template source.\n\n - TEMPLATE_SOURCE_BUILT_IN: Template that is shipped with PMM Server releases.\n - TEMPLATE_SOURCE_SAAS: Template that is downloaded from check.percona.com. Deprecated.\n - TEMPLATE_SOURCE_USER_FILE: Templated loaded from user-suplied file.\n - TEMPLATE_SOURCE_USER_API: Templated created via API.",
+                      "type": "string",
+                      "default": "TEMPLATE_SOURCE_UNSPECIFIED",
+                      "enum": [
+                        "TEMPLATE_SOURCE_UNSPECIFIED",
+                        "TEMPLATE_SOURCE_BUILT_IN",
+                        "TEMPLATE_SOURCE_SAAS",
+                        "TEMPLATE_SOURCE_USER_FILE",
+                        "TEMPLATE_SOURCE_USER_API"
+                      ],
+                      "x-order": 8
+                    },
+                    "created_at": {
+                      "description": "Template creation time. Empty for built-in and SaaS templates.",
+                      "type": "string",
+                      "format": "date-time",
+                      "x-order": 9
+                    },
+                    "yaml": {
+                      "description": "YAML template file content. Empty for built-in and SaaS templates.",
+                      "type": "string",
+                      "x-order": 10
+                    },
+                    "queries": {
+                      "description": "Query steps for multi-query templates. Empty for single-expression templates.",
+                      "type": "array",
+                      "items": {
+                        "description": "TemplateQuery represents a query step in a multi-query alert template.",
+                        "type": "object",
+                        "properties": {
+                          "ref_id": {
+                            "description": "Reference ID of the query (e.g. \"A\").",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "expr": {
+                            "description": "Query expression with templating parameters (placeholders kept intact).",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "datasource": {
+                            "description": "DatasourceType is the built-in Grafana datasource a template query runs against.\n\n - DATASOURCE_TYPE_METRICS: VictoriaMetrics, queried with MetricsQL.\n - DATASOURCE_TYPE_CLICKHOUSE: ClickHouse (QAN data), queried with SQL as a time series.",
+                            "type": "string",
+                            "default": "DATASOURCE_TYPE_UNSPECIFIED",
+                            "enum": [
+                              "DATASOURCE_TYPE_UNSPECIFIED",
+                              "DATASOURCE_TYPE_METRICS",
+                              "DATASOURCE_TYPE_CLICKHOUSE"
+                            ],
+                            "x-order": 2
+                          }
+                        }
+                      },
+                      "x-order": 11
+                    },
+                    "expressions": {
+                      "description": "Server-side expression steps for multi-query templates. Empty for single-expression templates.",
+                      "type": "array",
+                      "items": {
+                        "description": "TemplateExpression represents a server-side expression step in a multi-query alert template.",
+                        "type": "object",
+                        "properties": {
+                          "ref_id": {
+                            "description": "Reference ID of the expression (e.g. \"C\").",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "type": {
+                            "description": "Expression type: \"math\" or \"reduce\".",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "expression": {
+                            "description": "Expression body referencing other steps by ref ID (e.g. \"$A \u003e $B\", or \"$A\" for reduce).",
+                            "type": "string",
+                            "x-order": 2
+                          },
+                          "reducer": {
+                            "description": "Reducer of a \"reduce\" expression (e.g. \"max\").",
+                            "type": "string",
+                            "x-order": 3
+                          }
+                        }
+                      },
+                      "x-order": 12
+                    },
+                    "condition": {
+                      "description": "Reference ID of the step used as the alert condition (e.g. \"C\"). Empty for single-expression templates.",
+                      "type": "string",
+                      "x-order": 13
+                    },
+                    "category": {
+                      "description": "TemplateCategory defines the technology an alert template applies to.\n\n - TEMPLATE_CATEGORY_UNSPECIFIED: Invalid, unknown or absent.\n - TEMPLATE_CATEGORY_PMM: PMM's own components, such as agents and backups.\n - TEMPLATE_CATEGORY_QAN: Query Analytics data, queried in ClickHouse.",
+                      "type": "string",
+                      "default": "TEMPLATE_CATEGORY_UNSPECIFIED",
+                      "enum": [
+                        "TEMPLATE_CATEGORY_UNSPECIFIED",
+                        "TEMPLATE_CATEGORY_PMM",
+                        "TEMPLATE_CATEGORY_MONGODB",
+                        "TEMPLATE_CATEGORY_MYSQL",
+                        "TEMPLATE_CATEGORY_NODE",
+                        "TEMPLATE_CATEGORY_POSTGRESQL",
+                        "TEMPLATE_CATEGORY_PROXYSQL",
+                        "TEMPLATE_CATEGORY_VALKEY",
+                        "TEMPLATE_CATEGORY_HAPROXY",
+                        "TEMPLATE_CATEGORY_QAN"
+                      ],
+                      "x-order": 14
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
             }
           },
           "default": {
