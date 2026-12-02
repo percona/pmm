@@ -1465,6 +1465,10 @@ func waitingStatementMatches(row map[string]any, lock waiterLock) bool {
 		return true
 	}
 
+	if len(shorter) <= processlistInfoMaxLength-utf8.UTFMax {
+		return false
+	}
+
 	// The longer text may itself end inside that character.
 	rest := longer[len(shorter):]
 	if !utf8.FullRuneInString(rest) {

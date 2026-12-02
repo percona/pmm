@@ -1859,6 +1859,13 @@ func TestWaitIsAttachedOnlyToTheStatementThatWaited(t *testing.T) {
 			expected: rtav1.BlockedStatus_BLOCKED_STATUS_UNATTRIBUTED,
 		},
 		{
+			// Far from the limit, so a text ending inside a character was not cut by it.
+			name:     "ShortPrefixOfAnIncompleteCharacter",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": update},
+			graph:    waitOnConnection411(sql.NullInt64{}, update+"\xc3"),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_UNATTRIBUTED,
+		},
+		{
 			// Short of the limit by more than a split character, so the text is whole.
 			name:     "ShortPrefixOfALongStatement",
 			row:      map[string]any{"conn_id": int64(411), "current_statement": longUpdate[:1024]},
