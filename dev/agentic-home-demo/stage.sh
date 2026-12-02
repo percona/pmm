@@ -55,18 +55,30 @@ fail_advisor() {
   echo "  HTTP ${status} (a 4xx here usually means a run is already in progress)"
 }
 
+# Prints yes or no; fails unless the response is a JSON list of rules.
 alert_rule_exists() {
-  pmm_api GET /graph/api/v1/provisioning/alert-rules | ALERT_NAME="$ALERT_NAME" ALERT_FOLDER_UID="$ALERT_FOLDER_UID" python3 -c '
+  local body
+  body=$(pmm_api GET /graph/api/v1/provisioning/alert-rules) || return 1
+  printf '%s' "$body" | ALERT_NAME="$ALERT_NAME" ALERT_FOLDER_UID="$ALERT_FOLDER_UID" python3 -c '
 import json, os, sys
-for r in json.load(sys.stdin):
-    if r.get("title") == os.environ["ALERT_NAME"] and r.get("folderUID") == os.environ["ALERT_FOLDER_UID"]:
-        print("yes")
-        break
+try:
+    rules = json.load(sys.stdin)
+except ValueError:
+    sys.exit(1)
+if not isinstance(rules, list):
+    sys.exit(1)
+found = any(
+    isinstance(r, dict)
+    and r.get("title") == os.environ["ALERT_NAME"]
+    and r.get("folderUID") == os.environ["ALERT_FOLDER_UID"]
+    for r in rules
+)
+print("yes" if found else "no")
 '
 }
 
 create_alert_rule() {
-  local status
+  local status exists
   echo "Creating alert rule from pmm_mysql_replication_sql_running"
   status=$(pmm_api_status GET "/graph/api/folders/${ALERT_FOLDER_UID}")
   if [[ "$status" == "200" ]]; then
@@ -79,7 +91,11 @@ create_alert_rule() {
     fi
     echo "  folder ${ALERT_FOLDER_UID} created"
   fi
-  if [[ -n "$(alert_rule_exists)" ]]; then
+  exists=$(alert_rule_exists) || {
+    echo "  listing alert rules failed or returned something unexpected; not creating '${ALERT_NAME}'" >&2
+    return 1
+  }
+  if [[ "$exists" == "yes" ]]; then
     echo "  rule '${ALERT_NAME}' already exists"
     return
   fi
