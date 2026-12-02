@@ -8,14 +8,15 @@ PMM Client that you install from a [binary package](binary_package.md) has no se
 
 ## Features that need more access
 
-Monitoring that only connects to the database needs no extra steps. This includes metrics for the operating system, MySQL, MongoDB and PostgreSQL, and Query Analytics that reads from the database, such as PostgreSQL `pg_stat_statements` or the MongoDB profiler.
+Most monitoring only connects to the database and needs no extra steps. This includes metrics for the operating system, MySQL, MongoDB and PostgreSQL, and Query Analytics that reads from the database, such as PostgreSQL `pg_stat_statements` or the MongoDB profiler.
 
-The following table lists the features that read files that belong to the database, or that manage database services:
+The following table lists the features that need more. They read files that belong to the database, manage database services, or connect to MySQL as the operating system user:
 
 | Feature | What to do |
 |---------|------------|
 | MySQL Query Analytics from the slow query log | [Give the service access to the MySQL slow query log](#give-access-to-the-mysql-slow-query-log). |
 | Slow query log rotation by PMM Client | [Move the slow query log to a directory that the service can write to](#enable-pmm-client-to-rotate-the-slow-query-log). |
+| MySQL monitoring with an account that uses socket authentication | [Connect with a MySQL account that has a password](#connect-with-a-mysql-account-that-has-a-password). |
 | MongoDB monitoring over a Unix socket | [Give the service access to the MongoDB socket](#give-access-to-the-mongodb-socket-and-log-file). |
 | MongoDB Query Analytics from the log file (`mongolog`) | [Give the service access to the MongoDB log file](#give-access-to-the-mongodb-socket-and-log-file). |
 | MySQL backup and restore in Backup Management | [Run the service as root](#run-the-service-as-root) on the host. |
@@ -115,6 +116,40 @@ If you prefer to keep the slow query log where it is, turn off rotation by PMM C
         sudo systemctl restart pmm-agent
         ```
 
+## Connect with a MySQL account that has a password
+
+With socket authentication, MySQL accepts a connection over the Unix socket only from the operating system user whose name matches the MySQL account. The plugin is `auth_socket` in MySQL and Percona Server for MySQL, and `unix_socket` in MariaDB. On Debian and Ubuntu, the `root` account that the Percona Server for MySQL packages create uses it by default, and so does the `root` account in MariaDB.
+
+A MySQL service that connects with such an account, for example one that you added with `--socket` and no `--username`, worked because the `pmm-agent` service ran as `root`. When the service runs as the `pmm-agent` user, MySQL rejects the connection with `Access denied for user 'root'@'localhost'`. The MySQL service stops reporting metrics and its Query Analytics agent shows `Waiting`, while `mysqld_exporter` still shows `Running`.
+
+To restore monitoring, switch the MySQL service to an account that has a password:
+{.power-number}
+
+1. [Create a database account for PMM](connect-database/mysql/mysql.md#create-a-database-account-for-pmm).
+
+2. List the agents, and note the agent ID of `mysqld_exporter` and of the Query Analytics agent of the MySQL service, which is `mysql_perfschema_agent` or `mysql_slowlog_agent`:
+
+    ```sh
+    pmm-admin list
+    ```
+
+3. Set the account on both agents. If the Query Analytics agent is `mysql_slowlog_agent`, use `qan-mysql-slowlog-agent` in the second command:
+
+    ```sh
+    pmm-admin inventory change agent mysqld-exporter <exporter-agent-id> --username=pmm --password=<password>
+    pmm-admin inventory change agent qan-mysql-perfschema-agent <qan-agent-id> --username=pmm --password=<password>
+    ```
+
+4. Check the status of the agents:
+
+    ```sh
+    pmm-admin status
+    ```
+
+    In the **Agents** list, the Query Analytics agent shows `Running` again, and the MySQL metrics return within a minute.
+
+For all the options of the command, see [pmm-admin inventory change agent](../../use/commands/pmm-admin/inventory.md#pmm-admin-inventory-change-agent).
+
 ## Give access to the MongoDB socket and log file
 
 PMM Client needs access to MongoDB files in two cases: when you add the MongoDB service with a Unix socket, and when you use the `mongolog` query source. With the Percona Server for MongoDB packages, only the `mongod` user can use the socket and read the log file, so membership in the `mongod` group is not enough on its own.
@@ -211,16 +246,16 @@ After you upgrade PMM Client from a version that ran the service as `root`, chec
     systemctl show pmm-agent -p User
     ```
 
-2. Check the status of the agents. An agent that can't read a file that it needs, such as `mysql_slowlog_agent` without access to the slow query log, shows a status other than `Running`:
+2. Check the status of the agents. An agent that lost its access, such as `mysql_slowlog_agent` without access to the slow query log, shows a status other than `Running`:
 
     ```sh
     pmm-admin status
     ```
 
-3. Look for permission errors in the `pmm-agent` log:
+3. Look for access errors in the `pmm-agent` log:
 
     ```sh
-    sudo journalctl -u pmm-agent --since "10 minutes ago" | grep "permission denied"
+    sudo journalctl -u pmm-agent --since "10 minutes ago" | grep -i -E "permission denied|access denied"
     ```
 
 !!! hint "Keep your changes in drop-in files"
