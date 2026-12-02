@@ -1379,6 +1379,9 @@ var databaseSchema = [][]string{
 	130: {
 		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
 	},
+	131: {
+		`ALTER TABLE om_bootstrap_run_configs ADD COLUMN registration_errors JSONB`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
