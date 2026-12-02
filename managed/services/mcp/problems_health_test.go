@@ -56,8 +56,13 @@ func problemsHealthRoutes() map[string]fixture {
 	routes[vmQuery+" ?"+agentsKey] = fixture{file: "vm_empty.json"}
 	routes[vmQuery+" ?"+replicaKey] = fixture{file: "vm_empty.json"}
 	routes[vmQuery+" ?"+pgSettingsKey] = fixture{file: "problems_vm_pg_connections.json"}
+	routes[serviceListKey] = fixture{body: []byte(`{"status":"success","data":{"resultType":"vector","result":[
+		{"metric":{"service_id":"svc-pg","service_name":"pg-orders-02","service_type":"postgresql","node_id":"pg-node-id","node_name":"pg-node"},
+		 "value":[1789387200,"1789387140"]}]}}`)}
 	return routes
 }
+
+const pgOrdersURL = "https://pmm.example.com/graph/d/postgresql-instance-summary?var-service_name=pg-orders-02"
 
 func TestHealthQuery(t *testing.T) {
 	t.Parallel()
@@ -135,6 +140,7 @@ func TestProblemsHealthFromTemplates(t *testing.T) {
 		Node:     "pg-node",
 		What:     "PostgreSQL connections in use (92)",
 		Source:   "health",
+		URL:      pgOrdersURL,
 	}}, problemsFrom(got, "health"))
 
 	reqs := fake.requestsTo(templatesPath)
@@ -300,7 +306,57 @@ func TestProblemsHealthLooksUpDatasourceOnce(t *testing.T) {
 	_, fake := callProblems(t, problemsHealthRoutes())
 
 	assert.Len(t, fake.requestsTo(datasourceURL), 1)
-	assert.Len(t, fake.requestsTo(vmAPI+"query"), 3)
+	assert.Len(t, fake.requestsTo(vmAPI+"query"), 4)
+	assert.Equal(t, 1, listQueries(fake))
+}
+
+func TestProblemsHealthLinks(t *testing.T) {
+	t.Parallel()
+
+	replicas := `{"status":"success","data":{"resultType":"vector","result":[
+		{"metric":{"service_name":"mysql-prod-01","service_type":"mysql","node_name":"n1"},"value":[1782379897,"1"]},
+		{"metric":{},"value":[1782379897,"1"]}]}}`
+	agents := `{"status":"success","data":{"resultType":"vector","result":[
+		{"metric":{"node_name":"n1"},"value":[1782379897,"1"]}]}}`
+	linkOf := func(got ProblemsResult) map[string]string {
+		out := map[string]string{}
+		for _, p := range problemsFrom(got, "health") {
+			out[p.Service+"@"+p.Node] = p.URL
+		}
+		return out
+	}
+
+	t.Run("from the labels or the service list", func(t *testing.T) {
+		t.Parallel()
+
+		routes := problemsHealthRoutes()
+		routes[vmQuery+" ?"+replicaKey] = fixture{body: []byte(replicas)}
+		routes[vmQuery+" ?"+agentsKey] = fixture{body: []byte(agents)}
+		got, fake := callProblems(t, routes)
+
+		assert.Equal(t, map[string]string{
+			"mysql-prod-01@n1":     "https://pmm.example.com/graph/d/mysql-instance-summary?var-service_name=mysql-prod-01",
+			"pg-orders-02@pg-node": pgOrdersURL,
+			"@n1":                  "",
+			"@":                    "",
+		}, linkOf(got))
+		assert.Equal(t, 1, listQueries(fake))
+	})
+
+	t.Run("no service list when the labels name the type", func(t *testing.T) {
+		t.Parallel()
+
+		routes := problemsHealthRoutes()
+		routes[vmQuery+" ?"+pgSettingsKey] = fixture{file: "vm_empty.json"}
+		routes[vmQuery+" ?"+replicaKey] = fixture{body: []byte(replicas)}
+		got, fake := callProblems(t, routes)
+
+		assert.Equal(t, map[string]string{
+			"mysql-prod-01@n1": "https://pmm.example.com/graph/d/mysql-instance-summary?var-service_name=mysql-prod-01",
+			"@":                "",
+		}, linkOf(got))
+		assert.Zero(t, listQueries(fake))
+	})
 }
 
 func TestProblemsHealthDatasourceFailureSkipsHealth(t *testing.T) {

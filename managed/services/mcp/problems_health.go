@@ -23,6 +23,7 @@ import (
 	"math"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template"
@@ -103,11 +104,12 @@ func healthQuery(t alertTemplate) (string, bool, bool, error) {
 }
 
 // healthProblems evaluates the shipped alert templates now and reports their non-zero samples, one row per template, service and node.
-func (s *Service) healthProblems(ctx context.Context, _ http.Header, auth callerAuth) ([]Problem, error) {
+func (s *Service) healthProblems(ctx context.Context, h http.Header, auth callerAuth) ([]Problem, error) {
 	templates, err := s.api.AlertTemplates(ctx, auth)
 	if err != nil {
 		return nil, err
 	}
+	base := s.publicBaseURL(ctx, h)
 	at := s.now()
 	var uid string
 	var out []Problem
@@ -138,17 +140,45 @@ func (s *Service) healthProblems(ctx context.Context, _ http.Header, auth caller
 			l.WithError(err).Debug("Alert template query failed.")
 			continue
 		}
-		out = append(out, templateProblems(t, isBool, samples)...)
+		out = append(out, templateProblems(t, isBool, samples, base)...)
 	}
 	if attempted > 0 && failed == attempted {
 		return nil, fmt.Errorf("every alert template query failed (%d)", attempted)
 	}
+	s.linkHealthServices(ctx, auth, uid, base, out)
 	return out, nil
+}
+
+// sampleServiceURL links to the dashboard of the service that the labels of a sample name, or returns "" when they do not
+// name both the service and its type.
+func sampleServiceURL(base string, labels map[string]string) string {
+	if labels["service_name"] == "" || labels["service_type"] == "" {
+		return ""
+	}
+	return serviceURL(base, serviceInfo{ServiceName: labels["service_name"], Engine: labels["service_type"], NodeName: labels["node_name"]})
+}
+
+// linkHealthServices links the rows of a service whose samples did not name its type, looking the type up in the service list.
+func (s *Service) linkHealthServices(ctx context.Context, auth callerAuth, uid, base string, problems []Problem) {
+	if !slices.ContainsFunc(problems, func(p Problem) bool { return p.Service != "" && p.URL == "" }) {
+		return
+	}
+	services, err := s.listServicesFrom(ctx, auth, uid, s.lastHour())
+	if err != nil {
+		s.l.WithError(err).Debug("Services of the health rows cannot be listed.")
+		return
+	}
+	for i, p := range problems {
+		named := servicesNamed(services, p.Service)
+		if p.URL == "" && len(named) == 1 {
+			problems[i].URL = serviceURL(base, named[0])
+		}
+	}
 }
 
 // templateProblems folds the firing samples of one template into one problem per service and node.
 // The value is shown only when a single sample fired for that service and node.
-func templateProblems(t alertTemplate, isBool bool, samples []metricSample) []Problem {
+func templateProblems(t alertTemplate, isBool bool, samples []metricSample, base string) []Problem {
 	type rowKey struct{ service, node string }
 	index := map[rowKey]int{}
 	var out []Problem
@@ -159,6 +189,7 @@ func templateProblems(t alertTemplate, isBool bool, samples []metricSample) []Pr
 		key := rowKey{sample.Labels["service_name"], sample.Labels["node_name"]}
 		if i, ok := index[key]; ok {
 			out[i].What = capAlertText(cmp.Or(t.Summary, t.Name))
+			out[i].URL = cmp.Or(out[i].URL, sampleServiceURL(base, sample.Labels))
 			continue
 		}
 		what := cmp.Or(t.Summary, t.Name)
@@ -172,6 +203,7 @@ func templateProblems(t alertTemplate, isBool bool, samples []metricSample) []Pr
 			Node:         key.node,
 			What:         capAlertText(what),
 			Source:       sourceHealth,
+			URL:          sampleServiceURL(base, sample.Labels),
 			templateName: t.Name,
 		})
 	}
