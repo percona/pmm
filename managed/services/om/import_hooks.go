@@ -16,6 +16,8 @@
 package om
 
 import (
+	"errors"
+
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
@@ -38,10 +40,70 @@ func importSteps(op *models.OmOperation) []StepPlan {
 	}}
 }
 
-// importOnEnterRunning creates the cluster, members, secrets and owned items from the sealed plan when an
-// import is confirmed; it lands once the import_check scan and report sealing exist.
-func importOnEnterRunning(_ *reform.TX, _ *models.OmOperation) error {
-	return status.Error(codes.Unimplemented, "import confirm is not yet implemented")
+// importOnEnterRunning adopts the imported cluster in the enter-running transaction: an imported-origin
+// import creates the cluster, replica set and accepted members, while a reuse binds the migrated cluster.
+func importOnEnterRunning(tx *reform.TX, op *models.OmOperation) error {
+	params := importParamsOf(op)
+	if params.ClusterID == "" {
+		return status.Error(codes.FailedPrecondition, "the import has no preallocated cluster id")
+	}
+	if params.Origin == importOriginInstalled {
+		_, err := tx.Exec("UPDATE om_operations SET cluster_id = $1 WHERE id = $2", params.ClusterID, op.ID)
+		return err
+	}
+	return adoptImportedCluster(tx, op, params)
+}
+
+// adoptImportedCluster creates the cluster, its replica set and its accepted members under the plan's
+// preallocated ids, idempotent on the cluster id so a recovery does not create a second cluster.
+func adoptImportedCluster(tx *reform.TX, op *models.OmOperation, params importParams) error {
+	_, err := tx.FindByPrimaryKeyFrom(models.OmClusterTable, params.ClusterID)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, reform.ErrNoRows) {
+		return err
+	}
+	cluster := &models.OmCluster{
+		ID: params.ClusterID, Name: params.ReplicaSetName, Kind: models.OmClusterReplicaSet,
+		Origin: models.OmClusterImported, Status: models.OmClusterImporting, CreatedBy: op.ID,
+	}
+	err = models.CreateOmCluster(tx.Querier, cluster, params.ProjectID)
+	if err != nil {
+		return err
+	}
+	err = tx.Insert(&models.OmReplicaSet{
+		ID: params.ReplicaSetID, ClusterID: params.ClusterID,
+		Name: params.ReplicaSetName, Role: models.OmReplicaSetRolePlain,
+	})
+	if err != nil {
+		return err
+	}
+	err = insertImportedMembers(tx, op, params)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec("UPDATE om_operations SET cluster_id = $1 WHERE id = $2", params.ClusterID, op.ID)
+	return err
+}
+
+// insertImportedMembers records one accepted member per preallocated member of the sealed plan, keyed by
+// its own id and linked to the PMM node and service the scan resolved.
+func insertImportedMembers(tx *reform.TX, op *models.OmOperation, params importParams) error {
+	replicaSetRef := params.ReplicaSetID
+	for _, member := range params.Members {
+		rsMemberID := member.RSMemberID
+		err := tx.Insert(&models.OmClusterMember{
+			ID: member.MemberID, ClusterID: params.ClusterID, ReplicaSetRef: &replicaSetRef,
+			Process: models.OmMemberMongod, Host: member.Host, RSMemberID: &rsMemberID,
+			State: models.OmMemberAccepted, NodeID: member.NodeID, ServiceID: member.ServiceID,
+			AddedByOperation: op.ID,
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // importOnSucceeded flips the imported cluster to managed and deletes the operation-scoped administrator
