@@ -23,7 +23,7 @@ import (
 
 func TestSeedConfigReadableRule(t *testing.T) {
 	seedHost := "mongo-1:27017"
-	rule := seedConfigReadableRule(seedHost)
+	rule := seedConfigReadableRule(importParams{SeedHost: seedHost})
 	validConfig := []any{
 		map[string]any{"host": "mongo-1:27017", "rs_member_id": float64(0)},
 		map[string]any{"host": "mongo-2:27017", "rs_member_id": float64(1)},
@@ -47,5 +47,16 @@ func TestSeedConfigReadableRule(t *testing.T) {
 		}})
 		assert.True(t, result.Blocked)
 		assert.Equal(t, factReplSetConfig, result.Path)
+	})
+
+	t.Run("passes a plan with members whose seed address is its node address", func(t *testing.T) {
+		membersRule := seedConfigReadableRule(importParams{
+			SeedHost: "mongo-1",
+			Members:  []importMember{{MemberID: "m-1", Host: "mongo-1"}},
+		})
+		result := membersRule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1": {factReplSetConfig: []any{}},
+		}})
+		assert.False(t, result.Blocked)
 	})
 }

@@ -158,16 +158,19 @@ func importCheckSet(op *models.OmOperation) CheckSet {
 	return CheckSet{
 		Facts: []CheckFact{},
 		Rules: []BlockingRule{
-			seedConfigReadableRule(params.SeedHost),
+			seedConfigReadableRule(params),
 		},
 	}
 }
 
 // seedConfigReadableRule blocks when the seed's scanned replica-set configuration is present but yields no
-// members, failing a malformed config cleanly instead of stalling the import until its deadline.
-func seedConfigReadableRule(seedHost string) BlockingRule {
+// members, unless the plan already holds its members and so never reads that configuration.
+func seedConfigReadableRule(params importParams) BlockingRule {
 	return func(ctx CheckContext) RuleResult {
-		facts, ok := ctx.SubjectFacts[seedHost]
+		if len(params.Members) > 0 {
+			return RuleResult{}
+		}
+		facts, ok := ctx.SubjectFacts[params.SeedHost]
 		if !ok {
 			return RuleResult{}
 		}
