@@ -122,7 +122,10 @@ With automatic scans on, PMM scans every node every 10 minutes by default. PMM a
 To scan right away, for example after you add a node, go to **MongoDB > Operations > Nodes** and do one of the following:
 
 - To scan every node, click **Scan all**.
+- To scan some nodes, select them and click **Scan selected**.
 - To scan one node, click **Scan** in its row.
+
+While a scan runs, **Scan all** is unavailable. **Scan** is unavailable only in the rows of the nodes that the scan covers, and **Scan selected** only when you select one of those nodes.
 
 ### Change the scan schedule
 
@@ -289,6 +292,8 @@ A service marked **not running** had no `mongod` or `mongos` running when PMM la
 To see what happened to an install, go to **MongoDB > Operations > Automations**, select the **Installs** tab, and expand the install to see the status of each node.
 
 #### The install failed
+
+To find out why an install failed, hover over its status on the **Installs** tab, or expand it to see the reason under the summary. To see each failed step's reason, the end of its output and its task history ID, click **Show failure details**.
 
 When a step fails, PMM tries it once more. If it fails again, PMM rolls back the install on all nodes and removes the packages, configuration, and data it added. Failed pre-checks aren't retried.
 
