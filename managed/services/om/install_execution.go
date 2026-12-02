@@ -209,7 +209,7 @@ type installStepExecutorProvider struct {
 	l         *logrus.Entry
 }
 
-// Executor returns the install, uninstall or import executor for its operation, else the pending stub.
+// Executor returns the install, uninstall, import or release executor for its operation, else the pending stub.
 //
 //nolint:ireturn
 func (p installStepExecutorProvider) Executor(op *models.OmOperation, kind OperationKind) (StepExecutor, error) {
@@ -220,6 +220,8 @@ func (p installStepExecutorProvider) Executor(op *models.OmOperation, kind Opera
 		return &uninstallStepExecutor{db: p.db, bootstrap: p.bootstrap, forgetter: p.forgetter, nudger: p.nudger, reader: p.reader, op: op, l: p.l}, nil
 	case importKind:
 		return &importStepExecutor{db: p.db, dbops: p.dbops, op: op, l: p.l}, nil
+	case releaseKind:
+		return &releaseStepExecutor{db: p.db, dbops: p.dbops, op: op, l: p.l}, nil
 	}
 	return pendingStepExecutor{}, nil
 }
