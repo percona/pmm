@@ -89,6 +89,31 @@ describe('AssistantPanel', () => {
     expect(screen.getByPlaceholderText('Ask PMM for a panel')).toHaveStyle({ flexShrink: '0' });
   });
 
+  it('shows a loading indicator until it knows whether a model is configured', async () => {
+    let resolve: (has: boolean) => void = () => {};
+
+    hasModelMock.mockReturnValue(new Promise((r) => {
+      resolve = r;
+    }));
+    render(<AssistantPanel {...makeProps()} />);
+
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+
+    await act(async () => resolve(true));
+
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.getByRole('textbox')).toBeTruthy();
+  });
+
+  it('shows the prompt box when the model check fails', async () => {
+    hasModelMock.mockRejectedValue(new Error('network'));
+    render(<AssistantPanel {...makeProps()} />);
+
+    expect(await screen.findByRole('textbox')).toBeTruthy();
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
   it('shows the prompt box when a model is configured', async () => {
     render(<AssistantPanel {...makeProps()} />);
 
@@ -319,6 +344,7 @@ describe('AssistantPanel', () => {
       expect(screen.getByText('Here you go')).toBeTruthy();
       expect(screen.getByText('pmm_add_panel')).toBeTruthy();
       expect(askAssistantMock).toHaveBeenCalledTimes(1);
+      expect(await screen.findByRole('textbox')).toBeTruthy();
     });
 
     it('clears the previous result on a new submit', async () => {

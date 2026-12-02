@@ -1,9 +1,12 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import {
+  render, screen, fireEvent, act,
+} from '@testing-library/react';
 import { PanelProps, createTheme } from '@grafana/data';
 import { locationService } from '@grafana/runtime';
-import { ProblemsPanel } from './ProblemsPanel';
+import { LOADING_TEXT, ProblemsPanel } from './ProblemsPanel';
 import { getProblems } from './problems.service';
+import { ProblemsResponse } from './problems.types';
 
 jest.mock('./problems.service');
 jest.mock('@grafana/runtime', () => ({
@@ -37,6 +40,23 @@ const twoProblems = {
 describe('ProblemsPanel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('shows a loading indicator until the problems arrive', async () => {
+    let resolve: (res: ProblemsResponse) => void = () => {};
+
+    getProblemsMock.mockReturnValue(new Promise((r) => {
+      resolve = r;
+    }));
+    render(<ProblemsPanel {...props} />);
+
+    expect(screen.getByText(LOADING_TEXT)).toBeTruthy();
+    expect(screen.getByTestId('Spinner')).toBeTruthy();
+
+    await act(async () => resolve(twoProblems));
+
+    expect(screen.queryByText(LOADING_TEXT)).toBeNull();
+    expect(screen.getByText('Replication stopped')).toBeTruthy();
   });
 
   it('scrolls the list within the panel height', async () => {

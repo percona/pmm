@@ -4,11 +4,13 @@ import React, {
 import { css } from '@emotion/css';
 import { GrafanaTheme2, PanelProps, dateTimeFormatTimeAgo } from '@grafana/data';
 import { locationService } from '@grafana/runtime';
-import { useStyles2, useTheme2 } from '@grafana/ui';
+import { LoadingPlaceholder, useStyles2, useTheme2 } from '@grafana/ui';
 import { getProblems } from './problems.service';
 import { Problem, ProblemsResponse } from './problems.types';
 
 const REFRESH_MS = 30000;
+
+export const LOADING_TEXT = 'Checking alerts, health, Advisors and QAN…';
 const GRAFANA_PREFIX = '/graph';
 
 const SOURCE_LABELS: Record<Problem['source'], string> = {
@@ -126,7 +128,7 @@ export const ProblemsPanel: FC<PanelProps> = ({ height }) => {
   }
 
   if (!data) {
-    return null;
+    return <LoadingPlaceholder className={styles.message} text={LOADING_TEXT} />;
   }
 
   const skipped = data.skipped ?? [];

@@ -5,7 +5,7 @@ import { css } from '@emotion/css';
 import axios from 'axios';
 import { GrafanaTheme2, PanelProps } from '@grafana/data';
 import {
-  Button, Spinner, TextArea, useStyles2,
+  Button, LoadingPlaceholder, Spinner, TextArea, useStyles2,
 } from '@grafana/ui';
 import { hasModel } from './assistant.service';
 import { getPendingRequest, getStoredResult, startRequest } from './assistant.store';
@@ -71,7 +71,8 @@ const errorText = (e: unknown): string => {
 
 export const AssistantPanel: FC<PanelProps> = ({ replaceVariables, height }) => {
   const styles = useStyles2(getStyles);
-  const [noModel, setNoModel] = useState(false);
+  // Null until the Home has said whether a model is configured.
+  const [noModel, setNoModel] = useState<boolean | null>(null);
   const [prompt, setPrompt] = useState('');
   const uid = replaceVariables(DASHBOARD_UID_VARIABLE);
   const watchUid = uid === DASHBOARD_UID_VARIABLE ? '' : uid;
@@ -122,11 +123,15 @@ export const AssistantPanel: FC<PanelProps> = ({ replaceVariables, height }) => 
 
     hasModel()
       .then((has) => {
-        if (active && !has) {
-          setNoModel(true);
+        if (active) {
+          setNoModel(!has);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) {
+          setNoModel(false);
+        }
+      });
 
     return () => {
       active = false;
@@ -149,9 +154,9 @@ export const AssistantPanel: FC<PanelProps> = ({ replaceVariables, height }) => 
 
   return (
     <div className={styles.root} style={{ height }}>
-      {noModel ? (
-        <div className={styles.muted}>{NO_MODEL_TEXT}</div>
-      ) : (
+      {noModel === null && <LoadingPlaceholder text="Loading…" />}
+      {noModel === true && <div className={styles.muted}>{NO_MODEL_TEXT}</div>}
+      {noModel === false && (
         <>
           <TextArea
             value={prompt}
