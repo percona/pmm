@@ -33,6 +33,13 @@ const qanReportPath = "/v1/qan/metrics:getReport"
 func qanProblemsFake(t *testing.T, services string) *fakePMM {
 	t.Helper()
 
+	return qanProblemsFakeRecent(t, services, readFixture(t, "problems_qan_recent.json"))
+}
+
+// qanProblemsFakeRecent is qanProblemsFake with the given recent report.
+func qanProblemsFakeRecent(t *testing.T, services string, recent []byte) *fakePMM {
+	t.Helper()
+
 	fake := newFakePMM(t, problemsRoutes())
 	fake.handle(func(rw http.ResponseWriter, req *http.Request, body []byte) bool {
 		if req.URL.Path != qanReportPath {
@@ -40,15 +47,15 @@ func qanProblemsFake(t *testing.T, services string) *fakePMM {
 		}
 		var b qan_service.GetReportBody
 		require.NoError(t, json.Unmarshal(body, &b))
-		file := services
+		out := readFixture(t, services)
 		if b.GroupBy == groupByQuery {
-			file = "problems_qan_base.json"
+			out = readFixture(t, "problems_qan_base.json")
 			if time.Time(b.PeriodStartTo).Equal(testNow) {
-				file = "problems_qan_recent.json"
+				out = recent
 			}
 		}
 		rw.Header().Set("Content-Type", "application/json")
-		_, _ = rw.Write(readFixture(t, file))
+		_, _ = rw.Write(out)
 		return true
 	})
 	return fake
@@ -102,6 +109,42 @@ func TestProblemsQANRegression(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []int{1, 1, 1}, []int{services, recent, base})
+}
+
+func TestProblemsQANLoadShare(t *testing.T) {
+	t.Parallel()
+
+	recent := func(total, load string) []byte {
+		return []byte(`{"rows":[` +
+			`{"rank":0,"dimension":"","fingerprint":"","num_queries":100,"load":` + total + `,"metrics":{}},` +
+			`{"rank":1,"dimension":"q1","fingerprint":"SELECT 1","num_queries":30,"load":` + load + `,"metrics":{"query_time":{"stats":{"avg":0.42}}}}]}`)
+	}
+
+	for name, tc := range map[string]struct {
+		total, load string
+		listed      bool
+	}{
+		"below one percent":       {"1", "0.0099", false},
+		"exactly one percent":     {"1", "0.01", true},
+		"above one percent":       {"1", "0.5", true},
+		"zero total load":         {"0", "0", false},
+		"load without total load": {"0", "0.5", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got := callQANProblems(t, qanProblemsFakeRecent(t, "problems_qan_services.json", recent(tc.total, tc.load)))
+
+			assert.Empty(t, got.Skipped)
+			qan := problemsFrom(got, "qan")
+			if !tc.listed {
+				assert.Empty(t, qan)
+				return
+			}
+			require.Len(t, qan, 1)
+			assert.Contains(t, qan[0].What, "4.2× slower than the previous hour")
+		})
+	}
 }
 
 func TestProblemsQANNoData(t *testing.T) {

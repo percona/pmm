@@ -31,6 +31,7 @@ const (
 	qanTopQueries     = 50
 	qanMinRatio       = 2.0
 	qanMinCalls       = 10
+	qanMinLoadShare   = 0.01
 	qanMaxServices    = 10
 	qanFingerprintLen = 60
 
@@ -59,18 +60,21 @@ func qanReportBody(from, to time.Time, groupBy string, limit int64, labels []*qa
 	}
 }
 
-// qanQueryStats is a query's call count and average latency in one window.
+// qanQueryStats is a query's call count, average latency and load in one window.
 type qanQueryStats struct {
 	fingerprint string
 	calls       float64
 	avg         float64
+	load        float64
 }
 
-// qanWindowStats reads a queryid report into stats by query, leaving out the total row.
-func qanWindowStats(report *qanReport) map[string]qanQueryStats {
+// qanWindowStats reads a queryid report into stats by query, and the total load from its total row.
+func qanWindowStats(report *qanReport) (map[string]qanQueryStats, float64) {
+	var total float64
 	out := make(map[string]qanQueryStats, len(report.Rows))
 	for i, row := range report.Rows {
 		if i == 0 && row.Dimension == "" {
+			total = finite(row.Load)
 			continue
 		}
 		var avg float64
@@ -78,13 +82,14 @@ func qanWindowStats(report *qanReport) map[string]qanQueryStats {
 		if ok && m.Stats != nil {
 			avg = finite(m.Stats.Avg)
 		}
-		out[row.Dimension] = qanQueryStats{fingerprint: row.Fingerprint, calls: finite(row.NumQueries), avg: avg}
+		out[row.Dimension] = qanQueryStats{fingerprint: row.Fingerprint, calls: finite(row.NumQueries), avg: avg, load: finite(row.Load)}
 	}
-	return out
+	return out, total
 }
 
 // qanProblems lists the queries of the busiest services that are at least qanMinRatio times slower in the last
-// qanRecent than in the qanBaseline before it.
+// qanRecent than in the qanBaseline before it, ran at least qanMinCalls times in each, and are at least
+// qanMinLoadShare of the service's load in the last qanRecent.
 func (s *Service) qanProblems(ctx context.Context, auth callerAuth, base string, now time.Time) ([]Problem, error) {
 	recentFrom := now.Add(-qanRecent)
 	baseFrom := recentFrom.Add(-qanBaseline)
@@ -109,10 +114,14 @@ func (s *Service) qanProblems(ctx context.Context, auth callerAuth, base string,
 		if err != nil {
 			return nil, fmt.Errorf("failed to read baseline queries of '%s': %w", name, err)
 		}
-		baseline := qanWindowStats(baseReport)
-		for id, recent := range qanWindowStats(recentReport) {
+		baseline, _ := qanWindowStats(baseReport)
+		recentStats, totalLoad := qanWindowStats(recentReport)
+		if totalLoad <= 0 {
+			continue
+		}
+		for id, recent := range recentStats {
 			prev, ok := baseline[id]
-			if !ok || recent.calls < qanMinCalls || prev.calls < qanMinCalls || prev.avg <= 0 {
+			if !ok || recent.load/totalLoad < qanMinLoadShare || recent.calls < qanMinCalls || prev.calls < qanMinCalls || prev.avg <= 0 {
 				continue
 			}
 			ratio := recent.avg / prev.avg

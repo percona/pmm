@@ -1,5 +1,5 @@
 {"total_rows":4,"offset":0,"limit":50,"rows":[
 {"rank":0,"dimension":"","fingerprint":"","num_queries":100,"load":1,"metrics":{"query_time":{"stats":{"avg":0.9}}}},
-{"rank":1,"dimension":"q1","fingerprint":"SELECT id, total FROM orders WHERE customer_id = ? AND status IN (?, ?, ?, ?, ?, ?) ORDER BY created_at DESC LIMIT ?","num_queries":30,"load":1,"metrics":{"query_time":{"stats":{"avg":0.42}}}},
-{"rank":2,"dimension":"q2","fingerprint":"SELECT 2","num_queries":50,"load":1,"metrics":{"query_time":{"stats":{"avg":0.15}}}},
-{"rank":3,"dimension":"q3","fingerprint":"SELECT 3","num_queries":5,"load":1,"metrics":{"query_time":{"stats":{"avg":0.30}}}}]}
+{"rank":1,"dimension":"q1","fingerprint":"SELECT id, total FROM orders WHERE customer_id = ? AND status IN (?, ?, ?, ?, ?, ?) ORDER BY created_at DESC LIMIT ?","num_queries":30,"load":0.5,"metrics":{"query_time":{"stats":{"avg":0.42}}}},
+{"rank":2,"dimension":"q2","fingerprint":"SELECT 2","num_queries":50,"load":0.3,"metrics":{"query_time":{"stats":{"avg":0.15}}}},
+{"rank":3,"dimension":"q3","fingerprint":"SELECT 3","num_queries":5,"load":0.2,"metrics":{"query_time":{"stats":{"avg":0.30}}}}]}
