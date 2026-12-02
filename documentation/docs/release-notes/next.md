@@ -44,10 +44,6 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 - [PMM-15364](https://perconadev.atlassian.net/browse/PMM-15364): Fixed an issue where, on a PMM Server without internet access, the Home dashboard took up to a minute to load and PMM showed **Internal server error.** The Home dashboard now loads right away. The update check stops after 10 seconds, and PMM shows **Failed to check for PMM Server updates.** To skip the check in an air-gapped environment, turn off [Check for updates](../configure-pmm/advanced_settings.md#check-for-updates).
 
-- [PMM-15905](https://perconadev.atlassian.net/browse/PMM-15905): Fixed an issue where a table that remembers your hidden columns, such as those on the **Inventory**, **Advisors** and **Real-Time Analytics** pages, could hide them again the next time you opened the page after its column visibility was reset.
-
-- [PMM-15905](https://perconadev.atlassian.net/browse/PMM-15905): Fixed an issue where changing the start or end of a date range filter that was already set on **Alerts > Status** had no effect.
-
 - [PMM-15905](https://perconadev.atlassian.net/browse/PMM-15905): Fixed an issue where clearing the search in an **Inventory** table added `q=undefined` to the page address, so after a reload or from a shared link the table searched for "undefined" and showed no rows.
 
 ## 🔶 Known issues
