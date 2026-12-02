@@ -68,6 +68,7 @@ import {
   hostHasManagedService,
   isFailing,
   toHostRows,
+  releasableClustersOf,
   uninstallableClustersOf,
   type ScanFailure,
 } from './inventory';
@@ -83,6 +84,7 @@ import {
   isOperationPending,
   useOmOperations,
 } from './operationHooks';
+import { ReleaseDialog } from './components/ReleaseDialog';
 import { UninstallDialog } from './components/UninstallDialog';
 import { isBootstrapRunActive } from './api';
 import { useScanConflict } from './ScanFeedback';
@@ -875,6 +877,10 @@ export const NodesPage = () => {
     clusterId: string;
     clusterName: string;
   } | null>(null);
+  const [releasing, setReleasing] = useState<{
+    clusterId: string;
+    clusterName: string;
+  } | null>(null);
   const { enqueueSnackbar } = useSnackbar();
   // In the URL rather than in state, so another page can link straight to a filtered
   // view (Automations' Install MongoDB opens this page on `unmonitored`).
@@ -1169,6 +1175,38 @@ export const NodesPage = () => {
                   </Tooltip>
                 );
               }),
+              /* One Release item per managed cluster the host's services belong to. Release
+                 stops PMM managing the cluster and hands it back to monitored; a pending
+                 operation reopens its dialog, only an active release disables it. */
+              ...releasableClustersOf(row.original).map((cluster) => {
+                const clusterPending = pendingClusterIds.has(
+                  cluster.cluster_id
+                );
+                const clusterBusy =
+                  busyClusterIds.has(cluster.cluster_id) && !clusterPending;
+                return (
+                  <Tooltip
+                    key={`release-${cluster.cluster_id}`}
+                    title={clusterBusy ? CLUSTER_BUSY_TITLE : ''}
+                  >
+                    <Box component="span">
+                      <MenuItem
+                        disabled={clusterBusy}
+                        onClick={() => {
+                          setReleasing({
+                            clusterId: cluster.cluster_id,
+                            clusterName: cluster.name,
+                          });
+                          close();
+                        }}
+                      >
+                        {clusterPending ? 'Resume release' : 'Stop managing'}{' '}
+                        {cluster.name}
+                      </MenuItem>
+                    </Box>
+                  </Tooltip>
+                );
+              }),
             ]}
           </RowOverflowMenu>
         )}
@@ -1393,6 +1431,13 @@ export const NodesPage = () => {
           clusterId={uninstalling.clusterId}
           clusterName={uninstalling.clusterName}
           onClose={() => setUninstalling(null)}
+        />
+      )}
+      {releasing && (
+        <ReleaseDialog
+          clusterId={releasing.clusterId}
+          clusterName={releasing.clusterName}
+          onClose={() => setReleasing(null)}
         />
       )}
     </Box>
