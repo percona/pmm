@@ -183,6 +183,9 @@ var methodRules = map[string]role{
 	// An install runs root commands on hosts and creates a root database user.
 	http.MethodPost + " /v1/om/inventory/hosts:bootstrap": admin,
 	http.MethodPost + " /v1/om/inventory/bootstrap-runs/": admin,
+
+	// The Home assistant runs model calls to save a panel, which Grafana refuses to a Viewer.
+	http.MethodPost + " /v1/home/assistant": editor,
 }
 
 var lbacPrefixes = []string{
