@@ -479,6 +479,12 @@ swagger:model TriggerImportOKBody
 type TriggerImportOKBody struct {
 	// The import operation's id. Poll GetOperation for its progress.
 	OperationID string `json:"operation_id,omitempty"`
+
+	// The mongosh createUser command to run on the database, for the show-a-command route (no admin
+	// credential given). It carries the automation user's PMM-generated password, so it is returned
+	// only here, never read back; run it on the primary, then PMM verifies the user before confirming.
+	// Unset for the admin-credential route.
+	ShowCommand *string `json:"show_command,omitempty"`
 }
 
 // Validate validates this trigger import OK body

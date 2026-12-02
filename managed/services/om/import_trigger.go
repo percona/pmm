@@ -19,6 +19,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -51,6 +53,7 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 	}
 
 	var operationID string
+	var showCommand string
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		origin, boundClusterID, txErr := classifyImportSeed(tx, seedServiceID)
 		if txErr != nil {
@@ -102,6 +105,17 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 			}
 			params.TLSClientRef = ref
 		}
+		if route == importRouteShowCommand {
+			automationPassword, pwErr := newRandomPassword()
+			if pwErr != nil {
+				return status.Errorf(codes.Internal, "failed to generate the automation password: %s", pwErr)
+			}
+			secretErr := storeImportAutomationSecret(tx, operationID, automationPassword)
+			if secretErr != nil {
+				return secretErr
+			}
+			showCommand = buildCreateUserCommand(automationUsername, automationPassword, automationUserRoles)
+		}
 
 		encoded, marshalErr := json.Marshal(params)
 		if marshalErr != nil {
@@ -129,7 +143,40 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 	if err != nil {
 		return nil, err
 	}
-	return &omv1.TriggerImportResponse{OperationId: operationID}, nil
+	resp := &omv1.TriggerImportResponse{OperationId: operationID}
+	if showCommand != "" {
+		resp.ShowCommand = &showCommand
+	}
+	return resp, nil
+}
+
+// storeImportAutomationSecret stores the automation user's generated password operation-scoped and
+// pending at trigger, so the show-a-command route can display the password and the confirm reuse it.
+func storeImportAutomationSecret(tx *reform.TX, operationID, password string) error {
+	username := automationUsername
+	secret := &models.OmSecret{
+		Purpose:     importSecretAutomation,
+		OperationID: &operationID,
+		Generation:  models.OmSecretPending,
+		Username:    &username,
+		Payload:     models.OmSecretPayload(password),
+	}
+	err := models.CreateOmSecret(tx.Querier, secret)
+	if err != nil {
+		return status.Errorf(codes.Internal, "failed to store the import automation secret: %s", err)
+	}
+	return nil
+}
+
+// buildCreateUserCommand renders the mongosh createUser command the operator runs on the primary for the
+// show-a-command route, with PMM's automation user, its generated password and its fixed roles.
+func buildCreateUserCommand(username, password string, roles []extensionsRoleSpec) string {
+	parts := make([]string, 0, len(roles))
+	for _, role := range roles {
+		parts = append(parts, fmt.Sprintf("{role: %q, db: %q}", role.Role, role.DB))
+	}
+	return fmt.Sprintf(`db.getSiblingDB("admin").createUser({user: %q, pwd: %q, roles: [%s]})`,
+		username, password, strings.Join(parts, ", "))
 }
 
 // classifyImportSeed validates the seed is a MongoDB service and decides the import's origin: a managed
