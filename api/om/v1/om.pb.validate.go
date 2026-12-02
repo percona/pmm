@@ -3044,6 +3044,10 @@ func (m *InventoryService) validate(all bool) error {
 		// no validation rules for ClusterKind
 	}
 
+	if m.ClusterStatus != nil {
+		// no validation rules for ClusterStatus
+	}
+
 	if len(errors) > 0 {
 		return InventoryServiceMultiError(errors)
 	}
