@@ -34,6 +34,10 @@ const getStyles = (theme: GrafanaTheme2) => {
       padding: ${gap};
       box-sizing: border-box;
       overflow-y: auto;
+      /* Keeps the text box at its own or resized height; the panel scrolls instead. */
+      & > * {
+        flex-shrink: 0;
+      }
     `,
     muted: css`
       color: ${secondaryText};

@@ -81,6 +81,14 @@ describe('AssistantPanel', () => {
     expect(summary.parentElement).toHaveStyle({ height: `${PANEL_HEIGHT}px`, overflowY: 'auto' });
   });
 
+  it('does not shrink the text box to fit the panel', async () => {
+    render(<AssistantPanel {...makeProps()} />);
+
+    await screen.findByText('All good');
+
+    expect(screen.getByPlaceholderText('Ask PMM for a panel')).toHaveStyle({ flexShrink: '0' });
+  });
+
   it('shows the summary', async () => {
     render(<AssistantPanel {...makeProps()} />);
 
