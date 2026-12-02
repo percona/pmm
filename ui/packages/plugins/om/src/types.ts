@@ -485,6 +485,12 @@ export interface OmInventoryService {
   cluster_origin?: OmClusterOrigin | null;
   /** The owning cluster's kind. Unset when `om_cluster_id` is. */
   cluster_kind?: OmManagedClusterKind | null;
+  /**
+   * The owning cluster's status. Unset when `om_cluster_id` is. The node view offers Release
+   * only on a `managed` cluster and Import only on a `monitored` one, so it never offers what
+   * the backend would refuse.
+   */
+  cluster_status?: OmManagedClusterStatus | null;
 }
 
 /** How a managed cluster came to be: PMM installed it, or PMM adopted an existing one. */
@@ -495,6 +501,15 @@ export type OmClusterOrigin = 'installed' | 'imported';
  * observational snapshot's derivation; this is the managed record's own `kind`.
  */
 export type OmManagedClusterKind = 'replica_set' | 'sharded';
+
+/** A managed cluster's lifecycle status, as the managed record's own `status`. */
+export type OmManagedClusterStatus =
+  | 'installing'
+  | 'importing'
+  | 'monitored'
+  | 'managed'
+  | 'removing'
+  | 'removed';
 
 /**
  * One host OM keeps a row for, whether or not a database runs on it.
