@@ -78,6 +78,8 @@ func TestShouldForceConfigurationUpdate(t *testing.T) {
 
 func TestCheckEnteredRunning(t *testing.T) {
 	t.Parallel()
+	// FindAgentByID scans the encrypted columns, which needs the default cipher.
+	testdb.SetupEncryption(t)
 
 	agentRowWith := func(agentID, status string, disabled bool, listenPort int, exporterOptions string) *sqlmock.Rows {
 		return sqlmock.NewRows(agentColumns).AddRow(
@@ -179,8 +181,6 @@ func TestCheckPortChanged(t *testing.T) {
 	t.Parallel()
 	// FindAgentByID scans the encrypted columns, which needs the default cipher.
 	testdb.SetupEncryption(t)
-
-	// Define the columns that reform expects when querying the agents table
 
 	t.Run("returns false when agent not found", func(t *testing.T) {
 		t.Parallel()
@@ -478,6 +478,37 @@ func TestCheckPortChanged(t *testing.T) {
 
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
+
+	t.Run("returns false for a disabled agent, which PMM Server does not scrape", func(t *testing.T) {
+		t.Parallel()
+
+		sqlDB, mock, err := sqlmock.New()
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			_ = mock.ExpectClose()
+			assert.NoError(t, sqlDB.Close())
+		})
+
+		db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+
+		mock.ExpectQuery(`SELECT .+ FROM "agents" WHERE .+ LIMIT 1`).
+			WithArgs("test-agent-6").
+			WillReturnRows(sqlmock.NewRows(agentColumns).AddRow(
+				"test-agent-6",
+				string(models.NodeExporterType),
+				nil,
+				nil, nil, nil, nil, nil,
+				time.Now(), time.Now(),
+				true, "", 42000, nil, nil, false, nil,
+				nil, nil, nil, false, false, nil,
+				`{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`,
+			))
+
+		changed := checkPortChanged(db.Querier, "test-agent-6", uint32(42001))
+		assert.False(t, changed, "should ignore a port PMM Server's configuration does not contain")
+
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
 }
 
 // fakeVMDB counts how stateChanged asks for a VictoriaMetrics configuration update.
@@ -496,9 +527,11 @@ func (f *fakeVMDB) BuildScrapeConfigForVMAgent(context.Context, string) ([]byte,
 	return nil, nil
 }
 
-// TestStateChanged runs the checks where stateChanged does, before updateAgentStatus replaces the stored Agent (see PMM-14267).
+// TestStateChanged runs the checks where stateChanged does, before updateAgentStatus replaces the stored Agent.
 func TestStateChanged(t *testing.T) {
 	t.Parallel()
+	// FindAgentByID scans the encrypted columns, which needs the default cipher.
+	testdb.SetupEncryption(t)
 
 	const agentID = "test-exporter"
 	const selectAgent = `SELECT .+ FROM "agents" WHERE .+ LIMIT 1`
