@@ -55,11 +55,34 @@ fail_advisor() {
   echo "  HTTP ${status} (a 4xx here usually means a run is already in progress)"
 }
 
+alert_rule_exists() {
+  pmm_api GET /graph/api/v1/provisioning/alert-rules | ALERT_NAME="$ALERT_NAME" ALERT_FOLDER_UID="$ALERT_FOLDER_UID" python3 -c '
+import json, os, sys
+for r in json.load(sys.stdin):
+    if r.get("title") == os.environ["ALERT_NAME"] and r.get("folderUID") == os.environ["ALERT_FOLDER_UID"]:
+        print("yes")
+        break
+'
+}
+
 create_alert_rule() {
   local status
   echo "Creating alert rule from pmm_mysql_replication_sql_running"
-  status=$(pmm_api_status POST /graph/api/folders "{\"uid\": \"${ALERT_FOLDER_UID}\", \"title\": \"Demo\"}")
-  echo "  folder: HTTP ${status} (409 means it exists)"
+  status=$(pmm_api_status GET "/graph/api/folders/${ALERT_FOLDER_UID}")
+  if [[ "$status" == "200" ]]; then
+    echo "  folder ${ALERT_FOLDER_UID} already exists"
+  else
+    status=$(pmm_api_status POST /graph/api/folders "{\"uid\": \"${ALERT_FOLDER_UID}\", \"title\": \"Demo\"}")
+    if [[ "$status" != "200" ]]; then
+      echo "  creating folder ${ALERT_FOLDER_UID} failed: HTTP ${status}" >&2
+      return 1
+    fi
+    echo "  folder ${ALERT_FOLDER_UID} created"
+  fi
+  if [[ -n "$(alert_rule_exists)" ]]; then
+    echo "  rule '${ALERT_NAME}' already exists"
+    return
+  fi
   status=$(pmm_api_status POST /v1/alerting/rules "{
     \"template_name\": \"pmm_mysql_replication_sql_running\",
     \"name\": \"${ALERT_NAME}\",
@@ -70,7 +93,11 @@ create_alert_rule() {
     \"interval\": \"60s\",
     \"severity\": \"SEVERITY_CRITICAL\"
   }")
-  echo "  rule: HTTP ${status} (an error here usually means it exists)"
+  if [[ "$status" != "200" ]]; then
+    echo "  creating rule '${ALERT_NAME}' failed: HTTP ${status}" >&2
+    return 1
+  fi
+  echo "  rule '${ALERT_NAME}' created"
 }
 
 stop_replica_sql_thread
