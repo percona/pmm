@@ -102,6 +102,9 @@ type Service struct {
 
 	// warnPeer logs the first non-loopback rejection at the default level.
 	warnPeer sync.Once
+
+	// problemSourceTimeout bounds each source of Problems.
+	problemSourceTimeout time.Duration
 }
 
 // Params holds the dependencies and configuration of the MCP service.
@@ -156,6 +159,8 @@ func New(params Params) (*Service, error) {
 		liveRate:        newRateLimiter(liveCallsPerMinute, liveCallsBurst),
 		metricRate:      newRateLimiter(metricCallsPerMinute, metricCallsBurst),
 		callMetrics:     newCallMetrics(),
+
+		problemSourceTimeout: problemSourceTimeout,
 	}
 	// The endpoint defaults to off when the caller supplies no callback, so a
 	// wiring mistake cannot expose it. This matches models.MCPEnabledDefault.

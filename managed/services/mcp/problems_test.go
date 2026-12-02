@@ -16,6 +16,7 @@
 package mcp
 
 import (
+	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -194,4 +195,41 @@ func TestAdvisorsURLRelativeWithoutBase(t *testing.T) {
 
 	assert.Equal(t, "/pmm-ui/advisors/insights", advisorsURL(""))
 	assert.Equal(t, "https://h/pmm-ui/advisors/insights", advisorsURL("https://h/"))
+}
+
+// problemsWithin calls Problems as the test caller with a parent context that ends after parentTimeout.
+func problemsWithin(t *testing.T, routes map[string]fixture, sourceTimeout, parentTimeout time.Duration) (ProblemsResult, error) {
+	t.Helper()
+
+	s := newQANService(t, newFakePMM(t, routes), false)
+	s.problemSourceTimeout = sourceTimeout
+	ctx, cancel := context.WithTimeout(t.Context(), parentTimeout)
+	defer cancel()
+	return s.Problems(ctx, http.Header{"Authorization": {testToken}})
+}
+
+func TestProblemsSlowSourceSkipped(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsRoutes()
+	routes["GET "+templatesPath] = fixture{block: true}
+	routes["GET "+insightsPath] = fixture{file: "error_403.json", status: http.StatusForbidden}
+	got, err := problemsWithin(t, routes, 100*time.Millisecond, 10*time.Second)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"health", "advisors"}, got.Skipped)
+	require.Len(t, got.Problems, 1)
+	assert.Equal(t, "alert", got.Problems[0].Source)
+	assert.Equal(t, "mysql-prod-01", got.Problems[0].Service)
+}
+
+func TestProblemsParentDeadline(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsRoutes()
+	routes["POST "+qanReportPath] = fixture{block: true}
+	got, err := problemsWithin(t, routes, 10*time.Second, 100*time.Millisecond)
+
+	require.Error(t, err)
+	assert.Equal(t, ProblemsResult{}, got)
 }

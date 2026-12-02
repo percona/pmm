@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -130,13 +131,23 @@ func sortProblems(problems []Problem) {
 	})
 }
 
+// problemSourceTimeout bounds each source of Problems, well below the 60 s after which nginx gives up on the request.
+const problemSourceTimeout = 15 * time.Second
+
 // problemSource is one source of problems; its name is what Skipped lists when it fails.
 type problemSource struct {
 	name  string
 	fetch func(ctx context.Context, h http.Header, auth callerAuth) ([]Problem, error)
 }
 
-// Problems lists what needs attention from every source the caller may read. A source that fails is left out and named in Skipped.
+// problemRows is what one source of problems returned.
+type problemRows struct {
+	rows []Problem
+	err  error
+}
+
+// Problems lists what needs attention from every source the caller may read, querying the sources at once.
+// A source that fails or runs out of time is left out and named in Skipped.
 func (s *Service) Problems(ctx context.Context, h http.Header) (ProblemsResult, error) {
 	auth := callerAuthFromHeader(h)
 	release, err := s.startMetricCall(auth)
@@ -153,9 +164,21 @@ func (s *Service) Problems(ctx context.Context, h http.Header) (ProblemsResult, 
 			return s.qanProblems(ctx, auth, s.publicBaseURL(ctx, h), s.now())
 		}},
 	}
+	results := make([]problemRows, len(sources))
+	var wg sync.WaitGroup
+	for i, src := range sources {
+		wg.Go(func() {
+			srcCtx, cancel := context.WithTimeout(ctx, s.problemSourceTimeout)
+			defer cancel()
+			rows, err := src.fetch(srcCtx, h, auth)
+			results[i] = problemRows{rows: rows, err: err}
+		})
+	}
+	wg.Wait()
+
 	res := ProblemsResult{Problems: []Problem{}}
-	for _, src := range sources {
-		rows, err := src.fetch(ctx, h, auth)
+	for i, src := range sources {
+		err := results[i].err
 		if err != nil {
 			if ctx.Err() != nil {
 				return ProblemsResult{}, err
@@ -170,7 +193,7 @@ func (s *Service) Problems(ctx context.Context, h http.Header) (ProblemsResult, 
 			}
 			continue
 		}
-		res.Problems = append(res.Problems, rows...)
+		res.Problems = append(res.Problems, results[i].rows...)
 	}
 	res.Problems = dropHealthDuplicates(res.Problems)
 	sortProblems(res.Problems)
