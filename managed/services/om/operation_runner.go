@@ -44,6 +44,7 @@ type Runner struct {
 	executors StepExecutorProvider
 	scans     ScanRequester
 	effects   OperationEffects
+	verifier  VerifyProvider
 	ha        haChecker
 	who       string
 	interval  time.Duration
@@ -77,6 +78,13 @@ func (r *Runner) WithLeader(ha haChecker, who string) *Runner {
 	if who != "" {
 		r.who = who
 	}
+	return r
+}
+
+// WithVerifier attaches the gate that confirms a kind's out-of-band prerequisite before it awaits
+// confirmation; without one a kind that declares RequiresVerify cannot leave checking.
+func (r *Runner) WithVerifier(verifier VerifyProvider) *Runner {
+	r.verifier = verifier
 	return r
 }
 
@@ -157,7 +165,7 @@ func (r *Runner) driveOneChecking(ctx context.Context, op *models.OmOperation) {
 		log.WithError(err).Warn("failed to gather check inputs")
 		return
 	}
-	outcome, err := driveChecking(ctx, r.db, op, kind, checkSet, facts, ages, subjectFacts, r.scans, r.checks)
+	outcome, err := driveChecking(ctx, r.db, op, kind, checkSet, facts, ages, subjectFacts, r.scans, r.checks, r.verifier)
 	if err != nil {
 		log.WithError(err).Warn("failed to drive checking operation")
 		return

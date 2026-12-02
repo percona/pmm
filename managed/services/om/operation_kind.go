@@ -72,6 +72,7 @@ type OperationKind struct {
 	Steps                   func(op *models.OmOperation) []StepPlan
 	CheckSet                func(op *models.OmOperation) CheckSet
 	Subjects                func(op *models.OmOperation) []CheckSubject
+	RequiresVerify          func(op *models.OmOperation) bool
 	SealPlan                SealPlanHook
 	Deadline                time.Duration
 	Attention               AttentionPolicy

@@ -66,3 +66,15 @@ type CheckProvider interface {
 type StepExecutorProvider interface {
 	Executor(op *models.OmOperation, kind OperationKind) (StepExecutor, error)
 }
+
+// VerifyProvider confirms an operation's out-of-band prerequisite is in place before it may await
+// confirmation; the import show-command route uses it to check the operator created the automation user.
+type VerifyProvider interface {
+	Verify(ctx context.Context, op *models.OmOperation) (bool, error)
+}
+
+// mongoActionStarter starts a credentialed MongoDB query action on a pmm-agent, its result landing in
+// an action_results row the caller polls; ActionsService fulfils it.
+type mongoActionStarter interface {
+	StartMongoDBQueryReplSetGetStatusAction(ctx context.Context, id, pmmAgentID, dsn string, files map[string]string, tdp *models.DelimiterPair) error
+}
