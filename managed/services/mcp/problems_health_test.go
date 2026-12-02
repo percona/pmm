@@ -161,6 +161,26 @@ func TestProblemsHealthBoolOnlyFiringSamples(t *testing.T) {
 	assert.Equal(t, []string{"n1"}, nodes)
 }
 
+func TestProblemsHealthBaselineZeroIsNotAProblem(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsHealthRoutes()
+	routes[vmQuery+" ?"+replicaKey] = fixture{body: []byte(`{"status":"success","data":{"resultType":"vector","result":[
+		{"metric":{"service_name":"mysql-replica-1"},"value":[1782379897,"0"]},
+		{"metric":{"service_name":"mysql-replica-2"},"value":[1782379897,"7"]}]}}`)}
+	got, _ := callProblems(t, routes)
+
+	var replicas []Problem
+	for _, p := range problemsFrom(got, "health") {
+		if p.Service == "mysql-replica-1" || p.Service == "mysql-replica-2" {
+			replicas = append(replicas, p)
+		}
+	}
+	require.Len(t, replicas, 1)
+	assert.Equal(t, "mysql-replica-2", replicas[0].Service)
+	assert.Equal(t, "MySQL replication running SQL", replicas[0].What)
+}
+
 func TestProblemsHealthDedupWithAlert(t *testing.T) {
 	t.Parallel()
 

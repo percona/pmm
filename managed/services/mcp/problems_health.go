@@ -65,7 +65,7 @@ func (t alertTemplate) paramDefaults() map[string]string {
 	return values
 }
 
-// healthQuery builds the instant query whose samples are the template's firing series.
+// healthQuery builds the instant query whose non-zero samples are the template's firing series, and whether it is a bool query.
 // A template that cannot run as one metrics query (several queries, ClickHouse, another condition) is not ok.
 func healthQuery(t alertTemplate) (string, bool, bool, error) {
 	values := t.paramDefaults()
@@ -102,7 +102,7 @@ func healthQuery(t alertTemplate) (string, bool, bool, error) {
 	return "(" + expr + ") " + m[2] + " " + rhs, false, true, nil
 }
 
-// healthProblems evaluates the shipped alert templates now, so a problem shows without waiting for its alert rule.
+// healthProblems evaluates the shipped alert templates now and reports their non-zero samples, as Grafana would fire them.
 func (s *Service) healthProblems(ctx context.Context, _ http.Header, auth callerAuth) ([]Problem, error) {
 	templates, err := s.api.AlertTemplates(ctx, auth)
 	if err != nil {
@@ -139,11 +139,11 @@ func (s *Service) healthProblems(ctx context.Context, _ http.Header, auth caller
 			continue
 		}
 		for _, sample := range samples {
-			if isBool && sample.Value != 1 {
+			if sample.Value == 0 {
 				continue
 			}
 			what := cmp.Or(t.Summary, t.Name)
-			if !isBool && !math.IsNaN(sample.Value) {
+			if len(t.Params) > 0 && !isBool && !math.IsNaN(sample.Value) {
 				what += fmt.Sprintf(" (%.4g)", sample.Value)
 			}
 			out = append(out, Problem{
