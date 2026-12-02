@@ -37,6 +37,7 @@ import type {
   OmImportReport,
   OmOperation,
   OmOperationStatus,
+  OmProject,
   OmTriggerImportRequest,
   OmTriggerImportResponse,
   OmTriggerReleaseResponse,
@@ -45,6 +46,7 @@ import type {
 } from './types';
 
 const OPERATIONS_KEY = ['om', 'operations'] as const;
+const PROJECTS_KEY = ['om', 'projects'] as const;
 const HOSTS_KEY = ['om', 'inventory', 'hosts'] as const;
 const SERVICES_KEY = ['om', 'inventory', 'services'] as const;
 
@@ -216,6 +218,26 @@ export function useTriggerUninstall() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
     },
+  });
+}
+
+/**
+ * The projects a managed cluster can be placed in, from `GET /v1/om/projects`.
+ *
+ * The projects API may not be present on every build; this does not retry, so the import wizard falls
+ * back to the default project and sends no project id rather than failing.
+ */
+export function useOmProjects() {
+  return useQuery<OmProject[]>({
+    queryKey: PROJECTS_KEY,
+    queryFn: async () => {
+      const { projects } = await request<{ projects?: OmProject[] }>(
+        '/projects'
+      );
+      return projects ?? [];
+    },
+    retry: false,
+    staleTime: OPERATION_IDLE_MS,
   });
 }
 
