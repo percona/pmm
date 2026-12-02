@@ -24,14 +24,19 @@ import { HEALTH_SEVERITY } from './ClusterHealthIcon.constants';
 export const ClusterHealthIcon = ({
   health,
   labelled = false,
+  className,
 }: {
   health: OmClusterHealth;
   labelled?: boolean;
+  /** Set by a Chip, to give the icon the chip icon's spacing. */
+  className?: string;
 }) => (
   <StatusIcon
     size="small"
     severity={HEALTH_SEVERITY[health]}
+    surfaceColor="transparent"
     titleAccess={labelled ? CLUSTER_HEALTH_LABEL[health] : undefined}
+    className={className}
     data-testid={`om-cluster-health-icon-${health}`}
   />
 );

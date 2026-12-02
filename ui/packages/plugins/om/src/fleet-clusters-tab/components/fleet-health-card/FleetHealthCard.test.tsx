@@ -39,11 +39,11 @@ const renderCard = (rows: OmClusterRow[]) => {
 };
 
 describe('FleetHealthCard', () => {
-  it('counts the clusters that are not healthy, of all, and each state', () => {
+  it('counts the healthy clusters, of all, and each state', () => {
     renderCard(rowsOf('down', 'degraded', 'unknown', 'healthy', 'healthy'));
 
     expect(screen.getByTestId('om-fleet-health-card')).toHaveTextContent(
-      '3/ 5clusters unhealthy'
+      '2/ 5clusters healthy'
     );
     expect(screen.getByTestId('om-fleet-health-down')).toHaveTextContent(
       '1 down'
@@ -74,14 +74,26 @@ describe('FleetHealthCard', () => {
     ]);
   });
 
-  it('offers no filter when every cluster is healthy', () => {
+  it('shows no breakdown and no filter when every cluster is healthy', () => {
     renderCard(rowsOf('healthy', 'healthy'));
 
     expect(screen.getByTestId('om-fleet-health-card')).toHaveTextContent(
-      '0/ 2clusters unhealthy'
+      '2/ 2clusters healthy'
     );
+    expect(screen.queryByTestId('om-fleet-health-healthy')).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Show unhealthy clusters' })
     ).toBeNull();
+  });
+
+  it('counts no healthy cluster when none is healthy', () => {
+    renderCard(rowsOf('down'));
+
+    expect(screen.getByTestId('om-fleet-health-card')).toHaveTextContent(
+      '0/ 1cluster healthy'
+    );
+    expect(screen.getByTestId('om-fleet-health-down')).toHaveTextContent(
+      '1 down'
+    );
   });
 });

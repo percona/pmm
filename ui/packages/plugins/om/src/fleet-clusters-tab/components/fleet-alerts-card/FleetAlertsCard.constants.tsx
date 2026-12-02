@@ -22,6 +22,13 @@ import type { OmClusterRow } from '../../../types';
 import { useOmBase } from '../../../useOmBase';
 import { clusterDisplayName } from '../../FleetClustersTab.utils';
 
+/** The Fired alerts page, under the shell's router basename. */
+export const FIRED_ALERTS_PATH = '/alerting/status';
+
+export const ALERT_RULES_LIST_PATH = '/graph/alerting/list';
+
+export const ALERT_RULE_TEMPLATES_PATH = '/graph/alerting/alert-rule-templates';
+
 /** A cluster's name leading to its page; an unlabelled cluster still has one. */
 export const ClusterNameLink = ({ cluster }: { cluster: OmClusterRow }) => {
   const base = useOmBase();

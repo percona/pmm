@@ -46,7 +46,11 @@ export const healthReason = (
         return { text: TEXT.noMembers };
       }
       const silent = services
-        .filter((service) => service.status === 'SERVICE_STATUS_UNSPECIFIED')
+        .filter(
+          (service) =>
+            service.status !== 'SERVICE_STATUS_UP' &&
+            service.status !== 'SERVICE_STATUS_DOWN'
+        )
         .map((service) => service.service_name);
       return {
         text: TEXT.notReporting(silent.length, total),
