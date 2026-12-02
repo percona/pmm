@@ -87,6 +87,8 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
 
 9. Wait at least 20 minutes. The QAN regression compares the last 15 minutes with the previous hour and needs at least 10 calls in each window, so the load has to run before the index is dropped.
 
+   For a strong ratio, keep the index (do not stage) for about an hour first, and record 10-15 minutes after staging. Across takes the ratio shrinks, because `reset.sh` recreates the index and `stage.sh` drops it again at once.
+
 10. Stage the problems:
 
    ```sh
@@ -97,7 +99,7 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
 
 11. Open PMM once in the browser before recording, so the Home preference is set.
 
-12. Between takes: `dev/agentic-home-demo/reset.sh`. It deletes the Home dashboard and recreates it (no panels under `My panels`), recreates the index, starts the SQL thread, closes the held connections and runs `stage.sh` again.
+12. Between takes: `dev/agentic-home-demo/reset.sh`. It deletes the Home dashboard and recreates it (no panels under `My panels`), recreates the index, starts the SQL thread, closes the held connections and runs `stage.sh` again. Then open the Home in a new browser tab: `Ask PMM` keeps its last answer for each Home in the tab's session storage.
 
 ## What `stage.sh` stages
 
@@ -132,4 +134,23 @@ Keep requests to one subject, based on metrics, and compare with the past only t
 
 ## No-model check
 
-Restart pmm-managed with neither `ANTHROPIC_API_KEY` nor `ANTHROPIC_AUTH_TOKEN` set (unset them in the container's environment, then `make env-root TARGET=run-managed-ci`). The problems list still works and the prompt area says "Configure a model, or connect your own agent to PMM's MCP endpoint to create panels from it".
+The model variables are in the container's environment, which only a recreated container can change. Blank them for pmm-managed alone, through supervisord:
+
+1. Back up the supervisord file, add an empty model environment under `[program:pmm-managed]` and restart pmm-managed with it:
+
+   ```sh
+   docker exec -u root pmm-server sh -c '
+     cp /etc/supervisord.d/pmm.ini /tmp/pmm.ini.backup &&
+     sed -i "/^\[program:pmm-managed\]/a environment = ANTHROPIC_API_KEY=\"\",ANTHROPIC_AUTH_TOKEN=\"\",ANTHROPIC_BASE_URL=\"\"" /etc/supervisord.d/pmm.ini &&
+     supervisorctl reread && supervisorctl update pmm-managed'
+   ```
+
+2. Check: `curl -sk -u admin:admin -o /dev/null -w '%{http_code}\n' https://localhost/v1/home/summary` prints `501`. The problems list still works and the prompt area says "Configure a model, or connect your own agent to PMM's MCP endpoint to create panels from it".
+
+3. Restore the file and restart pmm-managed with the model:
+
+   ```sh
+   docker exec -u root pmm-server sh -c '
+     cp /tmp/pmm.ini.backup /etc/supervisord.d/pmm.ini &&
+     supervisorctl reread && supervisorctl update pmm-managed'
+   ```
