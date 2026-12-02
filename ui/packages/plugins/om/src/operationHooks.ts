@@ -36,6 +36,8 @@ import type {
   OmGetOperationResponse,
   OmOperation,
   OmOperationStatus,
+  OmTriggerImportRequest,
+  OmTriggerImportResponse,
   OmTriggerReleaseResponse,
   OmTriggerUninstallResponse,
   OmUninstallReport,
@@ -210,6 +212,27 @@ export function useTriggerUninstall() {
         `/clusters/${encodeURIComponent(clusterId)}:uninstall`,
         { method: 'POST' }
       ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+    },
+  });
+}
+
+/**
+ * Start importing a replica set as a managed cluster, from `POST /v1/om/clusters:import`.
+ *
+ * Returns the checking operation's id; the wizard then polls {@link useOmOperation} and the import
+ * report. Idempotent per seed service server-side - a second trigger for a seed that already has an
+ * open import returns the same operation id. The credentials in the body are never read back.
+ */
+export function useTriggerImport() {
+  const queryClient = useQueryClient();
+  return useMutation<OmTriggerImportResponse, Error, OmTriggerImportRequest>({
+    mutationFn: (body) =>
+      request<OmTriggerImportResponse>('/clusters:import', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
     },

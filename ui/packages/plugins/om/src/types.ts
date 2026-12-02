@@ -1006,3 +1006,26 @@ export interface OmTriggerUninstallResponse {
 export interface OmTriggerReleaseResponse {
   operation_id: string;
 }
+
+/**
+ * What the import wizard sends to adopt a replica set, to `POST /v1/om/clusters:import`.
+ *
+ * The admin credentials are for the route that has PMM create the automation user itself; leaving
+ * `admin_username` empty is the show-a-command route, where the operator runs createUser and PMM
+ * verifies it. The passwords and TLS client key are sent only here, never read back.
+ */
+export interface OmTriggerImportRequest {
+  seed_service_id: string;
+  admin_username?: string;
+  admin_password?: string;
+  auth_source?: string;
+  mechanism?: string;
+  tls_ca?: string;
+  tls_client?: string;
+  project_id?: string;
+}
+
+/** A checking import operation, from `POST /v1/om/clusters:import`. */
+export interface OmTriggerImportResponse {
+  operation_id: string;
+}
