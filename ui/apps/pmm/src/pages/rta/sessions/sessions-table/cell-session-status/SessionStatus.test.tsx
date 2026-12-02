@@ -119,3 +119,131 @@ describe('SessionStatus cluster', () => {
     );
   });
 });
+
+describe('SessionStatus partially running cluster', () => {
+  const service = (
+    sessionName: string,
+    status: RealtimeSessionStatus,
+    statusMessage?: string
+  ) => row({ sessionId: sessionName, sessionName, status, statusMessage });
+
+  const cluster = (
+    serviceSessions: SessionRow[],
+    status: RealtimeSessionStatus
+  ) =>
+    row({
+      sessionId: 'cluster-1',
+      sessionName: 'cluster-1',
+      type: 'cluster',
+      status,
+      serviceSessions,
+    });
+
+  it('counts the running services and lists every service status', async () => {
+    renderStatus(
+      cluster(
+        [
+          service('mysql-1', RealtimeSessionStatus.running),
+          service('mysql-2', RealtimeSessionStatus.running),
+          service(
+            'mysql-3',
+            RealtimeSessionStatus.error,
+            'performance_schema is disabled'
+          ),
+        ],
+        RealtimeSessionStatus.error
+      )
+    );
+
+    expect(screen.getByText('2 of 3 running')).toBeInTheDocument();
+    expect(screen.queryByText('Unspecified')).not.toBeInTheDocument();
+    expect(screen.getByTestId('session-status-alert-icon')).toBeInTheDocument();
+
+    fireEvent.mouseOver(screen.getByTestId('session-status-message'));
+
+    const content = await screen.findByTestId('session-status-message-tooltip');
+    expect(content).toHaveTextContent('Session status of each service');
+    const items = content.querySelectorAll(':scope > ul > li');
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent('mysql-1: Running');
+    expect(items[1]).toHaveTextContent('mysql-2: Running');
+    expect(items[2]).toHaveTextContent('mysql-3: Error');
+    expect(items[2]).toHaveTextContent('performance_schema is disabled');
+  });
+
+  it('raises the alert icon for a Down service', () => {
+    renderStatus(
+      cluster(
+        [
+          service('mysql-1', RealtimeSessionStatus.running),
+          service('mysql-2', RealtimeSessionStatus.down),
+        ],
+        RealtimeSessionStatus.down
+      )
+    );
+
+    expect(screen.getByText('1 of 2 running')).toBeInTheDocument();
+    expect(screen.getByTestId('session-status-alert-icon')).toBeInTheDocument();
+  });
+
+  it('keeps the alert icon off when the other services are only Unspecified', async () => {
+    renderStatus(
+      cluster(
+        [
+          service('mysql-1', RealtimeSessionStatus.running),
+          service('mysql-2', RealtimeSessionStatus.unspecified),
+        ],
+        RealtimeSessionStatus.unspecified
+      )
+    );
+
+    expect(screen.getByText('1 of 2 running')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('session-status-alert-icon')
+    ).not.toBeInTheDocument();
+
+    fireEvent.mouseOver(screen.getByTestId('session-status-message'));
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'mysql-2: Unspecified'
+    );
+  });
+
+  it('counts zero when no service runs', () => {
+    renderStatus(
+      cluster(
+        [
+          service('mysql-1', RealtimeSessionStatus.error),
+          service('mysql-2', RealtimeSessionStatus.down),
+        ],
+        RealtimeSessionStatus.error
+      )
+    );
+
+    expect(screen.getByText('0 of 2 running')).toBeInTheDocument();
+    expect(screen.getByTestId('session-status-alert-icon')).toBeInTheDocument();
+  });
+});
+
+describe('SessionStatus alert icon', () => {
+  it('flags an Error service', () => {
+    renderStatus(row({ status: RealtimeSessionStatus.error }));
+
+    expect(screen.getByTestId('session-status-alert-icon')).toBeInTheDocument();
+  });
+
+  it('flags a Down service', () => {
+    renderStatus(row({ status: RealtimeSessionStatus.down }));
+
+    expect(screen.getByTestId('session-status-alert-icon')).toBeInTheDocument();
+  });
+
+  it('leaves an Unspecified service unflagged', () => {
+    renderStatus(row({ status: RealtimeSessionStatus.unspecified }));
+
+    expect(screen.getByText('Unspecified')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('session-status-alert-icon')
+    ).not.toBeInTheDocument();
+  });
+});
