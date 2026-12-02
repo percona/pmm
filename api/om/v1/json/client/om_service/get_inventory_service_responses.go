@@ -581,6 +581,11 @@ type GetInventoryServiceOKBodyService struct {
 	// The owning cluster's kind, "replica_set" or "sharded". Unset when om_cluster_id is.
 	ClusterKind *string `json:"cluster_kind,omitempty"`
 
+	// The owning cluster's status, "managed", "monitored", "importing" or "removing". Unset when
+	// om_cluster_id is. A node-view action offers Release only on a managed cluster and Import only
+	// on a monitored one, so it never offers what the backend would refuse.
+	ClusterStatus *string `json:"cluster_status,omitempty"`
+
 	// freshness
 	Freshness *GetInventoryServiceOKBodyServiceFreshness `json:"freshness,omitempty"`
 }
