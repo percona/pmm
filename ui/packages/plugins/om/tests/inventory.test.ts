@@ -35,6 +35,7 @@ import {
   scanErrorCode,
   serverRunning,
   toHostRows,
+  releasableClustersOf,
   uninstallableClustersOf,
 } from '../src/inventory';
 import type {
@@ -294,6 +295,49 @@ describe('uninstallableClustersOf', () => {
     expect(
       uninstallableClustersOf({
         services: [installed({ replication_set: null })],
+      })
+    ).toEqual([{ cluster_id: 'cluster-a', name: 'cluster-a' }]);
+  });
+});
+
+describe('releasableClustersOf', () => {
+  const managed = (overrides: Partial<OmInventoryService> = {}) =>
+    service({
+      om_cluster_id: 'cluster-a',
+      cluster_origin: 'imported',
+      cluster_kind: 'replica_set',
+      cluster_status: 'managed',
+      replication_set: 'rs-a',
+      ...overrides,
+    });
+
+  it('offers one entry per managed replica-set cluster, of either origin', () => {
+    const clusters = releasableClustersOf({
+      services: [
+        managed(),
+        managed({ service_id: 'svc-2', cluster_origin: 'installed' }),
+      ],
+    });
+    expect(clusters).toEqual([{ cluster_id: 'cluster-a', name: 'rs-a' }]);
+  });
+
+  it('excludes monitored, importing, sharded and unmanaged services', () => {
+    expect(
+      releasableClustersOf({
+        services: [
+          managed({ cluster_status: 'monitored' }),
+          managed({ service_id: 's2', cluster_status: 'importing' }),
+          managed({ service_id: 's3', cluster_kind: 'sharded' }),
+          service({ service_id: 's4' }),
+        ],
+      })
+    ).toEqual([]);
+  });
+
+  it('falls back to the cluster id when a member carries no replica-set label', () => {
+    expect(
+      releasableClustersOf({
+        services: [managed({ replication_set: null })],
       })
     ).toEqual([{ cluster_id: 'cluster-a', name: 'cluster-a' }]);
   });
