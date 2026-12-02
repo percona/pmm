@@ -72,17 +72,51 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 			return nil
 		}
 
+		members, replicaSetName, txErr := discoverReplicaSetMembers(tx, seedServiceID)
+		if txErr != nil {
+			return txErr
+		}
+		clusterID := boundClusterID
+		if clusterID == "" {
+			clusterID = uuid.New().String()
+		}
+
 		operationID = uuid.New().String()
 		params := importParams{
-			SeedServiceID: seedServiceID,
-			SeedHost:      seedHost,
-			AuthSource:    req.GetAuthSource(),
-			Mechanism:     req.GetMechanism(),
-			ProjectID:     req.GetProjectId(),
-			Route:         route,
-			Origin:        origin,
-			ClusterID:     boundClusterID,
+			SeedServiceID:  seedServiceID,
+			SeedHost:       seedHost,
+			AuthSource:     req.GetAuthSource(),
+			Mechanism:      req.GetMechanism(),
+			ProjectID:      req.GetProjectId(),
+			Route:          route,
+			Origin:         origin,
+			ClusterID:      clusterID,
+			ReplicaSetID:   uuid.New().String(),
+			ReplicaSetName: replicaSetName,
+			Members:        members,
 		}
+		initial, marshalErr := json.Marshal(params)
+		if marshalErr != nil {
+			return status.Errorf(codes.Internal, "failed to seal the import plan: %s", marshalErr)
+		}
+		op := &models.OmOperation{
+			ID:             operationID,
+			Kind:           importKind,
+			KindVersion:    1,
+			ClusterID:      nil,
+			Status:         models.OmOperationChecking,
+			Version:        1,
+			ParamsRevision: 1,
+			Trigger:        models.OmTriggerUser,
+			Principal:      []byte(`{"actor":"operator"}`),
+			Params:         initial,
+			ErrorFields:    []byte("{}"),
+		}
+		insertErr := tx.Insert(op)
+		if insertErr != nil {
+			return status.Errorf(codes.Internal, "failed to record the import operation: %s", insertErr)
+		}
+
 		if route == importRouteAdminCreds {
 			secretID, secretErr := storeImportSecret(tx, operationID, importSecretAdministrator,
 				req.GetAdminUsername(), req.GetAdminPassword(), true)
@@ -121,22 +155,10 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 		if marshalErr != nil {
 			return status.Errorf(codes.Internal, "failed to seal the import plan: %s", marshalErr)
 		}
-		op := &models.OmOperation{
-			ID:             operationID,
-			Kind:           importKind,
-			KindVersion:    1,
-			ClusterID:      nil,
-			Status:         models.OmOperationChecking,
-			Version:        1,
-			ParamsRevision: 1,
-			Trigger:        models.OmTriggerUser,
-			Principal:      []byte(`{"actor":"operator"}`),
-			Params:         encoded,
-			ErrorFields:    []byte("{}"),
-		}
-		insertErr := tx.Insert(op)
-		if insertErr != nil {
-			return status.Errorf(codes.Internal, "failed to record the import operation: %s", insertErr)
+		op.Params = encoded
+		updateErr := tx.Update(op)
+		if updateErr != nil {
+			return status.Errorf(codes.Internal, "failed to seal the import plan: %s", updateErr)
 		}
 		return nil
 	})
@@ -217,24 +239,84 @@ func classifyImportSeed(tx *reform.TX, seedServiceID string) (string, string, er
 		"the seed's cluster %s is %s/%s, which import does not adopt", clusterID, cluster.Origin, cluster.Status)
 }
 
-// resolveSeedHost returns the host the seed scan connects to: the service's own address, or its node's
-// address when the service carries none.
+// resolveSeedHost returns the host the seed connects to: the service's own address, or its node's address
+// when the service carries none.
 func resolveSeedHost(tx *reform.TX, seedServiceID string) (string, error) {
 	service, err := models.FindServiceByID(tx.Querier, seedServiceID)
 	if err != nil {
 		return "", status.Errorf(codes.NotFound, "seed service %s was not found", seedServiceID)
 	}
+	return serviceHost(tx, service)
+}
+
+// serviceHost returns the host a service runs on: its own address, or its node's when it carries none.
+func serviceHost(tx *reform.TX, service *models.Service) (string, error) {
 	if service.Address != nil && *service.Address != "" {
 		return *service.Address, nil
 	}
 	node, err := models.FindNodeByID(tx.Querier, service.NodeID)
 	if err != nil {
-		return "", status.Errorf(codes.Internal, "failed to resolve the seed host: %s", err)
+		return "", status.Errorf(codes.Internal, "failed to resolve the host of service %s: %s", service.ServiceID, err)
 	}
 	if node.Address == "" {
-		return "", status.Errorf(codes.FailedPrecondition, "seed service %s has no reachable address", seedServiceID)
+		return "", status.Errorf(codes.FailedPrecondition, "service %s has no reachable address", service.ServiceID)
 	}
 	return node.Address, nil
+}
+
+// memberExecutorHost returns the host a drop-user/create-user step dispatches to for a member: the node's
+// own address, which names the executor client, not the service's bind address, which is often 127.0.0.1.
+func memberExecutorHost(tx *reform.TX, service *models.Service) (string, error) {
+	node, err := models.FindNodeByID(tx.Querier, service.NodeID)
+	if err != nil {
+		return "", status.Errorf(codes.Internal, "failed to resolve the host of service %s: %s", service.ServiceID, err)
+	}
+	if node.Address != "" {
+		return node.Address, nil
+	}
+	if node.NodeName != "" {
+		return node.NodeName, nil
+	}
+	return "", status.Errorf(codes.FailedPrecondition, "node %s has no address", service.NodeID)
+}
+
+// discoverReplicaSetMembers enumerates the seed's replica set from the inventory PMM already has -- every
+// monitored MongoDB service sharing the seed's cluster and replication set -- as a preallocated member each.
+func discoverReplicaSetMembers(tx *reform.TX, seedServiceID string) ([]importMember, string, error) {
+	seed, err := models.FindServiceByID(tx.Querier, seedServiceID)
+	if err != nil {
+		return nil, "", status.Errorf(codes.NotFound, "seed service %s was not found", seedServiceID)
+	}
+	if seed.ReplicationSet == "" {
+		return nil, "", status.Errorf(codes.FailedPrecondition,
+			"seed service %s is not labelled with a replica set, so its members cannot be discovered", seedServiceID)
+	}
+	mongodb := models.MongoDBServiceType
+	services, err := models.FindServices(tx.Querier, models.ServiceFilters{ServiceType: &mongodb})
+	if err != nil {
+		return nil, "", status.Errorf(codes.Internal, "failed to list the monitored MongoDB services: %s", err)
+	}
+	members := make([]importMember, 0, len(services))
+	for _, service := range services {
+		if service.ReplicationSet != seed.ReplicationSet || service.Cluster != seed.Cluster {
+			continue
+		}
+		host, hostErr := memberExecutorHost(tx, service)
+		if hostErr != nil {
+			return nil, "", hostErr
+		}
+		nodeID := service.NodeID
+		serviceID := service.ServiceID
+		members = append(members, importMember{
+			MemberID: uuid.New().String(), Host: host, RSMemberID: int32(len(members)),
+			NodeID: &nodeID, ServiceID: &serviceID,
+		})
+	}
+	if len(members) == 0 {
+		return nil, "", status.Errorf(codes.FailedPrecondition,
+			"no monitored MongoDB members were found for the seed's replica set")
+	}
+	return members, seed.ReplicationSet, nil
 }
 
 // openImportOperation returns the id of a non-terminal import already open for the seed service so a
