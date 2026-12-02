@@ -181,6 +181,32 @@ func TestProblemsHealthBaselineZeroIsNotAProblem(t *testing.T) {
 	assert.Equal(t, "MySQL replication running SQL", replicas[0].What)
 }
 
+const thresholdTemplates = `{"templates":[
+	{"name":"t_threshold","summary":"Threshold exceeded","severity":"SEVERITY_WARNING",
+	 "expr":"threshold_metric > [[ .threshold ]]",
+	 "params":[{"name":"threshold","type":"PARAM_TYPE_FLOAT","float":{"default":80}}]},
+	{"name":"t_bool","summary":"Bool threshold exceeded","severity":"SEVERITY_WARNING",
+	 "expr":"bool_metric > bool [[ .threshold ]]",
+	 "params":[{"name":"threshold","type":"PARAM_TYPE_FLOAT","float":{"default":80}}]}]}`
+
+func TestProblemsHealthThresholdTemplateShowsValue(t *testing.T) {
+	t.Parallel()
+
+	routes := problemsHealthRoutes()
+	routes["GET "+templatesPath] = fixture{body: []byte(thresholdTemplates)}
+	routes[vmQuery+" ?threshold_metric"] = fixture{body: []byte(`{"status":"success","data":{"resultType":"vector","result":[
+		{"metric":{"service_name":"svc-a"},"value":[1782379897,"90"]}]}}`)}
+	routes[vmQuery+" ?bool_metric"] = fixture{body: []byte(`{"status":"success","data":{"resultType":"vector","result":[
+		{"metric":{"service_name":"svc-b"},"value":[1782379897,"1"]},
+		{"metric":{"service_name":"svc-c"},"value":[1782379897,"0"]}]}}`)}
+	got, _ := callProblems(t, routes)
+
+	assert.Equal(t, []Problem{
+		{Severity: "warning", Service: "svc-a", What: "Threshold exceeded (90)", Source: "health"},
+		{Severity: "warning", Service: "svc-b", What: "Bool threshold exceeded", Source: "health"},
+	}, problemsFrom(got, "health"))
+}
+
 func TestProblemsHealthDedupWithAlert(t *testing.T) {
 	t.Parallel()
 
