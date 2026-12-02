@@ -39,7 +39,6 @@ export const useLinkWithVariables = (url?: string) => {
 
   useEffect(() => {
     if (!url || !url.includes('/d/')) {
-      setExpanded({ url, link: url });
       return;
     }
 
@@ -56,8 +55,6 @@ export const useLinkWithVariables = (url?: string) => {
       return () => {
         cancelled = true;
       };
-    } else {
-      setExpanded({ url, link: url });
     }
   }, [url, location, grafanaReady]);
 

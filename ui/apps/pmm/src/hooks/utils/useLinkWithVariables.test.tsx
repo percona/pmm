@@ -72,6 +72,25 @@ describe('useLinkWithVariables', () => {
     expect(result.current).toBe('/pmm-ui/extensions/mysql-backups');
   });
 
+  it('should not render again for a link that is not a dashboard', () => {
+    let renders = 0;
+
+    renderHook(
+      () => {
+        renders++;
+        return useLinkWithVariables('/pmm-ui/inventory');
+      },
+      {
+        wrapper: ({ children }) =>
+          wrapWithRouter(wrapWithGrafana(children, { grafanaReady: true }), {
+            initialEntries: [CURRENT],
+          }),
+      }
+    );
+
+    expect(renders).toBe(1);
+  });
+
   it('should follow a link that becomes a dashboard before Grafana is ready', () => {
     const { result, rerender } = renderHook(
       ({ url }) => useLinkWithVariables(url),
