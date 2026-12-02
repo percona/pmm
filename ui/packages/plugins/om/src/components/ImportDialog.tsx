@@ -12,7 +12,7 @@
  * GNU Affero General Public License for more details.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Box,
@@ -22,9 +22,13 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControl,
   IconButton,
   InputAdornment,
+  InputLabel,
   LinearProgress,
+  MenuItem,
+  Select,
   Stack,
   TextField,
   ToggleButton,
@@ -41,6 +45,7 @@ import {
   useConfirmOperation,
   useImportReport,
   useOmOperation,
+  useOmProjects,
   useTriggerImport,
 } from '../operationHooks';
 import type { OmImportReportMember } from '../types';
@@ -99,7 +104,18 @@ export const ImportDialog = ({
   const [adminUsername, setAdminUsername] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [authSource, setAuthSource] = useState('admin');
+  const [projectId, setProjectId] = useState('');
   const clipboard = useCopyToClipboard();
+  const projects = useOmProjects();
+
+  // Pre-select the default project once the list loads; an empty id means the backend's default, so the
+  // wizard still works when the projects API is absent and the list stays empty.
+  useEffect(() => {
+    const list = projects.data;
+    if (projectId === '' && list && list.length > 0) {
+      setProjectId((list.find((project) => project.is_default) ?? list[0]).id);
+    }
+  }, [projects.data, projectId]);
 
   const { data: opData } = useOmOperation(operationId);
   const operation = opData?.operation;
@@ -128,11 +144,15 @@ export const ImportDialog = ({
   );
 
   const onStart = () => {
+    const base = {
+      seed_service_id: seedServiceId,
+      project_id: projectId || undefined,
+    };
     const body =
       route === 'show_command'
-        ? { seed_service_id: seedServiceId }
+        ? base
         : {
-            seed_service_id: seedServiceId,
+            ...base,
             admin_username: adminUsername,
             admin_password: adminPassword,
             auth_source: authSource.trim() || undefined,
@@ -323,6 +343,23 @@ export const ImportDialog = ({
                 createUser command to run on the database. PMM verifies you ran
                 it before importing. No administrator credential is sent to PMM.
               </Typography>
+            )}
+            {projects.data && projects.data.length > 0 && (
+              <FormControl size="small" fullWidth>
+                <InputLabel id="om-import-project">Project</InputLabel>
+                <Select
+                  labelId="om-import-project"
+                  label="Project"
+                  value={projectId}
+                  onChange={(event) => setProjectId(event.target.value)}
+                >
+                  {projects.data.map((project) => (
+                    <MenuItem key={project.id} value={project.id}>
+                      {project.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
             )}
           </Stack>
         )}

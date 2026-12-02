@@ -1025,6 +1025,19 @@ export interface OmTriggerImportRequest {
   project_id?: string;
 }
 
+/**
+ * One project a managed cluster can be placed in, from `GET /v1/om/projects`.
+ *
+ * Served by the projects API; when that API is not present the import wizard falls back to the default
+ * project and sends no project id.
+ */
+export interface OmProject {
+  id: string;
+  name: string;
+  /** The project a cluster lands in when none is chosen. */
+  is_default?: boolean | null;
+}
+
 /** A checking import operation, from `POST /v1/om/clusters:import`. */
 export interface OmTriggerImportResponse {
   operation_id: string;
