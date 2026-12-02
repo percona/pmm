@@ -15,7 +15,10 @@ const getVersionMock = getDashboardVersion as jest.MockedFunction<typeof getDash
 
 const UID_VARIABLE = ['$', '{__dashboard.uid}'].join('');
 
-const makeProps = (uid = 'pmm-home-u1') => ({
+let homeUid = 'pmm-home-u0';
+let homeCount = 0;
+
+const makeProps = (uid = homeUid) => ({
   replaceVariables: (s: string) => (s === UID_VARIABLE ? uid : s),
 } as unknown as PanelProps);
 
@@ -50,6 +53,9 @@ describe('AssistantPanel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
+    homeCount += 1;
+    homeUid = `pmm-home-u${homeCount}`;
+    window.sessionStorage.clear();
     getSummaryMock.mockResolvedValue({ summary: 'All good' });
     getVersionMock.mockResolvedValue(3);
   });
@@ -184,5 +190,109 @@ describe('AssistantPanel', () => {
     expect(await screen.findByText('Working…')).toBeTruthy();
     expect(getVersionMock).toHaveBeenCalledTimes(3);
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  describe('when the Home is reloaded under the panel', () => {
+    const response: AssistantResponse = {
+      message: 'Here you go',
+      steps: [{ tool: 'pmm_add_panel', ok: true, summary: 'added' }],
+    };
+
+    it('shows the pending request and its result in a new instance', async () => {
+      let resolveAsk: (r: AssistantResponse) => void = () => {};
+
+      askAssistantMock.mockReturnValue(new Promise((resolve) => {
+        resolveAsk = resolve;
+      }));
+
+      const first = render(<AssistantPanel {...makeProps()} />);
+
+      await screen.findByText('All good');
+      await ask('x');
+      first.unmount();
+
+      render(<AssistantPanel {...makeProps()} />);
+
+      expect(await screen.findByText('Working…')).toBeTruthy();
+      expect((screen.getByRole('button', { name: 'Create panel' }) as HTMLButtonElement).disabled).toBe(true);
+
+      await act(async () => {
+        resolveAsk(response);
+      });
+
+      expect(await screen.findByText('Here you go')).toBeTruthy();
+      expect(screen.getByText('pmm_add_panel')).toBeTruthy();
+      expect(screen.queryByText('Working…')).toBeNull();
+      expect(askAssistantMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the version watch paused for an instance mounted during the request', async () => {
+      getVersionMock.mockResolvedValueOnce(3).mockResolvedValueOnce(3).mockResolvedValue(4);
+      askAssistantMock.mockReturnValue(new Promise(() => {}));
+
+      const first = render(<AssistantPanel {...makeProps()} />);
+
+      await screen.findByText('All good');
+      await ask('x');
+      first.unmount();
+
+      render(<AssistantPanel {...makeProps()} />);
+      await advance(10000);
+
+      expect(getVersionMock).toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('shows the last result again after a remount without a new request', async () => {
+      askAssistantMock.mockResolvedValue(response);
+
+      const first = render(<AssistantPanel {...makeProps()} />);
+
+      await screen.findByText('All good');
+      await ask('x');
+      await screen.findByText('Here you go');
+      first.unmount();
+
+      render(<AssistantPanel {...makeProps()} />);
+
+      expect(screen.getByText('Here you go')).toBeTruthy();
+      expect(screen.getByText('pmm_add_panel')).toBeTruthy();
+      expect(askAssistantMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the previous result on a new submit', async () => {
+      askAssistantMock.mockResolvedValueOnce(response);
+      render(<AssistantPanel {...makeProps()} />);
+      await screen.findByText('All good');
+      await ask('x');
+      await screen.findByText('Here you go');
+
+      askAssistantMock.mockReturnValueOnce(new Promise(() => {}));
+      await ask('y');
+
+      expect(screen.queryByText('Here you go')).toBeNull();
+      expect(window.sessionStorage.getItem(`pmm-assistant-result:${homeUid}`)).toBeNull();
+    });
+
+    it('works when sessionStorage throws', async () => {
+      const boom = () => {
+        throw new Error('denied');
+      };
+
+      jest.spyOn(Storage.prototype, 'getItem').mockImplementation(boom);
+      jest.spyOn(Storage.prototype, 'setItem').mockImplementation(boom);
+      jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(boom);
+
+      try {
+        askAssistantMock.mockResolvedValue(response);
+        render(<AssistantPanel {...makeProps()} />);
+        await screen.findByText('All good');
+        await ask('x');
+
+        expect(await screen.findByText('Here you go')).toBeTruthy();
+      } finally {
+        jest.restoreAllMocks();
+      }
+    });
   });
 });

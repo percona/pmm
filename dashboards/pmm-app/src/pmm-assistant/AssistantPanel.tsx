@@ -7,7 +7,8 @@ import { GrafanaTheme2, PanelProps } from '@grafana/data';
 import {
   Button, Spinner, TextArea, useStyles2,
 } from '@grafana/ui';
-import { askAssistant, getSummary } from './assistant.service';
+import { getSummary } from './assistant.service';
+import { getPendingRequest, getStoredResult, startRequest } from './assistant.store';
 import { useDashboardVersionWatch } from './assistant.hooks';
 import { AssistantResponse } from './assistant.types';
 
@@ -67,19 +68,49 @@ export const AssistantPanel: FC<PanelProps> = ({ replaceVariables }) => {
   const [summary, setSummary] = useState<string | null>(null);
   const [noModel, setNoModel] = useState(false);
   const [prompt, setPrompt] = useState('');
-  const [working, setWorking] = useState(false);
-  const [result, setResult] = useState<AssistantResponse | null>(null);
+  const uid = replaceVariables(DASHBOARD_UID_VARIABLE);
+  const watchUid = uid === DASHBOARD_UID_VARIABLE ? '' : uid;
+  const [working, setWorking] = useState(() => getPendingRequest(watchUid) !== undefined);
+  const [result, setResult] = useState<AssistantResponse | null>(() => getStoredResult(watchUid));
   const [error, setError] = useState('');
   const reloadTimer = useRef<ReturnType<typeof setTimeout>>();
   const mounted = useRef(true);
+  const reload = useCallback(() => window.location.reload(), []);
 
-  const uid = replaceVariables(DASHBOARD_UID_VARIABLE);
-  const watchUid = uid === DASHBOARD_UID_VARIABLE ? '' : uid;
+  const track = useCallback(async (request: Promise<AssistantResponse>) => {
+    try {
+      const response = await request;
+
+      if (!mounted.current) {
+        return;
+      }
+
+      setResult(response);
+
+      if (response.panel) {
+        reloadTimer.current = setTimeout(reload, RELOAD_DELAY_MS);
+      }
+    } catch (e) {
+      if (mounted.current) {
+        setError(errorText(e));
+      }
+    } finally {
+      if (mounted.current) {
+        setWorking(false);
+      }
+    }
+  }, [reload]);
 
   useEffect(() => {
     let active = true;
 
     mounted.current = true;
+
+    const request = getPendingRequest(watchUid);
+
+    if (request) {
+      track(request);
+    }
 
     getSummary()
       .then((data) => {
@@ -100,38 +131,18 @@ export const AssistantPanel: FC<PanelProps> = ({ replaceVariables }) => {
       mounted.current = false;
       clearTimeout(reloadTimer.current);
     };
+    // The panel mounts once per dashboard; track and watchUid are stable for its lifetime.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const reload = useCallback(() => window.location.reload(), []);
 
   useDashboardVersionWatch(watchUid, working, reload);
 
-  const submit = async () => {
+  const submit = () => {
     setWorking(true);
     setError('');
     setResult(null);
 
-    try {
-      const response = await askAssistant(prompt);
-
-      if (!mounted.current) {
-        return;
-      }
-
-      setResult(response);
-
-      if (response.panel) {
-        reloadTimer.current = setTimeout(reload, RELOAD_DELAY_MS);
-      }
-    } catch (e) {
-      if (mounted.current) {
-        setError(errorText(e));
-      }
-    } finally {
-      if (mounted.current) {
-        setWorking(false);
-      }
-    }
+    return track(startRequest(watchUid, prompt));
   };
 
   return (
