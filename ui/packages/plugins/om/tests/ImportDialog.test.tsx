@@ -26,12 +26,14 @@ const {
   useImportReport,
   useConfirmOperation,
   useCancelOperation,
+  useOmProjects,
 } = vi.hoisted(() => ({
   useTriggerImport: vi.fn(),
   useOmOperation: vi.fn(),
   useImportReport: vi.fn(),
   useConfirmOperation: vi.fn(),
   useCancelOperation: vi.fn(),
+  useOmProjects: vi.fn(),
 }));
 
 vi.mock('../src/operationHooks', async () => ({
@@ -43,6 +45,7 @@ vi.mock('../src/operationHooks', async () => ({
   useImportReport,
   useConfirmOperation,
   useCancelOperation,
+  useOmProjects,
 }));
 
 const triggerMutate = vi.fn();
@@ -122,6 +125,7 @@ beforeEach(() => {
     mutate: cancelMutate,
     isPending: false,
   });
+  useOmProjects.mockReturnValue({ data: [] });
 });
 
 afterEach(() => {
@@ -217,6 +221,25 @@ describe('ImportDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
     expect(cancelMutate).toHaveBeenCalledWith(
       { operationId: 'op-1', version: 4 },
+      expect.anything()
+    );
+  });
+
+  it('places the import in the default project when the projects API is present', () => {
+    useOmProjects.mockReturnValue({
+      data: [
+        { id: 'p-default', name: 'Default', is_default: true },
+        { id: 'p-prod', name: 'Production' },
+      ],
+    });
+    open();
+    expect(screen.getByRole('combobox')).toBeInTheDocument();
+    fillAndStart();
+    expect(triggerMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        seed_service_id: 'svc-1',
+        project_id: 'p-default',
+      }),
       expect.anything()
     );
   });
