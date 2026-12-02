@@ -363,6 +363,56 @@ func TestAssistantPanelOnlyFromSuccess(t *testing.T) {
 	}
 }
 
+// panelAddedResult is what pmm_create_panel returns when it added panel 4.
+func panelAddedResult() *mcp.CallToolResult {
+	return &mcp.CallToolResult{
+		Content:           []mcp.Content{&mcp.TextContent{Text: "Added panel 4 to your Home."}},
+		StructuredContent: map[string]any{"panel_id": float64(4), "dashboard_url": "/graph/d/pmm-home-u7"},
+	}
+}
+
+func TestAssistantOnePanelPerRequest(t *testing.T) {
+	t.Parallel()
+
+	s, model, session, h := newAssistantService(t)
+	expectSession(session, toolList(allowedTools...))
+	model.On("New", mock.Anything, messagesLen(1)).Return(loadMessage(t, "msg_create_panel.json"), nil).Once()
+	session.On("CallTool", mock.Anything, createPanelCall).Return(panelAddedResult(), nil).Once()
+	model.On("New", mock.Anything, messagesLen(3)).Return(loadMessage(t, "msg_create_panel.json"), nil).Once()
+	model.On("New", mock.Anything, mock.MatchedBy(func(p anthropic.BetaMessageNewParams) bool {
+		result := toolResultOf(p)
+		return len(p.Messages) == 5 && result != nil && result.IsError.Value &&
+			len(result.Content) == 1 && result.Content[0].OfText.Text == "This request already created a panel; finish with a short answer."
+	})).Return(loadMessage(t, "msg_end_turn.json"), nil).Once()
+
+	res := decodeAssistant(t, postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`))
+
+	assert.Equal(t, []assistantStep{
+		{Tool: "pmm_create_panel", OK: true, Summary: "Added panel 4 to your Home."},
+		{Tool: "pmm_create_panel", OK: false, Summary: "This request already created a panel; finish with a short answer."},
+	}, res.Steps)
+	assert.Equal(t, &createPanelResponse{PanelID: 4, DashboardURL: "/graph/d/pmm-home-u7"}, res.Panel)
+}
+
+func TestAssistantModelFailsAfterPanel(t *testing.T) {
+	t.Parallel()
+
+	s, model, session, h := newAssistantService(t)
+	expectSession(session, toolList(allowedTools...))
+	model.On("New", mock.Anything, messagesLen(1)).Return(loadMessage(t, "msg_create_panel.json"), nil).Once()
+	session.On("CallTool", mock.Anything, createPanelCall).Return(panelAddedResult(), nil).Once()
+	model.On("New", mock.Anything, messagesLen(3)).Return(nil, errUpstream).Once()
+
+	rec := postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`)
+
+	assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.JSONEq(t, `{
+		"message": "The panel was added, but the assistant could not finish its answer.",
+		"panel": {"panel_id": 4, "dashboard_url": "/graph/d/pmm-home-u7", "preview": null},
+		"steps": [{"tool": "pmm_create_panel", "ok": true, "summary": "Added panel 4 to your Home."}]
+	}`, rec.Body.String())
+}
+
 func TestAssistantStepLimit(t *testing.T) {
 	t.Parallel()
 

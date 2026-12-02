@@ -40,9 +40,13 @@ const (
 	maxPromptRunes      = 1000
 	maxStepSummaryRunes = 120
 
-	msgTimeout   = "I ran out of time."
-	msgRefusal   = "The model declined this request."
-	msgEnableMCP = "Enable MCP in PMM Settings to create panels from a prompt."
+	msgTimeout       = "I ran out of time."
+	msgRefusal       = "The model declined this request."
+	msgEnableMCP     = "Enable MCP in PMM Settings to create panels from a prompt."
+	msgOnePanel      = "This request already created a panel; finish with a short answer."
+	msgPanelNoAnswer = "The panel was added, but the assistant could not finish its answer."
+
+	createPanelTool = "pmm_create_panel"
 )
 
 // assistantTools are the MCP tools that the assistant may call.
@@ -175,11 +179,7 @@ func (s *Service) runAssistant(ctx context.Context, h http.Header, prompt string
 	for {
 		msg, err := s.model.New(ctx, params)
 		if err != nil {
-			if timedOut(ctx) {
-				res.Message = msgTimeout
-				return res, nil
-			}
-			return nil, fmt.Errorf("%w: %w", errModel, err)
+			return s.modelFailed(ctx, res, err)
 		}
 		params.Messages = append(params.Messages, msg.ToParam())
 
@@ -204,7 +204,7 @@ func (s *Service) runAssistant(ctx context.Context, h http.Header, prompt string
 				return res, nil
 			}
 
-			call := callTool(ctx, session, use)
+			call := callTool(ctx, session, use, res.Panel != nil)
 			res.Steps = append(res.Steps, assistantStep{Tool: use.Name, OK: !call.failed, Summary: stepSummary(call.text)})
 			if call.panel != nil {
 				res.Panel = call.panel
@@ -216,6 +216,23 @@ func (s *Service) runAssistant(ctx context.Context, h http.Header, prompt string
 			results = append(results, anthropic.NewBetaToolResultBlock(use.ID, cmp.Or(call.text, "No output."), call.failed))
 		}
 		params.Messages = append(params.Messages, anthropic.NewBetaUserMessage(results...))
+	}
+}
+
+// modelFailed ends a run whose model request failed, with what it did so far when it ran out of time or added a panel.
+func (s *Service) modelFailed(ctx context.Context, res *assistantResponse, err error) (*assistantResponse, error) {
+	switch {
+	case timedOut(ctx):
+		res.Message = msgTimeout
+		return res, nil
+	case res.Panel != nil:
+		if ctx.Err() == nil {
+			s.l.WithError(err).Warn("The model request failed after the assistant added a panel.")
+		}
+		res.Message = msgPanelNoAnswer
+		return res, nil
+	default:
+		return nil, fmt.Errorf("%w: %w", errModel, err)
 	}
 }
 
@@ -249,10 +266,13 @@ func toolParams(ctx context.Context, session toolSession) ([]anthropic.BetaToolU
 	return tools, nil
 }
 
-// callTool calls the MCP tool that use asks for. A tool outside assistantTools is refused.
-func callTool(ctx context.Context, session toolSession, use anthropic.BetaToolUseBlock) toolCall {
+// callTool calls the MCP tool that use asks for, refusing a tool outside assistantTools and a panel after the first.
+func callTool(ctx context.Context, session toolSession, use anthropic.BetaToolUseBlock, panelCreated bool) toolCall {
 	if !slices.Contains(assistantTools, use.Name) {
 		return toolCall{text: use.Name + " is not available to the Home assistant.", failed: true}
+	}
+	if use.Name == createPanelTool && panelCreated {
+		return toolCall{text: msgOnePanel, failed: true}
 	}
 	res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: use.Name, Arguments: use.Input})
 	if err != nil {
@@ -267,7 +287,7 @@ func callTool(ctx context.Context, session toolSession, use anthropic.BetaToolUs
 		}
 	}
 	call := toolCall{text: strings.Join(parts, "\n"), failed: res.IsError}
-	if use.Name == "pmm_create_panel" && !res.IsError {
+	if use.Name == createPanelTool && !res.IsError {
 		call.panel = decodePanel(res.StructuredContent)
 	}
 	return call
