@@ -1242,7 +1242,6 @@ func (m *MySQLRTA) readLockEdges(ctx context.Context, source lockSource) (*sourc
 			WaitDuration:               edge.waitDuration,
 			BlockerTransactionDuration: edge.blockerTrxDuration,
 			BlockingLockMode:           edge.blockingMode,
-			BlockingLockPending:        edge.blockingPending,
 		})
 	}
 

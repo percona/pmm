@@ -45,15 +45,6 @@ const IDLE_COMMAND = 'Sleep';
 const durationText = (duration?: string | null): string =>
   duration ? formatDurationSeconds(parseDuration(duration) / 1000) : '';
 
-// A pending mode is one the blocker has not been granted yet, such as a queued DDL's EXCLUSIVE.
-const blockerModeText = ({
-  blockingLockMode,
-  blockingLockPending,
-}: BlockingTransaction): string | undefined =>
-  blockingLockMode && blockingLockPending
-    ? Messages.pendingMode(blockingLockMode)
-    : blockingLockMode;
-
 const Fact: FC<{ title: string; value?: string }> = ({ title, value }) =>
   value ? (
     <Grid size={{ xs: 6 }}>
@@ -112,7 +103,7 @@ const BlockerList: FC<{ title: string; blockers: BlockingTransaction[] }> = ({
               fontFamily="Roboto Mono, monospace"
               color="text.secondary"
             >
-              {blockerModeText(blocker)}
+              {blocker.blockingLockMode}
             </Typography>
           )}
           {blocker.root && <Chip color="warning" label={Messages.root} />}
@@ -288,7 +279,7 @@ const BlockedByPanel: FC<Props> = ({
           {sole && (
             <Fact
               title={Messages.titles.blockingMode}
-              value={blockerModeText(sole)}
+              value={sole.blockingLockMode}
             />
           )}
         </Grid>

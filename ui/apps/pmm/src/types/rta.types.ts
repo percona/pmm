@@ -135,8 +135,6 @@ export interface BlockingTransaction {
   blockingLockMode?: string;
   // blockingQuery is incomplete; see QueryMySQLData.queryTextTruncated.
   blockingQueryTruncated?: boolean;
-  // blockingLockMode is a metadata lock the blocker is still waiting for, not one it holds.
-  blockingLockPending?: boolean;
 }
 
 // TODO: Add other service types when available

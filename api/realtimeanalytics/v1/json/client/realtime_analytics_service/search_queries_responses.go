@@ -1158,16 +1158,13 @@ type SearchQueriesOKBodyQueriesItems0MySQLPayloadBlockedByItems0 struct {
 	// Several blockers of a statement can be marked; none are when the lock graph is a cycle.
 	Root bool `json:"root,omitempty"`
 
-	// Lock mode this transaction holds on the contended object, e.g. "X,REC_NOT_GAP" or "SHARED_READ",
-	// or waits for when blocking_lock_pending is set; empty when the server did not report one.
+	// Lock mode this transaction holds on the contended object, e.g. "X,REC_NOT_GAP" for a row
+	// lock or "SHARED_READ" for a metadata lock. Empty when the server did not report one.
+	// For a blocker still waiting for its own metadata lock, such as a queued DDL, it is the mode it waits for.
 	BlockingLockMode string `json:"blocking_lock_mode,omitempty"`
 
 	// True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.
 	BlockingQueryTruncated bool `json:"blocking_query_truncated,omitempty"`
-
-	// True when blocking_lock_mode is a metadata lock this transaction is still waiting for, such as
-	// a pending DDL's EXCLUSIVE, which takes priority over this statement's request.
-	BlockingLockPending bool `json:"blocking_lock_pending,omitempty"`
 }
 
 // Validate validates this search queries OK body queries items0 my SQL payload blocked by items0
