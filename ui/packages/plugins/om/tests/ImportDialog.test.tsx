@@ -220,4 +220,35 @@ describe('ImportDialog', () => {
       expect.anything()
     );
   });
+
+  it('offers the show-a-command route with no credential', () => {
+    open();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show a command to run/i })
+    );
+    expect(
+      screen.getByRole('button', { name: /^Show command$/i })
+    ).toBeEnabled();
+    expect(
+      screen.queryByLabelText(/Administrator username/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the createUser command the trigger returns and verifies it ran', () => {
+    triggerMutate.mockImplementation((_body, opts) =>
+      opts?.onSuccess?.({
+        operation_id: 'op-1',
+        show_command:
+          'db.getSiblingDB("admin").createUser({user: "pmm_automation"})',
+      })
+    );
+    withOperation(operation({ status: 'checking' }));
+    open();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Show a command to run/i })
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Show command$/i }));
+    expect(screen.getByDisplayValue(/createUser/)).toBeInTheDocument();
+    expect(screen.getByText(/PMM is verifying/i)).toBeInTheDocument();
+  });
 });
