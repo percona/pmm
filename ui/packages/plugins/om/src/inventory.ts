@@ -153,6 +153,14 @@ export interface OmHostCluster {
   name: string;
 }
 
+/** One importable replica set a host carries, as the seed service Import expands from. */
+export interface OmImportSeed {
+  /** The monitored MongoDB service the import wizard seeds from. */
+  service_id: string;
+  /** The replica set's name, for the menu label. */
+  name: string;
+}
+
 /** Whether a host carries a database PMM Operations manages, not merely monitors. */
 export function hostHasManagedService(
   host: Pick<OmInventoryHost, 'services'>
@@ -223,6 +231,43 @@ export function releasableClustersOf(
     cluster_id,
     name,
   }));
+}
+
+/**
+ * The replica sets on a host that Import offers, one per distinct set, each with a seed service.
+ *
+ * Import adopts a monitored replica set as a managed cluster, seeded from one of its monitored
+ * MongoDB services. A set qualifies only when it is not already managed: a service with no managed
+ * record (a plain monitored replica set) or one still only monitored (a PMM-installed cluster
+ * migrated to monitored) is importable; a managed, importing or removing one is not, so the menu
+ * never offers what the backend would refuse. A standalone service with no replica set, and a
+ * sharded cluster, are skipped. Deduped by the managed record's cluster id when one exists, else by
+ * the replica-set name, so a host carrying several members of one set offers it once.
+ */
+export function importableServicesOf(
+  host: Pick<OmInventoryHost, 'services'>
+): OmImportSeed[] {
+  const byKey = new Map<string, OmImportSeed>();
+  for (const service of host.services) {
+    const importable =
+      service.cluster_status == null || service.cluster_status === 'monitored';
+    if (
+      !importable ||
+      !service.service_id ||
+      !service.replication_set ||
+      service.cluster_kind === 'sharded'
+    ) {
+      continue;
+    }
+    const key = service.om_cluster_id ?? service.replication_set;
+    if (!byKey.has(key)) {
+      byKey.set(key, {
+        service_id: service.service_id,
+        name: service.replication_set,
+      });
+    }
+  }
+  return [...byKey.values()];
 }
 
 /**
