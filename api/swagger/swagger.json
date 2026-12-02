@@ -34830,6 +34830,12 @@
                   "description": "The import operation's id. Poll GetOperation for its progress.",
                   "type": "string",
                   "x-order": 0
+                },
+                "show_command": {
+                  "description": "The mongosh createUser command to run on the database, for the show-a-command route (no admin\ncredential given). It carries the automation user's PMM-generated password, so it is returned\nonly here, never read back; run it on the primary, then PMM verifies the user before confirming.\nUnset for the admin-credential route.",
+                  "type": "string",
+                  "x-nullable": true,
+                  "x-order": 1
                 }
               }
             }

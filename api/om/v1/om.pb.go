@@ -4750,7 +4750,12 @@ func (x *TriggerImportRequest) GetProjectId() string {
 type TriggerImportResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The import operation's id. Poll GetOperation for its progress.
-	OperationId   string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// The mongosh createUser command to run on the database, for the show-a-command route (no admin
+	// credential given). It carries the automation user's PMM-generated password, so it is returned
+	// only here, never read back; run it on the primary, then PMM verifies the user before confirming.
+	// Unset for the admin-credential route.
+	ShowCommand   *string `protobuf:"bytes,2,opt,name=show_command,json=showCommand,proto3,oneof" json:"show_command,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4788,6 +4793,13 @@ func (*TriggerImportResponse) Descriptor() ([]byte, []int) {
 func (x *TriggerImportResponse) GetOperationId() string {
 	if x != nil {
 		return x.OperationId
+	}
+	return ""
+}
+
+func (x *TriggerImportResponse) GetShowCommand() string {
+	if x != nil && x.ShowCommand != nil {
+		return *x.ShowCommand
 	}
 	return ""
 }
@@ -8738,9 +8750,11 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\n" +
 	"tls_client\x18\a \x01(\tB\x04\x88\xb5\x18\x01R\ttlsClient\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\b \x01(\tR\tprojectId\":\n" +
+	"project_id\x18\b \x01(\tR\tprojectId\"y\n" +
 	"\x15TriggerImportResponse\x12!\n" +
-	"\foperation_id\x18\x01 \x01(\tR\voperationId\"p\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12,\n" +
+	"\fshow_command\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01H\x00R\vshowCommand\x88\x01\x01B\x0f\n" +
+	"\r_show_command\"p\n" +
 	"\x1fConfirmUninstallLivePlanRequest\x12*\n" +
 	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\x12!\n" +
 	"\aversion\x18\x02 \x01(\x05B\a\xfaB\x04\x1a\x02(\x01R\aversion\"R\n" +
@@ -9471,6 +9485,7 @@ func file_om_v1_om_proto_init() {
 	file_om_v1_om_proto_msgTypes[34].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[46].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[47].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[52].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[57].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[58].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[61].OneofWrappers = []any{}
