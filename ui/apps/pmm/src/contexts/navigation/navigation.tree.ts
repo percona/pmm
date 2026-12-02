@@ -87,7 +87,7 @@ export interface NavTreeInput {
 const withSection = (heading: NavItem, items: NavItem[]): NavItem[] =>
   items.length ? [heading, ...items] : [];
 
-// The sidebar, read top to bottom (see PMM-15353).
+// The sidebar, read top to bottom.
 export const buildNavTree = ({
   user,
   isLoggedIn,
