@@ -133,7 +133,6 @@ jobs:
 
       # per.co.na/pmm/X.Y.Z points to the release notes; pmm3-post-release-testing checks it.
       - name: Create the release notes short link
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         env:
           SHORTIO_API_KEY: ${{ secrets.SHORTIO_API_KEY }}
         run: |
