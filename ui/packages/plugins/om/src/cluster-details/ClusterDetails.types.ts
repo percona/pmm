@@ -1,0 +1,96 @@
+/**
+ * Copyright (C) 2026 Percona LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import type { OmService } from '../types';
+
+export type MemberRole = 'primary' | 'secondary' | 'arbiter' | 'router';
+
+/** Which readings the Members table shows. */
+export type MemberView = 'database' | 'infrastructure';
+
+export interface MemberGroup {
+  /** Sorts groups in display order and tells them apart. */
+  key: string;
+  label: string;
+}
+
+/** One member's live readings; a missing one was not collected. */
+export interface MemberMetrics {
+  opsPerSecond?: number;
+  /** Assertions per operation. */
+  errorRatio?: number;
+  connections?: number;
+  memoryRatio?: number;
+  networkBytesPerSecond?: number;
+  /** Of the filesystem holding the data directory. */
+  diskUsedRatio?: number;
+  diskFreeBytes?: number;
+  /** How long the free space lasts at the last 6 hours' rate; absent when not shrinking. */
+  diskDaysLeft?: number;
+}
+
+export interface ClusterMetrics {
+  /** Keyed by service id. */
+  members: Record<string, MemberMetrics>;
+  region?: string;
+  fcv?: number;
+  writeLatencyMs?: number;
+  writeLatencyBaselineMs?: number;
+  lastBackupAt: string | null;
+  pitrEnabled?: boolean;
+}
+
+/** Whether the cluster's readings have arrived, or could not be read. */
+export type MetricsStatus = 'pending' | 'unavailable' | 'ready';
+
+export interface MemberRow extends OmService {
+  /** Absent until the readings arrive, and when the member has no service id. */
+  metrics?: MemberMetrics;
+  metricsStatus: MetricsStatus;
+}
+
+/** How loud an alert or a failed advisor check is, worst first. */
+export type AttentionSeverity = 'critical' | 'warning' | 'info';
+
+export interface ClusterAlert {
+  id: string;
+  title: string;
+  severity: AttentionSeverity;
+  /** The service, node or cluster the alert fires for. */
+  entity: string;
+  startsAt: string;
+}
+
+export interface Recommendation {
+  id: string;
+  title: string;
+  description: string;
+  severity: AttentionSeverity;
+  entity: string;
+  readMoreUrl?: string;
+}
+
+export type EventCategory = 'alert' | 'operation' | 'stateChange' | 'backup';
+
+export interface ClusterEvent {
+  id: string;
+  at: string;
+  category: EventCategory;
+  entity: string;
+  text: string;
+  source: string;
+}

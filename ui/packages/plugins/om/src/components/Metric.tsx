@@ -16,7 +16,7 @@
  */
 
 import { UNMEASURED } from '../constants';
-import { formatCompactDuration } from '../format';
+import { formatCompactDuration, formatPercent } from '../format';
 import { Unavailable } from './Unavailable';
 
 /**
@@ -30,7 +30,7 @@ export const Percent = ({ value }: { value: number }) => {
   if (value === UNMEASURED) {
     return <Unavailable reason="metric_not_collected" />;
   }
-  return <>{value.toFixed(1)}%</>;
+  return <>{formatPercent(value)}</>;
 };
 
 /**
