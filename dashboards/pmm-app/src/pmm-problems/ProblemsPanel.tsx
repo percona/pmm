@@ -2,7 +2,7 @@ import React, {
   FC, useCallback, useEffect, useState,
 } from 'react';
 import { css } from '@emotion/css';
-import { GrafanaTheme2, dateTimeFormatTimeAgo } from '@grafana/data';
+import { GrafanaTheme2, PanelProps, dateTimeFormatTimeAgo } from '@grafana/data';
 import { locationService } from '@grafana/runtime';
 import { useStyles2, useTheme2 } from '@grafana/ui';
 import { getProblems } from './problems.service';
@@ -29,6 +29,10 @@ const getStyles = (theme: GrafanaTheme2) => {
   const messagePadding = '8px';
 
   return {
+    scroll: css`
+    box-sizing: border-box;
+    overflow-y: auto;
+  `,
     table: css`
     width: 100%;
     border-collapse: collapse;
@@ -95,7 +99,7 @@ const openProblem = (url: string) => {
   window.open(url, '_top');
 };
 
-export const ProblemsPanel: FC = () => {
+export const ProblemsPanel: FC<PanelProps> = ({ height }) => {
   const styles = useStyles2(getStyles);
   const theme = useTheme2();
   const [data, setData] = useState<ProblemsResponse | null>(null);
@@ -128,7 +132,7 @@ export const ProblemsPanel: FC = () => {
   const skipped = data.skipped ?? [];
 
   return (
-    <div>
+    <div className={styles.scroll} style={{ height }}>
       {failed && <div className={styles.footnote}>Couldn&apos;t load problems</div>}
       {data.problems.length === 0 ? (
         <div className={styles.message}>Nothing needs attention</div>

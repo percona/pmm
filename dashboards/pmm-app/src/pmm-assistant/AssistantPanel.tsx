@@ -32,6 +32,8 @@ const getStyles = (theme: GrafanaTheme2) => {
       flex-direction: column;
       gap: ${gap};
       padding: ${gap};
+      box-sizing: border-box;
+      overflow-y: auto;
     `,
     muted: css`
       color: ${secondaryText};
@@ -63,7 +65,7 @@ const errorText = (e: unknown): string => {
   return GENERIC_ERROR;
 };
 
-export const AssistantPanel: FC<PanelProps> = ({ replaceVariables }) => {
+export const AssistantPanel: FC<PanelProps> = ({ replaceVariables, height }) => {
   const styles = useStyles2(getStyles);
   const [summary, setSummary] = useState<string | null>(null);
   const [noModel, setNoModel] = useState(false);
@@ -149,7 +151,7 @@ export const AssistantPanel: FC<PanelProps> = ({ replaceVariables }) => {
   };
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} style={{ height }}>
       {summary && <div>{summary}</div>}
       {noModel ? (
         <div className={styles.muted}>{NO_MODEL_TEXT}</div>

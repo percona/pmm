@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { createTheme } from '@grafana/data';
+import { PanelProps, createTheme } from '@grafana/data';
 import { locationService } from '@grafana/runtime';
 import { ProblemsPanel } from './ProblemsPanel';
 import { getProblems } from './problems.service';
@@ -11,6 +11,9 @@ jest.mock('@grafana/runtime', () => ({
 }));
 
 const getProblemsMock = getProblems as jest.MockedFunction<typeof getProblems>;
+
+const PANEL_HEIGHT = 300;
+const props = { height: PANEL_HEIGHT } as unknown as PanelProps;
 
 const twoProblems = {
   problems: [
@@ -36,9 +39,18 @@ describe('ProblemsPanel', () => {
     jest.clearAllMocks();
   });
 
+  it('scrolls the list within the panel height', async () => {
+    getProblemsMock.mockResolvedValue(twoProblems);
+    render(<ProblemsPanel {...props} />);
+
+    const table = await screen.findByRole('table');
+
+    expect(table.parentElement).toHaveStyle({ height: `${PANEL_HEIGHT}px`, overflowY: 'auto' });
+  });
+
   it('renders the problems in the order received with source labels', async () => {
     getProblemsMock.mockResolvedValue(twoProblems);
-    render(<ProblemsPanel />);
+    render(<ProblemsPanel {...props} />);
 
     expect(await screen.findByText('Replication stopped')).toBeTruthy();
     const rows = screen.getAllByRole('row').slice(1);
@@ -63,7 +75,7 @@ describe('ProblemsPanel', () => {
         source: 'health' as const,
       })),
     });
-    render(<ProblemsPanel />);
+    render(<ProblemsPanel {...props} />);
 
     expect(await screen.findByText('critical problem')).toBeTruthy();
     const expected = {
@@ -80,21 +92,21 @@ describe('ProblemsPanel', () => {
 
   it('shows the empty state', async () => {
     getProblemsMock.mockResolvedValue({ problems: [] });
-    render(<ProblemsPanel />);
+    render(<ProblemsPanel {...props} />);
 
     expect(await screen.findByText('Nothing needs attention')).toBeTruthy();
   });
 
   it('shows what was not checked', async () => {
     getProblemsMock.mockResolvedValue({ problems: [], skipped: ['advisors'] });
-    render(<ProblemsPanel />);
+    render(<ProblemsPanel {...props} />);
 
     expect(await screen.findByText('Not checked: advisors')).toBeTruthy();
   });
 
   it('shows an error when loading fails', async () => {
     getProblemsMock.mockRejectedValue(new Error('boom'));
-    render(<ProblemsPanel />);
+    render(<ProblemsPanel {...props} />);
 
     expect(await screen.findByText('Couldn\'t load problems')).toBeTruthy();
   });
@@ -107,7 +119,7 @@ describe('ProblemsPanel', () => {
     });
     const open = jest.spyOn(window, 'open').mockImplementation(() => null);
 
-    render(<ProblemsPanel />);
+    render(<ProblemsPanel {...props} />);
 
     fireEvent.click(await screen.findByText('Replication stopped'));
 
@@ -120,7 +132,7 @@ describe('ProblemsPanel', () => {
     getProblemsMock.mockResolvedValue({ problems: [twoProblems.problems[1]] });
     const open = jest.spyOn(window, 'open').mockImplementation(() => null);
 
-    render(<ProblemsPanel />);
+    render(<ProblemsPanel {...props} />);
 
     fireEvent.click(await screen.findByText('Slow query'));
 
@@ -135,7 +147,7 @@ describe('ProblemsPanel', () => {
     });
     const open = jest.spyOn(window, 'open').mockImplementation(() => null);
 
-    render(<ProblemsPanel />);
+    render(<ProblemsPanel {...props} />);
 
     fireEvent.click(await screen.findByText('Replication stopped'));
 

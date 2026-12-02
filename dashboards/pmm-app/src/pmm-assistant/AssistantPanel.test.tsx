@@ -24,7 +24,10 @@ const UID_VARIABLE = ['$', '{__dashboard.uid}'].join('');
 let homeUid = 'pmm-home-u0';
 let homeCount = 0;
 
+const PANEL_HEIGHT = 300;
+
 const makeProps = (uid = homeUid) => ({
+  height: PANEL_HEIGHT,
   replaceVariables: (s: string) => (s === UID_VARIABLE ? uid : s),
 } as unknown as PanelProps);
 
@@ -68,6 +71,14 @@ describe('AssistantPanel', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('scrolls its content within the panel height', async () => {
+    render(<AssistantPanel {...makeProps()} />);
+
+    const summary = await screen.findByText('All good');
+
+    expect(summary.parentElement).toHaveStyle({ height: `${PANEL_HEIGHT}px`, overflowY: 'auto' });
   });
 
   it('shows the summary', async () => {
