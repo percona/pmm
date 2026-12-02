@@ -23,10 +23,19 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// importSteps returns the import's post-confirm catalogue, the steps that create or verify PMM's
-// automation user; they land with the import_check scan phase.
-func importSteps(_ *models.OmOperation) []StepPlan {
-	return nil
+// importSteps returns the import's post-confirm catalogue: the admin-creds route creates PMM's automation
+// user on the replica set, while the show-command route has the operator run createUser and dispatches none.
+func importSteps(op *models.OmOperation) []StepPlan {
+	params := importParamsOf(op)
+	if params.Route != importRouteAdminCreds {
+		return nil
+	}
+	return []StepPlan{{
+		Phase:      importCreateUserPhase,
+		Step:       importCreateUserStep,
+		TargetKind: models.OmStepTargetReplicaSet,
+		TargetID:   params.ReplicaSetID,
+	}}
 }
 
 // importOnEnterRunning creates the cluster, members, secrets and owned items from the sealed plan when an
