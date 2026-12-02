@@ -76,12 +76,13 @@ func importOnEnterRunning(tx *reform.TX, op *models.OmOperation) error {
 // ensureAutomationSecret provisions the admin-creds import's automation credential once, cluster-scoped and
 // pending, so the createUser step reads it and the success hook promotes it; a show-command import has none.
 func ensureAutomationSecret(tx *reform.TX, op *models.OmOperation, params importParams) error {
-	if params.Route != importRouteAdminCreds {
+	if params.Route != importRouteAdminCreds && params.Route != importRouteShowCommand {
 		return nil
 	}
 	var existing int
 	err := tx.QueryRow(
-		"SELECT count(*) FROM om_secrets WHERE operation_id = $1 AND purpose = $2", op.ID, importSecretAutomation).Scan(&existing)
+		"SELECT count(*) FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND cluster_id IS NOT NULL",
+		op.ID, importSecretAutomation).Scan(&existing)
 	if err != nil {
 		return err
 	}
@@ -92,17 +93,56 @@ func ensureAutomationSecret(tx *reform.TX, op *models.OmOperation, params import
 	if err != nil {
 		return err
 	}
-	password, err := newRandomPassword()
+	password, err := automationPasswordForRoute(tx, op, params)
 	if err != nil {
-		return fmt.Errorf("failed to generate the automation password: %w", err)
+		return err
 	}
 	operationID := op.ID
 	clusterID := params.ClusterID
 	username := automationUsername
-	return models.CreateOmSecret(tx.Querier, &models.OmSecret{
+	err = models.CreateOmSecret(tx.Querier, &models.OmSecret{
 		Purpose: importSecretAutomation, ClusterID: &clusterID, ReplicaSetRef: &replicaSetID,
 		OperationID: &operationID, Username: &username, Payload: password, Generation: models.OmSecretPending,
 	})
+	if err != nil {
+		return err
+	}
+	if params.Route == importRouteShowCommand {
+		_, err = tx.Exec(
+			"DELETE FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND cluster_id IS NULL",
+			op.ID, importSecretAutomation)
+	}
+	return err
+}
+
+// automationPasswordForRoute returns the password the cluster-scoped automation secret takes: a fresh one
+// for the admin-credential route, or the trigger-generated one the show-a-command route already displayed.
+func automationPasswordForRoute(tx *reform.TX, op *models.OmOperation, params importParams) (string, error) {
+	if params.Route == importRouteShowCommand {
+		return operationScopedAutomationPassword(tx, op.ID)
+	}
+	password, err := newRandomPassword()
+	if err != nil {
+		return "", fmt.Errorf("failed to generate the automation password: %w", err)
+	}
+	return password, nil
+}
+
+// operationScopedAutomationPassword reads the password the trigger generated and stored operation-scoped
+// for the show-a-command route, the one the shown command set on the database.
+func operationScopedAutomationPassword(tx *reform.TX, operationID string) (string, error) {
+	var secretID string
+	err := tx.QueryRow(
+		"SELECT id FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND cluster_id IS NULL AND generation = $3",
+		operationID, importSecretAutomation, models.OmSecretPending).Scan(&secretID)
+	if err != nil {
+		return "", fmt.Errorf("failed to find the operation's automation secret: %w", err)
+	}
+	secret, err := models.FindOmSecretByID(tx.Querier, secretID)
+	if err != nil {
+		return "", fmt.Errorf("failed to read the operation's automation secret: %w", err)
+	}
+	return secret.Payload, nil
 }
 
 // clusterReplicaSetID returns the id of a cluster's live replica set, the authentication domain its
@@ -193,7 +233,7 @@ func adoptAutomationUser(tx *reform.TX, op *models.OmOperation, clusterID string
 	var secretID string
 	var replicaSetID *string
 	err := tx.QueryRow(
-		"SELECT id, replica_set_ref FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND generation = $3",
+		"SELECT id, replica_set_ref FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND generation = $3 AND cluster_id IS NOT NULL",
 		op.ID, importSecretAutomation, models.OmSecretPending).Scan(&secretID, &replicaSetID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
