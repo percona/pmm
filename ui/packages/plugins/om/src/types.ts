@@ -986,3 +986,8 @@ export interface OmUninstallReport {
 export interface OmTriggerUninstallResponse {
   operation_id: string;
 }
+
+/** A checking release operation, from `POST /v1/om/clusters/{id}:release`. */
+export interface OmTriggerReleaseResponse {
+  operation_id: string;
+}
