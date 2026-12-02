@@ -18,22 +18,22 @@ PG_CONTAINER="pg-orders-02"
 # Calls PMM as the demo user; the credentials never appear on a command line.
 pmm_api() {
   local method="$1" path="$2" body="${3:-}"
-  local args=(-sk -X "$method" -K <(printf 'user = "%s:%s"\n' "$PMM_USER" "$PMM_PASSWORD"))
+  local args=(-sk -X "$method")
   if [[ -n "$body" ]]; then
     args+=(-H 'Content-Type: application/json' -d "$body")
   fi
-  curl "${args[@]}" "${PMM_URL}${path}"
+  curl "${args[@]}" -K <(printf 'user = "%s:%s"\n' "$PMM_USER" "$PMM_PASSWORD") "${PMM_URL}${path}"
 }
 
 # pmm_api_status METHOD PATH [JSON_BODY]
 # Same, but prints only the HTTP status code.
 pmm_api_status() {
   local method="$1" path="$2" body="${3:-}"
-  local args=(-sk -o /dev/null -w '%{http_code}' -X "$method" -K <(printf 'user = "%s:%s"\n' "$PMM_USER" "$PMM_PASSWORD"))
+  local args=(-sk -o /dev/null -w '%{http_code}' -X "$method")
   if [[ -n "$body" ]]; then
     args+=(-H 'Content-Type: application/json' -d "$body")
   fi
-  curl "${args[@]}" "${PMM_URL}${path}"
+  curl "${args[@]}" -K <(printf 'user = "%s:%s"\n' "$PMM_USER" "$PMM_PASSWORD") "${PMM_URL}${path}"
 }
 
 # mysql_exec CONTAINER SQL

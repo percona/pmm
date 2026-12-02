@@ -29,26 +29,32 @@ start_replication() {
   mysql_exec "$MYSQL_REPLICA" "CHANGE REPLICATION SOURCE TO SOURCE_HOST='${MYSQL_SOURCE}', SOURCE_USER='repl', SOURCE_PASSWORD='demo-repl', SOURCE_AUTO_POSITION=1, GET_SOURCE_PUBLIC_KEY=1; START REPLICA"
 }
 
-# pmm_admin_add_if_missing SERVICE_NAME ARGS...
-pmm_admin_add_if_missing() {
-  local name="$1"
-  shift
-  if docker exec pmm-server pmm-admin list | grep -q "[[:space:]]${name}[[:space:]]"; then
+# register_service SERVICE_NAME TYPE PARAMS_JSON
+# Registers the service on the pmm-agent inside pmm-server through the API: that
+# agent's pmm-admin has no PMM credentials of its own.
+register_service() {
+  local name="$1" type="$2" params="$3"
+  if pmm_api GET /v1/inventory/services | grep -qE "\"service_name\": *\"${name}\""; then
     echo "${name} already registered in PMM"
     return
   fi
   echo "Registering ${name} in PMM"
-  docker exec pmm-server pmm-admin add "$@" --service-name="$name"
+  local response
+  response=$(pmm_api POST /v1/management/services \
+    "{\"${type}\": {\"pmm_agent_id\": \"pmm-server\", \"node_id\": \"pmm-server\", \"service_name\": \"${name}\", ${params}}}")
+  if [[ "$response" != *'"service_id"'* ]]; then
+    echo "Registering ${name} failed: ${response}" >&2
+    return 1
+  fi
 }
 
 register_services() {
-  pmm_admin_add_if_missing "$MYSQL_REPLICA" mysql \
-    --username=pmm --password=demo-pmm --host="$MYSQL_REPLICA" --port=3306 --query-source=perfschema
-  pmm_admin_add_if_missing mysql-prod-source mysql \
-    --username=pmm --password=demo-pmm --host="$MYSQL_SOURCE" --port=3306 --query-source=perfschema
-  pmm_admin_add_if_missing "$PG_CONTAINER" postgresql \
-    --username=postgres --password="$PG_PASSWORD" --host="$PG_CONTAINER" --port=5432 \
-    --database=orders --query-source=pgstatements
+  register_service "$MYSQL_REPLICA" mysql \
+    "\"address\": \"${MYSQL_REPLICA}\", \"port\": 3306, \"username\": \"pmm\", \"password\": \"demo-pmm\", \"qan_mysql_perfschema\": true"
+  register_service mysql-prod-source mysql \
+    "\"address\": \"${MYSQL_SOURCE}\", \"port\": 3306, \"username\": \"pmm\", \"password\": \"demo-pmm\", \"qan_mysql_perfschema\": true"
+  register_service "$PG_CONTAINER" postgresql \
+    "\"address\": \"${PG_CONTAINER}\", \"port\": 5432, \"database\": \"orders\", \"username\": \"postgres\", \"password\": \"${PG_PASSWORD}\", \"qan_postgresql_pgstatements_agent\": true"
 }
 
 start_databases
