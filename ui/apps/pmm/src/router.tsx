@@ -22,6 +22,7 @@ import {
   Redirect,
   SettingsRedirect,
   advisorsRedirects,
+  alertingTemplatesRedirects,
 } from 'components/redirect';
 import {
   Agents,
@@ -285,6 +286,7 @@ const router = createBrowserRouter(
               element: <EditServiceRedirect />,
             },
             ...advisorsRedirects,
+            ...alertingTemplatesRedirects,
             // Grafana routes are handled at the Main component level
             {
               path: 'graph/*',

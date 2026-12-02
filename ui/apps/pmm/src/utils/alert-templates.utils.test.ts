@@ -3,13 +3,18 @@ import {
   beautifyUnit,
   durationToSeconds,
   formatCreatedAt,
+  formatDatasource,
+  formatExpression,
+  getDatasourceColor,
   getTemplateExportFilename,
   isDynamicTemplate,
   isTemplateEditable,
   paramValueKey,
   secondsToDuration,
+  usesClickHouse,
 } from 'utils/alert-templates.utils';
 import {
+  DatasourceType,
   ParamType,
   ParamUnit,
   Severity,
@@ -122,6 +127,87 @@ describe('alert-templates.utils', () => {
       expect(paramValueKey(ParamType.FLOAT)).toBe('float');
       expect(paramValueKey(ParamType.STRING)).toBe('string');
       expect(paramValueKey(ParamType.UNSPECIFIED)).toBeNull();
+    });
+  });
+
+  describe('formatDatasource', () => {
+    it('shows Metrics for an unset or Metrics datasource', () => {
+      expect(formatDatasource(undefined)).toBe('Metrics');
+      expect(formatDatasource(DatasourceType.UNSPECIFIED)).toBe('Metrics');
+      expect(formatDatasource(DatasourceType.METRICS)).toBe('Metrics');
+    });
+
+    it('shows ClickHouse for a ClickHouse datasource', () => {
+      expect(formatDatasource(DatasourceType.CLICKHOUSE)).toBe('ClickHouse');
+    });
+  });
+
+  describe('getDatasourceColor', () => {
+    it('gives ClickHouse its own color', () => {
+      expect(getDatasourceColor(undefined)).toBe('default');
+      expect(getDatasourceColor(DatasourceType.UNSPECIFIED)).toBe('default');
+      expect(getDatasourceColor(DatasourceType.METRICS)).toBe('default');
+      expect(getDatasourceColor(DatasourceType.CLICKHOUSE)).toBe('info');
+    });
+  });
+
+  describe('usesClickHouse', () => {
+    const withQueries = (queries: Template['queries']): Template => ({
+      ...makeTemplate(TemplateSource.BUILT_IN),
+      queries,
+    });
+
+    it('is true when any query runs against ClickHouse', () => {
+      expect(
+        usesClickHouse(
+          withQueries([
+            { refId: 'A', expr: 'up', datasource: DatasourceType.METRICS },
+            {
+              refId: 'B',
+              expr: 'SELECT 1',
+              datasource: DatasourceType.CLICKHOUSE,
+            },
+          ])
+        )
+      ).toBe(true);
+    });
+
+    it('is false for Metrics queries, queries without a datasource, or no queries', () => {
+      expect(
+        usesClickHouse(
+          withQueries([
+            { refId: 'A', expr: 'up', datasource: DatasourceType.METRICS },
+          ])
+        )
+      ).toBe(false);
+      expect(usesClickHouse(withQueries([{ refId: 'A', expr: 'up' }]))).toBe(
+        false
+      );
+      expect(usesClickHouse(makeTemplate(TemplateSource.BUILT_IN))).toBe(false);
+      expect(usesClickHouse(null)).toBe(false);
+      expect(usesClickHouse(undefined)).toBe(false);
+    });
+  });
+
+  describe('formatExpression', () => {
+    it('prefixes a reduce step with its reducer', () => {
+      expect(
+        formatExpression({
+          refId: 'B',
+          type: 'reduce',
+          reducer: 'max',
+          expression: '$A',
+        })
+      ).toBe('reduce(max): $A');
+    });
+
+    it('shows other steps, and a reduce step without a reducer, as is', () => {
+      expect(
+        formatExpression({ refId: 'C', type: 'math', expression: '$B > 0' })
+      ).toBe('$B > 0');
+      expect(
+        formatExpression({ refId: 'B', type: 'reduce', expression: '$A' })
+      ).toBe('$A');
     });
   });
 });

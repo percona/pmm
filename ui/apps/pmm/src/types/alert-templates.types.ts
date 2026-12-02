@@ -50,6 +50,12 @@ export enum TemplateCategory {
   QAN = 'TEMPLATE_CATEGORY_QAN',
 }
 
+export enum DatasourceType {
+  UNSPECIFIED = 'DATASOURCE_TYPE_UNSPECIFIED',
+  METRICS = 'DATASOURCE_TYPE_METRICS',
+  CLICKHOUSE = 'DATASOURCE_TYPE_CLICKHOUSE',
+}
+
 export interface BoolParamDefinition {
   default?: boolean;
 }
@@ -79,14 +85,18 @@ export interface ParamDefinition {
 export interface TemplateQuery {
   refId: string;
   expr: string;
+  // Absent from older servers, whose queries all run against Metrics.
+  datasource?: DatasourceType;
 }
 
 export interface TemplateExpression {
   refId: string;
-  // Expression type; currently only "math".
+  // Expression type, e.g. "math" or "reduce".
   type: string;
   // References other steps by ref ID, e.g. "$A > [[ .threshold ]]".
   expression: string;
+  // Reduce function of a "reduce" step, e.g. "max".
+  reducer?: string;
 }
 
 export interface Template {

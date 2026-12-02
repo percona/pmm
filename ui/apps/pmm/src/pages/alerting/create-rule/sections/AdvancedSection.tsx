@@ -5,8 +5,13 @@ import AccordionSummary from '@mui/material/AccordionSummary';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { CodeBlock } from '@percona/peak-ui';
-import { Template } from 'types/alert-templates.types';
+import { Chip, CodeBlock } from '@percona/peak-ui';
+import { DatasourceType, Template } from 'types/alert-templates.types';
+import {
+  formatDatasource,
+  formatExpression,
+  getDatasourceColor,
+} from 'utils/alert-templates.utils';
 import { Messages } from '../CreateAlertFromTemplate.messages';
 
 interface Props {
@@ -26,18 +31,36 @@ const Block: FC<BlockProps> = ({ title, testId, children }) => (
   </Stack>
 );
 
+interface StepProps {
+  refId: string;
+  value: string;
+  testId: string;
+  badge?: ReactNode;
+}
+
 // One query/expression step of a multi-expression template, labelled by its ref ID.
-const Step: FC<{ refId: string; value: string; testId: string }> = ({
-  refId,
-  value,
-  testId,
-}) => (
+const Step: FC<StepProps> = ({ refId, value, testId, badge }) => (
   <Stack gap={0.5}>
-    <Typography variant="caption" color="text.secondary">
-      {`${refId}:`}
-    </Typography>
+    <Stack direction="row" alignItems="center" gap={1}>
+      <Typography variant="caption" color="text.secondary">
+        {`${refId}:`}
+      </Typography>
+      {badge}
+    </Stack>
     <CodeBlock content={value} copyable wrap data-testid={testId} />
   </Stack>
+);
+
+const DatasourceChip: FC<{ datasource?: DatasourceType; testId: string }> = ({
+  datasource,
+  testId,
+}) => (
+  <Chip
+    size="small"
+    label={formatDatasource(datasource)}
+    color={getDatasourceColor(datasource)}
+    data-testid={testId}
+  />
 );
 
 // Read-only view of the template's underlying queries. Params are still shown as
@@ -66,6 +89,12 @@ export const AdvancedSection: FC<Props> = ({ template }) => {
                   refId={query.refId}
                   value={query.expr}
                   testId={`template-query-${query.refId}`}
+                  badge={
+                    <DatasourceChip
+                      datasource={query.datasource}
+                      testId={`template-query-${query.refId}-datasource`}
+                    />
+                  }
                 />
               ))}
             </Block>
@@ -79,7 +108,7 @@ export const AdvancedSection: FC<Props> = ({ template }) => {
                 <Step
                   key={expression.refId}
                   refId={expression.refId}
-                  value={expression.expression}
+                  value={formatExpression(expression)}
                   testId={`template-expression-${expression.refId}`}
                 />
               ))}

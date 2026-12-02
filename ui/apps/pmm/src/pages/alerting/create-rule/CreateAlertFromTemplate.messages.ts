@@ -66,6 +66,8 @@ export const Messages = {
     type: 'Operator',
     regexp: 'Value / regexp',
     remove: 'Remove filter',
+    qanHint:
+      "For Query Analytics (ClickHouse) templates, filters apply to the columns the query returns, e.g. service_name, node_name, region, environment. A label the query doesn't return counts as empty, as for metrics. Custom labels aren't available.",
   },
   filterTypes: {
     match: 'Matches (=~)',

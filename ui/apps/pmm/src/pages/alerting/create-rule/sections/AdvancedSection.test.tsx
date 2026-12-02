@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { TestWrapper } from 'utils/testWrapper';
 import {
+  DatasourceType,
   Severity,
   Template,
   TemplateCategory,
@@ -124,5 +125,43 @@ describe('AdvancedSection', () => {
   it('omits the rule alert when there is no summary annotation', () => {
     renderExpanded(multiExprTemplate);
     expect(screen.queryByTestId('template-alert')).not.toBeInTheDocument();
+  });
+
+  it('shows a datasource badge on each query, Metrics when unset', () => {
+    renderExpanded({
+      ...multiExprTemplate,
+      queries: [
+        {
+          refId: 'A',
+          expr: 'SELECT 1',
+          datasource: DatasourceType.CLICKHOUSE,
+        },
+        { refId: 'B', expr: 'up', datasource: DatasourceType.METRICS },
+        { refId: 'C', expr: 'up' },
+      ],
+    });
+
+    expect(screen.getByTestId('template-query-A-datasource')).toHaveTextContent(
+      'ClickHouse'
+    );
+    expect(screen.getByTestId('template-query-B-datasource')).toHaveTextContent(
+      'Metrics'
+    );
+    expect(screen.getByTestId('template-query-C-datasource')).toHaveTextContent(
+      'Metrics'
+    );
+  });
+
+  it('shows a reduce step with its reducer', () => {
+    renderExpanded({
+      ...multiExprTemplate,
+      expressions: [
+        { refId: 'B', type: 'reduce', reducer: 'max', expression: '$A' },
+      ],
+    });
+
+    expect(screen.getByTestId('template-expression-B')).toHaveTextContent(
+      'reduce(max): $A'
+    );
   });
 });

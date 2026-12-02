@@ -1,9 +1,12 @@
 import { parseDuration } from 'utils/duration.utils';
 import { formatTimestampWithTime } from 'utils/datetime.utils';
+import type { ChipProps } from '@percona/peak-ui';
 import {
+  DatasourceType,
   ParamType,
   ParamUnit,
   Template,
+  TemplateExpression,
   TemplateSource,
 } from 'types/alert-templates.types';
 
@@ -63,3 +66,33 @@ export const paramValueKey = (
       return null;
   }
 };
+
+const DATASOURCE_LABELS: Record<DatasourceType, string> = {
+  [DatasourceType.UNSPECIFIED]: 'Metrics',
+  [DatasourceType.METRICS]: 'Metrics',
+  [DatasourceType.CLICKHOUSE]: 'ClickHouse',
+};
+
+const DATASOURCE_COLORS: Record<DatasourceType, ChipProps['color']> = {
+  [DatasourceType.UNSPECIFIED]: 'default',
+  [DatasourceType.METRICS]: 'default',
+  [DatasourceType.CLICKHOUSE]: 'info',
+};
+
+export const formatDatasource = (
+  datasource: DatasourceType = DatasourceType.METRICS
+): string => DATASOURCE_LABELS[datasource];
+
+export const getDatasourceColor = (
+  datasource: DatasourceType = DatasourceType.METRICS
+): ChipProps['color'] => DATASOURCE_COLORS[datasource];
+
+export const usesClickHouse = (template?: Template | null): boolean =>
+  !!template?.queries?.some(
+    (query) => query.datasource === DatasourceType.CLICKHOUSE
+  );
+
+export const formatExpression = (expression: TemplateExpression): string =>
+  expression.type === 'reduce' && expression.reducer
+    ? `reduce(${expression.reducer}): ${expression.expression}`
+    : expression.expression;

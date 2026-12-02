@@ -107,7 +107,7 @@ export const CreateAlertFromTemplate: FC = () => {
             folders={folders}
             loadingFolders={loadingFolders}
           />
-          <FiltersSection />
+          <FiltersSection template={selectedTemplate} />
           <AdvancedSection template={selectedTemplate} />
           <Stack direction="row" gap={2} justifyContent="flex-end">
             <Button
