@@ -91,6 +91,36 @@ func TestSummaryCached(t *testing.T) {
 	}
 }
 
+func TestSummaryCacheIgnoresNumbersAndTimes(t *testing.T) {
+	t.Parallel()
+
+	problems := func(ratio, connections string, checked time.Time) mcp.ProblemsResult {
+		return mcp.ProblemsResult{Problems: []mcp.Problem{
+			{Severity: "warning", Service: "pg-orders-02", Node: "pg-node", What: "PostgreSQL connections in use (" + connections + ")", Source: "health"},
+			{Severity: "warning", Service: "pg-orders-02", What: "Query SELECT id FROM orders WHERE customer_id = ? is " + ratio + "× slower than the previous hour", Source: "qan"},
+			{Severity: "notice", Service: "mysql-prod-01", What: "Test database found", Source: "advisor", Since: &checked},
+		}}
+	}
+	first := problems("3.4", "92", time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
+	second := problems("5.1", "96", time.Date(2026, 12, 1, 10, 1, 0, 0, time.UTC))
+	slices.Reverse(second.Problems)
+	third := problems("5.1", "96", time.Date(2026, 12, 1, 10, 1, 0, 0, time.UTC))
+	third.Problems = append(third.Problems, mcp.Problem{Severity: "critical", Service: "mysql-prod-01", What: "MySQL replication running SQL", Source: "health"})
+
+	s, model, m, h := newSummaryService(t)
+	m.On("Problems", mock.Anything, h).Return(first, nil).Once()
+	m.On("Problems", mock.Anything, h).Return(second, nil).Once()
+	m.On("Problems", mock.Anything, h).Return(third, nil).Once()
+	model.On("New", mock.Anything, mock.AnythingOfType("anthropic.BetaMessageNewParams")).Return(loadMessage(t, "msg_summary.json"), nil).Twice()
+
+	for range 3 {
+		rec := getSummary(t, s, h)
+
+		assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		assert.JSONEq(t, `{"summary": "pg-orders-02 is close to max_connections and needs attention first."}`, rec.Body.String())
+	}
+}
+
 func TestSummaryRequestServerFallbacks(t *testing.T) {
 	t.Parallel()
 

@@ -23,7 +23,10 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 
@@ -75,9 +78,35 @@ func (s *Service) handleSummary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, summaryResponse{Summary: summary})
 }
 
-// summarize asks the model for a summary of problems and caches it for summaryTTL, keyed by the problems.
+// summaryKey identifies problems by what each one is, without the numbers and times that change from one load to the next.
+func summaryKey(problems []mcp.Problem) string {
+	noDigits := func(r rune) rune {
+		if unicode.IsDigit(r) {
+			return -1
+		}
+		return r
+	}
+	rows := make([]string, 0, len(problems))
+	for _, p := range problems {
+		rows = append(rows, strings.Join([]string{p.Severity, p.Source, p.Service, p.Node, strings.Map(noDigits, p.What)}, "\x1f"))
+	}
+	slices.Sort(rows)
+	sum := sha256.Sum256([]byte(strings.Join(rows, "\x1e")))
+	return hex.EncodeToString(sum[:])
+}
+
+// summarize asks the model for a summary of problems and caches it for summaryTTL, keyed by summaryKey.
 func (s *Service) summarize(ctx context.Context, problems []mcp.Problem) (string, error) {
-	// Links carry the current time, so they are left out of the key and of the model's input.
+	key := summaryKey(problems)
+
+	s.summariesMu.Lock()
+	cached, ok := s.summaries[key]
+	s.summariesMu.Unlock()
+	if ok && s.now().Before(cached.expires) {
+		return cached.summary, nil
+	}
+
+	// Links carry the current time and tell the model nothing.
 	unlinked := make([]mcp.Problem, 0, len(problems))
 	for _, p := range problems {
 		p.URL = ""
@@ -86,15 +115,6 @@ func (s *Service) summarize(ctx context.Context, problems []mcp.Problem) (string
 	data, err := json.Marshal(unlinked)
 	if err != nil {
 		return "", fmt.Errorf("encode the problems: %w", err)
-	}
-	sum := sha256.Sum256(data)
-	key := hex.EncodeToString(sum[:])
-
-	s.summariesMu.Lock()
-	cached, ok := s.summaries[key]
-	s.summariesMu.Unlock()
-	if ok && s.now().Before(cached.expires) {
-		return cached.summary, nil
 	}
 
 	msg, err := s.model.New(ctx, modelParams(summarySystemPrompt, "The problems, as JSON:\n"+string(data), summaryMaxTokens, summaryEffort, s.serverFallbacks))
