@@ -30,11 +30,6 @@ import (
 func importSealPlan(op *models.OmOperation, _ map[string]any, subjectFacts map[string]map[string]any) (SealOutcome, error) {
 	params := importParamsOf(op)
 	if len(params.Members) > 0 {
-		// The plan is sealed; the show-a-command route stays checking until PMM has verified the operator
-		// created the automation user, so an unverified import can never reach confirmation.
-		if params.Route == importRouteShowCommand && !importAutomationVerified(params.SeedHost, subjectFacts) {
-			return SealOutcome{Pending: true}, nil
-		}
 		return SealOutcome{}, nil
 	}
 	seedFacts, ok := subjectFacts[params.SeedHost]
@@ -61,17 +56,6 @@ func importSealPlan(op *models.OmOperation, _ map[string]any, subjectFacts map[s
 		return SealOutcome{}, status.Errorf(codes.Internal, "failed to seal the import plan: %s", err)
 	}
 	return SealOutcome{Params: sealed, Changed: true}, nil
-}
-
-// importAutomationVerified reports whether the import_check scan has confirmed the operator created PMM's
-// automation user, read from the seed subject's facts; absent or false keeps the import checking.
-func importAutomationVerified(seedHost string, subjectFacts map[string]map[string]any) bool {
-	facts, ok := subjectFacts[seedHost]
-	if !ok {
-		return false
-	}
-	verified, _ := facts[factAutomationVerified].(bool)
-	return verified
 }
 
 // buildImportMembers turns the seed's replSetGetConfig member list into preallocated import members, each

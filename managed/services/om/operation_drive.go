@@ -32,6 +32,7 @@ import (
 func driveChecking(
 	ctx context.Context, db *reform.DB, op *models.OmOperation, kind OperationKind, checkSet CheckSet,
 	facts map[string]any, ages map[string]time.Duration, subjectFacts map[string]map[string]any, scanRequester ScanRequester, checks CheckProvider,
+	verifier VerifyProvider,
 ) (StartOutcome, error) {
 	if op.ClusterID == nil && !kind.ClusterLess {
 		return "", errors.New("driver needs a cluster-scoped operation")
@@ -67,6 +68,15 @@ func driveChecking(
 	block := runBlockingRules(checkSet, CheckContext{ClusterID: clusterScope(op), Facts: facts, SubjectFacts: subjectFacts})
 	if block.Blocked {
 		return failChecking(ctx, db, op, block.Reason)
+	}
+	if kind.RequiresVerify != nil && kind.RequiresVerify(op) {
+		verified, verifyErr := runVerify(ctx, verifier, op)
+		if verifyErr != nil {
+			return "", verifyErr
+		}
+		if !verified {
+			return CheckVerifyPending, nil
+		}
 	}
 	if kind.Confirms(op.Trigger) {
 		return awaitConfirmation(ctx, db, op, digest, kind.confirmPhrase(op))
@@ -131,6 +141,14 @@ func requestRescan(op *models.OmOperation, scanRequester ScanRequester) (StartOu
 		return "", fmt.Errorf("failed to request rescan: %w", err)
 	}
 	return CheckRescanRequested, nil
+}
+
+// runVerify runs a kind's verification gate, erroring when a kind requires one but none is configured.
+func runVerify(ctx context.Context, verifier VerifyProvider, op *models.OmOperation) (bool, error) {
+	if verifier == nil {
+		return false, errors.New("operation requires verification but no verifier is configured")
+	}
+	return verifier.Verify(ctx, op)
 }
 
 // resealPlan writes a kind's rewritten params and bumps the plan revision, leaving the operation checking

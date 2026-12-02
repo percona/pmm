@@ -51,10 +51,6 @@ const (
 	factReplSetConfig = "import.replset_config"
 )
 
-// factAutomationVerified is the show-a-command route's gate: the import_check scan sets it on the seed
-// once PMM confirms the operator created the automation user, and the import stays checking until then.
-const factAutomationVerified = "import.automation_verified"
-
 // importFactMaxAge bounds how old an import-readiness fact may be before it reads as missing.
 const importFactMaxAge = 5 * time.Minute
 
@@ -131,7 +127,15 @@ func ImportKind() OperationKind {
 		CheckSet:       func(op *models.OmOperation) CheckSet { return importCheckSet(op) },
 		SealPlan:       importSealPlan,
 		Subjects:       importSubjects,
+		RequiresVerify: importRequiresVerify,
 	}
+}
+
+// importRequiresVerify gates the show-command route on a credentialed check that the operator created the
+// automation user; the admin-credential route creates it itself and needs no gate.
+func importRequiresVerify(op *models.OmOperation) bool {
+	params := importParamsOf(op)
+	return params.Route == importRouteShowCommand && len(params.Members) > 0
 }
 
 // importSubjects yields the seed host alone until SealPlan has expanded the plan, then one subject per
