@@ -4238,7 +4238,7 @@ type AddAgentOKBodyPostgresExporter struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation. Uses sslmode=required instead of verify-full.
+	// Skip TLS certificate validation: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// Custom user-assigned labels.
@@ -8083,7 +8083,7 @@ type AddAgentParamsBodyPostgresExporter struct {
 	// Use TLS for database connections.
 	TLS bool `json:"tls,omitempty"`
 
-	// Skip TLS certificate and hostname validation. Uses sslmode=required instead of verify-full.
+	// Skip TLS certificate validation: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TLSSkipVerify bool `json:"tls_skip_verify,omitempty"`
 
 	// Custom user-assigned labels.
