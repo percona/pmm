@@ -207,6 +207,50 @@ func TestProblemsHealthThresholdTemplateShowsValue(t *testing.T) {
 	}, problemsFrom(got, "health"))
 }
 
+const multiSampleTemplates = `{"templates":[
+	{"name":"t_rows","summary":"Many tables","severity":"SEVERITY_WARNING","expr":"rows_metric"},
+	{"name":"t_threshold","summary":"Threshold exceeded","severity":"SEVERITY_WARNING",
+	 "expr":"threshold_metric > [[ .threshold ]]",
+	 "params":[{"name":"threshold","type":"PARAM_TYPE_FLOAT","float":{"default":80}}]}]}`
+
+func multiSampleRoutes(rows, threshold string) map[string]fixture {
+	routes := problemsHealthRoutes()
+	routes["GET "+templatesPath] = fixture{body: []byte(multiSampleTemplates)}
+	routes[vmQuery+" ?rows_metric"] = fixture{body: []byte(`{"status":"success","data":{"resultType":"vector","result":[` + rows + `]}}`)}
+	routes[vmQuery+" ?threshold_metric"] = fixture{body: []byte(`{"status":"success","data":{"resultType":"vector","result":[` + threshold + `]}}`)}
+	return routes
+}
+
+func TestProblemsHealthOneRowPerServiceAndNode(t *testing.T) {
+	t.Parallel()
+
+	rows := `{"metric":{"service_name":"pg-a","node_name":"n1","relname":"t1"},"value":[1782379897,"1"]},
+		{"metric":{"service_name":"pg-a","node_name":"n1","relname":"t2"},"value":[1782379897,"1"]},
+		{"metric":{"service_name":"pg-a","node_name":"n1","relname":"t3"},"value":[1782379897,"1"]},
+		{"metric":{"service_name":"pg-a","node_name":"n1","relname":"t4"},"value":[1782379897,"1"]},
+		{"metric":{"service_name":"pg-b","node_name":"n1","relname":"t1"},"value":[1782379897,"1"]}`
+	got, _ := callProblems(t, multiSampleRoutes(rows, ""))
+
+	assert.Equal(t, []Problem{
+		{Severity: "warning", Service: "pg-a", Node: "n1", What: "Many tables", Source: "health"},
+		{Severity: "warning", Service: "pg-b", Node: "n1", What: "Many tables", Source: "health"},
+	}, problemsFrom(got, "health"))
+}
+
+func TestProblemsHealthValueOnlyForASingleSample(t *testing.T) {
+	t.Parallel()
+
+	threshold := `{"metric":{"service_name":"svc-a","relname":"t1"},"value":[1782379897,"90"]},
+		{"metric":{"service_name":"svc-a","relname":"t2"},"value":[1782379897,"95"]},
+		{"metric":{"service_name":"svc-b","relname":"t1"},"value":[1782379897,"91"]}`
+	got, _ := callProblems(t, multiSampleRoutes("", threshold))
+
+	assert.Equal(t, []Problem{
+		{Severity: "warning", Service: "svc-a", What: "Threshold exceeded", Source: "health"},
+		{Severity: "warning", Service: "svc-b", What: "Threshold exceeded (91)", Source: "health"},
+	}, problemsFrom(got, "health"))
+}
+
 func TestProblemsHealthDedupWithAlert(t *testing.T) {
 	t.Parallel()
 

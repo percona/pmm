@@ -102,7 +102,7 @@ func healthQuery(t alertTemplate) (string, bool, bool, error) {
 	return "(" + expr + ") " + m[2] + " " + rhs, false, true, nil
 }
 
-// healthProblems evaluates the shipped alert templates now and reports their non-zero samples, as Grafana would fire them.
+// healthProblems evaluates the shipped alert templates now and reports their non-zero samples, one row per template, service and node.
 func (s *Service) healthProblems(ctx context.Context, _ http.Header, auth callerAuth) ([]Problem, error) {
 	templates, err := s.api.AlertTemplates(ctx, auth)
 	if err != nil {
@@ -138,26 +138,42 @@ func (s *Service) healthProblems(ctx context.Context, _ http.Header, auth caller
 			l.WithError(err).Debug("Alert template query failed.")
 			continue
 		}
-		for _, sample := range samples {
-			if sample.Value == 0 {
-				continue
-			}
-			what := cmp.Or(t.Summary, t.Name)
-			if len(t.Params) > 0 && !isBool && !math.IsNaN(sample.Value) {
-				what += fmt.Sprintf(" (%.4g)", sample.Value)
-			}
-			out = append(out, Problem{
-				Severity:     normalizeSeverity(t.Severity),
-				Service:      sample.Labels["service_name"],
-				Node:         sample.Labels["node_name"],
-				What:         capAlertText(what),
-				Source:       sourceHealth,
-				templateName: t.Name,
-			})
-		}
+		out = append(out, templateProblems(t, isBool, samples)...)
 	}
 	if attempted > 0 && failed == attempted {
 		return nil, fmt.Errorf("every alert template query failed (%d)", attempted)
 	}
 	return out, nil
+}
+
+// templateProblems folds the firing samples of one template into one problem per service and node.
+// The value is shown only when a single sample fired for that service and node.
+func templateProblems(t alertTemplate, isBool bool, samples []metricSample) []Problem {
+	type rowKey struct{ service, node string }
+	index := map[rowKey]int{}
+	var out []Problem
+	for _, sample := range samples {
+		if sample.Value == 0 {
+			continue
+		}
+		key := rowKey{sample.Labels["service_name"], sample.Labels["node_name"]}
+		if i, ok := index[key]; ok {
+			out[i].What = capAlertText(cmp.Or(t.Summary, t.Name))
+			continue
+		}
+		what := cmp.Or(t.Summary, t.Name)
+		if len(t.Params) > 0 && !isBool && !math.IsNaN(sample.Value) {
+			what += fmt.Sprintf(" (%.4g)", sample.Value)
+		}
+		index[key] = len(out)
+		out = append(out, Problem{
+			Severity:     normalizeSeverity(t.Severity),
+			Service:      key.service,
+			Node:         key.node,
+			What:         capAlertText(what),
+			Source:       sourceHealth,
+			templateName: t.Name,
+		})
+	}
+	return out
 }
