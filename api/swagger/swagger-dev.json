@@ -39673,6 +39673,160 @@
         }
       }
     },
+    "/v1/om/operations/{operation_id}/importReport": {
+      "get": {
+        "description": "Returns what an import will adopt -- the replica set, its members, and whether PMM already monitors each -- with the credential route, whether it is ready to confirm, and the reviewed report digest. The redacted review the operator confirms against; carries no secret.",
+        "tags": [
+          "OmService"
+        ],
+        "summary": "Get an import operation's review report",
+        "operationId": "GetImportReport",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "The import operation to report on.",
+            "name": "operation_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "description": "GetImportReportResponse returns one import operation's review report.",
+              "type": "object",
+              "properties": {
+                "report": {
+                  "description": "ImportReport is an import operation's review report: the replica set PMM discovered and will adopt,\nfor the operator to review before confirming. It carries no secret -- the discovered topology and the\ncredential route, never the operation's params, the admin credential or the automation password.",
+                  "type": "object",
+                  "properties": {
+                    "operation_id": {
+                      "description": "The operation this report is for.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "cluster_id": {
+                      "description": "The cluster PMM will create, as its preallocated id. Unset until the plan is sealed.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 1
+                    },
+                    "replica_set_name": {
+                      "description": "The replica set being imported, by name.",
+                      "type": "string",
+                      "x-order": 2
+                    },
+                    "route": {
+                      "description": "How PMM creates its automation user: \"admin_creds\" (PMM creates it with the supplied admin\ncredential) or \"show_command\" (the operator runs createUser and PMM verifies it).",
+                      "type": "string",
+                      "x-order": 3
+                    },
+                    "origin": {
+                      "description": "Whether PMM creates the cluster record (\"imported\") or adopts an existing monitored one (\"installed\").",
+                      "type": "string",
+                      "x-order": 4
+                    },
+                    "report_digest": {
+                      "description": "The reviewed report's digest, echoing Operation.report_digest, to pass to ConfirmOperation. Unset\nuntil the operation awaits confirmation.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 5
+                    },
+                    "ready": {
+                      "description": "Whether the replica set is ready and the import can be confirmed.",
+                      "type": "boolean",
+                      "x-order": 6
+                    },
+                    "members": {
+                      "description": "Each member PMM discovered in the replica set.",
+                      "type": "array",
+                      "items": {
+                        "description": "ImportReportMember is one member in an import review report: the member PMM discovered and whether PMM\nalready monitors it.",
+                        "type": "object",
+                        "properties": {
+                          "member_id": {
+                            "description": "The member's preallocated id.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "host": {
+                            "description": "The host the member runs on.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "rs_member_id": {
+                            "description": "The member's _id in the replica-set configuration.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-order": 2
+                          },
+                          "is_arbiter": {
+                            "description": "Whether the member is an arbiter, which PMM reads without a credential and creates no user on.",
+                            "type": "boolean",
+                            "x-order": 3
+                          },
+                          "monitored": {
+                            "description": "Whether PMM already monitors this member, as a resolved node and service.",
+                            "type": "boolean",
+                            "x-order": 4
+                          },
+                          "node_id": {
+                            "description": "PMM's node id for the host, when the scan resolved one.",
+                            "type": "string",
+                            "x-nullable": true,
+                            "x-order": 5
+                          },
+                          "service_id": {
+                            "description": "PMM's service id for the member, when the scan resolved one.",
+                            "type": "string",
+                            "x-nullable": true,
+                            "x-order": 6
+                          }
+                        }
+                      },
+                      "x-order": 7
+                    }
+                  },
+                  "x-order": 0
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "format": "int32",
+                  "x-order": 0
+                },
+                "message": {
+                  "type": "string",
+                  "x-order": 1
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "@type": {
+                        "type": "string",
+                        "x-order": 0
+                      }
+                    },
+                    "additionalProperties": true
+                  },
+                  "x-order": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/om/operations/{operation_id}/uninstallReport": {
       "get": {
         "description": "Returns what an uninstall operation will remove -- the cluster, each member's host, the paths and packages the teardown deletes -- with each member's readiness, the confirm phrase and the reviewed report digest. The redacted review the operator confirms against; carries no secret.",
