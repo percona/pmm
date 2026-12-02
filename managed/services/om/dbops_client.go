@@ -57,6 +57,17 @@ type extensionsTriggerDbopsRunRequest struct {
 	Roles              []extensionsRoleSpec `json:"roles"`
 }
 
+// extensionsTriggerDropUserRequest carries the automation credential transiently; om_dbops authenticates
+// the drop as that user and never persists it.
+type extensionsTriggerDropUserRequest struct {
+	IdempotencyKey     string `json:"idempotency_key"`
+	ReplicaSetName     string `json:"replica_set_name"`
+	TargetHost         string `json:"target_host"`
+	Port               uint32 `json:"port"`
+	AutomationUsername string `json:"automation_username"`
+	AutomationPassword string `json:"automation_password"`
+}
+
 // Dbops run statuses, matching om_dbops's DbopsRunStatus values.
 const (
 	dbopsRunRunning = "running"
@@ -83,6 +94,20 @@ func (c *dbopsClient) triggerRun(ctx context.Context, req extensionsTriggerDbops
 
 	run := &extensionsDbopsRun{}
 	call := inventoryCall{method: http.MethodPost, path: "runs", body: req}
+	err := c.app.call(ctx, call, run)
+	if err != nil {
+		return nil, err
+	}
+	return run, nil
+}
+
+// triggerDrop dispatches one dropUser against the resolved primary, idempotent on the request's key.
+func (c *dbopsClient) triggerDrop(ctx context.Context, req extensionsTriggerDropUserRequest) (*extensionsDbopsRun, error) {
+	ctx, cancel := context.WithTimeout(ctx, dbopsRequestTimeout)
+	defer cancel()
+
+	run := &extensionsDbopsRun{}
+	call := inventoryCall{method: http.MethodPost, path: "drop-runs", body: req}
 	err := c.app.call(ctx, call, run)
 	if err != nil {
 		return nil, err
