@@ -54,6 +54,7 @@ services:
       - ./managed/data/checks/:/usr/local/percona/checks/
       - ./managed/data/alerting-templates/:/usr/local/percona/alerting-templates/
       # nginx config overrides
+      - ./build/ansible/roles/nginx/files/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./build/ansible/roles/nginx/files/conf.d/pmm.conf:/etc/nginx/conf.d/pmm.conf:ro
       # peak-ui: mount your local checkout, then use file: protocol to reference it from the package.json
       # - ../peak-ui:/root/go/src/github.com/percona/peak-ui
