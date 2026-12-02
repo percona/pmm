@@ -13,6 +13,10 @@ services:
       - PMM_ENABLE_MCP=true
       # No value: taken from the shell that runs `make env-up`.
       - ANTHROPIC_API_KEY
+      # An Anthropic-compatible gateway such as OpenRouter: its URL, its key, and its name for the model.
+      - ANTHROPIC_BASE_URL
+      - ANTHROPIC_AUTH_TOKEN
+      - PMM_DEV_HOME_MODEL
     # enable for delve
     cap_add:
       - SYS_PTRACE
