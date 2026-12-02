@@ -411,8 +411,8 @@ func (u *serviceUpdate) qanAgentParams(agentType models.AgentType, template *mod
 	params := &models.CreateAgentParams{
 		PMMAgentID:    pointer.GetString(e.PMMAgentID),
 		ServiceID:     u.service.ServiceID,
-		Username:      pointer.GetString(e.Username),
-		Password:      pointer.GetString(e.Password),
+		Username:      e.Username.Reveal(),
+		Password:      e.Password.Reveal(),
 		TLS:           e.TLS,
 		TLSSkipVerify: e.TLSSkipVerify,
 		LogLevel:      pointer.GetString(e.LogLevel),
