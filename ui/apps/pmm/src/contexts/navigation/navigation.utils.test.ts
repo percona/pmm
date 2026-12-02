@@ -108,6 +108,16 @@ describe('addConfiguration', () => {
     expect(updates(item)?.secondaryText).toBe('v3.10.0 → v3.11.0');
   });
 
+  it('keeps the suffix when it is all that tells the versions apart', () => {
+    const item = addConfiguration(UpdateStatus.Pending, {
+      installed: { version: '3.7.0-rc' },
+      latest: { version: '3.7.0' },
+      updateAvailable: true,
+    } as Parameters<typeof addConfiguration>[1]);
+
+    expect(updates(item)?.secondaryText).toBe('v3.7.0-rc → v3.7.0');
+  });
+
   it('says when only the clients need an update', () => {
     const item = addConfiguration(UpdateStatus.UpdateClients, {
       installed: { version: '3.11.0' },

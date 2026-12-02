@@ -144,14 +144,23 @@ export const addAccount = (
   };
 };
 
+// Without a dev build's suffix, which would not fit the menu.
+const shortVersion = (version?: string) => version?.split('-')[0];
+
+// Keeps the suffixes when they are all that tells the two versions apart, as
+// for an RC updating to its GA.
+const updateVersions = (installed?: string, latest?: string) =>
+  shortVersion(installed) === shortVersion(latest)
+    ? `v${installed} → v${latest}`
+    : `v${shortVersion(installed)} → v${shortVersion(latest)}`;
+
 export const addConfiguration = (
   status: UpdateStatus,
   versionInfo?: GetUpdatesResponse,
   settings?: CombinedSettings
 ): NavItem => {
   const { updateAvailable, installed, latest } = versionInfo || {};
-  // Without a dev build's suffix, which would not fit the menu.
-  const version = installed?.version?.split('-')[0];
+  const version = shortVersion(installed?.version);
   const children = (NAV_CONFIGURATION.children || []).map((child) => {
     if (child.id === 'users-and-access' && settings?.enableAccessControl) {
       return {
@@ -167,7 +176,7 @@ export const addConfiguration = (
     return {
       ...child,
       secondaryText: updateAvailable
-        ? `v${version} → v${latest?.version}`
+        ? updateVersions(installed?.version, latest?.version)
         : status === UpdateStatus.UpdateClients
           ? 'Clients out of date'
           : version
