@@ -89,5 +89,6 @@ services:
       - -c
       - |
         pgbench -h pg-orders-02 -U postgres -i -s 5 orders
-        exec pgbench -h pg-orders-02 -U postgres -c 4 -j 2 -R 50 -T 31536000 orders
+        # -N: the single-row branch and ten-row teller tables would show as regressions and dead tuples unrelated to the staged problems.
+        exec pgbench -h pg-orders-02 -U postgres -N -c 4 -j 2 -R 50 -T 31536000 orders
     restart: unless-stopped

@@ -6,7 +6,7 @@ Everything here uses fixed demo credentials for the demo databases. PMM's own cr
 
 ## What the demo databases are
 
-`docker-compose.yml` starts MySQL 8.4 (source `mysql-prod-source` and GTID replica `mysql-prod-01`), PostgreSQL 17 (`pg-orders-02`, `max_connections=50`) and two load containers. pmm-framework from pmm-qa was not used: its MySQL setups are standalone, group replication or PXC, with framework-chosen service names, so it cannot give a named source plus replica.
+`docker-compose.yml` starts MySQL 8.4 (source `mysql-prod-source` and GTID replica `mysql-prod-01`), PostgreSQL 17 (`pg-orders-02`, `max_connections=50`) and two load containers (pgbench skips the branch and teller updates). pmm-framework from pmm-qa was not used: its MySQL setups are standalone, group replication or PXC, with framework-chosen service names, so it cannot give a named source plus replica.
 
 In PMM they are the services `mysql-prod-01` (the replica, where the replication problem lands), `mysql-prod-source` and `pg-orders-02`.
 
