@@ -231,7 +231,7 @@ func (s *Service) handleCreatePanel(w http.ResponseWriter, r *http.Request) {
 
 	d, err := s.ensure(r.Context(), r.Header)
 	if err != nil {
-		s.writeError(w, err)
+		s.writeError(w, r, err)
 		return
 	}
 
@@ -246,7 +246,7 @@ func (s *Service) handleCreatePanel(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": fmt.Sprintf("query %d failed: %s", i+1, err)})
 			return
 		case err != nil:
-			s.writeError(w, err)
+			s.writeError(w, r, err)
 			return
 		}
 		previews = append(previews, p)
@@ -258,11 +258,11 @@ func (s *Service) handleCreatePanel(w http.ResponseWriter, r *http.Request) {
 		uid, _ := d.Model["uid"].(string)
 		d, err = s.grafana.CallerDashboard(r.Context(), r.Header, uid)
 		if err != nil {
-			s.writeError(w, fmt.Errorf("get the home dashboard: %w", err))
+			s.writeError(w, r, fmt.Errorf("get the home dashboard: %w", err))
 			return
 		}
 		if d == nil {
-			s.writeError(w, errors.New("the Home was deleted while saving"))
+			s.writeError(w, r, errors.New("the Home was deleted while saving"))
 			return
 		}
 		id, err = s.appendPanel(r, d, req.Panel, dsUID, req.Origin)
@@ -272,7 +272,7 @@ func (s *Service) handleCreatePanel(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		s.writeError(w, fmt.Errorf("save the home dashboard: %w", err))
+		s.writeError(w, r, fmt.Errorf("save the home dashboard: %w", err))
 		return
 	}
 

@@ -146,7 +146,7 @@ func (s *Service) handleAssistant(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	res, err := s.runAssistant(ctx, r.Header, req.Prompt)
 	if err != nil {
-		s.writeError(w, err)
+		s.writeError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
@@ -174,7 +174,7 @@ func (s *Service) runAssistant(ctx context.Context, h http.Header, prompt string
 				res.Message = msgTimeout
 				return res, nil
 			}
-			return nil, fmt.Errorf("call the model: %w", err)
+			return nil, fmt.Errorf("%w: %w", errModel, err)
 		}
 		params.Messages = append(params.Messages, msg.ToParam())
 

@@ -43,7 +43,7 @@ type ensureResponse struct {
 func (s *Service) handleEnsure(w http.ResponseWriter, r *http.Request) {
 	d, err := s.ensure(r.Context(), r.Header)
 	if err != nil {
-		s.writeError(w, err)
+		s.writeError(w, r, err)
 		return
 	}
 

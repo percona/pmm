@@ -19,6 +19,7 @@ package home
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sync"
 	"time"
@@ -27,6 +28,15 @@ import (
 
 	"github.com/percona/pmm/managed/services/grafana"
 )
+
+// The messages of a failed request; the details are logged, never sent.
+const (
+	msgHomeFailed  = "The Home request failed."
+	msgModelFailed = "The model request failed."
+)
+
+// errModel is wrapped in the error of a failed model request.
+var errModel = errors.New("the model request failed")
 
 // Params are the dependencies of Service.
 type Params struct {
@@ -88,12 +98,24 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v) //nolint:errchkjson
 }
 
-// writeError passes a Grafana 4xx status through and reports anything else as 500.
-func (s *Service) writeError(w http.ResponseWriter, err error) {
-	status := grafana.ErrorStatus(err)
-	if status < 400 || status >= 500 {
-		status = http.StatusInternalServerError
-		s.l.WithError(err).Warn("Home request failed.")
+// writeError passes a Grafana 4xx through with Grafana's message and answers anything else with 500 and a generic
+// message, whose details it logs; it answers nothing to a client that has gone.
+func (s *Service) writeError(w http.ResponseWriter, r *http.Request, err error) {
+	if r.Context().Err() != nil {
+		s.l.WithError(err).Debug("Home request ended by the client.")
+		return
 	}
-	writeJSON(w, status, map[string]string{"error": err.Error()})
+
+	status := grafana.ErrorStatus(err)
+	if status >= 400 && status < 500 {
+		writeJSON(w, status, map[string]string{"error": grafana.ErrorMessage(err)})
+		return
+	}
+
+	s.l.WithError(err).Warn("Home request failed.")
+	msg := msgHomeFailed
+	if errors.Is(err, errModel) {
+		msg = msgModelFailed
+	}
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": msg})
 }

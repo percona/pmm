@@ -33,6 +33,9 @@ import (
 	"github.com/percona/pmm/managed/services/mcp"
 )
 
+// errUpstream is what a failed request of the Anthropic SDK reads like.
+var errUpstream = errors.New(`POST "https://api.anthropic.com/v1/messages": 529 Overloaded (Request-ID: req_011) {"type":"error","error":{"type":"overloaded_error"}}`)
+
 func newSummaryService(t *testing.T) (*Service, *mockModelAPI, *mockPmmMCP, http.Header) {
 	t.Helper()
 
@@ -138,7 +141,7 @@ func TestSummaryProblemsError(t *testing.T) {
 	rec := getSummary(t, s, h)
 
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
-	assert.JSONEq(t, `{"error": "loopback unavailable"}`, rec.Body.String())
+	assert.JSONEq(t, `{"error": "The Home request failed."}`, rec.Body.String())
 }
 
 func TestSummaryNoProblems(t *testing.T) {
@@ -158,22 +161,19 @@ func TestSummaryModelFailureIsNotCached(t *testing.T) {
 
 	s, model, m, h := newSummaryService(t)
 	m.On("Problems", mock.Anything, h).Return(connectionsProblem(""), nil).Times(4)
-	model.On("New", mock.Anything, mock.AnythingOfType("anthropic.BetaMessageNewParams")).Return(nil, errors.New("overloaded")).Once()
+	model.On("New", mock.Anything, mock.AnythingOfType("anthropic.BetaMessageNewParams")).Return(nil, errUpstream).Once()
 	model.On("New", mock.Anything, mock.AnythingOfType("anthropic.BetaMessageNewParams")).Return(loadMessage(t, "msg_refusal.json"), nil).Once()
 	model.On("New", mock.Anything, mock.AnythingOfType("anthropic.BetaMessageNewParams")).Return(loadMessage(t, "msg_thinking_only.json"), nil).Once()
 	model.On("New", mock.Anything, mock.AnythingOfType("anthropic.BetaMessageNewParams")).Return(loadMessage(t, "msg_summary.json"), nil).Once()
 
-	rec := getSummary(t, s, h)
-	assert.Equal(t, http.StatusInternalServerError, rec.Code)
-	assert.JSONEq(t, `{"error": "call the model: overloaded"}`, rec.Body.String())
-
-	for range 2 {
-		rec = getSummary(t, s, h)
+	for range 3 {
+		rec := getSummary(t, s, h)
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
-		assert.JSONEq(t, `{"error": "the model returned no summary"}`, rec.Body.String())
+		assert.JSONEq(t, `{"error": "The model request failed."}`, rec.Body.String())
+		assert.NotContains(t, rec.Body.String(), "anthropic.com")
 	}
 
-	rec = getSummary(t, s, h)
+	rec := getSummary(t, s, h)
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.JSONEq(t, `{"summary": "pg-orders-02 is close to max_connections and needs attention first."}`, rec.Body.String())
 }

@@ -16,6 +16,7 @@
 package grafana
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -49,6 +50,15 @@ func ErrorStatus(err error) int {
 		return 0
 	}
 	return cErr.Code
+}
+
+// ErrorMessage returns Grafana's message of a failed Grafana call, or its status text without one, or "" if err is not one.
+func ErrorMessage(err error) string {
+	cErr, ok := errors.AsType[*clientError](err)
+	if !ok {
+		return ""
+	}
+	return cmp.Or(cErr.ErrorMessage, http.StatusText(cErr.Code))
 }
 
 // callerHeaders keeps only the credentials of the original request.

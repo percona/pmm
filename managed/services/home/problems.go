@@ -22,7 +22,7 @@ import (
 func (s *Service) handleProblems(w http.ResponseWriter, r *http.Request) {
 	res, err := s.mcp.Problems(r.Context(), r.Header)
 	if err != nil {
-		s.writeError(w, err)
+		s.writeError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)

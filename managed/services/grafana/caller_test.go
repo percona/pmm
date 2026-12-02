@@ -17,6 +17,7 @@ package grafana
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -186,4 +187,12 @@ func TestErrorStatus(t *testing.T) {
 
 	assert.Equal(t, 403, ErrorStatus(&clientError{Code: 403}))
 	assert.Equal(t, 0, ErrorStatus(errors.New("x")))
+}
+
+func TestErrorStatusMessage(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, "Access denied", ErrorMessage(fmt.Errorf("get: %w", &clientError{Code: 403, URL: "http://127.0.0.1:3000/api/x", ErrorMessage: "Access denied"})))
+	assert.Equal(t, "Not Found", ErrorMessage(&clientError{Code: 404, Body: "<html>"}))
+	assert.Empty(t, ErrorMessage(errors.New("x")))
 }

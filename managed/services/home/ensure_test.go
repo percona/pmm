@@ -118,19 +118,19 @@ func TestEnsureTitleHasLogin(t *testing.T) {
 	assert.Equal(t, "pmm-home-u9", saved.Model["uid"])
 }
 
-// forbiddenError is the error the real Grafana client returns for a 403.
-func forbiddenError(t *testing.T, h http.Header) error {
+// grafanaError is the error the real Grafana client returns when Grafana answers status with body.
+func grafanaError(t *testing.T, h http.Header, status int, body string) error {
 	t.Helper()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-		_, _ = w.Write([]byte(`{"message":"Access denied"}`))
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
 
 	err := grafana.NewClient(srv.Listener.Addr().String()).CallerEnsureFolder(t.Context(), h, FolderUID, FolderTitle)
 	require.Error(t, err)
-	require.Equal(t, http.StatusForbidden, grafana.ErrorStatus(err))
+	require.Equal(t, status, grafana.ErrorStatus(err))
 	return err
 }
 
@@ -140,10 +140,26 @@ func TestEnsureForbidden(t *testing.T) {
 	s, api, h := newTestService(t)
 	api.On("CallerUser", mock.Anything, h).Return(&grafana.User{ID: 7, Login: "dba"}, nil).Once()
 	api.On("CallerEnsureFolder", mock.Anything, h, "pmm-personal-homes", "Personal homes").
-		Return(forbiddenError(t, h)).Once()
+		Return(grafanaError(t, h, http.StatusForbidden, `{"message":"Access denied"}`)).Once()
 
 	rec := postEnsure(t, s, h)
 
 	assert.Equal(t, http.StatusForbidden, rec.Code)
-	assert.Contains(t, rec.Body.String(), `"error":"create the Personal homes folder: `)
+	assert.JSONEq(t, `{"error":"Access denied"}`, rec.Body.String())
+}
+
+func TestEnsureGrafanaServerError(t *testing.T) {
+	t.Parallel()
+
+	s, api, h := newTestService(t)
+	api.On("CallerUser", mock.Anything, h).Return(&grafana.User{ID: 7, Login: "dba"}, nil).Once()
+	api.On("CallerEnsureFolder", mock.Anything, h, "pmm-personal-homes", "Personal homes").
+		Return(grafanaError(t, h, http.StatusInternalServerError, `{"message":"database is locked"}`)).Once()
+
+	rec := postEnsure(t, s, h)
+
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	assert.JSONEq(t, `{"error":"The Home request failed."}`, rec.Body.String())
+	assert.NotContains(t, rec.Body.String(), "database is locked")
+	assert.NotContains(t, rec.Body.String(), "/api/folders")
 }

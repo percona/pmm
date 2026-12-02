@@ -437,7 +437,7 @@ func TestAssistantFailures(t *testing.T) {
 		rec := postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`)
 
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
-		assert.JSONEq(t, `{"error": "connect to the MCP server: refused"}`, rec.Body.String())
+		assert.JSONEq(t, `{"error": "The Home request failed."}`, rec.Body.String())
 	})
 
 	t.Run("list tools", func(t *testing.T) {
@@ -450,7 +450,7 @@ func TestAssistantFailures(t *testing.T) {
 		rec := postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`)
 
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
-		assert.JSONEq(t, `{"error": "list the MCP tools: closed"}`, rec.Body.String())
+		assert.JSONEq(t, `{"error": "The Home request failed."}`, rec.Body.String())
 	})
 
 	t.Run("model", func(t *testing.T) {
@@ -458,12 +458,12 @@ func TestAssistantFailures(t *testing.T) {
 
 		s, model, session, h := newAssistantService(t)
 		expectSession(session, toolList(allowedTools...))
-		model.On("New", mock.Anything, messagesLen(1)).Return(nil, errors.New("overloaded")).Once()
+		model.On("New", mock.Anything, messagesLen(1)).Return(nil, errUpstream).Once()
 
 		rec := postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`)
 
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
-		assert.JSONEq(t, `{"error": "call the model: overloaded"}`, rec.Body.String())
+		assert.JSONEq(t, `{"error": "The model request failed."}`, rec.Body.String())
 	})
 }
 
