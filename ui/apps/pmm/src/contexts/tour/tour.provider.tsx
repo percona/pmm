@@ -148,6 +148,20 @@ export const TourProvider: FC<PropsWithChildren> = ({ children }) => {
           onClickMask={() => {
             // Prevent tour from closing when clicking on backdrop
           }}
+          // Replaces reactour's keys: its Escape closes only reactour, leaving
+          // this provider open, so the gaps stay and the tour cannot restart.
+          keyboardHandler={(event, _, status) => {
+            if (event.key === 'Escape' && !status?.isEscDisabled) {
+              event.preventDefault();
+              endTour();
+            } else if (event.key === 'ArrowRight' && !status?.isRightDisabled) {
+              event.preventDefault();
+              setCurrentStep((step) => Math.min(step + 1, steps.length - 1));
+            } else if (event.key === 'ArrowLeft' && !status?.isLeftDisabled) {
+              event.preventDefault();
+              setCurrentStep((step) => Math.max(step - 1, 0));
+            }
+          }}
           position="right"
           padding={MASK_PADDING}
           components={{

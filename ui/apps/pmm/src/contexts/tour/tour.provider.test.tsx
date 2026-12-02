@@ -117,6 +117,42 @@ describe('TourProvider', () => {
     );
   });
 
+  it('ends the tour on Escape, so its masked gaps go and it can start again', async () => {
+    mocks.updateUserInfo.mockResolvedValue({});
+    renderProductTour();
+    fireEvent.click(screen.getByText('Start tour'));
+    await screen.findByTestId('tour-highlight-gap');
+
+    fireEvent.keyDown(window, { key: 'Escape', keyCode: 27 });
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('tour-highlight-gap')).not.toBeInTheDocument()
+    );
+    expect(mocks.updateUserInfo).toHaveBeenCalledWith({
+      productTourCompleted: true,
+    });
+
+    fireEvent.click(screen.getByText('Start tour'));
+
+    expect(await screen.findByTestId('tour-highlight-gap')).toBeInTheDocument();
+  });
+
+  it('moves between tips with the arrow keys', async () => {
+    renderProductTour();
+    fireEvent.click(screen.getByText('Start tour'));
+    await screen.findByTestId('tour-highlight-gap');
+
+    fireEvent.keyDown(window, { key: 'ArrowRight', keyCode: 39 });
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('tour-highlight-gap')).not.toBeInTheDocument()
+    );
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft', keyCode: 37 });
+
+    expect(await screen.findByTestId('tour-highlight-gap')).toBeInTheDocument();
+  });
+
   it('starts the alerting tour on an alerting page', async () => {
     renderAtAlerting(TEST_USER_ADMIN);
 
