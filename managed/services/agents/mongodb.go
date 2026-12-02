@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/percona/pmm/api/agent/v1"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
@@ -41,6 +42,19 @@ var (
 	v2_43_2                    = version.MustParse("2.43.2-0")
 	v3_10_0                    = version.MustParse("3.10.0-0")
 )
+
+// mongoDBURIEnvVar is the environment variable mongodbExporterConfig below sets on the exporter
+// process itself, from the service's DSN.
+const mongoDBURIEnvVar = "MONGODB_URI"
+
+// MongoDBExporterReservedEnvVars are the environment variable names mongodbExporterConfig sets for
+// mongodb_exporter itself. This is the authoritative set: pmm-agent's supervisor skips a
+// user-selected name that collides with one of these, to avoid overriding the computed value, so
+// the API rejects such a name up front instead. Anything added to the env slice below belongs here
+// too, which is why both are declared together rather than restated in the validating package.
+var MongoDBExporterReservedEnvVars = map[string]struct{}{
+	mongoDBURIEnvVar: {},
+}
 
 // mongodbExporterConfig returns desired configuration of mongodb_exporter process.
 func mongodbExporterConfig(node *models.Node, service *models.Service, exporter *models.Agent, redactMode redactMode,
@@ -66,7 +80,7 @@ func mongodbExporterConfig(node *models.Node, service *models.Service, exporter 
 	}
 	connectionTimeout := exporter.EffectiveDialTimeout()
 	env := []string{
-		"MONGODB_URI=" + exporter.DSN(service, models.DSNParams{DialTimeout: connectionTimeout, Database: database}, tdp, pmmAgentVersion),
+		mongoDBURIEnvVar + "=" + exporter.DSN(service, models.DSNParams{DialTimeout: connectionTimeout, Database: database}, tdp, pmmAgentVersion),
 	}
 
 	res := &agentv1.SetStateRequest_AgentProcess{
@@ -213,11 +227,12 @@ func rtaMongoDBAgentConfig(service *models.Service, agent *models.Agent, pmmAgen
 	}
 
 	return &agentv1.SetStateRequest_BuiltinAgent{
-		Type:        inventoryv1.AgentType_AGENT_TYPE_RTA_MONGODB_AGENT,
-		Dsn:         agent.DSN(service, models.DSNParams{DialTimeout: time.Second, Database: ""}, nil, pmmAgentVersion),
-		RtaOptions:  apiRTAOptions,
-		ServiceId:   service.ServiceID,
-		ServiceName: service.ServiceName,
+		Type:                inventoryv1.AgentType_AGENT_TYPE_RTA_MONGODB_AGENT,
+		Dsn:                 agent.DSN(service, models.DSNParams{DialTimeout: time.Second, Database: ""}, nil, pmmAgentVersion),
+		RtaOptions:          apiRTAOptions,
+		ServiceId:           service.ServiceID,
+		ServiceName:         service.ServiceName,
+		RtaSessionStartTime: timestamppb.New(agent.CreatedAt),
 		TextFiles: &agentv1.TextFiles{
 			Files:              agent.Files(),
 			TemplateLeftDelim:  tdp.Left,

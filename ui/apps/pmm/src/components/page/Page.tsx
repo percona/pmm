@@ -5,12 +5,11 @@ import {
   Box,
   Card,
   CardActions,
-  Divider,
   GlobalStyles,
   Link,
-  Stack,
   Typography,
 } from '@mui/material';
+import { PageContainer } from '@percona/peak-ui';
 import { useUser } from 'contexts/user';
 import { Messages } from './Page.messages';
 import { PMM_HOME_URL } from 'lib/constants';
@@ -20,52 +19,60 @@ import { Link as RouterLink } from 'react-router-dom';
 
 export const Page: FC<PageProps> = ({
   title,
+  hideTitle,
   topBar,
   footer,
   children,
+  maxWidth,
   fullWidth,
-  surface,
+  fillViewport,
+  surface = 'paper',
   roles,
 }) => {
   const { user } = useUser();
   updateDocumentTitle(title);
   const hasAccess = !roles || roles?.some((role) => user?.orgRole === role);
+  // Back-compat: `fullWidth` predates `maxWidth`; treat it as `maxWidth="full"`
+  // unless an explicit `maxWidth` is provided.
+  const resolvedMaxWidth = maxWidth ?? (fullWidth ? 'full' : undefined);
 
   return (
     <>
-      {surface && (
-        <GlobalStyles
-          styles={(theme) => ({
-            'html, body': {
-              backgroundColor:
-                surface === 'paper'
-                  ? theme.palette.background.paper
-                  : theme.palette.background.default,
-            },
-          })}
-        />
-      )}
-      <Stack
-        sx={{
-          flex: 1,
-          width: '100%',
-          maxWidth: {
-            lg: 1000,
+      <GlobalStyles
+        styles={(theme) => ({
+          'html, body': {
+            backgroundColor:
+              surface === 'paper'
+                ? theme.palette.background.paper
+                : theme.palette.background.default,
           },
-          p: {
-            xs: 2,
-          },
-          px: {
-            md: fullWidth ? 4 : undefined,
-          },
-          mx: 'auto',
-          gap: 2,
-          mt: 1,
-        }}
+        })}
+      />
+      <PageContainer
+        maxWidth={resolvedMaxWidth}
+        // pin to the viewport so the content region scrolls instead of the page:
+        // fill the available height (flex) but never exceed the viewport.
+        sx={
+          fillViewport
+            ? {
+                mt: 0,
+                minHeight: 0,
+                maxHeight: '100vh',
+                overflow: 'hidden',
+              }
+            : undefined
+        }
       >
         {topBar}
-        {!!title && <Typography variant="h2">{title}</Typography>}
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        {!!title && !hideTitle && <Typography variant="h2">{title}</Typography>}
+        <Box
+          sx={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            ...(fillViewport && { minHeight: 0 }),
+          }}
+        >
           {user?.isAuthorized && hasAccess ? (
             children
           ) : (
@@ -84,9 +91,8 @@ export const Page: FC<PageProps> = ({
             </Card>
           )}
         </Box>
-        <Divider />
         {footer !== undefined ? footer : <Footer />}
-      </Stack>
+      </PageContainer>
     </>
   );
 };

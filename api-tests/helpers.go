@@ -194,9 +194,10 @@ func AddRemoteRDSNode(t *testing.T, nodeName string) *nodes.AddNodeOKBodyRemoteR
 
 	body := &nodes.AddNodeBody{
 		RemoteRDS: &nodes.AddNodeParamsBodyRemoteRDS{
-			NodeName: nodeName,
-			Address:  TestString(t, "rds-address"),
-			Region:   TestString(t, "rds-region"),
+			NodeName:   nodeName,
+			Address:    TestString(t, "rds-address"),
+			Region:     TestString(t, "rds-region"),
+			InstanceID: TestString(t, "rds-instance-id"),
 		},
 	}
 	return AddNode(t, body).RemoteRDS
@@ -329,6 +330,9 @@ func AddAgent(t *testing.T, body agents.AddAgentBody) *agents.AddAgentOKBody {
 	case body.RtaMongodbAgent != nil:
 		require.NotNil(t, res.Payload.RtaMongodbAgent)
 		agentID = res.Payload.RtaMongodbAgent.AgentID
+	case body.RtaMysqlAgent != nil:
+		require.NotNil(t, res.Payload.RtaMysqlAgent)
+		agentID = res.Payload.RtaMysqlAgent.AgentID
 	case body.QANMongodbMongologAgent != nil:
 		require.NotNil(t, res.Payload.QANMongodbMongologAgent)
 		agentID = res.Payload.QANMongodbMongologAgent.AgentID

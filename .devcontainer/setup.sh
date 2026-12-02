@@ -7,11 +7,14 @@ set -o nounset
 set -o pipefail
 
 declare MARKER="/tmp/devcontainer-setup-done"
-declare POSTGRES_DATA_DIR="/srv/postgres14"
+declare POSTGRES_DATA_DIR="/srv/postgres18"
 declare HBA_RULE="host    all         all     all     trust"
 
 # Installs required and useful RPM packages.
 install_packages() {
+    # The server image ships microdnf only; ansible-lint comes from EPEL.
+    command -v microdnf >/dev/null && microdnf install -y dnf
+    dnf install -y epel-release
     dnf install -y --enablerepo=ol9_codeready_builder \
         gcc git make pkgconfig \
         vim \
@@ -47,11 +50,18 @@ install_go() {
     go env
 }
 
-# Installs Node.js 22 and Yarn.
+# Installs Node.js 22, pnpm (for ui/) and Yarn (for dashboards/pmm-app).
 install_node() {
     dnf module enable -y nodejs:22
     dnf install -y nodejs npm
-    npm install -g yarn@1.22.22
+    # The dnf-packaged Node.js does not bundle corepack (unlike official Node.js tarballs).
+    npm install -g corepack
+    # corepack's own package ships yarn/yarnpkg shims too; --force lets the real yarn
+    # binary below win over those.
+    npm install -g yarn@1.22.22 --force
+    # pnpm is not pinned here: corepack resolves it from the `packageManager`
+    # field in ui/package.json on first use.
+    corepack enable pnpm
     node --version
     yarn --version
 }

@@ -1,6 +1,17 @@
 ---
 name: Managed
 on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "api-tests/**"
+      - "build/**"
+      - "dashboards/**"
+      - "dev/**"
+      - "documentation/**"
+      - "ui/**"
+
   pull_request:
     paths-ignore:
       - 'admin/**'
@@ -10,7 +21,6 @@ on:
       - "documentation/**"
       - "dashboards/**"
       - 'qan-api2/**'
-      - 'update/**'
       - 'vmproxy/**'
       - "ui/**"
 
@@ -50,12 +60,10 @@ jobs:
             -e PMM_RELEASE_VERSION=3.9.0 \
             -e GOMODCACHE=/home/pmm/.cache/go/mod \
             -e GOCACHE=/home/pmm/.cache/go-build \
-            -e GOPRIVATE=github.com/percona,github.com/Percona-Lab \
             -w /root/go/src/github.com/percona/pmm \
             -v ./:/root/go/src/github.com/percona/pmm \
             -v ~/go/pkg/mod:/home/pmm/.cache/go/mod \
             -v ~/.cache/go-build:/home/pmm/.cache/go-build \
-            -v ./managed/data/advisors/:/usr/local/percona/advisors/ \
             -v ./managed/data/checks/:/usr/local/percona/checks/ \
             -v ./managed/data/alerting-templates/:/usr/local/percona/alerting-templates/ \
             -v ./.devcontainer/Makefile:/root/go/src/github.com/percona/pmm/Makefile:ro \
@@ -78,7 +86,7 @@ jobs:
         run: docker exec -i -u root pmm-server make -C managed test-cover
 
       - name: Upload coverage results
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: managed/cover.out
           flags: managed

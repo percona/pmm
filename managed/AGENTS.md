@@ -40,9 +40,9 @@ All services are composed and wired in `managed/cmd/pmm-managed/main.go`.
 
 - **gRPC** (port 7771) — primary API protocol
 - **REST/JSON** (port 7772) — gRPC-Gateway, auto-generated from proto definitions
-- **Debug** (port 7773) — `/debug/metrics`, `/debug/pprof`, `/debug/vars`
+- **Debug** (port 7773) — the debug endpoints listed at `/debug`
 
-gRPC server implementations live in `services/*/grpc/` subdirectories. They delegate to the parent service package for business logic.
+Some gRPC server implementations live in `services/*/grpc/` subdirectories. They delegate to the parent service package for business logic. This is legacy, and newer services must implement gRPC directly in the service package.
 
 ## Domain Model
 
@@ -53,21 +53,14 @@ gRPC server implementations live in `services/*/grpc/` subdirectories. They dele
 | **Node** | `nodes` | `node_model.go` | Host or target: generic, container, remote, remote_rds, remote_azure_database |
 | **Service** | `services` | `service_model.go` | DB/app: mysql, mongodb, postgresql, proxysql, haproxy, external, valkey |
 | **Agent** | `agents` | `agent_model.go` | Monitoring agent: pmm-agent, exporters, QAN agents, vmagent, etc. |
-| **Settings** | `settings` | `settings_model.go` | Server configuration (JSONB, singleton row) |
-| **BackupLocation** | `backup_locations` | — | S3/local backup storage targets |
-| **Artifact** | `artifacts` | — | Backup artifacts |
-| **ScheduledTask** | `scheduled_tasks` | — | Scheduled backup tasks |
-| **RestoreHistory** | `restore_history` | — | Backup restore records |
-| **Role** | `roles` | — | Access control roles |
+| **Settings** | `settings` | `settings.go` | Server configuration (JSONB, singleton row) |
+| **BackupLocation** | `backup_locations` | `location_model.go` | S3/local backup storage targets |
+| **Artifact** | `artifacts` | `artifact_model.go` | Backup artifacts |
+| **ScheduledTask** | `scheduled_tasks` | `scheduled_task_models.go` | Scheduled backup tasks |
+| **RestoreHistory** | `restore_history` | `restore_history_model.go` | Backup restore records |
+| **Role** | `roles` | `role_model.go` | Access control roles |
 
-### Relationships
-
-```
-Node (1) ──→ (N) Service
-Service (1) ──→ (N) Agent (via service_id)
-Node (1) ──→ (N) Agent (via runs_on_node_id)
-PMM Agent (1) ──→ (N) Child Agent (via pmm_agent_id)
-```
+Relationships between Nodes, Services and Agents: see the root [Domain Model](../AGENTS.md#domain-model).
 
 ### Database Layer (reform ORM)
 
@@ -84,14 +77,16 @@ type Node struct {
 ```
 
 **Key conventions:**
-- Models: `managed/models/*_model.go` with `//go:generate` directives
+- Models: `managed/models/*_model.go` — a new model file must carry its own `//go:generate go tool reform` line, or `make gen` silently generates no `*_reform.go` for it
 - Generated: `managed/models/*_reform.go` (never edit)
 - CRUD helpers: `managed/models/*_helpers.go`
 - Always accept `reform.Querier` parameter (works with both `*reform.DB` and `*reform.TX`)
 - Check `reform.ErrNoRows` explicitly for "not found"
 - Use `models.Find*()` helpers, not `q.Reload()` or `q.SelectOneFrom()` directly
 - Transactions: `db.InTransactionContext(ctx, nil, func(tx *reform.TX) error { ... })`
+- Read what a write depends on inside the same transaction; validate request-only input before it opens, and send signals (`RequestStateUpdate`, `RequestConfigurationUpdate`) only after it commits
 - Schema migrations in `models/database.go` (`databaseSchema` map, versioned)
+- No column `DEFAULT`s in `databaseSchema`, even though older migrations have them — don't copy those: reform writes every column, Go zero values included, so a database default never applies. To add a `NOT NULL` column to a table with rows, add it with a `DEFAULT` to backfill them, then `DROP DEFAULT` in the same migration
 
 ## Configuration
 
@@ -125,62 +120,29 @@ PMM supports HA via **Raft consensus** (`services/ha/`):
 - Distributed state using `hashicorp/raft`
 - Agent states synchronized across nodes via gossip
 - Leader election determines which node runs certain operations (e.g., scheduled backups)
+- A settings change reconfigures only the replica that handled the request unless every replica picks it up; state read at startup can differ between replicas, especially during a rolling upgrade
 
 ## Patterns and Conventions
 
+Go style, error handling, logging, and code generation follow the [global conventions](../AGENTS.md#global-development-conventions) and are not repeated here. What follows is specific to pmm-managed.
+
 ### Do
-- Prefer modern Go idioms (context, error wrapping with `%w`)
-- Use modern slice helpers (`slices.Contains`), range loops
-- Use `any` instead of `interface{}`
 - Define small interfaces in `deps.go` files for dependency injection and mocking
-- Use `status.Error()` with proper gRPC codes for API errors
-- Check `reform.ErrNoRows` for "not found" scenarios
-- Wrap errors: `fmt.Errorf("descriptive context: %w", err)`
-- Return early on errors to avoid deep nesting
-- Use `errors.Is()` / `errors.As()` for error type checking
-- For new or updated code, prefer the standard `errors` package over `github.com/pkg/errors` (existing uses may remain until refactored)
-- Use structured logging: `s.l.WithField("key", value).Error("message")`
-- Pass `*logrus.Entry` (not `*logrus.Logger`)
-- Use RESTful conventions in proto HTTP annotations
 
 ### Don't
 - Don't connect to a real database in unit tests — use `github.com/DATA-DOG/go-sqlmock` to mock SQL queries; reserve `testdb.Open` for integration tests that genuinely require fixtures or migrations
 - Don't use `gorm` or other ORMs — only `reform`
-- Don't edit generated files (`*_reform.go`, `*.pb.go`, `*.pb.gw.go`, swagger specs)
-- Don't skip `make gen` after proto/model changes
-- Don't comment on every line — only where clarity is needed
-- Don't inline comments (`code // comment`) — put comments on separate lines; `//nolint` is the only exception
-- Don't inline `err != nil` checks (`if err := f(); err != nil`) — assign on one line, check on the next
-- Don't use named return values in functions
-- Don't commit test binaries or artifacts
-- Don't create subshells in Makefiles without reason
 
 ## Testing
 
 ### Unit Tests
-- Use `testify/assert` and `testify/require`
-- Mock generation via `mockery` (config in `.mockery.yaml`)
-- Interface-based deps in `deps.go` files enable mocking
-- `mock_*_test.go` files generated by mockery
-- Mock DB with `go-sqlmock` (wraps a `reform.DB`) for unit tests; use `testdb.Open` only when fixtures or migrations are required
-- Run: `make test` (in managed/) or `make test-common` (from root)
-
-### Integration Tests
-- Located in `/api-tests/` (separate directory)
-- Run against live PMM Server: `make api-test`
+- `mock_*_test.go` files are generated by mockery
+- `go-sqlmock` wraps a `reform.DB`, so mocked queries are matched as SQL text
+- Run: `make test` (in managed/); root `make test-common` excludes managed
 
 ### Test Data
 - `testdata/pg/` — PostgreSQL fixtures
 - `testdata/victoriametrics/` — VictoriaMetrics configs
-
-## Code Generation
-
-1. **Protocol Buffers** — `make gen` from repo root
-2. **reform** — `//go:generate go tool reform` on model files
-3. **mockery** — mock generation per `.mockery.yaml`
-4. **swagger** — API docs from proto annotations
-
-Always run `make gen` after modifying `.proto` files, reform models, or interface signatures.
 
 ## Key Files to Reference
 
@@ -192,6 +154,4 @@ Always run `make gen` after modifying `.proto` files, reform models, or interfac
 - `managed/services/inventory/grpc/` — inventory API implementations
 - `managed/services/ha/` — HA/Raft implementation
 - `managed/utils/envvars/parser.go` — environment variable parsing
-- `docker-compose.yml` — development environment
-- `Makefile`, `Makefile.include` — build and development targets
 - `managed/CONTRIBUTING.md` — pmm-managed contribution notes (dev setup, patterns)

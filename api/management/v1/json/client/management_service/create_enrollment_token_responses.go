@@ -375,8 +375,8 @@ type CreateEnrollmentTokenDefaultBodyDetailsItems0 struct {
 	// at type
 	AtType string `json:"@type,omitempty"`
 
-	// create enrollment token default body details items0
-	CreateEnrollmentTokenDefaultBodyDetailsItems0 map[string]any `json:"-"`
+	// create enrollment token default body details items0 additional properties
+	CreateEnrollmentTokenDefaultBodyDetailsItems0AdditionalProperties map[string]any `json:"-"`
 }
 
 // UnmarshalJSON unmarshals this object with additional properties from JSON
@@ -411,7 +411,7 @@ func (o *CreateEnrollmentTokenDefaultBodyDetailsItems0) UnmarshalJSON(data []byt
 			}
 			result[k] = toadd
 		}
-		o.CreateEnrollmentTokenDefaultBodyDetailsItems0 = result
+		o.CreateEnrollmentTokenDefaultBodyDetailsItems0AdditionalProperties = result
 	}
 
 	return nil
@@ -432,12 +432,12 @@ func (o CreateEnrollmentTokenDefaultBodyDetailsItems0) MarshalJSON() ([]byte, er
 		return nil, err
 	}
 
-	if len(o.CreateEnrollmentTokenDefaultBodyDetailsItems0) == 0 { // no additional properties
+	if len(o.CreateEnrollmentTokenDefaultBodyDetailsItems0AdditionalProperties) == 0 { // no additional properties
 		return props, nil
 	}
 
 	// make JSON object for the additional properties
-	additional, err := json.Marshal(o.CreateEnrollmentTokenDefaultBodyDetailsItems0)
+	additional, err := json.Marshal(o.CreateEnrollmentTokenDefaultBodyDetailsItems0AdditionalProperties)
 	if err != nil {
 		return nil, err
 	}

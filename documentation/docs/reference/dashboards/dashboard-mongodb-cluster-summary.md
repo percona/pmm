@@ -67,7 +67,11 @@ Shows how many shards are currently being drained via `removeShard`. A non-zero 
 
 ### DBs
 
-Shows the number of user-created databases in the cluster. Watch this over time to track database growth.
+Shows the number of user-created databases in the cluster, both sharded and unsharded. The system databases `admin`, `config`, and `local` aren't counted.
+
+Use this to track database growth over time.
+
+If the panel shows **No data**, add the `mongos` service with [`--enable-all-collectors`](../../use/commands/pmm-admin/add.md#collector-options) so that PMM collects database statistics. If the `mongos` service is already registered, [update it](../../use/commands/pmm-admin/update.md) with `pmm-admin update mongodb <service_name> --enable-all-collectors`.
 
 ### Balancer Enabled
 
@@ -125,7 +129,35 @@ Shows the five collections with the highest write rates, in operations per secon
 
 ### Operations Per Shard
 
-Shows total operations per second for each shard as a stacked area chart, combining all operation types. Use this to see how query load is distributed across shards and whether any shard is taking a disproportionate share of the work.
+Shows `find`, `insert`, `update`, and `delete` commands per second, with one line for each shard. The value always equals **Reads Per Shard** plus **Writes Per Shard**, and doesn't include config servers.
+
+Use this to check whether the load is spread evenly across your shards. If one shard handles much more than the others, check **Reads Per Shard** and **Writes Per Shard** to see whether reads or writes cause it.
+
+To look into that shard, click a point on its line in any per-shard panel to open its **MongoDB ReplSet Summary** dashboard.
+
+To compare only some shards, select them in the **Shard / Replica Set** filter at the top. The filter applies to all per-shard panels.
+
+### Reads Per Shard
+
+Shows read operations per second for each shard, counted as `find` commands. Reads served by secondaries are included. Use this to find a shard that takes most of the reads.
+
+The `getMore` commands are not counted. Most `getMore` commands on a shard come from replication and from Query Analytics, not from client reads. To see the getmore rate for the cluster, check **Command Operations**.
+
+### Writes Per Shard
+
+Shows write operations per second for each shard, counted as `insert`, `update`, and `delete` commands. A bulk write counts as one command. Replicated writes on secondaries and internal deletes, such as the cleanup of the `system.profile` collection, are not counted. Use this to find a hot shard that takes most of the writes.
+
+### Documents Scanned Per Shard
+
+Shows the documents examined per second on each shard by queries, updates, and deletes. Use this to find a shard that scans far more documents than the others, which often means a missing index or a hot key range.
+
+### Query Targeting Per Shard
+
+Shows the number of documents scanned on each shard for each document returned. Use this to find a shard whose operations read many documents that they don't return.
+
+A value of `1` is ideal. A value of `100` or more usually means a missing or weak index. Updates and deletes count too, so write-heavy shards show higher values.
+
+To fix a high value, check the common causes and fixes for MongoDB Ops Manager's [Query Targeting alert](https://www.mongodb.com/docs/ops-manager/current/reference/alerts/query-targeting/), which uses the same ratio.
 
 ### MongoDB Versions
 
@@ -191,11 +223,11 @@ Shows the rate of change in chunks per shard over time. Positive values mean chu
 
 ### Chunks Move Events
 
-Shows the rate of chunk migrations between shards over time. Sustained high migration rates can consume network and disk I/O on the affected shards and increase replication lag. Investigate if chunk moves are frequent during peak traffic hours.
+Shows the number of chunk migrations between shards in the last 10 minutes, as reported by the `mongos` changelog. Sustained high migration counts can consume network and disk I/O on the affected shards and increase replication lag. Investigate if chunk moves are frequent during peak traffic hours.
 
-### Chunk Split Events
+### Chunks Split Events
 
-Shows the rate at which chunks are being split over time. Splits happen automatically when a chunk grows beyond the configured maximum size. A high split rate indicates rapid data growth or a sharding key with low cardinality that is causing hotspots.
+Shows the number of chunk splits in the last 10 minutes, as reported by the `mongos` changelog. Splits happen automatically when a chunk grows beyond the configured maximum size. A high split count indicates rapid data growth or a sharding key with low cardinality that is causing hotspots.
 
 ## Replication
 

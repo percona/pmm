@@ -307,8 +307,8 @@ type DeleteEnrollmentTokenDefaultBodyDetailsItems0 struct {
 	// at type
 	AtType string `json:"@type,omitempty"`
 
-	// delete enrollment token default body details items0
-	DeleteEnrollmentTokenDefaultBodyDetailsItems0 map[string]any `json:"-"`
+	// delete enrollment token default body details items0 additional properties
+	DeleteEnrollmentTokenDefaultBodyDetailsItems0AdditionalProperties map[string]any `json:"-"`
 }
 
 // UnmarshalJSON unmarshals this object with additional properties from JSON
@@ -343,7 +343,7 @@ func (o *DeleteEnrollmentTokenDefaultBodyDetailsItems0) UnmarshalJSON(data []byt
 			}
 			result[k] = toadd
 		}
-		o.DeleteEnrollmentTokenDefaultBodyDetailsItems0 = result
+		o.DeleteEnrollmentTokenDefaultBodyDetailsItems0AdditionalProperties = result
 	}
 
 	return nil
@@ -364,12 +364,12 @@ func (o DeleteEnrollmentTokenDefaultBodyDetailsItems0) MarshalJSON() ([]byte, er
 		return nil, err
 	}
 
-	if len(o.DeleteEnrollmentTokenDefaultBodyDetailsItems0) == 0 { // no additional properties
+	if len(o.DeleteEnrollmentTokenDefaultBodyDetailsItems0AdditionalProperties) == 0 { // no additional properties
 		return props, nil
 	}
 
 	// make JSON object for the additional properties
-	additional, err := json.Marshal(o.DeleteEnrollmentTokenDefaultBodyDetailsItems0)
+	additional, err := json.Marshal(o.DeleteEnrollmentTokenDefaultBodyDetailsItems0AdditionalProperties)
 	if err != nil {
 		return nil, err
 	}

@@ -49,7 +49,14 @@ type ManagementService struct { //nolint:revive
 	vc            versionCache
 	grafanaClient grafanaClient
 	vmClient      victoriaMetricsClient
+	stm           scheduledTasksRemover
 	l             *logrus.Entry
+
+	// internalNodePrefixes holds the Node name prefixes reserved for the internal
+	// infrastructure of this PMM deployment, e.g. its HA persistence layer.
+	internalNodePrefixes []string
+	// haEnabled indicates whether this PMM Server is a node of an HA cluster.
+	haEnabled bool
 }
 
 // upMetricSelectors match the per-service-type "up" metrics that back the service status.
@@ -81,19 +88,45 @@ func NewManagementService(
 	vc versionCache,
 	grafanaClient grafanaClient,
 	vmClient victoriaMetricsClient,
+	stm scheduledTasksRemover,
+	internalNodePrefixes []string,
+	haEnabled bool,
 ) *ManagementService {
 	return &ManagementService{
-		db:            db,
-		r:             r,
-		state:         state,
-		cc:            cc,
-		sib:           sib,
-		vmdb:          vmdb,
-		vc:            vc,
-		grafanaClient: grafanaClient,
-		vmClient:      vmClient,
-		l:             logrus.WithField("service", "management"),
+		db:                   db,
+		r:                    r,
+		state:                state,
+		cc:                   cc,
+		sib:                  sib,
+		vmdb:                 vmdb,
+		vc:                   vc,
+		grafanaClient:        grafanaClient,
+		vmClient:             vmClient,
+		stm:                  stm,
+		l:                    logrus.WithField("service", "management"),
+		internalNodePrefixes: internalNodePrefixes,
+		haEnabled:            haEnabled,
 	}
+}
+
+// isInternalNode reports whether the Node belongs to the internal infrastructure of this
+// PMM deployment and therefore must not host user monitoring workloads.
+//
+// In an HA deployment that covers the PMM Server Nodes themselves: they are expected to spend
+// their resources on serving PMM, and a Client is pre-provisioned to carry the monitoring instead.
+// A single-node deployment keeps its Node available, as it is the only one there is.
+func (s *ManagementService) isInternalNode(node *models.Node) bool {
+	if s.haEnabled && node.IsPMMServerNode {
+		return true
+	}
+
+	for _, prefix := range s.internalNodePrefixes {
+		if strings.HasPrefix(node.NodeName, prefix) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // A map to check if the service is supported.
@@ -132,6 +165,66 @@ func nodeIDForAddService(req *managementv1.AddServiceRequest) string {
 	}
 }
 
+// localAddresses resolve to the Node an Agent runs on. Monitoring them delegates no work to
+// that Node beyond what it already does for itself.
+var localAddresses = map[string]struct{}{"": {}, "localhost": {}, "127.0.0.1": {}, "::1": {}}
+
+// checkNodeIsEligible rejects requests which delegate monitoring of a remote address to an
+// Agent running on a Node reserved for the internal infrastructure of this PMM deployment.
+// Those Nodes still monitor the services inside their own pod, hence the address check.
+func (s *ManagementService) checkNodeIsEligible(ctx context.Context, pmmAgentID, address string) error {
+	if pmmAgentID == "" || (len(s.internalNodePrefixes) == 0 && !s.haEnabled) {
+		return nil
+	}
+	_, isLocal := localAddresses[address]
+	if isLocal {
+		return nil
+	}
+
+	agent, err := models.FindAgentByID(s.db.WithContext(ctx), pmmAgentID)
+	if err != nil {
+		return err
+	}
+	nodeID := pointer.GetString(agent.RunsOnNodeID)
+	if nodeID == "" {
+		return nil
+	}
+
+	node, err := models.FindNodeByID(s.db.WithContext(ctx), nodeID)
+	if err != nil {
+		return err
+	}
+	if !s.isInternalNode(node) {
+		return nil
+	}
+
+	return status.Errorf(codes.FailedPrecondition,
+		"Node '%s' is a part of the internal infrastructure of this PMM deployment and cannot monitor other services.", node.NodeName)
+}
+
+// addServiceTarget returns the pmm-agent which is to run the Service's Agents together with the
+// address it is to monitor, for the Service types which delegate monitoring to an existing Node.
+func addServiceTarget(req *managementv1.AddServiceRequest) (string, string) {
+	switch req.Service.(type) {
+	case *managementv1.AddServiceRequest_Mysql:
+		return req.GetMysql().GetPmmAgentId(), req.GetMysql().GetAddress()
+	case *managementv1.AddServiceRequest_Mongodb:
+		return req.GetMongodb().GetPmmAgentId(), req.GetMongodb().GetAddress()
+	case *managementv1.AddServiceRequest_Postgresql:
+		return req.GetPostgresql().GetPmmAgentId(), req.GetPostgresql().GetAddress()
+	case *managementv1.AddServiceRequest_Proxysql:
+		return req.GetProxysql().GetPmmAgentId(), req.GetProxysql().GetAddress()
+	case *managementv1.AddServiceRequest_Valkey:
+		return req.GetValkey().GetPmmAgentId(), req.GetValkey().GetAddress()
+	case *managementv1.AddServiceRequest_Rds:
+		return req.GetRds().GetPmmAgentId(), req.GetRds().GetAddress()
+	default:
+		// External and HAProxy Services are scraped on the Node their exporter runs on,
+		// so they cannot offload work onto it.
+		return "", ""
+	}
+}
+
 // AddService add a Service and its Agents.
 func (s *ManagementService) AddService(ctx context.Context, req *managementv1.AddServiceRequest) (*managementv1.AddServiceResponse, error) {
 	// A node's own token may only add services to that node. RDS and Azure provision a new
@@ -145,6 +238,12 @@ func (s *ManagementService) AddService(ctx context.Context, req *managementv1.Ad
 		if err != nil {
 			return nil, err
 		}
+	}
+
+	pmmAgentID, address := addServiceTarget(req)
+	err := s.checkNodeIsEligible(ctx, pmmAgentID, address)
+	if err != nil {
+		return nil, err
 	}
 
 	switch req.Service.(type) {
@@ -253,29 +352,16 @@ func (s *ManagementService) ListServices(ctx context.Context, req *managementv1.
 
 	resultSvc := make([]*managementv1.UniversalService, len(services))
 	for i, service := range services {
-		labels, err := service.GetCustomLabels()
-		if err != nil {
-			return nil, err
+		var serviceAgents []*models.Agent
+		for _, agent := range agents {
+			if IsNodeAgent(agent, service) || IsVMAgent(agent, service) || IsServiceAgent(agent, service) {
+				serviceAgents = append(serviceAgents, agent)
+			}
 		}
 
-		svc := &managementv1.UniversalService{
-			Address:        pointer.GetString(service.Address),
-			Agents:         []*managementv1.UniversalAgent{},
-			Cluster:        service.Cluster,
-			CreatedAt:      timestamppb.New(service.CreatedAt),
-			CustomLabels:   labels,
-			DatabaseName:   service.DatabaseName,
-			Environment:    service.Environment,
-			ExternalGroup:  service.ExternalGroup,
-			NodeId:         service.NodeID,
-			Port:           uint32(pointer.GetUint16(service.Port)),
-			ReplicationSet: service.ReplicationSet,
-			ServiceId:      service.ServiceID,
-			ServiceType:    string(service.ServiceType),
-			ServiceName:    service.ServiceName,
-			Socket:         pointer.GetString(service.Socket),
-			UpdatedAt:      timestamppb.New(service.UpdatedAt),
-			Version:        pointer.GetString(service.Version),
+		svc, err := s.universalService(service, nodeMap[service.NodeID], serviceAgents)
+		if err != nil {
+			return nil, err
 		}
 
 		_, isSupported := supportedServices[string(service.ServiceType)]
@@ -292,28 +378,48 @@ func (s *ManagementService) ListServices(ctx context.Context, req *managementv1.
 			svc.Status = managementv1.UniversalService_STATUS_UNKNOWN
 		}
 
-		nodeName, ok := nodeMap[service.NodeID]
-		if ok {
-			svc.NodeName = nodeName
-		}
-
-		var uAgents []*managementv1.UniversalAgent
-
-		for _, agent := range agents {
-			if IsNodeAgent(agent, service) || IsVMAgent(agent, service) || IsServiceAgent(agent, service) {
-				ag, err := s.agentToAPI(agent)
-				if err != nil {
-					return nil, err
-				}
-				uAgents = append(uAgents, ag)
-			}
-		}
-
-		svc.Agents = uAgents
 		resultSvc[i] = svc
 	}
 
 	return &managementv1.ListServicesResponse{Services: resultSvc}, nil
+}
+
+// universalService converts a Service and the given Agents to the API representation, leaving the status unspecified.
+func (s *ManagementService) universalService(service *models.Service, nodeName string, agents []*models.Agent) (*managementv1.UniversalService, error) {
+	labels, err := service.GetCustomLabels()
+	if err != nil {
+		return nil, err
+	}
+
+	svc := &managementv1.UniversalService{
+		Address:        pointer.GetString(service.Address),
+		Cluster:        service.Cluster,
+		CreatedAt:      timestamppb.New(service.CreatedAt),
+		CustomLabels:   labels,
+		DatabaseName:   service.DatabaseName,
+		Environment:    service.Environment,
+		ExternalGroup:  service.ExternalGroup,
+		NodeId:         service.NodeID,
+		NodeName:       nodeName,
+		Port:           uint32(pointer.GetUint16(service.Port)),
+		ReplicationSet: service.ReplicationSet,
+		ServiceId:      service.ServiceID,
+		ServiceType:    string(service.ServiceType),
+		ServiceName:    service.ServiceName,
+		Socket:         pointer.GetString(service.Socket),
+		UpdatedAt:      timestamppb.New(service.UpdatedAt),
+		Version:        pointer.GetString(service.Version),
+	}
+
+	for _, agent := range agents {
+		ag, err := s.agentToAPI(agent)
+		if err != nil {
+			return nil, err
+		}
+		svc.Agents = append(svc.Agents, ag)
+	}
+
+	return svc, nil
 }
 
 // queryUpMetrics returns the values of the per-service "up" metrics keyed by service ID.
@@ -328,7 +434,7 @@ func (s *ManagementService) queryUpMetrics(ctx context.Context, stale bool) (map
 		selectors[i] = sel
 	}
 
-	result, _, err := s.vmClient.Query(ctx, strings.Join(selectors, " or "), time.Now())
+	result, _, _, err := s.vmClient.Query(ctx, strings.Join(selectors, " or "), time.Now())
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute an instant VM query: %w", err)
 	}

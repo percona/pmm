@@ -4,14 +4,10 @@ on:
   pull_request:
     paths:
       - 'managed/data/alerting-templates/**'
-      - 'managed/data/advisors/**'
       - 'managed/data/checks/**'
 
 permissions:
   contents: read
-
-env:
-  GOPRIVATE: 'github.com/percona,github.com/Percona-Lab'
 
 jobs:
   validate:

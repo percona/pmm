@@ -33,6 +33,7 @@ const (
 	ManagementService_DiscoverAzureDatabase_FullMethodName = "/management.v1.ManagementService/DiscoverAzureDatabase"
 	ManagementService_AddAzureDatabase_FullMethodName      = "/management.v1.ManagementService/AddAzureDatabase"
 	ManagementService_RemoveService_FullMethodName         = "/management.v1.ManagementService/RemoveService"
+	ManagementService_UpdateService_FullMethodName         = "/management.v1.ManagementService/UpdateService"
 	ManagementService_CreateEnrollmentToken_FullMethodName = "/management.v1.ManagementService/CreateEnrollmentToken"
 	ManagementService_ListEnrollmentTokens_FullMethodName  = "/management.v1.ManagementService/ListEnrollmentTokens"
 	ManagementService_DeleteEnrollmentToken_FullMethodName = "/management.v1.ManagementService/DeleteEnrollmentToken"
@@ -70,6 +71,8 @@ type ManagementServiceClient interface {
 	AddAzureDatabase(ctx context.Context, in *AddAzureDatabaseRequest, opts ...grpc.CallOption) (*AddAzureDatabaseResponse, error)
 	// RemoveService removes a Service along with its Agents.
 	RemoveService(ctx context.Context, in *RemoveServiceRequest, opts ...grpc.CallOption) (*RemoveServiceResponse, error)
+	// UpdateService changes the settings of a Service and its Agents in place.
+	UpdateService(ctx context.Context, in *UpdateServiceRequest, opts ...grpc.CallOption) (*UpdateServiceResponse, error)
 	// CreateEnrollmentToken mints a token that authorizes enrolling Nodes.
 	CreateEnrollmentToken(ctx context.Context, in *CreateEnrollmentTokenRequest, opts ...grpc.CallOption) (*CreateEnrollmentTokenResponse, error)
 	// ListEnrollmentTokens lists enrollment tokens.
@@ -216,6 +219,16 @@ func (c *managementServiceClient) RemoveService(ctx context.Context, in *RemoveS
 	return out, nil
 }
 
+func (c *managementServiceClient) UpdateService(ctx context.Context, in *UpdateServiceRequest, opts ...grpc.CallOption) (*UpdateServiceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateServiceResponse)
+	err := c.cc.Invoke(ctx, ManagementService_UpdateService_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *managementServiceClient) CreateEnrollmentToken(ctx context.Context, in *CreateEnrollmentTokenRequest, opts ...grpc.CallOption) (*CreateEnrollmentTokenResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateEnrollmentTokenResponse)
@@ -278,6 +291,8 @@ type ManagementServiceServer interface {
 	AddAzureDatabase(context.Context, *AddAzureDatabaseRequest) (*AddAzureDatabaseResponse, error)
 	// RemoveService removes a Service along with its Agents.
 	RemoveService(context.Context, *RemoveServiceRequest) (*RemoveServiceResponse, error)
+	// UpdateService changes the settings of a Service and its Agents in place.
+	UpdateService(context.Context, *UpdateServiceRequest) (*UpdateServiceResponse, error)
 	// CreateEnrollmentToken mints a token that authorizes enrolling Nodes.
 	CreateEnrollmentToken(context.Context, *CreateEnrollmentTokenRequest) (*CreateEnrollmentTokenResponse, error)
 	// ListEnrollmentTokens lists enrollment tokens.
@@ -344,6 +359,10 @@ func (UnimplementedManagementServiceServer) AddAzureDatabase(context.Context, *A
 
 func (UnimplementedManagementServiceServer) RemoveService(context.Context, *RemoveServiceRequest) (*RemoveServiceResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveService not implemented")
+}
+
+func (UnimplementedManagementServiceServer) UpdateService(context.Context, *UpdateServiceRequest) (*UpdateServiceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateService not implemented")
 }
 
 func (UnimplementedManagementServiceServer) CreateEnrollmentToken(context.Context, *CreateEnrollmentTokenRequest) (*CreateEnrollmentTokenResponse, error) {
@@ -612,6 +631,24 @@ func _ManagementService_RemoveService_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ManagementService_UpdateService_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateServiceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ManagementServiceServer).UpdateService(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ManagementService_UpdateService_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ManagementServiceServer).UpdateService(ctx, req.(*UpdateServiceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ManagementService_CreateEnrollmentToken_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateEnrollmentTokenRequest)
 	if err := dec(in); err != nil {
@@ -724,6 +761,10 @@ var ManagementService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RemoveService",
 			Handler:    _ManagementService_RemoveService_Handler,
+		},
+		{
+			MethodName: "UpdateService",
+			Handler:    _ManagementService_UpdateService_Handler,
 		},
 		{
 			MethodName: "CreateEnrollmentToken",

@@ -1,4 +1,16 @@
-import { PMM_NEW_NAV_GRAFANA_PATH, PMM_NEW_NAV_PATH } from 'lib/constants';
+import {
+  PMM_LOGIN_URL,
+  PMM_LOGOUT_URL,
+  PMM_NEW_NAV_GRAFANA_PATH,
+  PMM_NEW_NAV_PATH,
+  EXTENSIONS_ATW_PATH,
+  EXTENSIONS_MYSQL_BACKUPS_PATH,
+  PMM_ADD_SERVICE_URL,
+  PMM_INVENTORY_NODES_PATH,
+  PMM_INVENTORY_PATH,
+  PMM_INVENTORY_SERVICES_PATH,
+} from 'lib/constants';
+import { clearReturnTo, saveReturnTo } from 'contexts/auth/auth.returnTo';
 import LoginOutlinedIcon from '@mui/icons-material/LoginOutlined';
 import AccountCircleOutlined from '@mui/icons-material/AccountCircleOutlined';
 import AppsRounded from '@mui/icons-material/AppsRounded';
@@ -10,12 +22,13 @@ import Logout from '@mui/icons-material/Logout';
 import MemoryOutlined from '@mui/icons-material/MemoryOutlined';
 import NorthEast from '@mui/icons-material/NorthEast';
 import NotificationsOutlined from '@mui/icons-material/NotificationsOutlined';
-import PageviewOutlined from '@mui/icons-material/PageviewOutlined';
+import Restore from '@mui/icons-material/Restore';
 import Search from '@mui/icons-material/Search';
 import Security from '@mui/icons-material/Security';
 import SettingsApplicationsOutlined from '@mui/icons-material/SettingsApplicationsOutlined';
 import SettingsBackupRestore from '@mui/icons-material/SettingsBackupRestore';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import PageviewOutlined from '@mui/icons-material/PageviewOutlined';
 import {
   CirclesExtIcon,
   Graph4Icon,
@@ -31,6 +44,7 @@ import {
   ProxyIcon,
   QueryStatsIcon,
   SearchInsightsIcon,
+  SupportDiagnosticsIcon,
 } from '@percona/peak-ui';
 import { NavItem } from 'types/navigation.types';
 
@@ -207,9 +221,29 @@ export const NAV_MONGO: NavItem = {
       url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-unused-indexes/mongodb-unused-indexes`,
     },
     {
+      id: 'mongo-top-queries',
+      text: 'Top queries',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-top-queries/mongodb-top-queries`,
+    },
+    {
       id: 'mongo-oplog-details',
       text: 'Oplog',
       url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-oplog-details/mongodb-oplog-details`,
+    },
+    {
+      id: 'mongo-clustersync-details',
+      text: 'ClusterSync',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-clustersync-details/mongodb-clustersync-details`,
+    },
+    {
+      id: 'mongo-search-health',
+      text: 'Search health',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-search-health/mongodb-search-health`,
+    },
+    {
+      id: 'mongo-search-details',
+      text: 'Search details',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/mongodb-search-details/mongodb-search-details`,
     },
   ],
 };
@@ -573,13 +607,33 @@ export const NAV_ADVISORS: NavItem = {
   id: 'advisors',
   icon: NetworkIntelligenceIcon,
   text: 'Advisors',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/advisors`,
+  url: `${PMM_NEW_NAV_PATH}/advisors`,
+};
+
+// the sidebar links a parent item to its first child's url, so the Advisors
+// children are listed explicitly (Insights is first, see addAdvisors)
+export const NAV_ADVISORS_CHECKS: NavItem = {
+  id: 'advisors-checks',
+  text: 'Catalog',
+  url: `${PMM_NEW_NAV_PATH}/advisors`,
 };
 
 export const NAV_ADVISORS_INSIGHTS = {
   id: 'advisors-insights',
-  text: 'Advisor insights',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/advisors/insights`,
+  text: 'Insights',
+  url: `${PMM_NEW_NAV_PATH}/advisors/insights`,
+};
+
+export const NAV_ADVISORS_RUNS = {
+  id: 'advisors-runs',
+  text: 'Run history',
+  url: `${PMM_NEW_NAV_PATH}/advisors/runs`,
+};
+
+export const NAV_ADVISORS_SCHEDULER = {
+  id: 'advisors-scheduler',
+  text: 'Scheduler',
+  url: `${PMM_NEW_NAV_PATH}/advisors/scheduler`,
 };
 
 //
@@ -589,24 +643,25 @@ export const NAV_INVENTORY: NavItem = {
   id: 'inventory',
   icon: Graph4Icon,
   text: 'Inventory',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/inventory`,
+  url: PMM_INVENTORY_PATH,
   children: [
     {
       id: 'add-instance',
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/add-instance`,
+      url: PMM_ADD_SERVICE_URL,
       text: 'Add service',
-      matches: [`${PMM_NEW_NAV_GRAFANA_PATH}/add-instance/:type`],
+      matches: [`${PMM_ADD_SERVICE_URL}/:type`],
     },
     {
       id: 'inventory-services',
       text: 'Services',
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/inventory/services`,
+      isDefault: true,
+      url: PMM_INVENTORY_SERVICES_PATH,
       matches: ['*', `${PMM_NEW_NAV_GRAFANA_PATH}/edit-instance/*`],
     },
     {
       id: 'inventory-nodes',
       text: 'Nodes',
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/inventory/nodes`,
+      url: PMM_INVENTORY_NODES_PATH,
       matches: ['*'],
     },
   ],
@@ -778,8 +833,10 @@ export const NAV_SIGN_OUT: NavItem = {
   id: 'sign-out',
   icon: Logout,
   text: 'Sign out',
-  url: '/graph/logout',
+  url: PMM_LOGOUT_URL,
   target: '_self',
+  // Leaving on purpose should not drop the user back on that page at the next login.
+  onClick: clearReturnTo,
 };
 
 export const NAV_HELP: NavItem = {
@@ -793,8 +850,18 @@ export const NAV_SIGN_IN: NavItem = {
   id: 'sign-in',
   icon: LoginOutlinedIcon,
   text: 'Sign in',
-  url: '/graph/login',
+  url: PMM_LOGIN_URL,
   target: '_self',
+  // Remembers the page the way an involuntary bounce through redirectToLogin() does. Stays a real
+  // anchor: /graph/login is exempt from the nginx redirect and must not enter the router.
+  //
+  // Cleared first because the bounce guard only makes sense for involuntary cycles - under
+  // anonymous access this click often lands seconds after the shell restored this very page,
+  // which is exactly the state the guard refuses.
+  onClick: () => {
+    clearReturnTo();
+    saveReturnTo();
+  },
 };
 
 /**
@@ -822,18 +889,47 @@ export const NAV_HIGH_AVAILABILITY: NavItem = {
   id: 'high-availability',
   icon: CirclesExtIcon,
   text: 'PMM HA',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/high-availability`,
+  url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-ha-health-overview/pmm-ha-health-overview`,
 };
 
-export const NAV_HIGH_AVAILABILITY_LEADER: NavItem = {
-  id: 'high-availability-leader',
-  text: 'Leader:',
-  type: 'menu-text',
+export const NAV_HIGH_AVAILABILITY_OVERVIEW: NavItem = {
+  id: 'high-availability-overview',
+  icon: PageviewOutlined,
+  text: 'Overview',
+  url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-ha-health-overview/pmm-ha-health-overview`,
 };
 
 export const NAV_HIGH_AVAILABILITY_NODES: NavItem = {
   id: 'high-availability-nodes',
   icon: NorthEast,
   text: 'Identify Nodes',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/inventory/nodes?isPmmServerNode=true`,
+  url: `${PMM_INVENTORY_NODES_PATH}?nodes.f.isPmmServerNode=true`,
+};
+
+//
+// Apps
+//
+// Section grouping the PMM Extensions apps. It has no page of its own: a collapsible nav
+// item takes its link from its first child, so the header opens whichever app
+// leads the group.
+export const NAV_MANAGEMENT: NavItem = {
+  id: 'management',
+  icon: AppsRounded,
+  text: 'Apps',
+};
+
+export const NAV_EXTENSIONS_ATW: NavItem = {
+  id: 'extensions-atw',
+  icon: SupportDiagnosticsIcon,
+  text: 'Support diagnostics',
+  url: EXTENSIONS_ATW_PATH,
+  matches: ['*'],
+};
+
+export const NAV_EXTENSIONS_MYSQL_BACKUPS: NavItem = {
+  id: 'extensions-mysql-backups',
+  icon: Restore,
+  text: 'MySQL Backups',
+  url: EXTENSIONS_MYSQL_BACKUPS_PATH,
+  matches: ['*'],
 };

@@ -127,51 +127,31 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 		if err != nil {
 			return err
 		}
+
+		// The node's credential comes from PMM's own store, so enrolling needs no Grafana credentials,
+		// which Grafana without local users (LDAP with disable_initial_admin_creation) cannot provide.
+		// It is issued inside the transaction, so that a registration which cannot complete registers
+		// nothing: pmm-agent stores no ID until it succeeds, and every retry would meet the name a
+		// failed one left behind. An enrollment token's use is counted here too, not at
+		// authentication, so that a failed registration does not burn one.
+		err = s.useEnrollmentToken(ctx, tx.Querier)
+		if err != nil {
+			return err
+		}
+
+		err = models.RemoveAgentTokensForNode(tx.Querier, node.NodeID)
+		if err != nil {
+			return err
+		}
+
+		_, res.Token, err = models.CreateAgentToken(tx.Querier, node.NodeID)
 		return err
 	})
 	if e != nil {
 		return nil, e
 	}
-
-	// Issue the node's credential from PMM's own store. It used to be a Grafana service
-	// account, which made enrolling a node require Grafana Org Admin and fail outright where
-	// Grafana has no local users at all - LDAP with disable_initial_admin_creation. Nothing
-	// about a monitoring agent's credential needs Grafana to be involved.
-	nodeID := nodeIDFromResponse(res)
-	var token string
-	e = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		// Count the use of an enrollment token here rather than at authentication, so that a
-		// registration which fails does not burn one.
-		err := s.useEnrollmentToken(ctx, tx.Querier)
-		if err != nil {
-			return err
-		}
-
-		err = models.RemoveAgentTokensForNode(tx.Querier, nodeID)
-		if err != nil {
-			return err
-		}
-
-		_, token, err = models.CreateAgentToken(tx.Querier, nodeID)
-		return err
-	})
-	if e != nil {
-		return nil, e
-	}
-	res.Token = token
 
 	return res, nil
-}
-
-// nodeIDFromResponse returns the ID of the node RegisterNode just created.
-func nodeIDFromResponse(res *managementv1.RegisterNodeResponse) string {
-	if res.GenericNode != nil {
-		return res.GenericNode.NodeId
-	}
-	if res.ContainerNode != nil {
-		return res.ContainerNode.NodeId
-	}
-	return ""
 }
 
 // UnregisterNode unregisters the node.
@@ -246,7 +226,15 @@ func (s *ManagementService) UnregisterNode(ctx context.Context, req *managementv
 		return &managementv1.UnregisterNodeResponse{}, nil
 	}
 
-	warning, err := s.grafanaClient.DeleteServiceAccount(ctx, node.NodeName, req.Force)
+	// pmm-agent authenticates with a token of the Grafana service account named after the Node. Drop the
+	// account, so that the token does not outlive the Node. The removal is already committed here, so a
+	// client which gave up on the request must not leave the account behind.
+	//
+	// req.Force is deliberately not passed on: here it means "unregister the Node with everything on it",
+	// while DeleteServiceAccount reads it as "delete the account even when it holds tokens nobody here
+	// created". Decommissioning a host is not a licence to drop someone else's credentials. Grafana keeps
+	// such an account, deletes only pmm-agent's own token, and says so in the warning returned below.
+	warning, err := services.RemoveNodeServiceAccount(context.WithoutCancel(ctx), s.grafanaClient, node.NodeName, false)
 	if err != nil {
 		// TODO: need to pass the logger to the service
 		// s.l.WithError(err).Error("deleting service account")
@@ -371,22 +359,23 @@ func (s *ManagementService) ListNodes(ctx context.Context, req *managementv1.Lis
 		}
 
 		uNode := &managementv1.UniversalNode{
-			Address:         node.Address,
-			CustomLabels:    labels,
-			NodeId:          node.NodeID,
-			NodeName:        node.NodeName,
-			NodeType:        string(node.NodeType),
-			Az:              node.AZ,
-			CreatedAt:       timestamppb.New(node.CreatedAt),
-			ContainerId:     pointer.GetString(node.ContainerID),
-			ContainerName:   pointer.GetString(node.ContainerName),
-			Distro:          node.Distro,
-			MachineId:       pointer.GetString(node.MachineID),
-			NodeModel:       node.NodeModel,
-			Region:          pointer.GetString(node.Region),
-			UpdatedAt:       timestamppb.New(node.UpdatedAt),
-			InstanceId:      node.InstanceID,
-			IsPmmServerNode: node.IsPMMServerNode,
+			Address:           node.Address,
+			CustomLabels:      labels,
+			NodeId:            node.NodeID,
+			NodeName:          node.NodeName,
+			NodeType:          string(node.NodeType),
+			Az:                node.AZ,
+			CreatedAt:         timestamppb.New(node.CreatedAt),
+			ContainerId:       pointer.GetString(node.ContainerID),
+			ContainerName:     pointer.GetString(node.ContainerName),
+			Distro:            node.Distro,
+			MachineId:         pointer.GetString(node.MachineID),
+			NodeModel:         node.NodeModel,
+			Region:            pointer.GetString(node.Region),
+			UpdatedAt:         timestamppb.New(node.UpdatedAt),
+			InstanceId:        node.InstanceID,
+			IsPmmServerNode:   node.IsPMMServerNode,
+			IsPmmInternalNode: s.isInternalNode(node),
 		}
 
 		freshUp, hasFresh := metrics[node.NodeID]
@@ -457,21 +446,22 @@ func (s *ManagementService) GetNode(ctx context.Context, req *managementv1.GetNo
 	}
 
 	uNode := &managementv1.UniversalNode{
-		Address:         node.Address,
-		Az:              node.AZ,
-		CreatedAt:       timestamppb.New(node.CreatedAt),
-		ContainerId:     pointer.GetString(node.ContainerID),
-		ContainerName:   pointer.GetString(node.ContainerName),
-		CustomLabels:    labels,
-		Distro:          node.Distro,
-		MachineId:       pointer.GetString(node.MachineID),
-		NodeId:          node.NodeID,
-		NodeName:        node.NodeName,
-		NodeType:        string(node.NodeType),
-		NodeModel:       node.NodeModel,
-		Region:          pointer.GetString(node.Region),
-		UpdatedAt:       timestamppb.New(node.UpdatedAt),
-		IsPmmServerNode: node.IsPMMServerNode,
+		Address:           node.Address,
+		Az:                node.AZ,
+		CreatedAt:         timestamppb.New(node.CreatedAt),
+		ContainerId:       pointer.GetString(node.ContainerID),
+		ContainerName:     pointer.GetString(node.ContainerName),
+		CustomLabels:      labels,
+		Distro:            node.Distro,
+		MachineId:         pointer.GetString(node.MachineID),
+		NodeId:            node.NodeID,
+		NodeName:          node.NodeName,
+		NodeType:          string(node.NodeType),
+		NodeModel:         node.NodeModel,
+		Region:            pointer.GetString(node.Region),
+		UpdatedAt:         timestamppb.New(node.UpdatedAt),
+		IsPmmServerNode:   node.IsPMMServerNode,
+		IsPmmInternalNode: s.isInternalNode(node),
 	}
 
 	freshUp, hasFresh := metrics[node.NodeID]
@@ -498,7 +488,7 @@ func (s *ManagementService) queryNodeUpMetrics(ctx context.Context, query string
 		query = fmt.Sprintf("last_over_time(%s[%s])", query, staleStatusWindow)
 	}
 
-	result, _, err := s.vmClient.Query(ctx, query, time.Now())
+	result, _, _, err := s.vmClient.Query(ctx, query, time.Now())
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute an instant VM query: %w", err)
 	}

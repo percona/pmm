@@ -27,10 +27,9 @@ import (
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/collectors"
+	"github.com/percona/pmm/managed/utils/secrets"
 	"github.com/percona/pmm/version"
 )
-
-const postgresCloudConnectionTimeout = 5 * time.Second
 
 var (
 	postgresExporterAutodiscoveryVersion = version.MustParse("2.15.99")
@@ -56,13 +55,22 @@ var defaultPostgresExporterCollectors = []string{
 
 const defaultAutoDiscoveryDatabaseLimit = 50
 
+func pmmServerPostgresPasswordFile() string {
+	if !secrets.Exists(secrets.PostgresPassword) {
+		return ""
+	}
+	return secrets.Path(secrets.PostgresPassword)
+}
+
 func postgresExcludedDatabases() []string {
 	return []string{"template0", "template1", "cloudsqladmin", "pmm-managed-dev", "azure_maintenance", "rdsadmin"}
 }
 
 // postgresExporterConfig returns desired configuration of postgres_exporter process.
-func postgresExporterConfig(node *models.Node, service *models.Service, exporter *models.Agent, redactMode redactMode,
-	pmmAgentVersion *version.Parsed,
+// The node argument is the pmm-agent's Node, serviceNode is the monitored Service's Node.
+// The passwordFile argument is the file with the password of PMM Server's PostgreSQL user, or empty when there is none.
+func postgresExporterConfig(node, serviceNode *models.Node, service *models.Service, exporter *models.Agent, redactMode redactMode,
+	pmmAgentVersion *version.Parsed, passwordFile string,
 ) (*agentv1.SetStateRequest_AgentProcess, error) {
 	if service.DatabaseName == "" {
 		panic("database name not set")
@@ -134,18 +142,21 @@ func postgresExporterConfig(node *models.Node, service *models.Service, exporter
 		PostgreSQLSupportsSSLSNI: !pmmAgentVersion.Less(postgresSSLSniVersion),
 	}
 
-	connectionTimeout := postgresExporterDialTimeout(node, exporter)
-	dsnParams.DialTimeout = connectionTimeout
+	dsnParams.DialTimeout = dbExporterDialTimeout(serviceNode, exporter)
+
+	env := []string{"DATA_SOURCE_NAME=" + exporter.DSN(service, dsnParams, nil, pmmAgentVersion)}
+	if passwordFile != "" && service.ServiceName == models.PMMServerPostgreSQLServiceName &&
+		pointer.GetString(exporter.PMMAgentID) == models.PMMServerAgentID {
+		env = passwordFileEnv(service, exporter, dsnParams, tdp, pmmAgentVersion, passwordFile)
+	}
 
 	res := &agentv1.SetStateRequest_AgentProcess{
 		Type:               inventoryv1.AgentType_AGENT_TYPE_POSTGRES_EXPORTER,
 		TemplateLeftDelim:  tdp.Left,
 		TemplateRightDelim: tdp.Right,
 		Args:               args,
-		Env: []string{
-			"DATA_SOURCE_NAME=" + exporter.DSN(service, dsnParams, nil, pmmAgentVersion),
-		},
-		TextFiles: exporter.Files(),
+		Env:                env,
+		TextFiles:          exporter.Files(),
 	}
 
 	if redactMode != exposeSecrets {
@@ -160,17 +171,26 @@ func postgresExporterConfig(node *models.Node, service *models.Service, exporter
 	return res, nil
 }
 
-func postgresExporterDialTimeout(node *models.Node, exporter *models.Agent) time.Duration {
-	timeout := exporter.EffectiveDialTimeout()
-	if exporter.ExporterOptions.ConnectionTimeout != nil {
-		return roundUpToSecond(timeout)
-	}
+// passwordFileEnv returns the environment that makes postgres_exporter read its password from a file and build the
+// data source name from the other variables.
+func passwordFileEnv(
+	service *models.Service,
+	exporter *models.Agent,
+	dsnParams models.DSNParams,
+	tdp *models.DelimiterPair,
+	pmmAgentVersion *version.Parsed,
+	file string,
+) []string {
+	withoutCredentials := *exporter
+	withoutCredentials.Username = nil
+	withoutCredentials.Password = nil
+	uri := strings.TrimPrefix(withoutCredentials.DSN(service, dsnParams, tdp, pmmAgentVersion), "postgres://")
 
-	if exporter.AzureOptions.ClientID != "" || (node != nil && node.NodeType == models.RemoteRDSNodeType) {
-		timeout = postgresCloudConnectionTimeout
+	return []string{
+		"DATA_SOURCE_URI=" + uri,
+		"DATA_SOURCE_USER=" + exporter.Username.Reveal(),
+		"DATA_SOURCE_PASS_FILE=" + file,
 	}
-
-	return roundUpToSecond(timeout)
 }
 
 // qanPostgreSQLPgStatementsAgentConfig returns desired configuration of qan-postgresql-pgstatements-agent built-in agent.

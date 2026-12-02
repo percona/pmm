@@ -19,12 +19,12 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/AlekSi/pointer"
 	config "github.com/percona/promconfig"
 
 	"github.com/percona/pmm/managed/models"
@@ -371,6 +371,7 @@ func scrapeConfigsForMySQLdExporter(params *scrapeConfigParams) ([]*config.Scrap
 		"info_schema.clientstats",
 		"info_schema.userstats",
 		"perf_schema.eventsstatements",
+		"perf_schema.memory_events",
 		"perf_schema.file_instances",
 		"custom_query.lr",
 		"plugins",
@@ -390,6 +391,14 @@ func scrapeConfigsForMySQLdExporter(params *scrapeConfigParams) ([]*config.Scrap
 	lr, err := scrapeConfigForStandardExporter("lr", params.metricsResolution.LR, params, lrOptions)
 	if err != nil {
 		return nil, err
+	}
+	if lr != nil && slices.Contains(lrOptions, "perf_schema.file_instances") {
+		// MySQL 8.0.30+ numbers redo log files ever higher, so per-file series would never stop growing.
+		lr.MetricRelabelConfigs = []*config.RelabelConfig{{
+			SourceLabels: []string{"__name__", "file_name"},
+			Regex:        "mysql_perf_schema_file_instances_.+;.*#innodb_redo/.*",
+			Action:       "drop",
+		}}
 	}
 
 	var r []*config.ScrapeConfig
@@ -603,10 +612,10 @@ func scrapeConfigsForExternalExporter(s *models.MetricsResolutions, params *scra
 		MetricsPath:    params.agent.ExporterOptions.MetricsPath,
 	}
 
-	if pointer.GetString(params.agent.Username) != "" {
+	if params.agent.Username.Reveal() != "" {
 		cfg.HTTPClientConfig.BasicAuth = &config.BasicAuth{
-			Username: pointer.GetString(params.agent.Username),
-			Password: pointer.GetString(params.agent.Password),
+			Username: params.agent.Username.Reveal(),
+			Password: params.agent.Password.Reveal(),
 		}
 	}
 	if params.agent.TLSSkipVerify {
@@ -641,11 +650,11 @@ func scrapeConfigsForVMAgent(s *models.MetricsResolutions, params *scrapeConfigP
 		MetricsPath:    params.agent.ExporterOptions.MetricsPath,
 	}
 
-	if pointer.GetString(params.agent.Username) != "" {
+	if params.agent.Username.Reveal() != "" {
 		cfg.HTTPClientConfig = config.HTTPClientConfig{
 			BasicAuth: &config.BasicAuth{
-				Username: pointer.GetString(params.agent.Username),
-				Password: pointer.GetString(params.agent.Password),
+				Username: params.agent.Username.Reveal(),
+				Password: params.agent.Password.Reveal(),
 			},
 		}
 	}

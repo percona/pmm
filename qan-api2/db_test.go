@@ -92,7 +92,7 @@ func TestDropOldPartition(t *testing.T) {
 	t.Run("no so old partition", func(t *testing.T) {
 		partitions := []string{}
 		days := daysNewestPartition + 1
-		DropOldPartition(db, "pmm_test_parts", days)
+		require.NoError(t, DropOldPartition(t.Context(), db, "pmm_test_parts", days))
 		err := db.Select(
 			&partitions,
 			query,
@@ -106,7 +106,7 @@ func TestDropOldPartition(t *testing.T) {
 	t.Run("delete one day old partition", func(t *testing.T) {
 		partitions := []string{}
 		days := daysNewestPartition
-		DropOldPartition(db, "pmm_test_parts", days)
+		require.NoError(t, DropOldPartition(t.Context(), db, "pmm_test_parts", days))
 		err := db.Select(
 			&partitions,
 			query,
@@ -132,7 +132,7 @@ func TestCreateDbIfNotExists(t *testing.T) {
 			dsn = "clickhouse://default:clickhouse@127.0.0.1:19000/pmm_created_db"
 		}
 
-		err := createDB(dsn, "")
+		err := createDB(dsn, "", nil)
 
 		require.NoError(t, err, "Check connection after we create database")
 	})

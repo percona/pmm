@@ -25,8 +25,10 @@ export const useHANodes = (
     ...options,
   });
 
-export const useHaInfo = () => {
-  const statusQuery = useHAStatus();
+export const useHaInfo = (
+  options?: Partial<UseQueryOptions<GetHAStatusResponse>>
+) => {
+  const statusQuery = useHAStatus(options);
   const nodesQuery = useHANodes({
     enabled: statusQuery.data?.status === 'Enabled',
     refetchInterval: 15000,
@@ -48,6 +50,7 @@ export const useHaInfo = () => {
       health,
       leader,
       nodes: nodesQuery.data?.nodes || [],
+      namespace: statusQuery.data?.namespace,
     },
     isLoading: nodesQuery.isLoading || statusQuery.isLoading,
   };

@@ -17,6 +17,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/url"
@@ -38,7 +39,7 @@ const (
 )
 
 // NewDB return updated db.
-func NewDB(dsn string, maxIdleConns, maxOpenConns int, isCluster bool, clusterName string) *sqlx.DB {
+func NewDB(dsn string, maxIdleConns, maxOpenConns int, isCluster bool, clusterName string, nodes []chNode) *sqlx.DB {
 	l := logrus.WithField("component", "db")
 	// If ClickHouse is a cluster, wait until the cluster is ready.
 	if isCluster {
@@ -72,7 +73,7 @@ func NewDB(dsn string, maxIdleConns, maxOpenConns int, isCluster bool, clusterNa
 		l.Errorf("Error connecting to ClickHouse: %v", err)
 		exception, ok := errors.AsType[*clickhouse.Exception](err)
 		if ok && exception.Code == databaseNotExistErrorCode {
-			err = createDB(dsn, clusterName)
+			err = createDB(dsn, clusterName, nodes)
 			if err != nil {
 				l.Fatalf("Database wasn't created: %v", err)
 			}
@@ -110,7 +111,7 @@ func NewDB(dsn string, maxIdleConns, maxOpenConns int, isCluster bool, clusterNa
 	return db
 }
 
-func createDB(dsn string, clusterName string) error {
+func createDB(dsn string, clusterName string, nodes []chNode) error {
 	l := logrus.WithField("component", "db")
 	l.Info("Creating database...")
 	clickhouseURL, err := url.Parse(dsn)
@@ -118,6 +119,10 @@ func createDB(dsn string, clusterName string) error {
 		return err
 	}
 	databaseName := strings.Replace(clickhouseURL.Path, "/", "", 1)
+	if len(nodes) > 0 {
+		// Reuse the UUID other nodes already have: a new one would split pmm, see PMM-15785.
+		return fixPmm(context.Background(), nodes, databaseName, false)
+	}
 	clickhouseURL.Path = "/default"
 
 	defaultDB, err := sqlx.Connect("clickhouse", clickhouseURL.String())
@@ -147,7 +152,14 @@ func createDB(dsn string, clusterName string) error {
 }
 
 // DropOldPartition drops number of days old partitions of pmm.metrics in ClickHouse.
-func DropOldPartition(db *sqlx.DB, dbName string, days uint) {
+//
+// One unusable partition does not strand the rest, so every failure is collected and returned
+// together. Errors are returned rather than logged: the caller decides how loudly to report
+// them and when to try again.
+//
+// Every statement is bound to ctx so that a ClickHouse call blocking here cannot hold up
+// shutdown.
+func DropOldPartition(ctx context.Context, db *sqlx.DB, dbName string, days uint) error {
 	l := logrus.WithField("component", "db")
 	partitions := []string{}
 	const query = `
@@ -160,18 +172,53 @@ func DropOldPartition(db *sqlx.DB, dbName string, days uint) {
 			AND toUInt32(partition) < toYYYYMMDD(now() - toIntervalDay(?))
 		ORDER BY partition
 	`
-	err := db.Select(
+	err := db.SelectContext(
+		ctx,
 		&partitions,
 		query,
 		dbName,
 		days,
 	)
 	if err != nil {
-		l.Infof("Select %d days old partitions of system.parts. Result: %v, Error: %v", days, partitions, err)
-		return
+		return fmt.Errorf("failed to select partitions older than %d days: %w", days, err)
 	}
+
+	var errs []error
+	dropped := 0
 	for _, part := range partitions {
-		result, err := db.Exec(fmt.Sprintf(`ALTER TABLE %s.metrics DROP PARTITION %s`, dbName, part))
-		l.Infof("Drop partition %s of %s.metrics. Result: %v, Error: %v", part, dbName, result, err)
+		// A canceled ctx fails every remaining statement anyway, so carrying on would only
+		// turn one shutdown into one cancellation error per partition left.
+		err := ctx.Err()
+		if err != nil {
+			errs = append(errs, err)
+			break
+		}
+
+		_, err = db.ExecContext(ctx, fmt.Sprintf(`ALTER TABLE %s.metrics DROP PARTITION %s`, dbName, part))
+		if err != nil {
+			errs = append(errs, fmt.Errorf("failed to drop partition %s of %s.metrics: %w", part, dbName, err))
+			continue
+		}
+		dropped++
 	}
+
+	// A pass that dropped nothing because every statement failed must not leave the same
+	// evidence as a healthy one: an operator grepping for the line below to confirm retention
+	// works would find it on a node that has deleted nothing for weeks. The counts travel with
+	// the error instead, which the caller reports at error level.
+	if len(errs) != 0 {
+		return fmt.Errorf("dropped %d of %d partitions of %s.metrics older than %d days: %w",
+			dropped, len(partitions), dbName, days, errors.Join(errs...))
+	}
+
+	// Logged even when nothing was old enough, so a healthy deployment leaves evidence that
+	// retention is running at all.
+	l.WithFields(logrus.Fields{
+		"table":      dbName + ".metrics",
+		"dropped":    dropped,
+		"partitions": len(partitions),
+		"days":       days,
+	}).Info("Data retention applied: checked for partitions older than the retention period.")
+
+	return nil
 }

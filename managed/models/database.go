@@ -17,6 +17,7 @@ package models
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -38,7 +39,6 @@ import (
 	"gopkg.in/reform.v1"
 	"gopkg.in/reform.v1/dialects/postgresql"
 
-	"github.com/percona/pmm/managed/utils/encryption"
 	"github.com/percona/pmm/managed/utils/env"
 )
 
@@ -46,6 +46,9 @@ const (
 	// PMMServerPostgreSQLServiceName is a special Service Name representing PMM Server's PostgreSQL Service.
 	PMMServerPostgreSQLServiceName = "pmm-server-postgresql"
 	// - minPGVersion stands for minimal required PostgreSQL server version for PMM Server.
+	// The embedded cluster moves to PostgreSQL 18, but the client stays compatible with older
+	// servers, so the floor stays at 14: raising it would make PMM refuse to start against an
+	// external PostgreSQL 14 that its owner has not been able to migrate yet.
 	minPGVersion float64 = 14
 	// DefaultPostgreSQLAddr represent default local PostgreSQL database server address.
 	DefaultPostgreSQLAddr = "127.0.0.1:5432"
@@ -63,24 +66,6 @@ const (
 	// DefaultSnoozeDuration represents duration for which an update is snoozed (default = 7 days).
 	DefaultSnoozeDuration time.Duration = 7 * 24 * time.Hour
 )
-
-// DefaultAgentEncryptionColumnsV3 since 3.0.0 contains all tables and it's columns to be encrypted in PMM Server DB.
-var DefaultAgentEncryptionColumnsV3 = []encryption.Table{
-	{
-		Name:        "agents",
-		Identifiers: []string{"agent_id"},
-		Columns: []encryption.Column{
-			{Name: "username"},
-			{Name: "password"},
-			{Name: "agent_password"},
-			{Name: "aws_options", CustomEncryptHandler: EncryptAWSOptionsHandler, CustomDecryptHandler: DecryptAWSOptionsHandler},
-			{Name: "azure_options", CustomEncryptHandler: EncryptAzureOptionsHandler, CustomDecryptHandler: DecryptAzureOptionsHandler},
-			{Name: "mongo_options", CustomEncryptHandler: EncryptMongoDBOptionsHandler, CustomDecryptHandler: DecryptMongoDBOptionsHandler},
-			{Name: "mysql_options", CustomEncryptHandler: EncryptMySQLOptionsHandler, CustomDecryptHandler: DecryptMySQLOptionsHandler},
-			{Name: "postgresql_options", CustomEncryptHandler: EncryptPostgreSQLOptionsHandler, CustomDecryptHandler: DecryptPostgreSQLOptionsHandler},
-		},
-	},
-}
 
 // databaseSchema maps schema version from schema_migrations table (id column) to a slice of DDL queries.
 //
@@ -1186,12 +1171,221 @@ var databaseSchema = [][]string{
 		`UPDATE dumps SET encrypted = false`,
 	},
 	119: {
+		// Only mongodb_exporter reads environment variables; clear the unused copies on other agents.
+		`UPDATE agents SET environment_variables = NULL
+			WHERE environment_variables IS NOT NULL
+			AND agent_type <> 'mongodb_exporter'`,
+	},
+	120: {
+		// Lowercase RDS instance IDs, as AWS stores them and rds_exporter matches them exactly; fill missing
+		// ones from a bare address, which is the instance identifier (endpoint addresses are left alone).
+		`UPDATE nodes SET instance_id = lower(instance_id) WHERE node_type = 'remote_rds' AND instance_id <> lower(instance_id)`,
+		`UPDATE nodes SET instance_id = lower(address) WHERE node_type = 'remote_rds' AND instance_id = '' AND address NOT LIKE '%.%'`,
+	},
+	121: {
+		`CREATE TABLE alert_rules (
+			rule_id VARCHAR NOT NULL CHECK (rule_id <> ''),
+			params JSONB NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (rule_id)
+		)`,
+
+		// target is polymorphic - a node_id, a service_id, or a cluster label value -
+		// so it carries no foreign key: cluster is a label value with no referent table.
+		// Rows for a deleted node or service are removed by the removal API instead.
+		`CREATE TABLE alert_rule_threshold_overrides (
+			id VARCHAR NOT NULL,
+			rule_id VARCHAR NOT NULL,
+			param_name VARCHAR NOT NULL CHECK (param_name <> ''),
+			scope VARCHAR NOT NULL CHECK (scope <> ''),
+			target VARCHAR NOT NULL CHECK (target <> ''),
+			-- NaN equals itself in PostgreSQL, so <> 'NaN' is the check that rejects it.
+			value DOUBLE PRECISION NOT NULL
+				CHECK (value <> 'NaN'::float8 AND value > '-Infinity'::float8 AND value < 'Infinity'::float8),
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (id),
+			UNIQUE (rule_id, param_name, scope, target),
+			FOREIGN KEY (rule_id) REFERENCES alert_rules (rule_id) ON DELETE CASCADE
+		)`,
+
+		`CREATE INDEX alert_rule_threshold_overrides_target_idx
+			ON alert_rule_threshold_overrides (scope, target)`,
+	},
+	122: {
+		`CREATE TABLE om_topology_runs (
+			run_id            VARCHAR PRIMARY KEY,
+			started_at        TIMESTAMP NOT NULL,
+			finished_at       TIMESTAMP,
+			status            VARCHAR NOT NULL,
+			services_total    INTEGER NOT NULL DEFAULT 0,
+			services_resolved INTEGER NOT NULL DEFAULT 0,
+			services_orphaned INTEGER NOT NULL DEFAULT 0,
+			probes_ok         INTEGER NOT NULL DEFAULT 0,
+			services_stale    INTEGER NOT NULL DEFAULT 0,
+			origin_node       VARCHAR NOT NULL DEFAULT '',
+			sources           JSONB,
+			errors            JSONB,
+			created_at        TIMESTAMP NOT NULL
+		)`,
+		`CREATE INDEX om_topology_runs_started_at_idx ON om_topology_runs (started_at DESC)`,
+
+		`CREATE TABLE om_topology_snapshots (
+			run_id         VARCHAR PRIMARY KEY REFERENCES om_topology_runs (run_id) ON DELETE CASCADE,
+			generated_at   TIMESTAMP NOT NULL,
+			observed_at    TIMESTAMP,
+			stale          BOOLEAN NOT NULL DEFAULT false,
+			schema_version INTEGER NOT NULL,
+			document       JSONB NOT NULL,
+			created_at     TIMESTAMP NOT NULL
+		)`,
+		`CREATE INDEX om_topology_snapshots_generated_at_idx ON om_topology_snapshots (generated_at DESC)`,
+	},
+	123: {
+		`CREATE TABLE om_bootstrap_secrets (
+			run_id           VARCHAR PRIMARY KEY,
+			mongodb_username VARCHAR NOT NULL,
+			mongodb_password VARCHAR NOT NULL,
+			key_file         VARCHAR NOT NULL,
+			created_at       TIMESTAMP NOT NULL
+		)`,
+	},
+	124: {
+		`CREATE TABLE om_bootstrap_run_configs (
+			run_id        VARCHAR PRIMARY KEY,
+			environment   VARCHAR NOT NULL,
+			cluster       VARCHAR NOT NULL,
+			created_at    TIMESTAMP NOT NULL,
+			registered_at TIMESTAMP
+		)`,
+	},
+	125: {
+		`ALTER TABLE om_bootstrap_secrets ADD COLUMN admin_username VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE om_bootstrap_secrets ADD COLUMN admin_password VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE om_bootstrap_secrets ALTER COLUMN admin_username DROP DEFAULT, ALTER COLUMN admin_password DROP DEFAULT`,
+	},
+	126: {
+		`CREATE TABLE advisor_insights (
+			id VARCHAR NOT NULL,
+			run_id VARCHAR NOT NULL,
+			check_name VARCHAR NOT NULL CHECK (check_name <> ''),
+			category VARCHAR NOT NULL,
+			service_id VARCHAR NOT NULL,
+			service_name VARCHAR NOT NULL,
+			service_type VARCHAR NOT NULL,
+			node_id VARCHAR NOT NULL,
+			node_name VARCHAR NOT NULL,
+			environment VARCHAR NOT NULL,
+			cluster VARCHAR NOT NULL,
+			replication_set VARCHAR NOT NULL,
+			region VARCHAR NOT NULL,
+			az VARCHAR NOT NULL,
+			status VARCHAR NOT NULL CHECK (status <> ''),
+			summary VARCHAR NOT NULL,
+			description TEXT NOT NULL,
+			outcome TEXT NOT NULL,
+			read_more_url VARCHAR NOT NULL,
+			severity VARCHAR,
+			labels TEXT,
+			checked_at TIMESTAMP,
+			triggered_by VARCHAR NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX advisor_insights_run_id_idx ON advisor_insights (run_id)`,
+		`CREATE INDEX advisor_insights_service_id_idx ON advisor_insights (service_id)`,
+		`CREATE INDEX advisor_insights_checked_at_idx ON advisor_insights (checked_at)`,
+	},
+	127: {
+		`CREATE TABLE advisor_checks (
+			name VARCHAR(128) NOT NULL CHECK (name <> ''),
+			source VARCHAR NOT NULL CHECK (source <> ''),
+			version INTEGER NOT NULL,
+			summary VARCHAR NOT NULL,
+			description TEXT NOT NULL,
+			category VARCHAR NOT NULL,
+			technology VARCHAR NOT NULL,
+			disabled BOOLEAN NOT NULL,
+			disabled_service_ids JSONB,
+			queries TEXT NOT NULL,
+			script TEXT NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (name)
+		)`,
+
+		// Checks disabled in earlier versions are not carried over.
+		`UPDATE settings SET settings = settings #- '{sass,disabled_advisors}'`,
+
+		// Per-check interval overrides, replaced by Advisor schedules.
+		`DROP TABLE IF EXISTS check_settings`,
+	},
+	128: {
+		// Days are time.Weekday values and the time of day is HH:MM, both in UTC.
+		`CREATE TABLE advisor_schedules (
+			id VARCHAR NOT NULL,
+			name VARCHAR NOT NULL CHECK (name <> ''),
+			enabled BOOLEAN NOT NULL,
+			days_of_week SMALLINT[] NOT NULL,
+			time_of_day VARCHAR(5) NOT NULL,
+			check_names VARCHAR[] NOT NULL,
+			service_ids VARCHAR[] NOT NULL,
+			email_mode VARCHAR NOT NULL,
+			email_addresses VARCHAR[] NOT NULL,
+			email_severities SMALLINT[] NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE UNIQUE INDEX advisor_schedules_name_idx ON advisor_schedules (lower(name))`,
+		// migrateDB creates the default schedule.
+	},
+	129: {
+		`CREATE TABLE advisor_runs (
+			id VARCHAR NOT NULL,
+			triggered_by VARCHAR NOT NULL,
+			status VARCHAR NOT NULL,
+			check_names VARCHAR[],
+			service_ids VARCHAR[],
+			schedule_id VARCHAR REFERENCES advisor_schedules (id) ON DELETE SET NULL,
+			schedule_name VARCHAR NOT NULL,
+			scheduled_for TIMESTAMP,
+			started_at TIMESTAMP NOT NULL,
+			finished_at TIMESTAMP,
+			planned_checks_count INTEGER NOT NULL,
+			planned_services_count INTEGER NOT NULL,
+			checks_count INTEGER NOT NULL,
+			services_count INTEGER NOT NULL,
+			findings_count INTEGER NOT NULL,
+			errors_count INTEGER NOT NULL,
+			severity_counts TEXT,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX advisor_runs_started_at_idx ON advisor_runs (started_at)`,
+		`CREATE INDEX advisor_runs_schedule_id_idx ON advisor_runs (schedule_id)`,
+		// At most one queued or running run, so claiming the run slot is a single
+		// atomic insert on every HA node.
+		`CREATE UNIQUE INDEX advisor_runs_active_idx ON advisor_runs ((true)) WHERE status IN ('queued', 'running')`,
+
+		// Advisor schedules replace the interval settings; only the on/off switch carries over.
+		`UPDATE settings SET settings = (settings - 'sass') || jsonb_build_object('advisors', jsonb_build_object('enabled', settings #> '{sass,enabled}'))`,
+	},
+	130: {
+		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
+	},
+	131: {
 		// Grafana service account backing this node's pmm-agent token; 0 means not bound.
 		// Nodes registered before this migration keep 0 and stay authorized by Grafana role.
 		`ALTER TABLE nodes ADD COLUMN service_account_id INTEGER NOT NULL DEFAULT 0`,
 		`CREATE UNIQUE INDEX nodes_service_account_id ON nodes (service_account_id) WHERE service_account_id <> 0`,
 	},
-	120: {
+	132: {
 		// Agent tokens issued by pmm-managed itself, so enrolling a node needs no Grafana
 		// credentials at all. Only the hash is stored; the token is shown once, at creation.
 		`CREATE TABLE agent_tokens (
@@ -1204,7 +1398,7 @@ var databaseSchema = [][]string{
 		)`,
 		`CREATE INDEX agent_tokens_node_id ON agent_tokens (node_id)`,
 	},
-	121: {
+	133: {
 		// Tokens that authorize enrolling a node and nothing else, so an operator can add
 		// nodes without holding Grafana Org Admin. Only the hash is stored.
 		`CREATE TABLE enrollment_tokens (
@@ -1221,7 +1415,7 @@ var databaseSchema = [][]string{
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
-// Go's zero values and non-zero default values in database do play nicely together in INSERTs and UPDATEs.
+// Go's zero values and non-zero default values in database don't play nicely together in INSERTs and UPDATEs.
 
 // OpenDB returns configured connection pool for PostgreSQL.
 // OpenDB just validates its arguments without creating a connection to the database.
@@ -1255,7 +1449,9 @@ func OpenDB(params SetupDBParams) (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to create a connection pool to PostgreSQL: %w", err)
 	}
 
-	db.SetConnMaxLifetime(0)
+	// Recycle connections so that, after a PostgreSQL failover in HA, a pool left
+	// on the demoted primary (now a read-only replica) moves to the new primary.
+	db.SetConnMaxLifetime(5 * time.Minute) //nolint:mnd
 	db.SetConnMaxIdleTime(5 * time.Minute) //nolint:mnd
 	// Sized to give DB-bound auth/role/settings paths enough headroom during
 	// a reconnect storm from a fleet of agents, while staying well within
@@ -1314,7 +1510,7 @@ func SetupDB(ctx context.Context, sqlDB *sql.DB, params SetupDBParams) (*reform.
 		if params.HANodeID != "" {
 			return nil, fmt.Errorf("cannot auto-provision database in HA mode: %w", errCV)
 		}
-		err := initWithRoot(params)
+		err := initWithRoot(ctx, params)
 		if err != nil {
 			return nil, err
 		}
@@ -1325,83 +1521,20 @@ func SetupDB(ctx context.Context, sqlDB *sql.DB, params SetupDBParams) (*reform.
 		return nil, errCV
 	}
 
-	err := migrateDB(db, params)
+	keyCreated, err := initDefaultCipher(ctx, sqlDB, params.HANodeID != "")
 	if err != nil {
 		return nil, err
 	}
 
+	err = migrateDB(ctx, db, params, keyCreated)
+	if err != nil {
+		return nil, err
+	}
+	generatedKey.set("")
+
+	removeStaleHANodes(ctx, db, params.HANodeID, params.HAPeers)
+
 	return db, nil
-}
-
-// EncryptDB encrypts a set of columns in a specific database and table.
-func EncryptDB(tx *reform.TX, database string, itemsToEncrypt []encryption.Table) error {
-	return dbEncryption(tx, database, itemsToEncrypt, encryption.EncryptItems, true)
-}
-
-// DecryptDB decrypts a set of columns in a specific database and table.
-func DecryptDB(tx *reform.TX, database string, itemsToEncrypt []encryption.Table) error {
-	return dbEncryption(tx, database, itemsToEncrypt, encryption.DecryptItems, false)
-}
-
-func dbEncryption(tx *reform.TX, database string, items []encryption.Table,
-	encryptionHandler func(tx *reform.TX, tables []encryption.Table) error,
-	expectedState bool,
-) error {
-	if len(items) == 0 {
-		return nil
-	}
-
-	settings, err := GetSettings(tx)
-	if err != nil {
-		return err
-	}
-	currentColumns := make(map[string]bool)
-	for _, v := range settings.EncryptedItems {
-		currentColumns[v] = true
-	}
-
-	tables := []encryption.Table{}
-	prepared := []string{}
-	for _, table := range items {
-		columns := []encryption.Column{}
-		for _, column := range table.Columns {
-			dbTableColumn := fmt.Sprintf("%s.%s.%s", database, table.Name, column.Name)
-			if currentColumns[dbTableColumn] == expectedState {
-				continue
-			}
-
-			columns = append(columns, column)
-			prepared = append(prepared, dbTableColumn)
-		}
-		if len(columns) == 0 {
-			continue
-		}
-
-		table.Columns = columns
-		tables = append(tables, table)
-	}
-	if len(tables) == 0 {
-		return nil
-	}
-
-	err = encryptionHandler(tx, tables)
-	if err != nil {
-		return err
-	}
-
-	encryptedItems := []string{}
-	if expectedState {
-		encryptedItems = prepared
-	}
-
-	_, err = UpdateSettings(tx, &ChangeSettingsParams{
-		EncryptedItems: encryptedItems,
-	})
-	if err != nil {
-		return err
-	}
-
-	return nil
 }
 
 // checkVersion checks minimal required PostgreSQL server version.
@@ -1418,7 +1551,7 @@ func checkVersion(ctx context.Context, db reform.DBTXContext) error {
 }
 
 // initWithRoot tries to create the user and the database.
-func initWithRoot(params SetupDBParams) error {
+func initWithRoot(ctx context.Context, params SetupDBParams) error {
 	if params.Logf != nil {
 		params.Logf("Creating database %s and role %s", params.Name, params.Username)
 	}
@@ -1437,94 +1570,164 @@ func initWithRoot(params SetupDBParams) error {
 	}
 	defer db.Close() //nolint:errcheck
 
-	var countDatabases int
-	err = db.QueryRow(`SELECT COUNT(*) FROM pg_database WHERE datname = $1`, params.Name).Scan(&countDatabases)
+	var roleCount int
+	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pg_roles WHERE rolname=$1`, params.Username).Scan(&roleCount)
 	if err != nil {
 		return fmt.Errorf("failed to select records from the database: %w", err)
 	}
 
-	if countDatabases == 0 {
-		_, err = db.Exec(fmt.Sprintf(`CREATE DATABASE "%s"`, params.Name))
-		if err != nil {
-			return fmt.Errorf("failed to create database %s: %w", params.Name, err)
-		}
-	}
+	// CREATE USER, ALTER USER and CREATE DATABASE accept no bind parameters, so the name and
+	// the password are quoted instead. Interpolating them raw lets either one close its quote
+	// and append further statements, which run as the postgres superuser.
+	quotedUser := pq.QuoteIdentifier(params.Username)
 
-	var countRoles int
-	err = db.QueryRow(`SELECT COUNT(*) FROM pg_roles WHERE rolname=$1`, params.Username).Scan(&countRoles)
-	if err != nil {
-		return fmt.Errorf("failed to select records from the database: %w", err)
-	}
-
-	if countRoles == 0 {
-		_, err = db.Exec(fmt.Sprintf(`CREATE USER "%s" LOGIN PASSWORD '%s'`, params.Username, params.Password))
+	if roleCount == 0 {
+		_, err = db.ExecContext(ctx, fmt.Sprintf(`CREATE USER %s LOGIN PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
 		if err != nil {
 			return fmt.Errorf("failed to create user %s: %w", params.Username, err)
-		}
-
-		_, err = db.Exec(`GRANT ALL PRIVILEGES ON DATABASE $1 TO $2`, params.Name, params.Username)
-		if err != nil {
-			return fmt.Errorf("failed to grant privileges to user %s on database %s: %w", params.Username, params.Name, err)
 		}
 	} else {
 		// Role exists but authentication failed (e.g. pg_hba.conf switched from trust to
 		// scram-sha-256 during an upgrade, leaving the role with no usable password hash).
 		// initWithRoot is only ever called after a 28000/28P01 auth error, so resetting the
 		// password to the currently configured value is OK.
-		_, err = db.Exec(fmt.Sprintf(`ALTER USER "%s" WITH PASSWORD '%s'`, params.Username, params.Password))
+		_, err = db.ExecContext(ctx, fmt.Sprintf(`ALTER USER %s WITH PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
 		if err != nil {
 			return fmt.Errorf("failed to update password for user %s: %w", params.Username, err)
 		}
 	}
+
+	var dbCount int
+	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pg_database WHERE datname = $1`, params.Name).Scan(&dbCount)
+	if err != nil {
+		return fmt.Errorf("failed to select records from the database: %w", err)
+	}
+
+	if dbCount == 0 {
+		// The role owns the database: since PostgreSQL 15 the public schema belongs to
+		// pg_database_owner, so ownership is what lets the role create tables in it.
+		_, err = db.ExecContext(ctx, fmt.Sprintf(`CREATE DATABASE %s OWNER %s`, pq.QuoteIdentifier(params.Name), quotedUser))
+		if err != nil {
+			return fmt.Errorf("failed to create database %s: %w", params.Name, err)
+		}
+	}
+
 	return nil
 }
 
-// migrateDB runs PostgreSQL database migrations.
-func migrateDB(db *reform.DB, params SetupDBParams) error {
-	var currentVersion int
-	errDB := db.QueryRow("SELECT id FROM schema_migrations ORDER BY id DESC LIMIT 1").Scan(&currentVersion)
-	// undefined_table (see https://www.postgresql.org/docs/current/errcodes-appendix.html)
-	var pErr *pq.Error
-	if errors.As(errDB, &pErr) && pErr.Code == "42P01" {
-		errDB = nil
-	}
-	if errDB != nil {
-		return errDB
+// migrationLockID is the PostgreSQL advisory lock key held by the transaction
+// running schema and data migrations ("PMME").
+const migrationLockID = 0x504d4d45
+
+// advisorSchedulesVersion is the schema version that adds the advisor_schedules table.
+const advisorSchedulesVersion = 128
+
+// applySchemaMigrations applies the schema versions after currentVersion up to
+// latestVersion.
+func applySchemaMigrations(tx *reform.TX, currentVersion, latestVersion int, logf reform.Printf) error {
+	for version := currentVersion + 1; version <= latestVersion; version++ {
+		if logf != nil {
+			logf("Migrating database to schema version %d ...", version)
+		}
+
+		queries := databaseSchema[version]
+		queries = append(queries, fmt.Sprintf(`INSERT INTO schema_migrations (id) VALUES (%d)`, version))
+		for _, q := range queries {
+			q = strings.TrimSpace(q)
+			_, err := tx.Exec(q)
+			if err != nil {
+				return fmt.Errorf("failed to execute statement:\n%s: %w", q, err)
+			}
+		}
 	}
 
+	return nil
+}
+
+// lockMigrations takes the migration lock for the transaction of q. The wait
+// for a node that holds it, possibly one whose host died with its session
+// still open, is logged and ends with the transaction's context.
+func lockMigrations(q *reform.Querier) error {
+	var locked bool
+	err := q.QueryRow("SELECT pg_try_advisory_xact_lock($1)", migrationLockID).Scan(&locked)
+	if err == nil && !locked {
+		logrus.Infof("Waiting for another PMM Server node to finish migrating the database...")
+		_, err = q.Exec("SELECT pg_advisory_xact_lock($1)", migrationLockID)
+	}
+	if err != nil {
+		return fmt.Errorf("failed to lock database migrations: %w", err)
+	}
+
+	return nil
+}
+
+// schemaVersion returns the latest applied schema version, or 0 for an empty
+// database. It must not fail inside a transaction: a failed statement aborts it.
+func schemaVersion(q *reform.Querier) (int, error) {
+	var exists bool
+	err := q.QueryRow("SELECT to_regclass('schema_migrations') IS NOT NULL").Scan(&exists)
+	if err != nil {
+		return 0, fmt.Errorf("failed to read schema version: %w", err)
+	}
+	if !exists {
+		return 0, nil
+	}
+
+	var version int
+	err = q.QueryRow("SELECT COALESCE(MAX(id), 0) FROM schema_migrations").Scan(&version)
+	if err != nil {
+		return 0, fmt.Errorf("failed to read schema version: %w", err)
+	}
+
+	return version, nil
+}
+
+// migrateDB runs PostgreSQL database migrations. The keyCreated argument tells
+// that the encryption key was generated at this start, see migrateEncryption.
+// Waiting for another node's migrations ends with ctx.
+func migrateDB(ctx context.Context, db *reform.DB, params SetupDBParams, keyCreated bool) error {
 	latestVersion := len(databaseSchema) - 1 // skip item 0
 	if params.MigrationVersion != nil {
 		latestVersion = *params.MigrationVersion
 	}
-	if params.Logf != nil {
-		params.Logf("Current database schema version: %d. Latest version: %d.", currentVersion, latestVersion)
-	}
 
 	// rollback all migrations if one of them fails; PostgreSQL supports DDL transactions
-	return db.InTransaction(func(tx *reform.TX) error {
-		for version := currentVersion + 1; version <= latestVersion; version++ {
-			if params.Logf != nil {
-				params.Logf("Migrating database to schema version %d ...", version)
-			}
+	return db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		// HA nodes starting together must not run the same migrations twice:
+		// serialize them and read the schema version under the lock
+		err := lockMigrations(tx.Querier)
+		if err != nil {
+			return err
+		}
+		currentVersion, err := schemaVersion(tx.Querier)
+		if err != nil {
+			return err
+		}
+		if params.Logf != nil {
+			params.Logf("Current database schema version: %d. Latest version: %d.", currentVersion, latestVersion)
+		}
 
-			queries := databaseSchema[version]
-			queries = append(queries, fmt.Sprintf(`INSERT INTO schema_migrations (id) VALUES (%d)`, version))
-			for _, q := range queries {
-				q = strings.TrimSpace(q)
-				_, err := tx.Exec(q)
-				if err != nil {
-					return fmt.Errorf("failed to execute statement:\n%s: %w", q, err)
-				}
+		err = applySchemaMigrations(tx, currentVersion, latestVersion, params.Logf)
+		if err != nil {
+			return err
+		}
+
+		err = seedDefaultAdvisorSchedule(ctx, tx.Querier, currentVersion, latestVersion)
+		if err != nil {
+			return err
+		}
+
+		// data migration relies on the latest schema; skip it when an older
+		// schema version is explicitly requested (only done in tests)
+		if latestVersion == len(databaseSchema)-1 {
+			err = migrateEncryption(tx.Querier, encryptionMigrationParams(params, keyCreated))
+			if err != nil {
+				return err
 			}
 		}
 
 		if params.SetupFixtures == SkipFixtures {
 			return nil
-		}
-
-		err := EncryptDB(tx, params.Name, DefaultAgentEncryptionColumnsV3)
-		if err != nil {
-			return err
 		}
 
 		// fill settings with defaults
@@ -1548,6 +1751,91 @@ func migrateDB(db *reform.DB, params SetupDBParams) error {
 
 		return nil
 	})
+}
+
+// encryptionMigrationParams returns the migrateEncryption parameters for a migrateDB run.
+func encryptionMigrationParams(params SetupDBParams, keyCreated bool) migrationParams {
+	mp := migrationParams{keyCreated: keyCreated, ha: params.HANodeID != ""}
+	if params.SetupFixtures != SkipFixtures && !mp.ha {
+		// the database setupPMMServerAgents connects PMM Server's own Agents to
+		mp.pmmServerDB = &params
+	}
+
+	return mp
+}
+
+// seedDefaultAdvisorSchedule creates the default schedule in the migration run that adds its table,
+// from DefaultAdvisorSchedule, so changing the default needs no migration. The schedule is written
+// with the current model, so only a run to the latest schema version creates it.
+func seedDefaultAdvisorSchedule(ctx context.Context, q *reform.Querier, currentVersion, latestVersion int) error {
+	if currentVersion >= advisorSchedulesVersion || latestVersion != len(databaseSchema)-1 {
+		return nil
+	}
+
+	s := DefaultAdvisorSchedule()
+	err := normalizeAdvisorSchedule(s)
+	if err != nil {
+		return err
+	}
+	// not uuid.NewString: tests make that source deterministic, and migrating must not shift their IDs
+	id, err := uuid.NewRandomFromReader(rand.Reader)
+	if err != nil {
+		return err
+	}
+	s.ID = id.String()
+	return q.WithContext(ctx).Insert(s)
+}
+
+// removeStaleHANodes drops the Inventory Nodes of HA replicas that were scaled away. Those rows are
+// cosmetic, so failures are only logged and never returned: tidying them up must not take a replica
+// with it.
+//
+// It runs at startup on every replica, deliberately not on the elected leader. PMM_HA_PEERS is
+// fixed into a process's environment when the pod starts and cannot be re-read, so only at startup
+// is it guaranteed to describe the current cluster - the pod was just created from the current
+// StatefulSet template. Leadership can be acquired much later: a rolling update recreates the
+// leader, forcing an election that a not-yet-updated pod can win, and that pod would then sweep
+// with a peer list older than the cluster. On a scale-up that deletes the new replica's Node and
+// Agents, which was reproduced on a 2 -> 3 scale-up. It also has to work without a leader at all,
+// since a replica scaled down to one cannot reach quorum.
+//
+// Replicas racing each other is harmless: each Node is removed in a transaction of its own, and one
+// that another replica already took is tolerated.
+//
+// The localHANodeID argument is the calling replica's own PMM_HA_NODE_ID; see FindStaleHANodes.
+func removeStaleHANodes(ctx context.Context, db *reform.DB, localHANodeID string, haPeers []string) {
+	if localHANodeID == "" {
+		return
+	}
+
+	l := logrus.WithFields(logrus.Fields{"component": "ha", "ha_node_id": localHANodeID})
+
+	nodes, err := FindStaleHANodes(db.WithContext(ctx), localHANodeID, haPeers)
+	if err != nil {
+		l.WithError(err).Warn("Failed to look for stale HA nodes.")
+		return
+	}
+
+	for _, node := range nodes {
+		nodeL := l.WithFields(logrus.Fields{"node_id": node.NodeID, "node_name": node.NodeName})
+
+		// A transaction per Node: a failure rolls that Node back whole instead of leaving it
+		// half-removed, and leaves the Nodes this sweep hasn't reached yet alone.
+		err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+			return RemoveStaleHANode(tx.Querier, node.NodeID)
+		})
+		switch {
+		case err == nil:
+			nodeL.Info("Removed stale HA node, it is not a part of the cluster anymore.")
+		case errors.Is(err, reform.ErrNoRows), status.Code(err) == codes.NotFound:
+			nodeL.WithError(err).Info("Stale HA node was already removed by another replica.")
+		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+			nodeL.WithError(err).Info("Startup was cancelled, stopping the removal of stale HA nodes.")
+			return
+		default:
+			nodeL.WithError(err).Warn("Failed to remove a stale HA node, keeping it.")
+		}
+	}
 }
 
 type agentConfig struct {
@@ -1610,7 +1898,7 @@ func setupPMMServerHAAgents(q *reform.Querier, params SetupDBParams) error {
 		"environment": "pmm",
 	}
 
-	node, err := createNodeWithID(q, nodeID, GenericNodeType, &CreateNodeParams{
+	node, err := createNodeWithID(q, nodeID, ContainerNodeType, &CreateNodeParams{
 		NodeName:        params.HANodeID,
 		Address:         LocalhostAddr,
 		CustomLabels:    labels,
@@ -1642,7 +1930,7 @@ func setupPMMServerHAAgents(q *reform.Querier, params SetupDBParams) error {
 
 func setupPMMServerAgents(q *reform.Querier, params SetupDBParams) error {
 	// create PMM Server Node and associated Agents
-	node, err := createNodeWithID(q, PMMServerNodeID, GenericNodeType, &CreateNodeParams{
+	node, err := createNodeWithID(q, PMMServerNodeID, ContainerNodeType, &CreateNodeParams{
 		NodeName:        "pmm-server",
 		Address:         LocalhostAddr,
 		IsPMMServerNode: true,
@@ -1704,22 +1992,9 @@ func setupPMMServerAgents(q *reform.Querier, params SetupDBParams) error {
 			CommentsParsingDisabled: true,
 		},
 	}
-	if ap.TLS {
-		ap.PostgreSQLOptions = PostgreSQLOptions{}
-		for path, field := range map[string]*string{
-			params.SSLCAPath:   &ap.PostgreSQLOptions.SSLCa,
-			params.SSLCertPath: &ap.PostgreSQLOptions.SSLCert,
-			params.SSLKeyPath:  &ap.PostgreSQLOptions.SSLKey,
-		} {
-			if path == "" {
-				continue
-			}
-			content, err := os.ReadFile(path) //nolint:gosec
-			if err != nil {
-				return err
-			}
-			*field = string(content)
-		}
+	ap.PostgreSQLOptions, err = pmmServerPostgreSQLOptions(params)
+	if err != nil {
+		return err
 	}
 	_, err = CreateAgent(q, PostgresExporterType, ap)
 	if err != nil {
@@ -1736,6 +2011,31 @@ func setupPMMServerAgents(q *reform.Querier, params SetupDBParams) error {
 	}
 
 	return nil
+}
+
+// pmmServerPostgreSQLOptions returns the TLS files PMM Server connects to its
+// database with, for the Agents of its own PostgreSQL Service.
+func pmmServerPostgreSQLOptions(params SetupDBParams) (PostgreSQLOptions, error) {
+	var options PostgreSQLOptions
+	if params.SSLMode == DisableSSLMode {
+		return options, nil
+	}
+	for path, field := range map[string]*string{
+		params.SSLCAPath:   &options.SSLCa,
+		params.SSLCertPath: &options.SSLCert,
+		params.SSLKeyPath:  &options.SSLKey,
+	} {
+		if path == "" {
+			continue
+		}
+		content, err := os.ReadFile(path) //nolint:gosec
+		if err != nil {
+			return PostgreSQLOptions{}, err
+		}
+		*field = string(content)
+	}
+
+	return options, nil
 }
 
 // parsePGAddress parses PostgreSQL address into address:port; if no port specified returns default port number.

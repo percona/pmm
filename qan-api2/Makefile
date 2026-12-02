@@ -38,7 +38,7 @@ install-race:                   ## Install qan-api2 binary with race detector
 	go install -v -race ./...
 
 TEST_CONTAINER_NAME := pmm-clickhouse-test
-TEST_IMAGE_NAME := clickhouse/clickhouse-server:25.3.6.56
+TEST_IMAGE_NAME := clickhouse/clickhouse-server:26.3.62.3
 
 start-clickhouse:
 	@if [ "$$(uname)" = "Darwin" ]; then \
@@ -81,7 +81,7 @@ test:                           ## Run tests (run `make test-env-up` beforehand)
 	go test -race -count=1 ./...
 
 test-cover:                     ## Run tests and collect coverage information (run `make test-env-up` beforehand)
-	go test -count=1 -coverprofile=cover.out -covermode=count ./...
+	go test -race -count=1 -coverprofile=cover.out -covermode=atomic ./...
 
 RUN_FLAGS = ## -todo-use-kingpin-for-flags
 
@@ -111,7 +111,9 @@ env-down:                       ## Remove docker containers
 
 pmm-env-up:                     ## Run PMM server, MySQL Server and sysbench containers
 	docker compose up -d --force-recreate --renew-anon-volumes --remove-orphans $(PMM_CONTAINER)
-	docker exec $(PMM_CONTAINER) sed -i 's|<!-- <listen_host>0.0.0.0</listen_host> -->|<listen_host>0.0.0.0</listen_host>|g' /etc/clickhouse-server/config.xml
+	# --follow-symlinks keeps config.xml a symlink; replacing it with a regular file would stop
+	# PMM_CLICKHOUSE_CONFIG from selecting the ClickHouse config.
+	docker exec $(PMM_CONTAINER) sed -i --follow-symlinks 's|<!-- <listen_host>0.0.0.0</listen_host> -->|<listen_host>0.0.0.0</listen_host>|g' /etc/clickhouse-server/config.xml
 	docker exec $(PMM_CONTAINER) supervisorctl restart clickhouse
 	docker exec $(PMM_CONTAINER) supervisorctl stop qan-api2
 	docker exec -i $(PMM_CONTAINER) clickhouse client -d pmm --password=clickhouse --query="drop database pmm"

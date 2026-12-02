@@ -250,7 +250,7 @@ func prepareDBCopy(t *testing.T, db *reform.DB) {
 	_, err := db.Exec("CREATE DATABASE IF NOT EXISTS world2")
 	require.NoError(t, err)
 
-	_, err = db.Exec("CREATE TABLE IF NOT EXISTS world2.city AS SELECT * FROM world.city")
+	_, err = db.Exec("CREATE TABLE IF NOT EXISTS world2.city AS SELECT * FROM world.city") //nolint:unqueryvet
 	require.NoError(t, err)
 
 	query := "SELECT /* AllCities controller='test' */ * FROM city"
@@ -348,6 +348,19 @@ func TestPerfSchema(t *testing.T) {
 		digests = map[string]string{
 			"SELECT `sleep` (?)":   "860792b8f3d058489b287e30ccf3beae",
 			"SELECT * FROM `city`": "457a868ea48e4571327914f2831d62f5",
+		}
+
+		// MariaDB 11.4.14 changed the statement digests.
+		var serverVersion string
+		require.NoError(t, db.QueryRow("SELECT VERSION()").Scan(&serverVersion))
+		var patch int
+		_, err = fmt.Sscanf(serverVersion, "11.4.%d", &patch)
+		require.NoError(t, err)
+		if patch >= 14 {
+			digests = map[string]string{
+				"SELECT `sleep` (?)":   "59a5ea0349cfcc06c454fd247a4bbc4b",
+				"SELECT * FROM `city`": "2e29c1c2ca03addec34d80cac0791c28",
+			}
 		}
 
 	case versionVendor == "11.5-mariadb":
@@ -624,4 +637,20 @@ func TestPerfSchema(t *testing.T) {
 			assert.Empty(t, b.Common.Example)
 		}
 	})
+}
+
+func TestPerfSchemaMakeBucketsSkipsRealTimeAnalyticsQueries(t *testing.T) {
+	t.Parallel()
+
+	// The digest text keeps the tag column but not the comment.
+	const rtaDigest = "SELECT NULL AS `pmm_agent_rta` , `pps` . `THREAD_ID` AS `thd_id` , `pps` . `PROCESSLIST_ID` AS `conn_id`"
+
+	current := map[string]*eventsStatementsSummaryByDigest{
+		"rta":  {Digest: new("rta"), DigestText: new(rtaDigest), CountStar: 30},
+		"user": {Digest: new("user"), DigestText: new("SELECT `c` FROM `sbtest1` WHERE `id` = ?"), CountStar: 7},
+	}
+
+	actual := makeBuckets(current, map[string]*eventsStatementsSummaryByDigest{}, logrus.WithField("test", t.Name()), truncate.GetDefaultMaxQueryLength())
+	require.Len(t, actual, 1)
+	assert.Equal(t, "user", actual[0].Common.Queryid)
 }

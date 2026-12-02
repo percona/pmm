@@ -188,8 +188,7 @@ func (e EnrollmentTokenValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = EnrollmentTokenValidationError{}
@@ -343,8 +342,7 @@ func (e CreateEnrollmentTokenRequestValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = CreateEnrollmentTokenRequestValidationError{}
@@ -478,8 +476,7 @@ func (e CreateEnrollmentTokenResponseValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = CreateEnrollmentTokenResponseValidationError{}
@@ -582,8 +579,7 @@ func (e ListEnrollmentTokensRequestValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = ListEnrollmentTokensRequestValidationError{}
@@ -720,8 +716,7 @@ func (e ListEnrollmentTokensResponseValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = ListEnrollmentTokensResponseValidationError{}
@@ -835,8 +830,7 @@ func (e DeleteEnrollmentTokenRequestValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = DeleteEnrollmentTokenRequestValidationError{}
@@ -939,8 +933,7 @@ func (e DeleteEnrollmentTokenResponseValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = DeleteEnrollmentTokenResponseValidationError{}

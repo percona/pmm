@@ -30,6 +30,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"gopkg.in/reform.v1"
 
+	"github.com/percona/pmm/utils/envvars"
 	"github.com/percona/pmm/version"
 )
 
@@ -38,28 +39,49 @@ const (
 	pushMetricsFalse = "(NOT (exporter_options ? 'push_metrics') OR (exporter_options->>'push_metrics')::boolean = false)"
 )
 
+// environmentVariableNamesError maps a SetEnvironmentVariableNames failure onto a gRPC status. Only
+// a name the caller actually sent is the caller's fault; anything else is a server-side failure and
+// must not be returned as InvalidArgument, which would have the caller retry different names
+// forever without ever succeeding. The wrapped error is preserved in that case so errors.Is and
+// errors.As keep matching upstream.
+func environmentVariableNamesError(err error) error {
+	_, ok := errors.AsType[*envvars.InvalidNameError](err)
+	if ok {
+		return status.Error(codes.InvalidArgument, err.Error())
+	}
+
+	return err
+}
+
 // MySQLOptionsParams contains methods to create MySQLOptions object.
-type MySQLOptionsParams interface { //nolint:iface
+type MySQLOptionsParams interface {
 	GetTlsCa() string
 	GetTlsCert() string
 	GetTlsKey() string
 	GetExtraDsnParams() map[string]string
 }
 
-// MySQLOptionsFromRequest creates MySQLOptions object from request.
-func MySQLOptionsFromRequest(params MySQLOptionsParams) (MySQLOptions, error) {
-	if params.GetExtraDsnParams() != nil {
-		// keep a list of "supported" parameters and fail early if there are unsupported ones.
-		// this prevents unsupported parameters from being passed to the mysql config.
-		for k := range params.GetExtraDsnParams() {
-			switch k {
-			case "allowCleartextPasswords":
-				continue
-			default:
-				return MySQLOptions{}, status.Errorf(codes.InvalidArgument, "Unsupported DSN parameter: %s", k)
-			}
+// ValidateMySQLExtraDSNParams fails on extra DSN parameters that are not supported, so they never reach the MySQL config.
+func ValidateMySQLExtraDSNParams(params map[string]string) error {
+	for k := range params {
+		switch k {
+		case "allowCleartextPasswords":
+			continue
+		default:
+			return status.Errorf(codes.InvalidArgument, "Unsupported DSN parameter: %s", k)
 		}
 	}
+
+	return nil
+}
+
+// MySQLOptionsFromRequest creates MySQLOptions object from request.
+func MySQLOptionsFromRequest(params MySQLOptionsParams) (MySQLOptions, error) {
+	err := ValidateMySQLExtraDSNParams(params.GetExtraDsnParams())
+	if err != nil {
+		return MySQLOptions{}, err
+	}
+
 	return MySQLOptions{
 		TLSCa:          params.GetTlsCa(),
 		TLSCert:        params.GetTlsCert(),
@@ -69,7 +91,7 @@ func MySQLOptionsFromRequest(params MySQLOptionsParams) (MySQLOptions, error) {
 }
 
 // PostgreSQLOptionsParams contains methods to create PostgreSQLOptions object.
-type PostgreSQLOptionsParams interface { //nolint:iface
+type PostgreSQLOptionsParams interface {
 	GetTlsCa() string
 	GetTlsCert() string
 	GetTlsKey() string
@@ -114,6 +136,17 @@ func ValkeyOptionsFromRequest(params ValkeyOptionsParams) ValkeyOptions {
 	res.SSLKey = params.GetTlsKey()
 
 	return res
+}
+
+// Validate rejects a half TLS client key pair. The exporter calls log.Fatal when given one
+// half without the other, and the connection check cannot use one either, so the service
+// would otherwise be registered only to monitor with weaker authentication than was asked for.
+func (c ValkeyOptions) Validate() error {
+	if c.clientKeyPairIncomplete() {
+		return status.Error(codes.InvalidArgument, "TLS certificate and key must both be provided.")
+	}
+
+	return nil
 }
 
 // MongoDBOptionsParams contains methods to create MongoDBOptions object.
@@ -218,14 +251,17 @@ func checkUniqueAgentID(q *reform.Querier, id string) error {
 type AgentFilters struct {
 	// Return only Agents started by this pmm-agent.
 	PMMAgentID string
+	// Return only Agents started by any of these pmm-agents. An empty slice is not a filter.
+	PMMAgentIDs []string
 	// Return only Agents that provide insights for that Node.
 	NodeID string
+	// Return only Agents attached to or running on that Node: node-level exporters, the pmm-agents
+	// themselves, and external exporters in pull mode.
+	OnNodeID string
 	// Return only Agents that provide insights for that Service.
 	ServiceID string
 	// Return Agents with provided type.
 	AgentType *AgentType
-	// Return only Agents that provide insights for that AWSAccessKey.
-	AWSAccessKey string
 	// IgnoreNomad is used to ignore Nomad agents.
 	IgnoreNomad bool
 	// Disabled indicates whether to filter by disabled status.
@@ -233,6 +269,9 @@ type AgentFilters struct {
 }
 
 // FindAgents returns Agents by filters.
+//
+// An empty PMMAgentIDs matches every Agent, not none. An unknown PMMAgentID fails with NotFound; an
+// unknown ID in PMMAgentIDs returns an empty result.
 func FindAgents(q *reform.Querier, filters AgentFilters) ([]*Agent, error) {
 	var conditions []string
 	var args []any
@@ -246,6 +285,14 @@ func FindAgents(q *reform.Querier, filters AgentFilters) ([]*Agent, error) {
 		args = append(args, filters.PMMAgentID)
 		idx++
 	}
+	if len(filters.PMMAgentIDs) != 0 {
+		p := strings.Join(q.Placeholders(idx, len(filters.PMMAgentIDs)), ", ")
+		conditions = append(conditions, "pmm_agent_id IN ("+p+")")
+		for _, id := range filters.PMMAgentIDs {
+			args = append(args, id)
+		}
+		idx += len(filters.PMMAgentIDs)
+	}
 	if filters.NodeID != "" {
 		_, err := FindNodeByID(q, filters.NodeID)
 		if err != nil {
@@ -254,6 +301,12 @@ func FindAgents(q *reform.Querier, filters AgentFilters) ([]*Agent, error) {
 		conditions = append(conditions, "node_id = "+q.Placeholder(idx))
 		args = append(args, filters.NodeID)
 		idx++
+	}
+	if filters.OnNodeID != "" {
+		// No existence check: the callers tolerate a Node that another actor has just removed.
+		conditions = append(conditions, fmt.Sprintf("(runs_on_node_id = %s OR node_id = %s)", q.Placeholder(idx), q.Placeholder(idx+1)))
+		args = append(args, filters.OnNodeID, filters.OnNodeID)
+		idx += 2
 	}
 	if filters.ServiceID != "" {
 		_, err := FindServiceByID(q, filters.ServiceID)
@@ -267,11 +320,6 @@ func FindAgents(q *reform.Querier, filters AgentFilters) ([]*Agent, error) {
 	if filters.AgentType != nil {
 		conditions = append(conditions, "agent_type = "+q.Placeholder(idx))
 		args = append(args, *filters.AgentType)
-		idx++
-	}
-	if filters.AWSAccessKey != "" {
-		conditions = append(conditions, fmt.Sprintf("(aws_options ? 'aws_access_key' AND aws_options->>'aws_access_key' = %s)", q.Placeholder(idx)))
-		args = append(args, filters.AWSAccessKey)
 		idx++
 	}
 	if filters.IgnoreNomad {
@@ -294,13 +342,70 @@ func FindAgents(q *reform.Querier, filters AgentFilters) ([]*Agent, error) {
 		return nil, err
 	}
 
+	// Decryption is not free; skip it when the caller has already gone away.
+	err = q.Context().Err()
+	if err != nil {
+		return nil, err
+	}
+
 	agents := make([]*Agent, len(structs))
 	for i, s := range structs {
-		decryptedAgent := DecryptAgent(*s.(*Agent)) //nolint:forcetypeassert
-		agents[i] = &decryptedAgent
+		agents[i] = s.(*Agent) //nolint:forcetypeassert
 	}
 
 	return agents, nil
+}
+
+// IsInternalPgQANAgent reports whether the Agent is the QAN Agent of PMM Server's own PostgreSQL
+// Service.
+//
+// Keyed on the Service alone, not the pmm-agent: Service names are unique, so the name already
+// excludes a remote instance's QAN Agent (RDS/Azure discovery attaches those to PMM Server's own
+// pmm-agent too). Adding pmm_agent_id == PMMServerAgentID would also be wrong, because
+// PMMServerAgentID is a mutable process global, reassigned in HA setup and from the pmm-agent
+// config file.
+func IsInternalPgQANAgent(q *reform.Querier, agent *Agent) (bool, error) {
+	if agent.AgentType != QANPostgreSQLPgStatementsAgentType {
+		return false, nil
+	}
+
+	serviceID := pointer.GetString(agent.ServiceID)
+	if serviceID == "" {
+		return false, nil
+	}
+
+	service, err := FindServiceByID(q, serviceID)
+	if err != nil {
+		return false, err
+	}
+
+	return service.ServiceName == PMMServerPostgreSQLServiceName, nil
+}
+
+// FindInternalPgQANAgent returns the QAN Agent of PMM Server's own PostgreSQL Service.
+//
+// It returns NotFound when PMM Server has no such Service, which is the normal state in HA mode
+// where PMM Server runs against an external PostgreSQL and the fixtures do not create it.
+func FindInternalPgQANAgent(q *reform.Querier) (*Agent, error) {
+	// One statement: the Service is matched by name in a subquery rather than fetched first, so
+	// this costs the same single round trip as the pmm_agent_id lookup it replaced. A subquery
+	// rather than a JOIN because reform selects unqualified columns, and service_id and node_id
+	// exist on both tables.
+	row := &Agent{}
+	tail := "WHERE agent_type = $1 AND service_id = (SELECT service_id FROM services WHERE service_name = $2) " +
+		"ORDER BY agent_id LIMIT 1"
+
+	err := q.SelectOneTo(row, tail, QANPostgreSQLPgStatementsAgentType, PMMServerPostgreSQLServiceName)
+	if err != nil {
+		if errors.Is(err, reform.ErrNoRows) {
+			// Also the HA case, where PMM Server runs against an external PostgreSQL and the
+			// fixtures never create this Service.
+			return nil, status.Errorf(codes.NotFound, "QAN Agent for the '%s' Service not found.", PMMServerPostgreSQLServiceName)
+		}
+		return nil, err
+	}
+
+	return row, nil
 }
 
 // FindAgentByID finds Agent by ID.
@@ -312,12 +417,40 @@ func FindAgentByID(q *reform.Querier, id string) (*Agent, error) {
 	agent := &Agent{AgentID: id}
 	err := q.Reload(agent)
 	if err != nil {
-		if errors.Is(err, reform.ErrNoRows) {
-			return nil, status.Errorf(codes.NotFound, "Agent with ID %s not found.", id)
-		}
-		return nil, err
+		return nil, agentLookupError(err, id)
 	}
-	return new(DecryptAgent(*agent)), nil
+	return agent, nil
+}
+
+// FindAgentByIDForUpdate finds Agent by ID and locks its row (SELECT ... FOR UPDATE) for the
+// duration of the caller's transaction. Use this instead of FindAgentByID when the caller reads
+// the row to decide whether a subsequent write in the same transaction is allowed: without the
+// lock, a concurrent transaction could commit a conflicting write in between, so the decision
+// would be based on data that is no longer current by the time it is acted on.
+//
+// It cannot reuse FindAgentByID's q.Reload: Reload builds the whole statement itself and leaves
+// nowhere to append FOR UPDATE, so the locking read needs its own SelectOneFrom.
+func FindAgentByIDForUpdate(q *reform.Querier, id string) (*Agent, error) {
+	if id == "" {
+		return nil, status.Error(codes.InvalidArgument, "Empty Agent ID.")
+	}
+
+	row, err := q.SelectOneFrom(AgentTable, "WHERE agent_id = $1 FOR UPDATE", id)
+	if err != nil {
+		return nil, agentLookupError(err, id)
+	}
+
+	return row.(*Agent), nil //nolint:forcetypeassert
+}
+
+// agentLookupError maps a failed single-agent lookup to the error both finders above return, so
+// the not-found status stays defined in one place.
+func agentLookupError(err error, id string) error {
+	if errors.Is(err, reform.ErrNoRows) {
+		return status.Errorf(codes.NotFound, "Agent with ID %s not found.", id)
+	}
+
+	return err
 }
 
 // FindAgentsByIDs finds Agents by IDs.
@@ -339,8 +472,7 @@ func FindAgentsByIDs(q *reform.Querier, ids []string) ([]*Agent, error) {
 
 	res := make([]*Agent, len(structs))
 	for i, s := range structs {
-		decryptedAgent := DecryptAgent(*s.(*Agent)) //nolint:forcetypeassert
-		res[i] = &decryptedAgent
+		res[i] = s.(*Agent) //nolint:forcetypeassert
 	}
 	return res, nil
 }
@@ -358,6 +490,7 @@ func FindDBConfigForService(q *reform.Querier, serviceID string) (*DBConfig, err
 			MySQLdExporterType,
 			QANMySQLSlowlogAgentType,
 			QANMySQLPerfSchemaAgentType,
+			RTAMySQLAgentType,
 		}
 	case PostgreSQLServiceType:
 		agentTypes = []AgentType{
@@ -392,8 +525,7 @@ func FindDBConfigForService(q *reform.Querier, serviceID string) (*DBConfig, err
 
 	res := make([]*Agent, len(structs))
 	for i, s := range structs {
-		decryptedAgent := DecryptAgent(*s.(*Agent)) //nolint:forcetypeassert
-		res[i] = &decryptedAgent
+		res[i] = s.(*Agent) //nolint:forcetypeassert
 	}
 
 	if len(res) == 0 {
@@ -420,8 +552,7 @@ func FindPMMAgentsRunningOnNode(q *reform.Querier, nodeID string) ([]*Agent, err
 
 	res := make([]*Agent, 0, len(structs))
 	for _, str := range structs {
-		decryptedAgent := DecryptAgent(*str.(*Agent)) //nolint:forcetypeassert
-		res = append(res, &decryptedAgent)
+		res = append(res, str.(*Agent)) //nolint:forcetypeassert
 	}
 
 	return res, nil
@@ -465,8 +596,7 @@ func FindPMMAgentsForService(q *reform.Querier, serviceID string) ([]*Agent, err
 	}
 	res := make([]*Agent, 0, len(pmmAgentRecords))
 	for _, str := range pmmAgentRecords {
-		decryptedAgent := DecryptAgent(*str.(*Agent)) //nolint:forcetypeassert
-		res = append(res, &decryptedAgent)
+		res = append(res, str.(*Agent)) //nolint:forcetypeassert
 	}
 
 	return res, nil
@@ -547,8 +677,7 @@ func FindAgentsForScrapeConfig(q *reform.Querier, pmmAgentID *string, pushMetric
 
 	res := make([]*Agent, len(allAgents))
 	for i, s := range allAgents {
-		decryptedAgent := DecryptAgent(*s.(*Agent)) //nolint:forcetypeassert
-		res[i] = &decryptedAgent
+		res[i] = s.(*Agent) //nolint:forcetypeassert
 	}
 	return res, nil
 }
@@ -592,7 +721,7 @@ func FindPmmAgentIDToRunActionOrJob(pmmAgentID string, agents []*Agent) (string,
 
 // UpdateAgent updates the Agent in the database.
 func UpdateAgent(q *reform.Querier, agent *Agent) error {
-	err := q.Update(new(EncryptAgent(*agent)))
+	err := q.Update(agent)
 	if err != nil {
 		return fmt.Errorf("failed to update Agent: %w", err)
 	}
@@ -693,7 +822,7 @@ func CreateNodeExporter(q *reform.Querier,
 		AgentType:     NodeExporterType,
 		PMMAgentID:    &pmmAgentID,
 		NodeID:        pmmAgent.RunsOnNodeID,
-		AgentPassword: agentPassword,
+		AgentPassword: EncryptedStringOrNil[AgentAgentPassword](pointer.GetString(agentPassword)),
 		ExporterOptions: ExporterOptions{
 			ExposeExporter:     exposeExporter,
 			PushMetrics:        pushMetrics,
@@ -706,12 +835,11 @@ func CreateNodeExporter(q *reform.Querier,
 		return nil, err
 	}
 
-	encryptedAgent := EncryptAgent(*row)
-	err = q.Insert(&encryptedAgent)
+	err = q.Insert(row)
 	if err != nil {
 		return nil, err
 	}
-	return new(DecryptAgent(encryptedAgent)), nil
+	return row, nil
 }
 
 // CreateExternalExporterParams params for add external exporter.
@@ -781,8 +909,8 @@ func CreateExternalExporter(q *reform.Querier, params *CreateExternalExporterPar
 		AgentType:    ExternalExporterType,
 		RunsOnNodeID: runsOnNodeID,
 		ServiceID:    pointer.ToStringOrNil(params.ServiceID),
-		Username:     pointer.ToStringOrNil(params.Username),
-		Password:     pointer.ToStringOrNil(params.Password),
+		Username:     EncryptedStringOrNil[AgentUsername](params.Username),
+		Password:     EncryptedStringOrNil[AgentPassword](params.Password),
 		ListenPort:   new(uint16(params.ListenPort)),
 		ExporterOptions: ExporterOptions{
 			PushMetrics:   params.PushMetrics,
@@ -796,12 +924,11 @@ func CreateExternalExporter(q *reform.Querier, params *CreateExternalExporterPar
 		return nil, err
 	}
 
-	encryptedAgent := EncryptAgent(*row)
-	err = q.Insert(&encryptedAgent)
+	err = q.Insert(row)
 	if err != nil {
 		return nil, err
 	}
-	return new(DecryptAgent(encryptedAgent)), nil
+	return row, nil
 }
 
 // CreateAgentParams params for add common exporter.
@@ -833,6 +960,12 @@ type CreateAgentParams struct {
 }
 
 func compatibleNodeAndAgent(nodeType NodeType, agentType AgentType) bool {
+	// rds_exporter scrapes CloudWatch for the Node's region and DB instance identifier,
+	// so it only makes sense on a remote RDS Node, whatever else the Node type allows.
+	if agentType == RDSExporterType {
+		return nodeType == RemoteRDSNodeType
+	}
+
 	const allowAll = "allow_all"
 	allow := map[NodeType]AgentType{
 		GenericNodeType:             allowAll,
@@ -880,6 +1013,9 @@ func compatibleServiceAndAgent(serviceType ServiceType, agentType AgentType) boo
 		RTAMongoDBAgentType: {
 			MongoDBServiceType,
 		},
+		RTAMySQLAgentType: {
+			MySQLServiceType,
+		},
 		PostgresExporterType: {
 			PostgreSQLServiceType,
 		},
@@ -921,7 +1057,7 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 		return nil, err
 	}
 
-	_, err = FindAgentByID(q, params.PMMAgentID)
+	pmmAgent, err := FindAgentByID(q, params.PMMAgentID)
 	if err != nil {
 		return nil, err
 	}
@@ -934,6 +1070,14 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 
 		if !compatibleNodeAndAgent(node.NodeType, agentType) {
 			return nil, status.Errorf(codes.FailedPrecondition, "invalid combination of node type %s and agent type %s", node.NodeType, agentType)
+		}
+
+		// An rds_exporter uses the Node's DB instance identifier as the CloudWatch
+		// DBInstanceIdentifier dimension. Without it the exporter starts, reports RUNNING
+		// and silently scrapes nothing, so refuse rather than create a dead agent.
+		if agentType == RDSExporterType && node.InstanceID == "" {
+			return nil, status.Errorf(codes.FailedPrecondition,
+				"node %s has no DB instance identifier; rds_exporter would have nothing to scrape", node.NodeID)
 		}
 	}
 
@@ -948,6 +1092,11 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 		}
 	}
 
+	err = params.ValkeyOptions.Validate()
+	if err != nil {
+		return nil, err
+	}
+
 	exporterOptions := params.ExporterOptions
 	if pointer.Get(exporterOptions.ConnectionTimeout) == 0 {
 		exporterOptions.ConnectionTimeout = nil
@@ -959,9 +1108,9 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 		PMMAgentID:        &params.PMMAgentID,
 		ServiceID:         pointer.ToStringOrNil(params.ServiceID),
 		NodeID:            pointer.ToStringOrNil(params.NodeID),
-		Username:          pointer.ToStringOrNil(params.Username),
-		Password:          pointer.ToStringOrNil(params.Password),
-		AgentPassword:     pointer.ToStringOrNil(params.AgentPassword),
+		Username:          EncryptedStringOrNil[AgentUsername](params.Username),
+		Password:          EncryptedStringOrNil[AgentPassword](params.Password),
+		AgentPassword:     EncryptedStringOrNil[AgentAgentPassword](params.AgentPassword),
 		TLS:               params.TLS,
 		TLSSkipVerify:     params.TLSSkipVerify,
 		ExporterOptions:   exporterOptions,
@@ -982,12 +1131,12 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 	}
 	err = row.SetEnvironmentVariableNames(params.EnvironmentVariableNames)
 	if err != nil {
-		return nil, err
+		return nil, environmentVariableNamesError(err)
 	}
 
 	switch agentType {
-	// For the time being only RTA MangoDB Agent has RTA options.
-	case RTAMongoDBAgentType:
+	// RTA agents collect currently running queries on a fixed interval.
+	case RTAMongoDBAgentType, RTAMySQLAgentType:
 		row.RTAOptions = RTAOptions{
 			// default value
 			CollectInterval: new(2 * time.Second), //nolint:mnd
@@ -998,12 +1147,28 @@ func CreateAgent(q *reform.Querier, agentType AgentType, params *CreateAgentPara
 		// do nothing
 	}
 
-	encryptedAgent := EncryptAgent(trimUnicodeNilsInCertFiles(*row))
-	err = q.Insert(&encryptedAgent)
+	err = row.AWSOptions.Validate()
 	if err != nil {
 		return nil, err
 	}
-	return new(DecryptAgent(encryptedAgent)), nil
+
+	if row.AWSOptions.AWSRoleARN != "" {
+		// Refuse unless the pmm-agent is known to be new enough, including when it has not
+		// reported a version yet. An older agent would accept the config, report RUNNING and
+		// scrape nothing. The state updater withholds a role-based exporter from such an agent,
+		// but refusing here tells the user up front instead of storing an exporter that never starts.
+		err = IsAgentSupported(pmmAgent, "AWS IAM role assumption", PMMAgentMinVersionForAWSRoleARN)
+		if err != nil {
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
+		}
+	}
+
+	trimmedAgent := trimUnicodeNilsInCertFiles(*row)
+	err = q.Insert(&trimmedAgent)
+	if err != nil {
+		return nil, err
+	}
+	return &trimmedAgent, nil
 }
 
 func trimUnicodeNilsInCertFiles(agent Agent) Agent {
@@ -1039,7 +1204,8 @@ type ChangeExporterOptions struct {
 	MetricsScheme      *string
 	MetricsPath        *string
 	MetricsResolutions *ChangeMetricsResolutionsParams
-	ConnectionTimeout  *time.Duration
+	// nil = no change, zero = default, positive = set
+	ConnectionTimeout *time.Duration
 }
 
 // ChangeQANOptions contains QANOptions fields that can be changed.
@@ -1054,6 +1220,7 @@ type ChangeQANOptions struct {
 type ChangeAWSOptions struct {
 	AWSAccessKey               *string
 	AWSSecretKey               *string
+	AWSRoleARN                 *string
 	RDSBasicMetricsDisabled    *bool
 	RDSEnhancedMetricsDisabled *bool
 }
@@ -1086,6 +1253,8 @@ type ChangeMySQLOptions struct {
 	TLSCert                        *string
 	TLSKey                         *string
 	TableCountTablestatsGroupLimit *int32
+	// nil = no change, empty = clear, populated = set
+	ExtraDSNParams *map[string]string
 }
 
 // ChangePostgreSQLOptions contains PostgreSQLOptions fields that can be changed.
@@ -1109,6 +1278,8 @@ type ChangeAgentParams struct {
 	// Common fields for all agents
 	Enabled      *bool              // true - enable, false - disable, nil - no change
 	CustomLabels *map[string]string // empty map - remove all custom labels, non-empty - change, nil - no change
+	// empty slice - remove all environment variable names, non-empty - change, nil - no change
+	EnvironmentVariableNames *[]string
 
 	// Database connection fields
 	Username      *string
@@ -1145,7 +1316,7 @@ func (p *ChangeAgentParams) AffectsConnection() bool {
 	}
 
 	if o := p.MySQLOptions; o != nil {
-		if o.TLSCa != nil || o.TLSCert != nil || o.TLSKey != nil {
+		if o.TLSCa != nil || o.TLSCert != nil || o.TLSKey != nil || o.ExtraDSNParams != nil {
 			return true
 		}
 	}
@@ -1179,12 +1350,28 @@ func (p *ChangeAgentParams) AffectsConnection() bool {
 	return false
 }
 
-// ChangeAgent changes agent parameters based on agent type.
-func ChangeAgent(q *reform.Querier, agentID string, params *ChangeAgentParams) (*Agent, error) { //nolint:cyclop,maintidx
-	row, err := FindAgentByID(q, agentID)
-	if err != nil {
-		return nil, err
+// ApplyAgentChange changes agent parameters on an already-loaded Agent row, based on agent type.
+//
+// Callers that already had to load the row to inspect it before changing it (e.g. to check its
+// type or a precondition) pass it here directly, so the row is not fetched twice.
+func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) (*Agent, error) { //nolint:cyclop,gocognit,maintidx
+	// Applied to a copy: the caller's row must not end up carrying the requested values when the
+	// change does not become durable, e.g. when a connection check later in the same transaction
+	// fails and rolls it back.
+	//
+	// The *Options fields are value structs, so copying the Agent copies them too, and the
+	// reference-typed fields inside them (DisabledCollectors, StatsCollections,
+	// ConnectionTimeout) are replaced wholesale rather than written into. MetricsResolutions is
+	// the exception: it is a pointer, and the block below assigns to its HR/MR/LR fields, so it
+	// needs a copy of its own or those writes would reach the caller's row.
+	rowCopy := *row
+	row = &rowCopy
+	if row.ExporterOptions.MetricsResolutions != nil {
+		resolutions := *row.ExporterOptions.MetricsResolutions
+		row.ExporterOptions.MetricsResolutions = &resolutions
 	}
+
+	var err error
 
 	// Handle common fields first
 	if params.Enabled != nil {
@@ -1202,6 +1389,14 @@ func ChangeAgent(q *reform.Querier, agentID string, params *ChangeAgentParams) (
 			if err != nil {
 				return nil, err
 			}
+		}
+	}
+
+	// An empty slice removes all environment variable names, SetEnvironmentVariableNames treats it the same as nil.
+	if params.EnvironmentVariableNames != nil {
+		err = row.SetEnvironmentVariableNames(*params.EnvironmentVariableNames)
+		if err != nil {
+			return nil, environmentVariableNamesError(err)
 		}
 	}
 
@@ -1250,22 +1445,24 @@ func ChangeAgent(q *reform.Querier, agentID string, params *ChangeAgentParams) (
 			row.ExporterOptions.MetricsPath = *params.ExporterOptions.MetricsPath
 		}
 
-		if pointer.Get(params.ExporterOptions.ConnectionTimeout) == 0 {
-			row.ExporterOptions.ConnectionTimeout = nil
-		} else {
-			row.ExporterOptions.ConnectionTimeout = params.ExporterOptions.ConnectionTimeout
+		if params.ExporterOptions.ConnectionTimeout != nil {
+			if *params.ExporterOptions.ConnectionTimeout == 0 {
+				row.ExporterOptions.ConnectionTimeout = nil
+			} else {
+				row.ExporterOptions.ConnectionTimeout = params.ExporterOptions.ConnectionTimeout
+			}
 		}
 	}
 
 	// Update database connection fields
 	if params.Username != nil {
-		row.Username = params.Username
+		row.Username = EncryptedStringOrNil[AgentUsername](*params.Username)
 	}
 	if params.Password != nil {
-		row.Password = params.Password
+		row.Password = EncryptedStringOrNil[AgentPassword](*params.Password)
 	}
 	if params.AgentPassword != nil {
-		row.AgentPassword = params.AgentPassword
+		row.AgentPassword = EncryptedStringOrNil[AgentAgentPassword](*params.AgentPassword)
 	}
 
 	// Update ValkeyOptions fields
@@ -1279,6 +1476,16 @@ func ChangeAgent(q *reform.Querier, agentID string, params *ChangeAgentParams) (
 		}
 		if params.ValkeyOptions.SSLKey != nil {
 			row.ValkeyOptions.SSLKey = *params.ValkeyOptions.SSLKey
+		}
+
+		// Only the change that touches the key pair is validated: rows stored before this
+		// validation existed may already hold half a pair, and validating the merged row on
+		// every call would make them permanently un-editable, including back into a valid shape.
+		if params.ValkeyOptions.SSLCert != nil || params.ValkeyOptions.SSLKey != nil {
+			err = row.ValkeyOptions.Validate()
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -1306,6 +1513,9 @@ func ChangeAgent(q *reform.Querier, agentID string, params *ChangeAgentParams) (
 		}
 		if params.AWSOptions.AWSSecretKey != nil {
 			row.AWSOptions.AWSSecretKey = *params.AWSOptions.AWSSecretKey
+		}
+		if params.AWSOptions.AWSRoleARN != nil {
+			row.AWSOptions.AWSRoleARN = *params.AWSOptions.AWSRoleARN
 		}
 		if params.AWSOptions.RDSBasicMetricsDisabled != nil {
 			row.AWSOptions.RDSBasicMetricsDisabled = *params.AWSOptions.RDSBasicMetricsDisabled
@@ -1351,6 +1561,17 @@ func ChangeAgent(q *reform.Querier, agentID string, params *ChangeAgentParams) (
 		}
 		if params.MySQLOptions.TableCountTablestatsGroupLimit != nil {
 			row.MySQLOptions.TableCountTablestatsGroupLimit = *params.MySQLOptions.TableCountTablestatsGroupLimit
+		}
+		if params.MySQLOptions.ExtraDSNParams != nil {
+			err = ValidateMySQLExtraDSNParams(*params.MySQLOptions.ExtraDSNParams)
+			if err != nil {
+				return nil, err
+			}
+
+			row.MySQLOptions.ExtraDSNParams = nil
+			if len(*params.MySQLOptions.ExtraDSNParams) != 0 {
+				row.MySQLOptions.ExtraDSNParams = *params.MySQLOptions.ExtraDSNParams
+			}
 		}
 	}
 
@@ -1430,14 +1651,27 @@ func ChangeAgent(q *reform.Querier, agentID string, params *ChangeAgentParams) (
 	// RTA options
 	row.RTAOptions.Merge(params.RTAOptions)
 
-	// need to encrypt Agent's sensitive data before update
-	row = new(EncryptAgent(*row))
+	err = row.AWSOptions.Validate()
+	if err != nil {
+		return nil, err
+	}
+
+	// Same gate as in CreateAgent, but only when this request sets a role ARN. An exporter saved
+	// with a role before its pmm-agent was downgraded is withheld from the agent by the state
+	// updater, and unrelated changes (disable, log level, labels) must still work on it.
+	if params.AWSOptions != nil && pointer.GetString(params.AWSOptions.AWSRoleARN) != "" {
+		err = PMMAgentSupported(q, pointer.GetString(row.PMMAgentID), "AWS IAM role assumption", PMMAgentMinVersionForAWSRoleARN)
+		if err != nil {
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
+		}
+	}
+
 	err = q.Update(row)
 	if err != nil {
 		return nil, err
 	}
 
-	return new(DecryptAgent(*row)), nil
+	return row, nil
 }
 
 // RemoveAgent removes Agent by ID.
