@@ -185,7 +185,7 @@ func TestUpdateService(t *testing.T) {
 		assert.Equal(t, int32(0), exporter.MongoDBOptions.CollectionsLimit)
 		assert.Equal(t, []string{"collstats"}, []string(exporter.ExporterOptions.DisabledCollectors))
 		assert.True(t, exporter.MongoDBOptions.EnableAllCollectors)
-		assert.Equal(t, "admin_pass", pointer.GetString(exporter.Password))
+		assert.Equal(t, "admin_pass", exporter.Password.Reveal())
 		assert.Equal(t, new(5*time.Second), exporter.ExporterOptions.ConnectionTimeout)
 		assert.Equal(t, before[models.QANMongoDBProfilerAgentType].AgentID, after[models.QANMongoDBProfilerAgentType].AgentID)
 		assert.Equal(t, before[models.RTAMongoDBAgentType].AgentID, after[models.RTAMongoDBAgentType].AgentID)
@@ -249,7 +249,7 @@ func TestUpdateService(t *testing.T) {
 		require.NoError(t, err)
 
 		for agentType, agent := range serviceAgents(t, s.db.Querier, serviceID) {
-			assert.Equal(t, "new_pass", pointer.GetString(agent.Password), agentType)
+			assert.Equal(t, "new_pass", agent.Password.Reveal(), agentType)
 			assert.Equal(t, "admin", agent.MongoDBOptions.AuthenticationDatabase, agentType)
 			assert.Equal(t, "debug", pointer.GetString(agent.LogLevel), agentType)
 		}
@@ -287,7 +287,7 @@ func TestUpdateService(t *testing.T) {
 		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, "Connection check failed."), err)
 
 		exporter := serviceAgents(t, s.db.Querier, serviceID)[models.MongoDBExporterType]
-		assert.Equal(t, "admin_pass", pointer.GetString(exporter.Password))
+		assert.Equal(t, "admin_pass", exporter.Password.Reveal())
 		service, err := models.FindServiceByID(s.db.Querier, serviceID)
 		require.NoError(t, err)
 		assert.Equal(t, "prod", service.Environment)
@@ -332,8 +332,8 @@ func TestUpdateService(t *testing.T) {
 		assert.NotContains(t, agents, models.QANMongoDBProfilerAgentType)
 		mongolog := agents[models.QANMongoDBMongologAgentType]
 		require.NotNil(t, mongolog)
-		assert.Equal(t, "admin", pointer.GetString(mongolog.Username))
-		assert.Equal(t, "admin_pass", pointer.GetString(mongolog.Password))
+		assert.Equal(t, "admin", mongolog.Username.Reveal())
+		assert.Equal(t, "admin_pass", mongolog.Password.Reveal())
 		assert.Equal(t, int32(2048), mongolog.QANOptions.MaxQueryLength)
 		assert.Equal(t, "warn", pointer.GetString(mongolog.LogLevel))
 		assert.Contains(t, agents, models.RTAMongoDBAgentType)
