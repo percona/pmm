@@ -20,5 +20,8 @@ import { formatCompactDuration } from '../../../format';
 export const formatLag = (seconds: number | null) =>
   formatCompactDuration(seconds ?? 0) || '0s';
 
+/** `24 ms`, with a decimal below 10 ms so a fast read doesn't round to `0 ms`. */
 export const formatMillis = (ms: number | undefined) =>
-  ms === undefined ? undefined : `${Math.round(ms)} ms`;
+  ms === undefined
+    ? undefined
+    : `${ms < 10 ? Number(ms.toFixed(1)) : Math.round(ms)} ms`;

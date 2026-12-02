@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { TimePoint } from '../metrics/grafanaQuery';
 import type { OmService } from '../types';
 
 export type MemberRole = 'primary' | 'secondary' | 'arbiter' | 'router';
@@ -52,6 +53,31 @@ export interface ClusterMetrics {
   writeLatencyBaselineMs?: number;
   lastBackupAt: string | null;
   pitrEnabled?: boolean;
+}
+
+/** The last 7 days, hourly, oldest point first. */
+export interface ClusterHistory {
+  /** The smallest window across the members. */
+  oplogWindowHours: TimePoint[];
+  /** The largest lag any member reports. */
+  replicationLagSeconds: TimePoint[];
+}
+
+/** The last hour's rates across the members; a missing one was not collected. */
+export interface ClusterWorkload {
+  /** Queries and getMores per second, keyed by service id. */
+  readsByMember: Record<string, number>;
+  readsPerSecond?: number;
+  writesPerSecond?: number;
+  examinedPerSecond?: number;
+  returnedPerSecond?: number;
+  transactionsPerSecond?: number;
+  /** Aborted over started transactions. */
+  abortedRatio?: number;
+  /** The slowest member's average. */
+  readLatencyMs?: number;
+  readLatencyBaselineMs?: number;
+  writeConflictsPerSecond?: number;
 }
 
 /** Whether the cluster's readings have arrived, or could not be read. */

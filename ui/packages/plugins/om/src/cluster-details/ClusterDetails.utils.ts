@@ -89,6 +89,13 @@ export const clusterDashboardPath = (cluster: OmClusterRow): string => {
   return query ? `${dashboard}?${query}` : dashboard;
 };
 
+/** The members' service ids, sorted so a query keyed on them stays stable. */
+export const memberServiceIds = (services: OmService[]) =>
+  services
+    .map((service) => service.service_id)
+    .filter((id): id is string => !!id)
+    .sort();
+
 export const memberRole = (service: OmService): MemberRole | null => {
   if (isRouter(service)) {
     return 'router';

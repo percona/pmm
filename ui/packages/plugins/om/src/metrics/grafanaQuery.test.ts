@@ -17,7 +17,11 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OmApiError } from '../api';
-import { fetchMetricsDatasourceUid, queryInstant } from './grafanaQuery';
+import {
+  fetchMetricsDatasourceUid,
+  queryInstant,
+  queryRange,
+} from './grafanaQuery';
 
 const respond = (body: unknown, status = 200) =>
   vi
@@ -125,6 +129,55 @@ describe('queryInstant', () => {
     await expect(queryInstant('uid', { ops: 'up' })).rejects.toMatchObject({
       status: 403,
       message: 'Forbidden',
+    });
+  });
+});
+
+describe('queryRange', () => {
+  it('asks for one point per step and keeps every numeric point', async () => {
+    const fetch = respond({
+      results: {
+        lag: {
+          frames: [
+            {
+              schema: { fields: [{}, { labels: {} }] },
+              data: {
+                values: [
+                  [1000, 2000, 3000],
+                  [4, null, 6],
+                ],
+              },
+            },
+          ],
+        },
+      },
+    });
+
+    const result = await queryRange(
+      'uid',
+      { lag: 'max(lag)' },
+      { from: 'now-7d', stepSeconds: 3600 }
+    );
+
+    expect(result).toEqual({
+      lag: [
+        {
+          labels: {},
+          points: [
+            { timestamp: 1000, value: 4 },
+            { timestamp: 3000, value: 6 },
+          ],
+        },
+      ],
+    });
+    const body = JSON.parse(fetch.mock.calls[0][1]?.body as string);
+    expect(body).toMatchObject({ from: 'now-7d', to: 'now' });
+    expect(body.queries[0]).toMatchObject({
+      refId: 'lag',
+      range: true,
+      instant: false,
+      interval: '3600s',
+      intervalMs: 3_600_000,
     });
   });
 });

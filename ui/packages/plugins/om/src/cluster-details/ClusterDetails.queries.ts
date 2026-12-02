@@ -15,8 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { Series } from '../metrics/grafanaQuery';
-import type { ClusterMetrics, MemberMetrics } from './ClusterDetails.types';
+import type { RangeSeries, Series } from '../metrics/grafanaQuery';
+import type {
+  ClusterHistory,
+  ClusterMetrics,
+  ClusterWorkload,
+  MemberMetrics,
+} from './ClusterDetails.types';
 
 const SECONDS_PER_DAY = 24 * 60 * 60;
 
@@ -31,8 +36,9 @@ export const anyOf = (values: string[]) =>
 const serviceScope = (serviceIds: string[]) =>
   `service_id=~"${anyOf(serviceIds)}"`;
 
-const writeLatency = (scope: string, window: string) =>
-  `max(rate(mongodb_ss_opLatencies_latency{${scope},op_type="writes"}[${window}]) / (rate(mongodb_ss_opLatencies_ops{${scope},op_type="writes"}[${window}]) > 0))`;
+/** The slowest member's average latency, in microseconds. */
+const opLatency = (scope: string, opType: 'reads' | 'writes', window: string) =>
+  `max(rate(mongodb_ss_opLatencies_latency{${scope},op_type="${opType}"}[${window}]) / (rate(mongodb_ss_opLatencies_ops{${scope},op_type="${opType}"}[${window}]) > 0))`;
 
 /** Readings that change slowly, among them the nodes the members run on. */
 export const slowQueries = (serviceIds: string[]) => {
@@ -40,7 +46,7 @@ export const slowQueries = (serviceIds: string[]) => {
   return {
     placement: `max by (service_id, node_id, region) (mongodb_up{${scope}})`,
     diskUsedTrend: `max by (service_id) (deriv(mongodb_dbstats_fsUsedSize{${scope}}[6h]))`,
-    writeLatencyBaseline: writeLatency(scope, '7d'),
+    writeLatencyBaseline: opLatency(scope, 'writes', '7d'),
   };
 };
 
@@ -55,7 +61,7 @@ export const liveQueries = (serviceIds: string[], nodeIds: string[]) => {
     diskUsed: `max by (service_id) (mongodb_dbstats_fsUsedSize{${scope}})`,
     diskTotal: `max by (service_id) (mongodb_dbstats_fsTotalSize{${scope}})`,
     fcv: `min(mongodb_fcv_feature_compatibility_version{${scope}})`,
-    writeLatency: writeLatency(scope, '5m'),
+    writeLatency: opLatency(scope, 'writes', '5m'),
     backups: `max by (name) (mongodb_pbm_backup_size_bytes{${scope},status="done"})`,
     pitr: `max(mongodb_pbm_cluster_pitr_backup_enabled{${scope}})`,
     ...(nodeIds.length > 0 && {
@@ -65,9 +71,46 @@ export const liveQueries = (serviceIds: string[], nodeIds: string[]) => {
   };
 };
 
+/** The oplog window and replication lag over time. */
+export const historyQueries = (serviceIds: string[]) => {
+  const scope = serviceScope(serviceIds);
+  return {
+    oplogWindow: `min(mongodb_mongod_replset_oplog_head_timestamp{${scope}} - mongodb_mongod_replset_oplog_tail_timestamp{${scope}})`,
+    replicationLag: `max(mongodb_mongod_replset_member_replication_lag{${scope}})`,
+  };
+};
+
+/** The last hour's workload; the read latency baseline is the last 7 days'. */
+export const workloadQueries = (serviceIds: string[]) => {
+  const scope = serviceScope(serviceIds);
+  const perSecond = (metric: string, filter = '') =>
+    `sum(rate(${metric}{${scope}${filter}}[1h]))`;
+  return {
+    reads: `sum by (service_id) (rate(mongodb_op_counters_total{${scope},type=~"query|getmore"}[1h]))`,
+    writes: perSecond(
+      'mongodb_op_counters_total',
+      ',type=~"insert|update|delete"'
+    ),
+    examined: perSecond('mongodb_ss_metrics_queryExecutor_scannedObjects'),
+    returned: perSecond(
+      'mongodb_ss_metrics_document',
+      ',doc_op_type="returned"'
+    ),
+    transactions: perSecond('mongodb_ss_transactions_totalStarted'),
+    aborted: perSecond('mongodb_ss_transactions_totalAborted'),
+    readLatency: opLatency(scope, 'reads', '1h'),
+    readLatencyBaseline: opLatency(scope, 'reads', '7d'),
+    writeConflicts: perSecond('mongodb_ss_metrics_operation_writeConflicts'),
+  };
+};
+
 type Results<Queries> = Partial<Record<keyof Queries, Series[]>>;
 export type LiveResults = Results<ReturnType<typeof liveQueries>>;
 export type SlowResults = Results<ReturnType<typeof slowQueries>>;
+export type HistoryResults = Partial<
+  Record<keyof ReturnType<typeof historyQueries>, RangeSeries[]>
+>;
+export type WorkloadResults = Results<ReturnType<typeof workloadQueries>>;
 
 /** Each member's node, as `mongodb_up` reports it. */
 export const memberNodes = (slow: SlowResults | undefined) =>
@@ -91,6 +134,9 @@ const lastBackupAt = (series: Series[] = []) => {
     .filter((time) => !Number.isNaN(time));
   return times.length ? new Date(Math.max(...times)).toISOString() : null;
 };
+
+const microsToMillis = (series: Series[] | undefined) =>
+  series?.[0] ? series[0].value / 1000 : undefined;
 
 const sumOf = (series: Series[]) =>
   series.length
@@ -139,9 +185,6 @@ export const toClusterMetrics = (
     };
   }
 
-  const microsToMillis = (series: Series[] | undefined) =>
-    series?.[0] ? series[0].value / 1000 : undefined;
-
   return {
     members,
     region: slow?.placement?.find((entry) => entry.labels.region)?.labels
@@ -151,5 +194,43 @@ export const toClusterMetrics = (
     writeLatencyBaselineMs: microsToMillis(slow?.writeLatencyBaseline),
     lastBackupAt: lastBackupAt(live.backups),
     pitrEnabled: live.pitr?.[0] ? live.pitr[0].value > 0 : undefined,
+  };
+};
+
+const SECONDS_PER_HOUR = 60 * 60;
+
+export const toClusterHistory = (history: HistoryResults): ClusterHistory => ({
+  oplogWindowHours: (history.oplogWindow?.[0]?.points ?? []).map((point) => ({
+    ...point,
+    value: point.value / SECONDS_PER_HOUR,
+  })),
+  replicationLagSeconds: history.replicationLag?.[0]?.points ?? [],
+});
+
+export const toClusterWorkload = (
+  workload: WorkloadResults
+): ClusterWorkload => {
+  const only = (series: Series[] | undefined) => series?.[0]?.value;
+  const transactions = only(workload.transactions);
+  const aborted = only(workload.aborted);
+  return {
+    readsByMember: Object.fromEntries(
+      (workload.reads ?? []).map((entry) => [
+        entry.labels.service_id,
+        entry.value,
+      ])
+    ),
+    readsPerSecond: sumOf(workload.reads ?? []),
+    writesPerSecond: only(workload.writes),
+    examinedPerSecond: only(workload.examined),
+    returnedPerSecond: only(workload.returned),
+    transactionsPerSecond: transactions,
+    abortedRatio:
+      transactions && aborted !== undefined
+        ? aborted / transactions
+        : undefined,
+    readLatencyMs: microsToMillis(workload.readLatency),
+    readLatencyBaselineMs: microsToMillis(workload.readLatencyBaseline),
+    writeConflictsPerSecond: only(workload.writeConflicts),
   };
 };

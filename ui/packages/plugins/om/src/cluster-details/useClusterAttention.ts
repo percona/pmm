@@ -26,6 +26,7 @@ import {
   clusterAlerts,
   currentRecommendations,
 } from './ClusterDetails.attention';
+import { memberServiceIds } from './ClusterDetails.utils';
 
 const ALERTS_REFRESH_MS = 30_000;
 const INSIGHTS_REFRESH_MS = 5 * 60_000;
@@ -85,13 +86,10 @@ const combineInsights = (
  */
 export const useClusterRecommendations = (cluster: OmClusterRow) =>
   useQueries({
-    queries: cluster.services
-      .map((service) => service.service_id)
-      .filter((id): id is string => !!id)
-      .map((serviceId) => ({
-        queryKey: ['om', 'advisor-insights', serviceId],
-        queryFn: () => fetchInsights(serviceId),
-        refetchInterval: INSIGHTS_REFRESH_MS,
-      })),
+    queries: memberServiceIds(cluster.services).map((serviceId) => ({
+      queryKey: ['om', 'advisor-insights', serviceId],
+      queryFn: () => fetchInsights(serviceId),
+      refetchInterval: INSIGHTS_REFRESH_MS,
+    })),
     combine: combineInsights,
   });

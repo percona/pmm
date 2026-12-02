@@ -35,6 +35,7 @@ import {
   minOplogWindow,
   memberGroup,
   memberHost,
+  memberServiceIds,
   memberLag,
   memberRole,
   shardCount,
@@ -122,6 +123,18 @@ describe('clusterDashboardPath', () => {
     ).toBe(
       '/graph/d/mongodb-instance-summary/mongodb-instance-summary?var-service_name=solo'
     );
+  });
+});
+
+describe('memberServiceIds', () => {
+  it('lists the members’ service ids sorted, skipping members without one', () => {
+    expect(
+      memberServiceIds([
+        service({ service_id: 'b' }),
+        service({ service_id: undefined }),
+        service({ service_id: 'a' }),
+      ])
+    ).toEqual(['a', 'b']);
   });
 });
 

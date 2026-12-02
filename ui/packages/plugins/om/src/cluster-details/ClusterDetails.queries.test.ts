@@ -18,9 +18,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   anyOf,
+  historyQueries,
   liveQueries,
   slowQueries,
+  toClusterHistory,
   toClusterMetrics,
+  toClusterWorkload,
+  workloadQueries,
 } from './ClusterDetails.queries';
 
 const series = (value: number, labels: Record<string, string> = {}) => ({
@@ -36,6 +40,8 @@ describe('cluster queries', () => {
   it('scopes every service reading to the cluster’s services', () => {
     const queries = [
       ...Object.values(slowQueries(['s1', 's2'])),
+      ...Object.values(historyQueries(['s1', 's2'])),
+      ...Object.values(workloadQueries(['s1', 's2'])),
       ...Object.entries(liveQueries(['s1', 's2'], ['n1']))
         .filter(([key]) => key !== 'memory' && key !== 'network')
         .map(([, expr]) => expr),
@@ -158,5 +164,79 @@ describe('toClusterMetrics', () => {
     expect(metrics.members.s1).toEqual({});
     expect(metrics.lastBackupAt).toBeNull();
     expect(metrics.pitrEnabled).toBeUndefined();
+  });
+});
+
+describe('toClusterHistory', () => {
+  it('reads the oplog window in hours and the lag in seconds', () => {
+    expect(
+      toClusterHistory({
+        oplogWindow: [
+          { labels: {}, points: [{ timestamp: 1000, value: 5400 }] },
+        ],
+        replicationLag: [
+          { labels: {}, points: [{ timestamp: 1000, value: 2 }] },
+        ],
+      })
+    ).toEqual({
+      oplogWindowHours: [{ timestamp: 1000, value: 1.5 }],
+      replicationLagSeconds: [{ timestamp: 1000, value: 2 }],
+    });
+  });
+
+  it('has no points when nothing was collected', () => {
+    expect(toClusterHistory({})).toEqual({
+      oplogWindowHours: [],
+      replicationLagSeconds: [],
+    });
+  });
+});
+
+describe('toClusterWorkload', () => {
+  it('splits reads by member and reads the cluster’s rates', () => {
+    expect(
+      toClusterWorkload({
+        reads: [
+          series(30, { service_id: 's1' }),
+          series(10, { service_id: 's2' }),
+        ],
+        writes: [series(5)],
+        examined: [series(380)],
+        returned: [series(10)],
+        transactions: [series(200)],
+        aborted: [series(1)],
+        readLatency: [series(24_000)],
+        readLatencyBaseline: [series(15_000)],
+        writeConflicts: [series(4)],
+      })
+    ).toEqual({
+      readsByMember: { s1: 30, s2: 10 },
+      readsPerSecond: 40,
+      writesPerSecond: 5,
+      examinedPerSecond: 380,
+      returnedPerSecond: 10,
+      transactionsPerSecond: 200,
+      abortedRatio: 0.005,
+      readLatencyMs: 24,
+      readLatencyBaselineMs: 15,
+      writeConflictsPerSecond: 4,
+    });
+  });
+
+  it('leaves out what was not collected, and the aborted share without transactions', () => {
+    expect(
+      toClusterWorkload({ transactions: [series(0)], aborted: [series(0)] })
+    ).toEqual({
+      readsByMember: {},
+      readsPerSecond: undefined,
+      writesPerSecond: undefined,
+      examinedPerSecond: undefined,
+      returnedPerSecond: undefined,
+      transactionsPerSecond: 0,
+      abortedRatio: undefined,
+      readLatencyMs: undefined,
+      readLatencyBaselineMs: undefined,
+      writeConflictsPerSecond: undefined,
+    });
   });
 });

@@ -20,11 +20,22 @@ import { OmApiError, fetchJson } from '../api';
 /** The Prometheus-type data source PMM provisions over VictoriaMetrics. */
 const METRICS_DATASOURCE = 'Metrics';
 
-/** One labelled series, newest point last. */
+/** One labelled series at the evaluation time. */
 export interface Series {
   labels: Record<string, string>;
-  /** The value at the evaluation time, or the newest point of a range. */
   value: number;
+}
+
+/** One reading of a range, at epoch milliseconds. */
+export interface TimePoint {
+  timestamp: number;
+  value: number;
+}
+
+/** One labelled series over a range, oldest point first. */
+export interface RangeSeries {
+  labels: Record<string, string>;
+  points: TimePoint[];
 }
 
 interface FrameField {
@@ -55,42 +66,86 @@ export async function fetchMetricsDatasourceUid(): Promise<string> {
   return uid;
 }
 
-/** Each frame's labels and its newest numeric value. */
-function parseFrames(frames: Frame[] = []): Series[] {
+/** Each frame's labels and its numeric points; frames without any are left out. */
+function parseFrames(frames: Frame[] = []): RangeSeries[] {
   return frames.flatMap((frame) => {
-    const values = frame.data?.values?.[1];
-    const value = values?.[values.length - 1];
-    if (typeof value !== 'number' || Number.isNaN(value)) {
-      return [];
-    }
-    return [{ labels: frame.schema?.fields?.[1]?.labels ?? {}, value }];
+    const [times = [], values = []] = frame.data?.values ?? [];
+    const points = times.flatMap((timestamp, index) => {
+      const value = values[index];
+      return typeof timestamp === 'number' &&
+        typeof value === 'number' &&
+        !Number.isNaN(value)
+        ? [{ timestamp, value }]
+        : [];
+    });
+    return points.length
+      ? [{ labels: frame.schema?.fields?.[1]?.labels ?? {}, points }]
+      : [];
   });
 }
 
-/**
- * Instant PromQL queries through Grafana, which applies label-based access control
- * for any role; `/prometheus` itself is admin-only.
- */
-export async function queryInstant<Key extends string>(
+/** Runs PromQL queries through Grafana's datasource query API. */
+async function dsQuery<Key extends string>(
   datasourceUid: string,
-  queries: Partial<Record<Key, string>>
-): Promise<Partial<Record<Key, Series[]>>> {
+  queries: Partial<Record<Key, string>>,
+  request: { from: string; to: string },
+  shape: Record<string, unknown>
+): Promise<Partial<Record<Key, RangeSeries[]>>> {
   const keys = (Object.keys(queries) as Key[]).filter((key) => queries[key]);
   const response = await grafana<DsQueryResponse>('/ds/query', {
     method: 'POST',
     body: JSON.stringify({
-      from: 'now-5m',
-      to: 'now',
+      ...request,
       queries: keys.map((refId) => ({
         refId,
         datasource: { uid: datasourceUid, type: 'prometheus' },
         expr: queries[refId],
-        instant: true,
-        range: false,
+        ...shape,
       })),
     }),
   });
   return Object.fromEntries(
     keys.map((refId) => [refId, parseFrames(response.results?.[refId]?.frames)])
+  ) as Partial<Record<Key, RangeSeries[]>>;
+}
+
+/** Each query's series at the newest point Grafana returned. */
+export async function queryInstant<Key extends string>(
+  datasourceUid: string,
+  queries: Partial<Record<Key, string>>
+): Promise<Partial<Record<Key, Series[]>>> {
+  const results = await dsQuery(
+    datasourceUid,
+    queries,
+    { from: 'now-5m', to: 'now' },
+    { instant: true, range: false }
+  );
+  return Object.fromEntries(
+    Object.entries(results).map(([key, series]) => [
+      key,
+      (series as RangeSeries[]).map(({ labels, points }) => ({
+        labels,
+        value: points[points.length - 1].value,
+      })),
+    ])
   ) as Partial<Record<Key, Series[]>>;
+}
+
+/** Each query's series from `from` (such as `now-7d`) until now, one point per step. */
+export function queryRange<Key extends string>(
+  datasourceUid: string,
+  queries: Partial<Record<Key, string>>,
+  { from, stepSeconds }: { from: string; stepSeconds: number }
+): Promise<Partial<Record<Key, RangeSeries[]>>> {
+  return dsQuery(
+    datasourceUid,
+    queries,
+    { from, to: 'now' },
+    {
+      instant: false,
+      range: true,
+      interval: `${stepSeconds}s`,
+      intervalMs: stepSeconds * 1000,
+    }
+  );
 }

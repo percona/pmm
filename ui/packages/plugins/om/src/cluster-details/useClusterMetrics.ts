@@ -27,6 +27,7 @@ import {
   toClusterMetrics,
 } from './ClusterDetails.queries';
 import type { MetricsStatus } from './ClusterDetails.types';
+import { memberServiceIds } from './ClusterDetails.utils';
 
 const LIVE_REFRESH_MS = 30_000;
 /** A 7-day average and a 6-hour trend move slowly, and they are the expensive reads. */
@@ -35,11 +36,7 @@ const SLOW_REFRESH_MS = 15 * 60_000;
 /** The cluster's readings from VictoriaMetrics, refreshed with the snapshot. */
 export const useClusterMetrics = (cluster: OmClusterRow) => {
   const serviceIds = useMemo(
-    () =>
-      cluster.services
-        .map((service) => service.service_id)
-        .filter((id): id is string => !!id)
-        .sort(),
+    () => memberServiceIds(cluster.services),
     [cluster.services]
   );
   const datasource = useMetricsDatasourceUid();
