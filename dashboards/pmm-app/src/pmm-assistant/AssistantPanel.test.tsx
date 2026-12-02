@@ -5,9 +5,15 @@ import {
 import { PanelProps } from '@grafana/data';
 import { AssistantPanel, NO_MODEL_TEXT } from './AssistantPanel';
 import { AssistantResponse } from './assistant.types';
+import * as store from './assistant.store';
 import { askAssistant, getDashboardVersion, getSummary } from './assistant.service';
 
 jest.mock('./assistant.service');
+jest.mock('./assistant.store', () => {
+  const actual = jest.requireActual('./assistant.store');
+
+  return { ...actual, getPendingRequest: jest.fn(actual.getPendingRequest) };
+});
 
 const getSummaryMock = getSummary as jest.MockedFunction<typeof getSummary>;
 const askAssistantMock = askAssistant as jest.MockedFunction<typeof askAssistant>;
@@ -224,6 +230,24 @@ describe('AssistantPanel', () => {
       expect(screen.getByText('pmm_add_panel')).toBeTruthy();
       expect(screen.queryByText('Working…')).toBeNull();
       expect(askAssistantMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the result when the request settles between render and effects', async () => {
+      const uid = homeUid;
+      const pendingMock = store.getPendingRequest as jest.MockedFunction<typeof store.getPendingRequest>;
+      const realPending = jest.requireActual('./assistant.store').getPendingRequest;
+
+      window.sessionStorage.setItem(`pmm-assistant-result:${uid}`, JSON.stringify(response));
+      pendingMock.mockImplementationOnce(() => new Promise(() => {}));
+
+      try {
+        render(<AssistantPanel {...makeProps(uid)} />);
+
+        expect(await screen.findByText('Here you go')).toBeTruthy();
+        expect(screen.queryByText('Working…')).toBeNull();
+      } finally {
+        pendingMock.mockImplementation(realPending);
+      }
     });
 
     it('keeps the version watch paused for an instance mounted during the request', async () => {

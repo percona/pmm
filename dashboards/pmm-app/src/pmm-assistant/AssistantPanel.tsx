@@ -110,6 +110,9 @@ export const AssistantPanel: FC<PanelProps> = ({ replaceVariables }) => {
 
     if (request) {
       track(request);
+    } else {
+      setWorking(false);
+      setResult(getStoredResult(watchUid));
     }
 
     getSummary()
