@@ -18,7 +18,7 @@ Usage: $0 [OPTIONS]
         --build_rpm         If it is 1 rpm will be built
         --build_deb         If it is 1 deb will be built
         --install_deps      Install build dependencies(root previlages are required)
-        --branch            Branch from which submodules should be taken(default v3)
+        --branch            Branch from which submodules should be taken (default: repository default branch)
         --help) usage ;;
 Example $0 --builddir=/tmp/PMM_CLIENT --get_sources=1 --build_src_rpm=1 --build_rpm=1
 EOF
@@ -112,7 +112,7 @@ get_sources(){
         exit 1
     fi
     cd pmm-client
-    if [ ! -z $BRANCH ]; then
+    if [ -n "${BRANCH}" ]; then
         git reset --hard
         git clean -xdf
         git checkout $BRANCH
@@ -348,7 +348,7 @@ build_source_deb(){
     git clone $REPO ${NAME}-${VERSION}_all
     pushd ${NAME}-${VERSION}_all
         git fetch origin
-        if [ ! -z ${BRANCH} ]; then
+        if [ -n "${BRANCH}" ]; then
             git reset --hard
             git clean -xdf
             git checkout ${BRANCH}
@@ -452,7 +452,7 @@ TARBALL=0
 OS_NAME=
 ARCH=
 PACKAGE_MANAGER=
-SUBMODULE_BRANCH="v3"
+SUBMODULE_BRANCH=""
 INSTALL=0
 RPM_RELEASE=1
 DEB_RELEASE=1
@@ -467,7 +467,8 @@ parse_arguments PICK-ARGS-FROM-ARGV "$@"
 get_system
 install_deps
 
-BRANCH="v3"
+# Empty: stay on the default branch of the pmm-submodules clone
+BRANCH=""
 REPO="https://github.com/Percona-Lab/pmm-submodules.git"
 
 if [ "$TARBALL" = '1' -o "$SOURCE" = '1' ]; then
