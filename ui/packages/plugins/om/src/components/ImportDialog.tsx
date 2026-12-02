@@ -22,11 +22,18 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
+  InputAdornment,
   LinearProgress,
   Stack,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
+import CheckIcon from '@mui/icons-material/Check';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import { useCopyToClipboard } from '@pmm-extensions/framework';
 import { OmError } from './OmError';
 import {
   isOperationBusy,
@@ -37,6 +44,8 @@ import {
   useTriggerImport,
 } from '../operationHooks';
 import type { OmImportReportMember } from '../types';
+
+type ImportRoute = 'admin_creds' | 'show_command';
 
 /** One discovered member: host, its replica-set id, and whether it is an arbiter or monitored. */
 const MemberRow = ({ member }: { member: OmImportReportMember }) => (
@@ -66,13 +75,13 @@ const MemberRow = ({ member }: { member: OmImportReportMember }) => (
 /**
  * The wizard that imports a monitored replica set as a managed cluster.
  *
- * It follows the import lifecycle: the operator supplies an administrator credential, which triggers
- * the operation to `checking`; PMM scans the replica set from the seed and reports what it found; the
- * operator reviews the members and confirms (no typed phrase - import restarts no member and changes no
- * data); then the dialog watches PMM create its automation user to a result. The credential is sent only
- * to trigger the import and is never read back. Dismissing before the run cancels the operation so it
- * does not hold the seed. This first cut covers the administrator-credential route; the show-a-command
- * route and the project picker follow.
+ * It follows the import lifecycle on either credential route. With administrator credentials PMM creates
+ * its automation user itself; with show-a-command PMM generates the user's password, shows the mongosh
+ * createUser command for the operator to run, and verifies it ran before the import can be confirmed. The
+ * operator reviews the discovered members and confirms (no typed phrase - import restarts no member and
+ * changes no data); then the dialog watches the import to a result. Credentials and the shown command are
+ * sent or returned once and never read back. Dismissing before the run cancels the operation so it does
+ * not hold the seed.
  */
 export const ImportDialog = ({
   seedServiceId,
@@ -85,9 +94,12 @@ export const ImportDialog = ({
 }) => {
   const trigger = useTriggerImport();
   const [operationId, setOperationId] = useState<string | null>(null);
+  const [route, setRoute] = useState<ImportRoute>('admin_creds');
+  const [command, setCommand] = useState<string | null>(null);
   const [adminUsername, setAdminUsername] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [authSource, setAuthSource] = useState('admin');
+  const clipboard = useCopyToClipboard();
 
   const { data: opData } = useOmOperation(operationId);
   const operation = opData?.operation;
@@ -116,15 +128,23 @@ export const ImportDialog = ({
   );
 
   const onStart = () => {
-    trigger.mutate(
-      {
-        seed_service_id: seedServiceId,
-        admin_username: adminUsername,
-        admin_password: adminPassword,
-        auth_source: authSource.trim() || undefined,
+    const body =
+      route === 'show_command'
+        ? { seed_service_id: seedServiceId }
+        : {
+            seed_service_id: seedServiceId,
+            admin_username: adminUsername,
+            admin_password: adminPassword,
+            auth_source: authSource.trim() || undefined,
+          };
+    trigger.mutate(body, {
+      onSuccess: (response) => {
+        setOperationId(response.operation_id);
+        if (response.show_command) {
+          setCommand(response.show_command);
+        }
       },
-      { onSuccess: (response) => setOperationId(response.operation_id) }
-    );
+    });
   };
 
   const onConfirm = () => {
@@ -148,9 +168,12 @@ export const ImportDialog = ({
   };
 
   const canStart =
-    adminUsername.trim() !== '' && adminPassword !== '' && !trigger.isPending;
+    !trigger.isPending &&
+    (route === 'show_command' ||
+      (adminUsername.trim() !== '' && adminPassword !== ''));
   const busy = confirm.isPending || cancel.isPending;
   const title = `Import ${replicaSetName ?? 'replica set'}`;
+  const copyLabel = clipboard.copied ? 'Copied' : 'Copy command';
 
   return (
     <Dialog open onClose={dismiss} maxWidth="sm" fullWidth>
@@ -182,18 +205,60 @@ export const ImportDialog = ({
           </Alert>
         )}
 
+        {command && (scanning || awaiting) && (
+          <Stack spacing={1} sx={{ mb: 2 }}>
+            <Typography variant="body2">
+              Run this on the replica set's primary as an administrator, then
+              PMM verifies it. It is shown only once.
+            </Typography>
+            <TextField
+              value={command}
+              multiline
+              fullWidth
+              size="small"
+              slotProps={{
+                htmlInput: {
+                  readOnly: true,
+                  sx: { fontFamily: 'monospace', fontSize: '0.8rem' },
+                },
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        edge="end"
+                        size="small"
+                        aria-label={copyLabel}
+                        title={copyLabel}
+                        onClick={() => void clipboard.copy(command)}
+                      >
+                        {clipboard.copied ? (
+                          <CheckIcon color="success" />
+                        ) : (
+                          <ContentCopyIcon />
+                        )}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+          </Stack>
+        )}
+
         {running && (
           <Stack spacing={1}>
-            <Typography variant="body2">
-              Creating the automation user…
-            </Typography>
+            <Typography variant="body2">Importing…</Typography>
             <LinearProgress />
           </Stack>
         )}
 
         {scanning && (
           <Stack spacing={1}>
-            <Typography variant="body2">Scanning the replica set…</Typography>
+            <Typography variant="body2">
+              {route === 'show_command'
+                ? 'Waiting for the command to run. PMM is verifying…'
+                : 'Scanning the replica set…'}
+            </Typography>
             <LinearProgress />
           </Stack>
         )}
@@ -203,33 +268,62 @@ export const ImportDialog = ({
             <Typography variant="body2">
               PMM adopts <strong>{replicaSetName ?? 'this replica set'}</strong>{' '}
               as a managed cluster. It restarts no member and changes no data.
-              Supply an administrator PMM uses to create its automation user.
             </Typography>
-            <TextField
-              label="Administrator username"
-              size="small"
+            <ToggleButtonGroup
+              exclusive
               fullWidth
-              autoComplete="off"
-              value={adminUsername}
-              onChange={(event) => setAdminUsername(event.target.value)}
-            />
-            <TextField
-              label="Administrator password"
               size="small"
-              fullWidth
-              type="password"
-              autoComplete="off"
-              value={adminPassword}
-              onChange={(event) => setAdminPassword(event.target.value)}
-            />
-            <TextField
-              label="Authentication database"
-              size="small"
-              fullWidth
-              autoComplete="off"
-              value={authSource}
-              onChange={(event) => setAuthSource(event.target.value)}
-            />
+              value={route}
+              onChange={(_event, next: ImportRoute | null) =>
+                next && setRoute(next)
+              }
+            >
+              <ToggleButton value="admin_creds">
+                Use admin credentials
+              </ToggleButton>
+              <ToggleButton value="show_command">
+                Show a command to run
+              </ToggleButton>
+            </ToggleButtonGroup>
+            {route === 'admin_creds' ? (
+              <>
+                <Typography variant="body2">
+                  Supply an administrator PMM uses to create its automation
+                  user.
+                </Typography>
+                <TextField
+                  label="Administrator username"
+                  size="small"
+                  fullWidth
+                  autoComplete="off"
+                  value={adminUsername}
+                  onChange={(event) => setAdminUsername(event.target.value)}
+                />
+                <TextField
+                  label="Administrator password"
+                  size="small"
+                  fullWidth
+                  type="password"
+                  autoComplete="off"
+                  value={adminPassword}
+                  onChange={(event) => setAdminPassword(event.target.value)}
+                />
+                <TextField
+                  label="Authentication database"
+                  size="small"
+                  fullWidth
+                  autoComplete="off"
+                  value={authSource}
+                  onChange={(event) => setAuthSource(event.target.value)}
+                />
+              </>
+            ) : (
+              <Typography variant="body2">
+                PMM generates its automation user and shows you the mongosh
+                createUser command to run on the database. PMM verifies you ran
+                it before importing. No administrator credential is sent to PMM.
+              </Typography>
+            )}
           </Stack>
         )}
 
@@ -246,8 +340,7 @@ export const ImportDialog = ({
               </Stack>
             )}
             <Alert severity="info">
-              PMM creates its automation user on the primary. No member is
-              restarted and no data is changed.
+              No member is restarted and no data is changed.
             </Alert>
             {confirm.isError && (
               <OmError
@@ -265,7 +358,7 @@ export const ImportDialog = ({
         </Button>
         {beforeTrigger && (
           <Button variant="contained" disabled={!canStart} onClick={onStart}>
-            Start import
+            {route === 'show_command' ? 'Show command' : 'Start import'}
           </Button>
         )}
         {awaiting && (
