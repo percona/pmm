@@ -30,7 +30,6 @@ import (
 	"gopkg.in/reform.v1"
 	"gopkg.in/reform.v1/dialects/mysql"
 
-	"github.com/percona/pmm/agent/agents"
 	"github.com/percona/pmm/agent/utils/tests"
 	"github.com/percona/pmm/agent/utils/truncate"
 	"github.com/percona/pmm/agent/utils/version"
@@ -284,7 +283,7 @@ func TestSlowLogMakeBucketsSkipsRealTimeAnalyticsQueries(t *testing.T) {
 	t.Parallel()
 
 	// The slow log records the query as the agent sent it, comment and all.
-	const rtaQuery = agents.RTAProcesslistQueryHead + "\n    pps.PROCESSLIST_ID AS conn_id FROM performance_schema.threads pps"
+	const rtaQuery = "SELECT /* pmm-agent:rta */\n    NULL AS pmm_agent_rta,\n    pps.THREAD_ID AS thd_id FROM performance_schema.threads pps"
 
 	parsingResult := event.Result{
 		Class: map[string]*event.Class{

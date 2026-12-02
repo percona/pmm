@@ -30,103 +30,24 @@ import (
 // because perfschema digests strip comments and are cut at max_digest_length.
 const RTAQueryTag = "pmm_agent_rta"
 
-// The MySQL Real-Time Analytics polling queries start with these heads; each names the first real
-// column too, so an application query that only aliases a value as RTAQueryTag does not match.
-const (
-	rtaSelect                = "SELECT /* pmm-agent:rta */\n    NULL AS " + RTAQueryTag + ",\n    "
-	rtaStraightJoinSelect    = "SELECT /* pmm-agent:rta */ STRAIGHT_JOIN\n    NULL AS " + RTAQueryTag + ",\n    "
-	RTAProcesslistQueryHead  = rtaSelect + "pps.THREAD_ID AS thd_id,"
-	RTARowLockQueryHead      = rtaStraightJoinSelect + "r.trx_mysql_thread_id AS waiting_conn_id,"
-	RTAMetadataLockQueryHead = rtaStraightJoinSelect + "tw.PROCESSLIST_ID AS waiting_conn_id,"
-)
-
-// rtaQueryHead is a head's shape and the shortest prefix of it a cut digest text must keep.
-type rtaQueryHead struct {
-	shape     string
-	minLength int
+// rtaQueryPrefixes start the perfschema digest texts and slowlog fingerprints of the polling queries.
+var rtaQueryPrefixes = []string{
+	"SELECT ? AS `" + RTAQueryTag + "`",
+	"SELECT STRAIGHT_JOIN ? AS `" + RTAQueryTag + "`",
+	"select ? as " + RTAQueryTag,
+	"select straight_join ? as " + RTAQueryTag,
 }
 
-var rtaQueryHeads = []rtaQueryHead{
-	newRTAQueryHead(rtaSelect, RTAProcesslistQueryHead),
-	newRTAQueryHead(rtaStraightJoinSelect, RTARowLockQueryHead),
-	newRTAQueryHead(rtaStraightJoinSelect, RTAMetadataLockQueryHead),
-}
-
-func newRTAQueryHead(prefix, head string) rtaQueryHead {
-	return rtaQueryHead{
-		shape:     queryShape(head, len(head)),
-		minLength: len(queryShape(prefix, len(prefix))),
-	}
-}
-
-// IsRTAQuery reports whether a perfschema digest text or a slowlog query fingerprint starts like a
-// MySQL Real-Time Analytics polling query.
+// IsRTAQuery reports whether a perfschema digest text or a slowlog query fingerprint is a MySQL
+// Real-Time Analytics polling query.
 func IsRTAQuery(query string) bool {
-	shape := queryShape(query, len(RTARowLockQueryHead))
-	for _, head := range rtaQueryHeads {
-		if strings.HasPrefix(shape, head.shape) {
-			return true
-		}
-
-		// DIGEST_TEXT cut at max_digest_length carries no marker; a text ending inside a head, past
-		// the comma after RTAQueryTag and between tokens, cannot be a whole valid statement.
-		if len(shape) >= head.minLength && strings.HasPrefix(head.shape, shape) &&
-			(!isWordByte(shape[len(shape)-1]) || !isWordByte(head.shape[len(shape)])) {
+	for _, prefix := range rtaQueryPrefixes {
+		if len(query) >= len(prefix) && strings.EqualFold(query[:len(prefix)], prefix) {
 			return true
 		}
 	}
 
 	return false
-}
-
-// queryShape reduces the start of a query, digest text or fingerprint to one form of at least limit
-// bytes: no comments, whitespace or identifier quotes, lowercased words one space apart, NULL as "?".
-func queryShape(query string, limit int) string {
-	var shape strings.Builder
-	lastWasWord := false
-
-	for i := 0; i < len(query) && shape.Len() < limit; {
-		c := query[i]
-		switch {
-		case strings.HasPrefix(query[i:], "/*"):
-			end := strings.Index(query[i+len("/*"):], "*/")
-			if end < 0 {
-				return shape.String()
-			}
-			i += len("/*") + end + len("*/")
-		case c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '`':
-			i++
-		case isWordByte(c):
-			start := i
-			for i < len(query) && isWordByte(query[i]) {
-				i++
-			}
-
-			word := strings.ToLower(query[start:i])
-			if word == "null" {
-				shape.WriteByte('?')
-				lastWasWord = false
-
-				continue
-			}
-
-			if lastWasWord {
-				shape.WriteByte(' ')
-			}
-			shape.WriteString(word)
-			lastWasWord = true
-		default:
-			shape.WriteByte(c)
-			lastWasWord = false
-			i++
-		}
-	}
-
-	return shape.String()
-}
-
-func isWordByte(c byte) bool {
-	return c == '_' || c == '$' || ('0' <= c && c <= '9') || ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') || c >= 0x80
 }
 
 // Change represents built-in Agent status change and/or QAN collect request.

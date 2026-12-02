@@ -1949,7 +1949,10 @@ func TestEveryPollingQueryIsTagged(t *testing.T) {
 		"metadata":   metadataLockWaitsSQL,
 	} {
 		assert.Contains(t, text, "/* pmm-agent:rta */", name)
-		assert.True(t, agents.IsRTAQuery(digestLike.ReplaceAllString(text, "")), "%s must stay recognisable without its comment", name)
+		// TestIsRTAQuery covers the digest texts MySQL records for these heads.
+		head := strings.Join(strings.Fields(digestLike.ReplaceAllString(text, "")), " ")
+		assert.True(t, strings.HasPrefix(head, "SELECT NULL AS pmm_agent_rta,") ||
+			strings.HasPrefix(head, "SELECT STRAIGHT_JOIN NULL AS pmm_agent_rta,"), "%s must start like a recognised digest", name)
 		// The slowlog QAN agent checks the fingerprint.
 		assert.True(t, agents.IsRTAQuery(query.Fingerprint(text)), "%s must stay recognisable as a fingerprint", name)
 	}

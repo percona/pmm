@@ -643,7 +643,7 @@ func TestPerfSchemaMakeBucketsSkipsRealTimeAnalyticsQueries(t *testing.T) {
 	t.Parallel()
 
 	// The digest text keeps the tag column but not the comment.
-	const rtaDigest = "SELECT NULL AS `pmm_agent_rta` , `pps` . `THREAD_ID` AS `thd_id` , `pps` . `PROCESSLIST_ID` AS `conn_id`"
+	const rtaDigest = "SELECT ? AS `pmm_agent_rta` , `pps` . `THREAD_ID` AS `thd_id` , `pps` . `PROCESSLIST_ID` AS `conn_id`"
 
 	current := map[string]*eventsStatementsSummaryByDigest{
 		"rta":  {Digest: new("rta"), DigestText: new(rtaDigest), CountStar: 30},
