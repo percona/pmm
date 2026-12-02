@@ -176,8 +176,7 @@ func (s *Service) linkHealthServices(ctx context.Context, auth callerAuth, uid, 
 	}
 }
 
-// templateProblems folds the firing samples of one template into one problem per service and node.
-// The value is shown only when a single sample fired for that service and node.
+// templateProblems folds the firing samples of one template into one problem per service and node, showing the value only when a single sample fired for it.
 func templateProblems(t alertTemplate, isBool bool, samples []metricSample, base string) []Problem {
 	type rowKey struct{ service, node string }
 	index := map[rowKey]int{}
