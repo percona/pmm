@@ -6,7 +6,7 @@ import { PanelProps } from '@grafana/data';
 import { AssistantPanel, NO_MODEL_TEXT } from './AssistantPanel';
 import { AssistantResponse } from './assistant.types';
 import * as store from './assistant.store';
-import { askAssistant, getDashboardVersion, getSummary } from './assistant.service';
+import { askAssistant, getDashboardVersion, hasModel } from './assistant.service';
 
 jest.mock('./assistant.service');
 jest.mock('./assistant.store', () => {
@@ -15,7 +15,7 @@ jest.mock('./assistant.store', () => {
   return { ...actual, getPendingRequest: jest.fn(actual.getPendingRequest) };
 });
 
-const getSummaryMock = getSummary as jest.MockedFunction<typeof getSummary>;
+const hasModelMock = hasModel as jest.MockedFunction<typeof hasModel>;
 const askAssistantMock = askAssistant as jest.MockedFunction<typeof askAssistant>;
 const getVersionMock = getDashboardVersion as jest.MockedFunction<typeof getDashboardVersion>;
 
@@ -65,7 +65,7 @@ describe('AssistantPanel', () => {
     homeCount += 1;
     homeUid = `pmm-home-u${homeCount}`;
     window.sessionStorage.clear();
-    getSummaryMock.mockResolvedValue({ summary: 'All good' });
+    hasModelMock.mockResolvedValue(true);
     getVersionMock.mockResolvedValue(3);
   });
 
@@ -76,27 +76,29 @@ describe('AssistantPanel', () => {
   it('scrolls its content within the panel height', async () => {
     render(<AssistantPanel {...makeProps()} />);
 
-    const summary = await screen.findByText('All good');
+    const textBox = await screen.findByRole('textbox');
 
-    expect(summary.parentElement).toHaveStyle({ height: `${PANEL_HEIGHT}px`, overflowY: 'auto' });
+    expect(textBox.parentElement).toHaveStyle({ height: `${PANEL_HEIGHT}px`, overflowY: 'auto' });
   });
 
   it('does not shrink the text box to fit the panel', async () => {
     render(<AssistantPanel {...makeProps()} />);
 
-    await screen.findByText('All good');
+    await screen.findByRole('textbox');
 
     expect(screen.getByPlaceholderText('Ask PMM for a panel')).toHaveStyle({ flexShrink: '0' });
   });
 
-  it('shows the summary', async () => {
+  it('shows the prompt box when a model is configured', async () => {
     render(<AssistantPanel {...makeProps()} />);
 
-    expect(await screen.findByText('All good')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Create panel' })).toBeTruthy();
+    expect(hasModelMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(NO_MODEL_TEXT)).toBeNull();
   });
 
   it('shows the no-model text and no button when there is no model', async () => {
-    getSummaryMock.mockResolvedValue(null);
+    hasModelMock.mockResolvedValue(false);
     render(<AssistantPanel {...makeProps()} />);
 
     expect(await screen.findByText(NO_MODEL_TEXT)).toBeTruthy();
@@ -112,7 +114,7 @@ describe('AssistantPanel', () => {
       ],
     });
     render(<AssistantPanel {...makeProps()} />);
-    await screen.findByText('All good');
+    await screen.findByRole('textbox');
 
     const button = screen.getByRole('button', { name: 'Create panel' }) as HTMLButtonElement;
 
@@ -136,7 +138,7 @@ describe('AssistantPanel', () => {
       panel: { panel_id: 4, dashboard_url: '/graph/d/x' },
     });
     render(<AssistantPanel {...makeProps('')} />);
-    await screen.findByText('All good');
+    await screen.findByRole('textbox');
     await ask('x');
     await screen.findByText('Done');
 
@@ -155,7 +157,7 @@ describe('AssistantPanel', () => {
 
     const { unmount } = render(<AssistantPanel {...makeProps('')} />);
 
-    await screen.findByText('All good');
+    await screen.findByRole('textbox');
     await ask('x');
 
     unmount();
@@ -170,7 +172,7 @@ describe('AssistantPanel', () => {
   it('shows the server error text', async () => {
     askAssistantMock.mockRejectedValue({ isAxiosError: true, response: { data: { error: 'prompt too long' } } });
     render(<AssistantPanel {...makeProps()} />);
-    await screen.findByText('All good');
+    await screen.findByRole('textbox');
     await ask('x');
 
     expect(await screen.findByText('prompt too long')).toBeTruthy();
@@ -184,7 +186,7 @@ describe('AssistantPanel', () => {
       response: { status: 501, data: { error: text } },
     });
     render(<AssistantPanel {...makeProps()} />);
-    await screen.findByText('All good');
+    await screen.findByRole('textbox');
     await ask('x');
 
     expect(await screen.findByText(text)).toBeTruthy();
@@ -195,7 +197,7 @@ describe('AssistantPanel', () => {
   it('shows a generic error when the server gives none', async () => {
     askAssistantMock.mockRejectedValue(new Error('network'));
     render(<AssistantPanel {...makeProps()} />);
-    await screen.findByText('All good');
+    await screen.findByRole('textbox');
     await ask('x');
 
     expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy();
@@ -204,7 +206,7 @@ describe('AssistantPanel', () => {
   it('reloads once when the dashboard version changes', async () => {
     getVersionMock.mockResolvedValueOnce(3).mockResolvedValue(4);
     render(<AssistantPanel {...makeProps()} />);
-    await screen.findByText('All good');
+    await screen.findByRole('textbox');
 
     await advance(10000);
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
@@ -214,7 +216,7 @@ describe('AssistantPanel', () => {
 
   it('does not watch without a dashboard uid', async () => {
     render(<AssistantPanel {...makeProps(UID_VARIABLE)} />);
-    await screen.findByText('All good');
+    await screen.findByRole('textbox');
 
     await advance(10000);
     expect(getVersionMock).not.toHaveBeenCalled();
@@ -224,7 +226,7 @@ describe('AssistantPanel', () => {
     getVersionMock.mockResolvedValueOnce(3).mockResolvedValue(4);
     askAssistantMock.mockReturnValue(new Promise(() => {}));
     render(<AssistantPanel {...makeProps()} />);
-    await screen.findByText('All good');
+    await screen.findByRole('textbox');
     await ask('x');
 
     await advance(10000);
@@ -248,7 +250,7 @@ describe('AssistantPanel', () => {
 
       const first = render(<AssistantPanel {...makeProps()} />);
 
-      await screen.findByText('All good');
+      await screen.findByRole('textbox');
       await ask('x');
       first.unmount();
 
@@ -291,7 +293,7 @@ describe('AssistantPanel', () => {
 
       const first = render(<AssistantPanel {...makeProps()} />);
 
-      await screen.findByText('All good');
+      await screen.findByRole('textbox');
       await ask('x');
       first.unmount();
 
@@ -307,7 +309,7 @@ describe('AssistantPanel', () => {
 
       const first = render(<AssistantPanel {...makeProps()} />);
 
-      await screen.findByText('All good');
+      await screen.findByRole('textbox');
       await ask('x');
       await screen.findByText('Here you go');
       first.unmount();
@@ -322,7 +324,7 @@ describe('AssistantPanel', () => {
     it('clears the previous result on a new submit', async () => {
       askAssistantMock.mockResolvedValueOnce(response);
       render(<AssistantPanel {...makeProps()} />);
-      await screen.findByText('All good');
+      await screen.findByRole('textbox');
       await ask('x');
       await screen.findByText('Here you go');
 
@@ -345,7 +347,7 @@ describe('AssistantPanel', () => {
       try {
         askAssistantMock.mockResolvedValue(response);
         render(<AssistantPanel {...makeProps()} />);
-        await screen.findByText('All good');
+        await screen.findByRole('textbox');
         await ask('x');
 
         expect(await screen.findByText('Here you go')).toBeTruthy();

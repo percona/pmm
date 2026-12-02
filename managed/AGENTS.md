@@ -111,7 +111,7 @@ type Node struct {
 | `services/vmalert` | VMAlert alerting rules generation |
 | `services/grafana` | Grafana API client (users, dashboards, annotations), nginx `auth_request` rules |
 | `services/mcp` | Model Context Protocol endpoint (`/mcp`): tools, read-only except `pmm_create_panel` (adds a panel to the caller's own Home), that call PMM's own REST API through the nginx loopback with the caller's credentials — never internal services or databases directly |
-| `services/home` | Personal Home (`/v1/home/*`): each user's Home dashboard, saved in Grafana as the caller, the problems list from `services/mcp`, and the Anthropic model behind its summary and its assistant, which calls `/mcp` through the nginx loopback |
+| `services/home` | Personal Home (`/v1/home/*`): each user's Home dashboard, saved in Grafana as the caller, the problems list from `services/mcp`, and the Anthropic model behind its assistant, which calls `/mcp` through the nginx loopback |
 | `services/supervisord` | Supervisord config file generation and process control |
 | `services/ha` | Raft consensus, gossip protocol, leader election |
 | `services/telemetry` | Telemetry data collection and reporting to Percona |

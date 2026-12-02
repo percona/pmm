@@ -7,7 +7,7 @@ import { GrafanaTheme2, PanelProps } from '@grafana/data';
 import {
   Button, Spinner, TextArea, useStyles2,
 } from '@grafana/ui';
-import { getSummary } from './assistant.service';
+import { hasModel } from './assistant.service';
 import { getPendingRequest, getStoredResult, startRequest } from './assistant.store';
 import { useDashboardVersionWatch } from './assistant.hooks';
 import { AssistantResponse } from './assistant.types';
@@ -71,7 +71,6 @@ const errorText = (e: unknown): string => {
 
 export const AssistantPanel: FC<PanelProps> = ({ replaceVariables, height }) => {
   const styles = useStyles2(getStyles);
-  const [summary, setSummary] = useState<string | null>(null);
   const [noModel, setNoModel] = useState(false);
   const [prompt, setPrompt] = useState('');
   const uid = replaceVariables(DASHBOARD_UID_VARIABLE);
@@ -121,16 +120,10 @@ export const AssistantPanel: FC<PanelProps> = ({ replaceVariables, height }) => 
       setResult(getStoredResult(watchUid));
     }
 
-    getSummary()
-      .then((data) => {
-        if (!active) {
-          return;
-        }
-
-        if (data === null) {
+    hasModel()
+      .then((has) => {
+        if (active && !has) {
           setNoModel(true);
-        } else {
-          setSummary(data.summary);
         }
       })
       .catch(() => {});
@@ -156,7 +149,6 @@ export const AssistantPanel: FC<PanelProps> = ({ replaceVariables, height }) => 
 
   return (
     <div className={styles.root} style={{ height }}>
-      {summary && <div>{summary}</div>}
       {noModel ? (
         <div className={styles.muted}>{NO_MODEL_TEXT}</div>
       ) : (

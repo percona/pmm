@@ -232,7 +232,6 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/v1/home/panels", viewer},
 		{http.MethodPost, "/v1/home/assistant", editor},
 		{http.MethodGet, "/v1/home/assistant", viewer},
-		{http.MethodGet, "/v1/home/summary", viewer},
 		// Advisors: editors run checks and schedules, and send test emails to schedule recipients.
 		{http.MethodPost, "/v1/advisors/checks:start", editor},
 		{http.MethodPost, "/v1/advisors/checks:batchChange", editor},

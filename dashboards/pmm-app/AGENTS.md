@@ -13,7 +13,7 @@ The pmm-app plugin consists of these sub-plugins, registered in their respective
 
 1. **App plugin** (`pmm-app/src/plugin.json`) — declares the application, registers PMM dashboard JSON includes, and exposes the QAN panel.
 2. **Panel plugin** (`pmm-app/src/pmm-qan/plugin.json`) — declares the `pmm-qan-app-panel` panel type used by `Query Analytics/pmm-qan.json`.
-3. **Home panel plugins** (`pmm-app/src/pmm-problems/`, `pmm-app/src/pmm-assistant/`) — `pmm-problems-panel` (the problems list) and `pmm-assistant-panel` (summary and prompt box) of the personal Home, backed by `/v1/home/*`.
+3. **Home panel plugins** (`pmm-app/src/pmm-problems/`, `pmm-app/src/pmm-assistant/`) — `pmm-problems-panel` (the problems list) and `pmm-assistant-panel` (the prompt box that creates panels) of the personal Home, backed by `/v1/home/*`.
 
 ```
 pmm-app/src/module.ts          → AppPlugin() (minimal app shell)

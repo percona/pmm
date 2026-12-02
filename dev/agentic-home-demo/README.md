@@ -75,7 +75,7 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
 
    A recreated container loses everything outside `/srv` (the pmm-managed binary, `/etc/grafana/grafana.ini`, `/usr/share/pmm-ui`) and its attachment to the `pmm-demo` network. After such an `env-up`, repeat step 4, the copy in step 5, step 6 and `dev/agentic-home-demo/setup.sh`.
 
-7. Check the backend: `curl -sk -u admin:admin https://localhost/v1/home/summary` answers 200.
+7. Check the backend: `curl -sk -u admin:admin -o /dev/null -w '%{http_code}\n' https://localhost/v1/home/assistant` prints `204`, which means a model is configured.
 
 8. Bring up the demo databases, the load and the PMM registrations (needs Docker on the host):
 
@@ -126,7 +126,7 @@ The dev server uses a self-signed certificate. If Claude Code refuses it, run it
 
 ## The video moments
 
-1. Open PMM: it lands on the personal Home. `Needs attention` lists the staged problems sorted by severity, with a 2-3 sentence summary on top.
+1. Open PMM: it lands on the personal Home. `Needs attention` lists the staged problems sorted by severity.
 2. In the prompt box ask, for example, "show active connections of pg-orders-02 against max_connections over the last hour". The agent's steps are visible and the new panel appears under `My panels` with data.
 3. In a terminal next to the browser, ask Claude Code, for example, "add a panel to my PMM home with the replication threads status of mysql-prod-01". The panel appears in the open Home within a few seconds, without a manual reload.
 
@@ -145,7 +145,7 @@ The model variables are in the container's environment, which only a recreated c
      supervisorctl reread && supervisorctl update pmm-managed'
    ```
 
-2. Check: `curl -sk -u admin:admin -o /dev/null -w '%{http_code}\n' https://localhost/v1/home/summary` prints `501`. The problems list still works and the prompt area says "Configure a model, or connect your own agent to PMM's MCP endpoint to create panels from it".
+2. Check: `curl -sk -u admin:admin -o /dev/null -w '%{http_code}\n' https://localhost/v1/home/assistant` prints `501`. The problems list still works and the prompt area says "Configure a model, or connect your own agent to PMM's MCP endpoint to create panels from it".
 
 3. Restore the file and restart pmm-managed with the model:
 

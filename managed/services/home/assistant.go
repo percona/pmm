@@ -131,6 +131,15 @@ func timedOut(ctx context.Context) bool {
 	return errors.Is(ctx.Err(), context.DeadlineExceeded)
 }
 
+// handleAssistantStatus answers 204 when a model is configured, so the Home can offer the prompt box, and 501 otherwise.
+func (s *Service) handleAssistantStatus(w http.ResponseWriter, _ *http.Request) {
+	if s.model == nil {
+		writeNoModel(w)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Service) handleAssistant(w http.ResponseWriter, r *http.Request) {
 	if s.model == nil {
 		writeNoModel(w)

@@ -3,14 +3,14 @@ import { AssistantResponse } from './assistant.types';
 
 const NO_MODEL_STATUS = 501;
 
-export const getSummary = async (): Promise<{ summary: string } | null> => {
+export const hasModel = async (): Promise<boolean> => {
   try {
-    const { data } = await axios.get<{ summary: string }>('/v1/home/summary');
+    await axios.get('/v1/home/assistant');
 
-    return data;
+    return true;
   } catch (e) {
     if (axios.isAxiosError(e) && e.response?.status === NO_MODEL_STATUS) {
-      return null;
+      return false;
     }
 
     throw e;

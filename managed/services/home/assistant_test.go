@@ -104,6 +104,9 @@ func toolResultOf(p anthropic.BetaMessageNewParams) *anthropic.BetaToolResultBlo
 	return user.Content[0].OfToolResult
 }
 
+// errUpstream is what a failed request of the Anthropic SDK reads like.
+var errUpstream = errors.New(`POST "https://api.anthropic.com/v1/messages": 529 Overloaded (Request-ID: req_011) {"type":"error","error":{"type":"overloaded_error"}}`)
+
 func newAssistantService(t *testing.T) (*Service, *mockModelAPI, *mockToolSession, http.Header) {
 	t.Helper()
 
@@ -533,6 +536,41 @@ func TestAssistantNoModel(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotImplemented, rec.Code)
 	assert.JSONEq(t, `{"error": "no model configured"}`, rec.Body.String())
+}
+
+func TestAssistantStatus(t *testing.T) {
+	t.Parallel()
+
+	getStatus := func(t *testing.T, s *Service) *httptest.ResponseRecorder {
+		t.Helper()
+
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/home/assistant", nil)
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, req)
+		return rec
+	}
+
+	t.Run("model", func(t *testing.T) {
+		t.Parallel()
+
+		s, _, _, _ := newAssistantService(t)
+
+		rec := getStatus(t, s)
+
+		assert.Equal(t, http.StatusNoContent, rec.Code)
+		assert.Empty(t, rec.Body.String())
+	})
+
+	t.Run("no model", func(t *testing.T) {
+		t.Parallel()
+
+		s := New(Params{Grafana: newMockGrafanaAPI(t), MCP: newMockPmmMCP(t), L: logrus.NewEntry(logrus.New())})
+
+		rec := getStatus(t, s)
+
+		assert.Equal(t, http.StatusNotImplemented, rec.Code)
+		assert.JSONEq(t, `{"error": "no model configured"}`, rec.Body.String())
+	})
 }
 
 func TestAssistantMCPDisabled(t *testing.T) {

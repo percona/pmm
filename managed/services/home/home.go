@@ -21,7 +21,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/sirupsen/logrus"
@@ -42,7 +41,7 @@ var errModel = errors.New("the model request failed")
 type Params struct {
 	Grafana grafanaAPI
 	MCP     pmmMCP
-	// Model is nil when no model is configured; the summary and the assistant then answer 501.
+	// Model is nil when no model is configured; the assistant then answers 501.
 	Model modelAPI
 	// MCPEndpoint is the URL of PMM's MCP endpoint that the assistant calls; defaults to nginx's loopback listener.
 	MCPEndpoint string
@@ -62,11 +61,7 @@ type Service struct {
 	serverFallbacks  bool
 	connect          connectFunc
 	assistantTimeout time.Duration
-	now              func() time.Time
 	l                *logrus.Entry
-
-	summariesMu sync.Mutex
-	summaries   map[string]cachedSummary
 }
 
 // New creates a Service.
@@ -83,9 +78,7 @@ func New(p Params) *Service {
 		serverFallbacks:  p.ServerFallbacks,
 		connect:          connectLoopback(cmp.Or(p.MCPEndpoint, defaultMCPEndpoint)),
 		assistantTimeout: assistantTimeout,
-		now:              time.Now,
 		l:                p.L,
-		summaries:        make(map[string]cachedSummary),
 	}
 }
 
@@ -95,7 +88,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/home/ensure", s.handleEnsure)
 	mux.HandleFunc("GET /v1/home/problems", s.handleProblems)
 	mux.HandleFunc("POST /v1/home/panels", s.handleCreatePanel)
-	mux.HandleFunc("GET /v1/home/summary", s.handleSummary)
+	mux.HandleFunc("GET /v1/home/assistant", s.handleAssistantStatus)
 	mux.HandleFunc("POST /v1/home/assistant", s.handleAssistant)
 	return mux
 }
