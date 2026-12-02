@@ -131,6 +131,43 @@ jobs:
           mike set-default 3 -b publish -p
           mike retitle 3 "3.x (LATEST)" -b publish -p
 
+      # per.co.na/pmm/X.Y.Z points to the release notes; pmm3-post-release-testing checks it.
+      - name: Create the release notes short link
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        env:
+          SHORTIO_API_KEY: ${{ secrets.SHORTIO_API_KEY }}
+        run: |
+          if [ -z "$SHORTIO_API_KEY" ]; then
+            echo "::warning::SHORTIO_API_KEY is not set, create per.co.na/pmm/$VERSION by hand"
+            exit 0
+          fi
+          short_path="pmm/$VERSION"
+          target="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/$VERSION.html"
+          code=$(curl -sS --max-time 30 -o link.json -w '%{http_code}' -H "authorization: $SHORTIO_API_KEY" \
+            "https://api.short.io/links/expand?domain=per.co.na&path=$short_path")
+          case "$code" in
+            200) echo "per.co.na/$short_path already exists" ;;
+            404)
+              body=$(jq -n --arg path "$short_path" --arg url "$target" --arg title "PMM $VERSION release notes" \
+                '{domain: "per.co.na", path: $path, originalURL: $url, title: $title}')
+              code=$(curl -sS --max-time 30 -o link.json -w '%{http_code}' -X POST -H "authorization: $SHORTIO_API_KEY" \
+                -H 'content-type: application/json' -d "$body" https://api.short.io/links)
+              if [ "$code" != 200 ]; then
+                echo "::error::Short.io returned HTTP $code creating per.co.na/$short_path: $(cat link.json)"
+                exit 1
+              fi
+              echo "Created per.co.na/$short_path" ;;
+            *)
+              echo "::error::Short.io returned HTTP $code looking up per.co.na/$short_path: $(cat link.json)"
+              exit 1 ;;
+          esac
+          location=$(curl -sS --max-time 30 -o /dev/null -w '%{redirect_url}' "https://per.co.na/$short_path")
+          echo "per.co.na/$short_path -> $location"
+          if [ "$location" != "$target" ]; then
+            echo "::error::per.co.na/$short_path should point to $target: fix it in Short.io"
+            exit 1
+          fi
+
   main-has-fixes:
     name: Documentation fixes reached main
     needs: release
