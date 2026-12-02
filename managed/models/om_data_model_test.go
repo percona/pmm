@@ -340,6 +340,7 @@ func TestOmServiceClustersByServiceID(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, models.ServiceCluster{
 		ClusterID: clusterID, Origin: models.OmClusterInstalled, Kind: models.OmClusterReplicaSet,
+		Status: models.OmClusterInstalling,
 	}, got[svc1])
 	_, hasRemoved := got[svc3]
 	assert.False(t, hasRemoved)
