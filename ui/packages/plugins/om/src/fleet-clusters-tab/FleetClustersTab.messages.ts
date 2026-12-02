@@ -44,6 +44,25 @@ export const Messages = {
     healthy: (total: number) => `${pluralize(total, 'cluster')} healthy`,
     showUnhealthy: 'Show unhealthy clusters',
   },
+  alertsCard: {
+    title: 'Alerts',
+    firing: (count: number) => `firing ${pluralize(count, 'alert')}`,
+    onClusters: (count: number) => `on ${count} ${pluralize(count, 'cluster')}`,
+    rulesWatching: (rules: number, clusters: number) =>
+      `${rules} MongoDB ${pluralize(rules, 'rule')} watching ${clusters} ${pluralize(clusters, 'cluster')}`,
+    fromTemplates: (count: number) =>
+      `${count} Percona ${pluralize(count, 'template')}`,
+    custom: (count: number) => `${count} custom`,
+    lastHour: (count: number) => `+${count} in the last hour`,
+    noRules: 'No MongoDB alert rules',
+    noRulesHint: "PMM can't alert on these clusters yet.",
+    noRulesDetail:
+      'PMM ships templates for MongoDB, such as MongoDB down, replication lag and oplog window, but creates no rules from them. Create rules from the templates to see firing alerts here.',
+    unavailable: 'Alerts unavailable',
+    reviewAlerts: 'Review alerts',
+    openRules: 'Open alert rules',
+    createRules: 'Create rules from templates',
+  },
   columns: {
     environment: 'Environment',
     cluster: 'Cluster name',

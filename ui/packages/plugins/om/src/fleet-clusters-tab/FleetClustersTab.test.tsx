@@ -43,6 +43,10 @@ const { useOmTopology, useOmInventoryServices } = vi.hoisted(() => ({
 }));
 
 vi.mock('../topologyHooks', () => ({ useOmTopology }));
+vi.mock('../alertHooks', () => ({
+  useOmFiringAlerts: () => ({ data: [], dataUpdatedAt: 0 }),
+  useOmAlertRules: () => ({ data: [] }),
+}));
 vi.mock('../inventoryHooks', () => ({
   useOmInventoryServices,
   useLastScanFinishedAt: () => ({ status: 'ready', finishedAt: null }),
