@@ -1029,3 +1029,35 @@ export interface OmTriggerImportRequest {
 export interface OmTriggerImportResponse {
   operation_id: string;
 }
+
+/** One member in an import review report, from `GET /v1/om/operations/{id}/importReport`. */
+export interface OmImportReportMember {
+  member_id: string;
+  host: string;
+  rs_member_id: number;
+  /** An arbiter, which PMM reads without a credential and creates no user on. */
+  is_arbiter: boolean;
+  /** Whether PMM already monitors this member, as a resolved node and service. */
+  monitored: boolean;
+  node_id?: string | null;
+  service_id?: string | null;
+}
+
+/**
+ * An import operation's review report, from `GET /v1/om/operations/{id}/importReport`.
+ *
+ * The replica set PMM discovered and will adopt, redacted of the operation's params and credentials.
+ */
+export interface OmImportReport {
+  operation_id: string;
+  cluster_id?: string | null;
+  replica_set_name: string;
+  /** How PMM creates its automation user: `admin_creds` or `show_command`. */
+  route: string;
+  /** Whether PMM creates the record (`imported`) or adopts a monitored one (`installed`). */
+  origin: string;
+  report_digest?: string | null;
+  /** Whether the replica set is ready and the import can be confirmed. */
+  ready: boolean;
+  members: OmImportReportMember[];
+}
