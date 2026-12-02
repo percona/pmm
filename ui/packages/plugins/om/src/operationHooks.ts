@@ -36,6 +36,7 @@ import type {
   OmGetOperationResponse,
   OmOperation,
   OmOperationStatus,
+  OmTriggerReleaseResponse,
   OmTriggerUninstallResponse,
   OmUninstallReport,
 } from './types';
@@ -207,6 +208,27 @@ export function useTriggerUninstall() {
     mutationFn: (clusterId) =>
       request<OmTriggerUninstallResponse>(
         `/clusters/${encodeURIComponent(clusterId)}:uninstall`,
+        { method: 'POST' }
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
+    },
+  });
+}
+
+/**
+ * Start releasing a managed cluster, from `POST /v1/om/clusters/{id}:release`.
+ *
+ * Returns the checking operation's id; the dialog then polls {@link useOmOperation} to a
+ * confirmation and confirms it. Idempotent per cluster server-side - a second trigger for a
+ * cluster that already has an open release returns the same operation id.
+ */
+export function useTriggerRelease() {
+  const queryClient = useQueryClient();
+  return useMutation<OmTriggerReleaseResponse, Error, string>({
+    mutationFn: (clusterId) =>
+      request<OmTriggerReleaseResponse>(
+        `/clusters/${encodeURIComponent(clusterId)}:release`,
         { method: 'POST' }
       ),
     onSuccess: () => {
