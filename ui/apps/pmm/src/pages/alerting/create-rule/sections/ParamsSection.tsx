@@ -33,14 +33,7 @@ const ParamField: FC<{ param: ParamDefinition }> = ({ param }) => {
   }
 
   if (param.type === ParamType.STRING) {
-    return (
-      <TextInput
-        name={name}
-        label={param.summary}
-        isRequired
-        controllerProps={{ rules: { required: Messages.validation.required } }}
-      />
-    );
+    return <TextInput name={name} label={param.summary} isRequired />;
   }
 
   return (
@@ -53,23 +46,6 @@ const ParamField: FC<{ param: ParamDefinition }> = ({ param }) => {
       )}
       isRequired
       textFieldProps={{ type: 'number' }}
-      controllerProps={{
-        rules: {
-          required: Messages.validation.required,
-          ...(param.float?.min !== undefined && {
-            min: {
-              value: param.float.min,
-              message: Messages.validation.min(param.float.min),
-            },
-          }),
-          ...(param.float?.max !== undefined && {
-            max: {
-              value: param.float.max,
-              message: Messages.validation.max(param.float.max),
-            },
-          }),
-        },
-      }}
     />
   );
 };

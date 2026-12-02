@@ -1,5 +1,6 @@
 export const Messages = {
   title: 'Add alert template',
+  duplicateTitle: 'Duplicate alert template',
   description: {
     checkOut: 'Check our ',
     documentation: 'documentation',

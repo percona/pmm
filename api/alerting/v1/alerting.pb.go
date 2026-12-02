@@ -790,7 +790,7 @@ type Template struct {
 	Source TemplateSource `protobuf:"varint,9,opt,name=source,proto3,enum=alerting.v1.TemplateSource" json:"source,omitempty"`
 	// Template creation time. Empty for built-in and SaaS templates.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// YAML template file content. Empty for built-in and SaaS templates.
+	// The template as YAML.
 	Yaml string `protobuf:"bytes,11,opt,name=yaml,proto3" json:"yaml,omitempty"`
 	// Query steps for multi-query templates. Empty for single-expression templates.
 	Queries []*TemplateQuery `protobuf:"bytes,12,rep,name=queries,proto3" json:"queries,omitempty"`

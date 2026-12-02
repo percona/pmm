@@ -22,7 +22,11 @@ interface Props {
 }
 
 export const FolderGroupSection: FC<Props> = ({ folders, loadingFolders }) => {
-  const { watch, setValue } = useFormContext<CreateRuleFormValues>();
+  const {
+    watch,
+    setValue,
+    formState: { errors },
+  } = useFormContext<CreateRuleFormValues>();
   const folderUid = watch('folderUid');
   const group = watch('group');
   const interval = watch('interval');
@@ -101,6 +105,7 @@ export const FolderGroupSection: FC<Props> = ({ folders, loadingFolders }) => {
           <SelectInput
             name="folderUid"
             label={Messages.fields.folder}
+            helperText={errors.folderUid?.message}
             isRequired
             loading={loadingFolders}
             formControlProps={{ fullWidth: true, sx: { mt: 0 } }}
@@ -133,6 +138,7 @@ export const FolderGroupSection: FC<Props> = ({ folders, loadingFolders }) => {
             label={
               canSetGroup ? Messages.group.label : Messages.group.labelNoFolder
             }
+            helperText={errors.group?.message}
             isRequired
             loading={loadingGroups}
             formControlProps={{ fullWidth: true, sx: { mt: 0 } }}

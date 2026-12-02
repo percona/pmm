@@ -76,7 +76,6 @@ export const Messages = {
   cancel: 'Cancel',
   submit: 'Create alert rule',
   success: 'Alert rule created successfully',
-  error: 'Failed to create alert rule',
   loadError: 'Failed to load alert templates',
   validation: {
     required: 'This field is required',

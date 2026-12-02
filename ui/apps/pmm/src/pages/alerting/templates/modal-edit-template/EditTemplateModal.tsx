@@ -1,4 +1,4 @@
-import { FC, useEffect } from 'react';
+import { FC, useEffect, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import DialogActions from '@mui/material/DialogActions';
@@ -8,6 +8,7 @@ import { Dialog, DialogTitle } from '@percona/peak-ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, useForm } from 'react-hook-form';
 import { enqueueSnackbar } from 'notistack';
+import { getApiErrorMessage } from 'utils/api.utils';
 import { useUpdateTemplate } from 'hooks/api/useAlertTemplates';
 import { TemplateYamlField } from '../components/template-yaml-field';
 import { Messages } from './EditTemplateModal.messages';
@@ -23,6 +24,7 @@ export const EditTemplateModal: FC<EditTemplateModalProps> = ({
   onClose,
 }) => {
   const { mutateAsync: updateTemplate, isPending } = useUpdateTemplate();
+  const [error, setError] = useState<string | null>(null);
   const methods = useForm<EditTemplateFormValues>({
     resolver: zodResolver(editTemplateSchema),
     defaultValues: { yaml: template?.yaml ?? '' },
@@ -30,6 +32,7 @@ export const EditTemplateModal: FC<EditTemplateModalProps> = ({
 
   useEffect(() => {
     methods.reset({ yaml: template?.yaml ?? '' });
+    setError(null);
   }, [template, methods]);
 
   if (!template) {
@@ -44,11 +47,7 @@ export const EditTemplateModal: FC<EditTemplateModalProps> = ({
           enqueueSnackbar(Messages.success, { variant: 'success' });
           onClose();
         },
-        onError: (error) =>
-          enqueueSnackbar(
-            error instanceof Error ? error.message : Messages.error,
-            { variant: 'error' }
-          ),
+        onError: (err) => setError(getApiErrorMessage(err, Messages.error)),
       }
     );
 
@@ -69,6 +68,11 @@ export const EditTemplateModal: FC<EditTemplateModalProps> = ({
           <DialogContent>
             <Stack gap={2}>
               <Alert severity="info">{Messages.nameNotice}</Alert>
+              {error && (
+                <Alert severity="error" data-testid="edit-template-error">
+                  {error}
+                </Alert>
+              )}
               <TemplateYamlField
                 label={Messages.yamlLabel}
                 uploadLabel={Messages.upload}

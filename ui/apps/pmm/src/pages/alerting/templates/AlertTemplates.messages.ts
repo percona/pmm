@@ -2,6 +2,8 @@ export const Messages = {
   title: 'Alert templates',
   addButton: 'Add template',
   empty: 'No alert templates found',
+  loadError:
+    'Failed to load alert templates. Check that the server is running and try again.',
   dynamic: 'Dynamic',
   filters: {
     category: 'Category',

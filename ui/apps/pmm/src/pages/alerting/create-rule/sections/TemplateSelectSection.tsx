@@ -24,7 +24,7 @@ export const TemplateSelectSection: FC<Props> = ({
       <Controller
         name="template"
         control={control}
-        render={({ field }) => (
+        render={({ field, fieldState: { error } }) => (
           <Autocomplete
             options={templates}
             value={selectedTemplate}
@@ -36,9 +36,13 @@ export const TemplateSelectSection: FC<Props> = ({
             renderInput={(params) => (
               <TextField
                 {...params}
+                inputRef={field.ref}
                 label={Messages.fields.template}
                 size="small"
                 variant="outlined"
+                required
+                error={!!error}
+                helperText={error?.message}
               />
             )}
             sx={{

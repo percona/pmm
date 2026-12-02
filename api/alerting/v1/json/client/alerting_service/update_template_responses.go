@@ -598,7 +598,7 @@ type UpdateTemplateOKBodyTemplate struct {
 	// Format: date-time
 	CreatedAt strfmt.DateTime `json:"created_at,omitempty"`
 
-	// YAML template file content. Empty for built-in and SaaS templates.
+	// The template as YAML.
 	Yaml string `json:"yaml,omitempty"`
 
 	// Query steps for multi-query templates. Empty for single-expression templates.

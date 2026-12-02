@@ -21,7 +21,9 @@ export const listTemplates = async (
 export const createTemplate = async (
   payload: CreateTemplatePayload
 ): Promise<EmptyResponse> => {
-  const res = await api.post<EmptyResponse>('/alerting/templates', payload);
+  const res = await api.post<EmptyResponse>('/alerting/templates', payload, {
+    disableNotifications: true,
+  });
   return res.data;
 };
 
@@ -31,7 +33,8 @@ export const updateTemplate = async ({
 }: UpdateTemplatePayload): Promise<EmptyResponse> => {
   const res = await api.put<EmptyResponse>(
     `/alerting/templates/${encodeURIComponent(name)}`,
-    { name, yaml }
+    { name, yaml },
+    { disableNotifications: true }
   );
   return res.data;
 };

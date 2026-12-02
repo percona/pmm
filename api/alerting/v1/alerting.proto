@@ -138,7 +138,7 @@ message Template {
   TemplateSource source = 9;
   // Template creation time. Empty for built-in and SaaS templates.
   google.protobuf.Timestamp created_at = 10;
-  // YAML template file content. Empty for built-in and SaaS templates.
+  // The template as YAML.
   string yaml = 11;
   // Query steps for multi-query templates. Empty for single-expression templates.
   repeated TemplateQuery queries = 12;

@@ -15,6 +15,7 @@ import {
   TemplateSource,
 } from 'types/alert-templates.types';
 import { AlertTemplates } from './AlertTemplates';
+import { Messages } from './AlertTemplates.messages';
 
 vi.mock('api/alert-templates');
 vi.mock('utils/file.utils');
@@ -24,14 +25,17 @@ vi.mock('./modal-create-template', () => ({
   CreateTemplateModal: ({
     open,
     initialYaml,
+    title,
   }: {
     open: boolean;
     initialYaml?: string;
+    title?: string;
   }) =>
     open ? (
       <div
         data-testid="create-template-modal-stub"
         data-initial-yaml={initialYaml ?? ''}
+        data-title={title ?? ''}
       />
     ) : null,
 }));
@@ -53,7 +57,7 @@ const makeTemplate = (
   labels: {},
   annotations: {},
   source,
-  yaml: `# ${name}\nexpr: up == 0\n`,
+  yaml: `templates:\n  - name: ${name}\n    summary: ${summary}\n    expr: up == 0\n`,
   category: TemplateCategory.UNSPECIFIED,
 });
 
@@ -162,7 +166,7 @@ describe('AlertTemplates', () => {
     const modal = await screen.findByTestId('view-template-modal');
     expect(modal).toBeInTheDocument();
     expect(screen.getByTestId('view-template-yaml')).toHaveValue(
-      '# builtin_one\nexpr: up == 0\n'
+      'templates:\n  - name: builtin_one\n    summary: Built-in one\n    expr: up == 0\n'
     );
   });
 
@@ -176,7 +180,7 @@ describe('AlertTemplates', () => {
 
     await waitFor(() =>
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-        '# builtin_one\nexpr: up == 0\n'
+        'templates:\n  - name: builtin_one\n    summary: Built-in one\n    expr: up == 0\n'
       )
     );
   });
@@ -191,7 +195,7 @@ describe('AlertTemplates', () => {
 
     expect(downloadTextFileMock).toHaveBeenCalledWith(
       'builtin_one.yaml',
-      '# builtin_one\nexpr: up == 0\n'
+      'templates:\n  - name: builtin_one\n    summary: Built-in one\n    expr: up == 0\n'
     );
   });
 
@@ -217,8 +221,21 @@ describe('AlertTemplates', () => {
     const modal = await screen.findByTestId('create-template-modal-stub');
     expect(modal).toHaveAttribute(
       'data-initial-yaml',
-      '# builtin_one\nexpr: up == 0\n'
+      'templates:\n  - name: builtin_one_copy\n    summary: "Built-in one (copy)"\n    expr: up == 0\n'
     );
+    expect(modal).toHaveAttribute('data-title', 'Duplicate alert template');
+  });
+
+  it('shows an error instead of the table when templates fail to load', async () => {
+    listTemplatesMock.mockRejectedValue(new Error('boom'));
+    renderPage();
+
+    expect(
+      await screen.findByTestId('alert-templates-load-error', undefined, {
+        timeout: 5000,
+      })
+    ).toHaveTextContent(Messages.loadError);
+    expect(screen.queryByText('Built-in one')).not.toBeInTheDocument();
   });
 
   it('shows a bulk export button once rows are selected and exports each one', async () => {
@@ -239,11 +256,11 @@ describe('AlertTemplates', () => {
 
     expect(downloadTextFileMock).toHaveBeenCalledWith(
       'builtin_one.yaml',
-      '# builtin_one\nexpr: up == 0\n'
+      'templates:\n  - name: builtin_one\n    summary: Built-in one\n    expr: up == 0\n'
     );
     expect(downloadTextFileMock).toHaveBeenCalledWith(
       'user_one.yaml',
-      '# user_one\nexpr: up == 0\n'
+      'templates:\n  - name: user_one\n    summary: User one\n    expr: up == 0\n'
     );
     expect(downloadTextFileMock).toHaveBeenCalledTimes(2);
   });

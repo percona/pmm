@@ -3,6 +3,9 @@ import { Messages } from './AlertTemplates.messages';
 
 export const ALERT_TEMPLATES_TABLE_NAME = 'alert-templates';
 
+// Keeps the row actions in view when the table scrolls sideways.
+export const ALERT_TEMPLATES_COLUMN_PINNING = { right: ['actions'] };
+
 export const SOURCE_MAP: Record<TemplateSource, string> = {
   [TemplateSource.BUILT_IN]: Messages.source.builtIn,
   [TemplateSource.SAAS]: Messages.source.saas,

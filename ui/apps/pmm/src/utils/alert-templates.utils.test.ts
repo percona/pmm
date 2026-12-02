@@ -11,6 +11,7 @@ import {
   isTemplateEditable,
   paramValueKey,
   secondsToDuration,
+  toDuplicateYaml,
   usesClickHouse,
 } from 'utils/alert-templates.utils';
 import {
@@ -208,6 +209,76 @@ describe('alert-templates.utils', () => {
       expect(
         formatExpression({ refId: 'B', type: 'reduce', expression: '$A' })
       ).toBe('$A');
+    });
+  });
+
+  describe('toDuplicateYaml', () => {
+    const BUILT_IN_YAML = [
+      'templates:',
+      '    - name: pmm_mysql_down',
+      '      version: 1',
+      '      summary: MySQL down',
+      '      expr: mysql_up == 0',
+      '      annotations:',
+      '        summary: MySQL down ({{ $labels.service_name }})',
+      '',
+    ].join('\n');
+
+    const builtIn: Template = {
+      ...makeTemplate(TemplateSource.BUILT_IN),
+      name: 'pmm_mysql_down',
+      summary: 'MySQL down',
+      yaml: BUILT_IN_YAML,
+    };
+
+    it('drops the reserved prefix and marks name and summary as a copy', () => {
+      expect(toDuplicateYaml(builtIn, ['pmm_mysql_down'])).toBe(
+        [
+          'templates:',
+          '    - name: mysql_down_copy',
+          '      version: 1',
+          '      summary: "MySQL down (copy)"',
+          '      expr: mysql_up == 0',
+          '      annotations:',
+          '        summary: MySQL down ({{ $labels.service_name }})',
+          '',
+        ].join('\n')
+      );
+    });
+
+    it('numbers the copy when the name is taken', () => {
+      expect(
+        toDuplicateYaml(builtIn, ['mysql_down_copy', 'mysql_down_copy_2'])
+      ).toContain('- name: mysql_down_copy_3\n');
+    });
+
+    it('keeps a custom name and replaces a quoted or block summary', () => {
+      const custom: Template = {
+        ...makeTemplate(TemplateSource.USER_API),
+        name: 'my_rule',
+        summary: 'Say "hi": now',
+        yaml: [
+          'templates:',
+          '  - name: my_rule',
+          '    summary: |-',
+          '      Say "hi": now',
+          '    expr: up == 0',
+        ].join('\n'),
+      };
+
+      expect(toDuplicateYaml(custom, ['my_rule'])).toBe(
+        [
+          'templates:',
+          '  - name: my_rule_copy',
+          '    summary: "Say \\"hi\\": now (copy)"',
+          '    expr: up == 0',
+        ].join('\n')
+      );
+    });
+
+    it('returns YAML without a template entry unchanged', () => {
+      const empty = { ...builtIn, yaml: '' };
+      expect(toDuplicateYaml(empty, [])).toBe('');
     });
   });
 });

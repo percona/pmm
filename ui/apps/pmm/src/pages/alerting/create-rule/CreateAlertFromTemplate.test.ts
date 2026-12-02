@@ -4,7 +4,10 @@ import {
   getTemplateDefaults,
 } from './CreateAlertFromTemplate.utils';
 import { CreateRuleFormValues } from './CreateAlertFromTemplate.types';
-import { createRuleSchema } from './CreateAlertFromTemplate.schema';
+import {
+  buildCreateRuleSchema,
+  createRuleSchema,
+} from './CreateAlertFromTemplate.schema';
 import {
   FilterType,
   ParamType,
@@ -129,6 +132,79 @@ describe('CreateAlertFromTemplate utils', () => {
       expect(intervalError('abc')).toBeDefined();
       expect(intervalError('5s')).toBeDefined();
       expect(intervalError('15s')).toBeDefined();
+    });
+  });
+
+  describe('buildCreateRuleSchema params', () => {
+    const values: CreateRuleFormValues = {
+      template: 'pmm_mysql_down',
+      name: 'My rule',
+      severity: Severity.WARNING,
+      duration: '60',
+      folderUid: 'folder-1',
+      group: 'group-a',
+      interval: '1m',
+      filters: [],
+      params: { threshold: 80, enabled: true },
+    };
+
+    const withString: Template = {
+      ...template,
+      params: [
+        ...template.params,
+        {
+          name: 'label',
+          summary: 'Label',
+          unit: ParamUnit.UNSPECIFIED,
+          type: ParamType.STRING,
+        },
+      ],
+    };
+
+    const paramErrors = (
+      params: CreateRuleFormValues['params'],
+      tpl: Template = template
+    ) => {
+      const result = buildCreateRuleSchema(tpl).safeParse({
+        ...values,
+        params,
+      });
+      return result.success
+        ? {}
+        : Object.fromEntries(
+            result.error.issues.map((issue) => [
+              issue.path.join('.'),
+              issue.message,
+            ])
+          );
+    };
+
+    it('accepts values inside the range, as numbers or number strings', () => {
+      expect(paramErrors({ threshold: 80, enabled: true })).toEqual({});
+      expect(paramErrors({ threshold: '0', enabled: false })).toEqual({});
+      expect(paramErrors({ threshold: '100', enabled: false })).toEqual({});
+    });
+
+    it('rejects a missing or out-of-range float', () => {
+      expect(paramErrors({ threshold: '', enabled: true })).toEqual({
+        'params.threshold': 'This field is required',
+      });
+      expect(paramErrors({ threshold: '-1', enabled: true })).toEqual({
+        'params.threshold': 'Value must be at least 0',
+      });
+      expect(paramErrors({ threshold: 101, enabled: true })).toEqual({
+        'params.threshold': 'Value must be at most 100',
+      });
+    });
+
+    it('requires a non-blank string param', () => {
+      expect(
+        paramErrors({ threshold: 80, enabled: true, label: '  ' }, withString)
+      ).toEqual({ 'params.label': 'This field is required' });
+    });
+
+    it('has no params without a template', () => {
+      expect(buildCreateRuleSchema(null).safeParse(values).success).toBe(true);
     });
   });
 });

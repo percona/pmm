@@ -1,4 +1,5 @@
 import { FC, useMemo, useState } from 'react';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
@@ -14,23 +15,28 @@ import { downloadTextFile } from 'utils/file.utils';
 import { Page } from 'components/page';
 import { Messages } from './AlertTemplates.messages';
 import {
+  ALERT_TEMPLATES_COLUMN_PINNING,
   ALERT_TEMPLATES_TABLE_NAME,
   ALL_TEMPLATE_CATEGORIES,
   TEMPLATE_CATEGORY_OPTIONS,
 } from './AlertTemplates.constants';
 import { getAlertTemplatesColumns } from './columns/AlertTemplates.columns';
 import { CreateTemplateModal } from './modal-create-template';
+import { Messages as CreateTemplateMessages } from './modal-create-template/CreateTemplateModal.messages';
 import { EditTemplateModal } from './modal-edit-template';
 import { DeleteTemplateModal } from './modal-delete-template';
 import { ViewTemplateModal } from './modal-view-template';
-import { getTemplateExportFilename } from 'utils/alert-templates.utils';
+import {
+  getTemplateExportFilename,
+  toDuplicateYaml,
+} from 'utils/alert-templates.utils';
 
-type ModalType = 'create' | 'view' | 'edit' | 'delete' | null;
+type ModalType = 'create' | 'duplicate' | 'view' | 'edit' | 'delete' | null;
 
 export const AlertTemplates: FC = () => {
   const { user } = useUser();
   const canManage = !!user?.isPMMAdmin;
-  const { data, isLoading } = useAlertTemplates({ reload: true });
+  const { data, isLoading, isError } = useAlertTemplates({ reload: true });
   const [modal, setModal] = useState<ModalType>(null);
   const [selected, setSelected] = useState<Template | null>(null);
   const [category, setCategory] = useState<string>(ALL_TEMPLATE_CATEGORIES);
@@ -78,11 +84,21 @@ export const AlertTemplates: FC = () => {
         },
         onDuplicate: (template) => {
           setSelected(template);
-          setModal('create');
+          setModal('duplicate');
         },
       }),
     [canManage]
   );
+
+  if (isError && !data) {
+    return (
+      <Page title={Messages.title} fullWidth>
+        <Alert severity="error" data-testid="alert-templates-load-error">
+          {Messages.loadError}
+        </Alert>
+      </Page>
+    );
+  }
 
   return (
     <Page title={Messages.title} fullWidth>
@@ -90,7 +106,12 @@ export const AlertTemplates: FC = () => {
         tableName={ALERT_TEMPLATES_TABLE_NAME}
         columns={columns}
         data={rows}
-        state={{ isLoading, rowSelection }}
+        state={{
+          isLoading,
+          rowSelection,
+          columnPinning: ALERT_TEMPLATES_COLUMN_PINNING,
+        }}
+        enableColumnPinning
         getRowId={(row) => row.name}
         noDataMessage={Messages.empty}
         enableGlobalFilter
@@ -155,9 +176,18 @@ export const AlertTemplates: FC = () => {
           </Stack>
         )}
       />
+      <CreateTemplateModal open={modal === 'create'} onClose={closeModal} />
       <CreateTemplateModal
-        open={modal === 'create'}
-        initialYaml={selected?.yaml}
+        open={modal === 'duplicate'}
+        title={CreateTemplateMessages.duplicateTitle}
+        initialYaml={
+          selected
+            ? toDuplicateYaml(
+                selected,
+                templates.map((t) => t.name)
+              )
+            : undefined
+        }
         onClose={closeModal}
       />
       <ViewTemplateModal

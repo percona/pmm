@@ -5,5 +5,4 @@ export const Messages = {
   cancel: 'Cancel',
   confirm: 'Delete',
   success: 'Alert template deleted successfully',
-  error: 'Failed to delete alert template',
 };

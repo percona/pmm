@@ -1,9 +1,15 @@
 import { z } from 'zod';
-import { FilterType, Severity } from 'types/alert-templates.types';
+import {
+  FilterType,
+  ParamDefinition,
+  ParamType,
+  Severity,
+  Template,
+} from 'types/alert-templates.types';
 import { Messages } from './CreateAlertFromTemplate.messages';
 import { getIntervalError } from './CreateAlertFromTemplate.utils';
 
-const { required, minDuration } = Messages.validation;
+const { required, minDuration, min, max } = Messages.validation;
 
 const positiveSeconds = z
   .string()
@@ -17,8 +23,6 @@ const evaluationInterval = z.string().superRefine((value, ctx) => {
   }
 });
 
-// Static-field validation only. Per-template dynamic params are validated with
-// field-level react-hook-form rules (see ParamsSection).
 export const createRuleSchema = z.object({
   template: z.string().min(1, { message: required }),
   name: z.string().trim().min(1, { message: required }),
@@ -36,3 +40,45 @@ export const createRuleSchema = z.object({
   ),
   params: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])),
 });
+
+// Float inputs bind strings; an empty or non-numeric value counts as missing.
+const floatParam = (param: ParamDefinition) =>
+  z.union([z.number(), z.string()]).superRefine((raw, ctx) => {
+    const value = typeof raw === 'number' ? raw : Number(raw);
+    if ((typeof raw === 'string' && raw.trim() === '') || Number.isNaN(value)) {
+      ctx.addIssue({ code: 'custom', message: required });
+      return;
+    }
+    if (param.float?.min !== undefined && value < param.float.min) {
+      ctx.addIssue({ code: 'custom', message: min(param.float.min) });
+    }
+    if (param.float?.max !== undefined && value > param.float.max) {
+      ctx.addIssue({ code: 'custom', message: max(param.float.max) });
+    }
+  });
+
+const paramSchema = (param: ParamDefinition) => {
+  switch (param.type) {
+    case ParamType.FLOAT:
+      return floatParam(param);
+    case ParamType.BOOL:
+      return z.boolean();
+    case ParamType.STRING:
+      return z.string().trim().min(1, { message: required });
+    default:
+      return z.union([z.number(), z.boolean(), z.string()]);
+  }
+};
+
+// The form schema with the chosen template's params: required, and floats within their range.
+export const buildCreateRuleSchema = (template: Template | null) =>
+  createRuleSchema.extend({
+    params: z.object(
+      Object.fromEntries(
+        (template?.params ?? []).map((param) => [
+          param.name,
+          paramSchema(param),
+        ])
+      )
+    ),
+  });

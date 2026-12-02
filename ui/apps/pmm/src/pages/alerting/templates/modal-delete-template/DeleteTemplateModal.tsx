@@ -29,11 +29,6 @@ export const DeleteTemplateModal: FC<Props> = ({ open, template, onClose }) => {
           enqueueSnackbar(Messages.success, { variant: 'success' });
           onClose();
         },
-        onError: (error) =>
-          enqueueSnackbar(
-            error instanceof Error ? error.message : Messages.error,
-            { variant: 'error' }
-          ),
       }
     );
 

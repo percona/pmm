@@ -5531,7 +5531,7 @@
                         "x-order": 9
                       },
                       "yaml": {
-                        "description": "YAML template file content. Empty for built-in and SaaS templates.",
+                        "description": "The template as YAML.",
                         "type": "string",
                         "x-order": 10
                       },
@@ -5877,7 +5877,7 @@
                         "x-order": 9
                       },
                       "yaml": {
-                        "description": "YAML template file content. Empty for built-in and SaaS templates.",
+                        "description": "The template as YAML.",
                         "type": "string",
                         "x-order": 10
                       },
@@ -6229,7 +6229,7 @@
                       "x-order": 9
                     },
                     "yaml": {
-                      "description": "YAML template file content. Empty for built-in and SaaS templates.",
+                      "description": "The template as YAML.",
                       "type": "string",
                       "x-order": 10
                     },

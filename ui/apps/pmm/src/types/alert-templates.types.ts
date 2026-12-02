@@ -112,7 +112,7 @@ export interface Template {
   source: TemplateSource;
   // RFC3339 timestamp; empty for built-in and SaaS templates.
   createdAt?: string;
-  // YAML file content; empty for built-in and SaaS templates.
+  // The template as YAML.
   yaml: string;
   // Query and expression steps for multi-expression templates. Both omitted for
   // single-expression templates, which use `expr` instead.

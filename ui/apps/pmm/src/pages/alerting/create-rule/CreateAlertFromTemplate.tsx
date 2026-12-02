@@ -2,7 +2,7 @@ import { FC, useEffect, useRef } from 'react';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider, Resolver, useForm } from 'react-hook-form';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { enqueueSnackbar } from 'notistack';
 import { Page } from 'components/page';
@@ -19,7 +19,7 @@ import {
   DEFAULT_INTERVAL,
 } from './CreateAlertFromTemplate.constants';
 import { CreateRuleFormValues } from './CreateAlertFromTemplate.types';
-import { createRuleSchema } from './CreateAlertFromTemplate.schema';
+import { buildCreateRuleSchema } from './CreateAlertFromTemplate.schema';
 import {
   buildCreateRulePayload,
   getTemplateDefaults,
@@ -43,8 +43,16 @@ export const CreateAlertFromTemplate: FC = () => {
   const { mutateAsync: createRule, isPending } = useCreateRuleFromTemplate();
   const templates = data?.templates ?? [];
 
+  // Validates against the params of the template the values name.
+  const resolver: Resolver<CreateRuleFormValues> = (values, context, options) =>
+    zodResolver(
+      buildCreateRuleSchema(
+        templates.find((template) => template.name === values.template) ?? null
+      )
+    )(values, context, options);
+
   const methods = useForm<CreateRuleFormValues>({
-    resolver: zodResolver(createRuleSchema),
+    resolver,
     defaultValues: {
       template: presetTemplate,
       name: '',
@@ -85,18 +93,28 @@ export const CreateAlertFromTemplate: FC = () => {
         enqueueSnackbar(Messages.success, { variant: 'success' });
         navigate(PMM_ALERTING_TEMPLATES_PATH);
       },
-      onError: (error) =>
-        enqueueSnackbar(
-          error instanceof Error ? error.message : Messages.error,
-          { variant: 'error' }
-        ),
     });
   };
+
+  // Brings the first invalid field into view; inputs mark themselves with aria-invalid.
+  const onInvalid = () =>
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLElement>(
+        'form [aria-invalid="true"]'
+      );
+      field?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      field?.focus({ preventScroll: true });
+    });
 
   return (
     <Page title={Messages.title}>
       <FormProvider {...methods}>
-        <Stack component="form" onSubmit={handleSubmit(onSubmit)} gap={4}>
+        <Stack
+          component="form"
+          noValidate
+          onSubmit={handleSubmit(onSubmit, onInvalid)}
+          gap={4}
+        >
           <TemplateSelectSection
             templates={templates}
             selectedTemplate={selectedTemplate}
