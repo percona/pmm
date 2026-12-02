@@ -82,6 +82,7 @@ describe('buildNavTree', () => {
       'dashboards',
       'apps',
       'inventory',
+      'backups',
       'section-administration',
       'configuration',
       'account',
@@ -255,7 +256,7 @@ describe('buildNavTree', () => {
     const apps = findById(build(), 'apps')?.children;
     const om = findById(apps, 'om');
 
-    expect(ids(apps)).toEqual(['extensions-mysql-backups', 'om', 'backups']);
+    expect(ids(apps)).toEqual(['extensions-mysql-backups', 'om']);
     expect(ids(om?.children)).toEqual([
       'om-fleet',
       'om-nodes',
@@ -263,12 +264,26 @@ describe('buildNavTree', () => {
       'om-settings',
     ]);
     expect(findById(om?.children, 'om-fleet')?.url).toBe(OM_PATH);
-    expect(ids(findById(apps, 'backups')?.children)).toEqual([
+  });
+
+  it('lists Backups as a top-level group with its own icon', () => {
+    const backups = findById(build(), 'backups');
+
+    expect(backups?.icon).toBeDefined();
+    expect(ids(backups?.children)).toEqual([
       'backup-inventory',
       'scheduled-backups',
       'restore-history',
       'storage-locations',
     ]);
+  });
+
+  it('hides Backups while backup management is off', () => {
+    const tree = build({
+      settings: { ...SETTINGS, backupManagementEnabled: false },
+    });
+
+    expect(ids(tree)).not.toContain('backups');
   });
 
   it('marks Operations for MongoDB as a developer preview', () => {
@@ -307,7 +322,6 @@ describe('buildNavTree', () => {
       settings: {
         ...SETTINGS,
         omEnabled: false,
-        backupManagementEnabled: false,
         extensionsEnabled: false,
       },
     });
@@ -415,6 +429,7 @@ describe('buildNavTree', () => {
     expect(tree).toContain('advisors');
     expect(tree).toContain('explore');
     expect(tree).not.toContain('inventory');
+    expect(tree).not.toContain('backups');
     expect(tree).not.toContain('section-administration');
     expect(tree).not.toContain('configuration');
   });

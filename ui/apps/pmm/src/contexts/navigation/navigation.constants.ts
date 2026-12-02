@@ -24,6 +24,7 @@ import Logout from '@mui/icons-material/Logout';
 import MemoryOutlined from '@mui/icons-material/MemoryOutlined';
 import NotificationsOutlined from '@mui/icons-material/NotificationsOutlined';
 import SettingsApplicationsOutlined from '@mui/icons-material/SettingsApplicationsOutlined';
+import SettingsBackupRestore from '@mui/icons-material/SettingsBackupRestore';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import PageviewOutlined from '@mui/icons-material/PageviewOutlined';
 import Search from '@mui/icons-material/Search';
@@ -911,6 +912,7 @@ export const NAV_OM: NavItem = {
 
 export const NAV_BACKUPS: NavItem = {
   id: 'backups',
+  icon: SettingsBackupRestore,
   text: 'Backups',
   url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/inventory`,
   children: [

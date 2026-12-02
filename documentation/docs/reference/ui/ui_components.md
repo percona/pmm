@@ -33,8 +33,9 @@ Some entries appear only when they apply. A database appears under **Monitor** o
 | :material-chart-line: | Explore metrics | Analyze | Browse metrics and filter them by label without writing queries. Appears only after you [install the Grafana Metrics Drilldown plugin](#enable-explore-metrics-menu). |
 | :material-toolbox-outline: | Diagnostics | Analyze | Run diagnostic scripts on your database hosts and send the results to your Percona Support case. See [Support diagnostics](../../apps/support-diagnostics.md). |
 | :material-view-grid-outline: | Dashboards | Browse | Browse all dashboards, create [folders](../../use/dashboards-panels/manage-dashboards/create-folders.md), import dashboards, create playlists, and manage snapshots. |
-| :material-apps: | Apps | Browse | Open [Operations for MongoDB](../../use/mongodb-operations.md) and [MySQL Backups](../../apps/mysql-backup.md), and manage your [database backups](../../backup/index.md) and storage locations. |
+| :material-apps: | Apps | Browse | Open [Operations for MongoDB](../../use/mongodb-operations.md) and [MySQL Backups](../../apps/mysql-backup.md). |
 | :material-flask-outline: | Inventory | Browse | View and manage all monitored nodes, services, and agents registered in PMM. Check database and agent status, organize services by clusters, and add or remove monitored instances. |
+| :material-backup-restore: | Backups | Browse | Configure and manage your [database backups](../../backup/index.md) and storage locations. |
 | :material-server-network: | PMM HA | Administer | Check the health of your PMM High Availability cluster. |
 | :material-cog-outline: | Configuration | Administer | Configure PMM settings, check for updates, and manage organizations, users, teams, service accounts, and access roles. |
 | :material-account-circle-outline: | Account | | Manage your user profile settings, change your password, set notification preferences, and configure your personal PMM experience. |

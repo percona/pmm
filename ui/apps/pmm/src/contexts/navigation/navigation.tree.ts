@@ -150,10 +150,6 @@ export const buildNavTree = ({
     apps.push(NAV_OM);
   }
 
-  if (user?.isPMMAdmin && settings?.backupManagementEnabled) {
-    apps.push(NAV_BACKUPS);
-  }
-
   const browse: NavItem[] = [addDashboards(serviceTypes, user)];
 
   if (apps.length) {
@@ -162,6 +158,10 @@ export const buildNavTree = ({
 
   if (user?.isPMMAdmin) {
     browse.push(NAV_INVENTORY);
+  }
+
+  if (user?.isPMMAdmin && settings?.backupManagementEnabled) {
+    browse.push(NAV_BACKUPS);
   }
 
   const administration: NavItem[] = [];

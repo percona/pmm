@@ -41,7 +41,7 @@ Finding your way around PMM is now quicker, thanks to three changes to the main 
 |:---:|:---:|:---:|
 | ![Main menu grouped under Monitor, Analyze, Browse and Administer](../images/PMM_main_menu.png) | ![Collapsed main menu with the Apps pages open in a panel next to it](../images/PMM_main_menu_collapsed.png) | ![Main menu with the Insights page highlighted and its Advisors group marked](../images/PMM_main_menu_current_page.png) |
 
-Some entries have also moved or been renamed. For example, **Real-time queries** now has its own entry, and backups and **Operations for MongoDB** are under **Apps**. 
+Some entries have also moved or been renamed. For example, **Real-time queries** now has its own entry, and **Operations for MongoDB** is under **Apps**. 
 
 To go back to the home dashboard, click the PMM logo. 
 

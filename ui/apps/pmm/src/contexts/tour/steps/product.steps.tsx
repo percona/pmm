@@ -90,8 +90,9 @@ export const getProductTourSteps = (user?: User): TourStepType[] => {
     steps.push({
       selector: '[data-testid="navitem-inventory-list-item"]',
       highlightedSelectors: [
-        '[data-testid="navitem-inventory-list-item"]',
         '[data-testid="navitem-apps-list-item"]',
+        '[data-testid="navitem-inventory-list-item"]',
+        '[data-testid="navitem-backups-list-item"]',
       ],
       content: (
         <TourStep title={Messages.management.title}>

@@ -35,7 +35,7 @@ export const Messages = {
   management: {
     title: 'Management: Inventory & Backups',
     inventory:
-      'Use Inventory to manage your monitored services, and the backup pages under Apps to create point-in-time recoverable backups of your MySQL and MongoDB databases.',
+      'Use Inventory to manage your monitored services, and Backups to create point-in-time recoverable backups of your MySQL and MongoDB databases.',
     readMore: 'Read more about Backups',
   },
   configurations: {
