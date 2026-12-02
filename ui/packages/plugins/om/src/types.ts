@@ -1028,6 +1028,11 @@ export interface OmTriggerImportRequest {
 /** A checking import operation, from `POST /v1/om/clusters:import`. */
 export interface OmTriggerImportResponse {
   operation_id: string;
+  /**
+   * The mongosh createUser command to run, for the show-a-command route. Carries the automation user's
+   * generated password, so it is returned only here; unset for the admin-credential route.
+   */
+  show_command?: string | null;
 }
 
 /** One member in an import review report, from `GET /v1/om/operations/{id}/importReport`. */
