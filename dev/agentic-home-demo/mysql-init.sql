@@ -12,6 +12,7 @@ CREATE TABLE orders (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_orders_customer (customer_id)
 );
+SET SESSION cte_max_recursion_depth = 200000;
 INSERT INTO orders (customer_id, total, note)
 WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200000)
 SELECT i % 5000, (i % 997) / 3, 'seed' FROM n;
