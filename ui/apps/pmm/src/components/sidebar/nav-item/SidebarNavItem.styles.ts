@@ -16,8 +16,9 @@ export const getStyles = (theme: Theme, drawerOpen: boolean, level: number) => {
 
   const trailingButtonPlace = {
     position: 'absolute',
-    top: 0,
+    top: '50%',
     right: theme.spacing(itemEnd),
+    transform: 'translateY(-50%)',
   } as const;
 
   return {
@@ -46,6 +47,12 @@ export const getStyles = (theme: Theme, drawerOpen: boolean, level: number) => {
         maxHeight: drawerOpen ? '2lh' : RAIL_LABEL_HEIGHT,
         transition: theme.transitions.create('max-height', drawerTiming),
       },
+
+      // NavItem holds its badge on the first line of a wrapped label; centred,
+      // it stays level with the chevron or action beside it.
+      [`& > .${listItemTextClasses.root} + *`]: {
+        alignSelf: 'center',
+      },
     },
     itemEnd: drawerOpen ? { mr: itemEnd } : {},
     // Open, top-level items run flush left and round off on the right;
@@ -68,13 +75,10 @@ export const getStyles = (theme: Theme, drawerOpen: boolean, level: number) => {
       ...appearOnOpenMixin(theme),
     },
     // Fades out at once on collapse and in once the drawer has widened, so it
-    // never passes over the icon; pinned to the first row when a label wraps.
-    // Open, it inherits rather than forcing visible, so a toggle inside a closed
-    // group stays hidden and out of the tab order.
+    // never passes over the icon. Open, it inherits rather than forcing visible,
+    // so a toggle inside a closed group stays hidden and out of the tab order.
     groupToggle: {
-      position: 'absolute',
-      top: 0,
-      right: theme.spacing(itemEnd),
+      ...trailingButtonPlace,
       opacity: drawerOpen ? 1 : 0,
       visibility: drawerOpen ? 'inherit' : 'hidden',
       transition: [
