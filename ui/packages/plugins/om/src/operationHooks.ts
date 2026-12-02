@@ -34,6 +34,7 @@ import {
 import { request } from './api';
 import type {
   OmGetOperationResponse,
+  OmImportReport,
   OmOperation,
   OmOperationStatus,
   OmTriggerImportRequest,
@@ -215,6 +216,39 @@ export function useTriggerUninstall() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
     },
+  });
+}
+
+/**
+ * An import operation's review report, from `GET /v1/om/operations/{id}/importReport`.
+ *
+ * Redacted of the operation's params and credentials. Polls while the operation is still scanning and
+ * stops once the report is ready; the caller passes `enabled` false once the operation runs or settles,
+ * since the review no longer changes then.
+ */
+export function useImportReport(
+  operationId: string | null,
+  enabled = true,
+  operationVersion?: number
+) {
+  return useQuery<OmImportReport>({
+    queryKey: [
+      ...OPERATIONS_KEY,
+      operationId,
+      'import-report',
+      operationVersion,
+    ],
+    enabled: enabled && Boolean(operationId),
+    queryFn: async () => {
+      const { report } = await request<{ report: OmImportReport }>(
+        `/operations/${encodeURIComponent(operationId ?? '')}/importReport`
+      );
+      return report;
+    },
+    refetchInterval: (query) =>
+      query.state.data?.ready ? false : OPERATION_POLL_MS,
+    refetchIntervalInBackground: true,
+    placeholderData: keepPreviousData,
   });
 }
 
