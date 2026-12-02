@@ -296,7 +296,12 @@ const SidebarNavItem: FC<NavItemProps> = ({
           text={item.text ?? ''}
           secondaryText={item.secondaryText}
           icon={item.icon ? <NavItemIcon icon={item.icon} /> : undefined}
-          badge={item.badge ? <NavItemBadge badge={item.badge} /> : undefined}
+          // The rail has no room for a chip beside the icon.
+          badge={
+            item.badge && drawerOpen ? (
+              <NavItemBadge badge={item.badge} />
+            ) : undefined
+          }
           selected={active}
           sx={[
             styles.navItem,

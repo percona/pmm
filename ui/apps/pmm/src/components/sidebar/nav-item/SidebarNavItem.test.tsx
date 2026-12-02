@@ -279,6 +279,17 @@ describe('SidebarNavItem', () => {
     expect(container.querySelector('.MuiBadge-dot')).not.toBeInTheDocument();
   });
 
+  it('leaves the badge of an entry out of the collapsed rail', () => {
+    renderNavItem({
+      props: {
+        item: { ...TEST_LEAF_ITEM, badge: <PreviewChip level="tech" /> },
+        drawerOpen: false,
+      },
+    });
+
+    expect(screen.queryByText('Preview')).not.toBeInTheDocument();
+  });
+
   it('renders text item if item has type "menu-text"', () => {
     renderNavItem({
       props: {
