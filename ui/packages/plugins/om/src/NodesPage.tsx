@@ -68,6 +68,7 @@ import {
   hostHasManagedService,
   isFailing,
   toHostRows,
+  importableServicesOf,
   releasableClustersOf,
   uninstallableClustersOf,
   type ScanFailure,
@@ -84,6 +85,7 @@ import {
   isOperationPending,
   useOmOperations,
 } from './operationHooks';
+import { ImportDialog } from './components/ImportDialog';
 import { ReleaseDialog } from './components/ReleaseDialog';
 import { UninstallDialog } from './components/UninstallDialog';
 import { isBootstrapRunActive } from './api';
@@ -881,6 +883,10 @@ export const NodesPage = () => {
     clusterId: string;
     clusterName: string;
   } | null>(null);
+  const [importing, setImporting] = useState<{
+    seedServiceId: string;
+    replicaSetName: string;
+  } | null>(null);
   const { enqueueSnackbar } = useSnackbar();
   // In the URL rather than in state, so another page can link straight to a filtered
   // view (Automations' Install MongoDB opens this page on `unmonitored`).
@@ -1207,6 +1213,23 @@ export const NodesPage = () => {
                   </Tooltip>
                 );
               }),
+              /* One Import item per monitored replica set the host seeds. Import is
+                 idempotent per seed, so reopening it resumes a pending import rather
+                 than starting a second; no busy gating is needed. */
+              ...importableServicesOf(row.original).map((seed) => (
+                <MenuItem
+                  key={`import-${seed.service_id}`}
+                  onClick={() => {
+                    setImporting({
+                      seedServiceId: seed.service_id,
+                      replicaSetName: seed.name,
+                    });
+                    close();
+                  }}
+                >
+                  Import {seed.name}
+                </MenuItem>
+              )),
             ]}
           </RowOverflowMenu>
         )}
@@ -1438,6 +1461,13 @@ export const NodesPage = () => {
           clusterId={releasing.clusterId}
           clusterName={releasing.clusterName}
           onClose={() => setReleasing(null)}
+        />
+      )}
+      {importing && (
+        <ImportDialog
+          seedServiceId={importing.seedServiceId}
+          replicaSetName={importing.replicaSetName}
+          onClose={() => setImporting(null)}
         />
       )}
     </Box>

@@ -1,0 +1,223 @@
+/**
+ * Copyright (C) 2026 Percona LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ImportDialog } from '../src/components/ImportDialog';
+import type { OmGetOperationResponse, OmImportReport } from '../src/types';
+
+const {
+  useTriggerImport,
+  useOmOperation,
+  useImportReport,
+  useConfirmOperation,
+  useCancelOperation,
+} = vi.hoisted(() => ({
+  useTriggerImport: vi.fn(),
+  useOmOperation: vi.fn(),
+  useImportReport: vi.fn(),
+  useConfirmOperation: vi.fn(),
+  useCancelOperation: vi.fn(),
+}));
+
+vi.mock('../src/operationHooks', async () => ({
+  ...(await vi.importActual<typeof import('../src/operationHooks')>(
+    '../src/operationHooks'
+  )),
+  useTriggerImport,
+  useOmOperation,
+  useImportReport,
+  useConfirmOperation,
+  useCancelOperation,
+}));
+
+const triggerMutate = vi.fn();
+const confirmMutate = vi.fn();
+const cancelMutate = vi.fn();
+
+const operation = (
+  overrides: Partial<OmGetOperationResponse['operation']> = {}
+): OmGetOperationResponse => ({
+  operation: {
+    id: 'op-1',
+    kind: 'import',
+    kind_version: 1,
+    cluster_id: null,
+    status: 'awaiting_confirmation',
+    version: 4,
+    params_revision: 1,
+    trigger: 'user',
+    created_at: '2026-12-02T10:00:00Z',
+    residual_hosts: [],
+    ...overrides,
+  },
+  steps: [],
+});
+
+const report = (overrides: Partial<OmImportReport> = {}): OmImportReport => ({
+  operation_id: 'op-1',
+  replica_set_name: 'rs-prod',
+  route: 'admin_creds',
+  origin: 'imported',
+  ready: true,
+  members: [
+    {
+      member_id: 'm0',
+      host: 'node00',
+      rs_member_id: 0,
+      is_arbiter: false,
+      monitored: true,
+    },
+    {
+      member_id: 'm1',
+      host: 'arb',
+      rs_member_id: 1,
+      is_arbiter: true,
+      monitored: false,
+    },
+  ],
+  ...overrides,
+});
+
+// Mirror the real hook: no operation until an id is set, so the credentials step and the review step
+// never both render.
+const withOperation = (data: OmGetOperationResponse) =>
+  useOmOperation.mockImplementation((operationId: string | null) =>
+    operationId ? { data } : { data: undefined }
+  );
+
+beforeEach(() => {
+  triggerMutate.mockImplementation((_body, opts) =>
+    opts?.onSuccess?.({ operation_id: 'op-1' })
+  );
+  useTriggerImport.mockReturnValue({
+    mutate: triggerMutate,
+    isPending: false,
+    isError: false,
+    error: null,
+  });
+  withOperation(operation());
+  useImportReport.mockReturnValue({ data: report() });
+  useConfirmOperation.mockReturnValue({
+    mutate: confirmMutate,
+    isPending: false,
+    isError: false,
+    error: null,
+  });
+  useCancelOperation.mockReturnValue({
+    mutate: cancelMutate,
+    isPending: false,
+  });
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+const onClose = vi.fn();
+
+const open = () =>
+  render(
+    <ImportDialog
+      seedServiceId="svc-1"
+      replicaSetName="rs-prod"
+      onClose={onClose}
+    />
+  );
+
+const fillAndStart = () => {
+  fireEvent.change(screen.getByLabelText(/Administrator username/i), {
+    target: { value: 'opadmin' },
+  });
+  fireEvent.change(screen.getByLabelText(/Administrator password/i), {
+    target: { value: 'secret' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Start import/i }));
+};
+
+describe('ImportDialog', () => {
+  it('disables Start until an administrator credential is supplied', () => {
+    open();
+    expect(
+      screen.getByRole('button', { name: /Start import/i })
+    ).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Administrator username/i), {
+      target: { value: 'opadmin' },
+    });
+    expect(
+      screen.getByRole('button', { name: /Start import/i })
+    ).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Administrator password/i), {
+      target: { value: 'secret' },
+    });
+    expect(screen.getByRole('button', { name: /Start import/i })).toBeEnabled();
+  });
+
+  it('triggers the import with the seed and the credential', () => {
+    open();
+    fillAndStart();
+    expect(triggerMutate).toHaveBeenCalledWith(
+      {
+        seed_service_id: 'svc-1',
+        admin_username: 'opadmin',
+        admin_password: 'secret',
+        auth_source: 'admin',
+      },
+      expect.anything()
+    );
+  });
+
+  it('renders the discovered members and confirms with the version and no phrase', () => {
+    open();
+    fillAndStart();
+    expect(screen.getByText('node00')).toBeInTheDocument();
+    expect(screen.getByText('arb')).toBeInTheDocument();
+    expect(screen.getByText('Arbiter')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Import$/i }));
+    expect(confirmMutate).toHaveBeenCalledWith({
+      operationId: 'op-1',
+      version: 4,
+    });
+  });
+
+  it('shows the scan while the import is still checking', () => {
+    withOperation(operation({ status: 'checking' }));
+    open();
+    fillAndStart();
+    expect(screen.getByText(/Scanning the replica set/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Import$/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it('reports the replica set is managed on success', () => {
+    withOperation(operation({ status: 'succeeded' }));
+    open();
+    fillAndStart();
+    expect(screen.getByText(/now a managed cluster/i)).toBeInTheDocument();
+  });
+
+  it('cancels an operation still awaiting confirmation when dismissed', () => {
+    open();
+    fillAndStart();
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+    expect(cancelMutate).toHaveBeenCalledWith(
+      { operationId: 'op-1', version: 4 },
+      expect.anything()
+    );
+  });
+});
