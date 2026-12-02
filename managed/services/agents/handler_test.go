@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AlekSi/pointer"
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
@@ -31,6 +32,7 @@ import (
 	agentv1 "github.com/percona/pmm/api/agent/v1"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/utils/testdb"
 	"github.com/percona/pmm/utils/logger"
 )
 
@@ -80,7 +82,7 @@ func TestCheckEnteredRunning(t *testing.T) {
 	agentRowWith := func(agentID, status string, disabled bool, listenPort int, exporterOptions string) *sqlmock.Rows {
 		return sqlmock.NewRows(agentColumns).AddRow(
 			agentID, string(models.PMMAgentType), "test-node", nil, nil, nil, nil, nil,
-			time.Now(), time.Now(), disabled, status, listenPort, nil, nil, false,
+			time.Now(), time.Now(), disabled, status, listenPort, nil, nil, false, nil,
 			nil, nil, nil, false, false, nil,
 			exporterOptions, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`,
 		)
@@ -175,6 +177,8 @@ func TestCheckEnteredRunning(t *testing.T) {
 
 func TestCheckPortChanged(t *testing.T) {
 	t.Parallel()
+	// FindAgentByID scans the encrypted columns, which needs the default cipher.
+	testdb.SetupEncryption(t)
 
 	// Define the columns that reform expects when querying the agents table
 
@@ -233,6 +237,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil,                         // version
 				nil,                         // process_exec_path
 				false,                       // is_connected
+				nil,                         // status_message
 				nil,                         // username
 				nil,                         // password
 				nil,                         // agent_password
@@ -288,6 +293,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil,                         // version
 				nil,                         // process_exec_path
 				false,                       // is_connected
+				nil,                         // status_message
 				nil,                         // username
 				nil,                         // password
 				nil,                         // agent_password
@@ -343,6 +349,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil,                         // version
 				nil,                         // process_exec_path
 				false,                       // is_connected
+				nil,                         // status_message
 				nil,                         // username
 				nil,                         // password
 				nil,                         // agent_password
@@ -398,6 +405,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil,                         // version
 				nil,                         // process_exec_path
 				false,                       // is_connected
+				nil,                         // status_message
 				nil,                         // username
 				nil,                         // password
 				nil,                         // agent_password
@@ -428,7 +436,7 @@ func TestCheckPortChanged(t *testing.T) {
 				"test-node-4",
 				nil, nil, nil, nil, nil,
 				time.Now(), time.Now(),
-				false, "", 42000, nil, nil, false,
+				false, "", 42000, nil, nil, false, nil,
 				nil, nil, nil, false, false, nil,
 				`{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`,
 			))
@@ -460,7 +468,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil,
 				nil, nil, nil, nil, nil,
 				time.Now(), time.Now(),
-				false, "", 42000, nil, nil, false,
+				false, "", 42000, nil, nil, false, nil,
 				nil, nil, nil, false, false, nil,
 				`{"push_metrics": true}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`,
 			))
@@ -517,7 +525,7 @@ func TestStateChanged(t *testing.T) {
 		}
 		return sqlmock.NewRows(agentColumns).AddRow(
 			agentID, string(agentType), nil, nil, "test-node", nil, nil, nil,
-			time.Now(), time.Now(), false, s.status.String(), s.listenPort, nil, nil, false,
+			time.Now(), time.Now(), false, s.status.String(), s.listenPort, nil, nil, false, nil,
 			nil, nil, nil, false, false, nil,
 			s.exporterOptions, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`,
 		)
@@ -628,4 +636,44 @@ func TestStateChanged(t *testing.T) {
 			require.NoError(t, mock.ExpectationsWereMet())
 		})
 	}
+}
+
+func TestUpdateAgentStatusMessage(t *testing.T) {
+	sqlDB := testdb.Open(t, models.SetupFixtures, nil)
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+
+	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "status-message-node"})
+	require.NoError(t, err)
+	pmmAgent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
+	require.NoError(t, err)
+
+	ctx := logger.Set(t.Context(), t.Name())
+
+	err = updateAgentStatus(ctx, db.Querier, pmmAgent.AgentID,
+		inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR, 0, nil, nil, new("performance_schema is disabled"))
+	require.NoError(t, err)
+
+	agent, err := models.FindAgentByID(db.Querier, pmmAgent.AgentID)
+	require.NoError(t, err)
+	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR.String(), agent.Status)
+	assert.Equal(t, "performance_schema is disabled", pointer.GetString(agent.StatusMessage))
+
+	// pmm-agent re-sends the same status without a message on reconnect, which must keep it.
+	err = updateAgentStatus(ctx, db.Querier, pmmAgent.AgentID,
+		inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR, 0, nil, nil, nil)
+	require.NoError(t, err)
+
+	agent, err = models.FindAgentByID(db.Querier, pmmAgent.AgentID)
+	require.NoError(t, err)
+	assert.Equal(t, "performance_schema is disabled", pointer.GetString(agent.StatusMessage))
+
+	// A later report without a message, e.g. from a recovered agent, must clear the previous one.
+	err = updateAgentStatus(ctx, db.Querier, pmmAgent.AgentID,
+		inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, 0, nil, nil, nil)
+	require.NoError(t, err)
+
+	agent, err = models.FindAgentByID(db.Querier, pmmAgent.AgentID)
+	require.NoError(t, err)
+	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING.String(), agent.Status)
+	assert.Nil(t, agent.StatusMessage)
 }
