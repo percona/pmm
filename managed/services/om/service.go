@@ -88,6 +88,7 @@ type Service struct {
 	tick time.Duration
 
 	bootstrap    *bootstrapClient
+	dbops        *dbopsClient
 	agents       agentConnectionChecker
 	stateUpdater agentStateUpdater
 
@@ -234,7 +235,7 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 	s.checks = checks
 	requester := newInventoryScanRequester(s.db, l, client)
 	forgetter := inventoryForgetter{app: client.app(probeAppModule)}
-	executors := installStepExecutorProvider{db: s.db, bootstrap: s.bootstrap, forgetter: forgetter, nudger: s, reader: newFactReader(client), l: s.l}
+	executors := installStepExecutorProvider{db: s.db, bootstrap: s.bootstrap, dbops: s.dbops, forgetter: forgetter, nudger: s, reader: newFactReader(client), l: s.l}
 	s.operationRunner = NewRunner(
 		s.db, l, s.operationRegistry,
 		checks, executors, requester, s,
@@ -347,6 +348,7 @@ func (s *Service) WithBootstrapSource(extensionsURL, token string) *Service {
 		client = s.probe.app.client
 	}
 	s.bootstrap = &bootstrapClient{app: client.app(bootstrapAppModule)}
+	s.dbops = &dbopsClient{app: client.app(dbopsAppModule)}
 	return s
 }
 
