@@ -1121,12 +1121,18 @@ func TestServices(t *testing.T) {
 
 func TestRDSExporterLookup(t *testing.T) {
 	t.Parallel()
+	testdb.SetupEncryption(t)
 
 	row := func(t *testing.T, str reform.Struct) []driver.Value {
 		t.Helper()
 
 		values := make([]driver.Value, 0, len(str.Values()))
 		for _, v := range str.Values() {
+			// A nil pointer is NULL; calling a value-receiver Value on it would panic.
+			if rv := reflect.ValueOf(v); rv.Kind() == reflect.Pointer && rv.IsNil() {
+				values = append(values, nil)
+				continue
+			}
 			if valuer, ok := v.(driver.Valuer); ok {
 				var err error
 				v, err = valuer.Value()
