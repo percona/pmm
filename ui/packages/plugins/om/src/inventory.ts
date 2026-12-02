@@ -194,6 +194,38 @@ export function uninstallableClustersOf(
 }
 
 /**
+ * The clusters on a host that Release offers, one per distinct cluster id.
+ *
+ * Only a managed replica-set cluster qualifies: Release hands a managed cluster back to
+ * monitored, and the backend refuses a monitored, importing or sharded one, so offering it then
+ * failing would be the offer-then-refuse the design rules out. A host whose clusters are all
+ * monitored or still importing yields none. Origin is not filtered - an imported cluster and a
+ * PMM-installed one are both releasable once managed.
+ */
+export function releasableClustersOf(
+  host: Pick<OmInventoryHost, 'services'>
+): OmHostCluster[] {
+  const byId = new Map<string, string>();
+  for (const service of host.services) {
+    if (
+      service.om_cluster_id &&
+      service.cluster_status === 'managed' &&
+      service.cluster_kind === 'replica_set' &&
+      !byId.has(service.om_cluster_id)
+    ) {
+      byId.set(
+        service.om_cluster_id,
+        service.replication_set ?? service.om_cluster_id
+      );
+    }
+  }
+  return [...byId.entries()].map(([cluster_id, name]) => ({
+    cluster_id,
+    name,
+  }));
+}
+
+/**
  * Join PMM's snapshot to OM's estate, one row per service.
  *
  * The join is a map lookup and nothing more, which is the payoff of keying the estate
