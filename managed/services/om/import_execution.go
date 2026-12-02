@@ -51,13 +51,12 @@ const importDefaultMongoDBPort = uint16(27017)
 // never taken from the caller.
 var automationUserRoles = []extensionsRoleSpec{{Role: "root", DB: "admin"}}
 
-// importRunRef is stored as the createUser step's result so a re-probe reaches the dispatch it created,
-// the member it targeted, and the automation secret it generated so the password stays the same.
+// importRunRef is stored as the createUser step's result so a re-probe reaches the dispatch it created
+// and the member it targeted.
 type importRunRef struct {
-	RunID              string `json:"run_id"`
-	MemberIndex        int    `json:"member_index"`
-	Dispatch           int    `json:"dispatch"`
-	AutomationSecretID string `json:"automation_secret_id"`
+	RunID       string `json:"run_id"`
+	MemberIndex int    `json:"member_index"`
+	Dispatch    int    `json:"dispatch"`
 }
 
 // dbopsRunner is the subset of the om_dbops client the createUser step uses, so a test can fake it.
@@ -88,7 +87,7 @@ func (e *importStepExecutor) Run(ctx context.Context, _ StepPlan, idempotencyKey
 		return "", nil, err
 	}
 	if ref.RunID == "" {
-		return e.dispatchMember(ctx, idempotencyKey, candidates, ref.MemberIndex, ref.Dispatch, ref.AutomationSecretID)
+		return e.dispatchMember(ctx, idempotencyKey, candidates, ref.MemberIndex, ref.Dispatch)
 	}
 	run, err := e.dbops.getRun(ctx, ref.RunID)
 	if err != nil {
@@ -111,23 +110,23 @@ func (e *importStepExecutor) Run(ctx context.Context, _ StepPlan, idempotencyKey
 		if next >= len(candidates) {
 			return importStepResult(StepResultFailed, ref)
 		}
-		return e.dispatchMember(ctx, idempotencyKey, candidates, next, 0, ref.AutomationSecretID)
+		return e.dispatchMember(ctx, idempotencyKey, candidates, next, 0)
 	case dbopsResultUnknown:
-		return e.dispatchMember(ctx, idempotencyKey, candidates, ref.MemberIndex, ref.Dispatch+1, ref.AutomationSecretID)
+		return e.dispatchMember(ctx, idempotencyKey, candidates, ref.MemberIndex, ref.Dispatch+1)
 	default:
 		return importStepResult(StepResultFailed, ref)
 	}
 }
 
-// dispatchMember triggers one createUser against the indexed candidate member, resolving the
-// administrator credential and generating the automation one, and records the run on the step.
-func (e *importStepExecutor) dispatchMember(ctx context.Context, idempotencyKey string, candidates []importMember, index, dispatch int, automationSecretID string) (StepResultKind, []byte, error) {
+// dispatchMember triggers one createUser against the indexed candidate member, with the administrator
+// credential and the automation password the enter-running hook provisioned, and records the run.
+func (e *importStepExecutor) dispatchMember(ctx context.Context, idempotencyKey string, candidates []importMember, index, dispatch int) (StepResultKind, []byte, error) {
 	params := importParamsOf(e.op)
 	adminUsername, adminPassword, err := e.resolveAdminCredentials(params)
 	if err != nil {
 		return "", nil, err
 	}
-	automationPassword, automationSecretID, err := e.resolveAutomationCredentials(automationSecretID)
+	automationPassword, err := e.automationPassword()
 	if err != nil {
 		return "", nil, err
 	}
@@ -146,7 +145,7 @@ func (e *importStepExecutor) dispatchMember(ctx context.Context, idempotencyKey 
 	if err != nil {
 		return "", nil, err
 	}
-	ref := importRunRef{RunID: run.ID, MemberIndex: index, Dispatch: dispatch, AutomationSecretID: automationSecretID}
+	ref := importRunRef{RunID: run.ID, MemberIndex: index, Dispatch: dispatch}
 	return importStepResult(StepResultTimedOut, ref)
 }
 
@@ -167,34 +166,21 @@ func (e *importStepExecutor) resolveAdminCredentials(params importParams) (strin
 	return username, string(secret.Payload), nil
 }
 
-// resolveAutomationCredentials returns the automation user's password, reading a secret already generated
-// on a prior dispatch or generating and storing one, so every dispatch of the step sets the same password.
-func (e *importStepExecutor) resolveAutomationCredentials(secretID string) (string, string, error) {
-	if secretID != "" {
-		secret, err := models.FindOmSecretByID(e.db.Querier, secretID)
-		if err != nil {
-			return "", "", fmt.Errorf("import %s: failed to read the automation secret: %w", e.op.ID, err)
-		}
-		return secret.Payload, secretID, nil
-	}
-	password, err := newRandomPassword()
+// automationPassword returns the automation user's password from the pending secret the enter-running
+// hook provisioned, decrypted on read, so every dispatch of the step sets the same password.
+func (e *importStepExecutor) automationPassword() (string, error) {
+	var secretID string
+	err := e.db.QueryRow(
+		"SELECT id FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND generation = $3",
+		e.op.ID, importSecretAutomation, models.OmSecretPending).Scan(&secretID)
 	if err != nil {
-		return "", "", fmt.Errorf("import %s: failed to generate the automation password: %w", e.op.ID, err)
+		return "", fmt.Errorf("import %s: failed to find the automation secret: %w", e.op.ID, err)
 	}
-	operationID := e.op.ID
-	username := automationUsername
-	secret := &models.OmSecret{
-		Purpose:     importSecretAutomation,
-		OperationID: &operationID,
-		Username:    &username,
-		Payload:     password,
-		Generation:  models.OmSecretCurrent,
-	}
-	err = models.CreateOmSecret(e.db.Querier, secret)
+	secret, err := models.FindOmSecretByID(e.db.Querier, secretID)
 	if err != nil {
-		return "", "", fmt.Errorf("import %s: failed to store the automation secret: %w", e.op.ID, err)
+		return "", fmt.Errorf("import %s: failed to read the automation secret: %w", e.op.ID, err)
 	}
-	return password, secret.ID, nil
+	return string(secret.Payload), nil
 }
 
 // memberPort returns the port the member's registered service listens on, or the default when the
