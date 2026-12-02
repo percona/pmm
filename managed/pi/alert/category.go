@@ -28,6 +28,7 @@ const (
 	CategoryProxySQL   = Category("proxysql")
 	CategoryValkey     = Category("valkey")
 	CategoryHAProxy    = Category("haproxy")
+	CategoryQAN        = Category("qan")
 )
 
 // Category represents the technology an alert template applies to.
@@ -55,6 +56,8 @@ func (c Category) Validate() error {
 	case CategoryValkey:
 		return nil
 	case CategoryHAProxy:
+		return nil
+	case CategoryQAN:
 		return nil
 	}
 

@@ -37,6 +37,7 @@ func TestCategoryValidate(t *testing.T) {
 		CategoryProxySQL,
 		CategoryValkey,
 		CategoryHAProxy,
+		CategoryQAN,
 	}
 	for _, c := range valid {
 		require.NoError(t, c.Validate(), "category %q should be valid", c)

@@ -47,6 +47,7 @@ export enum TemplateCategory {
   PROXYSQL = 'TEMPLATE_CATEGORY_PROXYSQL',
   VALKEY = 'TEMPLATE_CATEGORY_VALKEY',
   HAPROXY = 'TEMPLATE_CATEGORY_HAPROXY',
+  QAN = 'TEMPLATE_CATEGORY_QAN',
 }
 
 export interface BoolParamDefinition {

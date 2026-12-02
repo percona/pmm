@@ -44,6 +44,7 @@ export const Messages = {
     posgresql: 'PostgreSQL',
     proxysql: 'ProxySQL',
     valkey: 'Valkey',
+    qan: 'Query Analytics',
     haproxy: 'HAProxy',
   },
 };

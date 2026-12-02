@@ -210,6 +210,7 @@ const (
 	ProxySQLCategory   = TemplateCategory("proxysql")
 	ValkeyCategory     = TemplateCategory("valkey")
 	HAProxyCategory    = TemplateCategory("haproxy")
+	QANCategory        = TemplateCategory("qan")
 )
 
 // check interfaces.
