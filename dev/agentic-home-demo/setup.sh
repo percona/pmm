@@ -57,8 +57,43 @@ register_services() {
     "\"address\": \"${PG_CONTAINER}\", \"port\": 5432, \"database\": \"orders\", \"username\": \"postgres\", \"password\": \"${PG_PASSWORD}\", \"qan_postgresql_pgstatements_agent\": true"
 }
 
+# The image's pmm-managed boots first on a new volume and stores these credentials in a format the branch build cannot read.
+repair_pmm_postgresql() {
+  local service_id agents type agent_id status
+  service_id=$(pmm_api GET /v1/inventory/services | python3 -c '
+import json, sys
+for items in json.load(sys.stdin).values():
+    for s in items:
+        if s.get("service_name") == "pmm-server-postgresql":
+            print(s["service_id"])
+            sys.exit()
+')
+  if [[ -z "$service_id" ]]; then
+    echo "pmm-server-postgresql not found in PMM; nothing to repair"
+    return
+  fi
+  agents=$(pmm_api GET "/v1/inventory/agents?service_id=${service_id}" | python3 -c '
+import json, sys
+for kind, items in json.load(sys.stdin).items():
+    if kind in ("postgres_exporter", "qan_postgresql_pgstatements_agent"):
+        for a in items:
+            print(kind, a["agent_id"])
+')
+  while read -r type agent_id; do
+    [[ -n "$type" ]] || continue
+    status=$(pmm_api_status PUT "/v1/inventory/agents/${agent_id}" \
+      "{\"${type}\": {\"username\": \"pmm-managed\", \"password\": \"pmm-managed\"}}")
+    if [[ "$status" != "200" ]]; then
+      echo "Re-storing the credentials of ${type} ${agent_id} failed: HTTP ${status}" >&2
+      return 1
+    fi
+    echo "Re-stored the credentials of ${type} ${agent_id}"
+  done <<<"$agents"
+}
+
 start_databases
 connect_pmm_server
 start_replication
 register_services
+repair_pmm_postgresql
 echo "Done. Let the load run for at least 20 minutes before running stage.sh."
