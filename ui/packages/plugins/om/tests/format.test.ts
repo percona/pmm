@@ -23,6 +23,7 @@ import {
   pluralize,
   formatBytes,
   formatCompactNumber,
+  formatMillis,
 } from '../src/format';
 
 describe('formatCompactDuration', () => {
@@ -119,5 +120,15 @@ describe('formatBytes', () => {
     [-5, '0 B'],
   ])('reads %d as %s', (value, expected) => {
     expect(formatBytes(value)).toBe(expected);
+  });
+});
+
+describe('formatMillis', () => {
+  it.each([
+    [31.2, '31 ms'],
+    [6.14, '6.1 ms'],
+    [0.185, '0.2 ms'],
+  ])('reads %d as %s', (value, expected) => {
+    expect(formatMillis(value)).toBe(expected);
   });
 });

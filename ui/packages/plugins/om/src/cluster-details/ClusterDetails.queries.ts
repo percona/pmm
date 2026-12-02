@@ -138,6 +138,9 @@ const lastBackupAt = (series: Series[] = []) => {
 const microsToMillis = (series: Series[] | undefined) =>
   series?.[0] ? series[0].value / 1000 : undefined;
 
+/** The value of a query that answers with one series. */
+const only = (series: Series[] | undefined) => series?.[0]?.value;
+
 const sumOf = (series: Series[]) =>
   series.length
     ? series.reduce((total, entry) => total + entry.value, 0)
@@ -185,32 +188,27 @@ export const toClusterMetrics = (
     };
   }
 
+  const pitr = only(live.pitr);
   return {
     members,
     region: slow?.placement?.find((entry) => entry.labels.region)?.labels
       .region,
-    fcv: live.fcv?.[0]?.value,
+    fcv: only(live.fcv),
     writeLatencyMs: microsToMillis(live.writeLatency),
     writeLatencyBaselineMs: microsToMillis(slow?.writeLatencyBaseline),
     lastBackupAt: lastBackupAt(live.backups),
-    pitrEnabled: live.pitr?.[0] ? live.pitr[0].value > 0 : undefined,
+    pitrEnabled: pitr === undefined ? undefined : pitr > 0,
   };
 };
 
-const SECONDS_PER_HOUR = 60 * 60;
-
 export const toClusterHistory = (history: HistoryResults): ClusterHistory => ({
-  oplogWindowHours: (history.oplogWindow?.[0]?.points ?? []).map((point) => ({
-    ...point,
-    value: point.value / SECONDS_PER_HOUR,
-  })),
+  oplogWindowSeconds: history.oplogWindow?.[0]?.points ?? [],
   replicationLagSeconds: history.replicationLag?.[0]?.points ?? [],
 });
 
 export const toClusterWorkload = (
   workload: WorkloadResults
 ): ClusterWorkload => {
-  const only = (series: Series[] | undefined) => series?.[0]?.value;
   const transactions = only(workload.transactions);
   const aborted = only(workload.aborted);
   return {
@@ -220,6 +218,10 @@ export const toClusterWorkload = (
         entry.value,
       ])
     ),
+    operationsPerSecond: sumOf([
+      ...(workload.reads ?? []),
+      ...(workload.writes ?? []),
+    ]),
     readsPerSecond: sumOf(workload.reads ?? []),
     writesPerSecond: only(workload.writes),
     examinedPerSecond: only(workload.examined),

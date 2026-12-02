@@ -58,7 +58,7 @@ export interface ClusterMetrics {
 /** The last 7 days, hourly, oldest point first. */
 export interface ClusterHistory {
   /** The smallest window across the members. */
-  oplogWindowHours: TimePoint[];
+  oplogWindowSeconds: TimePoint[];
   /** The largest lag any member reports. */
   replicationLagSeconds: TimePoint[];
 }
@@ -67,6 +67,8 @@ export interface ClusterHistory {
 export interface ClusterWorkload {
   /** Queries and getMores per second, keyed by service id. */
   readsByMember: Record<string, number>;
+  /** Reads and writes. */
+  operationsPerSecond?: number;
   readsPerSecond?: number;
   writesPerSecond?: number;
   examinedPerSecond?: number;

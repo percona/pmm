@@ -22,6 +22,11 @@ export const CLUSTER_DASHBOARD = {
   sharded: '/graph/d/mongodb-cluster-summary/mongodb-sharded-cluster-summary',
 };
 
+export const SECONDS_PER_HOUR = 60 * 60;
+
+/** For the expensive reads that move slowly: 7-day averages, trends and history. */
+export const SLOW_REFRESH_MS = 15 * 60_000;
+
 export const ROLE_RANK: Record<MemberRole, number> = {
   primary: 0,
   secondary: 1,

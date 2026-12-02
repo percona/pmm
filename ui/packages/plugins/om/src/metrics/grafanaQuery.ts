@@ -88,14 +88,15 @@ function parseFrames(frames: Frame[] = []): RangeSeries[] {
 async function dsQuery<Key extends string>(
   datasourceUid: string,
   queries: Partial<Record<Key, string>>,
-  request: { from: string; to: string },
+  from: string,
   shape: Record<string, unknown>
 ): Promise<Partial<Record<Key, RangeSeries[]>>> {
   const keys = (Object.keys(queries) as Key[]).filter((key) => queries[key]);
   const response = await grafana<DsQueryResponse>('/ds/query', {
     method: 'POST',
     body: JSON.stringify({
-      ...request,
+      from,
+      to: 'now',
       queries: keys.map((refId) => ({
         refId,
         datasource: { uid: datasourceUid, type: 'prometheus' },
@@ -114,12 +115,10 @@ export async function queryInstant<Key extends string>(
   datasourceUid: string,
   queries: Partial<Record<Key, string>>
 ): Promise<Partial<Record<Key, Series[]>>> {
-  const results = await dsQuery(
-    datasourceUid,
-    queries,
-    { from: 'now-5m', to: 'now' },
-    { instant: true, range: false }
-  );
+  const results = await dsQuery(datasourceUid, queries, 'now-5m', {
+    instant: true,
+    range: false,
+  });
   return Object.fromEntries(
     Object.entries(results).map(([key, series]) => [
       key,
@@ -137,15 +136,10 @@ export function queryRange<Key extends string>(
   queries: Partial<Record<Key, string>>,
   { from, stepSeconds }: { from: string; stepSeconds: number }
 ): Promise<Partial<Record<Key, RangeSeries[]>>> {
-  return dsQuery(
-    datasourceUid,
-    queries,
-    { from, to: 'now' },
-    {
-      instant: false,
-      range: true,
-      interval: `${stepSeconds}s`,
-      intervalMs: stepSeconds * 1000,
-    }
-  );
+  return dsQuery(datasourceUid, queries, from, {
+    instant: false,
+    range: true,
+    interval: `${stepSeconds}s`,
+    intervalMs: stepSeconds * 1000,
+  });
 }

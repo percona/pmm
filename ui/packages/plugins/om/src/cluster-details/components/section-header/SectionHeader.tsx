@@ -15,14 +15,26 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { describe, expect, it } from 'vitest';
-import { formatMillis } from './AtAGlance.utils';
+import type { ReactNode } from 'react';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 
-describe('formatMillis', () => {
-  it('rounds to whole milliseconds, keeping a decimal below 10 ms', () => {
-    expect(formatMillis(31.2)).toBe('31 ms');
-    expect(formatMillis(6.14)).toBe('6.1 ms');
-    expect(formatMillis(0.185)).toBe('0.2 ms');
-    expect(formatMillis(undefined)).toBeUndefined();
-  });
-});
+/** A section's title with a short note beside it, such as its time window. */
+export const SectionHeader = ({
+  title,
+  caption,
+}: {
+  title: ReactNode;
+  caption?: ReactNode;
+}) => (
+  <Stack direction="row" alignItems="baseline" gap={1.5} sx={{ mb: 2 }}>
+    <Typography variant="h6" component="h2">
+      {title}
+    </Typography>
+    {caption && (
+      <Typography variant="body2" color="text.secondary">
+        {caption}
+      </Typography>
+    )}
+  </Stack>
+);

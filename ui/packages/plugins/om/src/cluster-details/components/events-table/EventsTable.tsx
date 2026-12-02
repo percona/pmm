@@ -18,7 +18,6 @@
 import type { ReactElement } from 'react';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import BackupOutlinedIcon from '@mui/icons-material/BackupOutlined';
 import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNoneOutlined';
 import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
@@ -29,6 +28,7 @@ import { Age } from '../../../components/Age';
 import { useTableUrlState } from '../../../useTableUrlState';
 import { Messages } from '../../ClusterDetails.messages';
 import type { ClusterEvent, EventCategory } from '../../ClusterDetails.types';
+import { SectionHeader } from '../section-header';
 
 const { events: copy } = Messages;
 
@@ -88,14 +88,7 @@ export const EventsTable = ({ events }: { events: ClusterEvent[] }) => {
   const tableProps = useTableUrlState(URL_STATE);
   return (
     <Paper variant="outlined" sx={{ p: 2 }} data-testid="om-events">
-      <Stack direction="row" alignItems="baseline" gap={1.5} sx={{ mb: 2 }}>
-        <Typography variant="h6" component="h2">
-          {copy.title}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {copy.summary(events.length)}
-        </Typography>
-      </Stack>
+      <SectionHeader title={copy.title} caption={copy.summary(events.length)} />
       <Table
         {...tableProps}
         tableName="om-cluster-events"

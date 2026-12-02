@@ -18,7 +18,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { queryInstant } from '../metrics/grafanaQuery';
-import { useMetricsDatasourceUid } from '../metrics/useMetricsDatasourceUid';
 import type { OmClusterRow } from '../types';
 import {
   liveQueries,
@@ -26,22 +25,15 @@ import {
   slowQueries,
   toClusterMetrics,
 } from './ClusterDetails.queries';
-import type { MetricsStatus } from './ClusterDetails.types';
-import { memberServiceIds } from './ClusterDetails.utils';
+import { SLOW_REFRESH_MS } from './ClusterDetails.constants';
+import { metricsState, useMetricsScope } from './useMetricsScope';
 
 const LIVE_REFRESH_MS = 30_000;
-/** A 7-day average and a 6-hour trend move slowly, and they are the expensive reads. */
-const SLOW_REFRESH_MS = 15 * 60_000;
 
 /** The cluster's readings from VictoriaMetrics, refreshed with the snapshot. */
 export const useClusterMetrics = (cluster: OmClusterRow) => {
-  const serviceIds = useMemo(
-    () => memberServiceIds(cluster.services),
-    [cluster.services]
-  );
-  const datasource = useMetricsDatasourceUid();
-  const uid = datasource.data ?? '';
-  const enabled = !!uid && serviceIds.length > 0;
+  const scope = useMetricsScope(cluster);
+  const { serviceIds, uid, enabled } = scope;
 
   const slow = useQuery({
     queryKey: ['om', 'cluster-metrics', 'slow', uid, serviceIds],
@@ -69,12 +61,5 @@ export const useClusterMetrics = (cluster: OmClusterRow) => {
         : undefined,
     [serviceIds, live.data, slow.data]
   );
-  const error = datasource.error ?? live.error;
-  const status: MetricsStatus = error
-    ? 'unavailable'
-    : datasource.isPending || (enabled && !live.data)
-      ? 'pending'
-      : 'ready';
-
-  return { data, status, error };
+  return { ...metricsState(scope, live), data };
 };

@@ -22,7 +22,12 @@ import Typography from '@mui/material/Typography';
 import { CLUSTER_TYPE_LABEL } from '../../../constants';
 import { OPLOG_WARN_SECONDS } from '../../../fleet-clusters-tab/FleetClustersTab.constants';
 import { clusterDisplayName } from '../../../fleet-clusters-tab/FleetClustersTab.utils';
-import { formatAge, formatBytes, formatCompactDuration } from '../../../format';
+import {
+  formatAge,
+  formatBytes,
+  formatCompactDuration,
+  formatMillis,
+} from '../../../format';
 import type { OmClusterRow } from '../../../types';
 import { Messages } from '../../ClusterDetails.messages';
 import type { ClusterMetrics, MetricsStatus } from '../../ClusterDetails.types';
@@ -34,9 +39,9 @@ import {
   memberQuorum,
   minOplogWindow,
 } from '../../ClusterDetails.utils';
-import { formatLag, formatMillis } from './AtAGlance.utils';
+import { formatLag } from './AtAGlance.utils';
 import { ClusterIllustration } from './ClusterIllustration';
-import { GlanceTile, type TileStatus } from './GlanceTile';
+import { GlanceTile, type TileStatus } from '../glance-tile';
 
 const { glance } = Messages;
 
@@ -122,13 +127,15 @@ export const AtAGlance = ({
           <GlanceTile
             title={glance.writeLatency}
             metricsStatus={metricsStatus}
-            value={formatMillis(metrics?.writeLatencyMs)}
+            value={
+              metrics?.writeLatencyMs === undefined
+                ? undefined
+                : formatMillis(metrics.writeLatencyMs)
+            }
             details={[
               glance.lastMinutes,
               metrics?.writeLatencyBaselineMs !== undefined &&
-                glance.baseline(
-                  `${Math.round(metrics.writeLatencyBaselineMs)} ms`
-                ),
+                glance.baseline(formatMillis(metrics.writeLatencyBaselineMs)),
             ]}
           />
           {cluster.type === 'CLUSTER_TYPE_REPLICA_SET' && (

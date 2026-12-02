@@ -200,6 +200,11 @@ export function formatCompactNumber(value: number): string {
   return COMPACT_NUMBER.format(value);
 }
 
+/** `24 ms`, with a decimal below 10 ms so a fast operation doesn't read `0 ms`. */
+export function formatMillis(ms: number): string {
+  return `${ms < 10 ? Number(ms.toFixed(1)) : Math.round(ms)} ms`;
+}
+
 const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
 
 /** `61 GiB`, `1.6 TiB`: one decimal below 10, whole numbers above. */

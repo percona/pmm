@@ -168,7 +168,7 @@ describe('toClusterMetrics', () => {
 });
 
 describe('toClusterHistory', () => {
-  it('reads the oplog window in hours and the lag in seconds', () => {
+  it('reads the newest oplog window and lag series', () => {
     expect(
       toClusterHistory({
         oplogWindow: [
@@ -179,14 +179,14 @@ describe('toClusterHistory', () => {
         ],
       })
     ).toEqual({
-      oplogWindowHours: [{ timestamp: 1000, value: 1.5 }],
+      oplogWindowSeconds: [{ timestamp: 1000, value: 5400 }],
       replicationLagSeconds: [{ timestamp: 1000, value: 2 }],
     });
   });
 
   it('has no points when nothing was collected', () => {
     expect(toClusterHistory({})).toEqual({
-      oplogWindowHours: [],
+      oplogWindowSeconds: [],
       replicationLagSeconds: [],
     });
   });
@@ -211,6 +211,7 @@ describe('toClusterWorkload', () => {
       })
     ).toEqual({
       readsByMember: { s1: 30, s2: 10 },
+      operationsPerSecond: 45,
       readsPerSecond: 40,
       writesPerSecond: 5,
       examinedPerSecond: 380,
@@ -228,6 +229,7 @@ describe('toClusterWorkload', () => {
       toClusterWorkload({ transactions: [series(0)], aborted: [series(0)] })
     ).toEqual({
       readsByMember: {},
+      operationsPerSecond: undefined,
       readsPerSecond: undefined,
       writesPerSecond: undefined,
       examinedPerSecond: undefined,
