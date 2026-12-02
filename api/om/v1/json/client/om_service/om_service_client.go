@@ -119,6 +119,8 @@ type ClientService interface {
 
 	TriggerInventoryRefresh(params *TriggerInventoryRefreshParams, opts ...ClientOption) (*TriggerInventoryRefreshOK, error)
 
+	TriggerRelease(params *TriggerReleaseParams, opts ...ClientOption) (*TriggerReleaseOK, error)
+
 	TriggerTopologyCollection(params *TriggerTopologyCollectionParams, opts ...ClientOption) (*TriggerTopologyCollectionOK, error)
 
 	TriggerUninstall(params *TriggerUninstallParams, opts ...ClientOption) (*TriggerUninstallOK, error)
@@ -1624,6 +1626,50 @@ func (a *Client) TriggerInventoryRefresh(params *TriggerInventoryRefreshParams, 
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*TriggerInventoryRefreshDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+TriggerRelease releases a managed cluster
+
+Records a checking release operation that stops PMM managing a cluster and hands it back to monitored, undoing what PMM created to manage it: it drops PMM's automation user and deletes its stored secrets. It changes no data and restarts no member; the cluster keeps running. Returns as soon as the operation is recorded; the operator confirms it before anything is removed. Poll GetOperation for progress.
+*/
+func (a *Client) TriggerRelease(params *TriggerReleaseParams, opts ...ClientOption) (*TriggerReleaseOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewTriggerReleaseParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "TriggerRelease",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}:release",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &TriggerReleaseReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*TriggerReleaseOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*TriggerReleaseDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

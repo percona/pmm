@@ -17,6 +17,47 @@
     "application/json"
   ],
   "paths": {
+    "/v1/om/clusters/{cluster_id}:release": {
+      "post": {
+        "summary": "Release a managed cluster",
+        "description": "Records a checking release operation that stops PMM managing a cluster and hands it back to monitored, undoing what PMM created to manage it: it drops PMM's automation user and deletes its stored secrets. It changes no data and restarts no member; the cluster keeps running. Returns as soon as the operation is recorded; the operator confirms it before anything is removed. Poll GetOperation for progress.",
+        "operationId": "TriggerRelease",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TriggerReleaseResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "description": "The managed cluster to release.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OmServiceTriggerReleaseBody"
+            }
+          }
+        ],
+        "tags": [
+          "OmService"
+        ]
+      }
+    },
     "/v1/om/clusters/{cluster_id}:uninstall": {
       "post": {
         "summary": "Uninstall a managed cluster",
@@ -1464,6 +1505,10 @@
         }
       },
       "description": "ResumeOperationRequest is the request for ResumeOperation."
+    },
+    "OmServiceTriggerReleaseBody": {
+      "type": "object",
+      "description": "TriggerReleaseRequest asks to release one managed cluster back to monitored."
     },
     "OmServiceTriggerUninstallBody": {
       "type": "object",
@@ -3460,6 +3505,16 @@
         }
       },
       "description": "TriggerInventoryRefreshResponse acknowledges an accepted refresh.\n\nAccepted, not finished. A refresh dispatches a Nomad job per host and takes tens of\nseconds, unlike PMM's own collection pass, which never probes and completes in\nmilliseconds. Two triggers that different must not look alike to a caller."
+    },
+    "v1TriggerReleaseResponse": {
+      "type": "object",
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "description": "The release operation's id. Poll GetOperation for its progress."
+        }
+      },
+      "description": "TriggerReleaseResponse acknowledges a checking release operation, before anything is removed."
     },
     "v1TriggerTopologyCollectionRequest": {
       "type": "object",

@@ -7583,6 +7583,223 @@ var _ interface {
 	ErrorName() string
 } = TriggerImportResponseValidationError{}
 
+// Validate checks the field values on TriggerReleaseRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *TriggerReleaseRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on TriggerReleaseRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// TriggerReleaseRequestMultiError, or nil if none found.
+func (m *TriggerReleaseRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *TriggerReleaseRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetClusterId()) < 1 {
+		err := TriggerReleaseRequestValidationError{
+			field:  "ClusterId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return TriggerReleaseRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// TriggerReleaseRequestMultiError is an error wrapping multiple validation
+// errors returned by TriggerReleaseRequest.ValidateAll() if the designated
+// constraints aren't met.
+type TriggerReleaseRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m TriggerReleaseRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m TriggerReleaseRequestMultiError) AllErrors() []error { return m }
+
+// TriggerReleaseRequestValidationError is the validation error returned by
+// TriggerReleaseRequest.Validate if the designated constraints aren't met.
+type TriggerReleaseRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e TriggerReleaseRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e TriggerReleaseRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e TriggerReleaseRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e TriggerReleaseRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e TriggerReleaseRequestValidationError) ErrorName() string {
+	return "TriggerReleaseRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e TriggerReleaseRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sTriggerReleaseRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = TriggerReleaseRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = TriggerReleaseRequestValidationError{}
+
+// Validate checks the field values on TriggerReleaseResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *TriggerReleaseResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on TriggerReleaseResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// TriggerReleaseResponseMultiError, or nil if none found.
+func (m *TriggerReleaseResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *TriggerReleaseResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if len(errors) > 0 {
+		return TriggerReleaseResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// TriggerReleaseResponseMultiError is an error wrapping multiple validation
+// errors returned by TriggerReleaseResponse.ValidateAll() if the designated
+// constraints aren't met.
+type TriggerReleaseResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m TriggerReleaseResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m TriggerReleaseResponseMultiError) AllErrors() []error { return m }
+
+// TriggerReleaseResponseValidationError is the validation error returned by
+// TriggerReleaseResponse.Validate if the designated constraints aren't met.
+type TriggerReleaseResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e TriggerReleaseResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e TriggerReleaseResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e TriggerReleaseResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e TriggerReleaseResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e TriggerReleaseResponseValidationError) ErrorName() string {
+	return "TriggerReleaseResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e TriggerReleaseResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sTriggerReleaseResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = TriggerReleaseResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = TriggerReleaseResponseValidationError{}
+
 // Validate checks the field values on ConfirmUninstallLivePlanRequest with the
 // rules defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
