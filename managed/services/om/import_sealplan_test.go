@@ -95,4 +95,20 @@ func TestImportSealPlan(t *testing.T) {
 		assert.False(t, outcome.Pending)
 		assert.Nil(t, outcome.Params)
 	})
+
+	t.Run("show-a-command route stays pending until the automation user is verified", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, Route: importRouteShowCommand, ClusterID: "c-1",
+			Members: []importMember{{MemberID: "m-1", Host: "mongo-1:27017"}},
+		})
+		outcome, err := importSealPlan(op, nil, seedFacts)
+		require.NoError(t, err)
+		assert.True(t, outcome.Pending, "an unverified show-a-command import stays checking")
+
+		verified := map[string]map[string]any{seedHost: {factAutomationVerified: true}}
+		outcome, err = importSealPlan(op, nil, verified)
+		require.NoError(t, err)
+		assert.False(t, outcome.Pending, "once verified it may proceed to confirmation")
+		assert.False(t, outcome.Changed)
+	})
 }

@@ -51,6 +51,10 @@ const (
 	factReplSetConfig = "import.replset_config"
 )
 
+// factAutomationVerified is the show-a-command route's gate: the import_check scan sets it on the seed
+// once PMM confirms the operator created the automation user, and the import stays checking until then.
+const factAutomationVerified = "import.automation_verified"
+
 // importFactMaxAge bounds how old an import-readiness fact may be before it reads as missing.
 const importFactMaxAge = 5 * time.Minute
 

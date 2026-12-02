@@ -115,6 +115,45 @@ func TestImportOnEnterRunningAdoptsTheCluster(t *testing.T) {
 	assert.Equal(t, clusterID, boundCluster, "the operation is linked to the cluster it created")
 }
 
+func TestImportOnEnterRunningShowCommandReusesTheShownPassword(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := uuid.New().String()
+	operationID := uuid.New().String()
+	params, err := json.Marshal(importParams{
+		Route: importRouteShowCommand, Origin: importOriginImported,
+		ReplicaSetName: "rs0", ReplicaSetID: uuid.New().String(), ClusterID: clusterID,
+		Members: []importMember{{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0}},
+	})
+	require.NoError(t, err)
+	op := &models.OmOperation{
+		ID: operationID, Kind: importKind, KindVersion: 1,
+		Status: models.OmOperationRunning, Version: 1, ParamsRevision: 1,
+		Trigger: models.OmTriggerUser, Principal: []byte(`{}`), Params: params, ErrorFields: []byte("{}"),
+	}
+	require.NoError(t, db.Insert(op))
+	username := automationUsername
+	require.NoError(t, models.CreateOmSecret(db.Querier, &models.OmSecret{
+		Purpose: importSecretAutomation, OperationID: &operationID, Generation: models.OmSecretPending,
+		Username: &username, Payload: "shown-pw",
+	}))
+
+	runImportEnterRunning(t, db, op)
+
+	var clusterSecretID string
+	require.NoError(t, db.QueryRow(
+		"SELECT id FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND generation = $3 AND cluster_id IS NOT NULL",
+		operationID, importSecretAutomation, models.OmSecretPending).Scan(&clusterSecretID))
+	secret, err := models.FindOmSecretByID(db.Querier, clusterSecretID)
+	require.NoError(t, err)
+	assert.Equal(t, "shown-pw", string(secret.Payload), "the cluster-scoped secret reuses the password the command showed")
+
+	var opScoped int
+	require.NoError(t, db.QueryRow(
+		"SELECT count(*) FROM om_secrets WHERE operation_id = $1 AND purpose = $2 AND cluster_id IS NULL",
+		operationID, importSecretAutomation).Scan(&opScoped))
+	assert.Equal(t, 0, opScoped, "the operation-scoped secret is dropped once the cluster-scoped one holds the password")
+}
+
 func TestImportOnEnterRunningIsIdempotent(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := uuid.New().String()
