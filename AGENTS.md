@@ -296,6 +296,7 @@ Core components and per-area guides: see [Component Guides](#component-guides) a
 | **golangci-lint** | Static analysis and linting |
 | **Kong** | CLI framework for pmm-admin |
 | **MCP Go SDK** (`modelcontextprotocol/go-sdk`) | Model Context Protocol endpoint at `/mcp` in pmm-managed (`managed/services/mcp`) |
+| **Anthropic Go SDK** (`anthropics/anthropic-sdk-go`) | Model calls behind the personal Home's summary and assistant (`managed/services/home`) |
 | **Docker Compose** | Development environment |
 | **Ansible** | Server provisioning and configuration |
 | **Packer** | Machine image builds (AMI) |

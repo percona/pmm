@@ -3,16 +3,17 @@
 > **Parent guide**: [AGENTS.md](../../AGENTS.md) — product overview, architecture, domain model, global conventions
 > **Related**: [dashboards/dashboards/AGENTS.md](../dashboards/AGENTS.md) (dashboard JSON definitions bundled by this plugin) · [ui/AGENTS.md](../../ui/AGENTS.md) (main PMM frontend) · [api/AGENTS.md](../../api/AGENTS.md) (API definitions consumed by QAN) · [qan-api2/AGENTS.md](../../qan-api2/AGENTS.md) (QAN backend)
 
-The `dashboards/pmm-app/` directory contains a **Grafana application plugin** (`type: app`, `id: pmm-app`) that bundles PMM dashboard JSON definitions and provides the custom **Query Analytics (QAN) panel** (`pmm-qan-app-panel`). It is built with TypeScript and React on top of Grafana's plugin SDK.
+The `dashboards/pmm-app/` directory contains a **Grafana application plugin** (`type: app`, `id: pmm-app`) that bundles PMM dashboard JSON definitions and provides the custom **Query Analytics (QAN) panel** (`pmm-qan-app-panel`) and the personal Home's panels (`pmm-problems-panel`, `pmm-assistant-panel`). It is built with TypeScript and React on top of Grafana's plugin SDK.
 
 ## Architecture
 
 ### Plugin Structure
 
-The pmm-app plugin consists of two sub-plugins registered in their respective `plugin.json` manifests:
+The pmm-app plugin consists of these sub-plugins, registered in their respective `plugin.json` manifests:
 
 1. **App plugin** (`pmm-app/src/plugin.json`) — declares the application, registers PMM dashboard JSON includes, and exposes the QAN panel.
 2. **Panel plugin** (`pmm-app/src/pmm-qan/plugin.json`) — declares the `pmm-qan-app-panel` panel type used by `Query Analytics/pmm-qan.json`.
+3. **Home panel plugins** (`pmm-app/src/pmm-problems/`, `pmm-app/src/pmm-assistant/`) — `pmm-problems-panel` (the problems list) and `pmm-assistant-panel` (summary and prompt box) of the personal Home, backed by `/v1/home/*`.
 
 ```
 pmm-app/src/module.ts          → AppPlugin() (minimal app shell)
