@@ -60,7 +60,7 @@ describe('TimeSeriesChart', () => {
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
-  it('draws the threshold as a dashed labelled line and lists it in the legend', () => {
+  it('draws the threshold as a dashed line named only in the legend', () => {
     const { container } = renderInTheme(
       <TimeSeriesChart
         series={[oplog]}
@@ -72,8 +72,8 @@ describe('TimeSeriesChart', () => {
     const line = container.querySelector('.MuiChartsReferenceLine-line');
     expect(line).toHaveStyle({ strokeDasharray: '4 4' });
     expect(
-      container.querySelector('.MuiChartsReferenceLine-label')
-    ).toHaveTextContent('1 h target');
+      container.querySelector('.MuiChartsReferenceLine-label')?.textContent
+    ).toBe('');
     const items = screen.getAllByRole('listitem');
     expect(items.map((item) => item.textContent)).toEqual([
       'Oplog window',

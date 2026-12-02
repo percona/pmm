@@ -20,7 +20,7 @@ export interface TimeSeriesChartSeries {
 export interface TimeSeriesChartThreshold {
   /** The value the dashed reference line marks, such as a target or a limit. */
   value: number;
-  /** Text at the end of the line and in the legend, such as "1 h target". */
+  /** Names the line in the legend, such as "1 h target". */
   label: string;
 }
 
@@ -32,7 +32,7 @@ export interface TimeSeriesChartProps extends Omit<
   series: TimeSeriesChartSeries[];
   /** Heading above the chart, next to the legend; it also names the chart for screen readers unless `ariaLabel` is set. */
   title?: ReactNode;
-  /** A dashed horizontal line with a label, such as a target the values should stay above. */
+  /** A dashed horizontal line, named in the legend, such as a target the values should stay above. */
   threshold?: TimeSeriesChartThreshold;
   /**
    * Height of the chart with its axes, in pixels; the title and legend sit above it.

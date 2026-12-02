@@ -153,13 +153,7 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
           {threshold && (
             <ChartsReferenceLine
               y={threshold.value}
-              label={threshold.label}
-              labelAlign="end"
               lineStyle={{ stroke: thresholdColor, strokeDasharray: '4 4' }}
-              labelStyle={{
-                fill: thresholdColor,
-                fontSize: theme.typography.caption.fontSize,
-              }}
             />
           )}
         </LineChart>
