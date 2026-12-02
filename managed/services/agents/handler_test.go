@@ -496,7 +496,7 @@ func (f *fakeVMDB) BuildScrapeConfigForVMAgent(context.Context, string) ([]byte,
 	return nil, nil
 }
 
-// TestStateChanged runs the checks where stateChanged does, before updateAgentStatus replaces the stored Agent (see PMM-14267).
+// TestStateChanged runs the checks where stateChanged does, before updateAgentStatus replaces the stored Agent.
 func TestStateChanged(t *testing.T) {
 	t.Parallel()
 
