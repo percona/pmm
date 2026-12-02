@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { createTheme } from '@grafana/data';
 import { locationService } from '@grafana/runtime';
 import { ProblemsPanel } from './ProblemsPanel';
 import { getProblems } from './problems.service';
@@ -48,6 +49,33 @@ describe('ProblemsPanel', () => {
     expect(rows[1].textContent).toContain('node-1');
     expect(rows[1].textContent).toContain('QAN');
     expect(rows[1].textContent).toContain('—');
+  });
+
+  it('colors each severity dot from the theme palette', async () => {
+    const { palette } = createTheme().v1;
+    const severities = ['critical', 'error', 'warning', 'notice'] as const;
+
+    getProblemsMock.mockResolvedValue({
+      problems: severities.map((severity) => ({
+        severity,
+        node: 'node-1',
+        what: `${severity} problem`,
+        source: 'health' as const,
+      })),
+    });
+    render(<ProblemsPanel />);
+
+    expect(await screen.findByText('critical problem')).toBeTruthy();
+    const expected = {
+      critical: palette.redBase,
+      error: palette.orange,
+      warning: palette.yellow,
+      notice: palette.blue80,
+    };
+
+    severities.forEach((severity) => {
+      expect(screen.getByRole('img', { name: severity })).toHaveStyle({ background: expected[severity] });
+    });
   });
 
   it('shows the empty state', async () => {

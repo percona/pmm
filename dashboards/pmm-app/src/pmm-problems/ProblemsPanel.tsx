@@ -77,7 +77,7 @@ const severityColor = (theme: GrafanaTheme2, severity: Problem['severity']): str
     case 'error':
       return palette.orange;
     case 'warning':
-      return palette.warn;
+      return palette.yellow;
     default:
       return palette.blue80;
   }
