@@ -109,7 +109,14 @@ func newAssistantService(t *testing.T) (*Service, *mockModelAPI, *mockToolSessio
 
 	model := newMockModelAPI(t)
 	session := newMockToolSession(t)
-	s := New(Params{Grafana: newMockGrafanaAPI(t), MCP: newMockPmmMCP(t), Model: model, ServerFallbacks: true, L: logrus.NewEntry(logrus.New())})
+	s := New(Params{
+		Grafana:         newMockGrafanaAPI(t),
+		MCP:             newMockPmmMCP(t),
+		Model:           model,
+		MCPEnabled:      func() bool { return true },
+		ServerFallbacks: true,
+		L:               logrus.NewEntry(logrus.New()),
+	})
 	h := http.Header{}
 	h.Set("Authorization", "Basic abc")
 	s.connect = func(_ context.Context, got http.Header) (toolSession, error) {
@@ -476,6 +483,30 @@ func TestAssistantNoModel(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotImplemented, rec.Code)
 	assert.JSONEq(t, `{"error": "no model configured"}`, rec.Body.String())
+}
+
+func TestAssistantMCPDisabled(t *testing.T) {
+	t.Parallel()
+
+	for name, enabled := range map[string]func() bool{
+		"off":       func() bool { return false },
+		"not wired": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			s := New(Params{Model: newMockModelAPI(t), MCPEnabled: enabled, L: logrus.NewEntry(logrus.New())})
+			s.connect = func(context.Context, http.Header) (toolSession, error) {
+				t.Error("the assistant connected to a disabled MCP endpoint")
+				return nil, errors.New("disabled")
+			}
+
+			rec := postAssistant(t, s, http.Header{}, `{"prompt":"`+assistantPrompt+`"}`)
+
+			assert.Equal(t, http.StatusNotImplemented, rec.Code)
+			assert.JSONEq(t, `{"error": "Enable MCP in PMM Settings to create panels from a prompt."}`, rec.Body.String())
+		})
+	}
 }
 
 func TestAssistantRejectsEmptyPrompt(t *testing.T) {

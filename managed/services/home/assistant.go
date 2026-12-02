@@ -40,8 +40,9 @@ const (
 	maxPromptRunes      = 1000
 	maxStepSummaryRunes = 120
 
-	msgTimeout = "I ran out of time."
-	msgRefusal = "The model declined this request."
+	msgTimeout   = "I ran out of time."
+	msgRefusal   = "The model declined this request."
+	msgEnableMCP = "Enable MCP in PMM Settings to create panels from a prompt."
 )
 
 // assistantTools are the MCP tools that the assistant may call.
@@ -129,6 +130,10 @@ func timedOut(ctx context.Context) bool {
 func (s *Service) handleAssistant(w http.ResponseWriter, r *http.Request) {
 	if s.model == nil {
 		writeNoModel(w)
+		return
+	}
+	if !s.mcpEnabled() {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": msgEnableMCP})
 		return
 	}
 	var req assistantRequest

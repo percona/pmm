@@ -157,6 +157,22 @@ describe('AssistantPanel', () => {
     expect(await screen.findByText('prompt too long')).toBeTruthy();
   });
 
+  it('shows the server text, not the no-model text, when the assistant answers 501', async () => {
+    const text = 'Enable MCP in PMM Settings to create panels from a prompt.';
+
+    askAssistantMock.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 501, data: { error: text } },
+    });
+    render(<AssistantPanel {...makeProps()} />);
+    await screen.findByText('All good');
+    await ask('x');
+
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.queryByText(NO_MODEL_TEXT)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create panel' })).toBeTruthy();
+  });
+
   it('shows a generic error when the server gives none', async () => {
     askAssistantMock.mockRejectedValue(new Error('network'));
     render(<AssistantPanel {...makeProps()} />);
