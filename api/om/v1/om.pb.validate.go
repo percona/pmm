@@ -4212,11 +4212,11 @@ func (m *InventorySetting) validate(all bool) error {
 	// no validation rules for IsAdvanced
 
 	if all {
-		switch v := interface{}(m.GetMinimum()).(type) {
+		switch v := interface{}(m.GetConstraints()).(type) {
 		case interface{ ValidateAll() error }:
 			if err := v.ValidateAll(); err != nil {
 				errors = append(errors, InventorySettingValidationError{
-					field:  "Minimum",
+					field:  "Constraints",
 					reason: "embedded message failed validation",
 					cause:  err,
 				})
@@ -4224,45 +4224,16 @@ func (m *InventorySetting) validate(all bool) error {
 		case interface{ Validate() error }:
 			if err := v.Validate(); err != nil {
 				errors = append(errors, InventorySettingValidationError{
-					field:  "Minimum",
+					field:  "Constraints",
 					reason: "embedded message failed validation",
 					cause:  err,
 				})
 			}
 		}
-	} else if v, ok := interface{}(m.GetMinimum()).(interface{ Validate() error }); ok {
+	} else if v, ok := interface{}(m.GetConstraints()).(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {
 			return InventorySettingValidationError{
-				field:  "Minimum",
-				reason: "embedded message failed validation",
-				cause:  err,
-			}
-		}
-	}
-
-	if all {
-		switch v := interface{}(m.GetMaximum()).(type) {
-		case interface{ ValidateAll() error }:
-			if err := v.ValidateAll(); err != nil {
-				errors = append(errors, InventorySettingValidationError{
-					field:  "Maximum",
-					reason: "embedded message failed validation",
-					cause:  err,
-				})
-			}
-		case interface{ Validate() error }:
-			if err := v.Validate(); err != nil {
-				errors = append(errors, InventorySettingValidationError{
-					field:  "Maximum",
-					reason: "embedded message failed validation",
-					cause:  err,
-				})
-			}
-		}
-	} else if v, ok := interface{}(m.GetMaximum()).(interface{ Validate() error }); ok {
-		if err := v.Validate(); err != nil {
-			return InventorySettingValidationError{
-				field:  "Maximum",
+				field:  "Constraints",
 				reason: "embedded message failed validation",
 				cause:  err,
 			}
@@ -4350,6 +4321,266 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = InventorySettingValidationError{}
+
+// Validate checks the field values on InventorySettingConstraints with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *InventorySettingConstraints) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on InventorySettingConstraints with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// InventorySettingConstraintsMultiError, or nil if none found.
+func (m *InventorySettingConstraints) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *InventorySettingConstraints) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetGe()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, InventorySettingConstraintsValidationError{
+					field:  "Ge",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, InventorySettingConstraintsValidationError{
+					field:  "Ge",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetGe()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return InventorySettingConstraintsValidationError{
+				field:  "Ge",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetGt()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, InventorySettingConstraintsValidationError{
+					field:  "Gt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, InventorySettingConstraintsValidationError{
+					field:  "Gt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetGt()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return InventorySettingConstraintsValidationError{
+				field:  "Gt",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetLe()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, InventorySettingConstraintsValidationError{
+					field:  "Le",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, InventorySettingConstraintsValidationError{
+					field:  "Le",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetLe()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return InventorySettingConstraintsValidationError{
+				field:  "Le",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetLt()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, InventorySettingConstraintsValidationError{
+					field:  "Lt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, InventorySettingConstraintsValidationError{
+					field:  "Lt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetLt()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return InventorySettingConstraintsValidationError{
+				field:  "Lt",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetMultipleOf()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, InventorySettingConstraintsValidationError{
+					field:  "MultipleOf",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, InventorySettingConstraintsValidationError{
+					field:  "MultipleOf",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetMultipleOf()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return InventorySettingConstraintsValidationError{
+				field:  "MultipleOf",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if m.MinLength != nil {
+		// no validation rules for MinLength
+	}
+
+	if m.MaxLength != nil {
+		// no validation rules for MaxLength
+	}
+
+	if m.Pattern != nil {
+		// no validation rules for Pattern
+	}
+
+	if len(errors) > 0 {
+		return InventorySettingConstraintsMultiError(errors)
+	}
+
+	return nil
+}
+
+// InventorySettingConstraintsMultiError is an error wrapping multiple
+// validation errors returned by InventorySettingConstraints.ValidateAll() if
+// the designated constraints aren't met.
+type InventorySettingConstraintsMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m InventorySettingConstraintsMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m InventorySettingConstraintsMultiError) AllErrors() []error { return m }
+
+// InventorySettingConstraintsValidationError is the validation error returned
+// by InventorySettingConstraints.Validate if the designated constraints
+// aren't met.
+type InventorySettingConstraintsValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e InventorySettingConstraintsValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e InventorySettingConstraintsValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e InventorySettingConstraintsValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e InventorySettingConstraintsValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e InventorySettingConstraintsValidationError) ErrorName() string {
+	return "InventorySettingConstraintsValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e InventorySettingConstraintsValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sInventorySettingConstraints.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = InventorySettingConstraintsValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = InventorySettingConstraintsValidationError{}
 
 // Validate checks the field values on ListInventoryHostsRequest with the rules
 // defined in the proto definition for this message. If any rules are

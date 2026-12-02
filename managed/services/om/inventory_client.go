@@ -115,16 +115,26 @@ type extensionsRunNodeService struct {
 }
 
 type extensionsSetting struct {
-	Key          string  `json:"key"`
-	Value        any     `json:"value"`
-	DefaultValue any     `json:"default_value"`
-	Type         string  `json:"type"`
-	Reload       string  `json:"reload"`
-	HasOverride  bool    `json:"has_override"`
-	IsAdvanced   bool    `json:"is_advanced"`
-	Description  *string `json:"description"`
-	Minimum      any     `json:"minimum"`
-	Maximum      any     `json:"maximum"`
+	Key          string                 `json:"key"`
+	Value        any                    `json:"value"`
+	DefaultValue any                    `json:"default_value"`
+	Type         string                 `json:"type"`
+	Reload       string                 `json:"reload"`
+	HasOverride  bool                   `json:"has_override"`
+	IsAdvanced   bool                   `json:"is_advanced"`
+	Description  *string                `json:"description"`
+	Constraints  *extensionsConstraints `json:"constraints"`
+}
+
+type extensionsConstraints struct {
+	Ge         any     `json:"ge"`
+	Gt         any     `json:"gt"`
+	Le         any     `json:"le"`
+	Lt         any     `json:"lt"`
+	MultipleOf any     `json:"multiple_of"`
+	MinLength  *int32  `json:"min_length"`
+	MaxLength  *int32  `json:"max_length"`
+	Pattern    *string `json:"pattern"`
 }
 
 // Detail is a string for the app's own errors and a list of per-field objects for a validation failure.

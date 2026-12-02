@@ -163,9 +163,22 @@ describe('ConfigForm', () => {
   it('states the range the app reports and refuses a value outside it', () => {
     useOmInventoryConfig.mockReturnValue({
       data: [
-        setting({ key: 'MAX_CONCURRENT_PROBES', minimum: 1, maximum: 8 }),
-        setting({ key: 'STALE_RUN_AFTER', value: 14400, maximum: 86400 }),
-        setting({ key: 'RUN_RETENTION', value: 50, minimum: 10 }),
+        setting({
+          key: 'MAX_CONCURRENT_PROBES',
+          constraints: { ge: 1, le: 8 },
+        }),
+        setting({
+          key: 'STALE_RUN_AFTER',
+          value: 14400,
+          constraints: { gt: 0, le: 86400 },
+        }),
+        setting({
+          key: 'TASK_TIMEOUT',
+          value: 180,
+          constraints: { gt: 59, lt: 301 },
+        }),
+        setting({ key: 'POLL_INTERVAL', value: 3, constraints: { le: 30 } }),
+        setting({ key: 'RUN_RETENTION', value: 50, constraints: { ge: 10 } }),
       ],
       isPending: false,
       isError: false,
@@ -174,7 +187,13 @@ describe('ConfigForm', () => {
 
     expect(screen.getByText('A whole number from 1 to 8.')).toBeInTheDocument();
     expect(
-      screen.getByText('A whole number greater than zero, at most 86400.')
+      screen.getByText('A whole number from 1 to 86400.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('A whole number from 60 to 300.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('A whole number greater than zero, at most 30.')
     ).toBeInTheDocument();
     expect(
       screen.getByText('A whole number of at least 10.')
@@ -196,7 +215,7 @@ describe('ConfigForm', () => {
 
   it('refuses an empty box even where the app accepts zero', () => {
     useOmInventoryConfig.mockReturnValue({
-      data: [setting({ key: 'MAX_CONCURRENT_PROBES', minimum: 0 })],
+      data: [setting({ key: 'MAX_CONCURRENT_PROBES', constraints: { ge: 0 } })],
       isPending: false,
       isError: false,
     });

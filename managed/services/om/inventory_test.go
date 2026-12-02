@@ -2441,26 +2441,39 @@ func TestInventoryConfig(t *testing.T) {
 		assert.Equal(t, omv1.SettingReload_SETTING_RELOAD_NOT_OVERRIDABLE, response.GetSettings()[1].GetReload())
 	})
 
-	t.Run("reports the range a field declares", func(t *testing.T) {
+	t.Run("reports the constraints a field declares", func(t *testing.T) {
 		t.Parallel()
 
 		body := `[{"key": "TASK_TIMEOUT", "value": 180, "default_value": 180, "type": "int",
 		           "reload": "hot", "has_override": false, "is_advanced": true, "description": null,
-		           "minimum": 60, "maximum": 300},
-		          {"key": "SCHEDULE__every", "value": 10, "default_value": 10, "type": "int",
+		           "constraints": {"ge": 60, "gt": null, "le": 300, "lt": null, "multiple_of": null,
+		                           "min_length": null, "max_length": null, "pattern": null}},
+		          {"key": "STALE_RUN_AFTER", "value": 14400, "default_value": 14400, "type": "int",
+		           "reload": "hot", "has_override": false, "is_advanced": true, "description": null,
+		           "constraints": {"ge": null, "gt": 0, "le": 86400, "lt": null, "multiple_of": null,
+		                           "min_length": 1, "max_length": 64, "pattern": "^[a-z]+$"}},
+		          {"key": "PROBE_DATABASE", "value": true, "default_value": true, "type": "bool",
 		           "reload": "hot", "has_override": false, "is_advanced": false, "description": null,
-		           "minimum": null, "maximum": null}]`
+		           "constraints": null}]`
 		stub := newSEPStub(t, http.StatusOK, body)
 
 		response, err := stub.service(t).GetInventoryConfig(callerContext(t), &omv1.GetInventoryConfigRequest{})
 
 		require.NoError(t, err)
-		require.Len(t, response.GetSettings(), 2)
-		timeout := response.GetSettings()[0]
-		assert.InDelta(t, 60.0, timeout.GetMinimum().GetNumberValue(), 0.001)
-		assert.InDelta(t, 300.0, timeout.GetMaximum().GetNumberValue(), 0.001)
-		assert.Nil(t, response.GetSettings()[1].GetMinimum())
-		assert.Nil(t, response.GetSettings()[1].GetMaximum())
+		require.Len(t, response.GetSettings(), 3)
+		timeout := response.GetSettings()[0].GetConstraints()
+		assert.InDelta(t, 60.0, timeout.GetGe().GetNumberValue(), 0.001)
+		assert.InDelta(t, 300.0, timeout.GetLe().GetNumberValue(), 0.001)
+		assert.Nil(t, timeout.GetGt())
+		assert.Nil(t, timeout.Pattern)
+		stale := response.GetSettings()[1].GetConstraints()
+		assert.Nil(t, stale.GetGe())
+		assert.InDelta(t, 0.0, stale.GetGt().GetNumberValue(), 0.001)
+		assert.InDelta(t, 86400.0, stale.GetLe().GetNumberValue(), 0.001)
+		assert.Equal(t, int32(1), stale.GetMinLength())
+		assert.Equal(t, int32(64), stale.GetMaxLength())
+		assert.Equal(t, "^[a-z]+$", stale.GetPattern())
+		assert.Nil(t, response.GetSettings()[2].GetConstraints())
 	})
 
 	t.Run("PMM's own switch reads as fixed, as its refusal says", func(t *testing.T) {

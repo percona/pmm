@@ -1375,11 +1375,26 @@ func inventorySettingsToProto(settings []extensionsSetting) []*omv1.InventorySet
 			HasOverride:  setting.HasOverride,
 			IsAdvanced:   setting.IsAdvanced,
 			Description:  optionalString(setting.Description),
-			Minimum:      optionalValue(setting.Minimum),
-			Maximum:      optionalValue(setting.Maximum),
+			Constraints:  constraintsToProto(setting.Constraints),
 		})
 	}
 	return out
+}
+
+func constraintsToProto(constraints *extensionsConstraints) *omv1.InventorySettingConstraints {
+	if constraints == nil {
+		return nil
+	}
+	return &omv1.InventorySettingConstraints{
+		Ge:         optionalValue(constraints.Ge),
+		Gt:         optionalValue(constraints.Gt),
+		Le:         optionalValue(constraints.Le),
+		Lt:         optionalValue(constraints.Lt),
+		MultipleOf: optionalValue(constraints.MultipleOf),
+		MinLength:  constraints.MinLength,
+		MaxLength:  constraints.MaxLength,
+		Pattern:    constraints.Pattern,
+	}
 }
 
 func freshnessToProto(f extensionsFreshness) *omv1.InventoryFreshness {

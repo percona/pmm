@@ -107,27 +107,54 @@ function toWireValue(setting: OmInventorySetting, draft: string): unknown {
   }
 }
 
+const asNumber = (value: unknown) =>
+  typeof value === 'number' ? value : undefined;
+
+/** The tightest of the bounds a whole number must satisfy, or undefined for none. */
+const tightest = (
+  pick: (...values: number[]) => number,
+  values: (number | undefined)[]
+) => {
+  const present = values.filter(
+    (value): value is number => value !== undefined
+  );
+  return present.length ? pick(...present) : undefined;
+};
+
 /**
- * The inclusive range an integer field accepts, starting at 1 when the app reports no
- * minimum because zero breaks every count and duration here.
+ * The inclusive range an integer field accepts. An exclusive bound narrows to the next
+ * whole number. Without a lower bound from the app the range starts at 1, because zero
+ * breaks every count and duration here; `appMin` says whether the app set it.
  */
-function intRange(setting: OmInventorySetting): { min: number; max?: number } {
-  return {
-    min: typeof setting.minimum === 'number' ? setting.minimum : 1,
-    max: typeof setting.maximum === 'number' ? setting.maximum : undefined,
-  };
+function intRange(setting: OmInventorySetting): {
+  min: number;
+  max?: number;
+  appMin: boolean;
+} {
+  const constraints = setting.constraints;
+  const gt = asNumber(constraints?.gt);
+  const lt = asNumber(constraints?.lt);
+  const lower = tightest(Math.max, [
+    asNumber(constraints?.ge),
+    gt === undefined ? undefined : Math.floor(gt) + 1,
+  ]);
+  const upper = tightest(Math.min, [
+    asNumber(constraints?.le),
+    lt === undefined ? undefined : Math.ceil(lt) - 1,
+  ]);
+  return { min: lower ?? 1, max: upper, appMin: lower !== undefined };
 }
 
 /** The rule an integer field states under its box. */
 function intHint(setting: OmInventorySetting): string {
-  const { min, max } = intRange(setting);
+  const { min, max, appMin } = intRange(setting);
   if (max === undefined) {
     return min === 1
       ? 'A whole number greater than zero.'
       : `A whole number of at least ${min}.`;
   }
-  // Without a minimum from the app, 1 is only this form's floor, not a rule to state.
-  return typeof setting.minimum === 'number'
+  // Without a lower bound from the app, 1 is only this form's floor, not a rule to state.
+  return appMin
     ? `A whole number from ${min} to ${max}.`
     : `A whole number greater than zero, at most ${max}.`;
 }

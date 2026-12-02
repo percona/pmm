@@ -728,11 +728,29 @@ message InventorySetting {
   bool is_advanced = 7;
   // The field's documentation, where it has any.
   optional string description = 8;
-  // The lowest value the app accepts, inclusive. Unset when it declares none or only an
-  // exclusive one, such as "greater than zero".
-  google.protobuf.Value minimum = 10;
-  // The highest value the app accepts, inclusive. Unset when it declares none.
-  google.protobuf.Value maximum = 11;
+  // What the app enforces on the value. Unset when it declares nothing.
+  InventorySettingConstraints constraints = 10;
+}
+
+// InventorySettingConstraints is what the app enforces on a setting's value. Numeric
+// bounds come in the unit the value does, seconds for a duration.
+message InventorySettingConstraints {
+  // The lowest value the app accepts, inclusive.
+  google.protobuf.Value ge = 1;
+  // A value the app accepts must be greater than this.
+  google.protobuf.Value gt = 2;
+  // The highest value the app accepts, inclusive.
+  google.protobuf.Value le = 3;
+  // A value the app accepts must be less than this.
+  google.protobuf.Value lt = 4;
+  // A value the app accepts must be a multiple of this.
+  google.protobuf.Value multiple_of = 5;
+  // The shortest string or list the app accepts.
+  optional int32 min_length = 6;
+  // The longest string or list the app accepts.
+  optional int32 max_length = 7;
+  // The regular expression a string must match.
+  optional string pattern = 8;
 }
 
 // ListInventoryHostsRequest is the request for ListInventoryHosts.

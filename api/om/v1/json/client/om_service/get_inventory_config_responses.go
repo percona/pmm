@@ -569,12 +569,8 @@ type GetInventoryConfigOKBodySettingsItems0 struct {
 	// The field's documentation, where it has any.
 	Description *string `json:"description,omitempty"`
 
-	// The lowest value the app accepts, inclusive. Unset when it declares none or only an
-	// exclusive one, such as "greater than zero".
-	Minimum any `json:"minimum,omitempty"`
-
-	// The highest value the app accepts, inclusive. Unset when it declares none.
-	Maximum any `json:"maximum,omitempty"`
+	// constraints
+	Constraints *GetInventoryConfigOKBodySettingsItems0Constraints `json:"constraints,omitempty"`
 }
 
 // Validate validates this get inventory config OK body settings items0
@@ -582,6 +578,10 @@ func (o *GetInventoryConfigOKBodySettingsItems0) Validate(formats strfmt.Registr
 	var res []error
 
 	if err := o.validateReload(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateConstraints(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -639,8 +639,64 @@ func (o *GetInventoryConfigOKBodySettingsItems0) validateReload(formats strfmt.R
 	return nil
 }
 
-// ContextValidate validates this get inventory config OK body settings items0 based on context it is used
+func (o *GetInventoryConfigOKBodySettingsItems0) validateConstraints(formats strfmt.Registry) error {
+	if swag.IsZero(o.Constraints) { // not required
+		return nil
+	}
+
+	if o.Constraints != nil {
+		if err := o.Constraints.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("constraints")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("constraints")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+// ContextValidate validate this get inventory config OK body settings items0 based on the context it is used
 func (o *GetInventoryConfigOKBodySettingsItems0) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.contextValidateConstraints(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *GetInventoryConfigOKBodySettingsItems0) contextValidateConstraints(ctx context.Context, formats strfmt.Registry) error {
+	if o.Constraints != nil {
+
+		if swag.IsZero(o.Constraints) { // not required
+			return nil
+		}
+
+		if err := o.Constraints.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("constraints")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("constraints")
+			}
+
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -655,6 +711,65 @@ func (o *GetInventoryConfigOKBodySettingsItems0) MarshalBinary() ([]byte, error)
 // UnmarshalBinary interface implementation
 func (o *GetInventoryConfigOKBodySettingsItems0) UnmarshalBinary(b []byte) error {
 	var res GetInventoryConfigOKBodySettingsItems0
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+GetInventoryConfigOKBodySettingsItems0Constraints InventorySettingConstraints is what the app enforces on a setting's value. Numeric
+// bounds come in the unit the value does, seconds for a duration.
+swagger:model GetInventoryConfigOKBodySettingsItems0Constraints
+*/
+type GetInventoryConfigOKBodySettingsItems0Constraints struct {
+	// The lowest value the app accepts, inclusive.
+	Ge any `json:"ge,omitempty"`
+
+	// A value the app accepts must be greater than this.
+	Gt any `json:"gt,omitempty"`
+
+	// The highest value the app accepts, inclusive.
+	Le any `json:"le,omitempty"`
+
+	// A value the app accepts must be less than this.
+	Lt any `json:"lt,omitempty"`
+
+	// A value the app accepts must be a multiple of this.
+	MultipleOf any `json:"multiple_of,omitempty"`
+
+	// The shortest string or list the app accepts.
+	MinLength *int32 `json:"min_length,omitempty"`
+
+	// The longest string or list the app accepts.
+	MaxLength *int32 `json:"max_length,omitempty"`
+
+	// The regular expression a string must match.
+	Pattern *string `json:"pattern,omitempty"`
+}
+
+// Validate validates this get inventory config OK body settings items0 constraints
+func (o *GetInventoryConfigOKBodySettingsItems0Constraints) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this get inventory config OK body settings items0 constraints based on context it is used
+func (o *GetInventoryConfigOKBodySettingsItems0Constraints) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *GetInventoryConfigOKBodySettingsItems0Constraints) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *GetInventoryConfigOKBodySettingsItems0Constraints) UnmarshalBinary(b []byte) error {
+	var res GetInventoryConfigOKBodySettingsItems0Constraints
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}
