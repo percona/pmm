@@ -39,7 +39,7 @@ export const Sparkline = ({
 
   const xkey = 'timestamp';
   const ykey = getMetricSparklineKey(metricName);
-  let appLoadPolygonChart = [...data] || [];
+  let appLoadPolygonChart = [...(data || [])];
 
   const {
     panelState: { timeZone },
