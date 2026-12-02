@@ -1,7 +1,14 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TourHighlightGaps } from './TourHighlightGaps';
 
 const rects: Record<string, { top: number; bottom: number }> = {};
+
+const nextFrames = (count: number) =>
+  new Promise<void>((resolve) => {
+    const tick = () => (--count > 0 ? requestAnimationFrame(tick) : resolve());
+
+    requestAnimationFrame(tick);
+  });
 
 const renderGaps = (groups: string[][]) =>
   render(
@@ -67,14 +74,28 @@ describe('TourHighlightGaps', () => {
     expect(screen.queryByTestId('tour-highlight-gap')).not.toBeInTheDocument();
   });
 
-  it('follows the highlights when the menu moves, and makes reactour follow', async () => {
+  it('stops measuring once the highlights stay put', async () => {
+    const measure = vi.mocked(Element.prototype.getBoundingClientRect);
+    renderGaps([['[data-testid="a"]'], ['[data-testid="c"]']]);
+    await screen.findByTestId('tour-highlight-gap');
+    await nextFrames(20);
+    const calls = measure.mock.calls.length;
+
+    await nextFrames(20);
+
+    expect(measure.mock.calls.length).toBe(calls);
+  });
+
+  it('follows the highlights when the menu scrolls, and makes reactour follow', async () => {
     const resize = vi.fn();
     window.addEventListener('resize', resize);
     renderGaps([['[data-testid="a"]'], ['[data-testid="c"]']]);
     await screen.findByTestId('tour-highlight-gap');
+    await nextFrames(20);
     expect(resize).not.toHaveBeenCalled();
 
     rects.c = { top: 300, bottom: 340 };
+    fireEvent.scroll(screen.getByTestId('a'));
 
     await waitFor(() =>
       expect(
@@ -83,5 +104,22 @@ describe('TourHighlightGaps', () => {
     );
     expect(resize).toHaveBeenCalledTimes(1);
     window.removeEventListener('resize', resize);
+  });
+
+  it('follows the highlights when the menu gains an entry', async () => {
+    renderGaps([['[data-testid="a"]'], ['[data-testid="c"]']]);
+    await screen.findByTestId('tour-highlight-gap');
+    await nextFrames(20);
+
+    rects.c = { top: 300, bottom: 340 };
+    const entry = document.createElement('li');
+    document.body.append(entry);
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('tour-highlight-gap').getAttribute('d')
+      ).toContain('L 256 294')
+    );
+    entry.remove();
   });
 });

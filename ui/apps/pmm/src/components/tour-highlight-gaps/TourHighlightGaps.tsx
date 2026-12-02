@@ -18,6 +18,10 @@ interface Gap {
 
 type GroupRect = Gap;
 
+// How long the highlights must stay put before measuring pauses until the
+// menu changes again.
+const STILL_FRAMES = 10;
+
 const groupRect = (selectors: string[]): GroupRect | undefined => {
   let top = Infinity;
   let bottom = -Infinity;
@@ -100,9 +104,8 @@ export const TourHighlightGaps: FC<Props> = ({
   useEffect(() => {
     let frame = 0;
     let measured = '';
+    let stillFrames = 0;
 
-    // Checked every frame, so the gaps follow a menu that expands, animates or
-    // scrolls under the open tip.
     const measure = () => {
       const rects = measureGroups(groups);
       const key = JSON.stringify(rects);
@@ -114,15 +117,46 @@ export const TourHighlightGaps: FC<Props> = ({
         }
 
         measured = key;
+        stillFrames = 0;
         setGaps(getGaps(rects, padding));
+      } else {
+        stillFrames++;
       }
 
-      frame = requestAnimationFrame(measure);
+      frame = stillFrames < STILL_FRAMES ? requestAnimationFrame(measure) : 0;
     };
 
-    frame = requestAnimationFrame(measure);
+    const follow = () => {
+      stillFrames = 0;
 
-    return () => cancelAnimationFrame(frame);
+      if (!frame) {
+        frame = requestAnimationFrame(measure);
+      }
+    };
+
+    // The highlights move only when the menu scrolls, gains or loses entries,
+    // a group expands or collapses, or the window resizes.
+    const listeners = [
+      [document, 'scroll'],
+      [document, 'transitionstart'],
+      [document, 'transitionend'],
+      [window, 'resize'],
+    ] as const;
+    const mutations = new MutationObserver(follow);
+
+    follow();
+    listeners.forEach(([target, type]) =>
+      target.addEventListener(type, follow, true)
+    );
+    mutations.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      listeners.forEach(([target, type]) =>
+        target.removeEventListener(type, follow, true)
+      );
+      mutations.disconnect();
+    };
   }, [groups, padding]);
 
   if (!gaps.length) {
