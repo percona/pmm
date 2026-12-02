@@ -91,6 +91,7 @@ type Service struct {
 	dbops        *dbopsClient
 	agents       agentConnectionChecker
 	stateUpdater agentStateUpdater
+	actions      mongoActionStarter
 
 	// syncRequested debounces triggerInventorySync globally: one pull covers every run finishing in the same window.
 	syncRequested   time.Time
@@ -239,7 +240,7 @@ func (s *Service) WithOperationRunner(extensionsURL, token string) *Service {
 	s.operationRunner = NewRunner(
 		s.db, l, s.operationRegistry,
 		checks, executors, requester, s,
-	).WithLeader(s.ha, "")
+	).WithLeader(s.ha, "").WithVerifier(newImportVerifier(s.db, s.actions))
 	s.uninstallFactReader = newFactReader(client)
 	return s
 }
@@ -363,6 +364,13 @@ func (s *Service) WithAgentRegistry(r agentConnectionChecker) *Service {
 // Without it, a bootstrapped host's exporter row exists but pmm-agent is never told to start it.
 func (s *Service) WithStateUpdater(u agentStateUpdater) *Service {
 	s.stateUpdater = u
+	return s
+}
+
+// WithActions attaches the pmm-agent action starter the import show-command route verifies the automation
+// user through. Without it, a show-command import cannot leave checking.
+func (s *Service) WithActions(a mongoActionStarter) *Service {
+	s.actions = a
 	return s
 }
 

@@ -16,6 +16,7 @@
 package om
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -24,6 +25,15 @@ import (
 
 	"github.com/percona/pmm/managed/models"
 )
+
+type fakeVerifier struct {
+	ready bool
+	err   error
+}
+
+func (f fakeVerifier) Verify(context.Context, *models.OmOperation) (bool, error) {
+	return f.ready, f.err
+}
 
 func passingCheckSet() CheckSet {
 	return CheckSet{
@@ -53,7 +63,7 @@ func TestDriveCheckingBlockingRuleFails(t *testing.T) {
 		Facts: []CheckFact{{Name: "ready"}},
 		Rules: []BlockingRule{func(CheckContext) RuleResult { return RuleResult{Blocked: true, Reason: "not_ready"} }},
 	}
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), blocking, map[string]any{"ready": false}, nil, nil, &fakeScanRequester{}, nil)
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), blocking, map[string]any{"ready": false}, nil, nil, &fakeScanRequester{}, nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, CheckFailed, outcome)
 
@@ -70,7 +80,7 @@ func TestDriveCheckingAwaitsConfirmation(t *testing.T) {
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(true), passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil)
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(true), passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, AwaitingConfirmation, outcome)
 
@@ -81,12 +91,44 @@ func TestDriveCheckingAwaitsConfirmation(t *testing.T) {
 	assert.NotNil(t, digest)
 }
 
+func TestDriveCheckingVerifyGate(t *testing.T) {
+	gated := driveKind(true)
+	gated.RequiresVerify = func(*models.OmOperation) bool { return true }
+
+	t.Run("an unverified operation stays checking", func(t *testing.T) {
+		db := lockTestDB(t)
+		op := checkingOp(t, db.Querier, lockCluster(t, db.Querier))
+		outcome, err := driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, fakeVerifier{ready: false})
+		require.NoError(t, err)
+		assert.Equal(t, CheckVerifyPending, outcome)
+
+		var status string
+		require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", op.ID).Scan(&status))
+		assert.Equal(t, string(models.OmOperationChecking), status)
+	})
+
+	t.Run("a verified operation awaits confirmation", func(t *testing.T) {
+		db := lockTestDB(t)
+		op := checkingOp(t, db.Querier, lockCluster(t, db.Querier))
+		outcome, err := driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, fakeVerifier{ready: true})
+		require.NoError(t, err)
+		assert.Equal(t, AwaitingConfirmation, outcome)
+	})
+
+	t.Run("a required gate with no verifier errors", func(t *testing.T) {
+		db := lockTestDB(t)
+		op := checkingOp(t, db.Querier, lockCluster(t, db.Querier))
+		_, err := driveChecking(t.Context(), db, op, gated, passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, nil, nil)
+		require.Error(t, err)
+	})
+}
+
 func TestDriveCheckingRunsWithoutConfirmation(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := checkingOp(t, db.Querier, clusterID)
 
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, fakeCheckProvider{set: passingCheckSet(), facts: readyFacts()})
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), passingCheckSet(), readyFacts(), nil, nil, &fakeScanRequester{}, fakeCheckProvider{set: passingCheckSet(), facts: readyFacts()}, nil)
 	require.NoError(t, err)
 	assert.Equal(t, StartedRunning, outcome)
 
@@ -111,7 +153,7 @@ func TestDriveCheckingRechecksReadinessUnderLock(t *testing.T) {
 		}},
 	}
 	drifted := fakeCheckProvider{set: set, facts: map[string]any{"ready": false}}
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), set, readyFacts(), nil, nil, &fakeScanRequester{}, drifted)
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), set, readyFacts(), nil, nil, &fakeScanRequester{}, drifted, nil)
 	require.NoError(t, err)
 	assert.Equal(t, StartStaleInput, outcome, "the under-lock re-check catches readiness that drifted since the pre-lock read")
 
@@ -128,7 +170,7 @@ func TestDriveCheckingRequestsRescanWhenStale(t *testing.T) {
 	op.ReportDigest = new("stale-digest")
 
 	fake := &fakeScanRequester{}
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), passingCheckSet(), readyFacts(), nil, nil, fake, nil)
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), passingCheckSet(), readyFacts(), nil, nil, fake, nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, CheckRescanRequested, outcome)
 	assert.Len(t, fake.requests, 1)
@@ -148,7 +190,7 @@ func TestDriveCheckingRequestsRescanWhenOverAge(t *testing.T) {
 	op.ReportDigest = &digest
 
 	fake := &fakeScanRequester{}
-	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), checkSet, readyFacts(), map[string]time.Duration{"ready": time.Hour}, nil, fake, nil)
+	outcome, err := driveChecking(t.Context(), db, op, driveKind(false), checkSet, readyFacts(), map[string]time.Duration{"ready": time.Hour}, nil, fake, nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, CheckRescanRequested, outcome)
 	assert.Len(t, fake.requests, 1)
