@@ -22,31 +22,58 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
 
 2. In the worktree, create the env file if it does not exist: `cp .env.dev.example .env`.
 
-3. In your own terminal (never in a shared session, never written to a file) export the model key and start the environment with its own data volume. The key is passed through `docker-compose.dev.yml`:
+3. In your own terminal (never in a shared session, never written to a file) start the environment with its own data volume, with the key of either provider. The variables are passed through `docker-compose.dev.yml`.
+
+   With an Anthropic API key:
 
    ```sh
    export ANTHROPIC_API_KEY=...
    PMM_DATA_VOLUME=pmm-data-demo make env-up
    ```
 
-   Re-running `make env-up` later without the exported key recreates the container without it; keep `PMM_DATA_VOLUME=pmm-data-demo` on every run too, or the container comes back on the default `pmm-data` volume.
+   With an OpenRouter key (OpenRouter serves the Anthropic API at `https://openrouter.ai/api`):
 
-4. Rebuild the pieces inside the dev container:
+   ```sh
+   unset ANTHROPIC_API_KEY
+   read -rs OPENROUTER_KEY   # paste the key, then Enter; it is not echoed or kept in history
+   ANTHROPIC_BASE_URL=https://openrouter.ai/api \
+   ANTHROPIC_AUTH_TOKEN="$OPENROUTER_KEY" \
+   PMM_DATA_VOLUME=pmm-data-demo make env-up
+   unset OPENROUTER_KEY
+   ```
+
+   The `unset` stops an exported `ANTHROPIC_API_KEY` from taking precedence over the token. The variables are not exported, so Claude Code in the same terminal keeps using your subscription. A Claude Pro/Max subscription token (`sk-ant-oat...`) cannot be used here: it is for Claude Code and Anthropic's own apps only.
+
+   Re-running `make env-up` later without the key recreates the container without it; keep `PMM_DATA_VOLUME=pmm-data-demo` on every run too, or the container comes back on the default `pmm-data` volume.
+
+4. Rebuild pmm-managed inside the dev container. Run this right after every `make env-up` that recreates the container: the image's pmm-managed is built from `main` and cannot read the credentials the branch build stored, so the container stays unhealthy (`make env-up` reports `application not healthy`) until the branch binary is back.
 
    ```sh
    make env-root TARGET=run-managed-ci
-   make env-root TARGET=build-qan-ui
    ```
 
-5. Allow the unsigned panel plugins. In the container, add `pmm-problems-panel,pmm-assistant-panel` to `allow_loading_unsigned_plugins` in `/etc/grafana/grafana.ini`, then restart Grafana:
+5. Build the plugin and the UI on the host and copy them into the container. In a git worktree `.git` is a file pointing at a host path, so yarn's git calls fail inside the container, and installing there would put Linux binaries into the `node_modules` the host shares.
 
    ```sh
-   make env-root          # opens a shell in the container
-   # edit /etc/grafana/grafana.ini, then:
-   supervisorctl restart grafana
+   (cd dashboards/pmm-app && yarn build)
+   (cd ui && pnpm build)
+   docker exec -u root -w /root/go/src/github.com/percona/pmm pmm-server sh -c '
+     rm -rf /srv/grafana/plugins/pmm-app/dist && cp -r dashboards/pmm-app/dist /srv/grafana/plugins/pmm-app/dist &&
+     rm -rf /usr/share/pmm-ui && cp -r ui/apps/pmm/dist /usr/share/pmm-ui &&
+     rm -rf /usr/share/percona-dashboards/panels/pmm-compat-app /srv/grafana/plugins/pmm-compat-app &&
+     cp -r ui/apps/pmm-compat/dist /usr/share/percona-dashboards/panels/pmm-compat-app &&
+     cp -r ui/apps/pmm-compat/dist /srv/grafana/plugins/pmm-compat-app &&
+     chown -R pmm:pmm /srv/grafana/plugins/pmm-app/dist /srv/grafana/plugins/pmm-compat-app'
    ```
 
-6. Build and serve the UI (`make run-ui` inside the container for HMR on port 5173, or `make build-ui`).
+6. Allow the unsigned panel plugins and restart Grafana:
+
+   ```sh
+   docker exec pmm-server sh -c 'grep -q pmm-problems-panel /etc/grafana/grafana.ini || sed -i "/^allow_loading_unsigned_plugins/s/\$/,pmm-problems-panel,pmm-assistant-panel/" /etc/grafana/grafana.ini'
+   docker exec pmm-server supervisorctl restart grafana
+   ```
+
+   A recreated container loses everything outside `/srv` (the pmm-managed binary, `/etc/grafana/grafana.ini`, `/usr/share/pmm-ui`) and its attachment to the `pmm-demo` network. After such an `env-up`, repeat step 4, the copy in step 5, step 6 and `dev/agentic-home-demo/setup.sh`.
 
 7. Check the backend: `curl -sk -u admin:admin https://localhost/v1/home/summary` answers 200.
 
@@ -103,4 +130,4 @@ Keep requests to one subject, based on metrics, and compare with the past only t
 
 ## No-model check
 
-Restart pmm-managed without `ANTHROPIC_API_KEY` (unset it in the container's environment, then `make env-root TARGET=run-managed-ci`). The problems list still works and the prompt area says "Configure a model, or connect your own agent to PMM's MCP endpoint to create panels from it".
+Restart pmm-managed with neither `ANTHROPIC_API_KEY` nor `ANTHROPIC_AUTH_TOKEN` set (unset them in the container's environment, then `make env-root TARGET=run-managed-ci`). The problems list still works and the prompt area says "Configure a model, or connect your own agent to PMM's MCP endpoint to create panels from it".

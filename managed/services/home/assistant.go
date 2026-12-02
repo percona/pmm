@@ -82,16 +82,19 @@ type toolCall struct {
 }
 
 // modelParams is a request to the model with the settings that every request of the Home uses.
-func modelParams(system, prompt string, maxTokens int64, effort anthropic.BetaOutputConfigEffort) anthropic.BetaMessageNewParams {
-	return anthropic.BetaMessageNewParams{
+func modelParams(system, prompt string, maxTokens int64, effort anthropic.BetaOutputConfigEffort, serverFallbacks bool) anthropic.BetaMessageNewParams {
+	params := anthropic.BetaMessageNewParams{
 		Model:        modelID,
 		MaxTokens:    maxTokens,
 		System:       []anthropic.BetaTextBlockParam{{Text: system}},
 		OutputConfig: anthropic.BetaOutputConfigParam{Effort: effort},
-		Fallbacks:    anthropic.BetaFallbacksParamOfDefault(),
-		Betas:        []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
 		Messages:     []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(prompt))},
 	}
+	if serverFallbacks {
+		params.Fallbacks = anthropic.BetaFallbacksParamOfDefault()
+		params.Betas = []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01}
+	}
+	return params
 }
 
 // messageText joins the text blocks of msg.
@@ -157,7 +160,7 @@ func (s *Service) runAssistant(ctx context.Context, h http.Header, prompt string
 	}
 	defer session.Close() //nolint:errcheck
 
-	params := modelParams(assistantSystemPrompt, prompt, assistantMaxTokens, assistantEffort)
+	params := modelParams(assistantSystemPrompt, prompt, assistantMaxTokens, assistantEffort, s.serverFallbacks)
 	params.Tools, err = toolParams(ctx, session)
 	if err != nil {
 		return nil, err

@@ -48,8 +48,12 @@ const (
 	// (default http://127.0.0.1:8080/, nginx inside the container). Development only.
 	MCPLoopbackURL = "PMM_DEV_MCP_LOOPBACK_URL"
 
-	// AnthropicAPIKey is the key of the model behind the Home summary and assistant; without it they are off.
+	// AnthropicAPIKey is the Anthropic API key of the model behind the Home summary and assistant.
 	AnthropicAPIKey = "ANTHROPIC_API_KEY" //nolint:gosec // the name of the variable, not a credential
+	// AnthropicAuthToken is the bearer token for an Anthropic-compatible gateway; without it and AnthropicAPIKey the Home model is off.
+	AnthropicAuthToken = "ANTHROPIC_AUTH_TOKEN" //nolint:gosec // the name of the variable, not a credential
+	// AnthropicBaseURL is the URL of an Anthropic-compatible gateway, such as OpenRouter, used instead of Anthropic's API.
+	AnthropicBaseURL = "ANTHROPIC_BASE_URL"
 
 	// PlatformAPITimeout specifies the timeout for Percona Platform API requests.
 	PlatformAPITimeout = "PMM_DEV_PERCONA_PLATFORM_API_TIMEOUT"

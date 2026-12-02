@@ -98,7 +98,7 @@ func (s *Service) summarize(ctx context.Context, problems []mcp.Problem) (string
 		return cached.summary, nil
 	}
 
-	msg, err := s.model.New(ctx, modelParams(summarySystemPrompt, "The problems, as JSON:\n"+string(data), summaryMaxTokens, summaryEffort))
+	msg, err := s.model.New(ctx, modelParams(summarySystemPrompt, "The problems, as JSON:\n"+string(data), summaryMaxTokens, summaryEffort, s.serverFallbacks))
 	if err != nil {
 		return "", fmt.Errorf("call the model: %w", err)
 	}

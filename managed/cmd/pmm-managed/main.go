@@ -1304,9 +1304,11 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		Grafana:     grafanaClient,
 		MCP:         mcpService,
 		MCPEndpoint: strings.TrimSuffix(cmp.Or(os.Getenv(pkgenv.MCPLoopbackURL), mcp.DefaultLoopbackURL), "/") + "/mcp",
-		L:           logrus.WithField("component", "home"),
+		// Anthropic's API only: a gateway rejects the server-side fallback.
+		ServerFallbacks: os.Getenv(pkgenv.AnthropicBaseURL) == "",
+		L:               logrus.WithField("component", "home"),
 	}
-	if os.Getenv(pkgenv.AnthropicAPIKey) != "" {
+	if os.Getenv(pkgenv.AnthropicAPIKey) != "" || os.Getenv(pkgenv.AnthropicAuthToken) != "" {
 		anthropicClient := anthropic.NewClient()
 		homeParams.Model = &anthropicClient.Beta.Messages
 	}

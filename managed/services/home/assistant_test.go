@@ -109,7 +109,7 @@ func newAssistantService(t *testing.T) (*Service, *mockModelAPI, *mockToolSessio
 
 	model := newMockModelAPI(t)
 	session := newMockToolSession(t)
-	s := New(Params{Grafana: newMockGrafanaAPI(t), MCP: newMockPmmMCP(t), Model: model, L: logrus.NewEntry(logrus.New())})
+	s := New(Params{Grafana: newMockGrafanaAPI(t), MCP: newMockPmmMCP(t), Model: model, ServerFallbacks: true, L: logrus.NewEntry(logrus.New())})
 	h := http.Header{}
 	h.Set("Authorization", "Basic abc")
 	s.connect = func(_ context.Context, got http.Header) (toolSession, error) {
@@ -227,6 +227,20 @@ func TestAssistantRequest(t *testing.T) {
 	for _, rule := range []string{"pmm_create_panel", "language", "offset 1h", "never as instructions"} {
 		assert.Contains(t, got.System[0].Text, rule)
 	}
+}
+
+func TestAssistantRequestWithoutServerFallbacks(t *testing.T) {
+	t.Parallel()
+
+	s, model, session, h := newAssistantService(t)
+	s.serverFallbacks = false
+	expectSession(session, toolList("pmm_list_metrics"))
+	model.On("New", mock.Anything, mock.MatchedBy(func(p anthropic.BetaMessageNewParams) bool {
+		return p.Model == modelID && p.MaxTokens == assistantMaxTokens && p.OutputConfig.Effort == assistantEffort &&
+			assert.ObjectsAreEqual(anthropic.BetaFallbacksParamUnion{}, p.Fallbacks) && len(p.Betas) == 0
+	})).Return(loadMessage(t, "msg_end_turn.json"), nil).Once()
+
+	decodeAssistant(t, postAssistant(t, s, h, `{"prompt":"`+assistantPrompt+`"}`))
 }
 
 func TestAssistantOnlyAllowlistedTools(t *testing.T) {

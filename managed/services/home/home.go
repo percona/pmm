@@ -36,7 +36,9 @@ type Params struct {
 	Model modelAPI
 	// MCPEndpoint is the URL of PMM's MCP endpoint that the assistant calls; defaults to nginx's loopback listener.
 	MCPEndpoint string
-	L           *logrus.Entry
+	// ServerFallbacks requests Anthropic's server-side fallback; gateways such as OpenRouter reject it.
+	ServerFallbacks bool
+	L               *logrus.Entry
 }
 
 // Service serves the /v1/home API.
@@ -44,6 +46,7 @@ type Service struct {
 	grafana          grafanaAPI
 	mcp              pmmMCP
 	model            modelAPI
+	serverFallbacks  bool
 	connect          connectFunc
 	assistantTimeout time.Duration
 	now              func() time.Time
@@ -59,6 +62,7 @@ func New(p Params) *Service {
 		grafana:          p.Grafana,
 		mcp:              p.MCP,
 		model:            p.Model,
+		serverFallbacks:  p.ServerFallbacks,
 		connect:          connectLoopback(cmp.Or(p.MCPEndpoint, defaultMCPEndpoint)),
 		assistantTimeout: assistantTimeout,
 		now:              time.Now,

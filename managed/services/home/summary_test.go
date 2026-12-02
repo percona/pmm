@@ -19,6 +19,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -36,7 +38,7 @@ func newSummaryService(t *testing.T) (*Service, *mockModelAPI, *mockPmmMCP, http
 
 	model := newMockModelAPI(t)
 	m := newMockPmmMCP(t)
-	s := New(Params{Grafana: newMockGrafanaAPI(t), MCP: m, Model: model, L: logrus.NewEntry(logrus.New())})
+	s := New(Params{Grafana: newMockGrafanaAPI(t), MCP: m, Model: model, ServerFallbacks: true, L: logrus.NewEntry(logrus.New())})
 	h := http.Header{}
 	h.Set("Authorization", "Basic abc")
 	return s, model, m, h
@@ -83,6 +85,30 @@ func TestSummaryCached(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		assert.JSONEq(t, `{"summary": "pg-orders-02 is close to max_connections and needs attention first."}`, rec.Body.String())
+	}
+}
+
+func TestSummaryRequestServerFallbacks(t *testing.T) {
+	t.Parallel()
+
+	for _, enabled := range []bool{true, false} {
+		t.Run(strconv.FormatBool(enabled), func(t *testing.T) {
+			t.Parallel()
+
+			s, model, m, h := newSummaryService(t)
+			s.serverFallbacks = enabled
+			m.On("Problems", mock.Anything, h).Return(connectionsProblem("/graph/a"), nil).Once()
+			model.On("New", mock.Anything, mock.MatchedBy(func(p anthropic.BetaMessageNewParams) bool {
+				on := assert.ObjectsAreEqual(anthropic.BetaFallbacksParamOfDefault(), p.Fallbacks) &&
+					slices.Equal(p.Betas, []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01})
+				off := assert.ObjectsAreEqual(anthropic.BetaFallbacksParamUnion{}, p.Fallbacks) && len(p.Betas) == 0
+				return (enabled && on) || (!enabled && off)
+			})).Return(loadMessage(t, "msg_summary.json"), nil).Once()
+
+			rec := getSummary(t, s, h)
+
+			assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		})
 	}
 }
 
