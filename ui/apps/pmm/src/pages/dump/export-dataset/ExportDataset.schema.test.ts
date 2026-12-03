@@ -44,6 +44,25 @@ describe('exportDatasetSchema', () => {
     ]);
   });
 
+  it.each([
+    ['empties', new Date(2026, 2, 8, 2, 0), new Date(2026, 2, 8, 3, 0)],
+    ['reverses', new Date(2026, 2, 8, 2, 30), new Date(2026, 2, 8, 3, 15)],
+  ])('rejects a window that a DST gap %s', (_, startTime, endTime) => {
+    const zone = 'America/New_York';
+    const result = createExportDatasetSchema(zone).safeParse({
+      ...getDefaultValues(zone),
+      startTime,
+      endTime,
+    });
+
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ['startTime'],
+        message: 'Please select a valid time range.',
+      }),
+    ]);
+  });
+
   it('requires a service when only selected services are exported', () => {
     const issues = issuesFor({
       ...getDefaultValues('UTC'),

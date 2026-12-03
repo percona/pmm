@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Messages } from './ExportDataset.messages';
-import { toWallClock } from './ExportDataset.time';
+import { fromWallClock, toWallClock } from './ExportDataset.time';
 
 // Same character classes as PMM Server's validators.ValidatePassword
 const isStrongPassword = (password: string) =>
@@ -31,7 +31,11 @@ export const createExportDatasetSchema = (timezone: string) =>
         message: Messages.validation.servicesRequired,
       });
     }
-    if (values.startTime >= values.endTime) {
+    // Compares the instants sent, which a DST gap in the timezone can reorder
+    if (
+      fromWallClock(values.startTime, timezone) >=
+      fromWallClock(values.endTime, timezone)
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['startTime'],
