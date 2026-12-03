@@ -1,8 +1,9 @@
 export const Messages = {
-  title: 'Delete alert template',
-  content: (name: string) =>
-    `Are you sure you want to delete the template "${name}"? This action cannot be undone.`,
+  title: 'Delete template?',
+  content: 'This permanently removes the template.',
+  rulesKeepWorking:
+    "Alert rules already created from this template keep working. They don't depend on it.",
   cancel: 'Cancel',
-  confirm: 'Delete',
-  success: 'Alert template deleted successfully',
+  confirm: 'Delete template',
+  success: 'Alert template deleted',
 };

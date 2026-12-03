@@ -60,6 +60,7 @@ export const Messages = {
   pendingHelper:
     'How long the condition must hold before the alert fires, e.g. 5m. At least the evaluation interval.',
   templatePlaceholder: 'Search by summary or name',
+  dynamic: 'Dynamic',
   intervalHelper:
     'How often the rule is evaluated, e.g. 1m, 30s (min 10s, multiple of 10s).',
   group: {
@@ -138,7 +139,9 @@ export const Messages = {
       ]
         .filter(Boolean)
         .join(', '),
+    dynamicTitle: 'Dynamic threshold.',
     dynamicNote:
-      'Dynamic: you can override this value per node or service later, without editing the rule.',
+      'After the rule is created, you can set a different value for individual nodes without editing the rule, in',
+    dynamicLink: 'Inventory → Nodes',
   },
 };

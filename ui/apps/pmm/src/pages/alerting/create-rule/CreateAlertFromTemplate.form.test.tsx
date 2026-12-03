@@ -167,6 +167,38 @@ describe('CreateAlertFromTemplate form', () => {
     expect(within(listbox).getByText('pmm_mysql_down')).toBeInTheDocument();
   });
 
+  it('marks dynamic templates in the picker', async () => {
+    vi.mocked(templatesApi.listTemplates).mockResolvedValue({
+      totalItems: 2,
+      totalPages: 1,
+      templates: [
+        {
+          ...template,
+          params: [{ ...template.params[0], overridable: true }],
+        },
+        {
+          ...template,
+          name: 'pmm_mysql_down',
+          summary: 'MySQL down',
+          params: [],
+        },
+      ],
+    });
+    renderForm();
+    const templateInput = await screen.findByRole('combobox', {
+      name: /template/i,
+    });
+
+    fireEvent.keyDown(templateInput, { key: 'ArrowDown' });
+    await screen.findByRole('listbox');
+    expect(
+      screen.getByTestId('template-option-dynamic-pmm_node_high_cpu_load')
+    ).toHaveTextContent('Dynamic');
+    expect(
+      screen.queryByTestId('template-option-dynamic-pmm_mysql_down')
+    ).toBeNull();
+  });
+
   it('searches templates by machine name', async () => {
     twoTemplates();
     renderForm();
@@ -199,9 +231,11 @@ describe('CreateAlertFromTemplate form', () => {
     expect(step).toHaveTextContent('%');
     expect(step).toHaveTextContent('Range 0–100%, default 80%');
     expect(screen.getByTestId('param-slider-threshold')).toBeInTheDocument();
+    const note = screen.getByTestId('param-dynamic-note-threshold');
+    expect(note).toHaveTextContent('Dynamic threshold.');
     expect(
-      screen.getByTestId('param-dynamic-note-threshold')
-    ).toBeInTheDocument();
+      within(note).getByRole('link', { name: 'Inventory, Nodes' })
+    ).toHaveAttribute('href', expect.stringContaining('/inventory/nodes'));
   });
 
   it('describes the rule with the chosen threshold and pending period', async () => {

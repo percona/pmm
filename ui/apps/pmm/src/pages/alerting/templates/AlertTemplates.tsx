@@ -2,10 +2,15 @@ import { FC, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
+import { paperClasses } from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
 import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import { boxClasses } from '@mui/material/Box';
+import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import FilterAltOffOutlinedIcon from '@mui/icons-material/FilterAltOffOutlined';
@@ -34,10 +39,13 @@ import {
   ALERT_TEMPLATES_TABLE_NAME,
   ALERT_TEMPLATES_URL_STATE_OPTIONS,
   DETAILS_PARAM,
+  DYNAMIC_FILTER,
   EDITOR_MODES,
-  TEMPLATE_FILTERS,
+  TEMPLATE_SEVERITY_OPTIONS,
+  TEMPLATE_SOURCE_OPTIONS,
   TemplateColumn,
 } from './AlertTemplates.constants';
+import { getCategoryFilterOptions } from './AlertTemplates.utils';
 import { ALERT_TEMPLATES_COLUMNS } from './columns/AlertTemplates.columns';
 import {
   TemplateRowActions,
@@ -94,6 +102,31 @@ export const AlertTemplates: FC = () => {
 
   const selectedTemplates = templates.filter((t) => rowSelection[t.name]);
   const hasFilters = columnFilters.length > 0 || !!globalFilter;
+  const dynamicOnly = columnFilters.some(
+    ({ id, value }) =>
+      id === DYNAMIC_FILTER.id && value === DYNAMIC_FILTER.value
+  );
+  const filters = useMemo(
+    () => [
+      {
+        id: TemplateColumn.CATEGORY,
+        label: Messages.filters.category,
+        options: getCategoryFilterOptions(templates),
+        allCount: templates.length,
+      },
+      {
+        id: TemplateColumn.SOURCE,
+        label: Messages.filters.source,
+        options: TEMPLATE_SOURCE_OPTIONS,
+      },
+      {
+        id: TemplateColumn.SEVERITY,
+        label: Messages.filters.severity,
+        options: TEMPLATE_SEVERITY_OPTIONS,
+      },
+    ],
+    [templates]
+  );
 
   const getFilter = (id: TemplateColumn) =>
     String(columnFilters.find((filter) => filter.id === id)?.value ?? '');
@@ -103,6 +136,9 @@ export const AlertTemplates: FC = () => {
       ...filters.filter((filter) => filter.id !== id),
       ...(value ? [{ id, value }] : []),
     ]);
+
+  const toggleDynamicOnly = () =>
+    setFilter(DYNAMIC_FILTER.id, dynamicOnly ? '' : DYNAMIC_FILTER.value);
 
   const clearFilters = () => {
     tableProps.onColumnFiltersChange([]);
@@ -151,10 +187,39 @@ export const AlertTemplates: FC = () => {
     onDelete: (template) => openModal('delete', template),
   };
 
+  const header = (
+    <Stack
+      direction={{ xs: 'column', md: 'row' }}
+      alignItems={{ xs: 'flex-start', md: 'center' }}
+      justifyContent="space-between"
+      gap={2}
+    >
+      <Typography variant="body1" color="text.secondary">
+        {Messages.description}
+      </Typography>
+      {canManage && (
+        <Button
+          variant="contained"
+          startIcon={<AddOutlinedIcon />}
+          data-testid="add-alert-template"
+          onClick={() => openModal('create')}
+          sx={{ flex: 'none' }}
+        >
+          {Messages.addButton}
+        </Button>
+      )}
+    </Stack>
+  );
+
   if (isError && !data) {
     return (
       <Page title={Messages.title} fullWidth>
-        <Alert severity="error" data-testid="alert-templates-load-error">
+        {header}
+        <Alert
+          severity="error"
+          sx={{ mt: 2 }}
+          data-testid="alert-templates-load-error"
+        >
           {Messages.loadError}
         </Alert>
       </Page>
@@ -162,14 +227,24 @@ export const AlertTemplates: FC = () => {
   }
 
   return (
-    <Page title={Messages.title} fullWidth>
+    <Page title={Messages.title} maxWidth="full" fillViewport footer={null}>
+      {header}
       <Stack
         sx={{
           flex: 1,
           minHeight: 0,
+          mt: 2,
           position: 'relative',
           // Clips the details pane, which slides in from below this area.
           overflow: 'hidden',
+          // The table fills the space left and scrolls inside, so the page and the pane fit the window.
+          [`& > .${paperClasses.root}`]: {
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            overflow: 'hidden',
+          },
         }}
       >
         {detailsName && !isLoading && !detailsTemplate && (
@@ -195,7 +270,10 @@ export const AlertTemplates: FC = () => {
             // The toolbar dropdowns set the column filters, so the filter row stays hidden.
             showColumnFilters: false,
             showGlobalFilter: true,
+            columnVisibility: { [TemplateColumn.DYNAMIC]: false },
           }}
+          enableStickyHeader
+          muiTableContainerProps={{ sx: { flex: 1 } }}
           getRowId={(row) => row.name}
           noDataMessage={Messages.empty}
           emptyFilterResultsMessage={Messages.emptyFiltered}
@@ -252,32 +330,68 @@ export const AlertTemplates: FC = () => {
               },
             },
           }}
-          renderTopToolbarCustomActions={() => (
-            <Stack
-              gap={2}
-              flex={1}
-              direction="row"
-              alignItems="center"
-              justifyContent="space-between"
-              flexWrap="wrap"
-            >
+          renderTopToolbarCustomActions={() =>
+            selectedTemplates.length > 0 ? (
+              <Stack
+                direction="row"
+                gap={2}
+                alignItems="center"
+                flex={1}
+                data-testid="template-selection-bar"
+              >
+                <Typography variant="body2" fontWeight={500}>
+                  {Messages.selected(selectedTemplates.length)}
+                </Typography>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<FileDownloadOutlinedIcon />}
+                  data-testid="export-selected-templates"
+                  onClick={() => selectedTemplates.forEach(download)}
+                >
+                  {Messages.actions.downloadSelected(selectedTemplates.length)}
+                </Button>
+                <Button
+                  size="small"
+                  startIcon={<CloseOutlinedIcon />}
+                  data-testid="clear-template-selection"
+                  onClick={() => setRowSelection({})}
+                >
+                  {Messages.actions.clearSelection}
+                </Button>
+              </Stack>
+            ) : (
               <Stack
                 direction="row"
                 gap={2}
                 alignItems="center"
                 flexWrap="wrap"
               >
-                {TEMPLATE_FILTERS.map(({ id, label, options }) => (
+                {filters.map(({ id, label, options, allCount }) => (
                   <FilterSelect
                     key={id}
                     id={`templates-${id}`}
                     label={label}
                     allLabel={Messages.filters.all}
+                    allCount={allCount}
                     options={options}
                     value={getFilter(id)}
                     onChange={(value) => setFilter(id, value)}
                   />
                 ))}
+                <Tooltip title={Messages.filters.dynamicOnlyHint} arrow>
+                  <FormControlLabel
+                    label={Messages.filters.dynamicOnly}
+                    control={
+                      <Switch
+                        size="small"
+                        checked={dynamicOnly}
+                        onChange={toggleDynamicOnly}
+                        data-testid="dynamic-only-switch"
+                      />
+                    }
+                  />
+                </Tooltip>
                 <Tooltip title={Messages.filters.clear} arrow>
                   <span>
                     <IconButton
@@ -291,30 +405,8 @@ export const AlertTemplates: FC = () => {
                   </span>
                 </Tooltip>
               </Stack>
-              <Stack direction="row" gap={2} alignItems="center">
-                {selectedTemplates.length > 0 && (
-                  <Button
-                    variant="outlined"
-                    startIcon={<FileDownloadOutlinedIcon />}
-                    data-testid="export-selected-templates"
-                    onClick={() => selectedTemplates.forEach(download)}
-                  >
-                    {Messages.actions.export}
-                  </Button>
-                )}
-                {canManage && (
-                  <Button
-                    variant="contained"
-                    startIcon={<AddOutlinedIcon />}
-                    data-testid="add-alert-template"
-                    onClick={() => openModal('create')}
-                  >
-                    {Messages.addButton}
-                  </Button>
-                )}
-              </Stack>
-            </Stack>
-          )}
+            )
+          }
         />
         <TemplateDetailsPane
           template={detailsTemplate}
@@ -336,7 +428,11 @@ export const AlertTemplates: FC = () => {
         open={editorMode !== null}
         mode={editorMode ?? TemplateEditorMode.CREATE}
         initialYaml={editorYaml}
-        template={modal === 'edit' ? (selected ?? undefined) : undefined}
+        template={
+          modal === 'edit' || modal === 'duplicate'
+            ? (selected ?? undefined)
+            : undefined
+        }
         onClose={closeModal}
       />
       <DeleteTemplateModal

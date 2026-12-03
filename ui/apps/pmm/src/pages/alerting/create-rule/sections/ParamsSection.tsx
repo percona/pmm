@@ -1,9 +1,14 @@
 import type { FC } from 'react';
+import Alert from '@mui/material/Alert';
 import InputAdornment from '@mui/material/InputAdornment';
+import Link from '@mui/material/Link';
 import Slider from '@mui/material/Slider';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import { SwitchInput, TextInput } from '@percona/peak-ui';
+import { Link as RouterLink } from 'react-router-dom';
+import { PMM_INVENTORY_NODES_PATH } from 'lib/constants';
 import { Controller, useFormContext } from 'react-hook-form';
 import {
   ParamType,
@@ -71,13 +76,21 @@ const FloatParamField: FC<{ param: ParamDefinition }> = ({ param }) => {
         />
       )}
       {param.overridable && (
-        <Typography
-          variant="body2"
-          color="text.secondary"
+        <Alert
+          severity="info"
+          icon={<TuneOutlinedIcon fontSize="inherit" />}
           data-testid={`param-dynamic-note-${param.name}`}
+          sx={{ mt: 1 }}
         >
-          {Messages.params.dynamicNote}
-        </Typography>
+          <Typography component="span" variant="body2" fontWeight={500}>
+            {Messages.params.dynamicTitle}
+          </Typography>{' '}
+          {Messages.params.dynamicNote}{' '}
+          <Link component={RouterLink} to={PMM_INVENTORY_NODES_PATH}>
+            {Messages.params.dynamicLink}
+          </Link>
+          .
+        </Alert>
       )}
     </Stack>
   );

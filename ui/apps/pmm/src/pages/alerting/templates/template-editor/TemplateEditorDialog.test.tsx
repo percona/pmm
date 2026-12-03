@@ -79,7 +79,7 @@ const renderEditor = (
 };
 
 const editor = () =>
-  within(screen.getByTestId('template-editor-drop-zone')).getByRole('textbox');
+  within(screen.getByTestId('template-editor-editor')).getByRole('textbox');
 const type = (value: string) =>
   fireEvent.change(editor(), { target: { value } });
 
@@ -156,22 +156,6 @@ describe('TemplateEditorDialog', () => {
     expect(screen.getByTestId('template-editor-insert-example')).toBeDisabled();
   });
 
-  it('loads a dropped .yaml file into the editor', async () => {
-    createTemplateMock.mockResolvedValue({ templates: [] });
-    renderEditor();
-    const file = new File([yamlFor('dropped', 'Dropped')], 'dropped.yaml', {
-      type: 'application/x-yaml',
-    });
-
-    fireEvent.drop(screen.getByTestId('template-editor-drop-zone'), {
-      dataTransfer: { files: [file] },
-    });
-
-    await waitFor(() =>
-      expect(editor()).toHaveValue(yamlFor('dropped', 'Dropped'))
-    );
-  });
-
   it('asks before closing with unsaved changes', async () => {
     createTemplateMock.mockResolvedValue({ templates: [] });
     const { onClose } = renderEditor();
@@ -228,8 +212,12 @@ describe('TemplateEditorDialog', () => {
 
       type(yamlFor('my_rule', 'Renamed'));
 
+      await waitFor(() =>
+        expect(screen.getByTestId('template-editor-changes')).toHaveTextContent(
+          'Summary'
+        )
+      );
       const changes = screen.getByTestId('template-editor-changes');
-      await waitFor(() => expect(changes).toHaveTextContent('Summary'));
       expect(changes).toHaveTextContent('Severity');
       expect(
         screen.getByTestId('template-editor-unsaved-count')
@@ -249,6 +237,78 @@ describe('TemplateEditorDialog', () => {
           yaml: yamlFor('my_rule', 'Renamed'),
         })
       );
+    });
+  });
+
+  describe('matches the design per mode', () => {
+    it('adding offers the example, upload and Add template', () => {
+      renderEditor();
+
+      expect(screen.getByText('New alert template')).toBeInTheDocument();
+      expect(screen.queryByTestId('template-editor-drop-hint')).toBeNull();
+      expect(screen.getByTestId('template-editor-upload')).toBeInTheDocument();
+      expect(
+        screen.getByTestId('template-editor-insert-example')
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('template-editor-submit')).toHaveTextContent(
+        'Add template'
+      );
+    });
+
+    it('duplicating names the source and adds a copy', async () => {
+      createTemplateMock.mockResolvedValue({
+        templates: [makeTemplate('my_rule_copy', 'My rule (copy)')],
+      });
+      renderEditor({
+        mode: TemplateEditorMode.DUPLICATE,
+        template: makeTemplate('my_rule', 'My rule'),
+        initialYaml: yamlFor('my_rule_copy', 'My rule (copy)'),
+      });
+
+      expect(screen.getByText('Duplicate template')).toBeInTheDocument();
+      expect(screen.getByTestId('template-editor-subtitle')).toHaveTextContent(
+        'Copy of My rule.'
+      );
+      expect(screen.queryByTestId('template-editor-insert-example')).toBeNull();
+      expect(screen.getByTestId('template-editor-submit')).toHaveTextContent(
+        'Add copy'
+      );
+      expect(
+        await screen.findByTestId('template-editor-preview-fields')
+      ).toHaveTextContent('my_rule_copy');
+    });
+
+    it('editing explains the locked name and saves changes', () => {
+      const stored = makeTemplate('my_rule', 'My rule');
+      renderEditor({
+        mode: TemplateEditorMode.EDIT,
+        template: stored,
+        initialYaml: stored.yaml,
+      });
+
+      expect(screen.getByText('Edit template')).toBeInTheDocument();
+      expect(
+        within(screen.getByTestId('template-editor-subtitle')).getByRole(
+          'link',
+          { name: 'Template format reference' }
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId('template-editor-name-locked')
+      ).toHaveTextContent('The name line is locked');
+      expect(screen.getByTestId('template-editor-submit')).toHaveTextContent(
+        'Save changes'
+      );
+    });
+
+    it('says what to fix when the server rejects the template', async () => {
+      createTemplateMock.mockRejectedValue(serverError('Bad template.'));
+      renderEditor();
+      type('templates: [');
+
+      expect(
+        await screen.findByTestId('template-editor-fix-note')
+      ).toHaveTextContent('Fix the problem to continue');
     });
   });
 });

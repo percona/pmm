@@ -474,6 +474,146 @@ describe('AlertTemplates', () => {
     expect(pane).toHaveTextContent('Reported as Emergency');
   });
 
+  it('shows the page description and the New template button in the header', async () => {
+    renderPage();
+    expect(
+      await screen.findByText(/Ready-made alert rule definitions/)
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('add-alert-template')).toHaveTextContent(
+      'New template'
+    );
+  });
+
+  it('counts templates per category, with icons, and only lists used categories', async () => {
+    const node = makeTemplate('node_one', TemplateSource.USER_API, 'Node one');
+    node.category = TemplateCategory.NODE;
+    const mysql = makeTemplate(
+      'mysql_one',
+      TemplateSource.USER_API,
+      'MySQL one'
+    );
+    mysql.category = TemplateCategory.MYSQL;
+    const mysql2 = makeTemplate(
+      'mysql_two',
+      TemplateSource.USER_API,
+      'MySQL two'
+    );
+    mysql2.category = TemplateCategory.MYSQL;
+    listTemplatesMock.mockResolvedValue({
+      totalItems: 3,
+      totalPages: 1,
+      templates: [node, mysql, mysql2],
+    });
+    renderPage();
+    await screen.findByText('Node one');
+    expect(
+      screen
+        .getByTestId(`template-category-${TemplateCategory.NODE}`)
+        .querySelector('svg')
+    ).not.toBeNull();
+
+    fireEvent.mouseDown(
+      within(screen.getByTestId('templates-category-filter')).getByRole(
+        'combobox'
+      )
+    );
+    const options = within(await screen.findByRole('listbox'))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(options).toEqual(['All3', 'MySQL2', 'Node1']);
+  });
+
+  it('filters to dynamic templates and keeps it in the URL', async () => {
+    const dynamic = makeTemplate(
+      'dynamic_one',
+      TemplateSource.BUILT_IN,
+      'Dynamic one'
+    );
+    dynamic.params = [
+      {
+        name: 'threshold',
+        summary: 'Threshold',
+        unit: ParamUnit.PERCENTAGE,
+        type: ParamType.FLOAT,
+        overridable: true,
+      },
+    ];
+    listTemplatesMock.mockResolvedValue({
+      totalItems: 2,
+      totalPages: 1,
+      templates: [
+        dynamic,
+        makeTemplate('static_one', TemplateSource.BUILT_IN, 'Static one'),
+      ],
+    });
+    renderPage();
+    await screen.findByText('Static one');
+
+    fireEvent.click(screen.getByTestId('dynamic-only-switch'));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Static one')).not.toBeInTheDocument()
+    );
+    expect(screen.getByText('Dynamic one')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        'templates.f.dynamic=true'
+      )
+    );
+  });
+
+  it('shows how many templates are selected, with download and clear', async () => {
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
+    );
+    fireEvent.click(
+      screen.getAllByRole('checkbox', { name: /toggle select row/i })[0]
+    );
+
+    const bar = await screen.findByTestId('template-selection-bar');
+    expect(bar).toHaveTextContent('1 selected');
+    expect(bar).toHaveTextContent('Download .yaml (1)');
+
+    fireEvent.click(screen.getByTestId('clear-template-selection'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('template-selection-bar')).toBeNull()
+    );
+  });
+
+  it('shows a parameter as labeled fields in the details pane', async () => {
+    const withParam = makeTemplate(
+      'cpu_one',
+      TemplateSource.BUILT_IN,
+      'CPU one'
+    );
+    withParam.params = [
+      {
+        name: 'threshold',
+        summary: 'CPU threshold',
+        unit: ParamUnit.PERCENTAGE,
+        type: ParamType.FLOAT,
+        float: { default: 80, min: 0, max: 100 },
+        overridable: true,
+      },
+    ];
+    listTemplatesMock.mockResolvedValue({
+      totalItems: 1,
+      totalPages: 1,
+      templates: [withParam],
+    });
+    renderPage('/?details=cpu_one');
+
+    const param = await screen.findByTestId('template-param-threshold');
+    expect(param).toHaveTextContent('CPU threshold80%');
+    expect(param).toHaveTextContent('Allowed range0 – 100%');
+    expect(param).toHaveTextContent('Per-node overrideDynamic');
+    expect(param).toHaveTextContent('Parameter IDthreshold');
+    expect(screen.getByTestId('template-details-tab')).not.toHaveTextContent(
+      'Datasource'
+    );
+  });
+
   it('shows an error instead of the table when templates fail to load', async () => {
     listTemplatesMock.mockRejectedValue(new Error('boom'));
     renderPage();

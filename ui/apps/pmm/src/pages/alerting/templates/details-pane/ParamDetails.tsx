@@ -1,17 +1,21 @@
 import type { FC } from 'react';
-import Stack from '@mui/material/Stack';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
 import Typography from '@mui/material/Typography';
 import DataPoint from 'components/details-pane/DataPoint';
 import { ParamType, type ParamDefinition } from 'types/alert-templates.types';
 import { beautifyUnit } from 'utils/alert-templates.utils';
 import { Messages } from './TemplateDetailsPane.messages';
 
-const formatParamDefault = (param: ParamDefinition): string => {
+const formatParamDefault = (param: ParamDefinition): string | undefined => {
   const value =
     param.float?.default ?? param.bool?.default ?? param.string?.default;
-  return value === undefined
-    ? Messages.param.noDefault
-    : `${value}${param.type === ParamType.FLOAT ? beautifyUnit(param.unit) : ''}`;
+  if (value === undefined) {
+    return undefined;
+  }
+  return param.type === ParamType.FLOAT
+    ? `${value}${beautifyUnit(param.unit)}`
+    : String(value);
 };
 
 const formatParamRange = (param: ParamDefinition): string | undefined => {
@@ -22,25 +26,36 @@ const formatParamRange = (param: ParamDefinition): string | undefined => {
   return `${min ?? '−∞'} – ${max ?? '∞'}${beautifyUnit(param.unit)}`;
 };
 
-export const ParamDetails: FC<{ param: ParamDefinition }> = ({ param }) => {
-  const range = formatParamRange(param);
-  return (
-    <DataPoint
-      title={param.summary || param.name}
-      subtitle={param.name}
-      size={{ xs: 12, md: 6, lg: 4 }}
-    >
-      <Stack gap={0.5} data-testid={`template-param-${param.name}`}>
-        <Typography variant="body2">{`${Messages.param.default}: ${formatParamDefault(param)}`}</Typography>
-        {range && (
-          <Typography variant="body2">{`${Messages.param.range}: ${range}`}</Typography>
-        )}
-        {param.overridable && (
-          <Typography variant="body2" color="text.secondary">
-            {Messages.param.overridable}
-          </Typography>
-        )}
-      </Stack>
+const Muted: FC<{ text: string }> = ({ text }) => (
+  <Typography component="span" color="text.secondary">
+    {text}
+  </Typography>
+);
+
+// One parameter as a row of labeled fields, like the Summary grid.
+export const ParamDetails: FC<{ param: ParamDefinition }> = ({ param }) => (
+  <Grid
+    container
+    columnSpacing={3}
+    data-testid={`template-param-${param.name}`}
+  >
+    <DataPoint title={param.summary || param.name} size={{ xs: 6, md: 3 }}>
+      {formatParamDefault(param) ?? <Muted text={Messages.param.noDefault} />}
     </DataPoint>
-  );
-};
+    <DataPoint title={Messages.param.range} size={{ xs: 6, md: 3 }}>
+      {formatParamRange(param) ?? <Muted text={Messages.param.anyValue} />}
+    </DataPoint>
+    <DataPoint title={Messages.param.override} size={{ xs: 6, md: 3 }}>
+      {param.overridable ? (
+        <Chip size="small" color="info" label={Messages.param.dynamic} />
+      ) : (
+        <Muted text={Messages.param.fixed} />
+      )}
+    </DataPoint>
+    <DataPoint title={Messages.param.id} size={{ xs: 6, md: 3 }}>
+      <Typography component="span" fontFamily="Roboto Mono, monospace">
+        {param.name}
+      </Typography>
+    </DataPoint>
+  </Grid>
+);

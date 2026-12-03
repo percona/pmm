@@ -1,10 +1,12 @@
 import { useMemo, type FC } from 'react';
 import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
+import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Controller, useFormContext } from 'react-hook-form';
 import type { Template } from 'types/alert-templates.types';
+import { isDynamicTemplate } from 'utils/alert-templates.utils';
 import { TEMPLATE_CATEGORY_MAP } from '../../templates/AlertTemplates.constants';
 import { Messages } from '../CreateAlertFromTemplate.messages';
 
@@ -58,7 +60,17 @@ export const TemplateSelectSection: FC<Props> = ({
           renderOption={({ key, ...props }, option) => (
             <li key={key} {...props}>
               <Stack minWidth={0}>
-                <Typography variant="body2">{labelOf(option)}</Typography>
+                <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
+                  <Typography variant="body2">{labelOf(option)}</Typography>
+                  {isDynamicTemplate(option) && (
+                    <Chip
+                      size="small"
+                      color="info"
+                      label={Messages.dynamic}
+                      data-testid={`template-option-dynamic-${option.name}`}
+                    />
+                  )}
+                </Stack>
                 <Typography
                   variant="caption"
                   color="text.secondary"

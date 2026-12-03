@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type FC } from 'react';
+import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -14,6 +14,9 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import PostAddOutlinedIcon from '@mui/icons-material/PostAddOutlined';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import { Dialog, DialogTitle } from '@percona/peak-ui';
@@ -25,9 +28,16 @@ import {
   useUpdateTemplate,
 } from 'hooks/api/useAlertTemplates';
 import type { Template } from 'types/alert-templates.types';
+import {
+  beautifyUnit,
+  formatPendingPeriod,
+  isDynamicTemplate,
+  toSeverityLabel,
+} from 'utils/alert-templates.utils';
 import { getApiErrorMessage } from 'utils/api.utils';
 import { readFileAsText } from 'utils/file.utils';
-import { TemplateOverview } from '../details-pane/TemplateOverview';
+import { AlertSeverity } from '../../status/alert-severity';
+import { CategoryLabel } from '../components/category-label';
 import { Messages } from './TemplateEditorDialog.messages';
 import {
   EXAMPLE_TEMPLATE_YAML,
@@ -44,29 +54,91 @@ interface Props {
   mode: TemplateEditorMode;
   // YAML the editor starts with; empty for a new template.
   initialYaml: string;
-  // The stored template, in edit mode.
+  // The stored template being edited or duplicated.
   template?: Template;
   onClose: () => void;
 }
 
-const PreviewCard: FC<{ template: Template }> = ({ template }) => (
-  <Paper variant="outlined" sx={{ p: 2 }}>
-    <Stack gap={2}>
-      <Stack gap={0.25}>
-        <Typography variant="h6">
-          {template.summary || template.name}
-        </Typography>
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          fontFamily="Roboto Mono, monospace"
-        >
-          {template.name}
-        </Typography>
-      </Stack>
-      <TemplateOverview template={template} />
-    </Stack>
-  </Paper>
+const PreviewRow: FC<{ label: string; children: ReactNode }> = ({
+  label,
+  children,
+}) => (
+  <>
+    <Typography variant="body2" color="text.secondary">
+      {label}
+    </Typography>
+    <Box sx={{ fontSize: 14, minWidth: 0, overflowWrap: 'anywhere' }}>
+      {children}
+    </Box>
+  </>
+);
+
+// What the server would store, in brief.
+const PreviewFields: FC<{ template: Template; highlightName?: boolean }> = ({
+  template,
+  highlightName,
+}) => (
+  <Box
+    data-testid="template-editor-preview-fields"
+    sx={{
+      display: 'grid',
+      gridTemplateColumns: '96px minmax(0, 1fr)',
+      gap: '8px 16px',
+      alignItems: 'baseline',
+    }}
+  >
+    <PreviewRow label={Messages.preview.fields.name}>
+      <Typography
+        component="span"
+        fontFamily="Roboto Mono, monospace"
+        fontSize={13}
+        color={highlightName ? 'success.main' : undefined}
+      >
+        {template.name}
+      </Typography>
+    </PreviewRow>
+    <PreviewRow label={Messages.preview.fields.summary}>
+      {template.summary}
+    </PreviewRow>
+    <PreviewRow label={Messages.preview.fields.category}>
+      <CategoryLabel category={template.category} />
+    </PreviewRow>
+    <PreviewRow label={Messages.preview.fields.severity}>
+      <AlertSeverity severity={toSeverityLabel(template.severity)} />
+    </PreviewRow>
+    <PreviewRow label={Messages.preview.fields.pending}>
+      {formatPendingPeriod(template.for) || '—'}
+    </PreviewRow>
+    <PreviewRow label={Messages.preview.fields.params}>
+      {template.params.length
+        ? template.params.map((param) => {
+            const unit = beautifyUnit(param.unit);
+            const { min, max } = param.float ?? {};
+            return (
+              <div key={param.name}>
+                {Messages.preview.param(
+                  param.name,
+                  param.float?.default !== undefined
+                    ? `${param.float.default}${unit}`
+                    : '',
+                  min !== undefined && max !== undefined
+                    ? `${min}–${max}${unit}`
+                    : ''
+                )}
+              </div>
+            );
+          })
+        : '—'}
+      {isDynamicTemplate(template) && (
+        <Chip
+          size="small"
+          color="info"
+          label={Messages.preview.dynamic}
+          sx={{ mt: 0.75 }}
+        />
+      )}
+    </PreviewRow>
+  </Box>
 );
 
 export const TemplateEditorDialog: FC<Props> = ({
@@ -79,7 +151,6 @@ export const TemplateEditorDialog: FC<Props> = ({
   const isEdit = mode === TemplateEditorMode.EDIT;
   const [yaml, setYaml] = useState(initialYaml);
   const [nameLockHint, setNameLockHint] = useState(false);
-  const [dragging, setDragging] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -141,12 +212,6 @@ export const TemplateEditorDialog: FC<Props> = ({
     }
   };
 
-  const handleDrop = (event: DragEvent<HTMLElement>) => {
-    event.preventDefault();
-    setDragging(false);
-    loadFile(event.dataTransfer.files?.[0]);
-  };
-
   const requestClose = () => {
     if (dirty && !isSaving) {
       setConfirmDiscard(true);
@@ -175,9 +240,50 @@ export const TemplateEditorDialog: FC<Props> = ({
     }
   };
 
-  const title = isEdit
-    ? Messages.title.edit(template?.name ?? '')
-    : Messages.title[mode];
+  const isDuplicate = mode === TemplateEditorMode.DUPLICATE;
+  const referenceLink = (
+    <Link href={DOCS_URL} target="_blank" rel="noopener">
+      {Messages.subtitle.reference}
+    </Link>
+  );
+  const subtitle = isEdit ? (
+    <>
+      <Typography component="span" variant="body2" fontWeight={500}>
+        {template?.summary || template?.name}
+      </Typography>
+      {' · '}
+      {referenceLink}
+    </>
+  ) : isDuplicate ? (
+    Messages.subtitle.duplicate(template?.summary || template?.name || '')
+  ) : (
+    <>
+      {`${Messages.subtitle.create} `}
+      {referenceLink}
+    </>
+  );
+  const primaryLabel = isEdit
+    ? Messages.actions.save
+    : isDuplicate
+      ? Messages.actions.addCopy
+      : Messages.actions.add;
+  const fileName = template
+    ? `${template.name}.yaml`
+    : Messages.editor.fileName;
+  const fileInput = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept=".yml,.yaml"
+      hidden
+      data-testid="template-editor-file-input"
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        loadFile(file);
+      }}
+    />
+  );
 
   return (
     <>
@@ -189,23 +295,59 @@ export const TemplateEditorDialog: FC<Props> = ({
         fullWidth
         loading={isSaving}
       >
-        <DialogTitle onClose={requestClose}>{title}</DialogTitle>
+        <DialogTitle onClose={requestClose}>
+          {Messages.title[mode]}
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            mt={0.5}
+            data-testid="template-editor-subtitle"
+          >
+            {subtitle}
+          </Typography>
+        </DialogTitle>
         <DialogContent>
           <Grid container spacing={3}>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Stack gap={1}>
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  justifyContent="space-between"
-                  flexWrap="wrap"
-                  gap={1}
-                >
-                  <Link href={DOCS_URL} target="_blank" rel="noopener">
-                    {Messages.editor.docs}
-                  </Link>
-                  <Stack direction="row" gap={1}>
-                    {!isEdit && (
+            <Grid size={{ xs: 12, md: 8 }}>
+              <Stack gap={1.5} data-testid="template-editor-editor">
+                {fileInput}
+                {isEdit && (
+                  <Alert
+                    severity="info"
+                    icon={<LockOutlinedIcon fontSize="inherit" />}
+                    data-testid="template-editor-name-locked"
+                    sx={
+                      nameLockHint
+                        ? { outline: '2px solid', outlineColor: 'info.main' }
+                        : undefined
+                    }
+                  >
+                    {Messages.editor.nameLocked}
+                  </Alert>
+                )}
+                <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    gap={1}
+                    sx={{
+                      px: 1.5,
+                      py: 0.5,
+                      borderBottom: 1,
+                      borderColor: 'divider',
+                      color: 'text.secondary',
+                    }}
+                  >
+                    <DescriptionOutlinedIcon sx={{ fontSize: 16 }} />
+                    <Typography
+                      variant="body2"
+                      fontFamily="Roboto Mono, monospace"
+                      flex={1}
+                      noWrap
+                    >
+                      {fileName}
+                    </Typography>
+                    {mode === TemplateEditorMode.CREATE && (
                       <Tooltip
                         title={
                           yaml.trim()
@@ -234,50 +376,21 @@ export const TemplateEditorDialog: FC<Props> = ({
                     >
                       {Messages.editor.upload}
                     </Button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".yml,.yaml"
-                      hidden
-                      data-testid="template-editor-file-input"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        event.target.value = '';
-                        loadFile(file);
-                      }}
-                    />
                   </Stack>
-                </Stack>
-                <Box
-                  data-testid="template-editor-drop-zone"
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={handleDrop}
-                  sx={{
-                    position: 'relative',
-                    borderRadius: 1,
-                    outline: dragging ? '2px dashed' : 'none',
-                    outlineColor: 'primary.main',
-                  }}
-                >
                   <TextField
                     fullWidth
                     multiline
-                    label={Messages.editor.label}
+                    aria-label={fileName}
                     placeholder={Messages.editor.placeholder}
                     value={yaml}
                     onChange={(event) => changeYaml(event.target.value)}
-                    helperText={
-                      isEdit && nameLockHint ? Messages.editor.nameLocked : ' '
-                    }
                     sx={{
                       '& .MuiInputBase-root': {
                         minHeight: EDITOR_MIN_HEIGHT,
                         alignItems: 'flex-start',
+                        borderRadius: 0,
                       },
+                      '& fieldset': { border: 'none' },
                       '& textarea': { outline: 'none' },
                     }}
                     slotProps={{
@@ -289,73 +402,82 @@ export const TemplateEditorDialog: FC<Props> = ({
                       },
                     }}
                   />
-                  {dragging && (
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        position: 'absolute',
-                        inset: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        bgcolor: 'action.hover',
-                        pointerEvents: 'none',
-                      }}
-                    >
-                      {Messages.editor.drop}
-                    </Typography>
-                  )}
-                </Box>
+                </Paper>
               </Stack>
             </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <Stack gap={2} data-testid="template-editor-preview">
-                <Typography variant="subtitle1">
-                  {Messages.preview.title}
-                </Typography>
-                {dryRun.isChecking && yaml.trim() && (
-                  <LinearProgress aria-label={Messages.preview.checking} />
-                )}
-                {isEdit && (
-                  <Stack
-                    direction="row"
-                    gap={1}
-                    alignItems="center"
-                    flexWrap="wrap"
-                    data-testid="template-editor-changes"
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Paper
+                variant="outlined"
+                sx={{ p: 2, bgcolor: 'action.hover' }}
+                data-testid="template-editor-preview"
+              >
+                <Stack gap={1.5}>
+                  <Typography
+                    variant="overline"
+                    color="text.secondary"
+                    lineHeight={1.4}
                   >
-                    <Typography variant="body2" color="text.secondary">
-                      {`${Messages.changes.title}:`}
-                    </Typography>
-                    {changes.length ? (
-                      changes.map((change) => (
-                        <Chip key={change} size="small" label={change} />
-                      ))
-                    ) : (
-                      <Typography variant="body2" color="text.secondary">
-                        {Messages.changes.none}
-                      </Typography>
-                    )}
-                  </Stack>
-                )}
-                {!yaml.trim() ? (
-                  <Typography variant="body2" color="text.secondary">
-                    {Messages.preview.empty}
+                    {dryRunError
+                      ? Messages.preview.validationTitle
+                      : isEdit
+                        ? Messages.preview.changesTitle
+                        : Messages.preview.title}
                   </Typography>
-                ) : dryRunError ? (
-                  <Alert
-                    severity="error"
-                    data-testid="template-editor-dry-run-error"
-                    sx={{ whiteSpace: 'pre-wrap' }}
-                  >
-                    {dryRunError}
-                  </Alert>
-                ) : (
-                  preview?.map((item) => (
-                    <PreviewCard key={item.name} template={item} />
-                  ))
-                )}
-              </Stack>
+                  {dryRun.isChecking && yaml.trim() && (
+                    <LinearProgress aria-label={Messages.preview.checking} />
+                  )}
+                  {!yaml.trim() ? (
+                    <Typography variant="body2" color="text.secondary">
+                      {Messages.preview.empty}
+                    </Typography>
+                  ) : dryRunError ? (
+                    <Alert
+                      severity="error"
+                      data-testid="template-editor-dry-run-error"
+                      sx={{ whiteSpace: 'pre-wrap' }}
+                    >
+                      <Typography variant="body2" fontWeight={500} mb={0.5}>
+                        {Messages.preview.invalid}
+                      </Typography>
+                      {dryRunError}
+                    </Alert>
+                  ) : preview?.length ? (
+                    <>
+                      <Alert severity="success">{Messages.preview.valid}</Alert>
+                      {isEdit ? (
+                        <Stack gap={1.5} data-testid="template-editor-changes">
+                          {changes.length ? (
+                            <Stack direction="row" gap={1} flexWrap="wrap">
+                              {changes.map((change) => (
+                                <Chip
+                                  key={change}
+                                  size="small"
+                                  label={change}
+                                />
+                              ))}
+                            </Stack>
+                          ) : (
+                            <Typography variant="body2" color="text.secondary">
+                              {Messages.changes.none}
+                            </Typography>
+                          )}
+                          <Typography variant="body2" color="text.secondary">
+                            {Messages.preview.editNote}
+                          </Typography>
+                        </Stack>
+                      ) : (
+                        preview.map((item) => (
+                          <PreviewFields
+                            key={item.name}
+                            template={item}
+                            highlightName={isDuplicate}
+                          />
+                        ))
+                      )}
+                    </>
+                  ) : null}
+                </Stack>
+              </Paper>
             </Grid>
           </Grid>
           {saveError && (
@@ -368,16 +490,43 @@ export const TemplateEditorDialog: FC<Props> = ({
             </Alert>
           )}
         </DialogContent>
-        <DialogActions>
-          {changes.length > 0 && (
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ mr: 'auto', pl: 2 }}
-              data-testid="template-editor-unsaved-count"
+        <DialogActions sx={{ borderTop: 1, borderColor: 'divider' }}>
+          {dryRunError ? (
+            <Stack
+              direction="row"
+              alignItems="center"
+              gap={0.5}
+              sx={{ mr: 'auto', pl: 2, color: 'error.main' }}
+              data-testid="template-editor-fix-note"
             >
-              {Messages.changes.count(changes.length)}
-            </Typography>
+              <ErrorOutlineIcon fontSize="small" />
+              <Typography variant="body2">{Messages.footer.fix}</Typography>
+            </Stack>
+          ) : (
+            changes.length > 0 && (
+              <Stack
+                direction="row"
+                alignItems="center"
+                gap={0.75}
+                sx={{ mr: 'auto', pl: 2 }}
+              >
+                <Box
+                  sx={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    bgcolor: 'warning.main',
+                  }}
+                />
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  data-testid="template-editor-unsaved-count"
+                >
+                  {Messages.changes.count(changes.length)}
+                </Typography>
+              </Stack>
+            )
           )}
           <Button
             variant="text"
@@ -392,7 +541,7 @@ export const TemplateEditorDialog: FC<Props> = ({
             disabled={!canSave}
             onClick={save}
           >
-            {isEdit ? Messages.actions.save : Messages.actions.add}
+            {primaryLabel}
           </Button>
         </DialogActions>
       </Dialog>

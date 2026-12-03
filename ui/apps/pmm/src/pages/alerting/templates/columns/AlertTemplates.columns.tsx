@@ -14,9 +14,8 @@ import {
   getSeverityBand,
 } from '../../status/alert-severity';
 import { Messages } from '../AlertTemplates.messages';
+import { CategoryLabel } from '../components/category-label';
 import {
-  TEMPLATE_CATEGORY_MAP,
-  TEMPLATE_CATEGORY_OPTIONS,
   TEMPLATE_SEVERITY_OPTIONS,
   TEMPLATE_SOURCE_MAP,
   TEMPLATE_SOURCE_OPTIONS,
@@ -65,12 +64,11 @@ export const ALERT_TEMPLATES_COLUMNS: MRT_ColumnDef<Template>[] = [
     id: TemplateColumn.CATEGORY,
     accessorKey: 'category',
     header: Messages.columns.category,
-    filterVariant: 'select',
     filterFn: 'equals',
-    filterSelectOptions: TEMPLATE_CATEGORY_OPTIONS,
     enableGlobalFilter: false,
-    Cell: ({ row: { original } }) =>
-      TEMPLATE_CATEGORY_MAP[original.category] || original.category,
+    Cell: ({ row: { original } }) => (
+      <CategoryLabel category={original.category} />
+    ),
   },
   {
     id: TemplateColumn.SEVERITY,
@@ -99,5 +97,13 @@ export const ALERT_TEMPLATES_COLUMNS: MRT_ColumnDef<Template>[] = [
     size: 110,
     Cell: ({ row: { original } }) =>
       TEMPLATE_SOURCE_MAP[getTemplateSourceKind(original)],
+  },
+  {
+    // Hidden; the toolbar's Dynamic only switch filters on it.
+    id: TemplateColumn.DYNAMIC,
+    accessorFn: (template) => String(isDynamicTemplate(template)),
+    header: Messages.dynamic,
+    filterFn: 'equals',
+    enableGlobalFilter: false,
   },
 ];

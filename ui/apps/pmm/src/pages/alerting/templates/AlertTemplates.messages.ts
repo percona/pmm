@@ -1,6 +1,9 @@
 export const Messages = {
   title: 'Alert templates',
-  addButton: 'Add template',
+  description:
+    'Ready-made alert rule definitions. Pick a template, set its thresholds, and PMM creates the alert rule for you.',
+  addButton: 'New template',
+  selected: (count: number) => `${count} selected`,
   empty: 'No alert templates found',
   emptyFiltered: 'No alert templates match the filters',
   loadError:
@@ -13,6 +16,9 @@ export const Messages = {
     severity: 'Severity',
     all: 'All',
     clear: 'Clear filters',
+    dynamicOnly: 'Dynamic only',
+    dynamicOnlyHint:
+      'Templates with a threshold you can override per node or service',
   },
   columns: {
     name: 'Name',
@@ -28,7 +34,8 @@ export const Messages = {
     duplicate: 'Duplicate…',
     copy: 'Copy YAML',
     download: 'Download .yaml',
-    export: 'Export',
+    downloadSelected: (count: number) => `Download .yaml (${count})`,
+    clearSelection: 'Clear selection',
     edit: 'Edit…',
     delete: 'Delete…',
     builtInReadOnly:

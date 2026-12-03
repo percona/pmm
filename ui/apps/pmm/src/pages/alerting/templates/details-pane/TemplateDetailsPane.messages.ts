@@ -30,12 +30,14 @@ export const Messages = {
     severity: 'Severity',
     pending: 'Pending period',
     source: 'Source',
-    datasource: 'Datasource',
   },
   param: {
-    default: 'Default',
-    range: 'Range',
+    range: 'Allowed range',
+    anyValue: 'Any value',
     noDefault: 'No default',
-    overridable: 'Can be overridden per target',
+    override: 'Per-node override',
+    dynamic: 'Dynamic',
+    fixed: 'No',
+    id: 'Parameter ID',
   },
 };

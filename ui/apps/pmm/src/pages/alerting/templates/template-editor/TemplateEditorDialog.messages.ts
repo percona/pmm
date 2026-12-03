@@ -1,29 +1,51 @@
 export const Messages = {
   title: {
-    create: 'Add alert template',
-    duplicate: 'Duplicate alert template',
-    edit: (name: string) => `Edit alert template ${name}`,
+    create: 'New alert template',
+    duplicate: 'Duplicate template',
+    edit: 'Edit template',
+  },
+  subtitle: {
+    create: 'Write or paste a template in YAML, or upload a .yaml file.',
+    reference: 'Template format reference',
+    duplicate: (summary: string) =>
+      `Copy of ${summary}. The name and summary were changed so the copy can be saved.`,
   },
   editor: {
-    label: 'Template (YAML)',
     placeholder: 'Paste the template YAML, upload a file or insert an example',
+    fileName: 'template.yaml',
     insertExample: 'Insert example',
     insertExampleDisabled: 'Clear the editor to insert the example',
     upload: 'Upload file',
-    drop: 'Drop a .yaml file to load it',
     readError: 'Failed to read the file',
     nameLocked:
-      'The name line is locked: a template keeps its name. Duplicate it to use another name.',
-    docs: 'Template format',
+      'The name line is locked because templates are identified by name. To rename, duplicate the template and delete this one.',
   },
   preview: {
     title: 'Preview',
-    empty: 'The template the server would store appears here once you add one.',
+    validationTitle: 'Validation',
+    changesTitle: 'Changes',
+    empty: 'Add a template to see what the server would store.',
     checking: 'Checking the template…',
+    valid: 'Valid template',
+    invalid: 'The template has a problem. Fix it to continue.',
     error: 'The server rejected the template',
+    fields: {
+      name: 'Name',
+      summary: 'Summary',
+      category: 'Category',
+      severity: 'Severity',
+      pending: 'Pending',
+      params: 'Parameters',
+    },
+    param: (name: string, defaultValue: string, range: string) =>
+      [name, defaultValue && `default ${defaultValue}`, range]
+        .filter(Boolean)
+        .join(' · '),
+    dynamic: 'Dynamic',
+    editNote:
+      'Saving changes only the template. Rules already created from it keep their settings.',
   },
   changes: {
-    title: 'Changed',
     none: 'No changes yet',
     count: (count: number) =>
       `${count} unsaved ${count === 1 ? 'change' : 'changes'}`,
@@ -36,6 +58,9 @@ export const Messages = {
     labels: 'Labels',
     annotations: 'Annotations',
   },
+  footer: {
+    fix: 'Fix the problem to continue',
+  },
   discard: {
     title: 'Discard unsaved changes?',
     content: 'The changes you made to this template will be lost.',
@@ -44,8 +69,9 @@ export const Messages = {
   },
   actions: {
     cancel: 'Cancel',
-    add: 'Add',
-    save: 'Save',
+    add: 'Add template',
+    addCopy: 'Add copy',
+    save: 'Save changes',
   },
   success: {
     create: 'Alert template added',

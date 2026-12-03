@@ -1,3 +1,16 @@
+import type { FC } from 'react';
+import type { SvgIconProps } from '@mui/material/SvgIcon';
+import {
+  HaproxyIcon,
+  NetworkNodeIcon,
+  PerconaIcon,
+  PerconaMoIcon,
+  PerconaMyIcon,
+  PerconaPoIcon,
+  PerconaVaIcon,
+  ProxyIcon,
+  QueryStatsIcon,
+} from '@percona/peak-ui';
 import type { FilterOption } from 'components/filter-select';
 import {
   TemplateCategory,
@@ -27,7 +40,11 @@ export enum TemplateColumn {
   CATEGORY = 'category',
   SEVERITY = 'severity',
   SOURCE = 'source',
+  DYNAMIC = 'dynamic',
 }
+
+// Toolbar switch: only templates with a threshold that can be overridden per node or service.
+export const DYNAMIC_FILTER = { id: TemplateColumn.DYNAMIC, value: 'true' };
 
 export const TEMPLATE_CATEGORY_MAP: Record<TemplateCategory, string> = {
   [TemplateCategory.UNSPECIFIED]: Messages.category.unspecified,
@@ -42,18 +59,20 @@ export const TEMPLATE_CATEGORY_MAP: Record<TemplateCategory, string> = {
   [TemplateCategory.QAN]: Messages.category.qan,
 };
 
-export const TEMPLATE_CATEGORY_OPTIONS: FilterOption[] = [
-  { value: TemplateCategory.HAPROXY, label: Messages.category.haproxy },
-  { value: TemplateCategory.MONGODB, label: Messages.category.mongodb },
-  { value: TemplateCategory.MYSQL, label: Messages.category.mysql },
-  { value: TemplateCategory.NODE, label: Messages.category.node },
-  { value: TemplateCategory.POSTGRESQL, label: Messages.category.posgresql },
-  { value: TemplateCategory.PROXYSQL, label: Messages.category.proxysql },
-  { value: TemplateCategory.QAN, label: Messages.category.qan },
-  { value: TemplateCategory.VALKEY, label: Messages.category.valkey },
-  { value: TemplateCategory.PMM, label: Messages.category.pmm },
-  { value: TemplateCategory.UNSPECIFIED, label: Messages.category.unspecified },
-];
+// The icons Inventory and the sidebar use for the same technologies.
+export const TEMPLATE_CATEGORY_ICON: Partial<
+  Record<TemplateCategory, FC<SvgIconProps>>
+> = {
+  [TemplateCategory.PMM]: PerconaIcon,
+  [TemplateCategory.MONGODB]: PerconaMoIcon,
+  [TemplateCategory.MYSQL]: PerconaMyIcon,
+  [TemplateCategory.NODE]: NetworkNodeIcon,
+  [TemplateCategory.POSTGRESQL]: PerconaPoIcon,
+  [TemplateCategory.PROXYSQL]: ProxyIcon,
+  [TemplateCategory.VALKEY]: PerconaVaIcon,
+  [TemplateCategory.HAPROXY]: HaproxyIcon,
+  [TemplateCategory.QAN]: QueryStatsIcon,
+};
 
 export const TEMPLATE_SOURCE_MAP: Record<TemplateSourceKind, string> = {
   [TemplateSourceKind.BUILT_IN]: Messages.source.builtIn,
@@ -67,24 +86,6 @@ export const TEMPLATE_SOURCE_OPTIONS: FilterOption[] = [
 
 // Templates are filtered by severity band, as alerts are: Emergency matches Critical.
 export const TEMPLATE_SEVERITY_OPTIONS: FilterOption[] = SEVERITY_BAND_OPTIONS;
-
-export const TEMPLATE_FILTERS = [
-  {
-    id: TemplateColumn.CATEGORY,
-    label: Messages.filters.category,
-    options: TEMPLATE_CATEGORY_OPTIONS,
-  },
-  {
-    id: TemplateColumn.SOURCE,
-    label: Messages.filters.source,
-    options: TEMPLATE_SOURCE_OPTIONS,
-  },
-  {
-    id: TemplateColumn.SEVERITY,
-    label: Messages.filters.severity,
-    options: TEMPLATE_SEVERITY_OPTIONS,
-  },
-];
 
 export const EDITOR_MODES: Partial<
   Record<NonNullable<AlertTemplatesModalType>, TemplateEditorMode>
