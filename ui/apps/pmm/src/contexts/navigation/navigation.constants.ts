@@ -5,6 +5,7 @@ import {
   PMM_NEW_NAV_PATH,
   EXTENSIONS_ATW_PATH,
   EXTENSIONS_MYSQL_BACKUPS_PATH,
+  OM_PATH,
   PMM_ADD_SERVICE_URL,
   PMM_INVENTORY_NODES_PATH,
   PMM_INVENTORY_PATH,
@@ -18,23 +19,23 @@ import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import ExploreOutlined from '@mui/icons-material/ExploreOutlined';
 import Groups from '@mui/icons-material/Groups';
 import HelpOutline from '@mui/icons-material/HelpOutline';
+import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 import Logout from '@mui/icons-material/Logout';
 import MemoryOutlined from '@mui/icons-material/MemoryOutlined';
-import NorthEast from '@mui/icons-material/NorthEast';
 import NotificationsOutlined from '@mui/icons-material/NotificationsOutlined';
-import Restore from '@mui/icons-material/Restore';
-import Search from '@mui/icons-material/Search';
-import Security from '@mui/icons-material/Security';
 import SettingsApplicationsOutlined from '@mui/icons-material/SettingsApplicationsOutlined';
 import SettingsBackupRestore from '@mui/icons-material/SettingsBackupRestore';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import PageviewOutlined from '@mui/icons-material/PageviewOutlined';
+import Search from '@mui/icons-material/Search';
+import TrackChanges from '@mui/icons-material/TrackChanges';
+import { createElement } from 'react';
+import { PreviewChip } from 'components/preview-chip';
 import {
   CirclesExtIcon,
   Graph4Icon,
   Graph5Icon,
   HaproxyIcon,
-  HomeIcon,
   NetworkIntelligenceIcon,
   NetworkNodeIcon,
   PerconaMoIcon,
@@ -46,33 +47,12 @@ import {
   SearchInsightsIcon,
   SupportDiagnosticsIcon,
 } from '@percona/peak-ui';
+import {
+  OM_ROUTE_AUTOMATIONS,
+  OM_ROUTE_NODES,
+  OM_ROUTE_SETTINGS,
+} from '@pmm/plugins-om';
 import { NavItem } from 'types/navigation.types';
-
-export const NAV_DIVIDERS: Record<'home' | 'inventory' | 'backups', NavItem> = {
-  home: {
-    id: 'home-divider',
-    type: 'menu-divider',
-  },
-  inventory: {
-    id: 'inventory-divider',
-    type: 'menu-divider',
-  },
-  backups: {
-    id: 'backups-divider',
-    type: 'menu-divider',
-  },
-};
-
-export const NAV_HOME_PAGE: NavItem = {
-  id: 'home-page',
-  icon: HomeIcon,
-  text: 'Home page',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/`,
-  matches: [
-    `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-home/home-dashboard`,
-    `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-home`,
-  ],
-};
 
 //
 // MySQL dashboards
@@ -355,26 +335,6 @@ export const NAV_OS: NavItem = {
 };
 
 //
-// HAProxy
-//
-export const NAV_HAPROXY: NavItem = {
-  id: 'haproxy',
-  icon: HaproxyIcon,
-  text: 'HAProxy',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/haproxy-instance-summary/haproxy-instance-summary`,
-};
-
-//
-// ProxySQL
-//
-export const NAV_PROXYSQL: NavItem = {
-  id: 'proxysql',
-  icon: ProxyIcon,
-  text: 'ProxySQL',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/proxysql-instance-summary/proxysql-instance-summary`,
-};
-
-//
 // Valkey
 //
 export const NAV_VALKEY: NavItem = {
@@ -417,7 +377,7 @@ export const NAV_VALKEY: NavItem = {
       id: 'valkey-cluster-details',
       text: 'Cluster Details',
       icon: Graph5Icon,
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/valkey-cluster-details/valkey-redis-cluster-detail`,
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/valkey-cluster-details/valkey-redis-cluster-details`,
     },
     {
       id: 'valkey-replication',
@@ -452,49 +412,68 @@ export const NAV_VALKEY: NavItem = {
 export const NAV_QAN: NavItem = {
   id: 'qan',
   icon: QueryStatsIcon,
-  text: 'Query Analytics (QAN)',
+  text: 'Query analytics',
   url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-qan/pmm-query-analytics`,
-  matches: ['*', `${PMM_NEW_NAV_PATH}/rta/*`],
+  matches: ['*'],
+};
+
+// Stored query metrics and live query sessions are separate jobs, so each is
+// its own entry rather than a tab inside one Query analytics page.
+export const NAV_REALTIME_QUERIES: NavItem = {
+  id: 'realtime-queries',
+  icon: TrackChanges,
+  text: 'Real-time queries',
+  url: `${PMM_NEW_NAV_PATH}/rta`,
+  matches: ['*'],
 };
 
 //
-// Real-Time Query Analytics (RTA)
+// Dashboards
 //
-export const NAV_RTA: NavItem = {
-  id: 'rta',
-  icon: QueryStatsIcon,
-  text: 'Real-Time Query Analysis',
-  url: `${PMM_NEW_NAV_PATH}/rta/selection`,
-};
-
-//
-// All Dashbaords
-//
+// Grafana pages under /dashboard with no entry of their own, such as a new
+// dashboard or an import, highlight the group.
 export const NAV_DASHBOARDS: NavItem = {
   id: 'dashboards',
   icon: DashboardOutlined,
-  text: 'All dashboards',
+  text: 'Dashboards',
   url: `${PMM_NEW_NAV_GRAFANA_PATH}/dashboards`,
+  matches: [`${PMM_NEW_NAV_GRAFANA_PATH}/dashboard/*`],
 };
 
 export const NAV_DASHBOARDS_BROWSE: NavItem = {
   id: 'dashboards-browse',
   icon: SearchInsightsIcon,
-  text: 'Browse all dashboards',
+  text: 'All dashboards',
   url: `${PMM_NEW_NAV_GRAFANA_PATH}/dashboards`,
+  matches: ['*'],
+};
+
+export const NAV_PROXYSQL: NavItem = {
+  id: 'proxysql',
+  icon: ProxyIcon,
+  text: 'ProxySQL',
+  url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/proxysql-instance-summary/proxysql-instance-summary`,
+};
+
+export const NAV_HAPROXY: NavItem = {
+  id: 'haproxy',
+  icon: HaproxyIcon,
+  text: 'HAProxy',
+  url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/haproxy-instance-summary/haproxy-instance-summary`,
 };
 
 export const NAV_DASHBOARDS_SHARED: NavItem = {
   id: 'dashboards-shared',
   text: 'Shared dashboards',
   url: `${PMM_NEW_NAV_GRAFANA_PATH}/dashboard/public`,
+  matches: ['*'],
 };
 
 export const NAV_DASHBOARDS_PLAYLISTS: NavItem = {
   id: 'dashboards-playlists',
   text: 'Playlists',
   url: `${PMM_NEW_NAV_GRAFANA_PATH}/playlists`,
-  matches: ['*', `${PMM_NEW_NAV_GRAFANA_PATH}/playlists/play/:id`],
+  matches: ['*'],
 };
 
 export const NAV_DASHBOARDS_SNAPSHOTS: NavItem = {
@@ -504,7 +483,7 @@ export const NAV_DASHBOARDS_SNAPSHOTS: NavItem = {
   matches: ['*'],
 };
 
-export const NAV_DASHBOARDS_LIBRARY_PANELS = {
+export const NAV_DASHBOARDS_LIBRARY_PANELS: NavItem = {
   id: 'dashboards-library-panels',
   text: 'Library panels',
   url: `${PMM_NEW_NAV_GRAFANA_PATH}/library-panels`,
@@ -514,28 +493,48 @@ export const NAV_DASHBOARDS_LIBRARY_PANELS = {
 //
 // Explore
 //
-export const NAV_EXPLORE_METRICS: NavItem = {
-  id: 'explore-metrics',
-  text: 'Explore metrics',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/explore/metrics`,
-  matches: ['*'],
-};
-
-export const NAV_EXPLORE_BUILDER: NavItem = {
-  id: 'explore-promql-builder',
-  text: 'PromQL builder',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/explore`,
-};
 
 export const NAV_EXPLORE: NavItem = {
   id: 'explore',
   icon: ExploreOutlined,
-  text: 'Explore',
+  text: 'Explore data',
   url: `${PMM_NEW_NAV_GRAFANA_PATH}/explore`,
   matches: [
     `${PMM_NEW_NAV_GRAFANA_PATH}/drilldown`,
     `${PMM_NEW_NAV_GRAFANA_PATH}/a/:appId/explore`,
   ],
+};
+
+// The Grafana Metrics Drilldown plugin, which PMM doesn't ship.
+export const METRICS_DRILLDOWN_APP = 'grafana-metricsdrilldown-app';
+
+// Listed only with that plugin, which opens it on its own pages.
+export const NAV_EXPLORE_METRICS: NavItem = {
+  id: 'explore-metrics',
+  icon: InsightsOutlined,
+  text: 'Explore metrics',
+  url: `${PMM_NEW_NAV_GRAFANA_PATH}/explore/metrics`,
+  matches: ['*', `${PMM_NEW_NAV_GRAFANA_PATH}/a/${METRICS_DRILLDOWN_APP}/*`],
+};
+
+//
+// PMM Extensions apps
+//
+// They are a technical preview.
+const TECH_PREVIEW: Pick<NavItem, 'badge' | 'badgeAlwaysVisible'> = {
+  badge: createElement(PreviewChip, { level: 'tech' }),
+  badgeAlwaysVisible: true,
+};
+
+// The ATW app runs diagnostic checks against monitored databases; sending the
+// results to a Percona Support case is one action inside it, not its purpose.
+export const NAV_DIAGNOSTICS: NavItem = {
+  id: 'extensions-atw',
+  icon: SupportDiagnosticsIcon,
+  text: 'Diagnostics',
+  url: EXTENSIONS_ATW_PATH,
+  matches: ['*'],
+  ...TECH_PREVIEW,
 };
 
 //
@@ -646,17 +645,20 @@ export const NAV_INVENTORY: NavItem = {
   url: PMM_INVENTORY_PATH,
   children: [
     {
-      id: 'add-instance',
-      url: PMM_ADD_SERVICE_URL,
-      text: 'Add service',
-      matches: [`${PMM_ADD_SERVICE_URL}/:type`],
-    },
-    {
       id: 'inventory-services',
       text: 'Services',
       isDefault: true,
       url: PMM_INVENTORY_SERVICES_PATH,
-      matches: ['*', `${PMM_NEW_NAV_GRAFANA_PATH}/edit-instance/*`],
+      matches: [
+        '*',
+        `${PMM_NEW_NAV_GRAFANA_PATH}/edit-instance/*`,
+        PMM_ADD_SERVICE_URL,
+        `${PMM_ADD_SERVICE_URL}/:type`,
+      ],
+      action: {
+        label: 'Add a service',
+        url: PMM_ADD_SERVICE_URL,
+      },
     },
     {
       id: 'inventory-nodes',
@@ -667,37 +669,17 @@ export const NAV_INVENTORY: NavItem = {
   ],
 };
 
-//
-// Backups
-//
-export const NAV_BACKUPS: NavItem = {
-  id: 'backups',
-  icon: SettingsBackupRestore,
-  text: 'Backups',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/inventory`,
-  children: [
-    {
-      id: 'backup-inventory',
-      text: 'All backups',
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/inventory`,
-      matches: [`${PMM_NEW_NAV_GRAFANA_PATH}/backup/new`],
-    },
-    {
-      id: 'scheduled-backups',
-      text: 'Scheduled backup jobs',
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/scheduled`,
-    },
-    {
-      id: 'restore-history',
-      text: 'Restores',
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/restore`,
-    },
-    {
-      id: 'storage-locations',
-      text: 'Storage locations',
-      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/locations`,
-    },
-  ],
+export const section = (id: string, text: string): NavItem => ({
+  id: `section-${id}`,
+  type: 'menu-section',
+  text,
+});
+
+export const NAV_SECTIONS = {
+  technologies: section('technologies', 'Monitor'),
+  analysis: section('analysis', 'Analyze'),
+  browse: section('browse', 'Browse'),
+  administration: section('administration', 'Administer'),
 };
 
 //
@@ -736,7 +718,7 @@ export const NAV_CONFIGURATION: NavItem = {
     },
     {
       id: 'org-management',
-      text: 'Org. management',
+      text: 'Organization',
       url: `${PMM_NEW_NAV_GRAFANA_PATH}/admin/orgs`,
       children: [
         {
@@ -757,35 +739,30 @@ export const NAV_CONFIGURATION: NavItem = {
         },
       ],
     },
-  ],
-};
-
-//
-// Users and Access
-//
-export const NAV_USERS_AND_ACCESS: NavItem = {
-  id: 'users-and-access',
-  icon: Security,
-  text: 'Users and access',
-  url: PMM_NEW_NAV_GRAFANA_PATH + '/admin/access',
-  children: [
     {
-      id: 'users',
-      text: 'Users',
-      url: PMM_NEW_NAV_GRAFANA_PATH + '/admin/users',
-      matches: ['*'],
-    },
-    {
-      id: 'teams',
-      text: 'Teams',
-      url: PMM_NEW_NAV_GRAFANA_PATH + '/org/teams',
-      matches: ['*'],
-    },
-    {
-      id: 'service-accounts',
-      text: 'Services accounts',
-      url: PMM_NEW_NAV_GRAFANA_PATH + '/org/serviceaccounts',
-      matches: ['*'],
+      id: 'users-and-access',
+      text: 'Users and access',
+      url: PMM_NEW_NAV_GRAFANA_PATH + '/admin/access',
+      children: [
+        {
+          id: 'users',
+          text: 'Users',
+          url: PMM_NEW_NAV_GRAFANA_PATH + '/admin/users',
+          matches: ['*'],
+        },
+        {
+          id: 'teams',
+          text: 'Teams',
+          url: PMM_NEW_NAV_GRAFANA_PATH + '/org/teams',
+          matches: ['*'],
+        },
+        {
+          id: 'service-accounts',
+          text: 'Service accounts',
+          url: PMM_NEW_NAV_GRAFANA_PATH + '/org/serviceaccounts',
+          matches: ['*'],
+        },
+      ],
     },
   ],
 };
@@ -892,44 +869,81 @@ export const NAV_HIGH_AVAILABILITY: NavItem = {
   url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-ha-health-overview/pmm-ha-health-overview`,
 };
 
-export const NAV_HIGH_AVAILABILITY_OVERVIEW: NavItem = {
-  id: 'high-availability-overview',
-  icon: PageviewOutlined,
-  text: 'Overview',
-  url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-ha-health-overview/pmm-ha-health-overview`,
-};
-
-export const NAV_HIGH_AVAILABILITY_NODES: NavItem = {
-  id: 'high-availability-nodes',
-  icon: NorthEast,
-  text: 'Identify Nodes',
-  url: `${PMM_INVENTORY_NODES_PATH}?nodes.f.isPmmServerNode=true`,
-};
-
 //
 // Apps
 //
-// Section grouping the PMM Extensions apps. It has no page of its own: a collapsible nav
-// item takes its link from its first child, so the header opens whichever app
-// leads the group.
-export const NAV_MANAGEMENT: NavItem = {
-  id: 'management',
+export const NAV_APPS: NavItem = {
+  id: 'apps',
   icon: AppsRounded,
   text: 'Apps',
 };
 
-export const NAV_EXTENSIONS_ATW: NavItem = {
-  id: 'extensions-atw',
-  icon: SupportDiagnosticsIcon,
-  text: 'Support diagnostics',
-  url: EXTENSIONS_ATW_PATH,
-  matches: ['*'],
+export const NAV_OM: NavItem = {
+  id: 'om',
+  text: 'Operations for MongoDB',
+  url: OM_PATH,
+  badge: createElement(PreviewChip, { level: 'developer' }),
+  badgeAlwaysVisible: true,
+  children: [
+    {
+      id: 'om-fleet',
+      text: 'Fleet',
+      url: OM_PATH,
+    },
+    {
+      // Its install form, at nodes/install, starts from a node selection here.
+      id: 'om-nodes',
+      text: 'Nodes',
+      url: `${OM_PATH}/${OM_ROUTE_NODES}`,
+      matches: ['*'],
+    },
+    {
+      id: 'om-automations',
+      text: 'Automations',
+      url: `${OM_PATH}/${OM_ROUTE_AUTOMATIONS}`,
+    },
+    {
+      id: 'om-settings',
+      text: 'Settings',
+      url: `${OM_PATH}/${OM_ROUTE_SETTINGS}`,
+    },
+  ],
+};
+
+export const NAV_BACKUPS: NavItem = {
+  id: 'backups',
+  icon: SettingsBackupRestore,
+  text: 'Backups',
+  url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/inventory`,
+  children: [
+    {
+      id: 'backup-inventory',
+      text: 'All backups',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/inventory`,
+      matches: [`${PMM_NEW_NAV_GRAFANA_PATH}/backup/new`],
+    },
+    {
+      id: 'scheduled-backups',
+      text: 'Scheduled backup jobs',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/scheduled`,
+    },
+    {
+      id: 'restore-history',
+      text: 'Restores',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/restore`,
+    },
+    {
+      id: 'storage-locations',
+      text: 'Storage locations',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/backup/locations`,
+    },
+  ],
 };
 
 export const NAV_EXTENSIONS_MYSQL_BACKUPS: NavItem = {
   id: 'extensions-mysql-backups',
-  icon: Restore,
   text: 'MySQL Backups',
   url: EXTENSIONS_MYSQL_BACKUPS_PATH,
   matches: ['*'],
+  ...TECH_PREVIEW,
 };
