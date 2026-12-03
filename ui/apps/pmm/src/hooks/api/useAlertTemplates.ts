@@ -120,11 +120,17 @@ interface TemplateDryRunParams {
   yaml: string;
   // Set when editing: the template is checked as an update of this one.
   name?: string;
+  // False skips the check, e.g. while the YAML doesn't parse.
+  enabled?: boolean;
 }
 
 // Checks the YAML on the server once typing pauses; a newer YAML cancels the call
 // for the older one. `data` holds the templates the server would store.
-export const useTemplateDryRun = ({ yaml, name }: TemplateDryRunParams) => {
+export const useTemplateDryRun = ({
+  yaml,
+  name,
+  enabled = true,
+}: TemplateDryRunParams) => {
   const debouncedYaml = useDebouncedValue(yaml, DRY_RUN_DELAY_MS);
 
   const query = useQuery<Template[], Error>({
@@ -141,7 +147,7 @@ export const useTemplateDryRun = ({ yaml, name }: TemplateDryRunParams) => {
           ]
         : (await createTemplate({ yaml: debouncedYaml, dryRun: true }, signal))
             .templates,
-    enabled: debouncedYaml.trim() !== '',
+    enabled: enabled && debouncedYaml.trim() !== '',
     retry: false,
     gcTime: 0,
   });
@@ -149,6 +155,6 @@ export const useTemplateDryRun = ({ yaml, name }: TemplateDryRunParams) => {
   return {
     ...query,
     // True while the user is typing or the check runs, so the result may be stale.
-    isChecking: yaml !== debouncedYaml || query.isFetching,
+    isChecking: enabled && (yaml !== debouncedYaml || query.isFetching),
   };
 };

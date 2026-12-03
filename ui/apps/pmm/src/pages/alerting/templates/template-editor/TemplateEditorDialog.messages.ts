@@ -10,6 +10,10 @@ export const Messages = {
     duplicate: (summary: string) =>
       `Copy of ${summary}. The name and summary were changed so the copy can be saved.`,
   },
+  syntax: {
+    title: (line: number, column: number) =>
+      `YAML syntax error at line ${line}, column ${column}`,
+  },
   editor: {
     placeholder: 'Paste the template YAML, upload a file or insert an example',
     fileName: 'template.yaml',
@@ -46,7 +50,15 @@ export const Messages = {
       'Saving changes only the template. Rules already created from it keep their settings.',
   },
   changes: {
-    none: 'No changes yet',
+    noChanges: 'No changes yet',
+    none: 'none',
+    anyValue: 'any value',
+    yes: 'yes',
+    no: 'no',
+    paramDefault: (name: string) => `${name} default`,
+    paramRange: (name: string) => `${name} range`,
+    paramOverride: (name: string) => `${name} per-node override`,
+    paramOther: (name: string) => `${name} definition`,
     count: (count: number) =>
       `${count} unsaved ${count === 1 ? 'change' : 'changes'}`,
     summary: 'Summary',

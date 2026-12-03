@@ -43,3 +43,22 @@ describe('ScriptEditorInput line numbers', () => {
     expect(container.querySelectorAll('pre span[aria-hidden]')).toHaveLength(0);
   });
 });
+
+describe('ScriptEditorInput line marks', () => {
+  it('tags marked lines when line numbers are on', () => {
+    const { container } = render(
+      <ScriptEditorInput
+        value={'a: 1\nb: 2\nc: 3'}
+        onChange={vi.fn()}
+        language="yaml"
+        lineNumbers
+        lineMarks={{ 1: 'locked', 3: 'error' }}
+      />
+    );
+
+    const marks = Array.from(container.querySelectorAll('pre > div')).map(
+      (line) => line.getAttribute('data-line-mark')
+    );
+    expect(marks).toEqual(['locked', null, 'error']);
+  });
+});

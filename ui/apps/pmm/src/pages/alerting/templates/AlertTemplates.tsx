@@ -281,7 +281,6 @@ export const AlertTemplates: FC = () => {
           enableColumnFilters
           enableColumnActions={false}
           enableHiding={false}
-          enableColumnPinning
           // Search is always open and filters live in the toolbar, so no toggle buttons.
           // MRT falls back to its default buttons for null, hence the empty fragment.
           renderToolbarInternalActions={() => <></>}
@@ -336,7 +335,6 @@ export const AlertTemplates: FC = () => {
                 direction="row"
                 gap={2}
                 alignItems="center"
-                flex={1}
                 data-testid="template-selection-bar"
               >
                 <Typography variant="body2" fontWeight={500}>
@@ -362,8 +360,9 @@ export const AlertTemplates: FC = () => {
               </Stack>
             ) : (
               <Stack
-                direction="row"
                 gap={2}
+                flex={1}
+                direction="row"
                 alignItems="center"
                 flexWrap="wrap"
               >

@@ -14,16 +14,16 @@ import {
 } from 'utils/testUtils';
 import * as templatesApi from 'api/alert-templates';
 import {
+  ParamType,
+  ParamUnit,
   Severity,
   type Template,
   TemplateCategory,
   TemplateSource,
 } from 'types/alert-templates.types';
 import { TemplateEditorDialog } from './TemplateEditorDialog';
-import {
-  EXAMPLE_TEMPLATE_YAML,
-  TemplateEditorMode,
-} from './TemplateEditorDialog.utils';
+import { TemplateEditorMode } from './TemplateEditorDialog.types';
+import { EXAMPLE_TEMPLATE_YAML } from './TemplateEditorDialog.utils';
 
 vi.mock('api/alert-templates');
 
@@ -122,7 +122,7 @@ describe('TemplateEditorDialog', () => {
     createTemplateMock.mockResolvedValue({ templates: [] });
     renderEditor();
 
-    type('templates: [');
+    type('templates: []');
     type(yamlFor('a', 'A'));
     await act(() => vi.advanceTimersByTimeAsync(500));
     vi.useRealTimers();
@@ -140,7 +140,7 @@ describe('TemplateEditorDialog', () => {
     );
     renderEditor();
 
-    type('templates: [');
+    type('templates: []');
 
     expect(
       await screen.findByTestId('template-editor-dry-run-error')
@@ -304,11 +304,109 @@ describe('TemplateEditorDialog', () => {
     it('says what to fix when the server rejects the template', async () => {
       createTemplateMock.mockRejectedValue(serverError('Bad template.'));
       renderEditor();
-      type('templates: [');
+      type('templates: []');
 
       expect(
         await screen.findByTestId('template-editor-fix-note')
       ).toHaveTextContent('Fix the problem to continue');
+    });
+  });
+
+  describe('syntax check and line marks', () => {
+    const lineMark = (line: number) =>
+      within(screen.getByTestId('template-editor-editor'))
+        .getAllByText(String(line))
+        .map((el) =>
+          el.closest('[data-line-mark]')?.getAttribute('data-line-mark')
+        )
+        .find(Boolean);
+
+    it('reports a YAML syntax error at once, marks its line and skips the server', async () => {
+      renderEditor();
+      type('templates:\n  - name: [broken\n');
+
+      const error = await screen.findByTestId('template-editor-syntax-error');
+      expect(error).toHaveTextContent('YAML syntax error at line');
+      expect(lineMark(3) ?? lineMark(2)).toBe('error');
+      expect(screen.getByTestId('template-editor-submit')).toBeDisabled();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(createTemplateMock).not.toHaveBeenCalled();
+    });
+
+    it('marks the lines a duplicate rewrote', () => {
+      createTemplateMock.mockResolvedValue({ templates: [] });
+      const source = makeTemplate('my_rule', 'My rule');
+      renderEditor({
+        mode: TemplateEditorMode.DUPLICATE,
+        template: source,
+        initialYaml: yamlFor('my_rule_copy', 'My rule (copy)'),
+      });
+
+      expect(lineMark(2)).toBe('changed');
+      expect(lineMark(3)).toBe('changed');
+      expect(lineMark(4)).toBeUndefined();
+    });
+
+    it('locks the name line and marks edited lines', () => {
+      updateTemplateMock.mockResolvedValue({
+        template: makeTemplate('my_rule', 'My rule'),
+      });
+      const stored = makeTemplate('my_rule', 'My rule');
+      renderEditor({
+        mode: TemplateEditorMode.EDIT,
+        template: stored,
+        initialYaml: stored.yaml,
+      });
+      expect(lineMark(2)).toBe('locked');
+      expect(lineMark(3)).toBeUndefined();
+
+      type(yamlFor('my_rule', 'Renamed'));
+      expect(lineMark(3)).toBe('changed');
+    });
+
+    it('shows old and new values of what changed', async () => {
+      const stored = {
+        ...makeTemplate('my_rule', 'My rule'),
+        params: [
+          {
+            name: 'threshold',
+            summary: 'Lag',
+            unit: ParamUnit.SECONDS,
+            type: ParamType.FLOAT,
+            float: { default: 60, min: 0, max: 86400 },
+          },
+        ],
+      };
+      updateTemplateMock.mockImplementation(async ({ yaml }) => ({
+        template: yaml.includes('Renamed')
+          ? {
+              ...stored,
+              summary: 'Renamed',
+              params: [
+                {
+                  ...stored.params[0],
+                  float: { default: 120, min: 0, max: 86400 },
+                },
+              ],
+            }
+          : stored,
+      }));
+      renderEditor({
+        mode: TemplateEditorMode.EDIT,
+        template: stored,
+        initialYaml: stored.yaml,
+      });
+
+      type(yamlFor('my_rule', 'Renamed'));
+
+      await waitFor(() =>
+        expect(screen.getByTestId('template-editor-changes')).toHaveTextContent(
+          'Summary: My rule → Renamed'
+        )
+      );
+      expect(screen.getByTestId('template-editor-changes')).toHaveTextContent(
+        'threshold default: 60s → 120s'
+      );
     });
   });
 });

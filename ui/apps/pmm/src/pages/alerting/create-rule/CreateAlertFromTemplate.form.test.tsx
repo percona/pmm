@@ -22,6 +22,7 @@ import {
   TemplateSource,
 } from 'types/alert-templates.types';
 import { CreateAlertFromTemplate } from './CreateAlertFromTemplate';
+import { Messages } from './CreateAlertFromTemplate.messages';
 
 vi.mock('api/alert-templates');
 vi.mock('hooks/api/useFolders', async (importOriginal) => ({
@@ -234,7 +235,7 @@ describe('CreateAlertFromTemplate form', () => {
     const note = screen.getByTestId('param-dynamic-note-threshold');
     expect(note).toHaveTextContent('Dynamic threshold.');
     expect(
-      within(note).getByRole('link', { name: 'Inventory, Nodes' })
+      within(note).getByRole('link', { name: Messages.params.dynamicLink })
     ).toHaveAttribute('href', expect.stringContaining('/inventory/nodes'));
   });
 

@@ -1,2 +1,2 @@
 export { TemplateEditorDialog } from './TemplateEditorDialog';
-export { TemplateEditorMode } from './TemplateEditorDialog.utils';
+export { TemplateEditorMode } from './TemplateEditorDialog.types';

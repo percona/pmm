@@ -60,7 +60,12 @@ export const TemplateSelectSection: FC<Props> = ({
           renderOption={({ key, ...props }, option) => (
             <li key={key} {...props}>
               <Stack minWidth={0}>
-                <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
+                <Stack
+                  direction="row"
+                  alignItems="center"
+                  justifyContent="space-between"
+                  gap={1}
+                >
                   <Typography variant="body2">{labelOf(option)}</Typography>
                   {isDynamicTemplate(option) && (
                     <Chip

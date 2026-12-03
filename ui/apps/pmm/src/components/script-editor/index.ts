@@ -1,1 +1,5 @@
-export { ScriptEditorInput } from './ScriptEditorInput';
+export {
+  ScriptEditorInput,
+  type LineMarkTone,
+  type LineMarks,
+} from './ScriptEditorInput';

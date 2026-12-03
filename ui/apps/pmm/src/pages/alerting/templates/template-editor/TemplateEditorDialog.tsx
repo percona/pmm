@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FC,
+  type ReactNode,
+} from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -21,7 +28,7 @@ import PostAddOutlinedIcon from '@mui/icons-material/PostAddOutlined';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import { Dialog, DialogTitle } from '@percona/peak-ui';
 import { enqueueSnackbar } from 'notistack';
-import { ScriptEditorInput } from 'components/script-editor';
+import { ScriptEditorInput, type LineMarks } from 'components/script-editor';
 import {
   useCreateTemplate,
   useTemplateDryRun,
@@ -39,10 +46,13 @@ import { readFileAsText } from 'utils/file.utils';
 import { AlertSeverity } from '../../status/alert-severity';
 import { CategoryLabel } from '../components/category-label';
 import { Messages } from './TemplateEditorDialog.messages';
+import { TemplateEditorMode } from './TemplateEditorDialog.types';
 import {
   EXAMPLE_TEMPLATE_YAML,
-  TemplateEditorMode,
+  getChangedLines,
   getTemplateName,
+  getTemplateNameLine,
+  getYamlSyntaxError,
   listTemplateChanges,
 } from './TemplateEditorDialog.utils';
 
@@ -164,10 +174,38 @@ export const TemplateEditorDialog: FC<Props> = ({
     }
   }, [open, initialYaml]);
 
+  // Parsed in the browser first: a syntax error shows at once and skips the server check.
+  const syntaxError = useMemo(
+    () => (yaml.trim() ? getYamlSyntaxError(yaml) : undefined),
+    [yaml]
+  );
   const dryRun = useTemplateDryRun({
     yaml: open ? yaml : '',
     name: isEdit ? template?.name : undefined,
+    enabled: !syntaxError,
   });
+  // Duplicate marks what it rewrote in the source; edit marks what changed since opening.
+  const lineMarks = useMemo<LineMarks>(() => {
+    const marks: LineMarks = {};
+    const baseline = isEdit
+      ? initialYaml
+      : mode === TemplateEditorMode.DUPLICATE
+        ? template?.yaml
+        : undefined;
+    if (baseline) {
+      getChangedLines(baseline, yaml).forEach((line) => {
+        marks[line] = 'changed';
+      });
+    }
+    const nameLine = isEdit ? getTemplateNameLine(yaml) : undefined;
+    if (nameLine) {
+      marks[nameLine] = 'locked';
+    }
+    if (syntaxError) {
+      marks[syntaxError.line] = 'error';
+    }
+    return marks;
+  }, [isEdit, mode, initialYaml, template?.yaml, yaml, syntaxError]);
   const { mutateAsync: createTemplate, isPending: isCreating } =
     useCreateTemplate();
   const { mutateAsync: updateTemplate, isPending: isUpdating } =
@@ -184,7 +222,9 @@ export const TemplateEditorDialog: FC<Props> = ({
     isEdit && template && preview?.[0]
       ? listTemplateChanges(template, preview[0])
       : [];
+  const hasProblem = !!syntaxError || !!dryRunError;
   const canSave =
+    !syntaxError &&
     !!preview?.length &&
     !dryRun.isChecking &&
     !dryRun.error &&
@@ -294,6 +334,8 @@ export const TemplateEditorDialog: FC<Props> = ({
         maxWidth="lg"
         fullWidth
         loading={isSaving}
+        // A fixed height keeps the title and buttons in view; the editor and the preview scroll inside.
+        slotProps={{ paper: { sx: { height: 'calc(100% - 64px)' } } }}
       >
         <DialogTitle onClose={requestClose}>
           {Messages.title[mode]}
@@ -306,10 +348,24 @@ export const TemplateEditorDialog: FC<Props> = ({
             {subtitle}
           </Typography>
         </DialogTitle>
-        <DialogContent>
-          <Grid container spacing={3}>
-            <Grid size={{ xs: 12, md: 8 }}>
-              <Stack gap={1.5} data-testid="template-editor-editor">
+        <DialogContent
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: { md: 'hidden' },
+          }}
+        >
+          <Grid
+            container
+            spacing={3}
+            sx={{ flex: { md: 1 }, minHeight: { md: 0 } }}
+          >
+            <Grid size={{ xs: 12, md: 8 }} sx={{ height: { md: '100%' } }}>
+              <Stack
+                gap={1.5}
+                data-testid="template-editor-editor"
+                sx={{ height: { md: '100%' } }}
+              >
                 {fileInput}
                 {isEdit && (
                   <Alert
@@ -325,7 +381,16 @@ export const TemplateEditorDialog: FC<Props> = ({
                     {Messages.editor.nameLocked}
                   </Alert>
                 )}
-                <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+                <Paper
+                  variant="outlined"
+                  sx={{
+                    overflow: 'hidden',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    flex: { md: 1 },
+                    minHeight: { md: 0 },
+                  }}
+                >
                   <Stack
                     direction="row"
                     alignItems="center"
@@ -385,8 +450,11 @@ export const TemplateEditorDialog: FC<Props> = ({
                     value={yaml}
                     onChange={(event) => changeYaml(event.target.value)}
                     sx={{
+                      flex: { md: 1 },
+                      minHeight: { md: 0 },
                       '& .MuiInputBase-root': {
-                        minHeight: EDITOR_MIN_HEIGHT,
+                        minHeight: { xs: EDITOR_MIN_HEIGHT, md: 0 },
+                        flex: { md: 1 },
                         alignItems: 'flex-start',
                         borderRadius: 0,
                       },
@@ -398,6 +466,7 @@ export const TemplateEditorDialog: FC<Props> = ({
                       htmlInput: {
                         language: 'yaml',
                         lineNumbers: true,
+                        lineMarks,
                         'data-testid': 'template-editor-yaml',
                       },
                     }}
@@ -405,10 +474,15 @@ export const TemplateEditorDialog: FC<Props> = ({
                 </Paper>
               </Stack>
             </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
+            <Grid size={{ xs: 12, md: 4 }} sx={{ height: { md: '100%' } }}>
               <Paper
                 variant="outlined"
-                sx={{ p: 2, bgcolor: 'action.hover' }}
+                sx={{
+                  p: 2,
+                  bgcolor: 'action.hover',
+                  maxHeight: { md: '100%' },
+                  overflow: 'auto',
+                }}
                 data-testid="template-editor-preview"
               >
                 <Stack gap={1.5}>
@@ -417,7 +491,7 @@ export const TemplateEditorDialog: FC<Props> = ({
                     color="text.secondary"
                     lineHeight={1.4}
                   >
-                    {dryRunError
+                    {hasProblem
                       ? Messages.preview.validationTitle
                       : isEdit
                         ? Messages.preview.changesTitle
@@ -430,6 +504,19 @@ export const TemplateEditorDialog: FC<Props> = ({
                     <Typography variant="body2" color="text.secondary">
                       {Messages.preview.empty}
                     </Typography>
+                  ) : syntaxError ? (
+                    <Alert
+                      severity="error"
+                      data-testid="template-editor-syntax-error"
+                    >
+                      <Typography variant="body2" fontWeight={500} mb={0.5}>
+                        {Messages.syntax.title(
+                          syntaxError.line,
+                          syntaxError.column
+                        )}
+                      </Typography>
+                      {syntaxError.message}
+                    </Alert>
                   ) : dryRunError ? (
                     <Alert
                       severity="error"
@@ -447,18 +534,52 @@ export const TemplateEditorDialog: FC<Props> = ({
                       {isEdit ? (
                         <Stack gap={1.5} data-testid="template-editor-changes">
                           {changes.length ? (
-                            <Stack direction="row" gap={1} flexWrap="wrap">
-                              {changes.map((change) => (
-                                <Chip
-                                  key={change}
-                                  size="small"
-                                  label={change}
-                                />
+                            <Stack
+                              gap={0.75}
+                              component="ul"
+                              sx={{ m: 0, p: 0 }}
+                            >
+                              {changes.map(({ label, before, after }) => (
+                                <Typography
+                                  key={label}
+                                  component="li"
+                                  variant="body2"
+                                  sx={{ listStyle: 'none' }}
+                                >
+                                  <Typography
+                                    component="span"
+                                    variant="body2"
+                                    fontWeight={500}
+                                  >
+                                    {label}
+                                  </Typography>
+                                  {before !== undefined &&
+                                    after !== undefined && (
+                                      <>
+                                        {': '}
+                                        <Typography
+                                          component="s"
+                                          variant="body2"
+                                          color="text.secondary"
+                                        >
+                                          {before}
+                                        </Typography>
+                                        {' → '}
+                                        <Typography
+                                          component="span"
+                                          variant="body2"
+                                          color="success.main"
+                                        >
+                                          {after}
+                                        </Typography>
+                                      </>
+                                    )}
+                                </Typography>
                               ))}
                             </Stack>
                           ) : (
                             <Typography variant="body2" color="text.secondary">
-                              {Messages.changes.none}
+                              {Messages.changes.noChanges}
                             </Typography>
                           )}
                           <Typography variant="body2" color="text.secondary">
@@ -490,8 +611,8 @@ export const TemplateEditorDialog: FC<Props> = ({
             </Alert>
           )}
         </DialogContent>
-        <DialogActions sx={{ borderTop: 1, borderColor: 'divider' }}>
-          {dryRunError ? (
+        <DialogActions sx={{ borderTop: 1, borderColor: 'divider', pt: 1 }}>
+          {hasProblem ? (
             <Stack
               direction="row"
               alignItems="center"
