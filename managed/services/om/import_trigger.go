@@ -52,6 +52,10 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 		route = importRouteAdminCreds
 	}
 
+	// Arbiters PMM does not monitor have no service, so read them from the config the monitored members
+	// export; best-effort and queried outside the transaction so no VM call is held inside it.
+	arbiters := s.discoverUnmonitoredArbiters(ctx, seedServiceID)
+
 	var operationID string
 	var showCommand string
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
@@ -75,6 +79,10 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 		members, replicaSetName, txErr := discoverReplicaSetMembers(tx, seedServiceID)
 		if txErr != nil {
 			return txErr
+		}
+		for i := range arbiters {
+			arbiters[i].RSMemberID = int32(len(members))
+			members = append(members, arbiters[i])
 		}
 		clusterID := boundClusterID
 		if clusterID == "" {

@@ -136,6 +136,31 @@ func TestBuildInstallAcceptedState(t *testing.T) {
 	assert.False(t, ready, "a member not yet linked to a service is not ready")
 }
 
+func TestBuildInstallAcceptedStateSkipsServicelessArbiter(t *testing.T) {
+	dataID := int32(0)
+	arbiterID := int32(1)
+	serviceID := "svc-m0"
+	nodeID := "node0"
+	members := []*models.OmClusterMember{
+		{ID: "m0", Host: "node00", RSMemberID: &dataID, ServiceID: &serviceID, NodeID: &nodeID},
+		{ID: "m2", Host: "node02", RSMemberID: &arbiterID, IsArbiter: true},
+	}
+	reader := &fakeFactReader{facts: map[string]map[string]any{"m0": memberScanFacts()}}
+	metrics := &fakeMetricsFactReader{facts: map[string]map[string]any{serviceID: memberMetricFacts()}}
+	params := installParams{
+		DataPath:    "/var/lib/mongo",
+		LogPath:     "/var/log/mongodb/mongod.log",
+		Repo:        "percona-release",
+		Packages:    []string{"percona-server-mongodb"},
+		ControlUnit: "mongod",
+	}
+
+	state, ready := buildInstallAcceptedState(t.Context(), reader, metrics, members, params)
+	require.True(t, ready, "a service-less arbiter is skipped, so the data member makes the state ready")
+	assert.Contains(t, state.Members, "m0")
+	assert.NotContains(t, state.Members, "m2", "the service-less arbiter is not recorded in the accepted state")
+}
+
 func TestReconcileWritesAcceptedStateOnce(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := uuid.New().String()

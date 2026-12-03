@@ -172,7 +172,7 @@ func (e *releaseStepExecutor) refFromStep(idempotencyKey string) (releaseRunRef,
 func releaseCandidateMembers(params releaseParams) []releaseMember {
 	candidates := make([]releaseMember, 0, len(params.Members))
 	for _, member := range params.Members {
-		if member.Host == "" {
+		if member.IsArbiter || member.Host == "" {
 			continue
 		}
 		candidates = append(candidates, member)
