@@ -188,7 +188,7 @@ func passwordFileEnv(
 
 	return []string{
 		"DATA_SOURCE_URI=" + uri,
-		"DATA_SOURCE_USER=" + pointer.GetString(exporter.Username),
+		"DATA_SOURCE_USER=" + exporter.Username.Reveal(),
 		"DATA_SOURCE_PASS_FILE=" + file,
 	}
 }
