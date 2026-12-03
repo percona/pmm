@@ -79,6 +79,44 @@ func TestScanSchedulerRequestsManagedClustersOnly(t *testing.T) {
 	assert.Equal(t, scanProfileManaged, fake.profile)
 }
 
+func TestReconcileMemberArbiters(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := clusterWithStatus(t, db.Querier, models.OmClusterManaged)
+	opID := uuid.New().String()
+	require.NoError(t, db.Insert(&models.OmOperation{
+		ID: opID, Kind: importKind, KindVersion: 1, ClusterID: &clusterID,
+		Status: models.OmOperationSucceeded, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
+	}))
+	rs := &models.OmReplicaSet{ID: uuid.New().String(), ClusterID: clusterID, Name: "rs0", Role: models.OmReplicaSetRolePlain}
+	require.NoError(t, db.Insert(rs))
+
+	data := &models.OmClusterMember{
+		ID: uuid.New().String(), ClusterID: clusterID, ReplicaSetRef: &rs.ID, Process: models.OmMemberMongod,
+		Host: "node00", RSMemberID: new(int32), State: models.OmMemberAccepted, AddedByOperation: opID,
+	}
+	arbiterMemberID := int32(1)
+	arbiter := &models.OmClusterMember{
+		ID: uuid.New().String(), ClusterID: clusterID, ReplicaSetRef: &rs.ID, Process: models.OmMemberMongod,
+		Host: "node01", RSMemberID: &arbiterMemberID, State: models.OmMemberAccepted, AddedByOperation: opID,
+	}
+	require.NoError(t, db.Insert(data))
+	require.NoError(t, db.Insert(arbiter))
+
+	reader := &fakeFactReader{facts: map[string]map[string]any{
+		data.ID:    {"database.is_arbiter": false},
+		arbiter.ID: {"database.is_arbiter": true},
+	}}
+	scheduler := NewScanScheduler(db, logrus.WithField("test", t.Name()), &fakeClusterScanRequester{}).WithReader(reader)
+
+	scheduler.Tick(t.Context())
+
+	var isArbiter bool
+	require.NoError(t, db.QueryRow("SELECT is_arbiter FROM om_cluster_members WHERE id = $1", arbiter.ID).Scan(&isArbiter))
+	assert.True(t, isArbiter, "the arbiter member is flagged from its managed-scan facts")
+	require.NoError(t, db.QueryRow("SELECT is_arbiter FROM om_cluster_members WHERE id = $1", data.ID).Scan(&isArbiter))
+	assert.False(t, isArbiter, "a data-bearing member is not flagged")
+}
+
 func TestScanSchedulerNonLeaderDoesNothing(t *testing.T) {
 	db := lockTestDB(t)
 	clusterWithStatus(t, db.Querier, models.OmClusterManaged)
