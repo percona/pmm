@@ -2677,6 +2677,11 @@
           "type": "string",
           "x-nullable": true,
           "description": "The owning cluster's kind, \"replica_set\" or \"sharded\". Unset when om_cluster_id is."
+        },
+        "cluster_status": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "The owning cluster's status, \"managed\", \"monitored\", \"importing\" or \"removing\". Unset when\nom_cluster_id is. A node-view action offers Release only on a managed cluster and Import only\non a monitored one, so it never offers what the backend would refuse."
         }
       },
       "description": "InventoryService is one MongoDB service OM has probed, or tried to.\n\nThe typed fields are the ones a table sorts by; `observed` carries the whole\ndocument besides. That split is deliberate: the app stores observations as JSON so\nthat collecting a new attribute is a payload change rather than a schema change, and\nenumerating every attribute here would put that coupling straight back. A new\nattribute appears in `observed` the day it is collected and is promoted to a field\nof its own only when something wants to sort by it."

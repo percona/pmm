@@ -35,6 +35,8 @@ import {
   scanErrorCode,
   serverRunning,
   toHostRows,
+  importableServicesOf,
+  releasableClustersOf,
   uninstallableClustersOf,
 } from '../src/inventory';
 import type {
@@ -296,6 +298,117 @@ describe('uninstallableClustersOf', () => {
         services: [installed({ replication_set: null })],
       })
     ).toEqual([{ cluster_id: 'cluster-a', name: 'cluster-a' }]);
+  });
+});
+
+describe('releasableClustersOf', () => {
+  const managed = (overrides: Partial<OmInventoryService> = {}) =>
+    service({
+      om_cluster_id: 'cluster-a',
+      cluster_origin: 'imported',
+      cluster_kind: 'replica_set',
+      cluster_status: 'managed',
+      replication_set: 'rs-a',
+      ...overrides,
+    });
+
+  it('offers one entry per managed replica-set cluster, of either origin', () => {
+    const clusters = releasableClustersOf({
+      services: [
+        managed(),
+        managed({ service_id: 'svc-2', cluster_origin: 'installed' }),
+      ],
+    });
+    expect(clusters).toEqual([{ cluster_id: 'cluster-a', name: 'rs-a' }]);
+  });
+
+  it('excludes monitored, importing, sharded and unmanaged services', () => {
+    expect(
+      releasableClustersOf({
+        services: [
+          managed({ cluster_status: 'monitored' }),
+          managed({ service_id: 's2', cluster_status: 'importing' }),
+          managed({ service_id: 's3', cluster_kind: 'sharded' }),
+          service({ service_id: 's4' }),
+        ],
+      })
+    ).toEqual([]);
+  });
+
+  it('falls back to the cluster id when a member carries no replica-set label', () => {
+    expect(
+      releasableClustersOf({
+        services: [managed({ replication_set: null })],
+      })
+    ).toEqual([{ cluster_id: 'cluster-a', name: 'cluster-a' }]);
+  });
+});
+
+describe('importableServicesOf', () => {
+  it('offers a seed per monitored replica set, with no managed record', () => {
+    expect(
+      importableServicesOf({
+        services: [service({ service_id: 'svc-1', replication_set: 'rs-a' })],
+      })
+    ).toEqual([{ service_id: 'svc-1', name: 'rs-a' }]);
+  });
+
+  it('offers a PMM-installed cluster still only monitored', () => {
+    expect(
+      importableServicesOf({
+        services: [
+          service({
+            service_id: 'svc-1',
+            replication_set: 'rs-a',
+            om_cluster_id: 'cluster-a',
+            cluster_origin: 'installed',
+            cluster_kind: 'replica_set',
+            cluster_status: 'monitored',
+          }),
+        ],
+      })
+    ).toEqual([{ service_id: 'svc-1', name: 'rs-a' }]);
+  });
+
+  it('excludes managed, importing, sharded and standalone services', () => {
+    expect(
+      importableServicesOf({
+        services: [
+          service({
+            service_id: 's1',
+            replication_set: 'rs-a',
+            om_cluster_id: 'c1',
+            cluster_kind: 'replica_set',
+            cluster_status: 'managed',
+          }),
+          service({
+            service_id: 's2',
+            replication_set: 'rs-b',
+            om_cluster_id: 'c2',
+            cluster_kind: 'replica_set',
+            cluster_status: 'importing',
+          }),
+          service({
+            service_id: 's3',
+            replication_set: 'rs-c',
+            cluster_kind: 'sharded',
+            cluster_status: 'monitored',
+          }),
+          service({ service_id: 's4', replication_set: null }),
+        ],
+      })
+    ).toEqual([]);
+  });
+
+  it('offers one seed per replica set on a host carrying several members', () => {
+    expect(
+      importableServicesOf({
+        services: [
+          service({ service_id: 'svc-1', replication_set: 'rs-a' }),
+          service({ service_id: 'svc-2', replication_set: 'rs-a' }),
+        ],
+      }).map((seed) => seed.name)
+    ).toEqual(['rs-a']);
   });
 });
 

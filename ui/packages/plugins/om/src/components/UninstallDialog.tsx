@@ -41,6 +41,7 @@ import {
   useConfirmOperation,
   useConfirmUninstallLivePlan,
   useOmOperation,
+  useRefreshAfterOperation,
   useTriggerUninstall,
   useUninstallReport,
 } from '../operationHooks';
@@ -218,6 +219,7 @@ export const UninstallDialog = ({
 
   const { data: opData } = useOmOperation(operationId);
   const operation = opData?.operation;
+  useRefreshAfterOperation(operation);
   const { data: report, isError: reportError } = useUninstallReport(
     operationId,
     true,
