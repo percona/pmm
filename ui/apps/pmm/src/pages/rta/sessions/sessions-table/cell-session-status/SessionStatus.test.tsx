@@ -213,7 +213,7 @@ describe('SessionStatus partially running cluster', () => {
     expect(items[1]).toHaveTextContent(Messages.agentUnreachable);
   });
 
-  it('keeps the agent reason of an Unspecified service when it sent one', async () => {
+  it('explains an Unspecified service and keeps the reason its agent sent', async () => {
     renderStatus(
       cluster(
         [
@@ -232,8 +232,43 @@ describe('SessionStatus partially running cluster', () => {
 
     const content = await screen.findByTestId('session-status-message-tooltip');
     const items = content.querySelectorAll(':scope > ul > li');
-    expect(items[1]).toHaveTextContent('agent is restarting');
-    expect(items[1]).not.toHaveTextContent(Messages.agentUnreachable);
+    const findings = items[1].querySelectorAll('li');
+    expect(findings).toHaveLength(2);
+    expect(findings[0]).toHaveTextContent(Messages.agentUnreachable);
+    expect(findings[1]).toHaveTextContent('agent is restarting');
+  });
+
+  it('names the most severe status for screen readers', () => {
+    renderStatus(
+      cluster(
+        [
+          service('mysql-1', RealtimeSessionStatus.running),
+          service('mysql-2', RealtimeSessionStatus.unspecified),
+          service('mysql-3', RealtimeSessionStatus.down),
+        ],
+        RealtimeSessionStatus.down
+      )
+    );
+
+    expect(screen.getByRole('img', { name: 'Down' })).toBe(
+      screen.getByTestId('session-status-alert-icon')
+    );
+  });
+
+  it('names an Unspecified cluster for screen readers', () => {
+    renderStatus(
+      cluster(
+        [
+          service('mysql-1', RealtimeSessionStatus.running),
+          service('mysql-2', RealtimeSessionStatus.unspecified),
+        ],
+        RealtimeSessionStatus.unspecified
+      )
+    );
+
+    expect(screen.getByRole('img', { name: 'Unspecified' })).toBe(
+      screen.getByTestId('session-status-info-icon')
+    );
   });
 
   it('prefers the alert icon when an Error service sits next to an Unspecified one', () => {
@@ -280,6 +315,14 @@ describe('SessionStatus alert icon', () => {
     renderStatus(row({ status: RealtimeSessionStatus.down }));
 
     expect(screen.getByTestId('session-status-alert-icon')).toBeInTheDocument();
+  });
+
+  it('leaves the icon of a standalone session unnamed, since its status is visible text', () => {
+    renderStatus(row({ status: RealtimeSessionStatus.error }));
+
+    expect(screen.getByTestId('session-status-alert-icon')).not.toHaveAttribute(
+      'aria-label'
+    );
   });
 
   it('gives an Unspecified service the info icon, not the alert icon', () => {
