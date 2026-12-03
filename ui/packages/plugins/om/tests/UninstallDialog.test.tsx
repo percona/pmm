@@ -28,6 +28,7 @@ const {
   useConfirmOperation,
   useCancelOperation,
   useConfirmUninstallLivePlan,
+  useRefreshAfterOperation,
 } = vi.hoisted(() => ({
   useTriggerUninstall: vi.fn(),
   useOmOperation: vi.fn(),
@@ -35,6 +36,7 @@ const {
   useConfirmOperation: vi.fn(),
   useCancelOperation: vi.fn(),
   useConfirmUninstallLivePlan: vi.fn(),
+  useRefreshAfterOperation: vi.fn(),
 }));
 
 vi.mock('../src/operationHooks', async () => ({
@@ -47,6 +49,7 @@ vi.mock('../src/operationHooks', async () => ({
   useConfirmOperation,
   useConfirmUninstallLivePlan,
   useCancelOperation,
+  useRefreshAfterOperation,
 }));
 
 const triggerMutate = vi.fn();

@@ -34,6 +34,7 @@ import {
   useCancelOperation,
   useConfirmOperation,
   useOmOperation,
+  useRefreshAfterOperation,
   useTriggerRelease,
 } from '../operationHooks';
 
@@ -75,6 +76,7 @@ export const ReleaseDialog = ({
 
   const { data: opData } = useOmOperation(operationId);
   const operation = opData?.operation;
+  useRefreshAfterOperation(operation);
   const confirm = useConfirmOperation();
   const cancel = useCancelOperation();
 
