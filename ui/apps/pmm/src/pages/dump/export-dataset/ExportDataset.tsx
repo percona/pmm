@@ -180,7 +180,7 @@ export const ExportDataset: FC = () => {
                   <DateTimePicker
                     label={Messages.startTime}
                     value={field.value}
-                    onChange={(value) => value && field.onChange(value)}
+                    onChange={field.onChange}
                     maxDateTime={toWallClock(new Date(), timezone)}
                     slotProps={{
                       textField: {
@@ -202,7 +202,7 @@ export const ExportDataset: FC = () => {
                   <DateTimePicker
                     label={Messages.endTime}
                     value={field.value}
-                    onChange={(value) => value && field.onChange(value)}
+                    onChange={field.onChange}
                     maxDateTime={toWallClock(new Date(), timezone)}
                     slotProps={{
                       textField: {

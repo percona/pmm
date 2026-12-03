@@ -30,6 +30,20 @@ describe('exportDatasetSchema', () => {
     expect(schema.safeParse(values).success).toBe(false);
   });
 
+  it.each([
+    ['a cleared start time', 'startTime', null],
+    ['a half-typed start time', 'startTime', new Date('')],
+    ['a cleared end time', 'endTime', null],
+    ['a half-typed end time', 'endTime', new Date('')],
+  ])('rejects %s', (_, field, value) => {
+    expect(issuesFor({ ...getDefaultValues('UTC'), [field]: value })).toEqual([
+      expect.objectContaining({
+        path: [field],
+        message: 'Enter a date and time.',
+      }),
+    ]);
+  });
+
   it('requires a service when only selected services are exported', () => {
     const issues = issuesFor({
       ...getDefaultValues('UTC'),

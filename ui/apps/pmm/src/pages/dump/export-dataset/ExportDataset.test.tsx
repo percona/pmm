@@ -97,6 +97,19 @@ describe('ExportDataset', () => {
     await waitFor(() => expect(createButton()).toBeEnabled());
   });
 
+  it.each([
+    ['start', 'dump-start-time-input'],
+    ['end', 'dump-end-time-input'],
+  ])('blocks creating after the %s time is cleared', async (_, testId) => {
+    renderForm();
+    await waitFor(() => expect(createButton()).toBeEnabled());
+
+    fireEvent.change(screen.getByTestId(testId), { target: { value: '' } });
+
+    expect(await screen.findByText('Enter a date and time.')).toBeVisible();
+    expect(createButton()).toBeDisabled();
+  });
+
   it('names the time zone of the time range', async () => {
     render(
       <TestWrapper

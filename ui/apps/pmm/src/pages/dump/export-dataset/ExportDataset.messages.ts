@@ -40,5 +40,6 @@ export const Messages = {
     validRange: 'Please select a valid time range.',
     futureDate: 'Dates cannot be in the future.',
     servicesRequired: 'Select at least one service.',
+    dateRequired: 'Enter a date and time.',
   },
 };

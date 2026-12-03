@@ -12,8 +12,8 @@ const isStrongPassword = (password: string) =>
 const exportDatasetFields = z.object({
   serviceScope: z.enum(['all', 'selected']),
   serviceNames: z.array(z.string()),
-  startTime: z.date(),
-  endTime: z.date(),
+  startTime: z.date({ error: Messages.validation.dateRequired }),
+  endTime: z.date({ error: Messages.validation.dateRequired }),
   exportQan: z.boolean(),
   ignoreLoad: z.boolean(),
   enableEncryption: z.boolean(),
