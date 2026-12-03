@@ -218,6 +218,37 @@ func TestAgent(t *testing.T) {
 		}
 	})
 
+	t.Run("DSN time_zone", func(t *testing.T) {
+		agent := &models.Agent{
+			Username: new(models.AgentUsername("username")),
+			Password: new(models.AgentPassword("s3cur3 p@$$w0r4.")),
+			MySQLOptions: models.MySQLOptions{
+				ExtraDSNParams: map[string]string{"allowCleartextPasswords": "1", "time_zone": "'+07:00'"},
+			},
+		}
+		service := &models.Service{
+			Address: new("1.2.3.4"),
+			Port:    new(uint16(12345)),
+		}
+		for _, typ := range []models.AgentType{
+			models.MySQLdExporterType,
+			models.QANMySQLPerfSchemaAgentType,
+			models.QANMySQLSlowlogAgentType,
+			models.RTAMySQLAgentType,
+		} {
+			t.Run(string(typ), func(t *testing.T) {
+				agent.AgentType = typ
+
+				dsn := agent.DSN(service, models.DSNParams{DialTimeout: time.Second}, nil, nil)
+				assert.Contains(t, dsn, "allowCleartextPasswords=1")
+				assert.NotContains(t, dsn, "time_zone")
+
+				dsn = agent.DSN(service, models.DSNParams{DialTimeout: time.Second, MySQLTimeZone: true}, nil, nil)
+				assert.Contains(t, dsn, "time_zone=%27%2B07%3A00%27")
+			})
+		}
+	})
+
 	t.Run("DSN timeout", func(t *testing.T) {
 		agent := &models.Agent{
 			Username:        new(models.AgentUsername("username")),

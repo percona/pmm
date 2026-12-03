@@ -147,7 +147,7 @@ func connectionRequest(q *reform.Querier, service *models.Service, agent *models
 		tdp := agent.TemplateDelimiters(service)
 		request = &agentv1.CheckConnectionRequest{
 			Type:    inventoryv1.ServiceType_SERVICE_TYPE_MYSQL_SERVICE,
-			Dsn:     agent.DSN(service, models.DSNParams{DialTimeout: dialTimeout, Database: service.DatabaseName}, nil, pmmAgentVersion),
+			Dsn:     agent.DSN(service, models.DSNParams{DialTimeout: dialTimeout, Database: service.DatabaseName, MySQLTimeZone: true}, nil, pmmAgentVersion),
 			Timeout: requestDeadline,
 			TextFiles: &agentv1.TextFiles{
 				Files:              agent.Files(),

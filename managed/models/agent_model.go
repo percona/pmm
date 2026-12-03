@@ -744,6 +744,21 @@ type DSNParams struct {
 	Database    string
 
 	PostgreSQLSupportsSSLSNI bool
+
+	// MySQLTimeZone keeps the time_zone extra DSN parameter in a MySQL DSN. Only mysqld_exporter's
+	// connections set it: QAN, RTA, Actions, Advisors and backups parse TIMESTAMP values as UTC
+	// (parseTime with the driver's default loc), so another session time zone would shift them.
+	MySQLTimeZone bool
+}
+
+// copyMySQLExtraDSNParams copies extra DSN parameters into params, leaving time_zone out unless withTimeZone is set.
+func copyMySQLExtraDSNParams(params, extra map[string]string, withTimeZone bool) {
+	for k, v := range extra {
+		if k == "time_zone" && !withTimeZone {
+			continue
+		}
+		params[k] = v
+	}
 }
 
 // DSN returns a DSN string for accessing a given Service with this Agent (and an implicit driver).
@@ -791,7 +806,7 @@ func (a *Agent) DSN(service *Service, dsnParams DSNParams, tdp *DelimiterPair, p
 
 		if a.MySQLOptions.ExtraDSNParams != nil {
 			// Add extra DSN parameters if they are set.
-			maps.Copy(cfg.Params, a.MySQLOptions.ExtraDSNParams)
+			copyMySQLExtraDSNParams(cfg.Params, a.MySQLOptions.ExtraDSNParams, dsnParams.MySQLTimeZone)
 		}
 
 		// MultiStatements must not be used as it enables SQL injections (in particular, in pmm-agent's Actions)
@@ -831,7 +846,7 @@ func (a *Agent) DSN(service *Service, dsnParams DSNParams, tdp *DelimiterPair, p
 
 		if a.MySQLOptions.ExtraDSNParams != nil {
 			// Add extra DSN parameters if they are set.
-			maps.Copy(cfg.Params, a.MySQLOptions.ExtraDSNParams)
+			copyMySQLExtraDSNParams(cfg.Params, a.MySQLOptions.ExtraDSNParams, dsnParams.MySQLTimeZone)
 		}
 
 		// MultiStatements must not be used as it enables SQL injections (in particular, in pmm-agent's Actions)
