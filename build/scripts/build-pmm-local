@@ -4,7 +4,7 @@
 # Requires a Linux host (x86_64 or aarch64) with git and docker.
 #
 # Environment:
-#   GIT_BRANCH  pmm-submodules branch to build (default: v3)
+#   GIT_BRANCH  pmm-submodules branch to build (default: main)
 #   WORKSPACE   directory to clone pmm-submodules into and build in (default: ./pmm-workspace).
 #               On re-runs, the existing clone is updated to the latest commit of GIT_BRANCH.
 #   DOCKER_TAG  resulting image tag (default: pmm-server:local)
@@ -33,7 +33,7 @@ echo -n > "${WORKSPACE}/build.log"
 exec >  >(tee -a "${WORKSPACE}/build.log")
 exec 2> >(tee -a "${WORKSPACE}/build.log" >&2)
 
-declare GIT_BRANCH="${GIT_BRANCH:-v3}"
+declare GIT_BRANCH="${GIT_BRANCH:-main}"
 declare SCRIPTS="${WORKSPACE}/sources/pmm/src/github.com/percona/pmm/build/scripts"
 export DOCKER_TAG="${DOCKER_TAG:-pmm-server:local}"
 export DOCKERFILE="Dockerfile.el9"
