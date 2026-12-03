@@ -41,6 +41,7 @@ type releaseMember struct {
 	MemberID  string  `json:"member_id"`
 	Host      string  `json:"host"`
 	ServiceID *string `json:"service_id,omitempty"`
+	IsArbiter bool    `json:"is_arbiter,omitempty"`
 }
 
 // releaseParams is a release operation's sealed plan in om_operations.params: the cluster it releases, its
