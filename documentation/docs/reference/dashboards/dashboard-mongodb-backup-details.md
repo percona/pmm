@@ -99,6 +99,8 @@ After you fix an agent, check that its row disappears from the table. When all y
 
 Shows a record of backup operations across your MongoDB infrastructure, including environment, cluster, backup name, size, and duration.
 
+The panel lists only finished backups, whether they succeeded or failed. Until the first backup of the selected cluster finishes, it shows **No data**.
+
 Use this to verify your backup schedule is running and to catch failures before they affect your recovery options. 
 
 Watch for two things: unusually small backups can mean data wasn't fully captured, and longer-than-normal durations can point to storage or network problems.
