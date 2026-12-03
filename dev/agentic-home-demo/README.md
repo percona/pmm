@@ -4,6 +4,44 @@ Throwaway environment for recording the personal Home demo: staged problems, a p
 
 Everything here uses fixed demo credentials for the demo databases. PMM's own credentials come from `PMM_USER` / `PMM_PASSWORD` (default `admin` / `admin`); the scripts never print them. `PMM_URL` defaults to `https://localhost`.
 
+## Try it from the Feature Build image
+
+The Feature Build [Percona-Lab/pmm-submodules#4764](https://github.com/Percona-Lab/pmm-submodules/pull/4764) publishes PMM Server images of this branch, and the PR lists the tag of each build. The commands below use `perconalab/pmm-server-fb:PR-4764-4a5d9c3`. The image is amd64 only: on Apple Silicon, Docker runs it under emulation.
+
+1. Start PMM Server. `PMM_ENABLE_MCP=1` is required: MCP is off by default, and both `Ask PMM` and outside agents need it. The model key is optional: without it, the Home still lists problems and any MCP client can add panels; only `Ask PMM` is off.
+
+   With an Anthropic API key:
+
+   ```sh
+   read -rs KEY   # paste the key, then Enter; it is not echoed or kept in history
+   ANTHROPIC_API_KEY="$KEY" docker run -d --name pmm-server --platform linux/amd64 \
+     -p 443:8443 -v pmm-data:/srv \
+     -e PMM_ENABLE_MCP=1 -e ANTHROPIC_API_KEY \
+     perconalab/pmm-server-fb:PR-4764-4a5d9c3
+   unset KEY
+   ```
+
+   With an OpenRouter key:
+
+   ```sh
+   read -rs KEY
+   ANTHROPIC_AUTH_TOKEN="$KEY" docker run -d --name pmm-server --platform linux/amd64 \
+     -p 443:8443 -v pmm-data:/srv \
+     -e PMM_ENABLE_MCP=1 -e ANTHROPIC_BASE_URL=https://openrouter.ai/api -e ANTHROPIC_AUTH_TOKEN \
+     perconalab/pmm-server-fb:PR-4764-4a5d9c3
+   unset KEY
+   ```
+
+   Without a key, run either command without the `read`, the variable before `docker run` and the `unset`. The key is set only for `docker run`, never exported: Claude Code in the same terminal would use an exported `ANTHROPIC_API_KEY` instead of your subscription.
+
+2. Open `https://localhost` and log in as `admin` / `admin`. PMM opens on your personal Home. Creating a panel from `Ask PMM` needs the Editor role or above.
+
+3. Give it something to monitor. A new PMM Server monitors only itself, so `Needs attention` is empty and panels can chart only PMM's own metrics. Connect your own databases with pmm-client, or start the demo databases from a checkout of this branch: run `dev/agentic-home-demo/setup.sh`, wait at least 20 minutes, then run `dev/agentic-home-demo/stage.sh` (steps 8 to 10 below). The scripts expect the container to be named `pmm-server`.
+
+4. To add panels from Claude Code, see [Claude Code over MCP](#claude-code-over-mcp).
+
+The rest of this file builds the same environment from source, for recording the demo.
+
 ## What the demo databases are
 
 `docker-compose.yml` starts MySQL 8.4 (source `mysql-prod-source` and GTID replica `mysql-prod-01`), PostgreSQL 17 (`pg-orders-02`, `max_connections=50`) and two load containers (pgbench skips the branch and teller updates). pmm-framework from pmm-qa was not used: its MySQL setups are standalone, group replication or PXC, with framework-chosen service names, so it cannot give a named source plus replica.
