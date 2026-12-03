@@ -18,6 +18,8 @@ package auth
 import (
 	"context"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
@@ -51,4 +53,23 @@ func CheckAgentScope(ctx context.Context, q *reform.Querier, agentID string) err
 	}
 
 	return CheckNodeScope(ctx, nodeID)
+}
+
+// CheckClusterChange returns an error when a caller confined to a node moves a Service to another
+// cluster: that removes the scheduled backups of every Service in both clusters, on any node.
+func CheckClusterChange(ctx context.Context, q *reform.Querier, serviceID string, cluster *string) error {
+	if _, ok := NodeScope(ctx); !ok || cluster == nil {
+		return nil
+	}
+
+	service, err := models.FindServiceByID(q, serviceID)
+	if err != nil {
+		return err
+	}
+
+	if service.Cluster == *cluster {
+		return nil
+	}
+
+	return status.Error(codes.PermissionDenied, "This token may not change the cluster of a service.")
 }

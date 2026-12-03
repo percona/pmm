@@ -971,6 +971,7 @@ func TestIsGrantedByBinding(t *testing.T) {
 		// Everything pmm-admin does on behalf of its node.
 		{http.MethodDelete, "/v1/management/nodes/node-1", true},   // unregister
 		{http.MethodPost, "/v1/management/services", true},         // add <type>
+		{http.MethodPut, "/v1/management/services/svc-1", true},    // update
 		{http.MethodDelete, "/v1/management/services/svc-1", true}, // remove
 		{http.MethodPost, "/v1/management/annotations", true},      // annotate
 		{http.MethodGet, "/v1/management/nodes", true},             // list

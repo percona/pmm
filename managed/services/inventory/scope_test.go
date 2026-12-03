@@ -28,6 +28,7 @@ import (
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/auth"
 	"github.com/percona/pmm/managed/utils/testdb"
+	"github.com/percona/pmm/managed/utils/tests"
 	"github.com/percona/pmm/utils/logger"
 )
 
@@ -156,6 +157,15 @@ func TestScopeFiltersAndChecks(t *testing.T) {
 			status.Code(auth.CheckServiceScope(scopedToA, f.db.Querier, f.serviceB.ServiceID)))
 
 		require.NoError(t, auth.CheckAgentScope(scopedToA, f.db.Querier, f.exporterA.AgentID))
+	})
+
+	t.Run("a node token may not move a service to another cluster", func(t *testing.T) {
+		require.NoError(t, auth.CheckClusterChange(scopedToA, f.db.Querier, f.serviceA.ServiceID, nil))
+		require.NoError(t, auth.CheckClusterChange(scopedToA, f.db.Querier, f.serviceA.ServiceID, new(f.serviceA.Cluster)))
+		tests.AssertGRPCError(t, status.New(codes.PermissionDenied, "This token may not change the cluster of a service."),
+			auth.CheckClusterChange(scopedToA, f.db.Querier, f.serviceA.ServiceID, new("cluster-1")))
+
+		require.NoError(t, auth.CheckClusterChange(unscoped, f.db.Querier, f.serviceA.ServiceID, new("cluster-1")))
 	})
 }
 

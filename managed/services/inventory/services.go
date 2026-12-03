@@ -26,6 +26,7 @@ import (
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/services"
 	"github.com/percona/pmm/managed/services/management/common"
+	"github.com/percona/pmm/managed/utils/auth"
 )
 
 // ServicesService works with inventory API Services.
@@ -391,6 +392,11 @@ func (ss *ServicesService) ChangeService(ctx context.Context, labels *models.Cha
 	var service *models.Service
 
 	err := ss.CheckServiceScope(ctx, labels.ServiceID)
+	if err != nil {
+		return nil, err
+	}
+
+	err = auth.CheckClusterChange(ctx, ss.db.Querier, labels.ServiceID, labels.Cluster)
 	if err != nil {
 		return nil, err
 	}

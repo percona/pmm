@@ -37,6 +37,7 @@ import (
 	managementv1 "github.com/percona/pmm/api/management/v1"
 	"github.com/percona/pmm/managed/models"
 	mgmtcommon "github.com/percona/pmm/managed/services/management/common"
+	"github.com/percona/pmm/managed/utils/auth"
 	"github.com/percona/pmm/managed/utils/testdb"
 	"github.com/percona/pmm/managed/utils/tests"
 	"github.com/percona/pmm/utils/logger"
@@ -453,6 +454,35 @@ func TestUpdateService(t *testing.T) {
 		tests.AssertGRPCError(t, status.New(codes.FailedPrecondition, "Connection check failed."), err)
 
 		m.stm.AssertNotCalled(t, "RemoveScheduledTasks", mock.Anything, mock.Anything, mock.Anything)
+	})
+
+	t.Run("NodeTokenUpdatesOnlyItsOwnNode", func(t *testing.T) {
+		ctx, s, m := setupUpdateService(t)
+		serviceID := addTestMongoDB(ctx, t, s, m)
+		update := func(ctx context.Context, params *managementv1.UpdateMongoDBServiceParams) error {
+			_, err := s.UpdateService(ctx, &managementv1.UpdateServiceRequest{
+				ServiceId: serviceID,
+				Service:   &managementv1.UpdateServiceRequest_Mongodb{Mongodb: params},
+			})
+			return err
+		}
+
+		err := update(auth.WithNodeScope(ctx, "other-node"), &managementv1.UpdateMongoDBServiceParams{Environment: new("qa")})
+		tests.AssertGRPCError(t, status.New(codes.PermissionDenied, "This token may only act on its own node."), err)
+
+		own := auth.WithNodeScope(ctx, models.PMMServerNodeID)
+		err = update(own, &managementv1.UpdateMongoDBServiceParams{Cluster: new("rs-cluster")})
+		tests.AssertGRPCError(t, status.New(codes.PermissionDenied, "This token may not change the cluster of a service."), err)
+
+		// Passing the current cluster is not a change.
+		m.expectApplied()
+		err = update(own, &managementv1.UpdateMongoDBServiceParams{Environment: new("qa"), Cluster: new("")})
+		require.NoError(t, err)
+
+		service, err := models.FindServiceByID(s.db.Querier, serviceID)
+		require.NoError(t, err)
+		assert.Equal(t, "qa", service.Environment)
+		assert.Empty(t, service.Cluster)
 	})
 
 	// Settings owns the query source of PMM's internal PostgreSQL, pinned by PMM_ENABLE_INTERNAL_PG_QAN.

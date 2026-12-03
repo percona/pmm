@@ -186,6 +186,7 @@ var boundGrants = []boundGrant{
 	{http.MethodGet, "/v1/management/agents/"},
 	{http.MethodPost, "/v1/management/services"},
 	{http.MethodGet, "/v1/management/services"},
+	{http.MethodPut, "/v1/management/services/"},
 	{http.MethodDelete, "/v1/management/services/"},
 	{http.MethodPost, "/v1/management/annotations"},
 	{"", "/v1/inventory/"},

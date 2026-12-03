@@ -20,7 +20,7 @@ Each PMM Client holds a token that PMM Server issued to it when the node was reg
 A client token is scoped to the node it was issued for. It can:
 
 - connect its pmm-agent to PMM Server, and send metrics and query analytics data for that node;
-- run the operations `pmm-admin` performs on behalf of that node, such as adding or removing a service, adding annotations, and reading that node's inventory.
+- run the operations `pmm-admin` performs on behalf of that node, such as adding, updating or removing a service, adding annotations, and reading that node's inventory. It can't move a service to another cluster, because that removes the scheduled backups of the services in both clusters, which can run on other nodes.
 
 It cannot do anything else. Specifically, a client token has no access to:
 
