@@ -4,6 +4,7 @@ import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { RealtimeSessionStatus } from 'types/rta.types';
 import type { SessionRow } from '../SessionsTable.types';
 import SessionStatus from './SessionStatus';
+import { Messages } from './SessionStatus.messages';
 
 const row = (overrides: Partial<SessionRow>): SessionRow => ({
   sessionId: 'service-1',
@@ -186,7 +187,7 @@ describe('SessionStatus partially running cluster', () => {
     expect(screen.getByTestId('session-status-alert-icon')).toBeInTheDocument();
   });
 
-  it('keeps the alert icon off when the other services are only Unspecified', async () => {
+  it('shows the info icon instead of the alert icon when the other services are only Unspecified', async () => {
     renderStatus(
       cluster(
         [
@@ -201,12 +202,55 @@ describe('SessionStatus partially running cluster', () => {
     expect(
       screen.queryByTestId('session-status-alert-icon')
     ).not.toBeInTheDocument();
+    expect(screen.getByTestId('session-status-info-icon')).toBeInTheDocument();
 
     fireEvent.mouseOver(screen.getByTestId('session-status-message'));
 
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'mysql-2: Unspecified'
+    const content = await screen.findByTestId('session-status-message-tooltip');
+    const items = content.querySelectorAll(':scope > ul > li');
+    expect(items[0]).not.toHaveTextContent(Messages.agentUnreachable);
+    expect(items[1]).toHaveTextContent('mysql-2: Unspecified');
+    expect(items[1]).toHaveTextContent(Messages.agentUnreachable);
+  });
+
+  it('keeps the agent reason of an Unspecified service when it sent one', async () => {
+    renderStatus(
+      cluster(
+        [
+          service('mysql-1', RealtimeSessionStatus.running),
+          service(
+            'mysql-2',
+            RealtimeSessionStatus.unspecified,
+            'agent is restarting'
+          ),
+        ],
+        RealtimeSessionStatus.unspecified
+      )
     );
+
+    fireEvent.mouseOver(screen.getByTestId('session-status-message'));
+
+    const content = await screen.findByTestId('session-status-message-tooltip');
+    const items = content.querySelectorAll(':scope > ul > li');
+    expect(items[1]).toHaveTextContent('agent is restarting');
+    expect(items[1]).not.toHaveTextContent(Messages.agentUnreachable);
+  });
+
+  it('prefers the alert icon when an Error service sits next to an Unspecified one', () => {
+    renderStatus(
+      cluster(
+        [
+          service('mysql-1', RealtimeSessionStatus.unspecified),
+          service('mysql-2', RealtimeSessionStatus.error),
+        ],
+        RealtimeSessionStatus.error
+      )
+    );
+
+    expect(screen.getByTestId('session-status-alert-icon')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('session-status-info-icon')
+    ).not.toBeInTheDocument();
   });
 
   it('counts zero when no service runs', () => {
@@ -238,12 +282,58 @@ describe('SessionStatus alert icon', () => {
     expect(screen.getByTestId('session-status-alert-icon')).toBeInTheDocument();
   });
 
-  it('leaves an Unspecified service unflagged', () => {
+  it('gives an Unspecified service the info icon, not the alert icon', () => {
     renderStatus(row({ status: RealtimeSessionStatus.unspecified }));
 
     expect(screen.getByText('Unspecified')).toBeInTheDocument();
     expect(
       screen.queryByTestId('session-status-alert-icon')
     ).not.toBeInTheDocument();
+    expect(screen.getByTestId('session-status-info-icon')).toBeInTheDocument();
+  });
+
+  it('keeps the info icon off Error, Down and Running sessions', () => {
+    for (const status of [
+      RealtimeSessionStatus.error,
+      RealtimeSessionStatus.down,
+      RealtimeSessionStatus.running,
+    ]) {
+      const { unmount } = renderStatus(row({ status }));
+
+      expect(
+        screen.queryByTestId('session-status-info-icon')
+      ).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+});
+
+describe('SessionStatus Unspecified tooltip', () => {
+  it("explains that PMM can't reach the service's agent", async () => {
+    renderStatus(row({ status: RealtimeSessionStatus.unspecified }));
+
+    fireEvent.mouseOver(screen.getByTestId('session-status-message'));
+
+    const content = await screen.findByTestId('session-status-message-tooltip');
+    expect(content).toHaveTextContent(Messages.agentUnreachable);
+    expect(content.querySelector('ul')).toBeNull();
+  });
+
+  it('adds the reason the agent reported under the explanation', async () => {
+    renderStatus(
+      row({
+        status: RealtimeSessionStatus.unspecified,
+        statusMessage: 'agent is restarting',
+      })
+    );
+
+    fireEvent.mouseOver(screen.getByTestId('session-status-message'));
+
+    const content = await screen.findByTestId('session-status-message-tooltip');
+    expect(content).toHaveTextContent(Messages.agentUnreachable);
+    expect(content.querySelectorAll('li')).toHaveLength(1);
+    expect(content.querySelector('li')).toHaveTextContent(
+      'agent is restarting'
+    );
   });
 });

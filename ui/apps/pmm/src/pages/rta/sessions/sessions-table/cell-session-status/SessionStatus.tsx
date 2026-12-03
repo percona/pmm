@@ -1,3 +1,4 @@
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
@@ -21,6 +22,9 @@ interface Props {
 const isAlertStatus = (status: RealtimeSessionStatus) =>
   status === RealtimeSessionStatus.error ||
   status === RealtimeSessionStatus.down;
+
+const isUnspecified = (status: RealtimeSessionStatus) =>
+  status === RealtimeSessionStatus.unspecified;
 
 const toLines = (message?: string) =>
   (message ?? '').split('\n').filter((line) => line.trim() !== '');
@@ -47,7 +51,7 @@ const TooltipContent: FC<{ intro?: string; children: ReactNode }> = ({
 );
 
 // One finding per line.
-const StatusMessageTitle: FC<{ intro?: string; message: string }> = ({
+const StatusMessageTitle: FC<{ intro?: string; message?: string }> = ({
   intro,
   message,
 }) => {
@@ -57,13 +61,13 @@ const StatusMessageTitle: FC<{ intro?: string; message: string }> = ({
     <TooltipContent intro={intro}>
       {findings.length === 1 && !intro ? (
         findings[0]
-      ) : (
+      ) : findings.length > 0 ? (
         <Box component="ul" sx={LIST_SX}>
           {findings.map((finding, index) => (
             <li key={index}>{finding}</li>
           ))}
         </Box>
-      )}
+      ) : null}
     </TooltipContent>
   );
 };
@@ -74,6 +78,10 @@ const ClusterStatusTitle: FC<{ services: SessionRow[] }> = ({ services }) => (
     <Box component="ul" sx={LIST_SX}>
       {services.map((service) => {
         const findings = toLines(service.statusMessage);
+
+        if (findings.length === 0 && isUnspecified(service.status)) {
+          findings.push(Messages.agentUnreachable);
+        }
 
         return (
           <li key={service.sessionId}>
@@ -126,6 +134,32 @@ const AlertIcon: FC = () => {
   );
 };
 
+// Unspecified means PMM has no word from the service's agent, which is not an error by itself.
+const InfoIcon: FC = () => (
+  <Box
+    component="span"
+    data-testid="session-status-info-icon"
+    sx={{ display: 'inline-flex' }}
+  >
+    <InfoOutlinedIcon fontSize="small" color="action" />
+  </Box>
+);
+
+// Error and Down raise the alert icon, which outranks Unspecified's info icon.
+const StatusIcon: FC<{ statuses: RealtimeSessionStatus[] }> = ({
+  statuses,
+}) => {
+  if (statuses.some(isAlertStatus)) {
+    return <AlertIcon />;
+  }
+
+  if (statuses.some(isUnspecified)) {
+    return <InfoIcon />;
+  }
+
+  return null;
+};
+
 const SessionStatus: FC<Props> = ({ session }) => {
   useLiveTimestamp(30_000);
 
@@ -167,9 +201,7 @@ const SessionStatus: FC<Props> = ({ session }) => {
 
     return (
       <StatusTooltip title={<ClusterStatusTitle services={services} />}>
-        {services.some((service) => isAlertStatus(service.status)) && (
-          <AlertIcon />
-        )}
+        <StatusIcon statuses={services.map((service) => service.status)} />
         <Typography variant="body2" color="text.secondary">
           {Messages.partiallyRunning(runningCount, services.length)}
         </Typography>
@@ -179,17 +211,27 @@ const SessionStatus: FC<Props> = ({ session }) => {
 
   const status = (
     <>
-      {isAlertStatus(session.status) && <AlertIcon />}
+      <StatusIcon statuses={[session.status]} />
       <Typography variant="body2" color="text.secondary">
         {getSessionStatusText(session.status)}
       </Typography>
     </>
   );
 
-  if (session.statusMessage) {
+  // An Unspecified session always explains itself, followed by any reason its agent reported.
+  if (session.statusMessage || isUnspecified(session.status)) {
     return (
       <StatusTooltip
-        title={<StatusMessageTitle message={session.statusMessage} />}
+        title={
+          <StatusMessageTitle
+            intro={
+              isUnspecified(session.status)
+                ? Messages.agentUnreachable
+                : undefined
+            }
+            message={session.statusMessage}
+          />
+        }
       >
         {status}
       </StatusTooltip>

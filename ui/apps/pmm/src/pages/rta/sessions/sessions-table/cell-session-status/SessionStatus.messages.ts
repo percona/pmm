@@ -9,4 +9,6 @@ export const Messages = {
   clusterServiceStatuses: 'Session status of each service in this cluster:',
   serviceStatus: (serviceName: string, status: string) =>
     `${serviceName}: ${status}`,
+  agentUnreachable:
+    "PMM can't reach this service's agent, so the session status is unknown.",
 };
