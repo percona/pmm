@@ -32,8 +32,10 @@ jobs:
         id: release
         run: |
           repo="https://github.com/${GITHUB_REPOSITORY}"
-          branch=$(git ls-remote --heads "$repo" 'pmm-3.*' | sed 's#.*refs/heads/##' \
-            | grep -E '^pmm-[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          # Listed on its own so a failed lookup stops the step instead of reading as "no branch".
+          heads=$(git ls-remote --heads "$repo" 'pmm-3.*')
+          branch=$(printf '%s\n' "$heads" | sed 's#.*refs/heads/##' \
+            | grep -E '^pmm-[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
           if [ -z "$branch" ]; then
             echo "result=none" >> "$GITHUB_OUTPUT"
             exit 0
@@ -85,7 +87,13 @@ jobs:
               git reset --hard FETCH_HEAD
             fi
             # next.md holds unreleased notes; the release branch keeps its own, even when it conflicts.
-            if ! git cherry-pick --no-commit "${mainline[@]}" "$SHA"; then
+            # Exit 1 is a conflict; anything else (a missing object, say) is an error, not "already present".
+            pick=0
+            git cherry-pick --no-commit "${mainline[@]}" "$SHA" || pick=$?
+            if [ "$pick" -gt 1 ]; then
+              echo "::error::cherry-pick failed (exit $pick)"
+              exit 1
+            elif [ "$pick" -eq 1 ]; then
               git checkout HEAD -- "$NEXT_MD" 2>/dev/null || true
               if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
                 git cherry-pick --abort || git reset --hard
