@@ -141,7 +141,7 @@ func sealReleasePlan(tx *reform.TX, cluster *models.OmCluster) ([]byte, error) {
 		if member.Process != models.OmMemberMongod {
 			continue
 		}
-		members = append(members, releaseMember{MemberID: member.ID, Host: member.Host, ServiceID: member.ServiceID})
+		members = append(members, releaseMember{MemberID: member.ID, Host: member.Host, ServiceID: member.ServiceID, IsArbiter: member.IsArbiter})
 	}
 
 	username, secretID, itemID, err := clusterAutomationUser(tx, cluster.ID)

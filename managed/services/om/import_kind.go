@@ -150,6 +150,9 @@ func importSubjects(op *models.OmOperation) []CheckSubject {
 	}
 	subjects := make([]CheckSubject, 0, len(params.Members))
 	for _, member := range params.Members {
+		if member.IsArbiter && member.ServiceID == nil {
+			continue
+		}
 		subjects = append(subjects, CheckSubject{Kind: subjectKindImportCandidate, Key: member.Host})
 	}
 	return subjects
