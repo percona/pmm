@@ -120,6 +120,51 @@ func (s *ScanScheduler) Tick(ctx context.Context) {
 		}
 	}
 	s.reconcileAcceptedStates(ctx)
+	s.reconcileMemberArbiters(ctx)
+}
+
+// reconcileMemberArbiters records each managed member's arbiter role from its managed-scan facts, so an
+// arbiter is told apart from a data-bearing mongod once the cluster has been scanned.
+func (s *ScanScheduler) reconcileMemberArbiters(ctx context.Context) {
+	if s.reader == nil {
+		return
+	}
+	clusterIDs, err := managedClusterIDs(s.db.Querier)
+	if err != nil {
+		s.l.WithError(err).Warn("failed to list managed clusters for arbiter reconciliation")
+		return
+	}
+	for _, clusterID := range clusterIDs {
+		if ctx.Err() != nil {
+			return
+		}
+		s.reconcileClusterArbiters(ctx, clusterID)
+	}
+}
+
+// reconcileClusterArbiters updates one cluster's members' arbiter role from each member's managed-scan
+// facts, leaving a member whose facts are not in yet for a later tick.
+func (s *ScanScheduler) reconcileClusterArbiters(ctx context.Context, clusterID string) {
+	rows, err := s.db.SelectAllFrom(models.OmClusterMemberTable, "WHERE cluster_id = $1 AND removed_at IS NULL", clusterID)
+	if err != nil {
+		s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read members for arbiter reconciliation")
+		return
+	}
+	for _, row := range rows {
+		member := row.(*models.OmClusterMember) //nolint:forcetypeassert
+		facts, _, obsErr := s.reader.Observation(ctx, subjectKindMember, member.ID, scanProfileManaged)
+		if obsErr != nil || len(facts) == 0 {
+			continue
+		}
+		arbiter, ok := facts["database.is_arbiter"].(bool)
+		if !ok || arbiter == member.IsArbiter {
+			continue
+		}
+		_, execErr := s.db.Exec("UPDATE om_cluster_members SET is_arbiter = $1 WHERE id = $2 AND removed_at IS NULL", arbiter, member.ID)
+		if execErr != nil {
+			s.l.WithField("member_id", member.ID).WithError(execErr).Warn("failed to record a member's arbiter role")
+		}
+	}
 }
 
 // managedClusterIDs returns the ids of the live managed clusters a managed scan runs for.

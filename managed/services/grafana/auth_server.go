@@ -87,6 +87,7 @@ var rules = map[string]role{
 	"/om.v1.OmService/CreateProject":                 admin,
 	"/om.v1.OmService/UpdateProject":                 admin,
 	"/om.v1.OmService/DeleteProject":                 admin,
+	"/om.v1.OmService/TriggerImport":                 admin,
 
 	// Advisor check authoring and testing; see methodRules.
 	"/advisors.v1.AdvisorService/CreateAdvisorCheck": admin,
@@ -199,6 +200,8 @@ var methodRules = map[string]role{
 
 	// TriggerUninstall is a cluster-scoped colon verb under /v1/om/clusters/.
 	http.MethodPost + " /v1/om/clusters/": admin,
+	// TriggerImport is a collection colon verb at /v1/om/clusters:import, with no cluster id.
+	http.MethodPost + " /v1/om/clusters:import": admin,
 }
 
 var lbacPrefixes = []string{

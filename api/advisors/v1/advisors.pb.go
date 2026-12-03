@@ -7,18 +7,16 @@
 package advisorsv1
 
 import (
-	reflect "reflect"
-	sync "sync"
-	unsafe "unsafe"
-
 	_ "github.com/envoyproxy/protoc-gen-validate/validate"
 	_ "github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2/options"
+	v1 "github.com/percona/pmm/api/management/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
-
-	v1 "github.com/percona/pmm/api/management/v1"
+	reflect "reflect"
+	sync "sync"
+	unsafe "unsafe"
 )
 
 const (
@@ -4343,77 +4341,74 @@ func file_advisors_v1_advisors_proto_rawDescGZIP() []byte {
 	return file_advisors_v1_advisors_proto_rawDescData
 }
 
-var (
-	file_advisors_v1_advisors_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-	file_advisors_v1_advisors_proto_msgTypes  = make([]protoimpl.MessageInfo, 57)
-	file_advisors_v1_advisors_proto_goTypes   = []any{
-		AdvisorCheckTechnology(0),                      // 0: advisors.v1.AdvisorCheckTechnology
-		AdvisorCheckResultStatus(0),                    // 1: advisors.v1.AdvisorCheckResultStatus
-		AdvisorCheckTriggeredBy(0),                     // 2: advisors.v1.AdvisorCheckTriggeredBy
-		AdvisorRunStatus(0),                            // 3: advisors.v1.AdvisorRunStatus
-		AdvisorScheduleEmailMode(0),                    // 4: advisors.v1.AdvisorScheduleEmailMode
-		(*AdvisorCheckQuery)(nil),                      // 5: advisors.v1.AdvisorCheckQuery
-		(*AdvisorCheck)(nil),                           // 6: advisors.v1.AdvisorCheck
-		(*AdvisorCheckDefinition)(nil),                 // 7: advisors.v1.AdvisorCheckDefinition
-		(*ChangeAdvisorCheckParams)(nil),               // 8: advisors.v1.ChangeAdvisorCheckParams
-		(*StartAdvisorChecksRequest)(nil),              // 9: advisors.v1.StartAdvisorChecksRequest
-		(*StartAdvisorChecksResponse)(nil),             // 10: advisors.v1.StartAdvisorChecksResponse
-		(*ListAdvisorChecksRequest)(nil),               // 11: advisors.v1.ListAdvisorChecksRequest
-		(*ListAdvisorChecksResponse)(nil),              // 12: advisors.v1.ListAdvisorChecksResponse
-		(*GetAdvisorCheckRequest)(nil),                 // 13: advisors.v1.GetAdvisorCheckRequest
-		(*GetAdvisorCheckResponse)(nil),                // 14: advisors.v1.GetAdvisorCheckResponse
-		(*CreateAdvisorCheckRequest)(nil),              // 15: advisors.v1.CreateAdvisorCheckRequest
-		(*CreateAdvisorCheckResponse)(nil),             // 16: advisors.v1.CreateAdvisorCheckResponse
-		(*UpdateAdvisorCheckRequest)(nil),              // 17: advisors.v1.UpdateAdvisorCheckRequest
-		(*UpdateAdvisorCheckResponse)(nil),             // 18: advisors.v1.UpdateAdvisorCheckResponse
-		(*DeleteAdvisorCheckRequest)(nil),              // 19: advisors.v1.DeleteAdvisorCheckRequest
-		(*DeleteAdvisorCheckResponse)(nil),             // 20: advisors.v1.DeleteAdvisorCheckResponse
-		(*TestAdvisorCheckRequest)(nil),                // 21: advisors.v1.TestAdvisorCheckRequest
-		(*TestAdvisorCheckResult)(nil),                 // 22: advisors.v1.TestAdvisorCheckResult
-		(*TestAdvisorCheckResponse)(nil),               // 23: advisors.v1.TestAdvisorCheckResponse
-		(*ListAdvisorCheckTestTargetsRequest)(nil),     // 24: advisors.v1.ListAdvisorCheckTestTargetsRequest
-		(*AdvisorCheckTestTarget)(nil),                 // 25: advisors.v1.AdvisorCheckTestTarget
-		(*ListAdvisorCheckTestTargetsResponse)(nil),    // 26: advisors.v1.ListAdvisorCheckTestTargetsResponse
-		(*ChangeAdvisorChecksRequest)(nil),             // 27: advisors.v1.ChangeAdvisorChecksRequest
-		(*ChangeAdvisorChecksResponse)(nil),            // 28: advisors.v1.ChangeAdvisorChecksResponse
-		(*SendTestAdvisorNotificationRequest)(nil),     // 29: advisors.v1.SendTestAdvisorNotificationRequest
-		(*SendTestAdvisorNotificationResponse)(nil),    // 30: advisors.v1.SendTestAdvisorNotificationResponse
-		(*Insight)(nil),                                // 31: advisors.v1.Insight
-		(*ListInsightsRequest)(nil),                    // 32: advisors.v1.ListInsightsRequest
-		(*ListInsightsResponse)(nil),                   // 33: advisors.v1.ListInsightsResponse
-		(*ListInsightsFilterValuesRequest)(nil),        // 34: advisors.v1.ListInsightsFilterValuesRequest
-		(*ListInsightsFilterValuesResponse)(nil),       // 35: advisors.v1.ListInsightsFilterValuesResponse
-		(*EmailInsightsRequest)(nil),                   // 36: advisors.v1.EmailInsightsRequest
-		(*EmailInsightsResponse)(nil),                  // 37: advisors.v1.EmailInsightsResponse
-		(*AdvisorRun)(nil),                             // 38: advisors.v1.AdvisorRun
-		(*AdvisorRunReference)(nil),                    // 39: advisors.v1.AdvisorRunReference
-		(*SeverityCount)(nil),                          // 40: advisors.v1.SeverityCount
-		(*ListRunsRequest)(nil),                        // 41: advisors.v1.ListRunsRequest
-		(*ListRunsResponse)(nil),                       // 42: advisors.v1.ListRunsResponse
-		(*AdvisorSchedule)(nil),                        // 43: advisors.v1.AdvisorSchedule
-		(*ListAdvisorSchedulesRequest)(nil),            // 44: advisors.v1.ListAdvisorSchedulesRequest
-		(*ListAdvisorSchedulesResponse)(nil),           // 45: advisors.v1.ListAdvisorSchedulesResponse
-		(*CreateAdvisorScheduleRequest)(nil),           // 46: advisors.v1.CreateAdvisorScheduleRequest
-		(*CreateAdvisorScheduleResponse)(nil),          // 47: advisors.v1.CreateAdvisorScheduleResponse
-		(*UpdateAdvisorScheduleRequest)(nil),           // 48: advisors.v1.UpdateAdvisorScheduleRequest
-		(*UpdateAdvisorScheduleResponse)(nil),          // 49: advisors.v1.UpdateAdvisorScheduleResponse
-		(*DeleteAdvisorScheduleRequest)(nil),           // 50: advisors.v1.DeleteAdvisorScheduleRequest
-		(*DeleteAdvisorScheduleResponse)(nil),          // 51: advisors.v1.DeleteAdvisorScheduleResponse
-		(*RunAdvisorScheduleRequest)(nil),              // 52: advisors.v1.RunAdvisorScheduleRequest
-		(*RunAdvisorScheduleResponse)(nil),             // 53: advisors.v1.RunAdvisorScheduleResponse
-		(*ListAdvisorServicesRequest)(nil),             // 54: advisors.v1.ListAdvisorServicesRequest
-		(*AdvisorTargetService)(nil),                   // 55: advisors.v1.AdvisorTargetService
-		(*ListAdvisorServicesResponse)(nil),            // 56: advisors.v1.ListAdvisorServicesResponse
-		(*GetAdvisorNotificationSettingsRequest)(nil),  // 57: advisors.v1.GetAdvisorNotificationSettingsRequest
-		(*GetAdvisorNotificationSettingsResponse)(nil), // 58: advisors.v1.GetAdvisorNotificationSettingsResponse
-		nil,                           // 59: advisors.v1.AdvisorCheckQuery.ParametersEntry
-		nil,                           // 60: advisors.v1.TestAdvisorCheckResult.LabelsEntry
-		nil,                           // 61: advisors.v1.Insight.LabelsEntry
-		v1.Severity(0),                // 62: management.v1.Severity
-		(*timestamppb.Timestamp)(nil), // 63: google.protobuf.Timestamp
-	}
-)
-
+var file_advisors_v1_advisors_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_advisors_v1_advisors_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_advisors_v1_advisors_proto_goTypes = []any{
+	(AdvisorCheckTechnology)(0),                    // 0: advisors.v1.AdvisorCheckTechnology
+	(AdvisorCheckResultStatus)(0),                  // 1: advisors.v1.AdvisorCheckResultStatus
+	(AdvisorCheckTriggeredBy)(0),                   // 2: advisors.v1.AdvisorCheckTriggeredBy
+	(AdvisorRunStatus)(0),                          // 3: advisors.v1.AdvisorRunStatus
+	(AdvisorScheduleEmailMode)(0),                  // 4: advisors.v1.AdvisorScheduleEmailMode
+	(*AdvisorCheckQuery)(nil),                      // 5: advisors.v1.AdvisorCheckQuery
+	(*AdvisorCheck)(nil),                           // 6: advisors.v1.AdvisorCheck
+	(*AdvisorCheckDefinition)(nil),                 // 7: advisors.v1.AdvisorCheckDefinition
+	(*ChangeAdvisorCheckParams)(nil),               // 8: advisors.v1.ChangeAdvisorCheckParams
+	(*StartAdvisorChecksRequest)(nil),              // 9: advisors.v1.StartAdvisorChecksRequest
+	(*StartAdvisorChecksResponse)(nil),             // 10: advisors.v1.StartAdvisorChecksResponse
+	(*ListAdvisorChecksRequest)(nil),               // 11: advisors.v1.ListAdvisorChecksRequest
+	(*ListAdvisorChecksResponse)(nil),              // 12: advisors.v1.ListAdvisorChecksResponse
+	(*GetAdvisorCheckRequest)(nil),                 // 13: advisors.v1.GetAdvisorCheckRequest
+	(*GetAdvisorCheckResponse)(nil),                // 14: advisors.v1.GetAdvisorCheckResponse
+	(*CreateAdvisorCheckRequest)(nil),              // 15: advisors.v1.CreateAdvisorCheckRequest
+	(*CreateAdvisorCheckResponse)(nil),             // 16: advisors.v1.CreateAdvisorCheckResponse
+	(*UpdateAdvisorCheckRequest)(nil),              // 17: advisors.v1.UpdateAdvisorCheckRequest
+	(*UpdateAdvisorCheckResponse)(nil),             // 18: advisors.v1.UpdateAdvisorCheckResponse
+	(*DeleteAdvisorCheckRequest)(nil),              // 19: advisors.v1.DeleteAdvisorCheckRequest
+	(*DeleteAdvisorCheckResponse)(nil),             // 20: advisors.v1.DeleteAdvisorCheckResponse
+	(*TestAdvisorCheckRequest)(nil),                // 21: advisors.v1.TestAdvisorCheckRequest
+	(*TestAdvisorCheckResult)(nil),                 // 22: advisors.v1.TestAdvisorCheckResult
+	(*TestAdvisorCheckResponse)(nil),               // 23: advisors.v1.TestAdvisorCheckResponse
+	(*ListAdvisorCheckTestTargetsRequest)(nil),     // 24: advisors.v1.ListAdvisorCheckTestTargetsRequest
+	(*AdvisorCheckTestTarget)(nil),                 // 25: advisors.v1.AdvisorCheckTestTarget
+	(*ListAdvisorCheckTestTargetsResponse)(nil),    // 26: advisors.v1.ListAdvisorCheckTestTargetsResponse
+	(*ChangeAdvisorChecksRequest)(nil),             // 27: advisors.v1.ChangeAdvisorChecksRequest
+	(*ChangeAdvisorChecksResponse)(nil),            // 28: advisors.v1.ChangeAdvisorChecksResponse
+	(*SendTestAdvisorNotificationRequest)(nil),     // 29: advisors.v1.SendTestAdvisorNotificationRequest
+	(*SendTestAdvisorNotificationResponse)(nil),    // 30: advisors.v1.SendTestAdvisorNotificationResponse
+	(*Insight)(nil),                                // 31: advisors.v1.Insight
+	(*ListInsightsRequest)(nil),                    // 32: advisors.v1.ListInsightsRequest
+	(*ListInsightsResponse)(nil),                   // 33: advisors.v1.ListInsightsResponse
+	(*ListInsightsFilterValuesRequest)(nil),        // 34: advisors.v1.ListInsightsFilterValuesRequest
+	(*ListInsightsFilterValuesResponse)(nil),       // 35: advisors.v1.ListInsightsFilterValuesResponse
+	(*EmailInsightsRequest)(nil),                   // 36: advisors.v1.EmailInsightsRequest
+	(*EmailInsightsResponse)(nil),                  // 37: advisors.v1.EmailInsightsResponse
+	(*AdvisorRun)(nil),                             // 38: advisors.v1.AdvisorRun
+	(*AdvisorRunReference)(nil),                    // 39: advisors.v1.AdvisorRunReference
+	(*SeverityCount)(nil),                          // 40: advisors.v1.SeverityCount
+	(*ListRunsRequest)(nil),                        // 41: advisors.v1.ListRunsRequest
+	(*ListRunsResponse)(nil),                       // 42: advisors.v1.ListRunsResponse
+	(*AdvisorSchedule)(nil),                        // 43: advisors.v1.AdvisorSchedule
+	(*ListAdvisorSchedulesRequest)(nil),            // 44: advisors.v1.ListAdvisorSchedulesRequest
+	(*ListAdvisorSchedulesResponse)(nil),           // 45: advisors.v1.ListAdvisorSchedulesResponse
+	(*CreateAdvisorScheduleRequest)(nil),           // 46: advisors.v1.CreateAdvisorScheduleRequest
+	(*CreateAdvisorScheduleResponse)(nil),          // 47: advisors.v1.CreateAdvisorScheduleResponse
+	(*UpdateAdvisorScheduleRequest)(nil),           // 48: advisors.v1.UpdateAdvisorScheduleRequest
+	(*UpdateAdvisorScheduleResponse)(nil),          // 49: advisors.v1.UpdateAdvisorScheduleResponse
+	(*DeleteAdvisorScheduleRequest)(nil),           // 50: advisors.v1.DeleteAdvisorScheduleRequest
+	(*DeleteAdvisorScheduleResponse)(nil),          // 51: advisors.v1.DeleteAdvisorScheduleResponse
+	(*RunAdvisorScheduleRequest)(nil),              // 52: advisors.v1.RunAdvisorScheduleRequest
+	(*RunAdvisorScheduleResponse)(nil),             // 53: advisors.v1.RunAdvisorScheduleResponse
+	(*ListAdvisorServicesRequest)(nil),             // 54: advisors.v1.ListAdvisorServicesRequest
+	(*AdvisorTargetService)(nil),                   // 55: advisors.v1.AdvisorTargetService
+	(*ListAdvisorServicesResponse)(nil),            // 56: advisors.v1.ListAdvisorServicesResponse
+	(*GetAdvisorNotificationSettingsRequest)(nil),  // 57: advisors.v1.GetAdvisorNotificationSettingsRequest
+	(*GetAdvisorNotificationSettingsResponse)(nil), // 58: advisors.v1.GetAdvisorNotificationSettingsResponse
+	nil,                           // 59: advisors.v1.AdvisorCheckQuery.ParametersEntry
+	nil,                           // 60: advisors.v1.TestAdvisorCheckResult.LabelsEntry
+	nil,                           // 61: advisors.v1.Insight.LabelsEntry
+	(v1.Severity)(0),              // 62: management.v1.Severity
+	(*timestamppb.Timestamp)(nil), // 63: google.protobuf.Timestamp
+}
 var file_advisors_v1_advisors_proto_depIdxs = []int32{
 	59, // 0: advisors.v1.AdvisorCheckQuery.parameters:type_name -> advisors.v1.AdvisorCheckQuery.ParametersEntry
 	0,  // 1: advisors.v1.AdvisorCheck.technology:type_name -> advisors.v1.AdvisorCheckTechnology

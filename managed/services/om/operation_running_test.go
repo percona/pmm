@@ -48,6 +48,32 @@ func (e *sequenceExecutor) Run(context.Context, StepPlan, string) (StepResultKin
 	return result, []byte(`{}`), nil
 }
 
+// refStep pairs one Run outcome with the reference bytes it records.
+type refStep struct {
+	kind StepResultKind
+	body string
+}
+
+// refSequenceExecutor returns one (result, reference) pair per Run call, so a test can drive a step that
+// advances to a new reference while already unknown; the last pair repeats once the sequence is spent.
+type refSequenceExecutor struct {
+	steps []refStep
+	calls int
+}
+
+func (e *refSequenceExecutor) Run(context.Context, StepPlan, string) (StepResultKind, []byte, error) {
+	step := e.steps[min(e.calls, len(e.steps)-1)]
+	e.calls++
+	return step.kind, []byte(step.body), nil
+}
+
+func storedStepResult(t *testing.T, db *reform.DB, operationID string) string {
+	t.Helper()
+	var result string
+	require.NoError(t, db.QueryRow("SELECT result FROM om_operation_steps WHERE operation_id = $1", operationID).Scan(&result))
+	return result
+}
+
 func runningKind(onSucceeded *bool) OperationKind {
 	return OperationKind{
 		Kind: "test",
@@ -102,6 +128,39 @@ func TestDriveRunningReprobesAnInconclusiveStepToSuccess(t *testing.T) {
 	assert.Equal(t, RunOperationSucceeded, outcome)
 	assert.Equal(t, 2, executor.calls, "the step dispatched once and was re-probed once")
 	assert.Equal(t, 1, stepCount(t, db, opID), "the re-probe reused the step rather than opening a second")
+}
+
+func TestDriveRunningPersistsAnAdvancedReferenceWhileUnknown(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	opID, epoch := runningOp(t, db, clusterID)
+	ran := false
+	kind := runningKind(&ran)
+	executor := &refSequenceExecutor{steps: []refStep{
+		{StepResultTimedOut, `{"ref":"member-0"}`},
+		{StepResultTimedOut, `{"ref":"member-1"}`},
+		{StepResultOk, `{"ref":"member-1"}`},
+	}}
+
+	outcome, err := driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepPending, outcome)
+	assert.JSONEq(t, `{"ref":"member-0"}`, storedStepResult(t, db, opID), "the first dispatch's reference is recorded")
+
+	outcome, err = driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepPending, outcome)
+	assert.JSONEq(t, `{"ref":"member-1"}`, storedStepResult(t, db, opID),
+		"a re-probe that advanced while unknown persists the new reference, or the next probe re-reads a stale one forever")
+
+	outcome, err = driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunStepSucceeded, outcome, "the re-probe of the advanced reference resolves the step")
+
+	outcome, err = driveRunning(t.Context(), db, opID, kind, executor, epoch)
+	require.NoError(t, err)
+	assert.Equal(t, RunOperationSucceeded, outcome)
+	assert.Equal(t, 1, stepCount(t, db, opID), "the re-probes reused the one step")
 }
 
 func TestDriveRunningReprobesAnInconclusiveStepToFailure(t *testing.T) {

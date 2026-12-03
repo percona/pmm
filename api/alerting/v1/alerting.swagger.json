@@ -1,0 +1,979 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "alerting/v1/alerting.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "AlertingService",
+      "description": "Alerting service lets to manage alerting templates and create alerting rules from them."
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/v1/alerting/rules": {
+      "post": {
+        "summary": "CreateRule creates alerting rule from the given template.",
+        "operationId": "CreateRule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateRuleResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateRuleRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AlertingService"
+        ]
+      }
+    },
+    "/v1/alerting/templates": {
+      "get": {
+        "summary": "ListTemplates returns a list of all collected alert rule templates.",
+        "operationId": "ListTemplates",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTemplatesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page_size",
+            "description": "Maximum number of results per page.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "page_index",
+            "description": "Index of the requested page, starts from 0.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "reload",
+            "description": "If true, template files will be re-read from disk.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "tags": [
+          "AlertingService"
+        ]
+      },
+      "post": {
+        "summary": "CreateTemplate creates a new template.",
+        "operationId": "CreateTemplate",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateTemplateResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateTemplateRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AlertingService"
+        ]
+      }
+    },
+    "/v1/alerting/templates/{name}": {
+      "delete": {
+        "summary": "DeleteTemplate deletes existing, previously created via API.",
+        "operationId": "DeleteTemplate",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteTemplateResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AlertingService"
+        ]
+      },
+      "put": {
+        "summary": "UpdateTemplate updates existing template, previously created via API.",
+        "operationId": "UpdateTemplate",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateTemplateResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "description": "Machine-readable name (ID).",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AlertingServiceUpdateTemplateBody"
+            }
+          }
+        ],
+        "tags": [
+          "AlertingService"
+        ]
+      }
+    },
+    "/v1/alerting/thresholds": {
+      "get": {
+        "summary": "ListThresholds returns per-target threshold overrides.",
+        "operationId": "ListThresholds",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListThresholdsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "scope",
+            "description": "Scope of the target to report thresholds for.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID. Not implemented yet.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "THRESHOLD_SCOPE_UNSPECIFIED",
+              "THRESHOLD_SCOPE_NODE",
+              "THRESHOLD_SCOPE_SERVICE",
+              "THRESHOLD_SCOPE_CLUSTER"
+            ],
+            "default": "THRESHOLD_SCOPE_UNSPECIFIED"
+          },
+          {
+            "name": "target",
+            "description": "Target to report thresholds for. When set, every overridable parameter is returned\nfor that target, overridden or not. When empty, only existing overrides are\nreturned, since there is otherwise no bounded set to enumerate.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "rule_id",
+            "description": "Return only thresholds of this rule.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "AlertingService"
+        ]
+      },
+      "post": {
+        "summary": "SetThreshold overrides one rule parameter for one target.",
+        "operationId": "SetThreshold",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SetThresholdResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SetThresholdRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AlertingService"
+        ]
+      }
+    },
+    "/v1/alerting/thresholds:batchUpdate": {
+      "post": {
+        "summary": "BatchUpdateThresholds applies several set and clear operations in one transaction.",
+        "operationId": "BatchUpdateThresholds",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1BatchUpdateThresholdsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1BatchUpdateThresholdsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AlertingService"
+        ]
+      }
+    },
+    "/v1/alerting/thresholds:clear": {
+      "post": {
+        "summary": "ClearThreshold removes an override so the target falls back to the rule's default,\nor to a broader override still covering it.",
+        "operationId": "ClearThreshold",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ClearThresholdResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ClearThresholdRequest"
+            }
+          }
+        ],
+        "tags": [
+          "AlertingService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "AlertingServiceUpdateTemplateBody": {
+      "type": "object",
+      "properties": {
+        "yaml": {
+          "type": "string",
+          "description": "YAML template file content."
+        }
+      }
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "rpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "v1BatchUpdateThresholdsRequest": {
+      "type": "object",
+      "properties": {
+        "updates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ThresholdUpdate"
+          },
+          "description": "Applied in one transaction: either every update lands or none does. A client\nediting several rows at once cannot otherwise report which ones took effect."
+        }
+      }
+    },
+    "v1BatchUpdateThresholdsResponse": {
+      "type": "object",
+      "properties": {
+        "thresholds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Threshold"
+          },
+          "description": "Thresholds that were set, in request order. Cleared ones are omitted."
+        }
+      }
+    },
+    "v1BoolParamDefinition": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "type": "boolean",
+          "x-nullable": true
+        }
+      },
+      "description": "BoolParamDefinition represents boolean parameter's default value."
+    },
+    "v1ClearThresholdRequest": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/definitions/v1ThresholdScope"
+        },
+        "target": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "param_name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ClearThresholdResponse": {
+      "type": "object"
+    },
+    "v1CreateRuleRequest": {
+      "type": "object",
+      "properties": {
+        "template_name": {
+          "type": "string",
+          "description": "Template name."
+        },
+        "name": {
+          "type": "string",
+          "description": "Rule name."
+        },
+        "group": {
+          "type": "string",
+          "description": "Rule group name."
+        },
+        "folder_uid": {
+          "type": "string",
+          "description": "Folder UID."
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ParamValue"
+          },
+          "description": "Rule parameters. All template parameters should be set."
+        },
+        "for": {
+          "type": "string",
+          "description": "Rule duration. Should be set."
+        },
+        "severity": {
+          "$ref": "#/definitions/v1Severity",
+          "description": "Rule severity. Should be set."
+        },
+        "custom_labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "All custom labels to add or remove (with empty values) to default labels from template."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Filter"
+          },
+          "description": "Filters."
+        },
+        "interval": {
+          "type": "string",
+          "title": "Evaluation Interval"
+        }
+      }
+    },
+    "v1CreateRuleResponse": {
+      "type": "object",
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "description": "Identifier PMM assigns to a rule whose thresholds can be overridden per target.\nEmpty when the rule has no overridable parameters, since nothing can be keyed on it.\nThis is the rule's identity for threshold purposes rather than its Grafana UID:\ncopying or renaming the rule in Grafana preserves it."
+        }
+      }
+    },
+    "v1CreateTemplateRequest": {
+      "type": "object",
+      "properties": {
+        "yaml": {
+          "type": "string",
+          "description": "YAML template file content."
+        }
+      }
+    },
+    "v1CreateTemplateResponse": {
+      "type": "object"
+    },
+    "v1DatasourceType": {
+      "type": "string",
+      "enum": [
+        "DATASOURCE_TYPE_UNSPECIFIED",
+        "DATASOURCE_TYPE_METRICS",
+        "DATASOURCE_TYPE_CLICKHOUSE"
+      ],
+      "default": "DATASOURCE_TYPE_UNSPECIFIED",
+      "description": "DatasourceType is the built-in Grafana datasource a template query runs against.\n\n - DATASOURCE_TYPE_METRICS: VictoriaMetrics, queried with MetricsQL.\n - DATASOURCE_TYPE_CLICKHOUSE: ClickHouse (QAN data), queried with SQL as a time series."
+    },
+    "v1DeleteTemplateResponse": {
+      "type": "object"
+    },
+    "v1Filter": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/v1FilterType"
+        },
+        "label": {
+          "type": "string"
+        },
+        "regexp": {
+          "type": "string"
+        }
+      },
+      "description": "Filter represents a single filter condition."
+    },
+    "v1FilterType": {
+      "type": "string",
+      "enum": [
+        "FILTER_TYPE_UNSPECIFIED",
+        "FILTER_TYPE_MATCH",
+        "FILTER_TYPE_MISMATCH"
+      ],
+      "default": "FILTER_TYPE_UNSPECIFIED",
+      "description": "FilterType represents filter matching type."
+    },
+    "v1FloatParamDefinition": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "type": "number",
+          "format": "double",
+          "x-nullable": true,
+          "description": "Default value."
+        },
+        "min": {
+          "type": "number",
+          "format": "double",
+          "x-nullable": true,
+          "description": "Minimum valid value (inclusive)."
+        },
+        "max": {
+          "type": "number",
+          "format": "double",
+          "x-nullable": true,
+          "description": "Maximum valid value (inclusive)."
+        }
+      },
+      "description": "FloatParamDefinition represents float parameter's default value and valid range."
+    },
+    "v1ListTemplatesResponse": {
+      "type": "object",
+      "properties": {
+        "total_items": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Total number of results."
+        },
+        "total_pages": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Total number of pages."
+        },
+        "templates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Template"
+          },
+          "description": "Alerting templates."
+        }
+      }
+    },
+    "v1ListThresholdsResponse": {
+      "type": "object",
+      "properties": {
+        "thresholds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Threshold"
+          }
+        }
+      }
+    },
+    "v1ParamDefinition": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Machine-readable name (ID) that is used in expression."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short human-readable parameter summary."
+        },
+        "unit": {
+          "$ref": "#/definitions/v1ParamUnit",
+          "description": "Parameter unit. TODO: remove this parameter."
+        },
+        "type": {
+          "$ref": "#/definitions/v1ParamType",
+          "description": "Parameter type."
+        },
+        "bool": {
+          "$ref": "#/definitions/v1BoolParamDefinition",
+          "description": "Bool value."
+        },
+        "float": {
+          "$ref": "#/definitions/v1FloatParamDefinition",
+          "description": "Float value."
+        },
+        "string": {
+          "$ref": "#/definitions/v1StringParamDefinition",
+          "description": "String value."
+        },
+        "overridable": {
+          "type": "boolean",
+          "description": "Whether this parameter's threshold can be overridden per target without editing the\nrule. Only set for templates that support it; the scopes it may be set at are\nreported per rule by ListThresholds."
+        }
+      },
+      "description": "ParamDefinition represents a single query parameter."
+    },
+    "v1ParamType": {
+      "type": "string",
+      "enum": [
+        "PARAM_TYPE_UNSPECIFIED",
+        "PARAM_TYPE_BOOL",
+        "PARAM_TYPE_FLOAT",
+        "PARAM_TYPE_STRING"
+      ],
+      "default": "PARAM_TYPE_UNSPECIFIED",
+      "description": "ParamType represents template parameter type."
+    },
+    "v1ParamUnit": {
+      "type": "string",
+      "enum": [
+        "PARAM_UNIT_UNSPECIFIED",
+        "PARAM_UNIT_PERCENTAGE",
+        "PARAM_UNIT_SECONDS"
+      ],
+      "default": "PARAM_UNIT_UNSPECIFIED",
+      "description": "ParamUnit represents template parameter unit.\n\n - PARAM_UNIT_UNSPECIFIED: Invalid, unknown or absent.\n - PARAM_UNIT_PERCENTAGE: %\n - PARAM_UNIT_SECONDS: s"
+    },
+    "v1ParamValue": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Machine-readable name (ID) that is used in expression."
+        },
+        "type": {
+          "$ref": "#/definitions/v1ParamType",
+          "description": "Parameter type."
+        },
+        "bool": {
+          "type": "boolean",
+          "description": "Bool value."
+        },
+        "float": {
+          "type": "number",
+          "format": "double",
+          "description": "Float value."
+        },
+        "string": {
+          "type": "string",
+          "description": "String value."
+        }
+      },
+      "description": "ParamValue represents a single rule parameter value."
+    },
+    "v1SetThresholdRequest": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/definitions/v1ThresholdScope"
+        },
+        "target": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "param_name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number",
+          "format": "double",
+          "description": "Must be finite and within the parameter's declared range."
+        }
+      }
+    },
+    "v1SetThresholdResponse": {
+      "type": "object",
+      "properties": {
+        "threshold": {
+          "$ref": "#/definitions/v1Threshold"
+        }
+      }
+    },
+    "v1Severity": {
+      "type": "string",
+      "enum": [
+        "SEVERITY_UNSPECIFIED",
+        "SEVERITY_EMERGENCY",
+        "SEVERITY_ALERT",
+        "SEVERITY_CRITICAL",
+        "SEVERITY_ERROR",
+        "SEVERITY_WARNING",
+        "SEVERITY_NOTICE",
+        "SEVERITY_INFO",
+        "SEVERITY_DEBUG"
+      ],
+      "default": "SEVERITY_UNSPECIFIED",
+      "description": "Severity represents severity level of the check result or alert."
+    },
+    "v1StringParamDefinition": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "type": "string",
+          "x-nullable": true,
+          "description": "Default value."
+        }
+      },
+      "description": "StringParamDefinition represents string parameter's default value."
+    },
+    "v1Template": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Machine-readable name (ID)."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short human-readable summary."
+        },
+        "expr": {
+          "type": "string",
+          "description": "Query expression with templating parameters; for multi-query templates, a copy of queries[0].expr."
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ParamDefinition"
+          },
+          "description": "Query parameters definitions."
+        },
+        "for": {
+          "type": "string",
+          "description": "Default duration value."
+        },
+        "severity": {
+          "$ref": "#/definitions/v1Severity",
+          "description": "Severity."
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Labels."
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Annotations."
+        },
+        "source": {
+          "$ref": "#/definitions/v1TemplateSource",
+          "description": "Template source. Only templates created via API can be updated or deleted via API."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Template creation time. Empty for built-in and SaaS templates."
+        },
+        "yaml": {
+          "type": "string",
+          "description": "YAML template file content. Empty for built-in and SaaS templates."
+        },
+        "queries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TemplateQuery"
+          },
+          "description": "Query steps for multi-query templates. Empty for single-expression templates."
+        },
+        "expressions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TemplateExpression"
+          },
+          "description": "Server-side expression steps for multi-query templates. Empty for single-expression templates."
+        },
+        "condition": {
+          "type": "string",
+          "description": "Reference ID of the step used as the alert condition (e.g. \"C\"). Empty for single-expression templates."
+        }
+      },
+      "description": "Template represents Alert Template that is used to create Alert Rule."
+    },
+    "v1TemplateExpression": {
+      "type": "object",
+      "properties": {
+        "ref_id": {
+          "type": "string",
+          "description": "Reference ID of the expression (e.g. \"C\")."
+        },
+        "type": {
+          "type": "string",
+          "description": "Expression type: \"math\" or \"reduce\"."
+        },
+        "expression": {
+          "type": "string",
+          "description": "Expression body referencing other steps by ref ID (e.g. \"$A \u003e $B\", or \"$A\" for reduce)."
+        },
+        "reducer": {
+          "type": "string",
+          "description": "Reducer of a \"reduce\" expression (e.g. \"max\")."
+        }
+      },
+      "description": "TemplateExpression represents a server-side expression step in a multi-query alert template."
+    },
+    "v1TemplateQuery": {
+      "type": "object",
+      "properties": {
+        "ref_id": {
+          "type": "string",
+          "description": "Reference ID of the query (e.g. \"A\")."
+        },
+        "expr": {
+          "type": "string",
+          "description": "Query expression with templating parameters (placeholders kept intact)."
+        },
+        "datasource": {
+          "$ref": "#/definitions/v1DatasourceType",
+          "description": "Datasource the query runs against."
+        }
+      },
+      "description": "TemplateQuery represents a query step in a multi-query alert template."
+    },
+    "v1TemplateSource": {
+      "type": "string",
+      "enum": [
+        "TEMPLATE_SOURCE_UNSPECIFIED",
+        "TEMPLATE_SOURCE_BUILT_IN",
+        "TEMPLATE_SOURCE_SAAS",
+        "TEMPLATE_SOURCE_USER_FILE",
+        "TEMPLATE_SOURCE_USER_API"
+      ],
+      "default": "TEMPLATE_SOURCE_UNSPECIFIED",
+      "description": "TemplateSource defines template source.\n\n - TEMPLATE_SOURCE_BUILT_IN: Template that is shipped with PMM Server releases.\n - TEMPLATE_SOURCE_SAAS: Template that is downloaded from check.percona.com. Deprecated.\n - TEMPLATE_SOURCE_USER_FILE: Templated loaded from user-suplied file.\n - TEMPLATE_SOURCE_USER_API: Templated created via API."
+    },
+    "v1Threshold": {
+      "type": "object",
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "description": "Identifier PMM assigned to the rule. Unique per parameter in a target-scoped listing,\nbut a listing without a target reports one entry per overridden target, so there the\nsame rule_id and param_name can repeat, differing in scope and target. Key on rule_id,\nparam_name, scope and target together rather than on rule_id alone."
+        },
+        "param_name": {
+          "type": "string",
+          "description": "Machine-readable name of the overridable parameter."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short human-readable parameter summary, as it was when the rule was created."
+        },
+        "unit": {
+          "$ref": "#/definitions/v1ParamUnit",
+          "description": "Parameter unit."
+        },
+        "default_value": {
+          "type": "number",
+          "format": "double",
+          "description": "Value the rule falls back to when no override applies."
+        },
+        "effective_value": {
+          "type": "number",
+          "format": "double",
+          "description": "Value the rule currently evaluates this target against."
+        },
+        "is_overridden": {
+          "type": "boolean",
+          "description": "Whether effective_value comes from an override rather than the default."
+        },
+        "scope": {
+          "$ref": "#/definitions/v1ThresholdScope",
+          "description": "Scope the effective override was set at. Unspecified when not overridden."
+        },
+        "target": {
+          "type": "string",
+          "description": "Target the effective override was set on. Empty when not overridden."
+        }
+      },
+      "description": "Threshold is one overridable parameter of one rule, as it applies to one target."
+    },
+    "v1ThresholdScope": {
+      "type": "string",
+      "enum": [
+        "THRESHOLD_SCOPE_UNSPECIFIED",
+        "THRESHOLD_SCOPE_NODE",
+        "THRESHOLD_SCOPE_SERVICE",
+        "THRESHOLD_SCOPE_CLUSTER"
+      ],
+      "default": "THRESHOLD_SCOPE_UNSPECIFIED",
+      "description": "ThresholdScope says what a threshold override's target refers to.\n\nOnly THRESHOLD_SCOPE_NODE is implemented. The schema and the resolver carry service and\ncluster already, but every RPC rejects them with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID. Not implemented yet.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet."
+    },
+    "v1ThresholdUpdate": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/definitions/v1ThresholdScope"
+        },
+        "target": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "param_name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number",
+          "format": "double",
+          "x-nullable": true,
+          "description": "Omit to clear the override rather than set it."
+        }
+      },
+      "description": "ThresholdUpdate sets or clears one override."
+    },
+    "v1UpdateTemplateResponse": {
+      "type": "object"
+    }
+  }
+}

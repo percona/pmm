@@ -8,7 +8,6 @@ package advisorsv1
 
 import (
 	context "context"
-
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -372,83 +371,63 @@ type UnimplementedAdvisorServiceServer struct{}
 func (UnimplementedAdvisorServiceServer) ListRuns(context.Context, *ListRunsRequest) (*ListRunsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListRuns not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) ListInsights(context.Context, *ListInsightsRequest) (*ListInsightsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListInsights not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) ListInsightsFilterValues(context.Context, *ListInsightsFilterValuesRequest) (*ListInsightsFilterValuesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListInsightsFilterValues not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) EmailInsights(context.Context, *EmailInsightsRequest) (*EmailInsightsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method EmailInsights not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) StartAdvisorChecks(context.Context, *StartAdvisorChecksRequest) (*StartAdvisorChecksResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method StartAdvisorChecks not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) ListAdvisorChecks(context.Context, *ListAdvisorChecksRequest) (*ListAdvisorChecksResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAdvisorChecks not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) ChangeAdvisorChecks(context.Context, *ChangeAdvisorChecksRequest) (*ChangeAdvisorChecksResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ChangeAdvisorChecks not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) GetAdvisorCheck(context.Context, *GetAdvisorCheckRequest) (*GetAdvisorCheckResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetAdvisorCheck not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) CreateAdvisorCheck(context.Context, *CreateAdvisorCheckRequest) (*CreateAdvisorCheckResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateAdvisorCheck not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) UpdateAdvisorCheck(context.Context, *UpdateAdvisorCheckRequest) (*UpdateAdvisorCheckResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateAdvisorCheck not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) TestAdvisorCheck(context.Context, *TestAdvisorCheckRequest) (*TestAdvisorCheckResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TestAdvisorCheck not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) ListAdvisorCheckTestTargets(context.Context, *ListAdvisorCheckTestTargetsRequest) (*ListAdvisorCheckTestTargetsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAdvisorCheckTestTargets not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) DeleteAdvisorCheck(context.Context, *DeleteAdvisorCheckRequest) (*DeleteAdvisorCheckResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteAdvisorCheck not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) ListAdvisorSchedules(context.Context, *ListAdvisorSchedulesRequest) (*ListAdvisorSchedulesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAdvisorSchedules not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) CreateAdvisorSchedule(context.Context, *CreateAdvisorScheduleRequest) (*CreateAdvisorScheduleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateAdvisorSchedule not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) UpdateAdvisorSchedule(context.Context, *UpdateAdvisorScheduleRequest) (*UpdateAdvisorScheduleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateAdvisorSchedule not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) DeleteAdvisorSchedule(context.Context, *DeleteAdvisorScheduleRequest) (*DeleteAdvisorScheduleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteAdvisorSchedule not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) RunAdvisorSchedule(context.Context, *RunAdvisorScheduleRequest) (*RunAdvisorScheduleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RunAdvisorSchedule not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) ListAdvisorServices(context.Context, *ListAdvisorServicesRequest) (*ListAdvisorServicesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAdvisorServices not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) GetAdvisorNotificationSettings(context.Context, *GetAdvisorNotificationSettingsRequest) (*GetAdvisorNotificationSettingsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetAdvisorNotificationSettings not implemented")
 }
-
 func (UnimplementedAdvisorServiceServer) SendTestAdvisorNotification(context.Context, *SendTestAdvisorNotificationRequest) (*SendTestAdvisorNotificationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SendTestAdvisorNotification not implemented")
 }

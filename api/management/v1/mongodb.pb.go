@@ -7,18 +7,16 @@
 package managementv1
 
 import (
-	reflect "reflect"
-	sync "sync"
-	unsafe "unsafe"
-
 	_ "github.com/envoyproxy/protoc-gen-validate/validate"
-	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
-	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
-	durationpb "google.golang.org/protobuf/types/known/durationpb"
-
 	common "github.com/percona/pmm/api/common"
 	_ "github.com/percona/pmm/api/extensions/v1"
 	v1 "github.com/percona/pmm/api/inventory/v1"
+	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	reflect "reflect"
+	sync "sync"
+	unsafe "unsafe"
 )
 
 const (
@@ -934,27 +932,24 @@ func file_management_v1_mongodb_proto_rawDescGZIP() []byte {
 	return file_management_v1_mongodb_proto_rawDescData
 }
 
-var (
-	file_management_v1_mongodb_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
-	file_management_v1_mongodb_proto_goTypes  = []any{
-		(*AddMongoDBServiceParams)(nil),    // 0: management.v1.AddMongoDBServiceParams
-		(*UpdateMongoDBServiceParams)(nil), // 1: management.v1.UpdateMongoDBServiceParams
-		(*MongoDBServiceResult)(nil),       // 2: management.v1.MongoDBServiceResult
-		nil,                                // 3: management.v1.AddMongoDBServiceParams.CustomLabelsEntry
-		(*AddNodeParams)(nil),              // 4: management.v1.AddNodeParams
-		MetricsMode(0),                     // 5: management.v1.MetricsMode
-		v1.LogLevel(0),                     // 6: inventory.v1.LogLevel
-		(*durationpb.Duration)(nil),        // 7: google.protobuf.Duration
-		(*common.StringMap)(nil),           // 8: common.StringMap
-		(*common.StringArray)(nil),         // 9: common.StringArray
-		(*v1.MongoDBService)(nil),          // 10: inventory.v1.MongoDBService
-		(*v1.MongoDBExporter)(nil),         // 11: inventory.v1.MongoDBExporter
-		(*v1.QANMongoDBProfilerAgent)(nil), // 12: inventory.v1.QANMongoDBProfilerAgent
-		(*v1.QANMongoDBMongologAgent)(nil), // 13: inventory.v1.QANMongoDBMongologAgent
-		(*v1.RTAMongoDBAgent)(nil),         // 14: inventory.v1.RTAMongoDBAgent
-	}
-)
-
+var file_management_v1_mongodb_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_management_v1_mongodb_proto_goTypes = []any{
+	(*AddMongoDBServiceParams)(nil),    // 0: management.v1.AddMongoDBServiceParams
+	(*UpdateMongoDBServiceParams)(nil), // 1: management.v1.UpdateMongoDBServiceParams
+	(*MongoDBServiceResult)(nil),       // 2: management.v1.MongoDBServiceResult
+	nil,                                // 3: management.v1.AddMongoDBServiceParams.CustomLabelsEntry
+	(*AddNodeParams)(nil),              // 4: management.v1.AddNodeParams
+	(MetricsMode)(0),                   // 5: management.v1.MetricsMode
+	(v1.LogLevel)(0),                   // 6: inventory.v1.LogLevel
+	(*durationpb.Duration)(nil),        // 7: google.protobuf.Duration
+	(*common.StringMap)(nil),           // 8: common.StringMap
+	(*common.StringArray)(nil),         // 9: common.StringArray
+	(*v1.MongoDBService)(nil),          // 10: inventory.v1.MongoDBService
+	(*v1.MongoDBExporter)(nil),         // 11: inventory.v1.MongoDBExporter
+	(*v1.QANMongoDBProfilerAgent)(nil), // 12: inventory.v1.QANMongoDBProfilerAgent
+	(*v1.QANMongoDBMongologAgent)(nil), // 13: inventory.v1.QANMongoDBMongologAgent
+	(*v1.RTAMongoDBAgent)(nil),         // 14: inventory.v1.RTAMongoDBAgent
+}
 var file_management_v1_mongodb_proto_depIdxs = []int32{
 	4,  // 0: management.v1.AddMongoDBServiceParams.add_node:type_name -> management.v1.AddNodeParams
 	3,  // 1: management.v1.AddMongoDBServiceParams.custom_labels:type_name -> management.v1.AddMongoDBServiceParams.CustomLabelsEntry

@@ -124,6 +124,7 @@ func (m *TopologyService) validate(all bool) error {
 	}
 
 	if m.ObservedAt != nil {
+
 		if all {
 			switch v := interface{}(m.GetObservedAt()).(type) {
 			case interface{ ValidateAll() error }:
@@ -152,9 +153,11 @@ func (m *TopologyService) validate(all bool) error {
 				}
 			}
 		}
+
 	}
 
 	if m.LastUpAt != nil {
+
 		if all {
 			switch v := interface{}(m.GetLastUpAt()).(type) {
 			case interface{ ValidateAll() error }:
@@ -183,6 +186,7 @@ func (m *TopologyService) validate(all bool) error {
 				}
 			}
 		}
+
 	}
 
 	if len(errors) > 0 {
@@ -6784,6 +6788,7 @@ func (m *TriggerHostBootstrapRequest) validate(all bool) error {
 	}
 
 	if m.GetAdminPassword() != "" {
+
 		if l := utf8.RuneCountInString(m.GetAdminPassword()); l < 8 || l > 128 {
 			err := TriggerHostBootstrapRequestValidationError{
 				field:  "AdminPassword",
@@ -6794,6 +6799,7 @@ func (m *TriggerHostBootstrapRequest) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
+
 	}
 
 	if m.Environment != nil {
@@ -6916,6 +6922,7 @@ func (m *BootstrapMemberConfig) validate(all bool) error {
 	// no validation rules for DelaySecs
 
 	if m.Priority != nil {
+
 		if m.GetPriority() > 1000 {
 			err := BootstrapMemberConfigValidationError{
 				field:  "Priority",
@@ -6926,6 +6933,7 @@ func (m *BootstrapMemberConfig) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
+
 	}
 
 	if m.Votes != nil {
@@ -7339,6 +7347,241 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = TriggerUninstallResponseValidationError{}
+
+// Validate checks the field values on TriggerImportRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *TriggerImportRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on TriggerImportRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// TriggerImportRequestMultiError, or nil if none found.
+func (m *TriggerImportRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *TriggerImportRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetSeedServiceId()) < 1 {
+		err := TriggerImportRequestValidationError{
+			field:  "SeedServiceId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	// no validation rules for AdminUsername
+
+	// no validation rules for AdminPassword
+
+	// no validation rules for AuthSource
+
+	// no validation rules for Mechanism
+
+	// no validation rules for TlsCa
+
+	// no validation rules for TlsClient
+
+	// no validation rules for ProjectId
+
+	if len(errors) > 0 {
+		return TriggerImportRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// TriggerImportRequestMultiError is an error wrapping multiple validation
+// errors returned by TriggerImportRequest.ValidateAll() if the designated
+// constraints aren't met.
+type TriggerImportRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m TriggerImportRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m TriggerImportRequestMultiError) AllErrors() []error { return m }
+
+// TriggerImportRequestValidationError is the validation error returned by
+// TriggerImportRequest.Validate if the designated constraints aren't met.
+type TriggerImportRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e TriggerImportRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e TriggerImportRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e TriggerImportRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e TriggerImportRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e TriggerImportRequestValidationError) ErrorName() string {
+	return "TriggerImportRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e TriggerImportRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sTriggerImportRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = TriggerImportRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = TriggerImportRequestValidationError{}
+
+// Validate checks the field values on TriggerImportResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *TriggerImportResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on TriggerImportResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// TriggerImportResponseMultiError, or nil if none found.
+func (m *TriggerImportResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *TriggerImportResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	if m.ShowCommand != nil {
+		// no validation rules for ShowCommand
+	}
+
+	if len(errors) > 0 {
+		return TriggerImportResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// TriggerImportResponseMultiError is an error wrapping multiple validation
+// errors returned by TriggerImportResponse.ValidateAll() if the designated
+// constraints aren't met.
+type TriggerImportResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m TriggerImportResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m TriggerImportResponseMultiError) AllErrors() []error { return m }
+
+// TriggerImportResponseValidationError is the validation error returned by
+// TriggerImportResponse.Validate if the designated constraints aren't met.
+type TriggerImportResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e TriggerImportResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e TriggerImportResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e TriggerImportResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e TriggerImportResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e TriggerImportResponseValidationError) ErrorName() string {
+	return "TriggerImportResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e TriggerImportResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sTriggerImportResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = TriggerImportResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = TriggerImportResponseValidationError{}
 
 // Validate checks the field values on ConfirmUninstallLivePlanRequest with the
 // rules defined in the proto definition for this message. If any rules are
@@ -8123,6 +8366,521 @@ var _ interface {
 	ErrorName() string
 } = UninstallReportMemberValidationError{}
 
+// Validate checks the field values on GetImportReportRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetImportReportRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetImportReportRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetImportReportRequestMultiError, or nil if none found.
+func (m *GetImportReportRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetImportReportRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if utf8.RuneCountInString(m.GetOperationId()) < 1 {
+		err := GetImportReportRequestValidationError{
+			field:  "OperationId",
+			reason: "value length must be at least 1 runes",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(errors) > 0 {
+		return GetImportReportRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetImportReportRequestMultiError is an error wrapping multiple validation
+// errors returned by GetImportReportRequest.ValidateAll() if the designated
+// constraints aren't met.
+type GetImportReportRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetImportReportRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetImportReportRequestMultiError) AllErrors() []error { return m }
+
+// GetImportReportRequestValidationError is the validation error returned by
+// GetImportReportRequest.Validate if the designated constraints aren't met.
+type GetImportReportRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetImportReportRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetImportReportRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetImportReportRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetImportReportRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetImportReportRequestValidationError) ErrorName() string {
+	return "GetImportReportRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetImportReportRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetImportReportRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetImportReportRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetImportReportRequestValidationError{}
+
+// Validate checks the field values on GetImportReportResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *GetImportReportResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetImportReportResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetImportReportResponseMultiError, or nil if none found.
+func (m *GetImportReportResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetImportReportResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetReport()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetImportReportResponseValidationError{
+					field:  "Report",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetImportReportResponseValidationError{
+					field:  "Report",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetReport()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetImportReportResponseValidationError{
+				field:  "Report",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return GetImportReportResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// GetImportReportResponseMultiError is an error wrapping multiple validation
+// errors returned by GetImportReportResponse.ValidateAll() if the designated
+// constraints aren't met.
+type GetImportReportResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetImportReportResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetImportReportResponseMultiError) AllErrors() []error { return m }
+
+// GetImportReportResponseValidationError is the validation error returned by
+// GetImportReportResponse.Validate if the designated constraints aren't met.
+type GetImportReportResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GetImportReportResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GetImportReportResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GetImportReportResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GetImportReportResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GetImportReportResponseValidationError) ErrorName() string {
+	return "GetImportReportResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e GetImportReportResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGetImportReportResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GetImportReportResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GetImportReportResponseValidationError{}
+
+// Validate checks the field values on ImportReport with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *ImportReport) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ImportReport with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in ImportReportMultiError, or
+// nil if none found.
+func (m *ImportReport) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ImportReport) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for OperationId
+
+	// no validation rules for ReplicaSetName
+
+	// no validation rules for Route
+
+	// no validation rules for Origin
+
+	// no validation rules for Ready
+
+	for idx, item := range m.GetMembers() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ImportReportValidationError{
+						field:  fmt.Sprintf("Members[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ImportReportValidationError{
+						field:  fmt.Sprintf("Members[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ImportReportValidationError{
+					field:  fmt.Sprintf("Members[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if m.ClusterId != nil {
+		// no validation rules for ClusterId
+	}
+
+	if m.ReportDigest != nil {
+		// no validation rules for ReportDigest
+	}
+
+	if len(errors) > 0 {
+		return ImportReportMultiError(errors)
+	}
+
+	return nil
+}
+
+// ImportReportMultiError is an error wrapping multiple validation errors
+// returned by ImportReport.ValidateAll() if the designated constraints aren't met.
+type ImportReportMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ImportReportMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ImportReportMultiError) AllErrors() []error { return m }
+
+// ImportReportValidationError is the validation error returned by
+// ImportReport.Validate if the designated constraints aren't met.
+type ImportReportValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ImportReportValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ImportReportValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ImportReportValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ImportReportValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ImportReportValidationError) ErrorName() string { return "ImportReportValidationError" }
+
+// Error satisfies the builtin error interface
+func (e ImportReportValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sImportReport.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ImportReportValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ImportReportValidationError{}
+
+// Validate checks the field values on ImportReportMember with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ImportReportMember) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ImportReportMember with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ImportReportMemberMultiError, or nil if none found.
+func (m *ImportReportMember) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ImportReportMember) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for MemberId
+
+	// no validation rules for Host
+
+	// no validation rules for RsMemberId
+
+	// no validation rules for IsArbiter
+
+	// no validation rules for Monitored
+
+	if m.NodeId != nil {
+		// no validation rules for NodeId
+	}
+
+	if m.ServiceId != nil {
+		// no validation rules for ServiceId
+	}
+
+	if len(errors) > 0 {
+		return ImportReportMemberMultiError(errors)
+	}
+
+	return nil
+}
+
+// ImportReportMemberMultiError is an error wrapping multiple validation errors
+// returned by ImportReportMember.ValidateAll() if the designated constraints
+// aren't met.
+type ImportReportMemberMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ImportReportMemberMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ImportReportMemberMultiError) AllErrors() []error { return m }
+
+// ImportReportMemberValidationError is the validation error returned by
+// ImportReportMember.Validate if the designated constraints aren't met.
+type ImportReportMemberValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ImportReportMemberValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ImportReportMemberValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ImportReportMemberValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ImportReportMemberValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ImportReportMemberValidationError) ErrorName() string {
+	return "ImportReportMemberValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ImportReportMemberValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sImportReportMember.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ImportReportMemberValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ImportReportMemberValidationError{}
+
 // Validate checks the field values on BootstrapStep with the rules defined in
 // the proto definition for this message. If any rules are violated, the first
 // error encountered is returned, or nil if there are no violations.
@@ -8684,6 +9442,7 @@ func (m *GetBootstrapRunResponse) validate(all bool) error {
 	}
 
 	if m.FinishedAt != nil {
+
 		if all {
 			switch v := interface{}(m.GetFinishedAt()).(type) {
 			case interface{ ValidateAll() error }:
@@ -8712,6 +9471,7 @@ func (m *GetBootstrapRunResponse) validate(all bool) error {
 				}
 			}
 		}
+
 	}
 
 	if m.Environment != nil {

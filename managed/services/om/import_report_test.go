@@ -1,0 +1,110 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package om
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/sirupsen/logrus"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"gopkg.in/reform.v1"
+
+	omv1 "github.com/percona/pmm/api/om/v1"
+	"github.com/percona/pmm/managed/models"
+)
+
+func importReportService(t *testing.T, db *reform.DB) *Service {
+	t.Helper()
+	return &Service{db: db, l: logrus.WithField("test", t.Name())}
+}
+
+func insertImportOpForReport(t *testing.T, db *reform.DB, st models.OmOperationStatus, members []importMember) *models.OmOperation {
+	t.Helper()
+	digest := "digest-1"
+	params, err := json.Marshal(importParams{
+		Route: importRouteAdminCreds, Origin: importOriginImported,
+		ReplicaSetName: "rs0", ReplicaSetID: uuid.New().String(),
+		ClusterID: uuid.New().String(), Members: members,
+	})
+	require.NoError(t, err)
+	op := &models.OmOperation{
+		ID: uuid.New().String(), Kind: importKind, KindVersion: 1,
+		Status: st, Version: 1, ParamsRevision: 1, ReportDigest: &digest,
+		Trigger: models.OmTriggerUser, Principal: []byte(`{}`), Params: params, ErrorFields: []byte("{}"),
+	}
+	require.NoError(t, db.Insert(op))
+	return op
+}
+
+func TestGetImportReportDescribesTheDiscoveredReplicaSet(t *testing.T) {
+	db := lockTestDB(t)
+	svc := importReportService(t, db)
+	nodeID := "node-1"
+	serviceID := "svc-1"
+	op := insertImportOpForReport(t, db, models.OmOperationAwaitingConfirmation, []importMember{
+		{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0, NodeID: &nodeID, ServiceID: &serviceID},
+		{MemberID: uuid.New().String(), Host: "arb", RSMemberID: 1, IsArbiter: true},
+	})
+
+	resp, err := svc.GetImportReport(t.Context(), &omv1.GetImportReportRequest{OperationId: op.ID})
+	require.NoError(t, err)
+	report := resp.Report
+	assert.Equal(t, "rs0", report.ReplicaSetName)
+	assert.Equal(t, importRouteAdminCreds, report.Route)
+	assert.Equal(t, importOriginImported, report.Origin)
+	assert.True(t, report.Ready, "an awaiting-confirmation import is ready to confirm")
+	require.NotNil(t, report.ReportDigest)
+	assert.Equal(t, "digest-1", *report.ReportDigest)
+
+	require.Len(t, report.Members, 2)
+	assert.Equal(t, "node-a", report.Members[0].Host)
+	assert.True(t, report.Members[0].Monitored, "a member with a node and service is monitored")
+	assert.False(t, report.Members[0].IsArbiter)
+	assert.Equal(t, "arb", report.Members[1].Host)
+	assert.True(t, report.Members[1].IsArbiter)
+	assert.False(t, report.Members[1].Monitored, "a member with no node or service is not monitored")
+}
+
+func TestGetImportReportIsNotReadyWhileChecking(t *testing.T) {
+	db := lockTestDB(t)
+	svc := importReportService(t, db)
+	op := insertImportOpForReport(t, db, models.OmOperationChecking,
+		[]importMember{{MemberID: uuid.New().String(), Host: "node-a"}})
+
+	resp, err := svc.GetImportReport(t.Context(), &omv1.GetImportReportRequest{OperationId: op.ID})
+	require.NoError(t, err)
+	assert.False(t, resp.Report.Ready, "a checking import is not yet ready to confirm")
+}
+
+func TestGetImportReportRefusesANonImportOperation(t *testing.T) {
+	db := lockTestDB(t)
+	svc := importReportService(t, db)
+	op := &models.OmOperation{
+		ID: uuid.New().String(), Kind: uninstallKind, KindVersion: 1,
+		Status: models.OmOperationChecking, Version: 1, ParamsRevision: 1,
+		Trigger: models.OmTriggerUser, Principal: []byte(`{}`), Params: []byte(`{}`), ErrorFields: []byte("{}"),
+	}
+	require.NoError(t, db.Insert(op))
+
+	_, err := svc.GetImportReport(t.Context(), &omv1.GetImportReportRequest{OperationId: op.ID})
+	require.Error(t, err)
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+}
