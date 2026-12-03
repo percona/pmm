@@ -20,6 +20,7 @@ export { omBase, useOmBase } from './useOmBase';
 export { FleetPage } from './FleetPage';
 export { NodesPage } from './NodesPage';
 export { AutomationsPage } from './AutomationsPage';
+export { ProjectsPage } from './ProjectsPage';
 export { SettingsPage } from './SettingsPage';
 export {
   StatusBadge,
@@ -51,6 +52,7 @@ export {
   OM_ROUTE_FLEET,
   OM_ROUTE_NODES,
   OM_ROUTE_INSTALL,
+  OM_ROUTE_PROJECTS,
   OM_ROUTE_SETTINGS,
   HOST_DATABASE_STATE_LABEL,
   HOST_DATABASE_STATE_COLOR,
@@ -78,6 +80,12 @@ export {
   useIsEstateRefreshing,
 } from './inventoryHooks';
 export type { OmHostFilters, OmRunFilters } from './inventoryHooks';
+export {
+  useOmProjects,
+  useCreateProject,
+  useRenameProject,
+  useDeleteProject,
+} from './projectHooks';
 export {
   ageSeconds,
   databaseState,
@@ -107,6 +115,7 @@ export type {
   OmEnvironment,
   OmEnvironmentSection,
   OmProcessRole,
+  OmProject,
   OmService,
   OmServiceRow,
   OmServiceStatus,

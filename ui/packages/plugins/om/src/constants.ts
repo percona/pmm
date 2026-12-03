@@ -48,6 +48,8 @@ export const OM_ROUTE_INSTALL = 'nodes/install';
 export const OM_ROUTE_AUTOMATIONS = 'automations';
 /** This app's own configuration. PMM's on/off switch stays in PMM's settings. */
 export const OM_ROUTE_SETTINGS = 'settings';
+/** The projects management view. */
+export const OM_ROUTE_PROJECTS = 'projects';
 
 /**
  * The routes that existed before the structure changed, kept only to redirect.
