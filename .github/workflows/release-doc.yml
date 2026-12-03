@@ -158,6 +158,9 @@ jobs:
                   tail = []
                   while body and not body[-1].strip():
                       tail.append(body.pop())
+                  # Start each block on its own paragraph, even right after a list.
+                  if out and out[-1].strip():
+                      out.append('')
                   out += render(match, body) + tail
               return '\n'.join(out)
 
@@ -174,14 +177,16 @@ jobs:
               return [f'**{match.group(1)}**', ''] + body
 
           def video(match):
-              src = re.search(r'src="([^"]+)"', match.group(0))
+              src = re.search(r'\bsrc\s*=\s*(["\'])(.*?)\1', match.group(0))
               if not src:
                   return ''
-              return f'[▶ Watch the video]({absolute(src.group(1))})'
+              return f'[▶ Watch the video]({absolute(src.group(2))})'
+
+          html_attr = r'\b(src|href)\s*=\s*(["\'])(.*?)\2'
 
           def html_url(match):
-              attr, url = match.groups()
-              return f'{attr}="{absolute(url)}"'
+              attr, quote, url = match.groups()
+              return f'{attr}={quote}{absolute(url)}{quote}'
 
           # Admonitions without the old alert classes, such as !!! warning "Title",
           # and content tabs, such as === "Before you upgrade".
@@ -192,7 +197,7 @@ jobs:
           # Relative links and images only resolve on the docs site.
           text = re.sub(inline_link, inline, text)
           text = re.sub(definition, reference, text, flags=re.M)
-          text = re.sub(r'\b(src|href)="([^"]+)"', html_url, text)
+          text = re.sub(html_attr, html_url, text)
           # {% raw %} and {% endraw %} only guard heading anchors such as {#security} from mkdocs-macros.
           text = re.sub(r'\{%-?\s*(?:raw|endraw)\s*-?%\}', '', text)
           # Material icons such as :material-arrow-right: don't render on GitHub.
@@ -207,7 +212,7 @@ jobs:
           open(path, 'w', encoding='utf-8').write(text)
           urls = re.findall(r'\]\(\s*<?([^)\s>]*)', text)
           urls += re.findall(r'^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*<?([^\s>]*)', text, flags=re.M)
-          urls += re.findall(r'\b(?:src|href)="([^"]+)"', text)
+          urls += [match[2] for match in re.findall(html_attr, text)]
           left = [url for url in urls if absolute(url) != url]
           print(f'Relative links left: {len(left)}')
           if left:
