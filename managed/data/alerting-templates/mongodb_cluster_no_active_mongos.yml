@@ -30,7 +30,7 @@ templates:
           and on (service_id) (
             max by (service_id) (
               mongodb_up{cluster_role="mongos"} offset 15s
-              and last_over_time(mongodb_up{cluster_role="mongos"}[2m] offset 15s)
+              and last_over_time(mongodb_up{cluster_role="mongos"}[5m] offset 15s)
             ) == 1
           )
         )
