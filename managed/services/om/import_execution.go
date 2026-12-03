@@ -250,7 +250,7 @@ func importStepResult(kind StepResultKind, ref importRunRef) (StepResultKind, []
 
 // newRandomPassword returns a URL-safe random password for the automation user.
 func newRandomPassword() (string, error) {
-	buf := make([]byte, 24)
+	buf := make([]byte, 24) //nolint:mnd
 	_, err := rand.Read(buf)
 	if err != nil {
 		return "", fmt.Errorf("failed to read random bytes: %w", err)

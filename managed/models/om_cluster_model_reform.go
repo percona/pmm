@@ -356,6 +356,7 @@ func (v *omClusterMemberTableType) Columns() []string {
 		"process",
 		"host",
 		"rs_member_id",
+		"is_arbiter",
 		"state",
 		"node_id",
 		"service_id",
@@ -394,6 +395,7 @@ var OmClusterMemberTable = &omClusterMemberTableType{
 			{Name: "Process", Type: "OmMemberProcess", Column: "process"},
 			{Name: "Host", Type: "string", Column: "host"},
 			{Name: "RSMemberID", Type: "*int32", Column: "rs_member_id"},
+			{Name: "IsArbiter", Type: "bool", Column: "is_arbiter"},
 			{Name: "State", Type: "OmMemberState", Column: "state"},
 			{Name: "NodeID", Type: "*string", Column: "node_id"},
 			{Name: "ServiceID", Type: "*string", Column: "service_id"},
@@ -410,21 +412,22 @@ var OmClusterMemberTable = &omClusterMemberTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmClusterMember) String() string {
-	res := make([]string, 14)
+	res := make([]string, 15)
 	res[0] = "ID: " + reform.Inspect(s.ID, true)
 	res[1] = "ClusterID: " + reform.Inspect(s.ClusterID, true)
 	res[2] = "ReplicaSetRef: " + reform.Inspect(s.ReplicaSetRef, true)
 	res[3] = "Process: " + reform.Inspect(s.Process, true)
 	res[4] = "Host: " + reform.Inspect(s.Host, true)
 	res[5] = "RSMemberID: " + reform.Inspect(s.RSMemberID, true)
-	res[6] = "State: " + reform.Inspect(s.State, true)
-	res[7] = "NodeID: " + reform.Inspect(s.NodeID, true)
-	res[8] = "ServiceID: " + reform.Inspect(s.ServiceID, true)
-	res[9] = "ExporterAgentID: " + reform.Inspect(s.ExporterAgentID, true)
-	res[10] = "AddedByOperation: " + reform.Inspect(s.AddedByOperation, true)
-	res[11] = "RemovedByOperation: " + reform.Inspect(s.RemovedByOperation, true)
-	res[12] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
-	res[13] = "RemovedAt: " + reform.Inspect(s.RemovedAt, true)
+	res[6] = "IsArbiter: " + reform.Inspect(s.IsArbiter, true)
+	res[7] = "State: " + reform.Inspect(s.State, true)
+	res[8] = "NodeID: " + reform.Inspect(s.NodeID, true)
+	res[9] = "ServiceID: " + reform.Inspect(s.ServiceID, true)
+	res[10] = "ExporterAgentID: " + reform.Inspect(s.ExporterAgentID, true)
+	res[11] = "AddedByOperation: " + reform.Inspect(s.AddedByOperation, true)
+	res[12] = "RemovedByOperation: " + reform.Inspect(s.RemovedByOperation, true)
+	res[13] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
+	res[14] = "RemovedAt: " + reform.Inspect(s.RemovedAt, true)
 	return strings.Join(res, ", ")
 }
 
@@ -438,6 +441,7 @@ func (s *OmClusterMember) Values() []interface{} {
 		s.Process,
 		s.Host,
 		s.RSMemberID,
+		s.IsArbiter,
 		s.State,
 		s.NodeID,
 		s.ServiceID,
@@ -459,6 +463,7 @@ func (s *OmClusterMember) Pointers() []interface{} {
 		&s.Process,
 		&s.Host,
 		&s.RSMemberID,
+		&s.IsArbiter,
 		&s.State,
 		&s.NodeID,
 		&s.ServiceID,

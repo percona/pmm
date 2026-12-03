@@ -42,7 +42,7 @@ const (
 
 // TriggerImport records a checking import operation that adopts the replica set a seed MongoDB service
 // belongs to; it stores the connection secrets operation-scoped and is idempotent per seed, admin-only.
-func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequest) (*omv1.TriggerImportResponse, error) {
+func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequest) (*omv1.TriggerImportResponse, error) { //nolint:gocognit
 	seedServiceID := req.GetSeedServiceId()
 	if seedServiceID == "" {
 		return nil, status.Error(codes.InvalidArgument, "seed_service_id is required")
@@ -310,7 +310,7 @@ func discoverReplicaSetMembers(tx *reform.TX, seedServiceID string) ([]importMem
 		nodeID := service.NodeID
 		serviceID := service.ServiceID
 		members = append(members, importMember{
-			MemberID: uuid.New().String(), Host: host, RSMemberID: int32(len(members)),
+			MemberID: uuid.New().String(), Host: host, RSMemberID: int32(len(members)), //nolint:gosec
 			NodeID: &nodeID, ServiceID: &serviceID,
 		})
 	}
