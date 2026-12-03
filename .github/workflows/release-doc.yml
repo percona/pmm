@@ -128,12 +128,19 @@ jobs:
               return f'{bang}[{label}]({absolute(url)}{title or ""})'
 
           inline_link = r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s<]+)(\s+"[^"]*")?\)'
-          # Reference definitions such as [Previous]: 3.10.0.md, but not footnotes.
-          definition = r'^( {0,3}\[(?!\^)[^\]]+\]:[ \t]*)(\S+)'
+          # Reference definitions such as [Previous]: 3.10.0.md or [Previous]: <3.10.0.md>,
+          # but not footnotes.
+          definition = r'^( {0,3}\[(?!\^)[^\]]+\]:[ \t]*)(<[^>\n]*>|\S+)'
+
+          def reference(match):
+              prefix, url = match.groups()
+              if url.startswith('<') and url.endswith('>'):
+                  return f'{prefix}<{absolute(url[1:-1])}>'
+              return prefix + absolute(url)
 
           # Relative links and images only resolve on the docs site.
           text = re.sub(inline_link, inline, text)
-          text = re.sub(definition, lambda m: m.group(1) + absolute(m.group(2)), text, flags=re.M)
+          text = re.sub(definition, reference, text, flags=re.M)
           # mkdocs attribute lists such as {.power-number} have no meaning on GitHub.
           text = re.sub(r'^[ \t]*\{\.[\w-]+\}[ \t]*\n', '', text, flags=re.M)
           text = re.sub(r'\{\.[\w-]+\}', '', text)
