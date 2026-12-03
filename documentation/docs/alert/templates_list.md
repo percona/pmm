@@ -1,6 +1,6 @@
 # List of available alert templates
 
-Use these templates to get alerted about common problems, such as high CPU load or a database going down, without writing the alert rules yourself. You [create an alert rule from a template](alert_rules.md#add-an-alert-rule-based-on-a-template) and adjust the values if you need to. Some templates, such as the ones for PMM itself, are [already turned on for you](built_in_alerts.md).
+Use these templates to get alerted about common problems, such as high CPU load or a database going down, without writing the alert rules yourself. You [create an alert rule from a template](alert_rules.md#create-an-alert-rule) and adjust the values if you need to. Some templates, such as the ones for PMM itself, are [already turned on for you](built_in_alerts.md).
 
 ## Template catalog
 
@@ -10,6 +10,7 @@ Browse the alert templates by what they monitor:
 - [PMM templates](#pmm_alerts)
 - [PMM High Availability (HA)templates](#pmm_ha_alerts)
 - [PMM internal component templates](#pmm_component_alerts)
+- [Query Analytics templates](#qan_alerts)
 - [MongoDB templates](#mongodb_alerts)
 - [PBM templates](#pbm_alerts)
 - [MySQL templates](#mysql_alerts)
@@ -87,6 +88,15 @@ Whether the component alerts fire depends on which component fails and how:
 | A VictoriaMetrics or ClickHouse pod on a PMM HA Cluster isn't monitored by the `pmm-ha` Helm chart | The alert for that pod stays silent instead of firing. |
 | A PMM Client stops reporting | These alerts cover PMM Server only. Use the *PMM agent down* template instead. |
 
+<a id="qan_alerts"></a>
+### Query Analytics templates
+
+Use these templates to get alerted when queries slow down on your services, based on the data that Query Analytics collects. You can also [write your own Query Analytics template](alert_rules.md#set-up-query-performance-alerts).
+
+| Area | Template name | Description | Database technology |
+| :----|:------------- | :---------- | :------------------ |
+| QAN | **QAN slow queries** | Alerts when the slowest query on a service in the last 5 minutes runs longer than 10 seconds (default threshold). Uses the maximum query time for MySQL slow log and MongoDB, and the average query time for PostgreSQL and MySQL Performance Schema. Alerts carry the standard node and service labels, such as `service_name`, `node_name`, `region`, and `environment`, so you can filter and route them like metric alerts. You can [set per-node threshold overrides](alert-thresholds.md) without editing the rule. | MySQL, MongoDB, PostgreSQL |
+
 <a id="mongodb_alerts"></a>
 ### MongoDB templates
 
@@ -121,8 +131,8 @@ Whether the component alerts fire depends on which component fails and how:
 | Area | Template name | Description | Database technology |
 | :----|:------------- | :---------- | :------------------ |
 | MySQL | **MySQL down** | Monitors MySQL instance availability and alerts when any MySQL service becomes unreachable. Enables quick response to maintain database services.  | MySQL |
-| MySQL | **MySQL replication running IO** | Tracks MySQL replication I/O thread status and alerts if it stops running on a replica. Crucial for ensuring data is being received from the primary server.  | MySQL |
-| MySQL | **MySQL replication running SQL** | Monitors MySQL replication SQL thread status and alerts if it stops running on a replica. Essential for verifying that received data is being applied correctly to maintain data consistency.  | MySQL |
+| MySQL | **MySQL replication running IO** | Tracks MySQL replication I/O thread status and alerts if it stops running on a replica. Crucial for ensuring data is being received from the primary server. On a multi-source replica, it alerts once for each replication channel whose I/O thread stops, and names the channel.  | MySQL |
+| MySQL | **MySQL replication running SQL** | Monitors MySQL replication SQL thread status and alerts if it stops running on a replica. Essential for verifying that received data is being applied correctly to maintain data consistency. On a multi-source replica, it alerts once for each replication channel whose SQL thread stops, and names the channel.  | MySQL |
 | MySQL | **MySQL restarted** | Detects recent MySQL restarts, alerting if an instance has been restarted within the last 5 minutes (default threshold). Aids in investigating unexpected downtime and potential issues.  | MySQL |
 | MySQL | **MySQL connections in use** | Tracks MySQL connection usage and alerts when the percentage of active connections exceeds 80% of the maximum allowed (default threshold). Helps prevent performance degradation due to connection overload.  | MySQL |
 
