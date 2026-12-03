@@ -31,7 +31,9 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { request } from './api';
+import { useTriggerOmTopologyRun } from './topologyHooks';
 import type {
   OmGetOperationResponse,
   OmImportReport,
@@ -90,9 +92,26 @@ const PENDING_STATUSES: readonly OmOperationStatus[] = [
   'queued',
 ];
 
+/**
+ * Statuses in which an operation has settled: it no longer holds its cluster, and the managed
+ * status it changed is now final, so the views it affects are worth refreshing once.
+ */
+const TERMINAL_STATUSES: readonly OmOperationStatus[] = [
+  'succeeded',
+  'failed',
+  'cancelled',
+  'rolled_back',
+  'abandoned',
+];
+
 /** Whether an operation still holds its cluster, for gating a second trigger. */
 export function isOperationBusy(op: Pick<OmOperation, 'status'>): boolean {
   return BUSY_STATUSES.includes(op.status);
+}
+
+/** Whether an operation has reached a terminal state. */
+export function isOperationTerminal(op: Pick<OmOperation, 'status'>): boolean {
+  return TERMINAL_STATUSES.includes(op.status);
 }
 
 /** Whether an operation holds its cluster but can still be reopened to confirm or cancel. */
@@ -334,6 +353,31 @@ function useInvalidateAfterTransition() {
     queryClient.invalidateQueries({ queryKey: HOSTS_KEY });
     queryClient.invalidateQueries({ queryKey: SERVICES_KEY });
   };
+}
+
+/**
+ * Refresh the inventory and topology views once an operation settles.
+ *
+ * A trigger's confirm invalidates the inventory before the cluster's managed status actually
+ * flips, so the Nodes page would otherwise show the old action and the Fleet snapshot the old
+ * state until each poll interval elapses. On the first terminal transition this re-reads the
+ * hosts and services and rebuilds the topology snapshot, which the Nodes and Fleet pages back.
+ */
+export function useRefreshAfterOperation(operation: OmOperation | undefined) {
+  const queryClient = useQueryClient();
+  const { mutate: collectTopology } = useTriggerOmTopologyRun();
+  const refreshedFor = useRef<string | null>(null);
+  const operationId = operation?.id;
+  const terminal = operation ? isOperationTerminal(operation) : false;
+  useEffect(() => {
+    if (!operationId || !terminal || refreshedFor.current === operationId) {
+      return;
+    }
+    refreshedFor.current = operationId;
+    queryClient.invalidateQueries({ queryKey: HOSTS_KEY });
+    queryClient.invalidateQueries({ queryKey: SERVICES_KEY });
+    collectTopology();
+  }, [operationId, terminal, queryClient, collectTopology]);
 }
 
 /**
