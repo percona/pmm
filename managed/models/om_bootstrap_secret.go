@@ -23,15 +23,17 @@ import (
 
 //go:generate go tool reform
 
-// OmBootstrapSecret holds the MongoDB user and keyFile generated for a bootstrap run, encrypted at rest.
+// OmBootstrapSecret holds a bootstrap run's MongoDB users and keyFile, encrypted at rest.
 //
 //reform:om_bootstrap_secrets
 type OmBootstrapSecret struct {
-	RunID           string    `reform:"run_id,pk"`
-	MongoDBUsername string    `reform:"mongodb_username"`
-	MongoDBPassword string    `reform:"mongodb_password"`
-	KeyFile         string    `reform:"key_file"`
-	CreatedAt       time.Time `reform:"created_at"`
+	RunID           string            `reform:"run_id,pk"`
+	MongoDBUsername OmMongoDBUsername `reform:"mongodb_username"`
+	MongoDBPassword OmMongoDBPassword `reform:"mongodb_password"`
+	KeyFile         OmKeyFile         `reform:"key_file"`
+	AdminUsername   OmAdminUsername   `reform:"admin_username"`
+	AdminPassword   OmAdminPassword   `reform:"admin_password"`
+	CreatedAt       time.Time         `reform:"created_at"`
 }
 
 // BeforeInsert implements reform.BeforeInserter.

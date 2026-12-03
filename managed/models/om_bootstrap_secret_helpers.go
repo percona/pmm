@@ -20,59 +20,23 @@ import (
 	"fmt"
 
 	"gopkg.in/reform.v1"
-
-	"github.com/percona/pmm/managed/utils/encryption"
 )
-
-// EncryptOmBootstrapSecret encrypts secret's fields for storage.
-func EncryptOmBootstrapSecret(secret OmBootstrapSecret) (OmBootstrapSecret, error) {
-	return omBootstrapSecretEncryption(secret, encryption.Encrypt)
-}
-
-// DecryptOmBootstrapSecret decrypts secret's fields read from storage.
-func DecryptOmBootstrapSecret(secret OmBootstrapSecret) (OmBootstrapSecret, error) {
-	return omBootstrapSecretEncryption(secret, encryption.Decrypt)
-}
-
-// omBootstrapSecretEncryption fails on the first field error rather than keeping that field untransformed,
-// so a plaintext credential is never stored next to encrypted ones.
-func omBootstrapSecretEncryption(secret OmBootstrapSecret, handler func(string) (string, error)) (OmBootstrapSecret, error) {
-	username, err := handler(secret.MongoDBUsername)
-	if err != nil {
-		return OmBootstrapSecret{}, fmt.Errorf("mongodb_username: %w", err)
-	}
-	secret.MongoDBUsername = username
-
-	password, err := handler(secret.MongoDBPassword)
-	if err != nil {
-		return OmBootstrapSecret{}, fmt.Errorf("mongodb_password: %w", err)
-	}
-	secret.MongoDBPassword = password
-
-	keyFile, err := handler(secret.KeyFile)
-	if err != nil {
-		return OmBootstrapSecret{}, fmt.Errorf("key_file: %w", err)
-	}
-	secret.KeyFile = keyFile
-
-	return secret, nil
-}
 
 // CreateOmBootstrapSecret stores one bootstrap run's generated MongoDB user and keyFile, encrypted.
 func CreateOmBootstrapSecret(q *reform.Querier, secret *OmBootstrapSecret) error {
-	encrypted, err := EncryptOmBootstrapSecret(*secret)
-	if err != nil {
-		return fmt.Errorf("failed to encrypt OM bootstrap secret: %w", err)
-	}
-	err = q.Insert(&encrypted)
+	err := q.Insert(secret)
 	if err != nil {
 		return fmt.Errorf("failed to insert OM bootstrap secret: %w", err)
 	}
-	decrypted, err := DecryptOmBootstrapSecret(encrypted)
+	return nil
+}
+
+// ClearOmBootstrapAdminPassword blanks a run's stored administrator password.
+func ClearOmBootstrapAdminPassword(q *reform.Querier, runID string) error {
+	_, err := q.Exec("UPDATE om_bootstrap_secrets SET admin_password = '' WHERE run_id = $1 AND admin_password <> ''", runID)
 	if err != nil {
-		return fmt.Errorf("failed to decrypt OM bootstrap secret just inserted: %w", err)
+		return fmt.Errorf("failed to clear OM bootstrap admin password: %w", err)
 	}
-	*secret = decrypted
 	return nil
 }
 
@@ -89,9 +53,5 @@ func FindOmBootstrapSecretByRunID(q *reform.Querier, runID string) (*OmBootstrap
 		}
 		return nil, fmt.Errorf("failed to select OM bootstrap secret: %w", err)
 	}
-	decrypted, err := DecryptOmBootstrapSecret(*secret)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decrypt OM bootstrap secret: %w", err)
-	}
-	return &decrypted, nil
+	return secret, nil
 }
