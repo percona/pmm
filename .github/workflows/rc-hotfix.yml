@@ -24,6 +24,8 @@ jobs:
     env:
       SHA: ${{ github.event.pull_request.merge_commit_sha }}
       PR: ${{ github.event.pull_request.number }}
+      COMMITS: ${{ github.event.pull_request.commits }}
+      NEXT_MD: documentation/docs/release-notes/next.md
 
     steps:
       - name: Find the release in progress
@@ -32,9 +34,19 @@ jobs:
           repo="https://github.com/${GITHUB_REPOSITORY}"
           branch=$(git ls-remote --heads "$repo" 'pmm-3.*' | sed 's#.*refs/heads/##' \
             | grep -E '^pmm-[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
-          if [ -z "$branch" ] || git ls-remote --exit-code --tags "$repo" "refs/tags/v${branch#pmm-}" >/dev/null; then
+          if [ -z "$branch" ]; then
             echo "result=none" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          # --exit-code: 0 means the tag exists, 2 means it does not; anything else is a failed lookup.
+          tag=0
+          git ls-remote --exit-code --tags "$repo" "refs/tags/v${branch#pmm-}" >/dev/null || tag=$?
+          if [ "$tag" -eq 0 ]; then
+            echo "result=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          elif [ "$tag" -ne 2 ]; then
+            echo "::error::Tag lookup for ${branch} failed (exit $tag)"
+            exit 1
           fi
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
 
@@ -59,6 +71,11 @@ jobs:
           mainline=()
           if [ "$(git rev-list --parents -n 1 "$SHA" | wc -w)" -gt 2 ]; then
             mainline=(-m 1)
+            echo "mainline=-m 1 " >> "$GITHUB_OUTPUT"
+          elif [ "$COMMITS" -gt 1 ] && ! git log -1 --format=%s "$SHA" | grep -qE "\(#${PR}\)$"; then
+            # A rebase merge: merge_commit_sha is only its last commit, so picking it would drop the rest.
+            echo "result=rebase" >> "$GITHUB_OUTPUT"
+            exit 1
           fi
           # No concurrency group: GitHub keeps only one pending run per group and cancels the rest.
           # A push that loses the race re-applies on the new tip instead.
@@ -67,13 +84,16 @@ jobs:
               git fetch --depth=1 origin "$BRANCH"
               git reset --hard FETCH_HEAD
             fi
+            # next.md holds unreleased notes; the release branch keeps its own, even when it conflicts.
             if ! git cherry-pick --no-commit "${mainline[@]}" "$SHA"; then
-              git cherry-pick --abort || git reset --hard
-              echo "result=conflict" >> "$GITHUB_OUTPUT"
-              exit 1
+              git checkout HEAD -- "$NEXT_MD" 2>/dev/null || true
+              if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
+                git cherry-pick --abort || git reset --hard
+                echo "result=conflict" >> "$GITHUB_OUTPUT"
+                exit 1
+              fi
             fi
-            # next.md holds unreleased notes; the release branch keeps its own.
-            git checkout HEAD -- documentation/docs/release-notes/next.md 2>/dev/null || true
+            git checkout HEAD -- "$NEXT_MD" 2>/dev/null || true
             if git diff --cached --quiet; then
               echo "result=present" >> "$GITHUB_OUTPUT"
               exit 0
@@ -98,11 +118,12 @@ jobs:
           BRANCH: ${{ steps.release.outputs.branch }}
           RESULT: ${{ steps.apply.outputs.result || steps.release.outputs.result }}
           COMMIT: ${{ steps.apply.outputs.commit }}
+          MAINLINE: ${{ steps.apply.outputs.mainline }}
         with:
           retries: 3
           script: |
-            const { BRANCH, RESULT, COMMIT, SHA } = process.env;
-            const manual = `Open a PR against \`${BRANCH}\` by hand: \`git cherry-pick -x ${SHA}\` on a branch from \`${BRANCH}\`, `
+            const { BRANCH, RESULT, COMMIT, SHA, MAINLINE } = process.env;
+            const manual = `Open a PR against \`${BRANCH}\` by hand: \`git cherry-pick -x ${MAINLINE}${SHA}\` on a branch from \`${BRANCH}\`, `
               + `resolve the conflicts, and label it for the release.`;
             const body = {
               pushed: `Cherry-picked to \`${BRANCH}\` as ${COMMIT}; the next RC build has it.`,
@@ -110,6 +131,8 @@ jobs:
               none: `No release is in progress (the newest release branch is already tagged), so nothing was picked.`,
               conflict: `The changes do not apply cleanly to \`${BRANCH}\`. ${manual}`,
               rejected: `The push to \`${BRANCH}\` was rejected. ${manual}`,
+              rebase: `This PR was rebase-merged, so its ${process.env.COMMITS} commits are not one commit on main. `
+                + `Open a PR against \`${BRANCH}\` by hand with all of them.`,
             }[RESULT];
             await github.rest.issues.createComment({
               owner: context.repo.owner,
