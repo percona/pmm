@@ -155,7 +155,7 @@ func TestMySQLdExporterConfig(t *testing.T) {
 	})
 
 	t.Run("with time_zone dsn param, exporter supports it", func(t *testing.T) {
-		pmmAgentVersion = version.MustParse("3.10.0")
+		pmmAgentVersion = version.MustParse("3.12.0")
 		t.Cleanup(func() {
 			pmmAgentVersion = version.MustParse("2.21.0")
 		})
@@ -171,7 +171,7 @@ func TestMySQLdExporterConfig(t *testing.T) {
 	})
 
 	t.Run("time_zone dsn param omitted when exporter lacks support", func(t *testing.T) {
-		pmmAgentVersion = version.MustParse("3.4.0")
+		pmmAgentVersion = version.MustParse("3.11.0")
 		t.Cleanup(func() {
 			pmmAgentVersion = version.MustParse("2.21.0")
 		})
