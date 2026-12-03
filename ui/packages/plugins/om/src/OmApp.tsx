@@ -23,6 +23,7 @@ import {
   OM_ROUTE_AUTOMATIONS,
   OM_ROUTE_INSTALL,
   OM_ROUTE_NODES,
+  OM_ROUTE_PROJECTS,
   OM_ROUTE_SETTINGS,
 } from './constants';
 import { AutomationsPage } from './AutomationsPage';
@@ -30,6 +31,7 @@ import { BootstrapPage } from './BootstrapPage';
 import { FleetPage } from './FleetPage';
 import { LegacyRedirect } from './LegacyRedirect';
 import { NodesPage } from './NodesPage';
+import { ProjectsPage } from './ProjectsPage';
 import { SettingsPage } from './SettingsPage';
 import { ScanFeedbackProvider } from './ScanFeedback';
 
@@ -71,6 +73,7 @@ export const OmApp = () => {
           }
         />
         <Route path={OM_ROUTE_AUTOMATIONS} element={<AutomationsPage />} />
+        <Route path={OM_ROUTE_PROJECTS} element={<ProjectsPage />} />
         <Route path={OM_ROUTE_SETTINGS} element={<SettingsPage />} />
         {Object.entries(OM_LEGACY_REDIRECTS).map(([from, to]) => (
           <Route key={from} path={from} element={<LegacyRedirect to={to} />} />
