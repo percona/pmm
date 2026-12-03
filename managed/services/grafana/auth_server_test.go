@@ -1102,13 +1102,18 @@ func TestAuthServerAgentToken(t *testing.T) {
 	})
 
 	t.Run("a revoked token stops working", func(t *testing.T) {
-		_, token, err := models.CreateAgentToken(db.Querier, nodeA.NodeID)
+		node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
+			NodeName: "agent-token-node-revoked", Address: "10.2.0.3",
+		})
+		require.NoError(t, err)
+		_, token, err := models.CreateAgentToken(db.Querier, node.NodeID)
 		require.NoError(t, err)
 		user, authErr := authenticate(t, http.MethodGet, "/v1/inventory/services", token)
 		require.Nil(t, authErr)
 		require.NotNil(t, user)
 
-		require.NoError(t, models.RemoveAgentTokensForNode(db.Querier, nodeA.NodeID))
+		// Unregistering the node is what revokes its tokens.
+		require.NoError(t, models.RemoveNode(db.Querier, node.NodeID, models.RemoveCascade))
 
 		// Falls through to Grafana, which is unreachable, so it cannot be replayed.
 		_, authErr = authenticate(t, http.MethodGet, "/v1/inventory/services", token)

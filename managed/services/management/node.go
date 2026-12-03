@@ -139,11 +139,6 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 			return err
 		}
 
-		err = models.RemoveAgentTokensForNode(tx.Querier, node.NodeID)
-		if err != nil {
-			return err
-		}
-
 		_, res.Token, err = models.CreateAgentToken(tx.Querier, node.NodeID)
 		return err
 	})

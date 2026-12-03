@@ -80,22 +80,6 @@ func TestAgentTokens(t *testing.T) {
 		}
 	})
 
-	t.Run("revoking a node's tokens invalidates them", func(t *testing.T) {
-		_, token, err := models.CreateAgentToken(db.Querier, nodeB.NodeID)
-		require.NoError(t, err)
-
-		require.NoError(t, models.RemoveAgentTokensForNode(db.Querier, nodeB.NodeID))
-
-		_, err = models.FindNodeIDByAgentToken(db.Querier, token)
-		require.ErrorIs(t, err, models.ErrInvalidAgentToken)
-
-		// Another node's tokens survive.
-		_, otherToken, err := models.CreateAgentToken(db.Querier, nodeA.NodeID)
-		require.NoError(t, err)
-		_, err = models.FindNodeIDByAgentToken(db.Querier, otherToken)
-		require.NoError(t, err)
-	})
-
 	t.Run("removing the node revokes its tokens", func(t *testing.T) {
 		node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
 			NodeName: "token-node-gone", Address: "10.1.0.3",

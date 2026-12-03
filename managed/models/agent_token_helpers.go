@@ -96,10 +96,3 @@ func FindNodeIDByAgentToken(q *reform.Querier, token string) (string, error) {
 
 	return row.NodeID, nil
 }
-
-// RemoveAgentTokensForNode revokes every token issued for a Node. Node removal cascades to
-// the same rows; this is for revoking without unregistering, as rotation does.
-func RemoveAgentTokensForNode(q *reform.Querier, nodeID string) error {
-	_, err := q.DeleteFrom(AgentTokenTable, "WHERE node_id = "+q.Placeholder(1), nodeID)
-	return err
-}
