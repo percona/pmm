@@ -6,7 +6,7 @@ This page gives the details of security vulnerabilities in PMM: the critical one
 
 ## Critical vulnerabilities fixed in PMM 3.11.0
 
-### nginx HTTP/2 memory corruption ([CVE-2026-123007](https://nvd.nist.gov/vuln/detail/CVE-2026-123007), [-123633](https://nvd.nist.gov/vuln/detail/CVE-2026-123633))
+### nginx HTTP/2 memory corruption ([CVE-2026-123007](https://nvd.nist.gov/vuln/detail/CVE-2026-123007), [CVE-2026-123633](https://nvd.nist.gov/vuln/detail/CVE-2026-123633))
 
 [PMM-15947](https://perconadev.atlassian.net/browse/PMM-15947): Critical severity. PMM Server uses nginx for all connections to the PMM UI and API. An unauthenticated attacker who can reach PMM Server over HTTP or HTTPS could crash nginx, which makes PMM unavailable, or potentially run code on PMM Server.
 
@@ -56,7 +56,7 @@ To fix the vulnerability, upgrade to a ClickHouse version that includes the fix.
 
 ## Open vulnerabilities in third-party components
 
-Like most software, PMM relies on third-party components, and some vulnerabilities in them are disclosed too close to a release to fix in time. The vulnerabilities below remain in third-party dependencies of PMM Server, PMM Client, and the PMM Extensions image. Percona continues to monitor upstream disclosures, reassess their impact on PMM, and remediate them in future releases.
+Like most software, PMM relies on third-party components, and some vulnerabilities in them are disclosed too close to a release to fix in time. These vulnerabilities remain in third-party dependencies of PMM Server, PMM Client, and the PMM Extensions image. Percona continues to monitor upstream disclosures, reassess their impact on PMM, and remediate them in future releases.
 
 An affected dependency in PMM doesn't mean that its vulnerable code is reachable. Exposure depends on the features you turn on, your network access, and your deployment. Use the details for each finding to assess your own deployment.
 
@@ -118,7 +118,7 @@ Percona hasn't yet confirmed that the affected Tempo code is absent or unreachab
 
 #### Affected component
 
-The PMM Extensions image includes Debian packages with the following findings:
+The PMM Extensions image includes Debian packages with these findings:
 
 - **OpenSSL** `3.5.9-1~deb13u1`: [CVE-2026-107494](https://nvd.nist.gov/vuln/detail/CVE-2026-107494) and [CVE-2026-124709](https://nvd.nist.gov/vuln/detail/CVE-2026-124709), memory exhaustion in QUIC connections.
 - **SQLite** `3.46.1-7+deb13u2`: [CVE-2026-119373](https://nvd.nist.gov/vuln/detail/CVE-2026-119373), [CVE-2026-119374](https://nvd.nist.gov/vuln/detail/CVE-2026-119374), and [CVE-2026-119379](https://nvd.nist.gov/vuln/detail/CVE-2026-119379), memory corruption with crafted databases, FTS5 operations, or session changesets.

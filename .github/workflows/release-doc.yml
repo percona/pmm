@@ -193,6 +193,8 @@ jobs:
           text = re.sub(inline_link, inline, text)
           text = re.sub(definition, reference, text, flags=re.M)
           text = re.sub(r'\b(src|href)="([^"]+)"', html_url, text)
+          # {% raw %} and {% endraw %} only guard heading anchors such as {#security} from mkdocs-macros.
+          text = re.sub(r'\{%-?\s*(?:raw|endraw)\s*-?%\}', '', text)
           # Material icons such as :material-arrow-right: don't render on GitHub.
           text = re.sub(r':material-arrow-right:', '→', text)
           text = re.sub(r'[ \t]*:(?:material|octicons|fontawesome|simple)-[\w-]+:', '', text)
