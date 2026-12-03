@@ -17,6 +17,7 @@ package grafana
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -32,6 +33,44 @@ import (
 	"github.com/percona/pmm/managed/services"
 	stringsgen "github.com/percona/pmm/utils/strings"
 )
+
+// testCreateServiceAccount creates a service account with the given role and a token for it, named the way
+// PMM Server named those of pmm-agents before it issued tokens of its own.
+func (c *Client) testCreateServiceAccount(ctx context.Context, role role, nodeName string, authHeaders http.Header) (int, string, error) {
+	b, err := json.Marshal(map[string]string{"name": pmmServiceAccountName + "-" + nodeName, "role": role.String()})
+	if err != nil {
+		return 0, "", err
+	}
+
+	var account struct {
+		ID int `json:"id"`
+	}
+	err = c.do(ctx, http.MethodPost, "/api/serviceaccounts", "", authHeaders, b, &account)
+	if err != nil {
+		return 0, "", err
+	}
+
+	// Grafana ignores orgId when it creates the account.
+	err = c.do(ctx, http.MethodPatch, fmt.Sprintf("/api/serviceaccounts/%d", account.ID), "", authHeaders, []byte(`{"orgId": 1}`), nil)
+	if err != nil {
+		return 0, "", err
+	}
+
+	b, err = json.Marshal(map[string]string{"name": pmmServiceTokenName + "-" + nodeName})
+	if err != nil {
+		return 0, "", err
+	}
+
+	var token struct {
+		Key string `json:"key"`
+	}
+	err = c.do(ctx, http.MethodPost, fmt.Sprintf("/api/serviceaccounts/%d/tokens", account.ID), "", authHeaders, b, &token)
+	if err != nil {
+		return 0, "", err
+	}
+
+	return account.ID, token.Key, nil
+}
 
 // Grafana anonymous access must not grant any role on PMM's own APIs.
 func TestGetAuthUserWithoutCredentials(t *testing.T) {
@@ -54,83 +93,6 @@ func TestGetAuthUserWithoutCredentials(t *testing.T) {
 	u, err := c.getAuthUser(t.Context(), http.Header{})
 	require.Error(t, err)
 	assert.Equal(t, none, u.role)
-}
-
-func TestCreateServiceAccount(t *testing.T) {
-	t.Parallel()
-
-	ctx := context.Background()
-	const nodeName = "test-node"
-
-	// grafana answers the calls createServiceAccount makes: POST creates the account, and the search finds
-	// the one a registration left behind. leftover is the account the search holds, none for a Grafana
-	// which has no account for this Node.
-	grafana := func(t *testing.T, createStatus int, leftover string) (*Client, *int) {
-		t.Helper()
-
-		patched := 0
-		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			switch {
-			case r.Method == http.MethodPost && r.URL.Path == "/api/serviceaccounts":
-				w.WriteHeader(createStatus)
-				if createStatus == http.StatusOK {
-					_, _ = fmt.Fprint(w, `{"id": 7}`)
-					return
-				}
-				_, _ = fmt.Fprint(w, `{"message": "Failed to create service account"}`)
-			case r.Method == http.MethodGet && r.URL.Path == "/api/serviceaccounts/search":
-				w.WriteHeader(http.StatusOK)
-				_, _ = fmt.Fprintf(w, `{"totalCount":1,"serviceAccounts":[%s]}`, leftover)
-			case r.Method == http.MethodPatch:
-				patched++
-				w.WriteHeader(http.StatusOK)
-				_, _ = fmt.Fprint(w, `{}`)
-			default:
-				w.WriteHeader(http.StatusNotFound)
-			}
-		}))
-		t.Cleanup(ts.Close)
-
-		return NewClient(strings.TrimPrefix(ts.URL, "http://")), &patched
-	}
-
-	t.Run("creates the account of a Node being registered", func(t *testing.T) {
-		t.Parallel()
-
-		c, patched := grafana(t, http.StatusOK, "")
-
-		id, err := c.createServiceAccount(ctx, admin, nodeName, false, http.Header{})
-		require.NoError(t, err)
-		assert.Equal(t, 7, id)
-		assert.Equal(t, 1, *patched, "the account has to be moved to the default org")
-	})
-
-	t.Run("takes over the account a failed registration left behind", func(t *testing.T) {
-		t.Parallel()
-
-		// Grafana refuses to create it a second time, and the Node holds no registration - the caller has
-		// just taken its name - so the leftover is this Node's and the registration goes on with it.
-		leftover := fmt.Sprintf(`{"id":42,"name":"%s-%s"}`, pmmServiceAccountName, nodeName)
-		c, patched := grafana(t, http.StatusInternalServerError, leftover)
-
-		id, err := c.createServiceAccount(ctx, admin, nodeName, false, http.Header{})
-		require.NoError(t, err)
-		assert.Equal(t, 42, id)
-		assert.Equal(t, 1, *patched)
-	})
-
-	t.Run("reports the failure to create where there is nothing to take over", func(t *testing.T) {
-		t.Parallel()
-
-		c, patched := grafana(t, http.StatusInternalServerError, `{"id":42,"name":"pmm-agent-sa-another-node"}`)
-
-		_, err := c.createServiceAccount(ctx, admin, nodeName, false, http.Header{})
-		// The failure to create is the answer, not the lookup which found no account of this Node.
-		require.ErrorContains(t, err, "Failed to create service account")
-		require.NotErrorIs(t, err, services.ErrServiceAccountNotFound)
-		assert.Equal(t, 0, *patched)
-	})
 }
 
 func TestGetServiceAccountIDFromName(t *testing.T) {
@@ -272,19 +234,11 @@ func TestClient(t *testing.T) {
 				name, err := stringsgen.GenerateRandomString(256)
 				require.NoError(t, err)
 				nodeName := fmt.Sprintf("%s-%s", name, role)
-				serviceAccountID, err := c.createServiceAccount(ctx, role, nodeName, true, authHeaders)
+				serviceAccountID, serviceToken, err := c.testCreateServiceAccount(ctx, role, nodeName, authHeaders)
 				require.NoError(t, err)
-				defer func() {
-					err := c.deleteServiceAccount(ctx, serviceAccountID, authHeaders)
-					require.NoError(t, err)
-				}()
-
-				serviceTokenID, serviceToken, err := c.createServiceToken(ctx, serviceAccountID, nodeName, authHeaders)
-				require.NoError(t, err)
-				require.NotZero(t, serviceTokenID)
 				require.NotEmpty(t, serviceToken)
 				defer func() {
-					err := c.deletePMMAgentServiceToken(ctx, serviceAccountID, nodeName, authHeaders)
+					err := c.deleteServiceAccount(ctx, serviceAccountID, authHeaders)
 					require.NoError(t, err)
 				}()
 
@@ -295,31 +249,8 @@ func TestClient(t *testing.T) {
 				actualRole := u.role
 				assert.Equal(t, role, actualRole)
 				assert.Equal(t, role.String(), actualRole.String())
-				assert.Equal(t, serviceAccountID, u.serviceAccountID)
 			})
 		}
-
-		// Tokens minted for pmm-agents carry no role at all; the service account ID is the
-		// only thing AuthServer can authorize them by.
-		t.Run("Service token auth None", func(t *testing.T) {
-			name, err := stringsgen.GenerateRandomString(256)
-			require.NoError(t, err)
-			nodeName := name + "-none"
-			serviceAccountID, err := c.createServiceAccount(ctx, none, nodeName, true, authHeaders)
-			require.NoError(t, err)
-			defer func() {
-				err := c.deleteServiceAccount(ctx, serviceAccountID, authHeaders)
-				require.NoError(t, err)
-			}()
-
-			_, serviceToken, err := c.createServiceToken(ctx, serviceAccountID, nodeName, authHeaders)
-			require.NoError(t, err)
-
-			gotRole, gotID, err := c.getRoleForServiceToken(ctx, serviceToken)
-			require.NoError(t, err)
-			assert.Equal(t, none, gotRole)
-			assert.Equal(t, serviceAccountID, gotID)
-		})
 	})
 
 	t.Run("CreateAnnotation", func(t *testing.T) {

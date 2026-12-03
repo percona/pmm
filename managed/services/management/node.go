@@ -19,6 +19,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/AlekSi/pointer"
@@ -48,6 +49,20 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 
 	res := &managementv1.RegisterNodeResponse{}
 
+	// The Nodes this registration replaces whose pmm-agents authenticate with a Grafana service account.
+	var serviceAccounts []string
+	replace := func(q *reform.Querier, node *models.Node) error {
+		hasServiceAccount, err := services.HasServiceAccount(q, node)
+		if err != nil {
+			return err
+		}
+		if hasServiceAccount {
+			serviceAccounts = append(serviceAccounts, node.NodeName)
+		}
+
+		return models.RemoveNode(q, node.NodeID, models.RemoveCascade)
+	}
+
 	e := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		node, err := models.FindNodeByName(tx.Querier, req.NodeName)
 		switch status.Code(err) { //nolint:exhaustive
@@ -55,7 +70,7 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 			if !req.Reregister {
 				return status.Errorf(codes.AlreadyExists, "Node with name %s already exists.", req.NodeName)
 			}
-			err = models.RemoveNode(tx.Querier, node.NodeID, models.RemoveCascade)
+			err = replace(tx.Querier, node)
 		case codes.NotFound:
 			err = nil
 		}
@@ -71,7 +86,7 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 			if !req.Reregister {
 				return err
 			}
-			err = models.RemoveNode(tx.Querier, node.NodeID, models.RemoveCascade)
+			err = replace(tx.Querier, node)
 		}
 		if err != nil {
 			return err
@@ -146,6 +161,15 @@ func (s *ManagementService) RegisterNode(ctx context.Context, req *managementv1.
 		return nil, e
 	}
 
+	warnings := make([]string, 0, len(serviceAccounts))
+	for _, nodeName := range serviceAccounts {
+		warning := services.RemoveNodeServiceAccount(ctx, s.grafanaClient, nodeName)
+		if warning != "" {
+			warnings = append(warnings, warning)
+		}
+	}
+	res.Warning = strings.Join(warnings, " ")
+
 	return res, nil
 }
 
@@ -164,6 +188,7 @@ func (s *ManagementService) UnregisterNode(ctx context.Context, req *managementv
 		return nil, err
 	}
 
+	var hasServiceAccount bool
 	e := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		mode := models.RemoveRestrict
 		if req.Force {
@@ -195,6 +220,13 @@ func (s *ManagementService) UnregisterNode(ctx context.Context, req *managementv
 				idsToSetState[a.AgentID] = struct{}{}
 			}
 		}
+
+		var err error
+		hasServiceAccount, err = services.HasServiceAccount(tx.Querier, node)
+		if err != nil {
+			return err
+		}
+
 		return models.RemoveNode(tx.Querier, node.NodeID, mode)
 	})
 	if e != nil {
@@ -213,33 +245,12 @@ func (s *ManagementService) UnregisterNode(ctx context.Context, req *managementv
 		s.vmdb.RequestConfigurationUpdate()
 	}
 
-	// Removing the node cascades to its agent tokens, so a node registered with a PMM-issued
-	// token is already fully revoked. Only nodes enrolled before that, which still have a
-	// Grafana service account, need Grafana cleaning up - and only that path needs Grafana
-	// credentials, so unregistering a modern node no longer touches Grafana at all.
-	if node.ServiceAccountID == 0 {
+	if !hasServiceAccount {
 		return &managementv1.UnregisterNodeResponse{}, nil
 	}
 
-	// pmm-agent authenticates with a token of the Grafana service account named after the Node. Drop the
-	// account, so that the token does not outlive the Node. The removal is already committed here, so a
-	// client which gave up on the request must not leave the account behind.
-	//
-	// req.Force is deliberately not passed on: here it means "unregister the Node with everything on it",
-	// while DeleteServiceAccount reads it as "delete the account even when it holds tokens nobody here
-	// created". Decommissioning a host is not a licence to drop someone else's credentials. Grafana keeps
-	// such an account, deletes only pmm-agent's own token, and says so in the warning returned below.
-	warning, err := services.RemoveNodeServiceAccount(context.WithoutCancel(ctx), s.grafanaClient, node.NodeName, false)
-	if err != nil {
-		// TODO: need to pass the logger to the service
-		// s.l.WithError(err).Error("deleting service account")
-		return &managementv1.UnregisterNodeResponse{ //nolint:nilerr
-			Warning: err.Error(),
-		}, nil
-	}
-
 	return &managementv1.UnregisterNodeResponse{
-		Warning: warning,
+		Warning: services.RemoveNodeServiceAccount(ctx, s.grafanaClient, node.NodeName),
 	}, nil
 }
 

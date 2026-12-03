@@ -1380,12 +1380,6 @@ var databaseSchema = [][]string{
 		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
 	},
 	131: {
-		// Grafana service account backing this node's pmm-agent token; 0 means not bound.
-		// Nodes registered before this migration keep 0 and stay authorized by Grafana role.
-		`ALTER TABLE nodes ADD COLUMN service_account_id INTEGER NOT NULL DEFAULT 0`,
-		`CREATE UNIQUE INDEX nodes_service_account_id ON nodes (service_account_id) WHERE service_account_id <> 0`,
-	},
-	132: {
 		// Agent tokens issued by pmm-managed itself, so enrolling a node needs no Grafana
 		// credentials at all. Only the hash is stored; the token is shown once, at creation.
 		`CREATE TABLE agent_tokens (
@@ -1398,7 +1392,7 @@ var databaseSchema = [][]string{
 		)`,
 		`CREATE INDEX agent_tokens_node_id ON agent_tokens (node_id)`,
 	},
-	133: {
+	132: {
 		// Tokens that authorize enrolling a node and nothing else, so an operator can add
 		// nodes without holding Grafana Org Admin. Only the hash is stored.
 		`CREATE TABLE enrollment_tokens (

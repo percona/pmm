@@ -36,7 +36,6 @@ import (
 	"github.com/lib/pq"
 	"github.com/sirupsen/logrus"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
@@ -154,7 +153,7 @@ var rules = map[string]role{
 	// "/" is a special case in this code
 }
 
-// boundGrant is one operation a service token bound to a registered node may perform.
+// boundGrant is one operation a node's own token may perform.
 // An empty method matches any method. A path ending in "/" matches by prefix, so operations
 // that carry an ID in the path are covered; any other path must match exactly.
 type boundGrant struct {
@@ -162,9 +161,9 @@ type boundGrant struct {
 	path   string
 }
 
-// boundGrants is what a node's own token may do. It is an additional grant on top of the
-// role rules, never a relaxation of them: agents still holding Admin tokens keep
-// authenticating by role, and nothing here widens what a user account can reach.
+// boundGrants is what a node's own token, issued by PMM, may do. Agents still holding
+// Grafana Admin tokens authenticate by role instead, and nothing here widens what a user
+// account can reach.
 //
 // Everything outside this set stays denied - backups, dumps, server settings, access
 // control, server logs, the platform APIs and the bulk metrics endpoints.
@@ -175,10 +174,9 @@ var boundGrants = []boundGrant{
 	{"", rtaCollectEndpoint},
 	{http.MethodPost, "/victoriametrics/api/v1/write"},
 
-	// The operations pmm-admin performs on behalf of its node.
-	// RegisterNode (POST /v1/management/nodes) is deliberately absent: it makes pmm-managed
-	// create a Grafana service account using the caller's own credentials, which a None-role
-	// token cannot do. Registration still requires Grafana Org Admin.
+	// The operations pmm-admin performs on behalf of its node. RegisterNode
+	// (POST /v1/management/nodes) is absent: it creates a node, which takes Grafana Org Admin
+	// or an enrollment token.
 	{http.MethodDelete, "/v1/management/nodes/"},
 	{http.MethodGet, "/v1/management/nodes"},
 	{http.MethodGet, "/v1/management/nodes/"},
@@ -779,11 +777,6 @@ func (s *AuthServer) authenticate(ctx context.Context, req *http.Request, cleane
 		return user, newCookies, nil
 	}
 
-	if user.nodeID != "" && isGrantedByBinding(req.Method, cleanedPath) {
-		l.WithField("node_id", user.nodeID).Debugf("Service token is bound to a node, granting access.")
-		return user, newCookies, nil
-	}
-
 	l.Warnf("Minimal required role is %s, denying access.", minRole)
 	return nil, newCookies, &authError{code: codes.PermissionDenied, message: "Access denied"}
 }
@@ -845,8 +838,7 @@ func (s *AuthServer) authenticateEnrollmentToken(req *http.Request, l *logrus.En
 	return true
 }
 
-// isGrantedByBinding reports whether a service token bound to a node may perform this
-// operation regardless of its Grafana role.
+// isGrantedByBinding reports whether a node's own token may perform this operation.
 func isGrantedByBinding(method, cleanedPath string) bool {
 	for _, g := range boundGrants {
 		if g.method != "" && g.method != method {
@@ -906,48 +898,7 @@ func cleanPath(uri string) (string, error) {
 
 func (s *AuthServer) getAuthUser(ctx context.Context, req *http.Request, l *logrus.Entry) (*authUser, []string, *authError) {
 	// check Grafana with some headers from request
-	return s.authUserForHeaders(ctx, s.authHeaders(req), l)
-}
-
-// BoundNodeID returns the node whose service token the caller presented, or an empty string
-// for every other caller: users, unbound tokens and requests without credentials. Handlers
-// use it to confine a node's own token to that node. It shares AuthServer's cache, so it
-// costs no extra Grafana round-trip on the nginx-authenticated path.
-func (s *AuthServer) BoundNodeID(ctx context.Context) string {
-	authHeaders, err := auth.GetHeadersFromContext(ctx)
-	if err != nil {
-		return ""
-	}
-
-	// Only tokens are ever bound; skip the lookup for user credentials.
-	token := auth.GetTokenFromHeaders(authHeaders)
-	if token == "" {
-		return ""
-	}
-
-	// A PMM-issued token resolves locally. This must stay in step with authenticate: if the
-	// scope were resolved only through Grafana, a PMM token would pass the endpoint check
-	// and then reach the handlers unconfined.
-	if models.IsAgentToken(token) {
-		if s.db == nil {
-			return ""
-		}
-		nodeID, err := models.FindNodeIDByAgentToken(s.db.Querier, token)
-		if err != nil {
-			return ""
-		}
-		return nodeID
-	}
-
-	user, _, authErr := s.authUserForHeaders(ctx, authHeaders, s.l)
-	if authErr != nil || user == nil {
-		return ""
-	}
-
-	return user.nodeID
-}
-
-func (s *AuthServer) authUserForHeaders(ctx context.Context, authHeaders http.Header, l *logrus.Entry) (*authUser, []string, *authError) {
+	authHeaders := s.authHeaders(req)
 	j, err := json.Marshal(authHeaders)
 	if err != nil {
 		l.Warnf("%s", err)
@@ -970,6 +921,31 @@ func (s *AuthServer) authUserForHeaders(ctx context.Context, authHeaders http.He
 	return s.retrieveRole(ctx, hash, authHeaders, l)
 }
 
+// BoundNodeID returns the node whose PMM-issued token the caller presented, or an empty string
+// for every other caller. Handlers use it to confine a node's own token to that node.
+func (s *AuthServer) BoundNodeID(ctx context.Context) string {
+	if s.db == nil {
+		return ""
+	}
+
+	authHeaders, err := auth.GetHeadersFromContext(ctx)
+	if err != nil {
+		return ""
+	}
+
+	token := auth.GetTokenFromHeaders(authHeaders)
+	if !models.IsAgentToken(token) {
+		return ""
+	}
+
+	nodeID, err := models.FindNodeIDByAgentToken(s.db.Querier, token)
+	if err != nil {
+		return ""
+	}
+
+	return nodeID
+}
+
 func (s *AuthServer) authHeaders(req *http.Request) http.Header {
 	authHeaders := make(http.Header)
 	for _, k := range []string{
@@ -986,7 +962,6 @@ func (s *AuthServer) authHeaders(req *http.Request) http.Header {
 func (s *AuthServer) retrieveRole(ctx context.Context, hash string, authHeaders http.Header, l *logrus.Entry) (*authUser, []string, *authError) {
 	authUser, err := s.c.getAuthUser(ctx, authHeaders)
 	if err == nil {
-		authUser.nodeID = s.resolveBoundNode(authUser.serviceAccountID, l)
 		s.cacheAuthUser(hash, authUser)
 		return &authUser, nil, nil
 	}
@@ -1128,24 +1103,4 @@ func headersWithRotatedCookies(authHeaders http.Header, setCookies []string) htt
 	headers := authHeaders.Clone()
 	headers.Set("Cookie", strings.Join(pairs, "; "))
 	return headers
-}
-
-// resolveBoundNode returns the node a Grafana service account was issued for, or an empty
-// string when the token is not bound to one. A lookup failure is not an authentication
-// failure: the caller falls back to role-based authorization.
-func (s *AuthServer) resolveBoundNode(serviceAccountID int, l *logrus.Entry) string {
-	// NewAuthServer accepts a nil db, in which case no token can be bound to anything.
-	if serviceAccountID == 0 || s.db == nil {
-		return ""
-	}
-
-	node, err := models.FindNodeByServiceAccountID(s.db.Querier, serviceAccountID)
-	if err != nil {
-		if status.Code(err) != codes.NotFound {
-			l.Warnf("Failed to resolve service account %d to a node: %s", serviceAccountID, err)
-		}
-		return ""
-	}
-
-	return node.NodeID
 }

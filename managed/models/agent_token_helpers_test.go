@@ -80,6 +80,24 @@ func TestAgentTokens(t *testing.T) {
 		}
 	})
 
+	t.Run("a node registered before PMM issued tokens has none", func(t *testing.T) {
+		node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
+			NodeName: "token-node-legacy", Address: "10.1.0.4",
+		})
+		require.NoError(t, err)
+
+		issued, err := models.NodeHasAgentToken(db.Querier, node.NodeID)
+		require.NoError(t, err)
+		assert.False(t, issued)
+
+		_, _, err = models.CreateAgentToken(db.Querier, node.NodeID)
+		require.NoError(t, err)
+
+		issued, err = models.NodeHasAgentToken(db.Querier, node.NodeID)
+		require.NoError(t, err)
+		assert.True(t, issued)
+	})
+
 	t.Run("removing the node revokes its tokens", func(t *testing.T) {
 		node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
 			NodeName: "token-node-gone", Address: "10.1.0.3",

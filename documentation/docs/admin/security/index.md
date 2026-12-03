@@ -132,6 +132,8 @@ Nodes registered with older PMM Server versions hold Grafana service account tok
 
 These tokens keep working, so upgrading PMM Server does not break existing clients. Replacing them means re-registering each node, with the consequences described above, so weigh that against the exposure: an old client token can create further Grafana Admin credentials and reach every administrative API. Prioritise nodes on untrusted or externally reachable hosts.
 
+Unregistering such a node, or registering it again with `--force`, also deletes its Grafana service account, named `pmm-agent-sa-NODE_NAME`. If PMM Server can't delete the account, it logs a warning, which `pmm-admin unregister` also shows. The old token then keeps working until you delete the account in Grafana.
+
 ## Manually configure the PostgreSQL Grafana datasource
 
 Starting with PMM 3.9.0, PMM no longer provisions a PostgreSQL Grafana datasource by default. If you need to query PMM's internal PostgreSQL database directly, you can add the datasource manually.

@@ -18,10 +18,13 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/percona/pmm/utils/logger"
 )
 
 // removerFunc adapts a function to ServiceAccountRemover.
@@ -31,105 +34,49 @@ func (f removerFunc) DeleteServiceAccount(ctx context.Context, nodeName string, 
 	return f(ctx, nodeName, force)
 }
 
-// creatorFunc adapts a function to ServiceAccountCreator.
-type creatorFunc func(ctx context.Context, nodeName string, reregister bool) (int, string, error)
-
-func (f creatorFunc) CreateServiceAccount(ctx context.Context, nodeName string, reregister bool) (int, string, error) {
-	return f(ctx, nodeName, reregister)
-}
-
-func TestCreateNodeServiceAccount(t *testing.T) {
-	t.Parallel()
-
-	t.Run("the account carries a deadline", func(t *testing.T) {
-		t.Parallel()
-
-		// The caller runs this inside the transaction which creates the Node, so an unresponsive Grafana
-		// must not hold that transaction open for as long as it stays unresponsive.
-		called := false
-		id, token, err := CreateNodeServiceAccount(t.Context(), creatorFunc(func(ctx context.Context, nodeName string, reregister bool) (int, string, error) {
-			called = true
-			_, ok := ctx.Deadline()
-			assert.True(t, ok, "the registration has to give up on an unresponsive Grafana")
-			assert.Equal(t, "test-node", nodeName)
-			assert.True(t, reregister)
-
-			return 7, "test-token", nil
-		}), "test-node", true)
-
-		require.NoError(t, err)
-		assert.True(t, called)
-		assert.Equal(t, 7, id)
-		assert.Equal(t, "test-token", token)
-	})
-
-	t.Run("the failure of Grafana is reported", func(t *testing.T) {
-		t.Parallel()
-
-		errGrafana := errors.New("connection refused")
-		_, _, err := CreateNodeServiceAccount(t.Context(), creatorFunc(func(context.Context, string, bool) (int, string, error) {
-			return 0, "", errGrafana
-		}), "test-node", false)
-
-		assert.ErrorIs(t, err, errGrafana)
-	})
-}
-
 func TestRemoveNodeServiceAccount(t *testing.T) {
 	t.Parallel()
 
-	t.Run("the cleanup carries a deadline", func(t *testing.T) {
+	t.Run("the cleanup carries a deadline and outlives the request", func(t *testing.T) {
 		t.Parallel()
 
+		ctx, cancel := context.WithCancel(logger.Set(t.Context(), t.Name()))
+		cancel()
+
 		called := false
-		warning, err := RemoveNodeServiceAccount(t.Context(), removerFunc(func(ctx context.Context, nodeName string, force bool) (string, error) {
+		warning := RemoveNodeServiceAccount(ctx, removerFunc(func(ctx context.Context, nodeName string, force bool) (string, error) {
 			called = true
 			_, ok := ctx.Deadline()
 			assert.True(t, ok, "the cleanup has to give up on an unresponsive Grafana")
+			require.NoError(t, ctx.Err(), "the Node is gone, so a client which gave up must not leave the account behind")
 			assert.Equal(t, "test-node", nodeName)
-			assert.True(t, force)
+			assert.False(t, force)
 
 			return "the account is kept", nil
-		}), "test-node", true)
+		}), "test-node")
 
-		require.NoError(t, err)
 		assert.True(t, called)
 		assert.Equal(t, "the account is kept", warning)
 	})
 
-	t.Run("cancellation is left to the caller", func(t *testing.T) {
+	t.Run("a node without an account is not a failure", func(t *testing.T) {
 		t.Parallel()
 
-		// A caller which can still abort the removal, NodesService.Remove, wants a client which gave up to
-		// take the removal with it. One which has already committed passes context.WithoutCancel itself.
-		ctx, cancel := context.WithCancel(t.Context())
-		cancel()
+		warning := RemoveNodeServiceAccount(logger.Set(t.Context(), t.Name()), removerFunc(func(context.Context, string, bool) (string, error) {
+			return "", fmt.Errorf("%w: pmm-agent-sa-test-node", ErrServiceAccountNotFound)
+		}), "test-node")
 
-		called := false
-		_, err := RemoveNodeServiceAccount(ctx, removerFunc(func(ctx context.Context, _ string, _ bool) (string, error) {
-			called = true
-			return "", ctx.Err()
-		}), "test-node", false)
-
-		assert.True(t, called)
-		require.ErrorIs(t, err, context.Canceled)
-
-		// ...and WithoutCancel at the call site is what carries the cleanup through.
-		_, err = RemoveNodeServiceAccount(context.WithoutCancel(ctx), removerFunc(func(ctx context.Context, _ string, _ bool) (string, error) {
-			return "", ctx.Err()
-		}), "test-node", false)
-
-		require.NoError(t, err)
+		assert.Empty(t, warning)
 	})
 
 	t.Run("the failure of Grafana is reported", func(t *testing.T) {
 		t.Parallel()
 
-		errGrafana := errors.New("connection refused")
-		_, err := RemoveNodeServiceAccount(t.Context(), removerFunc(func(context.Context, string, bool) (string, error) {
-			return "", errGrafana
-		}), "test-node", false)
+		warning := RemoveNodeServiceAccount(logger.Set(t.Context(), t.Name()), removerFunc(func(context.Context, string, bool) (string, error) {
+			return "", errors.New("connection refused")
+		}), "test-node")
 
-		assert.ErrorIs(t, err, errGrafana)
+		assert.Equal(t, "Node test-node was removed, but its Grafana service account was not deleted,"+
+			" so the token of its pmm-agent is still live: connection refused", warning)
 	})
 }

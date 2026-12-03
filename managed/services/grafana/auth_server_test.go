@@ -344,8 +344,9 @@ func TestAuthServerAuthenticate(t *testing.T) {
 	}
 }
 
-// Not parallel: "Token auth - success" recreates the shared test database.
 func TestServerClientConnection(t *testing.T) {
+	t.Parallel()
+
 	ctx := t.Context()
 	c := NewClient("127.0.0.1:3000")
 	s := NewAuthServer(c, nil)
@@ -373,9 +374,8 @@ func TestServerClientConnection(t *testing.T) {
 		assert.Equal(t, codes.Unauthenticated, authError.code)
 	})
 
-	// An agent token carries the None role, so it connects on the strength of its binding to
-	// a registered node and on nothing else. This exercises the whole path: a real Grafana
-	// service account, a real node row, and the binding between them.
+	// A token of the Admin service account PMM Server created for a pmm-agent before it issued
+	// tokens of its own keeps working.
 	t.Run("Token auth - success", func(t *testing.T) {
 		t.Parallel()
 
@@ -384,7 +384,8 @@ func TestServerClientConnection(t *testing.T) {
 			"Authorization": "Basic YWRtaW46YWRtaW4=",
 		})
 		ctx := metadata.NewIncomingContext(t.Context(), headersMD)
-		serviceAccountID, serviceToken, err := c.CreateServiceAccount(ctx, nodeName, true)
+		authHeaders := http.Header{"Authorization": []string{"Basic YWRtaW46YWRtaW4="}}
+		_, serviceToken, err := c.testCreateServiceAccount(ctx, admin, nodeName, authHeaders)
 		require.NoError(t, err)
 		defer func() {
 			warning, err := c.DeleteServiceAccount(ctx, nodeName, true)
@@ -392,33 +393,12 @@ func TestServerClientConnection(t *testing.T) {
 			require.Empty(t, warning)
 		}()
 
-		sqlDB := testdb.Open(t, models.SetupFixtures, nil)
-		db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
-		t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
-
-		node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
-			NodeName: nodeName,
-			Address:  "10.30.30.30",
-		})
-		require.NoError(t, err)
-		require.NoError(t, models.SetNodeServiceAccountID(db.Querier, node.NodeID, serviceAccountID))
-
-		boundServer := NewAuthServer(c, db)
-
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, connectionEndpoint, nil)
 		require.NoError(t, err)
 		req.Header.Set("Authorization", "Bearer "+serviceToken)
 
-		user, _, authError := boundServer.authenticate(ctx, req, req.URL.Path, logrus.WithField("test", t.Name()))
-		require.Nil(t, authError)
-		require.NotNil(t, user)
-		assert.Equal(t, none, user.role)
-		assert.Equal(t, node.NodeID, user.nodeID)
-
-		// The same token gets nowhere without the binding.
-		_, _, authError = s.authenticate(ctx, req, req.URL.Path, logrus.WithField("test", t.Name()))
-		require.NotNil(t, authError)
-		assert.Equal(t, codes.PermissionDenied, authError.code)
+		_, _, authError := s.authenticate(ctx, req, req.URL.Path, logrus.WithField("test", t.Name()))
+		assert.Nil(t, authError)
 	})
 
 	t.Run("Token auth - fail", func(t *testing.T) {
@@ -892,68 +872,6 @@ func TestAuthServerAdminHeader(t *testing.T) {
 	}
 }
 
-func TestAuthServerTokenBinding(t *testing.T) {
-	ctx := logger.Set(t.Context(), t.Name())
-
-	sqlDB := testdb.Open(t, models.SetupFixtures, nil)
-	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
-	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
-
-	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{
-		NodeName: "bound-node",
-		Address:  "10.20.30.40",
-	})
-	require.NoError(t, err)
-
-	const boundServiceAccountID = 4242
-	require.NoError(t, models.SetNodeServiceAccountID(db.Querier, node.NodeID, boundServiceAccountID))
-
-	for _, tc := range []struct {
-		name             string
-		serviceAccountID int
-		path             string
-		wantAllowed      bool
-	}{
-		// A bound token reaches everything a pmm-agent needs, with no Grafana role at all.
-		{"bound agent connect", boundServiceAccountID, connectionEndpoint, true},
-		{"bound v2 agent connect", boundServiceAccountID, connectionEndpointV2, true},
-		{"bound rta collect", boundServiceAccountID, rtaCollectEndpoint, true},
-		{"bound vm write", boundServiceAccountID, "/victoriametrics/api/v1/write", true},
-
-		// ...and the inventory it manages on that node.
-		{"bound inventory", boundServiceAccountID, "/v1/inventory/services", true},
-
-		// The binding grants those and nothing else.
-		{"bound backups", boundServiceAccountID, "/v1/backups", false},
-		{"bound settings", boundServiceAccountID, "/v1/server/settings", false},
-		{"bound server logs", boundServiceAccountID, "/v1/server/logs.zip", false},
-		{"bound vm read", boundServiceAccountID, "/victoriametrics/api/v1/query", false},
-
-		// An unbound service account gets nothing from the binding path.
-		{"unbound agent connect", 9999, connectionEndpoint, false},
-		{"no service account", 0, connectionEndpoint, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s := NewAuthServer(stubClient{user: authUser{role: none, serviceAccountID: tc.serviceAccountID}}, db)
-
-			req, err := http.NewRequestWithContext(ctx, http.MethodPost, tc.path, nil)
-			require.NoError(t, err)
-			req.Header.Set("Authorization", "Bearer "+tc.name)
-
-			u, _, authErr := s.authenticate(ctx, req, req.URL.Path, logrus.WithField("test", t.Name()))
-			if !tc.wantAllowed {
-				require.NotNil(t, authErr, "expected access to be denied")
-				assert.Equal(t, codes.PermissionDenied, authErr.code)
-				return
-			}
-
-			require.Nil(t, authErr)
-			require.NotNil(t, u)
-			assert.Equal(t, node.NodeID, u.nodeID)
-		})
-	}
-}
-
 func TestIsGrantedByBinding(t *testing.T) {
 	t.Parallel()
 
@@ -986,8 +904,7 @@ func TestIsGrantedByBinding(t *testing.T) {
 		{http.MethodPut, "/v1/inventory/agents/agent-1", true},
 		{http.MethodDelete, "/v1/inventory/agents/agent-1", true},
 
-		// Registration mints a Grafana service account with the caller's credentials,
-		// which a None-role token cannot do, so it is not granted here.
+		// Registration creates a node, so a node's own token may not do it.
 		{http.MethodPost, "/v1/management/nodes", false},
 
 		// The method matters: a bound token may delete a service, not create a node.

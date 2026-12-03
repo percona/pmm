@@ -17,6 +17,7 @@ package management
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -295,6 +296,61 @@ func TestNodeService(t *testing.T) {
 			row, err := models.FindEnrollmentToken(s.db.Querier, enrollmentToken)
 			require.NoError(t, err)
 			assert.Equal(t, 1, row.UsedCount)
+		})
+
+		// The pmm-agent of a node registered before PMM issued its own tokens authenticates with a token of
+		// a Grafana service account named after the node, which has to go with the node.
+		t.Run("UnregisterDeletesTheServiceAccountOfAnOldNode", func(t *testing.T) {
+			node, err := models.CreateNode(s.db.Querier, models.GenericNodeType, &models.CreateNodeParams{
+				NodeName: "old-node-unregister",
+				Address:  "10.45.0.1",
+			})
+			require.NoError(t, err)
+
+			grafanaClient := newMockGrafanaClient(t)
+			grafanaClient.On("DeleteServiceAccount", mock.Anything, "old-node-unregister", false).
+				Return("", errors.New("connection refused")).Once()
+			s.grafanaClient = grafanaClient
+
+			res, err := s.UnregisterNode(ctx, &managementv1.UnregisterNodeRequest{NodeId: node.NodeID})
+			require.NoError(t, err)
+			assert.Equal(t, "Node old-node-unregister was removed, but its Grafana service account was not deleted,"+
+				" so the token of its pmm-agent is still live: connection refused", res.Warning)
+		})
+
+		t.Run("ReregisterDeletesTheServiceAccountsOfOldNodes", func(t *testing.T) {
+			_, err := models.CreateNode(s.db.Querier, models.GenericNodeType, &models.CreateNodeParams{
+				NodeName: "old-node-reregister",
+				Address:  "10.45.0.2",
+			})
+			require.NoError(t, err)
+			_, err = models.CreateNode(s.db.Querier, models.GenericNodeType, &models.CreateNodeParams{
+				NodeName: "old-node-same-address",
+				Address:  "10.45.0.3",
+				Region:   new("old-region"),
+			})
+			require.NoError(t, err)
+
+			// One replaced by name, the other by address.
+			grafanaClient := newMockGrafanaClient(t)
+			grafanaClient.On("DeleteServiceAccount", mock.Anything, "old-node-reregister", false).Return("", nil).Once()
+			grafanaClient.On("DeleteServiceAccount", mock.Anything, "old-node-same-address", false).
+				Return("The service account was not deleted, because it holds service tokens pmm-agent did not create.", nil).Once()
+			s.grafanaClient = grafanaClient
+
+			res, err := s.RegisterNode(ctx, &managementv1.RegisterNodeRequest{
+				NodeType:   inventoryv1.NodeType_NODE_TYPE_GENERIC_NODE,
+				NodeName:   "old-node-reregister",
+				Address:    "10.45.0.3",
+				Region:     "old-region",
+				Reregister: true,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, "The service account was not deleted, because it holds service tokens pmm-agent did not create.", res.Warning)
+			assert.True(t, models.IsAgentToken(res.Token))
+
+			_, err = models.FindNodeByName(s.db.Querier, "old-node-same-address")
+			tests.AssertGRPCError(t, status.New(codes.NotFound, `Node with name "old-node-same-address" not found.`), err)
 		})
 	})
 

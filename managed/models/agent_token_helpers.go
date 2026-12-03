@@ -96,3 +96,14 @@ func FindNodeIDByAgentToken(q *reform.Querier, token string) (string, error) {
 
 	return row.NodeID, nil
 }
+
+// NodeHasAgentToken reports whether a token was issued for the Node. A Node registered before PMM issued
+// its own tokens has none: its pmm-agent authenticates with a token of a Grafana service account instead.
+func NodeHasAgentToken(q *reform.Querier, nodeID string) (bool, error) {
+	count, err := q.Count(AgentTokenTable, "WHERE node_id = "+q.Placeholder(1), nodeID)
+	if err != nil {
+		return false, err
+	}
+
+	return count != 0, nil
+}

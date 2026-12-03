@@ -25,7 +25,7 @@ import (
 type nodeScopeKey struct{}
 
 // WithNodeScope confines the context to a single node. It is set for callers that
-// authenticated with a service token bound to that node, and never for human users.
+// authenticated with a token PMM issued for that node, and never for human users.
 func WithNodeScope(ctx context.Context, nodeID string) context.Context {
 	if nodeID == "" {
 		return ctx

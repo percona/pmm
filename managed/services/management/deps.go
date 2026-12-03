@@ -89,7 +89,6 @@ type checksService interface { //nolint:interfacebloat
 // We use it instead of real type for testing and to avoid dependency cycle.
 type grafanaClient interface {
 	CreateAnnotation(ctx context.Context, tags []string, time time.Time, text string, user string) (string, error)
-	CreateServiceAccount(ctx context.Context, noneName string, reregister bool) (int, string, error)
 	DeleteServiceAccount(ctx context.Context, noneName string, force bool) (string, error)
 }
 
