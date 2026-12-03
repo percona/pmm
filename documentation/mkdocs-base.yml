@@ -262,6 +262,8 @@ nav:
             - use/qan/QAN-realtime-analytics.md
             - use/qan/QAN-realtime-analytics-mysql.md
 
+      - Amazon RDS overview: use/amazon-rds-overview.md
+
       - Operations for MongoDB: use/mongodb-operations.md
 
       - Percona Advisors:
