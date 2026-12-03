@@ -195,6 +195,9 @@ type UpdateSettingsBody struct {
 
 	// The keys to change, as `{key: value}`; the batch is validated and applied atomically.
 	Values any `json:"values,omitempty"`
+
+	// Set to write a project's settings; at most one of cluster_id and project_id.
+	ProjectID *string `json:"project_id,omitempty"`
 }
 
 // Validate validates this update settings body
@@ -576,7 +579,7 @@ type UpdateSettingsOKBodySettingsItems0 struct {
 	Value any `json:"value,omitempty"`
 
 	// OmSettingSource says where an effective setting value came from.
-	// Enum: ["OM_SETTING_SOURCE_UNSPECIFIED","OM_SETTING_SOURCE_CLUSTER","OM_SETTING_SOURCE_GLOBAL","OM_SETTING_SOURCE_DEFAULT"]
+	// Enum: ["OM_SETTING_SOURCE_UNSPECIFIED","OM_SETTING_SOURCE_CLUSTER","OM_SETTING_SOURCE_GLOBAL","OM_SETTING_SOURCE_DEFAULT","OM_SETTING_SOURCE_PROJECT"]
 	Source *string `json:"source,omitempty"`
 
 	// Whether an override is in effect, i.e. the value is not the registry default.
@@ -610,7 +613,7 @@ var updateSettingsOkBodySettingsItems0TypeSourcePropEnum []any
 
 func init() {
 	var res []string
-	if err := json.Unmarshal([]byte(`["OM_SETTING_SOURCE_UNSPECIFIED","OM_SETTING_SOURCE_CLUSTER","OM_SETTING_SOURCE_GLOBAL","OM_SETTING_SOURCE_DEFAULT"]`), &res); err != nil {
+	if err := json.Unmarshal([]byte(`["OM_SETTING_SOURCE_UNSPECIFIED","OM_SETTING_SOURCE_CLUSTER","OM_SETTING_SOURCE_GLOBAL","OM_SETTING_SOURCE_DEFAULT","OM_SETTING_SOURCE_PROJECT"]`), &res); err != nil {
 		panic(err)
 	}
 	for _, v := range res {
@@ -631,6 +634,9 @@ const (
 
 	// UpdateSettingsOKBodySettingsItems0SourceOMSETTINGSOURCEDEFAULT captures enum value "OM_SETTING_SOURCE_DEFAULT"
 	UpdateSettingsOKBodySettingsItems0SourceOMSETTINGSOURCEDEFAULT string = "OM_SETTING_SOURCE_DEFAULT"
+
+	// UpdateSettingsOKBodySettingsItems0SourceOMSETTINGSOURCEPROJECT captures enum value "OM_SETTING_SOURCE_PROJECT"
+	UpdateSettingsOKBodySettingsItems0SourceOMSETTINGSOURCEPROJECT string = "OM_SETTING_SOURCE_PROJECT"
 )
 
 // prop value enum

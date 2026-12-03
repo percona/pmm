@@ -63,6 +63,12 @@ type GetSettingsParams struct {
 	*/
 	ClusterID *string
 
+	/* ProjectID.
+
+	   Set to resolve a project's effective settings; at most one of cluster_id and project_id.
+	*/
+	ProjectID *string
+
 	timeout    time.Duration
 	Context    context.Context
 	HTTPClient *http.Client
@@ -127,6 +133,17 @@ func (o *GetSettingsParams) SetClusterID(clusterID *string) {
 	o.ClusterID = clusterID
 }
 
+// WithProjectID adds the projectID to the get settings params
+func (o *GetSettingsParams) WithProjectID(projectID *string) *GetSettingsParams {
+	o.SetProjectID(projectID)
+	return o
+}
+
+// SetProjectID adds the projectId to the get settings params
+func (o *GetSettingsParams) SetProjectID(projectID *string) {
+	o.ProjectID = projectID
+}
+
 // WriteToRequest writes these params to a swagger request
 func (o *GetSettingsParams) WriteToRequest(r runtime.ClientRequest, reg strfmt.Registry) error {
 	if err := r.SetTimeout(o.timeout); err != nil {
@@ -145,6 +162,22 @@ func (o *GetSettingsParams) WriteToRequest(r runtime.ClientRequest, reg strfmt.R
 		qClusterID := qrClusterID
 		if qClusterID != "" {
 			if err := r.SetQueryParam("cluster_id", qClusterID); err != nil {
+				return err
+			}
+		}
+	}
+
+	if o.ProjectID != nil {
+
+		// query param project_id
+		var qrProjectID string
+
+		if o.ProjectID != nil {
+			qrProjectID = *o.ProjectID
+		}
+		qProjectID := qrProjectID
+		if qProjectID != "" {
+			if err := r.SetQueryParam("project_id", qProjectID); err != nil {
 				return err
 			}
 		}
