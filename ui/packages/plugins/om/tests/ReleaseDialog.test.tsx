@@ -25,11 +25,13 @@ const {
   useOmOperation,
   useConfirmOperation,
   useCancelOperation,
+  useRefreshAfterOperation,
 } = vi.hoisted(() => ({
   useTriggerRelease: vi.fn(),
   useOmOperation: vi.fn(),
   useConfirmOperation: vi.fn(),
   useCancelOperation: vi.fn(),
+  useRefreshAfterOperation: vi.fn(),
 }));
 
 vi.mock('../src/operationHooks', async () => ({
@@ -40,6 +42,7 @@ vi.mock('../src/operationHooks', async () => ({
   useOmOperation,
   useConfirmOperation,
   useCancelOperation,
+  useRefreshAfterOperation,
 }));
 
 const triggerMutate = vi.fn();
