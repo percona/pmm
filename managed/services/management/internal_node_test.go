@@ -179,7 +179,7 @@ func TestListNodesMarksInternalNodes(t *testing.T) {
 	vmClient.Test(t)
 	vmClient.On("Query", ctx, mock.Anything, mock.Anything).Return(model.Vector{}, nil, nil, nil)
 
-	s := NewManagementService(db, ar, nil, nil, nil, vmdb, nil, nil, vmClient, []string{internalNodePrefix}, nil, false)
+	s := NewManagementService(db, ar, nil, nil, nil, vmdb, nil, nil, vmClient, nil, []string{internalNodePrefix}, nil, false)
 
 	res, err := s.ListNodes(ctx, &managementv1.ListNodesRequest{})
 	require.NoError(t, err)
@@ -222,7 +222,7 @@ func TestListNodesMarksPMMServerNodesInternalInHA(t *testing.T) {
 		vmClient.Test(t)
 		vmClient.On("Query", ctx, mock.Anything, mock.Anything).Return(model.Vector{}, nil, nil, nil)
 
-		return NewManagementService(db, ar, nil, nil, nil, vmdb, nil, nil, vmClient, nil, nil, haEnabled)
+		return NewManagementService(db, ar, nil, nil, nil, vmdb, nil, nil, vmClient, nil, nil, nil, haEnabled)
 	}
 
 	listNodes := func(t *testing.T, haEnabled bool) map[string]bool {
@@ -285,7 +285,7 @@ func TestNodesMarkProtectedNodes(t *testing.T) {
 		vmClient.Test(t)
 		vmClient.On("Query", ctx, mock.Anything, mock.Anything).Return(model.Vector{}, nil, nil, nil)
 
-		return NewManagementService(db, ar, nil, nil, nil, nil, nil, nil, vmClient, nil, []string{clientNodePrefix}, false)
+		return NewManagementService(db, ar, nil, nil, nil, nil, nil, nil, vmClient, nil, nil, []string{clientNodePrefix}, false)
 	}
 
 	for _, connected := range []bool{true, false} {
@@ -325,7 +325,7 @@ func TestCheckNodeIsEligible(t *testing.T) {
 	agent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
 	require.NoError(t, err)
 
-	s := NewManagementService(db, nil, nil, nil, nil, nil, nil, nil, nil, []string{internalNodePrefix}, nil, false)
+	s := NewManagementService(db, nil, nil, nil, nil, nil, nil, nil, nil, nil, []string{internalNodePrefix}, nil, false)
 	expectedErr := status.New(codes.FailedPrecondition, fmt.Sprintf(
 		"Node '%s' is a part of the internal infrastructure of this PMM deployment and cannot monitor other services.", node.NodeName,
 	))
@@ -346,7 +346,7 @@ func TestCheckNodeIsEligible(t *testing.T) {
 	})
 
 	t.Run("no prefixes configured", func(t *testing.T) {
-		s := NewManagementService(db, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, false)
+		s := NewManagementService(db, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, false)
 		assert.NoError(t, s.checkNodeIsEligible(ctx, agent.AgentID, "mysql.example.com"))
 	})
 
