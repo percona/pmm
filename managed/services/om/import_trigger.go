@@ -190,15 +190,17 @@ func storeImportAutomationSecret(tx *reform.TX, operationID, password string) er
 	return nil
 }
 
-// buildCreateUserCommand renders the mongosh createUser command the operator runs on the primary for the
-// show-a-command route, with PMM's automation user, its generated password and its fixed roles.
+// buildCreateUserCommand renders the show-a-command mongosh command: it creates PMM's automation user, or
+// resets its password and roles when one lingers, so a re-run always installs this operation's generated password.
 func buildCreateUserCommand(username, password string, roles []extensionsRoleSpec) string {
 	parts := make([]string, 0, len(roles))
 	for _, role := range roles {
 		parts = append(parts, fmt.Sprintf("{role: %q, db: %q}", role.Role, role.DB))
 	}
-	return fmt.Sprintf(`db.getSiblingDB("admin").createUser({user: %q, pwd: %q, roles: [%s]})`,
-		username, password, strings.Join(parts, ", "))
+	rolesJS := fmt.Sprintf("[%s]", strings.Join(parts, ", "))
+	return fmt.Sprintf(`(function(){const admin=db.getSiblingDB("admin");const user=%q;const pwd=%q;const roles=%s;`+
+		`admin.getUser(user)?admin.updateUser(user,{pwd:pwd,roles:roles}):admin.createUser({user:user,pwd:pwd,roles:roles})})()`,
+		username, password, rolesJS)
 }
 
 // classifyImportSeed validates the seed is a MongoDB service and decides the import's origin: a managed
