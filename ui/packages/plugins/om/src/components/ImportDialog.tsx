@@ -45,6 +45,7 @@ import {
   useConfirmOperation,
   useImportReport,
   useOmOperation,
+  useRefreshAfterOperation,
   useOmProjects,
   useTriggerImport,
 } from '../operationHooks';
@@ -119,6 +120,7 @@ export const ImportDialog = ({
 
   const { data: opData } = useOmOperation(operationId);
   const operation = opData?.operation;
+  useRefreshAfterOperation(operation);
   const confirm = useConfirmOperation();
   const cancel = useCancelOperation();
 
