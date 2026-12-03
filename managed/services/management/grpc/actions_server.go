@@ -36,9 +36,10 @@ import (
 type actionsServer struct {
 	actionsv1.UnimplementedActionsServiceServer
 
-	a  *agents.ActionsService
-	db *reform.DB
-	l  *logrus.Entry
+	a             *agents.ActionsService
+	db            *reform.DB
+	grafanaClient grafanaClient
+	l             *logrus.Entry
 }
 
 var (
@@ -47,9 +48,9 @@ var (
 )
 
 // NewActionsServer creates Management Actions Server.
-func NewActionsServer(a *agents.ActionsService, db *reform.DB) actionsv1.ActionsServiceServer { //nolint:ireturn
+func NewActionsServer(a *agents.ActionsService, db *reform.DB, grafanaClient grafanaClient) actionsv1.ActionsServiceServer { //nolint:ireturn
 	l := logrus.WithField("component", "actions.go")
-	return &actionsServer{a: a, db: db, l: l}
+	return &actionsServer{a: a, db: db, grafanaClient: grafanaClient, l: l}
 }
 
 // GetAction gets an action result.
@@ -69,6 +70,21 @@ func (s *actionsServer) GetAction(ctx context.Context, req *actionsv1.GetActionR
 }
 
 func (s *actionsServer) StartServiceAction(ctx context.Context, req *actionsv1.StartServiceActionRequest) (*actionsv1.StartServiceActionResponse, error) {
+	// Percona Toolkit summaries describe the host and its configuration, so unlike
+	// the QAN actions they need the Editor role, as pt-summary on a node does.
+	switch req.Action.(type) {
+	case *actionsv1.StartServiceActionRequest_PtMongodbSummary,
+		*actionsv1.StartServiceActionRequest_PtMysqlSummary,
+		*actionsv1.StartServiceActionRequest_PtPostgresSummary:
+		isEditor, err := s.grafanaClient.IsEditor(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get the user's role: %w", err)
+		}
+		if !isEditor {
+			return nil, status.Error(codes.PermissionDenied, "Access denied")
+		}
+	}
+
 	switch req.Action.(type) {
 	case *actionsv1.StartServiceActionRequest_MysqlExplain:
 		return s.StartMySQLExplainAction(ctx, req.GetMysqlExplain())
