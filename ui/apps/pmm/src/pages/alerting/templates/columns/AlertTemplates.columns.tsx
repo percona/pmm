@@ -1,79 +1,103 @@
-import { Chip, Stack } from '@mui/material';
-import { type MRT_ColumnDef } from '@percona/peak-ui';
-import { Template } from 'types/alert-templates.types';
+import Chip from '@mui/material/Chip';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import type { MRT_ColumnDef } from '@percona/peak-ui';
+import type { Template } from 'types/alert-templates.types';
 import {
-  formatCreatedAt,
+  getTemplateSourceKind,
   isDynamicTemplate,
+  toSeverityLabel,
 } from 'utils/alert-templates.utils';
+import {
+  AlertSeverity,
+  SEVERITY_BAND_ORDER,
+  getSeverityBand,
+} from '../../status/alert-severity';
 import { Messages } from '../AlertTemplates.messages';
-import { SourceCell } from './cell-source';
-import { TemplateRowActions } from './cell-actions';
-import { TEMPLATE_CATEGORY_MAP } from '../AlertTemplates.constants';
+import {
+  TEMPLATE_CATEGORY_MAP,
+  TEMPLATE_CATEGORY_OPTIONS,
+  TEMPLATE_SEVERITY_OPTIONS,
+  TEMPLATE_SOURCE_MAP,
+  TEMPLATE_SOURCE_OPTIONS,
+  TemplateColumn,
+} from '../AlertTemplates.constants';
 
-interface ColumnsOptions {
-  canManage: boolean;
-  onView: (template: Template) => void;
-  onEdit: (template: Template) => void;
-  onDelete: (template: Template) => void;
-  onDuplicate: (template: Template) => void;
-}
+// Severity band of a template, e.g. Critical for an Emergency template.
+const getTemplateSeverityBand = (template: Template) =>
+  getSeverityBand(toSeverityLabel(template.severity)) ?? 'info';
 
-export const getAlertTemplatesColumns = ({
-  canManage,
-  onView,
-  onEdit,
-  onDelete,
-  onDuplicate,
-}: ColumnsOptions): MRT_ColumnDef<Template>[] => [
+export const ALERT_TEMPLATES_COLUMNS: MRT_ColumnDef<Template>[] = [
   {
-    accessorKey: 'summary',
+    id: TemplateColumn.NAME,
+    // Search matches the summary and the machine name; sorting follows the summary.
+    accessorFn: (template) => `${template.summary} ${template.name}`,
     header: Messages.columns.name,
-    Cell: ({ row }) => (
-      <Stack direction="row" alignItems="center" gap={1}>
-        {row.original.summary || row.original.name}
-        {isDynamicTemplate(row.original) && (
-          <Chip
-            size="small"
-            color="info"
-            label={Messages.dynamic}
-            data-testid="dynamic-template-badge"
-          />
-        )}
+    enableColumnFilter: false,
+    size: 320,
+    Cell: ({ row: { original } }) => (
+      <Stack gap={0.25} minWidth={0}>
+        <Stack direction="row" alignItems="center" gap={1}>
+          <Typography variant="body2" fontWeight={500}>
+            {original.summary || original.name}
+          </Typography>
+          {isDynamicTemplate(original) && (
+            <Chip
+              size="small"
+              color="info"
+              label={Messages.dynamic}
+              data-testid="dynamic-template-badge"
+            />
+          )}
+        </Stack>
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          fontFamily="Roboto Mono, monospace"
+          data-testid="template-machine-name"
+        >
+          {original.name}
+        </Typography>
       </Stack>
     ),
   },
   {
-    size: 150,
-    accessorKey: 'source',
-    header: Messages.columns.source,
-    Cell: ({ row }) => <SourceCell source={row.original.source} />,
-  },
-  {
+    id: TemplateColumn.CATEGORY,
     accessorKey: 'category',
     header: Messages.columns.category,
-    Cell: ({ row }) =>
-      TEMPLATE_CATEGORY_MAP[row.original.category] || row.original.category,
+    filterVariant: 'select',
+    filterFn: 'equals',
+    filterSelectOptions: TEMPLATE_CATEGORY_OPTIONS,
+    enableGlobalFilter: false,
+    Cell: ({ row: { original } }) =>
+      TEMPLATE_CATEGORY_MAP[original.category] || original.category,
   },
   {
-    accessorKey: 'createdAt',
-    header: Messages.columns.createdAt,
-    Cell: ({ row }) => formatCreatedAt(row.original.createdAt),
-  },
-  {
-    id: 'actions',
-    size: 100,
-    header: Messages.columns.actions,
-    enableSorting: false,
-    enableColumnFilter: false,
-    Cell: ({ row }) => (
-      <TemplateRowActions
-        template={row.original}
-        canManage={canManage}
-        onView={onView}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onDuplicate={onDuplicate}
-      />
+    id: TemplateColumn.SEVERITY,
+    accessorFn: getTemplateSeverityBand,
+    header: Messages.columns.severity,
+    filterVariant: 'select',
+    filterFn: 'equals',
+    filterSelectOptions: TEMPLATE_SEVERITY_OPTIONS,
+    enableGlobalFilter: false,
+    // Most severe first.
+    sortingFn: (a, b) =>
+      SEVERITY_BAND_ORDER.indexOf(getTemplateSeverityBand(a.original)) -
+      SEVERITY_BAND_ORDER.indexOf(getTemplateSeverityBand(b.original)),
+    Cell: ({ row: { original } }) => (
+      <AlertSeverity severity={toSeverityLabel(original.severity)} />
     ),
+  },
+  {
+    id: TemplateColumn.SOURCE,
+    accessorFn: getTemplateSourceKind,
+    header: Messages.columns.source,
+    filterVariant: 'select',
+    filterFn: 'equals',
+    filterSelectOptions: TEMPLATE_SOURCE_OPTIONS,
+    enableGlobalFilter: false,
+    size: 110,
+    Cell: ({ row: { original } }) =>
+      TEMPLATE_SOURCE_MAP[getTemplateSourceKind(original)],
   },
 ];

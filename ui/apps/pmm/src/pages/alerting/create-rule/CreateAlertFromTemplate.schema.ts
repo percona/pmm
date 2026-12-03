@@ -8,12 +8,18 @@ import {
 } from 'types/alert-templates.types';
 import { Messages } from './CreateAlertFromTemplate.messages';
 import { getIntervalError } from './CreateAlertFromTemplate.utils';
+import { durationToSeconds } from 'utils/alert-templates.utils';
 
-const { required, minDuration, min, max } = Messages.validation;
+const { required, invalidDuration, pendingBelowInterval, min, max } =
+  Messages.validation;
 
-const positiveSeconds = z
-  .string()
-  .refine((value) => Number(value) >= 1, { message: minDuration });
+const pendingPeriod = z.string().refine(
+  (value) => {
+    const seconds = durationToSeconds(value.trim());
+    return !!value.trim() && !Number.isNaN(seconds) && seconds > 0;
+  },
+  { message: invalidDuration }
+);
 
 // Mirrors Grafana's evaluation-interval validation (see getIntervalError).
 const evaluationInterval = z.string().superRefine((value, ctx) => {
@@ -27,7 +33,7 @@ export const createRuleSchema = z.object({
   template: z.string().min(1, { message: required }),
   name: z.string().trim().min(1, { message: required }),
   severity: z.nativeEnum(Severity),
-  duration: positiveSeconds,
+  pendingPeriod,
   folderUid: z.string().min(1, { message: required }),
   group: z.string().trim().min(1, { message: required }),
   interval: evaluationInterval,
@@ -70,15 +76,28 @@ const paramSchema = (param: ParamDefinition) => {
   }
 };
 
-// The form schema with the chosen template's params: required, and floats within their range.
+// The form schema with the chosen template's params (required, floats within their
+// range) and a pending period no shorter than the evaluation interval, as Grafana requires.
 export const buildCreateRuleSchema = (template: Template | null) =>
-  createRuleSchema.extend({
-    params: z.object(
-      Object.fromEntries(
-        (template?.params ?? []).map((param) => [
-          param.name,
-          paramSchema(param),
-        ])
-      )
-    ),
-  });
+  createRuleSchema
+    .extend({
+      params: z.object(
+        Object.fromEntries(
+          (template?.params ?? []).map((param) => [
+            param.name,
+            paramSchema(param),
+          ])
+        )
+      ),
+    })
+    .superRefine((values, ctx) => {
+      const pending = durationToSeconds(values.pendingPeriod);
+      const interval = durationToSeconds(values.interval);
+      if (pending > 0 && interval > 0 && pending < interval) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['pendingPeriod'],
+          message: pendingBelowInterval(values.interval),
+        });
+      }
+    });

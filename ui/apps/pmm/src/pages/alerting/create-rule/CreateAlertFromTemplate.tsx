@@ -1,5 +1,6 @@
 import { FC, useEffect, useRef } from 'react';
 import Button from '@mui/material/Button';
+import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, Resolver, useForm } from 'react-hook-form';
@@ -15,7 +16,7 @@ import { Severity } from 'types/alert-templates.types';
 import { PMM_ALERTING_TEMPLATES_PATH } from 'lib/constants';
 import { Messages } from './CreateAlertFromTemplate.messages';
 import {
-  DEFAULT_DURATION_SECONDS,
+  DEFAULT_PENDING_PERIOD,
   DEFAULT_INTERVAL,
 } from './CreateAlertFromTemplate.constants';
 import { CreateRuleFormValues } from './CreateAlertFromTemplate.types';
@@ -30,6 +31,8 @@ import {
   FiltersSection,
   FolderGroupSection,
   ParamsSection,
+  SectionCard,
+  SummaryPanel,
   TemplateSelectSection,
 } from './sections';
 
@@ -57,7 +60,7 @@ export const CreateAlertFromTemplate: FC = () => {
       template: presetTemplate,
       name: '',
       severity: Severity.WARNING,
-      duration: String(DEFAULT_DURATION_SECONDS),
+      pendingPeriod: DEFAULT_PENDING_PERIOD,
       folderUid: '',
       group: '',
       interval: DEFAULT_INTERVAL,
@@ -106,6 +109,60 @@ export const CreateAlertFromTemplate: FC = () => {
       field?.focus({ preventScroll: true });
     });
 
+  // Steps are numbered as shown; the threshold step only exists for templates with params.
+  const steps = [
+    {
+      key: 'template',
+      title: Messages.sections.template,
+      subtitle: Messages.sections.templateSubtitle,
+      content: (
+        <TemplateSelectSection
+          templates={templates}
+          selectedTemplate={selectedTemplate}
+        />
+      ),
+    },
+    ...(selectedTemplate?.params.length
+      ? [
+          {
+            key: 'params',
+            title: Messages.sections.params,
+            subtitle: Messages.sections.paramsSubtitle,
+            content: <ParamsSection template={selectedTemplate} />,
+          },
+        ]
+      : []),
+    {
+      key: 'details',
+      title: Messages.sections.details,
+      content: <DetailsSection />,
+    },
+    {
+      key: 'location',
+      title: Messages.sections.location,
+      content: (
+        <FolderGroupSection folders={folders} loadingFolders={loadingFolders} />
+      ),
+    },
+    {
+      key: 'filters',
+      title: Messages.sections.filters,
+      subtitle: Messages.sections.filtersSubtitle,
+      content: <FiltersSection template={selectedTemplate} />,
+    },
+    ...(selectedTemplate
+      ? [
+          {
+            key: 'advanced',
+            title: Messages.sections.advanced,
+            subtitle: Messages.sections.advancedSubtitle,
+            collapsible: true,
+            content: <AdvancedSection template={selectedTemplate} />,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <Page title={Messages.title}>
       <FormProvider {...methods}>
@@ -113,29 +170,42 @@ export const CreateAlertFromTemplate: FC = () => {
           component="form"
           noValidate
           onSubmit={handleSubmit(onSubmit, onInvalid)}
-          gap={4}
+          gap={3}
+          flex={1}
         >
-          <TemplateSelectSection
-            templates={templates}
-            selectedTemplate={selectedTemplate}
-          />
-          <ParamsSection template={selectedTemplate} />
-          <DetailsSection />
-          <FolderGroupSection
-            folders={folders}
-            loadingFolders={loadingFolders}
-          />
-          <FiltersSection template={selectedTemplate} />
-          <AdvancedSection template={selectedTemplate} />
-          <Stack direction="row" gap={2} justifyContent="flex-end">
-            <Button
-              type="button"
-              variant="text"
-              data-testid="create-rule-cancel"
-              onClick={() => navigate(PMM_ALERTING_TEMPLATES_PATH)}
-            >
-              {Messages.cancel}
-            </Button>
+          <Grid container spacing={3} alignItems="flex-start">
+            <Grid size={{ xs: 12, lg: 8 }}>
+              <Stack gap={3}>
+                {steps.map(({ key, content, ...step }, index) => (
+                  <SectionCard
+                    key={key}
+                    step={index + 1}
+                    data-testid={`create-rule-step-${key}`}
+                    {...step}
+                  >
+                    {content}
+                  </SectionCard>
+                ))}
+              </Stack>
+            </Grid>
+            <Grid size={{ xs: 12, lg: 4 }}>
+              <SummaryPanel template={selectedTemplate} folders={folders} />
+            </Grid>
+          </Grid>
+          <Stack
+            direction="row"
+            gap={2}
+            sx={{
+              position: 'sticky',
+              bottom: 0,
+              py: 2,
+              mt: 'auto',
+              zIndex: 1,
+              bgcolor: 'background.paper',
+              borderTop: 1,
+              borderColor: 'divider',
+            }}
+          >
             <Button
               type="submit"
               variant="contained"
@@ -143,6 +213,14 @@ export const CreateAlertFromTemplate: FC = () => {
               disabled={isPending || isLoading || !selectedTemplate}
             >
               {Messages.submit}
+            </Button>
+            <Button
+              type="button"
+              variant="text"
+              data-testid="create-rule-cancel"
+              onClick={() => navigate(PMM_ALERTING_TEMPLATES_PATH)}
+            >
+              {Messages.cancel}
             </Button>
           </Stack>
         </Stack>

@@ -49,12 +49,12 @@ const template: Template = {
 
 describe('CreateAlertFromTemplate utils', () => {
   describe('getTemplateDefaults', () => {
-    it('seeds name, severity, duration and param defaults', () => {
+    it('seeds name, severity, pending period and param defaults', () => {
       const defaults = getTemplateDefaults(template);
       expect(defaults.template).toBe('pmm_mysql_down');
       expect(defaults.name).toBe('MySQL down alerting rule');
       expect(defaults.severity).toBe(Severity.CRITICAL);
-      expect(defaults.duration).toBe('300');
+      expect(defaults.pendingPeriod).toBe('5m');
       expect(defaults.interval).toBe('1m');
       expect(defaults.params).toEqual({ threshold: 80, enabled: true });
     });
@@ -65,7 +65,7 @@ describe('CreateAlertFromTemplate utils', () => {
       template: 'pmm_mysql_down',
       name: '  My rule  ',
       severity: Severity.WARNING,
-      duration: '120',
+      pendingPeriod: '2m',
       folderUid: 'folder-1',
       group: '  group-a  ',
       interval: '5m',
@@ -104,7 +104,7 @@ describe('CreateAlertFromTemplate utils', () => {
       template: 'pmm_mysql_down',
       name: 'My rule',
       severity: Severity.WARNING,
-      duration: '60',
+      pendingPeriod: '1m',
       folderUid: 'folder-1',
       group: 'group-a',
       interval: '1m',
@@ -140,7 +140,7 @@ describe('CreateAlertFromTemplate utils', () => {
       template: 'pmm_mysql_down',
       name: 'My rule',
       severity: Severity.WARNING,
-      duration: '60',
+      pendingPeriod: '1m',
       folderUid: 'folder-1',
       group: 'group-a',
       interval: '1m',
@@ -205,6 +205,49 @@ describe('CreateAlertFromTemplate utils', () => {
 
     it('has no params without a template', () => {
       expect(buildCreateRuleSchema(null).safeParse(values).success).toBe(true);
+    });
+  });
+
+  describe('pending period validation', () => {
+    const values: CreateRuleFormValues = {
+      template: 'pmm_mysql_down',
+      name: 'My rule',
+      severity: Severity.WARNING,
+      pendingPeriod: '5m',
+      folderUid: 'folder-1',
+      group: 'group-a',
+      interval: '1m',
+      filters: [],
+      params: { threshold: 80, enabled: true },
+    };
+
+    const pendingError = (pendingPeriod: string, interval = '1m') => {
+      const result = buildCreateRuleSchema(template).safeParse({
+        ...values,
+        pendingPeriod,
+        interval,
+      });
+      return result.success
+        ? undefined
+        : result.error.issues.find((issue) =>
+            issue.path.includes('pendingPeriod')
+          )?.message;
+    };
+
+    it('accepts a duration at least as long as the evaluation interval', () => {
+      expect(pendingError('1m')).toBeUndefined();
+      expect(pendingError('1h30m')).toBeUndefined();
+    });
+
+    it('rejects something that is not a duration', () => {
+      expect(pendingError('5')).toBe('Must be a duration, e.g. 5m or 30s');
+      expect(pendingError('')).toBe('Must be a duration, e.g. 5m or 30s');
+    });
+
+    it('rejects a pending period shorter than the evaluation interval', () => {
+      expect(pendingError('30s', '1m')).toBe(
+        'Must be at least the evaluation interval (1m)'
+      );
     });
   });
 });

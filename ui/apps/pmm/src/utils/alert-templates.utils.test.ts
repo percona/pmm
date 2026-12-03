@@ -10,8 +10,13 @@ import {
   isDynamicTemplate,
   isTemplateEditable,
   paramValueKey,
+  describeFiresWhen,
+  formatPendingPeriod,
+  getTemplateSourceKind,
   secondsToDuration,
+  substituteParams,
   toDuplicateYaml,
+  toSeverityLabel,
   usesClickHouse,
 } from 'utils/alert-templates.utils';
 import {
@@ -22,6 +27,7 @@ import {
   Template,
   TemplateCategory,
   TemplateSource,
+  TemplateSourceKind,
 } from 'types/alert-templates.types';
 
 const makeTemplate = (source: TemplateSource): Template => ({
@@ -279,6 +285,88 @@ describe('alert-templates.utils', () => {
     it('returns YAML without a template entry unchanged', () => {
       const empty = { ...builtIn, yaml: '' };
       expect(toDuplicateYaml(empty, [])).toBe('');
+    });
+  });
+
+  describe('template summary helpers', () => {
+    const cpu: Template = {
+      ...makeTemplate(TemplateSource.BUILT_IN),
+      expr: 'avg(cpu) * 100 > [[ .threshold ]]',
+      for: '300s',
+      params: [
+        {
+          name: 'threshold',
+          summary: 'Threshold',
+          unit: ParamUnit.PERCENTAGE,
+          type: ParamType.FLOAT,
+          float: { default: 80 },
+        },
+      ],
+    };
+
+    it('groups sources into built-in and custom', () => {
+      expect(getTemplateSourceKind(makeTemplate(TemplateSource.BUILT_IN))).toBe(
+        TemplateSourceKind.BUILT_IN
+      );
+      expect(getTemplateSourceKind(makeTemplate(TemplateSource.SAAS))).toBe(
+        TemplateSourceKind.BUILT_IN
+      );
+      expect(
+        getTemplateSourceKind(makeTemplate(TemplateSource.USER_FILE))
+      ).toBe(TemplateSourceKind.CUSTOM);
+      expect(getTemplateSourceKind(makeTemplate(TemplateSource.USER_API))).toBe(
+        TemplateSourceKind.CUSTOM
+      );
+    });
+
+    it('formats the pending period', () => {
+      expect(formatPendingPeriod('300s')).toBe('5m');
+      expect(formatPendingPeriod('')).toBe('');
+    });
+
+    it('fills placeholders with param defaults and keeps unknown ones', () => {
+      expect(
+        substituteParams('x > [[ .threshold ]] and [[ .other ]]', cpu)
+      ).toBe('x > 80 and [[ .other ]]');
+    });
+
+    it('describes when a single-expression template fires', () => {
+      expect(describeFiresWhen(cpu)).toBe(
+        'Fires when the value is above 80% for 5m.'
+      );
+      expect(
+        describeFiresWhen({
+          ...makeTemplate(TemplateSource.BUILT_IN),
+          expr: 'mysql_up == 0',
+        })
+      ).toBe('Fires when the value is equal to 0 for 1m.');
+    });
+
+    it('describes a multi-expression template from its condition', () => {
+      expect(
+        describeFiresWhen({
+          ...cpu,
+          expr: '',
+          queries: [{ refId: 'A', expr: 'avg(cpu)' }],
+          expressions: [
+            { refId: 'C', type: 'math', expression: '$A <= [[ .threshold ]]' },
+          ],
+          condition: 'C',
+        })
+      ).toBe('Fires when the value is at or below 80% for 5m.');
+    });
+
+    it('falls back when the condition has no comparison', () => {
+      expect(describeFiresWhen({ ...cpu, expr: 'absent(up)', for: '' })).toBe(
+        'Fires when its condition holds.'
+      );
+    });
+  });
+
+  describe('toSeverityLabel', () => {
+    it("turns the API's severity into the alerts' label form", () => {
+      expect(toSeverityLabel(Severity.WARNING)).toBe('warning');
+      expect(toSeverityLabel(Severity.EMERGENCY)).toBe('emergency');
     });
   });
 });

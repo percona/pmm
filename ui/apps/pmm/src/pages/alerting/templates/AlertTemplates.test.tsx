@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { useLocation } from 'react-router-dom';
 import { TestWrapper } from 'utils/testWrapper';
 import {
   wrapWithQueryProvider,
@@ -19,23 +26,23 @@ import { Messages } from './AlertTemplates.messages';
 
 vi.mock('api/alert-templates');
 vi.mock('utils/file.utils');
-// The real modal renders peak-ui's Dialog + multiline TextInput, which
-// isn't renderable under jsdom; stub it to verify the props it receives.
-vi.mock('./modal-create-template', () => ({
-  CreateTemplateModal: ({
+// The editor has its own tests; here only the props the page passes it matter.
+vi.mock('./template-editor', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./template-editor')>()),
+  TemplateEditorDialog: ({
     open,
+    mode,
     initialYaml,
-    title,
   }: {
     open: boolean;
-    initialYaml?: string;
-    title?: string;
+    mode: string;
+    initialYaml: string;
   }) =>
     open ? (
       <div
-        data-testid="create-template-modal-stub"
-        data-initial-yaml={initialYaml ?? ''}
-        data-title={title ?? ''}
+        data-testid="template-editor-stub"
+        data-mode={mode}
+        data-initial-yaml={initialYaml}
       />
     ) : null,
 }));
@@ -61,10 +68,22 @@ const makeTemplate = (
   category: TemplateCategory.UNSPECIFIED,
 });
 
-const renderPage = () =>
+const LocationDisplay = () => {
+  const { search } = useLocation();
+  return <div data-testid="location">{search}</div>;
+};
+
+const renderPage = (url = '/') =>
   render(
-    <TestWrapper>
-      {wrapWithQueryProvider(wrapWithSnackbarProvider(<AlertTemplates />))}
+    <TestWrapper routerProps={{ initialEntries: [url] }}>
+      {wrapWithQueryProvider(
+        wrapWithSnackbarProvider(
+          <>
+            <AlertTemplates />
+            <LocationDisplay />
+          </>
+        )
+      )}
     </TestWrapper>
   );
 
@@ -129,7 +148,7 @@ describe('AlertTemplates', () => {
     );
   });
 
-  it('offers edit/delete in the row menu only for user-created templates', async () => {
+  it('disables edit and hides delete for built-in templates', async () => {
     renderPage();
     await waitFor(() =>
       expect(screen.getAllByTestId('template-actions-menu')).toHaveLength(2)
@@ -139,23 +158,26 @@ describe('AlertTemplates', () => {
       'template-actions-menu'
     );
 
-    // Built-in: Create alert rule + View (ungated), no edit/delete.
     fireEvent.click(builtInMenu);
-    await screen.findByTestId('create-alert-rule');
+    const builtInEdit = await screen.findByTestId('edit-alert-template');
+    expect(builtInEdit).toHaveAttribute('aria-disabled', 'true');
+    expect(builtInEdit).toHaveTextContent('Built-in templates are read-only');
     expect(screen.getByTestId('view-alert-template')).toBeInTheDocument();
-    expect(screen.queryByTestId('edit-alert-template')).toBeNull();
     expect(screen.queryByTestId('delete-alert-template')).toBeNull();
-    fireEvent.keyDown(screen.getByTestId('create-alert-rule'), {
+    fireEvent.keyDown(screen.getByTestId('view-alert-template'), {
       key: 'Escape',
     });
+    await waitFor(() =>
+      expect(screen.queryByTestId('view-alert-template')).toBeNull()
+    );
 
-    // User-created: edit and delete are available.
     fireEvent.click(userMenu);
-    await screen.findByTestId('edit-alert-template');
+    const userEdit = await screen.findByTestId('edit-alert-template');
+    expect(userEdit).not.toHaveAttribute('aria-disabled');
     expect(screen.getByTestId('delete-alert-template')).toBeInTheDocument();
   });
 
-  it('opens the view modal from the row menu', async () => {
+  it('opens the details pane from View details and puts it in the URL', async () => {
     renderPage();
     await waitFor(() =>
       expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
@@ -163,11 +185,135 @@ describe('AlertTemplates', () => {
     fireEvent.click(screen.getAllByTestId('template-actions-menu')[0]);
     fireEvent.click(await screen.findByTestId('view-alert-template'));
 
-    const modal = await screen.findByTestId('view-template-modal');
-    expect(modal).toBeInTheDocument();
-    expect(screen.getByTestId('view-template-yaml')).toHaveValue(
-      'templates:\n  - name: builtin_one\n    summary: Built-in one\n    expr: up == 0\n'
+    expect(
+      await screen.findByTestId('template-details-title')
+    ).toHaveTextContent('Built-in one');
+    expect(
+      screen.getByTestId('template-details-read-only')
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        'details=builtin_one'
+      )
     );
+
+    fireEvent.click(screen.getByTestId('template-details-tab-raw-data'));
+    expect(screen.getByTestId('template-details-yaml')).toHaveTextContent(
+      'name: builtin_one'
+    );
+
+    fireEvent.click(screen.getByTestId('template-details-close'));
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).not.toHaveTextContent('details=')
+    );
+  });
+
+  it('steps through the visible rows with next and previous', async () => {
+    renderPage('/?details=builtin_one');
+    expect(
+      await screen.findByTestId('template-details-title')
+    ).toHaveTextContent('Built-in one');
+
+    await waitFor(() =>
+      expect(screen.getByTestId('template-details-next')).toBeEnabled()
+    );
+    fireEvent.click(screen.getByTestId('template-details-next'));
+    await waitFor(() =>
+      expect(screen.getByTestId('template-details-title')).toHaveTextContent(
+        'User one'
+      )
+    );
+    expect(screen.queryByTestId('template-details-read-only')).toBeNull();
+    expect(screen.getByTestId('template-details-next')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('template-details-previous'));
+    await waitFor(() =>
+      expect(screen.getByTestId('template-details-title')).toHaveTextContent(
+        'Built-in one'
+      )
+    );
+  });
+
+  it('opens a linked template even when the filters hide its row', async () => {
+    renderPage('/?templates.f.source=custom&details=builtin_one');
+
+    expect(
+      await screen.findByTestId('template-details-title')
+    ).toHaveTextContent('Built-in one');
+    expect(screen.getByText('User one')).toBeInTheDocument();
+    expect(screen.queryByText('builtin_one', { selector: 'td *' })).toBeNull();
+    expect(screen.getByTestId('template-details-next')).toBeDisabled();
+    expect(screen.getByTestId('template-details-previous')).toBeDisabled();
+  });
+
+  it('says so when the linked template does not exist', async () => {
+    renderPage('/?details=no_such_template');
+
+    expect(await screen.findByTestId('template-not-found')).toHaveTextContent(
+      'Template "no_such_template" not found.'
+    );
+    expect(screen.queryByTestId('template-details-title')).toBeNull();
+  });
+
+  it('filters by source from the toolbar and keeps the filter in the URL', async () => {
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getByText('Built-in one')).toBeInTheDocument()
+    );
+
+    fireEvent.mouseDown(
+      within(screen.getByTestId('templates-source-filter')).getByRole(
+        'combobox'
+      )
+    );
+    fireEvent.click(await screen.findByRole('option', { name: 'Custom' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Built-in one')).not.toBeInTheDocument()
+    );
+    expect(screen.getByText('User one')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        'templates.f.source=custom'
+      )
+    );
+
+    fireEvent.click(screen.getByTestId('clear-template-filters'));
+    await waitFor(() =>
+      expect(screen.getByText('Built-in one')).toBeInTheDocument()
+    );
+  });
+
+  it('shows the machine name and source, without threshold or pending columns', async () => {
+    const withThreshold = makeTemplate(
+      'pmm_cpu_high',
+      TemplateSource.BUILT_IN,
+      'CPU high'
+    );
+    withThreshold.for = '300s';
+    withThreshold.params = [
+      {
+        name: 'threshold',
+        summary: 'Threshold',
+        unit: ParamUnit.PERCENTAGE,
+        type: ParamType.FLOAT,
+        float: { default: 80 },
+      },
+    ];
+    listTemplatesMock.mockResolvedValue({
+      totalItems: 1,
+      totalPages: 1,
+      templates: [withThreshold],
+    });
+
+    renderPage();
+    const row = (await screen.findByText('CPU high')).closest('tr');
+    expect(row).toHaveTextContent('pmm_cpu_high');
+    expect(row).toHaveTextContent('Built-in');
+    expect(row).not.toHaveTextContent('80%');
+    expect(screen.queryByText('Default threshold')).toBeNull();
+    expect(row).not.toHaveTextContent('5m');
+    expect(screen.queryByText('Pending')).toBeNull();
   });
 
   it('copies the template YAML from the row menu', async () => {
@@ -210,7 +356,7 @@ describe('AlertTemplates', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens the create modal pre-filled when duplicating a template', async () => {
+  it('opens the editor pre-filled when duplicating a template', async () => {
     renderPage();
     await waitFor(() =>
       expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
@@ -218,12 +364,114 @@ describe('AlertTemplates', () => {
     fireEvent.click(screen.getAllByTestId('template-actions-menu')[0]);
     fireEvent.click(await screen.findByTestId('duplicate-alert-template'));
 
-    const modal = await screen.findByTestId('create-template-modal-stub');
+    const modal = await screen.findByTestId('template-editor-stub');
     expect(modal).toHaveAttribute(
       'data-initial-yaml',
       'templates:\n  - name: builtin_one_copy\n    summary: "Built-in one (copy)"\n    expr: up == 0\n'
     );
-    expect(modal).toHaveAttribute('data-title', 'Duplicate alert template');
+    expect(modal).toHaveAttribute('data-mode', 'duplicate');
+  });
+
+  it('opens the editor in edit mode with the stored YAML', async () => {
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
+    );
+    fireEvent.click(screen.getAllByTestId('template-actions-menu')[1]);
+    fireEvent.click(await screen.findByTestId('edit-alert-template'));
+
+    const editor = await screen.findByTestId('template-editor-stub');
+    expect(editor).toHaveAttribute('data-mode', 'edit');
+    expect(editor).toHaveAttribute(
+      'data-initial-yaml',
+      'templates:\n  - name: user_one\n    summary: User one\n    expr: up == 0\n'
+    );
+  });
+
+  it('keeps filtering in the toolbar: no filter row, column menus or toolbar toggles', async () => {
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getByText('Built-in one')).toBeInTheDocument()
+    );
+
+    expect(screen.getByPlaceholderText(/search/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /column actions/i })
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /show\/hide search/i })
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /show\/hide columns/i })
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /show\/hide filters/i })
+    ).toBeNull();
+  });
+
+  it('shows severity the way the alerts list does', async () => {
+    renderPage();
+    const row = (await screen.findByText('Built-in one')).closest('tr');
+
+    expect(
+      within(row as HTMLElement).getByTestId('alert-severity-warning')
+    ).toHaveTextContent('Warning');
+  });
+
+  it('filters by severity band, so Critical includes Emergency templates', async () => {
+    const emergency = makeTemplate(
+      'emergency_one',
+      TemplateSource.USER_API,
+      'Emergency one'
+    );
+    emergency.severity = Severity.EMERGENCY;
+    listTemplatesMock.mockResolvedValue({
+      totalItems: 2,
+      totalPages: 1,
+      templates: [
+        emergency,
+        makeTemplate('warning_one', TemplateSource.USER_API, 'Warning one'),
+      ],
+    });
+    renderPage();
+    await screen.findByText('Emergency one');
+
+    fireEvent.mouseDown(
+      within(screen.getByTestId('templates-severity-filter')).getByRole(
+        'combobox'
+      )
+    );
+    const options = within(await screen.findByRole('listbox'))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(options).toEqual(['All', 'Critical', 'Error', 'Warning', 'Info']);
+    fireEvent.click(screen.getByRole('option', { name: 'Critical' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Warning one')).not.toBeInTheDocument()
+    );
+    expect(screen.getByText('Emergency one')).toBeInTheDocument();
+  });
+
+  it('shows the original level next to its band in the details pane', async () => {
+    const emergency = makeTemplate(
+      'emergency_one',
+      TemplateSource.USER_API,
+      'Emergency one'
+    );
+    emergency.severity = Severity.EMERGENCY;
+    listTemplatesMock.mockResolvedValue({
+      totalItems: 1,
+      totalPages: 1,
+      templates: [emergency],
+    });
+    renderPage('/?details=emergency_one');
+
+    const pane = await screen.findByTestId('template-details-tab');
+    expect(
+      within(pane).getByTestId('alert-severity-critical')
+    ).toBeInTheDocument();
+    expect(pane).toHaveTextContent('Reported as Emergency');
   });
 
   it('shows an error instead of the table when templates fail to load', async () => {

@@ -1,63 +1,109 @@
-import { FC } from 'react';
+import type { FC } from 'react';
+import InputAdornment from '@mui/material/InputAdornment';
+import Slider from '@mui/material/Slider';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { SwitchInput, TextInput } from '@percona/peak-ui';
+import { Controller, useFormContext } from 'react-hook-form';
 import {
-  ParamDefinition,
   ParamType,
-  Template,
+  type ParamDefinition,
+  type Template,
 } from 'types/alert-templates.types';
 import { beautifyUnit } from 'utils/alert-templates.utils';
+import type { CreateRuleFormValues } from '../CreateAlertFromTemplate.types';
 import { Messages } from '../CreateAlertFromTemplate.messages';
 
 interface Props {
   template: Template | null;
 }
 
-const floatRange = (param: ParamDefinition): string => {
-  const parts: string[] = [];
-  if (param.float?.min !== undefined) {
-    parts.push(`min: ${param.float.min}`);
-  }
-  if (param.float?.max !== undefined) {
-    parts.push(`max: ${param.float.max}`);
-  }
-  return parts.length ? `[${parts.join(', ')}]` : '';
+const FloatParamField: FC<{ param: ParamDefinition }> = ({ param }) => {
+  const { control } = useFormContext<CreateRuleFormValues>();
+  const name = `params.${param.name}` as const;
+  const unit = beautifyUnit(param.unit);
+  const { min, max, default: defaultValue } = param.float ?? {};
+  const hasRange = min !== undefined && max !== undefined;
+
+  return (
+    <Stack gap={0.5}>
+      <TextInput
+        name={name}
+        label={param.summary || param.name}
+        isRequired
+        textFieldProps={{
+          type: 'number',
+          helperText: Messages.params.helper({
+            min,
+            max,
+            defaultValue,
+            unit,
+          }),
+          slotProps: {
+            input: unit
+              ? {
+                  endAdornment: (
+                    <InputAdornment position="end">{unit}</InputAdornment>
+                  ),
+                }
+              : undefined,
+          },
+          sx: { maxWidth: 320 },
+        }}
+      />
+      {hasRange && (
+        <Controller
+          name={name}
+          control={control}
+          render={({ field }) => (
+            <Slider
+              aria-label={param.summary || param.name}
+              data-testid={`param-slider-${param.name}`}
+              min={min}
+              max={max}
+              step={(max - min) / 100}
+              value={Number(field.value) || 0}
+              onChange={(_, value) => field.onChange(value as number)}
+              valueLabelDisplay="auto"
+              sx={{ maxWidth: 320, mx: 1 }}
+            />
+          )}
+        />
+      )}
+      {param.overridable && (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          data-testid={`param-dynamic-note-${param.name}`}
+        >
+          {Messages.params.dynamicNote}
+        </Typography>
+      )}
+    </Stack>
+  );
 };
 
 const ParamField: FC<{ param: ParamDefinition }> = ({ param }) => {
   const name = `params.${param.name}`;
+  const label = param.summary || param.name;
 
-  if (param.type === ParamType.BOOL) {
-    return <SwitchInput name={name} label={param.summary} />;
+  switch (param.type) {
+    case ParamType.BOOL:
+      return <SwitchInput name={name} label={label} />;
+    case ParamType.STRING:
+      return <TextInput name={name} label={label} isRequired />;
+    default:
+      return <FloatParamField param={param} />;
   }
-
-  if (param.type === ParamType.STRING) {
-    return <TextInput name={name} label={param.summary} isRequired />;
-  }
-
-  return (
-    <TextInput
-      name={name}
-      label={Messages.paramDescription(
-        param.summary,
-        beautifyUnit(param.unit),
-        floatRange(param)
-      )}
-      isRequired
-      textFieldProps={{ type: 'number' }}
-    />
-  );
 };
 
 export const ParamsSection: FC<Props> = ({ template }) => {
-  if (!template || template.params.length === 0) {
+  if (!template?.params.length) {
     return null;
   }
 
   return (
-    <Stack>
-      <Typography variant="h6">{Messages.sections.params}</Typography>
+    <Stack gap={2}>
       {template.params.map((param) => (
         <ParamField key={param.name} param={param} />
       ))}

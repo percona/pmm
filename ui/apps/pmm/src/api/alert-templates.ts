@@ -1,10 +1,13 @@
+import type { GenericAbortSignal } from 'axios';
 import {
   CreateRulePayload,
   CreateTemplatePayload,
+  CreateTemplateResponse,
   DeleteTemplatePayload,
   ListTemplatesParams,
   ListTemplatesResponse,
   UpdateTemplatePayload,
+  UpdateTemplateResponse,
 } from 'types/alert-templates.types';
 import { EmptyResponse } from 'types/util.types';
 import { api } from './api';
@@ -18,23 +21,27 @@ export const listTemplates = async (
   return res.data;
 };
 
+// Template editor calls: the editor shows the server's error itself, so no global toast.
 export const createTemplate = async (
-  payload: CreateTemplatePayload
-): Promise<EmptyResponse> => {
-  const res = await api.post<EmptyResponse>('/alerting/templates', payload, {
-    disableNotifications: true,
-  });
+  payload: CreateTemplatePayload,
+  signal?: GenericAbortSignal
+): Promise<CreateTemplateResponse> => {
+  const res = await api.post<CreateTemplateResponse>(
+    '/alerting/templates',
+    payload,
+    { disableNotifications: true, signal }
+  );
   return res.data;
 };
 
-export const updateTemplate = async ({
-  name,
-  yaml,
-}: UpdateTemplatePayload): Promise<EmptyResponse> => {
-  const res = await api.put<EmptyResponse>(
+export const updateTemplate = async (
+  { name, yaml, dryRun }: UpdateTemplatePayload,
+  signal?: GenericAbortSignal
+): Promise<UpdateTemplateResponse> => {
+  const res = await api.put<UpdateTemplateResponse>(
     `/alerting/templates/${encodeURIComponent(name)}`,
-    { name, yaml },
-    { disableNotifications: true }
+    { name, yaml, dryRun },
+    { disableNotifications: true, signal }
   );
   return res.data;
 };

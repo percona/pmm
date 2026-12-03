@@ -1,0 +1,1 @@
+export { TemplateDetailsPane } from './TemplateDetailsPane';

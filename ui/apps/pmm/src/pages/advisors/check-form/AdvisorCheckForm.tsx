@@ -45,7 +45,7 @@ import {
   toInput,
 } from './AdvisorCheckForm.schema';
 import { QueryParametersInput } from './QueryParametersInput';
-import { ScriptEditorInput } from './ScriptEditorInput';
+import { ScriptEditorInput } from 'components/script-editor';
 
 export type AdvisorCheckFormMode = 'create' | 'edit' | 'clone';
 

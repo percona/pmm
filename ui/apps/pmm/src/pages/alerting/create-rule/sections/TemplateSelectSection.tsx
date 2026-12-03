@@ -1,57 +1,93 @@
-import { FC } from 'react';
-import Typography from '@mui/material/Typography';
+import { useMemo, type FC } from 'react';
+import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import Stack from '@mui/material/Stack';
-import { Template } from 'types/alert-templates.types';
-import { Messages } from '../CreateAlertFromTemplate.messages';
-import { Controller, useFormContext } from 'react-hook-form';
-import Autocomplete from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { Controller, useFormContext } from 'react-hook-form';
+import type { Template } from 'types/alert-templates.types';
+import { TEMPLATE_CATEGORY_MAP } from '../../templates/AlertTemplates.constants';
+import { Messages } from '../CreateAlertFromTemplate.messages';
 
 interface Props {
   selectedTemplate: Template | null;
   templates: Template[];
 }
 
+const categoryOf = (template: Template) =>
+  TEMPLATE_CATEGORY_MAP[template.category] ?? template.category;
+
+const labelOf = (template: Template) => template.summary || template.name;
+
+// Search matches the summary and the machine name.
+const filterOptions = createFilterOptions<Template>({
+  stringify: (template) => `${template.summary} ${template.name}`,
+});
+
 export const TemplateSelectSection: FC<Props> = ({
   selectedTemplate,
   templates,
 }) => {
   const { control } = useFormContext();
+  // groupBy needs options ordered by group.
+  const options = useMemo(
+    () =>
+      [...templates].sort(
+        (a, b) =>
+          categoryOf(a).localeCompare(categoryOf(b)) ||
+          labelOf(a).localeCompare(labelOf(b))
+      ),
+    [templates]
+  );
 
   return (
-    <Stack gap={1}>
-      <Typography variant="h6">{Messages.sections.template}</Typography>
-      <Controller
-        name="template"
-        control={control}
-        render={({ field, fieldState: { error } }) => (
-          <Autocomplete
-            options={templates}
-            value={selectedTemplate}
-            getOptionLabel={(option) => option.name}
-            getOptionKey={(option) => option.name}
-            onChange={(_, newValue) => {
-              field.onChange(newValue?.name);
-            }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                inputRef={field.ref}
-                label={Messages.fields.template}
-                size="small"
-                variant="outlined"
-                required
-                error={!!error}
-                helperText={error?.message}
-              />
-            )}
-            sx={{
-              mt: 2,
-            }}
-          />
-        )}
-      />
-    </Stack>
+    <Controller
+      name="template"
+      control={control}
+      render={({ field, fieldState: { error } }) => (
+        <Autocomplete
+          options={options}
+          value={selectedTemplate}
+          groupBy={categoryOf}
+          filterOptions={filterOptions}
+          getOptionLabel={labelOf}
+          getOptionKey={(option) => option.name}
+          isOptionEqualToValue={(option, value) => option.name === value.name}
+          onChange={(_, newValue) => {
+            field.onChange(newValue?.name ?? '');
+          }}
+          renderOption={({ key, ...props }, option) => (
+            <li key={key} {...props}>
+              <Stack minWidth={0}>
+                <Typography variant="body2">{labelOf(option)}</Typography>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  fontFamily="Roboto Mono, monospace"
+                >
+                  {option.name}
+                </Typography>
+              </Stack>
+            </li>
+          )}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              inputRef={field.ref}
+              label={Messages.fields.template}
+              placeholder={Messages.templatePlaceholder}
+              size="small"
+              variant="outlined"
+              required
+              error={!!error}
+              helperText={
+                error?.message ??
+                (selectedTemplate ? selectedTemplate.name : undefined)
+              }
+            />
+          )}
+        />
+      )}
+    />
   );
 };
 

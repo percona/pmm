@@ -12,9 +12,8 @@ export interface CreateRuleFormValues {
   template: string;
   name: string;
   severity: Severity;
-  // Kept as strings because the number inputs bind string values; coerced in
-  // buildCreateRulePayload.
-  duration: string;
+  // Duration string, e.g. "5m"; normalized to seconds in buildCreateRulePayload.
+  pendingPeriod: string;
   folderUid: string;
   group: string;
   interval: string;

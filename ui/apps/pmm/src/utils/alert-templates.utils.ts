@@ -1,13 +1,19 @@
-import { parseDuration } from 'utils/duration.utils';
+import { formatDurationSeconds, parseDuration } from 'utils/duration.utils';
 import { formatTimestampWithTime } from 'utils/datetime.utils';
 import type { ChipProps } from '@percona/peak-ui';
+import {
+  parseComparison,
+  type ThresholdOperator,
+} from 'utils/alert-evaluation.utils';
 import {
   DatasourceType,
   ParamType,
   ParamUnit,
+  Severity,
   Template,
   TemplateExpression,
   TemplateSource,
+  TemplateSourceKind,
 } from 'types/alert-templates.types';
 
 const EMPTY_VALUE = '—';
@@ -160,3 +166,102 @@ export const toDuplicateYaml = (
     JSON.stringify(`${template.summary} (copy)`)
   ).join('\n');
 };
+
+// Built-in templates ship with PMM (or came from Percona Platform); the rest are users'.
+export const getTemplateSourceKind = (template: Template): TemplateSourceKind =>
+  template.source === TemplateSource.BUILT_IN ||
+  template.source === TemplateSource.SAAS
+    ? TemplateSourceKind.BUILT_IN
+    : TemplateSourceKind.CUSTOM;
+
+// "300s" -> "5m"; empty when the template has no pending period.
+export const formatPendingPeriod = (duration?: string): string =>
+  duration ? formatDurationSeconds(durationToSeconds(duration)) : '';
+
+// Param values by name, as a rule sets them.
+export type TemplateParamValues = Record<string, number | boolean | string>;
+
+const getParamValue = (
+  template: Template,
+  name: string,
+  values?: TemplateParamValues
+) => {
+  if (values?.[name] !== undefined && values[name] !== '') {
+    return values[name];
+  }
+  const param = template.params?.find((p) => p.name === name);
+  return (
+    param?.float?.default ?? param?.bool?.default ?? param?.string?.default
+  );
+};
+
+// Replaces `[[ .param ]]` placeholders with the given values, or else the params' defaults.
+export const substituteParams = (
+  text: string,
+  template: Template,
+  values?: TemplateParamValues
+): string =>
+  text.replace(/\[\[\s*\.(\w+)\s*\]\]/g, (placeholder, name: string) => {
+    const value = getParamValue(template, name, values);
+    return value === undefined ? placeholder : String(value);
+  });
+
+const OPERATOR_WORDS: Record<ThresholdOperator, string> = {
+  '>': 'above',
+  '>=': 'at or above',
+  '<': 'below',
+  '<=': 'at or below',
+  '==': 'equal to',
+  '!=': 'not equal to',
+};
+
+// The comparison that decides whether the template fires, with defaults filled in.
+const getCondition = (template: Template): string | undefined => {
+  if (!template.queries?.length) {
+    return template.expr;
+  }
+  const condition = template.expressions?.find(
+    (expression) => expression.refId === template.condition
+  );
+  return condition?.expression ?? template.queries.at(-1)?.expr;
+};
+
+interface FiresWhenOptions {
+  // Values the rule sets; params without one use their defaults.
+  params?: TemplateParamValues;
+  // Pending period the rule sets, as a duration string; the template's by default.
+  pending?: string;
+}
+
+// A plain sentence for when a rule from this template fires, e.g.
+// "Fires when the value is above 80% for 5m."
+export const describeFiresWhen = (
+  template: Template,
+  { params, pending = template.for }: FiresWhenOptions = {}
+): string => {
+  const pendingText = formatPendingPeriod(pending);
+  const forPending = pendingText ? ` for ${pendingText}` : '';
+  const condition = getCondition(template);
+  const comparison = parseComparison(
+    condition ? substituteParams(condition, template, params) : undefined
+  );
+  if (!comparison) {
+    return `Fires when its condition holds${forPending}.`;
+  }
+  // A unit belongs to a param, so it shows only when the comparison uses that param's value.
+  const param = template.params?.find(
+    (p) =>
+      p.type === ParamType.FLOAT &&
+      Number(getParamValue(template, p.name, params)) === comparison.threshold
+  );
+  const unit = param ? beautifyUnit(param.unit) : '';
+  return `Fires when the value is ${OPERATOR_WORDS[comparison.operator]} ${comparison.threshold}${unit}${forPending}.`;
+};
+
+// A duration in seconds as a compact string the form and Prometheus both read, e.g. "1h30m".
+export const toDurationString = (seconds: number): string =>
+  formatDurationSeconds(seconds).replace(/ /g, '') || '0s';
+
+// "SEVERITY_WARNING" -> "warning", the form the alerts' severity label uses.
+export const toSeverityLabel = (severity: Severity): string =>
+  severity.replace(/^SEVERITY_/, '').toLowerCase();

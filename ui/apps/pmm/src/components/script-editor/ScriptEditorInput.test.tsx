@@ -17,3 +17,29 @@ describe('ScriptEditorInput', () => {
     expect(screen.getByRole('textbox')).toHaveValue('print(1)');
   });
 });
+
+describe('ScriptEditorInput line numbers', () => {
+  it('numbers each line when asked', () => {
+    const { container } = render(
+      <ScriptEditorInput
+        value={'a: 1\nb: 2'}
+        onChange={vi.fn()}
+        language="yaml"
+        lineNumbers
+      />
+    );
+
+    const numbers = Array.from(
+      container.querySelectorAll('pre span[aria-hidden]')
+    ).map((span) => span.textContent);
+    expect(numbers).toEqual(['1', '2']);
+  });
+
+  it('shows no line numbers by default', () => {
+    const { container } = render(
+      <ScriptEditorInput value="print(1)" onChange={vi.fn()} />
+    );
+
+    expect(container.querySelectorAll('pre span[aria-hidden]')).toHaveLength(0);
+  });
+});

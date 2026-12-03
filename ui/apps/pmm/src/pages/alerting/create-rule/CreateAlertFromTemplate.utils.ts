@@ -8,11 +8,12 @@ import {
   durationToSeconds,
   paramValueKey,
   secondsToDuration,
+  toDurationString,
 } from 'utils/alert-templates.utils';
 import { CreateRuleFormValues } from './CreateAlertFromTemplate.types';
 import { Messages } from './CreateAlertFromTemplate.messages';
 import {
-  DEFAULT_DURATION_SECONDS,
+  DEFAULT_PENDING_PERIOD,
   DEFAULT_INTERVAL,
   INTERVAL_STEP_SECONDS,
   MIN_INTERVAL_SECONDS,
@@ -56,11 +57,9 @@ export const getTemplateDefaults = (
   template: template.name,
   name: `${template.summary || template.name} alerting rule`,
   severity: template.severity,
-  duration: String(
-    template.for
-      ? durationToSeconds(template.for) || DEFAULT_DURATION_SECONDS
-      : DEFAULT_DURATION_SECONDS
-  ),
+  pendingPeriod: template.for
+    ? toDurationString(durationToSeconds(template.for))
+    : DEFAULT_PENDING_PERIOD,
   interval: DEFAULT_INTERVAL,
   params: template.params.reduce<Record<string, number | boolean | string>>(
     (acc, param) => {
@@ -100,7 +99,7 @@ export const buildCreateRulePayload = (
   group: values.group.trim(),
   folderUid: values.folderUid,
   severity: values.severity,
-  for: secondsToDuration(Number(values.duration)),
+  for: secondsToDuration(durationToSeconds(values.pendingPeriod)),
   interval: secondsToDuration(durationToSeconds(values.interval)),
   params: template.params.map<ParamValue>((param) => ({
     name: param.name,

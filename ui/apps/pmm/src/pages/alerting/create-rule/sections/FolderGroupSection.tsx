@@ -98,8 +98,6 @@ export const FolderGroupSection: FC<Props> = ({ folders, loadingFolders }) => {
 
   return (
     <Stack gap={2}>
-      <Typography variant="h6">{Messages.sections.location}</Typography>
-
       <Stack direction="row" gap={1} alignItems="center">
         <Box sx={{ flex: 1 }}>
           <SelectInput

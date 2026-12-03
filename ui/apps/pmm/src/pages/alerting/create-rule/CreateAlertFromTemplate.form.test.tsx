@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { TestWrapper } from 'utils/testWrapper';
 import {
   wrapWithQueryProvider,
@@ -119,5 +125,144 @@ describe('CreateAlertFromTemplate form', () => {
       await screen.findByText('Value must be at most 100')
     ).toBeInTheDocument();
     expect(templatesApi.createRuleFromTemplate).not.toHaveBeenCalled();
+  });
+
+  const chooseTemplate = async () => {
+    const templateInput = await screen.findByRole('combobox', {
+      name: /template/i,
+    });
+    fireEvent.change(templateInput, { target: { value: 'cpu' } });
+    fireEvent.click(await screen.findByText('pmm_node_high_cpu_load'));
+  };
+
+  const twoTemplates = () =>
+    vi.mocked(templatesApi.listTemplates).mockResolvedValue({
+      totalItems: 2,
+      totalPages: 1,
+      templates: [
+        template,
+        {
+          ...template,
+          name: 'pmm_mysql_down',
+          summary: 'MySQL down',
+          params: [],
+          category: TemplateCategory.MYSQL,
+        },
+      ],
+    });
+
+  it('groups templates by category', async () => {
+    twoTemplates();
+    renderForm();
+    const templateInput = await screen.findByRole('combobox', {
+      name: /template/i,
+    });
+
+    fireEvent.keyDown(templateInput, { key: 'ArrowDown' });
+    const listbox = await screen.findByRole('listbox');
+    const groups = within(listbox)
+      .getAllByRole('listitem')
+      .map((group) => group.firstChild?.textContent);
+    expect(groups).toEqual(['MySQL', 'Node']);
+    expect(within(listbox).getByText('pmm_mysql_down')).toBeInTheDocument();
+  });
+
+  it('searches templates by machine name', async () => {
+    twoTemplates();
+    renderForm();
+    const templateInput = await screen.findByRole('combobox', {
+      name: /template/i,
+    });
+
+    fireEvent.change(templateInput, { target: { value: 'mysql_down' } });
+    await waitFor(() =>
+      expect(screen.queryByText('Node high CPU load')).toBeNull()
+    );
+    expect(screen.getByText('MySQL down')).toBeInTheDocument();
+  });
+
+  it('shows the threshold with its unit, range, default, slider and dynamic note', async () => {
+    vi.mocked(templatesApi.listTemplates).mockResolvedValue({
+      totalItems: 1,
+      totalPages: 1,
+      templates: [
+        {
+          ...template,
+          params: [{ ...template.params[0], overridable: true }],
+        },
+      ],
+    });
+    renderForm();
+    await chooseTemplate();
+
+    const step = await screen.findByTestId('create-rule-step-params');
+    expect(step).toHaveTextContent('%');
+    expect(step).toHaveTextContent('Range 0–100%, default 80%');
+    expect(screen.getByTestId('param-slider-threshold')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('param-dynamic-note-threshold')
+    ).toBeInTheDocument();
+  });
+
+  it('describes the rule with the chosen threshold and pending period', async () => {
+    renderForm();
+    const sentence = screen.getByTestId('create-rule-summary-sentence');
+    expect(sentence).toHaveTextContent('Choose a template');
+
+    await chooseTemplate();
+    await waitFor(() =>
+      expect(sentence).toHaveTextContent(
+        'Fires when the value is above 80% for 5m.'
+      )
+    );
+
+    fireEvent.change(screen.getByRole('spinbutton', { name: /threshold/i }), {
+      target: { value: '95' },
+    });
+    fireEvent.click(screen.getByTestId('pendingPeriod-preset-10m'));
+    await waitFor(() =>
+      expect(sentence).toHaveTextContent(
+        'Fires when the value is above 95% for 10m.'
+      )
+    );
+  });
+
+  it('lists what is still missing', async () => {
+    renderForm();
+    const checklist = screen.getByTestId('create-rule-checklist');
+    expect(checklist).toHaveTextContent('Choose a template');
+    expect(checklist).toHaveTextContent('Pick a folder');
+
+    await chooseTemplate();
+    await waitFor(() =>
+      expect(checklist).not.toHaveTextContent('Choose a template')
+    );
+    expect(checklist).not.toHaveTextContent('Name the rule');
+    expect(checklist).toHaveTextContent('Pick an evaluation group');
+  });
+
+  it('rejects a pending period shorter than the evaluation interval', async () => {
+    renderForm();
+    await chooseTemplate();
+
+    const pending = await screen.findByRole('textbox', {
+      name: /pending period/i,
+    });
+    fireEvent.change(pending, { target: { value: '30s' } });
+    fireEvent.click(screen.getByTestId('create-rule-submit'));
+
+    expect(
+      await screen.findByText('Must be at least the evaluation interval (1m)')
+    ).toBeInTheDocument();
+  });
+
+  it('puts Create alert rule before Cancel in the footer', async () => {
+    renderForm();
+    const submit = screen.getByTestId('create-rule-submit');
+    const cancel = screen.getByTestId('create-rule-cancel');
+
+    expect(submit.compareDocumentPosition(cancel)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   });
 });

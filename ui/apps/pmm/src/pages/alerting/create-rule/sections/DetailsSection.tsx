@@ -1,14 +1,16 @@
 import { FC } from 'react';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { SelectInput, TextInput } from '@percona/peak-ui';
-import { SEVERITY_OPTIONS } from '../CreateAlertFromTemplate.constants';
+import {
+  PENDING_PERIOD_OPTIONS,
+  SEVERITY_OPTIONS,
+} from '../CreateAlertFromTemplate.constants';
+import { DurationField } from './DurationField';
 import { Messages } from '../CreateAlertFromTemplate.messages';
 
 export const DetailsSection: FC = () => (
   <Stack>
-    <Typography variant="h6">{Messages.sections.details}</Typography>
     <TextInput name="name" label={Messages.fields.name} isRequired />
     <SelectInput name="severity" label={Messages.fields.severity} isRequired>
       {SEVERITY_OPTIONS.map((option) => (
@@ -17,11 +19,11 @@ export const DetailsSection: FC = () => (
         </MenuItem>
       ))}
     </SelectInput>
-    <TextInput
-      name="duration"
-      label={Messages.fields.duration}
-      isRequired
-      textFieldProps={{ type: 'number' }}
+    <DurationField
+      name="pendingPeriod"
+      label={Messages.fields.pendingPeriod}
+      options={PENDING_PERIOD_OPTIONS}
+      helperText={Messages.pendingHelper}
     />
   </Stack>
 );

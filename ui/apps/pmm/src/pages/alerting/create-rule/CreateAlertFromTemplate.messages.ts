@@ -2,27 +2,50 @@ export const Messages = {
   title: 'Create alert rule from template',
   sections: {
     template: 'Template',
-    params: 'Parameters',
+    templateSubtitle: 'The alert the rule is built from',
+    params: 'Threshold',
+    paramsSubtitle: 'When the alert fires',
     details: 'Rule details',
-    location: 'Folder & evaluation',
+    location: 'Folder and evaluation',
     filters: 'Filters',
-    advanced: 'Advanced details',
+    filtersSubtitle: 'Limit the rule to some services or nodes',
+    advanced: 'Query and condition',
+    advancedSubtitle: 'What the template queries, read-only',
+  },
+  summary: {
+    title: 'Summary',
+    noTemplate: 'Choose a template to see when the rule fires.',
+    ready: 'Ready to create',
+    missing: 'Still needed:',
+    groupValue: (group: string, interval: string) =>
+      interval ? `${group} (every ${interval})` : group,
+    fields: {
+      template: 'Template',
+      name: 'Rule name',
+      severity: 'Severity',
+      folder: 'Folder',
+      group: 'Evaluation group',
+      pending: 'Pending period',
+      filters: 'Filters',
+    },
+    needs: {
+      template: 'Choose a template',
+      name: 'Name the rule',
+      folder: 'Pick a folder',
+      group: 'Pick an evaluation group',
+    },
   },
   fields: {
     template: 'Template',
     name: 'Rule name',
     severity: 'Severity',
-    duration: 'Duration (seconds)',
+    pendingPeriod: 'Pending period',
     folder: 'Folder',
     newFolder: 'New folder',
     group: 'Evaluation group',
     interval: 'Evaluation interval',
   },
   advanced: {
-    queries: 'Template queries',
-    expressions: 'Template expressions',
-    condition: 'Template condition',
-    expression: 'Template expression',
     ruleAlert: 'Rule alert',
   },
   newFolderModal: {
@@ -34,6 +57,9 @@ export const Messages = {
     create: 'Create',
     error: 'Failed to create folder',
   },
+  pendingHelper:
+    'How long the condition must hold before the alert fires, e.g. 5m. At least the evaluation interval.',
+  templatePlaceholder: 'Search by summary or name',
   intervalHelper:
     'How often the rule is evaluated, e.g. 1m, 30s (min 10s, multiple of 10s).',
   group: {
@@ -81,11 +107,38 @@ export const Messages = {
     required: 'This field is required',
     min: (min: number) => `Value must be at least ${min}`,
     max: (max: number) => `Value must be at most ${max}`,
-    minDuration: 'Duration must be at least 1 second',
+    invalidDuration: 'Must be a duration, e.g. 5m or 30s',
+    pendingBelowInterval: (interval: string) =>
+      `Must be at least the evaluation interval (${interval})`,
     invalidInterval: 'Must be a valid duration, e.g. 1m or 30s',
     intervalMin: 'Cannot be less than 10 seconds',
     intervalMultiple: 'Must be a multiple of 10 seconds',
   },
-  paramDescription: (summary: string, unit: string, range: string) =>
-    [summary, unit && `(${unit})`, range].filter(Boolean).join(' '),
+  params: {
+    helper: ({
+      min,
+      max,
+      defaultValue,
+      unit,
+    }: {
+      min?: number;
+      max?: number;
+      defaultValue?: number;
+      unit: string;
+    }) =>
+      [
+        min !== undefined && max !== undefined
+          ? `Range ${min}–${max}${unit}`
+          : min !== undefined
+            ? `At least ${min}${unit}`
+            : max !== undefined
+              ? `At most ${max}${unit}`
+              : '',
+        defaultValue !== undefined ? `default ${defaultValue}${unit}` : '',
+      ]
+        .filter(Boolean)
+        .join(', '),
+    dynamicNote:
+      'Dynamic: you can override this value per node or service later, without editing the rule.',
+  },
 };

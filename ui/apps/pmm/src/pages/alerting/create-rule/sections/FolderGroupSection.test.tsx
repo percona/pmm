@@ -26,7 +26,7 @@ const Harness: FC<{ folderUid?: string; group?: string }> = ({
       template: 'tpl',
       name: 'rule',
       severity: Severity.WARNING,
-      duration: '60',
+      pendingPeriod: '1m',
       folderUid,
       group,
       interval: '1m',

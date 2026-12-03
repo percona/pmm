@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { TestWrapper } from 'utils/testWrapper';
 import {
   DatasourceType,
@@ -45,16 +45,8 @@ const singleExprTemplate: Template = {
   expr: 'mysql_up == 0',
 };
 
-const renderExpanded = (template: Template | null) => {
-  const result = render(<AdvancedSection template={template} />, {
-    wrapper: TestWrapper,
-  });
-  const section = screen.queryByTestId('alert-rule-advanced-section');
-  if (section) {
-    fireEvent.click(screen.getByRole('button', { name: /advanced details/i }));
-  }
-  return result;
-};
+const renderExpanded = (template: Template | null) =>
+  render(<AdvancedSection template={template} />, { wrapper: TestWrapper });
 
 describe('AdvancedSection', () => {
   it('renders nothing without a template', () => {
@@ -62,15 +54,6 @@ describe('AdvancedSection', () => {
       wrapper: TestWrapper,
     });
     expect(container).toBeEmptyDOMElement();
-  });
-
-  it('is collapsed until toggled', () => {
-    render(<AdvancedSection template={multiExprTemplate} />, {
-      wrapper: TestWrapper,
-    });
-    expect(
-      screen.getByRole('button', { name: /advanced details/i })
-    ).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('shows queries, expressions and the condition for a multi-expr template', () => {

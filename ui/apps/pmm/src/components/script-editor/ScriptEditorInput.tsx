@@ -16,12 +16,14 @@ const Editor =
   (EditorModule as unknown as { default?: typeof EditorModule }).default ??
   EditorModule;
 
-// Starlark is syntactically Python, so the python grammar fits check scripts.
-const LANGUAGE = 'python';
+// Width of the line-number gutter, in px.
+const GUTTER = 40;
 
 // ScriptEditorInput adapts react-simple-code-editor (a highlighted <pre> under a
 // transparent <textarea>) to MUI's InputBase `inputComponent` contract, so the
-// Script field keeps its outlined look, label and react-hook-form wiring.
+// Script field keeps its outlined look, label and react-hook-form wiring. Pass
+// `language` (a Prism grammar, python by default for Starlark) and `lineNumbers`
+// through the field's `inputProps`.
 export const ScriptEditorInput = forwardRef<
   HTMLTextAreaElement,
   InputBaseComponentProps
@@ -36,6 +38,8 @@ export const ScriptEditorInput = forwardRef<
     placeholder,
     name,
     className,
+    language = 'python',
+    lineNumbers = false,
     ...rest
   } = props;
   const theme = useTheme();
@@ -77,11 +81,31 @@ export const ScriptEditorInput = forwardRef<
           } as unknown as ChangeEvent<HTMLTextAreaElement>)
         }
         highlight={(code) => (
-          <Highlight code={code} language={LANGUAGE} theme={prismTheme}>
+          <Highlight code={code} language={language} theme={prismTheme}>
             {({ tokens, getLineProps, getTokenProps }) => (
               <>
                 {tokens.map((line, i) => (
-                  <div key={i} {...getLineProps({ line })}>
+                  <div
+                    key={i}
+                    {...getLineProps({ line })}
+                    style={{ position: 'relative' }}
+                  >
+                    {lineNumbers && (
+                      // Sits in the editor's left padding, so the text stays aligned with the textarea.
+                      <span
+                        aria-hidden
+                        style={{
+                          position: 'absolute',
+                          left: -GUTTER,
+                          width: GUTTER - 12,
+                          textAlign: 'right',
+                          color: theme.palette.text.disabled,
+                          userSelect: 'none',
+                        }}
+                      >
+                        {i + 1}
+                      </span>
+                    )}
                     {line.map((token, key) => (
                       <span key={key} {...getTokenProps({ token })} />
                     ))}
@@ -98,7 +122,9 @@ export const ScriptEditorInput = forwardRef<
         placeholder={placeholder}
         name={name}
         className={className}
-        padding={0}
+        padding={
+          lineNumbers ? { top: 0, right: 0, bottom: 0, left: GUTTER } : 0
+        }
         style={{
           ...(theme.typography.code as CSSProperties),
           width: '100%',

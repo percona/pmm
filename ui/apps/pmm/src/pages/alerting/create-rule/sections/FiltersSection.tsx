@@ -27,7 +27,6 @@ export const FiltersSection: FC<Props> = ({ template }) => {
 
   return (
     <Stack>
-      <Typography variant="h6">{Messages.sections.filters}</Typography>
       {usesClickHouse(template) && (
         <Typography
           variant="body2"

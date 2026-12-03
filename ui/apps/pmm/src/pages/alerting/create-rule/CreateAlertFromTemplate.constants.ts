@@ -1,7 +1,17 @@
 import { FilterType, Severity } from 'types/alert-templates.types';
 import { Messages } from './CreateAlertFromTemplate.messages';
 
-export const DEFAULT_DURATION_SECONDS = 60;
+// Pending period: how long the condition must hold before the alert fires.
+export const DEFAULT_PENDING_PERIOD = '1m';
+export const PENDING_PERIOD_OPTIONS = [
+  '1m',
+  '2m',
+  '5m',
+  '10m',
+  '15m',
+  '30m',
+  '1h',
+];
 
 // Evaluation interval mirrors Grafana: a Prometheus duration string with
 // quick-pick presets, validated as >= 10s and a multiple of 10s.

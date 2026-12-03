@@ -19,6 +19,11 @@ export enum TemplateSource {
   USER_API = 'TEMPLATE_SOURCE_USER_API',
 }
 
+export enum TemplateSourceKind {
+  BUILT_IN = 'builtIn',
+  CUSTOM = 'custom',
+}
+
 export enum FilterType {
   UNSPECIFIED = 'FILTER_TYPE_UNSPECIFIED',
   MATCH = 'FILTER_TYPE_MATCH',
@@ -137,11 +142,23 @@ export interface ListTemplatesResponse {
 
 export interface CreateTemplatePayload {
   yaml: string;
+  // Validate and return the templates without storing them.
+  dryRun?: boolean;
+}
+
+export interface CreateTemplateResponse {
+  templates: Template[];
 }
 
 export interface UpdateTemplatePayload {
   name: string;
   yaml: string;
+  // Validate and return the template without storing it.
+  dryRun?: boolean;
+}
+
+export interface UpdateTemplateResponse {
+  template: Template;
 }
 
 export interface DeleteTemplatePayload {

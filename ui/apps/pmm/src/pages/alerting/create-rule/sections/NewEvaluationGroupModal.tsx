@@ -9,10 +9,13 @@ import { Dialog, DialogTitle, TextInput } from '@percona/peak-ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { DEFAULT_INTERVAL } from '../CreateAlertFromTemplate.constants';
+import {
+  DEFAULT_INTERVAL,
+  EVALUATION_INTERVAL_OPTIONS,
+} from '../CreateAlertFromTemplate.constants';
 import { Messages } from '../CreateAlertFromTemplate.messages';
 import { getIntervalError } from '../CreateAlertFromTemplate.utils';
-import { EvaluationIntervalField } from './EvaluationIntervalField';
+import { DurationField } from './DurationField';
 
 interface Props {
   open: boolean;
@@ -91,7 +94,12 @@ export const NewEvaluationGroupModal: FC<Props> = ({
                 </Typography>
               </Stack>
               <Stack gap={0.5}>
-                <EvaluationIntervalField />
+                <DurationField
+                  name="interval"
+                  label={Messages.fields.interval}
+                  options={EVALUATION_INTERVAL_OPTIONS}
+                  helperText={Messages.intervalHelper}
+                />
                 <Typography variant="caption" color="text.secondary">
                   {Messages.newGroupModal.intervalDescription}
                 </Typography>
