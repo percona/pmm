@@ -25,6 +25,16 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
+func TestBuildCreateUserCommandIsIdempotent(t *testing.T) {
+	cmd := buildCreateUserCommand("pmm_automation", "s3cr3t-pwd", []extensionsRoleSpec{{Role: "root", DB: "admin"}})
+	assert.Contains(t, cmd, "getUser(user)", "the command checks for an existing user")
+	assert.Contains(t, cmd, "updateUser", "a lingering automation user has its password reset, not a silent no-op")
+	assert.Contains(t, cmd, "createUser", "a missing automation user is created")
+	assert.Contains(t, cmd, `"pmm_automation"`)
+	assert.Contains(t, cmd, `"s3cr3t-pwd"`)
+	assert.Contains(t, cmd, `{role: "root", db: "admin"}`)
+}
+
 func addMongoDBMember(t *testing.T, db *reform.DB, name, host, cluster, replicaSet string) *models.Service {
 	t.Helper()
 	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: name + "-node", Address: host})
