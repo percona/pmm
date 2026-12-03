@@ -18,6 +18,7 @@ package models
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -38,6 +39,26 @@ const (
 	pushMetricsTrue  = "((exporter_options ? 'push_metrics') AND (exporter_options->>'push_metrics')::boolean = true)"
 	pushMetricsFalse = "(NOT (exporter_options ? 'push_metrics') OR (exporter_options->>'push_metrics')::boolean = false)"
 )
+
+// timeZoneRegexp bounds the (unquoted) time_zone DSN parameter to characters
+// valid in a MySQL time zone: numeric offsets like +07:00, named zones like
+// Europe/Helsinki, or SYSTEM. Any surrounding quotes are stripped before the
+// match, so anything left outside this set is rejected to keep the value from
+// altering the SET time_zone=<value> command the driver issues.
+var timeZoneRegexp = regexp.MustCompile(`^[A-Za-z0-9_/+:-]+$`)
+
+// normalizeTimeZone strips at most one pair of matching surrounding quotes so a
+// caller may pass the value quoted or bare.
+func normalizeTimeZone(v string) string {
+	v = strings.TrimSpace(v)
+	if len(v) > 1 {
+		first, last := v[0], v[len(v)-1]
+		if (first == '\'' && last == '\'') || (first == '"' && last == '"') {
+			v = v[1 : len(v)-1]
+		}
+	}
+	return v
+}
 
 // environmentVariableNamesError maps a SetEnvironmentVariableNames failure onto a gRPC status. Only
 // a name the caller actually sent is the caller's fault; anything else is a server-side failure and
@@ -61,15 +82,31 @@ type MySQLOptionsParams interface {
 	GetExtraDsnParams() map[string]string
 }
 
-// ValidateMySQLExtraDSNParams fails on extra DSN parameters that are not supported, so they never reach the MySQL config.
-func ValidateMySQLExtraDSNParams(params map[string]string) error {
-	for k := range params {
-		switch k {
-		case "allowCleartextPasswords":
-			continue
-		default:
-			return status.Errorf(codes.InvalidArgument, "Unsupported DSN parameter: %s", k)
+// MySQLOptionsFromRequest creates MySQLOptions object from request.
+func MySQLOptionsFromRequest(params MySQLOptionsParams) (MySQLOptions, error) {
+	extraDSNParams := params.GetExtraDsnParams()
+	if extraDSNParams != nil {
+		// keep a list of "supported" parameters and fail early if there are unsupported ones.
+		// this prevents unsupported parameters from being passed to the mysql config.
+		// normalize into a copy so the caller's map is left untouched.
+		normalized := make(map[string]string, len(extraDSNParams))
+		for k, v := range extraDSNParams {
+			switch k {
+			case "allowCleartextPasswords":
+				normalized[k] = v
+			case "time_zone":
+				tz := normalizeTimeZone(v)
+				if !timeZoneRegexp.MatchString(tz) {
+					return MySQLOptions{}, status.Errorf(codes.InvalidArgument, "Invalid time_zone value: %s", v)
+				}
+				// store the canonical single-quoted form so every consumer issues
+				// a valid SET time_zone='<value>' regardless of how it was passed.
+				normalized[k] = "'" + tz + "'"
+			default:
+				return MySQLOptions{}, status.Errorf(codes.InvalidArgument, "Unsupported DSN parameter: %s", k)
+			}
 		}
+		extraDSNParams = normalized
 	}
 
 	return nil
@@ -86,7 +123,7 @@ func MySQLOptionsFromRequest(params MySQLOptionsParams) (MySQLOptions, error) {
 		TLSCa:          params.GetTlsCa(),
 		TLSCert:        params.GetTlsCert(),
 		TLSKey:         params.GetTlsKey(),
-		ExtraDSNParams: params.GetExtraDsnParams(),
+		ExtraDSNParams: extraDSNParams,
 	}, nil
 }
 

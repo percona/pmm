@@ -25,6 +25,7 @@ var (
 	MysqlExporterPluginCollector  FeatureVersion = MustParse("2.36.0-0")
 	NomadAgentSupportVersion      FeatureVersion = MustParse("3.2.0-0")
 	MongoDBRtaAgentSupportVersion FeatureVersion = MustParse("3.7.0-0")
+	MysqlExporterTimeZone         FeatureVersion = MustParse("3.12.0-0")
 	// MySQLRtaAgentSupportVersion is the first pmm-agent release with the MySQL RTA collector.
 	MySQLRtaAgentSupportVersion FeatureVersion = MustParse("3.12.0-0")
 
