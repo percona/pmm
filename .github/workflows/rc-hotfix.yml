@@ -1,0 +1,119 @@
+name: RC hotfix
+
+# A PR merged to main with the rc-hotfix label is cherry-picked to the release branch of the
+# release in progress (the newest pmm-X.Y.Z branch with no vX.Y.Z tag), so the next RC has it.
+on:
+  pull_request_target:
+    types: [closed, labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  cherry-pick:
+    name: Cherry-pick to the release in progress
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'main' &&
+      ((github.event.action == 'labeled' && github.event.label.name == 'rc-hotfix') ||
+       (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'rc-hotfix')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      SHA: ${{ github.event.pull_request.merge_commit_sha }}
+      PR: ${{ github.event.pull_request.number }}
+
+    steps:
+      - name: Find the release in progress
+        id: release
+        run: |
+          repo="https://github.com/${GITHUB_REPOSITORY}"
+          branch=$(git ls-remote --heads "$repo" 'pmm-3.*' | sed 's#.*refs/heads/##' \
+            | grep -E '^pmm-[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          if [ -z "$branch" ] || git ls-remote --exit-code --tags "$repo" "refs/tags/v${branch#pmm-}" >/dev/null; then
+            echo "result=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      # ROBOT_TOKEN, unlike GITHUB_TOKEN, can push to the protected release branch.
+      - name: Check out the release branch
+        if: steps.release.outputs.branch != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.release.outputs.branch }}
+          token: ${{ secrets.ROBOT_TOKEN }}
+
+      - name: Cherry-pick the merge commit
+        id: apply
+        if: steps.release.outputs.branch != ''
+        env:
+          BRANCH: ${{ steps.release.outputs.branch }}
+        run: |
+          git config user.name "GitHub Action"
+          git config user.email "github-action@users.noreply.github.com"
+          git fetch --depth=2 origin "$SHA"
+          # A merge commit (not squash or rebase) is picked against its main-line parent.
+          mainline=()
+          if [ "$(git rev-list --parents -n 1 "$SHA" | wc -w)" -gt 2 ]; then
+            mainline=(-m 1)
+          fi
+          # No concurrency group: GitHub keeps only one pending run per group and cancels the rest.
+          # A push that loses the race re-applies on the new tip instead.
+          for attempt in 1 2 3; do
+            if [ "$attempt" -gt 1 ]; then
+              git fetch --depth=1 origin "$BRANCH"
+              git reset --hard FETCH_HEAD
+            fi
+            if ! git cherry-pick --no-commit "${mainline[@]}" "$SHA"; then
+              git cherry-pick --abort || git reset --hard
+              echo "result=conflict" >> "$GITHUB_OUTPUT"
+              exit 1
+            fi
+            # next.md holds unreleased notes; the release branch keeps its own.
+            git checkout HEAD -- documentation/docs/release-notes/next.md 2>/dev/null || true
+            if git diff --cached --quiet; then
+              echo "result=present" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git commit --author="$(git log -1 --format='%an <%ae>' "$SHA")" \
+              -m "$(git log -1 --format=%s "$SHA")" \
+              -m "(cherry picked from commit $SHA)"
+            if git push origin "HEAD:$BRANCH"; then
+              echo "result=pushed" >> "$GITHUB_OUTPUT"
+              echo "commit=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "result=rejected" >> "$GITHUB_OUTPUT"
+          exit 1
+
+      - name: Report on the PR
+        if: always() && (steps.apply.outputs.result != '' || steps.release.outputs.result != '')
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        continue-on-error: true
+        env:
+          BRANCH: ${{ steps.release.outputs.branch }}
+          RESULT: ${{ steps.apply.outputs.result || steps.release.outputs.result }}
+          COMMIT: ${{ steps.apply.outputs.commit }}
+        with:
+          retries: 3
+          script: |
+            const { BRANCH, RESULT, COMMIT, SHA } = process.env;
+            const manual = `Open a PR against \`${BRANCH}\` by hand: \`git cherry-pick -x ${SHA}\` on a branch from \`${BRANCH}\`, `
+              + `resolve the conflicts, and label it for the release.`;
+            const body = {
+              pushed: `Cherry-picked to \`${BRANCH}\` as ${COMMIT}; the next RC build has it.`,
+              present: `\`${BRANCH}\` already has these changes; nothing was picked.`,
+              none: `No release is in progress (the newest release branch is already tagged), so nothing was picked.`,
+              conflict: `The changes do not apply cleanly to \`${BRANCH}\`. ${manual}`,
+              rejected: `The push to \`${BRANCH}\` was rejected. ${manual}`,
+            }[RESULT];
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: Number(process.env.PR),
+              body: `**rc-hotfix:** ${body}`,
+            });
