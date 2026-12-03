@@ -26,7 +26,7 @@ Control connection settings, TLS, query collection, metric collectors, and servi
 | `--port`<br>(port number) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `--socket`<br>(Unix socket path) | ✓ | | | | | |
 | `--database`<br>(database name) | | ✓ | | | | |
-| `--extra-dsn`<br>(additional DSN parameters) | ✓ | | | | | |
+| `--extra-dsn-params`<br>(additional DSN parameters) | ✓ | | | | | |
 | `--connection-timeout`<br>(connection timeout, e.g. `2s`, `5s`) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `--listen-port`<br>(metrics listen port) | | | | | | ✓ |
 | `--scheme`<br>(http/https) | | | | | | ✓ |
@@ -108,7 +108,7 @@ Connect to MySQL using TCP or socket:
 | `--socket` | Path to MySQL socket | |
 | `--username` | MySQL username | |
 | `--password` | MySQL password | |
-| `--extra-dsn` | Additional DSN parameters | |
+| `--extra-dsn-params` | Additional DSN parameters as comma-separated `key=value` pairs. Supported keys: `allowCleartextPasswords`, `time_zone` | |
 | `--connection-timeout` | How long PMM waits before giving up on a connection attempt (e.g. `2s`, `5s`). Useful for remote or high-latency databases. | `2s` |
 
 Find the socket path:
@@ -120,11 +120,32 @@ mysql -u root -p -e "select @@socket"
 Enable cleartext authentication for PAM or external auth:
 
 ```bash
-pmm-admin add mysql --extra-dsn="allowCleartextPasswords=1" ...
+pmm-admin add mysql --extra-dsn-params="allowCleartextPasswords=1" ...
 ```
 
 !!! caution "Security warning"
     Cleartext authentication transmits passwords without encryption. Use only with TLS or on trusted networks.
+
+#### Set the connection time zone
+
+Set the session time zone of the connections that PMM opens to MySQL. This matters for [custom queries](../../../install-pmm/install-pmm-client/connect-database/mysql/custom_queries.md) that compare time values with `NOW()`, such as the age of an open transaction in `information_schema.innodb_trx`:
+
+```bash
+pmm-admin add mysql --extra-dsn-params="time_zone=SYSTEM" ...
+```
+
+The `time_zone` value is one of the following:
+
+- a UTC offset, such as `+07:00` or `-03:30`
+- a named time zone, such as `Europe/Helsinki`
+- `SYSTEM`, the system time zone of the MySQL host
+
+You can pass the value with or without single quotes: `time_zone=+07:00` and `time_zone='+07:00'` both work.
+
+A named time zone works only if the time zone tables are loaded on the MySQL server. Otherwise, the connection check fails with `Unknown or incorrect time zone`.
+
+!!! note "PMM Client 3.12.0 or later"
+    Starting with PMM Client 3.12.0, `mysqld_exporter` applies `time_zone` to its connections. On PMM Client 3.2.0 to 3.11.x, `mysqld_exporter` ignores the setting.
 
 ### TLS options
 
