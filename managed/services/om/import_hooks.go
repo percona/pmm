@@ -200,8 +200,8 @@ func insertImportedMembers(tx *reform.TX, op *models.OmOperation, params importP
 		err := tx.Insert(&models.OmClusterMember{
 			ID: member.MemberID, ClusterID: params.ClusterID, ReplicaSetRef: &replicaSetRef,
 			Process: models.OmMemberMongod, Host: member.Host, RSMemberID: &rsMemberID,
-			State: models.OmMemberAccepted, NodeID: member.NodeID, ServiceID: member.ServiceID,
-			AddedByOperation: op.ID,
+			IsArbiter: member.IsArbiter, State: models.OmMemberAccepted,
+			NodeID: member.NodeID, ServiceID: member.ServiceID, AddedByOperation: op.ID,
 		})
 		if err != nil {
 			return err

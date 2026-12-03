@@ -51,9 +51,6 @@ const (
 	factReplSetConfig = "import.replset_config"
 )
 
-// importFactMaxAge bounds how old an import-readiness fact may be before it reads as missing.
-const importFactMaxAge = 5 * time.Minute
-
 // importDeadline bounds how long an import may stay queued and running before it is timed out.
 const importDeadline = 30 * time.Minute
 
@@ -124,7 +121,7 @@ func ImportKind() OperationKind {
 		OnEnterRunning: importOnEnterRunning,
 		OnSucceeded:    importOnSucceeded,
 		OnTerminal:     importOnTerminal,
-		CheckSet:       func(op *models.OmOperation) CheckSet { return importCheckSet(op) },
+		CheckSet:       importCheckSet,
 		SealPlan:       importSealPlan,
 		Subjects:       importSubjects,
 		RequiresVerify: importRequiresVerify,
