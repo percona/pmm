@@ -1054,6 +1054,18 @@ message TriggerImportResponse {
   optional string show_command = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
 }
 
+// TriggerReleaseRequest asks to release one managed cluster back to monitored.
+message TriggerReleaseRequest {
+  // The managed cluster to release.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// TriggerReleaseResponse acknowledges a checking release operation, before anything is removed.
+message TriggerReleaseResponse {
+  // The release operation's id. Poll GetOperation for its progress.
+  string operation_id = 1;
+}
+
 // ConfirmUninstallLivePlanRequest asks to re-seal an uninstall plan that readiness blocked on drift to
 // the hosts' live package sets, so the operator adopts what is on the hosts now and readiness re-runs.
 message ConfirmUninstallLivePlanRequest {
@@ -2121,6 +2133,18 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Import a replica set as a managed cluster"
       description: "Records a checking import operation that adopts an already-running replica set, from a seed MongoDB service PMM monitors, as a managed cluster. PMM restarts no member and changes no data; it scans the set, reports what it found, and -- once the operator confirms -- creates its automation user. Returns as soon as the operation is recorded. Poll GetOperation for progress."
+    };
+  }
+
+  // TriggerRelease starts releasing a managed cluster back to monitored, undoing what PMM created to manage it.
+  rpc TriggerRelease(TriggerReleaseRequest) returns (TriggerReleaseResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}:release"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Release a managed cluster"
+      description: "Records a checking release operation that stops PMM managing a cluster and hands it back to monitored, undoing what PMM created to manage it: it drops PMM's automation user and deletes its stored secrets. It changes no data and restarts no member; the cluster keeps running. Returns as soon as the operation is recorded; the operator confirms it before anything is removed. Poll GetOperation for progress."
     };
   }
 }
