@@ -173,7 +173,7 @@ const RealtimeOverviewPage: FC = () => {
             hideCommit
           );
           const setToggleFilter = (
-            filter: typeof BLOCKED_ONLY_FILTER,
+            filter: { id: string; value: string },
             on: boolean
           ) =>
             table.setColumnFilters((filters) =>
