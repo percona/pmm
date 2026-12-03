@@ -1992,6 +1992,12 @@ END $$`,
   (purpose, project_id, COALESCE(discriminator, ''))
   WHERE generation = 'current' AND cluster_id IS NULL AND project_id IS NOT NULL AND operation_id IS NULL`,
 	},
+	137: {
+		// Operations for MongoDB (PMM-16016): record which members are arbiters, so the UI and a
+		// per-member operation can tell an arbiter apart from a data-bearing mongod.
+		`ALTER TABLE om_cluster_members ADD COLUMN is_arbiter BOOLEAN NOT NULL DEFAULT false`,
+		`ALTER TABLE om_cluster_members ALTER COLUMN is_arbiter DROP DEFAULT`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
