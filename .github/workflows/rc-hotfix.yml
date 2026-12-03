@@ -94,6 +94,10 @@ jobs:
               echo "::error::cherry-pick failed (exit $pick)"
               exit 1
             elif [ "$pick" -eq 1 ]; then
+              if [ -z "$(git diff --name-only --diff-filter=U)" ]; then
+                echo "::error::cherry-pick failed without a conflict"
+                exit 1
+              fi
               git checkout HEAD -- "$NEXT_MD" 2>/dev/null || true
               if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
                 git cherry-pick --abort || git reset --hard
