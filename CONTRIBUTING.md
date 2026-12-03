@@ -206,7 +206,7 @@ Once your PR is created, please do the following:
 
 PMM is quite a complex project, it consists of many different repos described above. A Feature Build (FB) is a way to put everything together, build all components, run tests and, finally, build client and server containers.
 
-Please see: [How to create a feature build](https://github.com/Percona-Lab/pmm-submodules/blob/v3/README.md#how-to-create-a-feature-build)
+Please see: [How to create a feature build](https://github.com/Percona-Lab/pmm-submodules/blob/main/README.md#how-to-create-a-feature-build)
 
 ### The Goals of Feature Builds
 
