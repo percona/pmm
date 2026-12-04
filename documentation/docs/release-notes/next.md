@@ -51,6 +51,8 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 - [PMM-15901](https://perconadev.atlassian.net/browse/PMM-15901): Fixed an issue where the [Node Summary](../reference/dashboards/dashboard-node-summary.md) dashboard could show information about the wrong node, or miss some of its services. The dashboard now correctly shows the system details of the node you select instead of PMM Server, and lists all its monitored services, including arbiters, ProxySQL and Valkey, with whether each one is up or down. It also has new **Disk Operations** and **Disk IO Utilization** panels, so you can spot when the node's disks are overloaded.
 
+- [PMM-16013](https://perconadev.atlassian.net/browse/PMM-16013): Fixed an issue where an Admin without the Grafana Admin role could create [PMM Dump](../troubleshoot/pmm_dump.md) datasets but not download them. Admins can now download datasets, unless access control is on and their roles limit the data they can see.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
