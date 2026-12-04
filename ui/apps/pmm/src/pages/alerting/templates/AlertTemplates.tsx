@@ -58,7 +58,7 @@ import { AlertTemplatesModalType } from './AlertTemplates.types';
 
 export const AlertTemplates: FC = () => {
   const { user } = useUser();
-  const canManage = !!user?.isPMMAdmin;
+  const canManage = !!user?.isEditor;
   const navigate = useNavigate();
   const { data, isLoading, isError } = useAlertTemplates({ reload: true });
   const [modal, setModal] = useState<AlertTemplatesModalType>(null);
@@ -410,7 +410,7 @@ export const AlertTemplates: FC = () => {
           template={detailsTemplate}
           onClose={() => setDetails()}
           navigation={navigation}
-          onCreateRule={handlers.onCreateRule}
+          onCreateRule={canManage ? handlers.onCreateRule : undefined}
           onDuplicate={canManage ? handlers.onDuplicate : undefined}
           onDownload={download}
         />

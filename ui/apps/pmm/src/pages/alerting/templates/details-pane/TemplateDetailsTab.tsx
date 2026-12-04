@@ -12,8 +12,8 @@ import { TemplateOverview } from './TemplateOverview';
 import { Messages } from './TemplateDetailsPane.messages';
 
 export interface TemplateDetailsActions {
-  onCreateRule: (template: Template) => void;
-  // Unset when the user may not add templates.
+  // Unset when the user may not create rules or add templates.
+  onCreateRule?: (template: Template) => void;
   onDuplicate?: (template: Template) => void;
   onDownload: (template: Template) => void;
 }
@@ -52,14 +52,16 @@ export const TemplateDetailsTab: FC<Props> = ({
           </Typography>
         </Stack>
         <Stack direction="row" gap={1} flexWrap="wrap">
-          <Button
-            variant="contained"
-            startIcon={<AddAlertOutlinedIcon />}
-            data-testid="template-details-create-rule"
-            onClick={() => onCreateRule(template)}
-          >
-            {Messages.actions.createRule}
-          </Button>
+          {onCreateRule && (
+            <Button
+              variant="contained"
+              startIcon={<AddAlertOutlinedIcon />}
+              data-testid="template-details-create-rule"
+              onClick={() => onCreateRule(template)}
+            >
+              {Messages.actions.createRule}
+            </Button>
+          )}
           {onDuplicate && (
             <Button
               variant="outlined"

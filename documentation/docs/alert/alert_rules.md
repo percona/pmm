@@ -19,7 +19,10 @@ You can pick a built-in template, described in the [list of available alert temp
 
 ### Prerequisites
 
-Before you create alert rules, make sure that **Percona Alerting** is enabled in **Configuration > Settings > Advanced settings**. When it's disabled, the **Alerting** page shows only Grafana-managed alert rules, and you can't create alerts from PMM templates.
+Before you create alert rules, make sure that:
+
+- You have the **Editor** or **Admin** role.
+- **Percona Alerting** is enabled in **Configuration > Settings > Advanced settings**. When it's disabled, the **Alerting** page shows only Grafana-managed alert rules, and you can't create alerts from PMM templates.
 
 ### Create the rule
 

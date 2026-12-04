@@ -7,6 +7,8 @@ import {
 } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { TestWrapper } from 'utils/testWrapper';
+import { TEST_USER_EDITOR, TEST_USER_VIEWER } from 'utils/testStubs';
+import type { User } from 'types/user.types';
 import {
   wrapWithQueryProvider,
   wrapWithSnackbarProvider,
@@ -73,9 +75,12 @@ const LocationDisplay = () => {
   return <div data-testid="location">{search}</div>;
 };
 
-const renderPage = (url = '/') =>
+const renderPage = (url = '/', user?: User) =>
   render(
-    <TestWrapper routerProps={{ initialEntries: [url] }}>
+    <TestWrapper
+      routerProps={{ initialEntries: [url] }}
+      {...(user && { userContext: { isLoading: false, user } })}
+    >
       {wrapWithQueryProvider(
         wrapWithSnackbarProvider(
           <>
@@ -146,6 +151,37 @@ describe('AlertTemplates', () => {
     await waitFor(() =>
       expect(screen.getByTestId('add-alert-template')).toBeInTheDocument()
     );
+  });
+
+  it('lets editors manage templates', async () => {
+    renderPage('/', TEST_USER_EDITOR);
+    await waitFor(() =>
+      expect(screen.getAllByTestId('template-actions-menu')).toHaveLength(2)
+    );
+    expect(screen.getByTestId('add-alert-template')).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByTestId('template-actions-menu')[1]);
+    expect(
+      await screen.findByTestId('edit-alert-template')
+    ).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByTestId('delete-alert-template')).toBeInTheDocument();
+  });
+
+  it('leaves viewers read-only, without rule creation', async () => {
+    renderPage('/', TEST_USER_VIEWER);
+    await waitFor(() =>
+      expect(screen.getAllByTestId('template-actions-menu')).toHaveLength(2)
+    );
+    expect(screen.queryByTestId('add-alert-template')).toBeNull();
+    expect(screen.queryByTestId('create-alert-rule')).toBeNull();
+
+    fireEvent.click(screen.getAllByTestId('template-actions-menu')[1]);
+    expect(
+      await screen.findByTestId('view-alert-template')
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('duplicate-alert-template')).toBeNull();
+    expect(screen.queryByTestId('edit-alert-template')).toBeNull();
+    expect(screen.queryByTestId('delete-alert-template')).toBeNull();
   });
 
   it('disables edit and hides delete for built-in templates', async () => {

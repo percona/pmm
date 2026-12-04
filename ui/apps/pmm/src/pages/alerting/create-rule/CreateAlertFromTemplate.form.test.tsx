@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 import { TestWrapper } from 'utils/testWrapper';
+import { TEST_USER_VIEWER } from 'utils/testStubs';
 import {
   wrapWithQueryProvider,
   wrapWithSnackbarProvider,
@@ -289,6 +290,17 @@ describe('CreateAlertFromTemplate form', () => {
     expect(
       await screen.findByText('Must be at least the evaluation interval (1m)')
     ).toBeInTheDocument();
+  });
+
+  it('tells viewers they have no access', () => {
+    render(
+      <TestWrapper userContext={{ isLoading: false, user: TEST_USER_VIEWER }}>
+        {wrapWithQueryProvider(<CreateAlertFromTemplate />)}
+      </TestWrapper>
+    );
+
+    expect(screen.getByTestId('unauthorized')).toBeInTheDocument();
+    expect(screen.queryByTestId('create-rule-submit')).toBeNull();
   });
 
   it('puts Create alert rule before Cancel in the footer', async () => {

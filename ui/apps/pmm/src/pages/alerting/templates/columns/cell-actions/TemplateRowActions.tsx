@@ -53,16 +53,18 @@ export const TemplateRowActions: FC<Props> = ({
       justifyContent="center"
       gap={0.5}
     >
-      <Tooltip title={Messages.actions.createRule} arrow>
-        <IconButton
-          size="small"
-          aria-label={Messages.actions.createRule}
-          data-testid="create-alert-rule"
-          onClick={() => onCreateRule(template)}
-        >
-          <AddAlertOutlinedIcon fontSize="small" />
-        </IconButton>
-      </Tooltip>
+      {canManage && (
+        <Tooltip title={Messages.actions.createRule} arrow>
+          <IconButton
+            size="small"
+            aria-label={Messages.actions.createRule}
+            data-testid="create-alert-rule"
+            onClick={() => onCreateRule(template)}
+          >
+            <AddAlertOutlinedIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
       <RowOverflowMenu
         label={Messages.actions.more}
         data-testid="template-actions-menu"

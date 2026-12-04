@@ -22,4 +22,4 @@ To configure your PMM Server’s Public Address, select  **Configuration > Setti
 
 ## Alert templates can't be edited
 
-Built-in templates and templates loaded from `/srv/alerting/templates` are read-only. To change one, [duplicate it](../alert/templates_list.md#duplicate-a-template) and edit the copy. You can [edit](../alert/templates_list.md#edit-a-template) custom templates that you added on the **Alerts > Templates** page or through the API, if you're a PMM administrator.
+Built-in templates and templates loaded from `/srv/alerting/templates` are read-only. To change one, [duplicate it](../alert/templates_list.md#duplicate-a-template) and edit the copy. You can [edit](../alert/templates_list.md#edit-a-template) custom templates that you added on the **Alerts > Templates** page or through the API, if you have the **Editor** or **Admin** role.

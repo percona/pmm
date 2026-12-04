@@ -13,6 +13,7 @@ import {
 } from 'hooks/api/useAlertTemplates';
 import { useFolders } from 'hooks/api/useFolders';
 import { Severity } from 'types/alert-templates.types';
+import { OrgRole } from 'types/user.types';
 import { PMM_ALERTING_TEMPLATES_PATH } from 'lib/constants';
 import { Messages } from './CreateAlertFromTemplate.messages';
 import {
@@ -164,7 +165,7 @@ export const CreateAlertFromTemplate: FC = () => {
   ];
 
   return (
-    <Page title={Messages.title}>
+    <Page title={Messages.title} roles={[OrgRole.Editor, OrgRole.Admin]}>
       <FormProvider {...methods}>
         <Stack
           component="form"

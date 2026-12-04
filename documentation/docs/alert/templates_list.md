@@ -19,7 +19,7 @@ To reset the list, click :material-filter-off-outline: **Clear filters**. The fi
 
 ![Alert templates page](../images/alert-templates-list.png)
 
-Each row also has a **Create alert rule** button and a :material-dots-vertical: **More actions** menu with **View details**, **Duplicate**, **Copy YAML** and **Download .yaml**. For PMM administrators, the menu also has **Edit** and **Delete**. To download several templates at once, select their rows and click **Download .yaml**.
+Each row has a :material-dots-vertical: **More actions** menu with **View details**, **Copy YAML** and **Download .yaml**. With the **Editor** or **Admin** role, each row also has a **Create alert rule** button, and the menu also has **Duplicate**, **Edit** and **Delete**. To download several templates at once, select their rows and click **Download .yaml**.
 
 ## View a template
 
@@ -27,8 +27,8 @@ Click a row to open the template details at the bottom of the page. The **Detail
 
 From the details, you can:
 
-- Click **Create alert rule** to [create an alert rule from the template](alert_rules.md#create-an-alert-rule).
-- Click **Duplicate** to [make an editable copy](#duplicate-a-template). This button is available to PMM administrators.
+- Click **Create alert rule** to [create an alert rule from the template](alert_rules.md#create-an-alert-rule). This button is available with the **Editor** or **Admin** role.
+- Click **Duplicate** to [make an editable copy](#duplicate-a-template). This button is available with the **Editor** or **Admin** role.
 - Click **Download .yaml** to save the template as a file.
 - Use the arrow buttons to move to the previous or next template in the list.
 - Click :material-share-variant-outline: **Copy link** to copy a link that opens the page with this template's details.
@@ -37,7 +37,7 @@ From the details, you can:
 
 ## Add a template
 
-To add a template, you must be a PMM administrator. You can also store template files in the `/srv/alerting/templates` directory, where PMM loads them at startup. For the fields that a template contains, see [Define a custom template](alert_rules.md#define-a-custom-template).
+To add a template, you need the **Editor** or **Admin** role. You can also store template files in the `/srv/alerting/templates` directory, where PMM loads them at startup. For the fields that a template contains, see [Define a custom template](alert_rules.md#define-a-custom-template).
 
 To add a template on the **Alerts > Templates** page:
 {.power-number}
@@ -51,7 +51,7 @@ The template appears in the list with the **Custom** source.
 
 ## Duplicate a template
 
-Built-in templates are read-only. To change one, duplicate it and edit the copy. You must be a PMM administrator to duplicate a template.
+Built-in templates are read-only. To change one, duplicate it and edit the copy. To duplicate a template, you need the **Editor** or **Admin** role.
 
 To duplicate a template:
 {.power-number}
@@ -62,7 +62,7 @@ To duplicate a template:
 
 ## Edit a template
 
-PMM administrators can edit custom templates that were added on the **Alerts > Templates** page or through the API. Templates loaded from `/srv/alerting/templates` are read-only, like the built-in ones.
+With the **Editor** or **Admin** role, you can edit custom templates that were added on the **Alerts > Templates** page or through the API. Templates loaded from `/srv/alerting/templates` are read-only, like the built-in ones.
 
 To edit a template:
 {.power-number}
