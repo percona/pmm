@@ -91,9 +91,39 @@ for kind, items in json.load(sys.stdin).items():
   done <<<"$agents"
 }
 
+# The image's pmm-managed, built from main, migrates a new volume first, past this branch's
+# migration 130, so the table of pinned and shared answers is created here when it is missing.
+repair_home_views() {
+  local present
+  present=$(docker exec pmm-server psql -U pmm-managed -d pmm-managed -At -c "SELECT to_regclass('home_views') IS NOT NULL")
+  if [[ "$present" == "t" ]]; then
+    echo "Table home_views already present"
+    return
+  fi
+  echo "Creating table home_views, which this branch's migration 130 would have created"
+  docker exec -i pmm-server psql -U pmm-managed -d pmm-managed -v ON_ERROR_STOP=1 -q <<'SQL'
+CREATE TABLE home_views (
+  id VARCHAR NOT NULL,
+  user_id INTEGER NOT NULL,
+  user_login VARCHAR NOT NULL,
+  kind VARCHAR NOT NULL,
+  title VARCHAR NOT NULL,
+  spec JSONB NOT NULL,
+  range_from TIMESTAMP,
+  range_to TIMESTAMP,
+  position INTEGER,
+  created_at TIMESTAMP NOT NULL,
+  updated_at TIMESTAMP NOT NULL,
+  PRIMARY KEY (id)
+);
+CREATE INDEX home_views_user_kind_idx ON home_views (user_id, kind);
+SQL
+}
+
 start_databases
 connect_pmm_server
 start_replication
 register_services
 repair_pmm_postgresql
+repair_home_views
 echo "Done. Let the load run for at least 20 minutes before running stage.sh."
