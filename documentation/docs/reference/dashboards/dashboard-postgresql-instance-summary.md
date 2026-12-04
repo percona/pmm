@@ -38,8 +38,8 @@ Shows tuple operation rates (fetched, returned, inserted, updated, deleted) as h
 Shows a detailed table of recent queries with execution times, sorted by performance. Focus optimization efforts on queries with the highest execution times. This table helps you identify specific slow queries that need indexing or rewriting for better performance.
 
 ## Top 10 Biggest Databases
-Shows the ten databases that use the most disk space on the instance. PMM measures the sizes for this table at the low [metrics resolution](../../configure-pmm/metrics_res.md), because measuring every database is expensive on an instance with many databases. The sizes can be up to about an hour old.
+Shows the ten databases that use the most disk space on the instance. PMM measures the sizes for this table at the low [metrics resolution](../../configure-pmm/metrics_res.md), because measuring every database is expensive on an instance with many databases.
 
-With PMM Client 3.12.0 or later, the table doesn't include `template0`, `template1`, or the `rdsadmin`, `cloudsqladmin` and `azure_maintenance` databases that cloud providers use for administration.
+Starting with PMM 3.12.0, the table doesn't include `template0`, `template1`, or the `rdsadmin`, `cloudsqladmin` and `azure_maintenance` databases that cloud providers use for administration. For a service that an older PMM Client monitors, the table keeps showing them until you upgrade that PMM Client.
 
 To use database sizes in your own dashboards and alerts, query the `pg_custom_database_size_custom_bytes` metric.
