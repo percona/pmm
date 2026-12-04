@@ -140,6 +140,16 @@ func TestConnectionChecker(t *testing.T) {
 				Timeout: durationpb.New(3 * time.Second),
 			},
 		},
+		{
+			// Credentials against an arbiter fail SCRAM because it stores no users; the check
+			// recognises the arbiter and succeeds rather than reporting an auth failure.
+			name: "MongoDB arbiter with credentials",
+			req: &agentv1.CheckConnectionRequest{
+				Dsn:     "mongodb://root:root-password@127.0.0.1:27025/admin?connectTimeoutMS=1000&directConnection=true",
+				Type:    inventoryv1.ServiceType_SERVICE_TYPE_MONGODB_SERVICE,
+				Timeout: durationpb.New(3 * time.Second),
+			},
+		},
 
 		{
 			name: "PostgreSQL",
