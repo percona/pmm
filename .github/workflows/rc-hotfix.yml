@@ -123,7 +123,7 @@ jobs:
           exit 1
 
       - name: Report on the PR
-        if: always() && (steps.apply.outputs.result != '' || steps.release.outputs.result != '')
+        if: ${{ !cancelled() }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         continue-on-error: true
         env:
@@ -131,6 +131,7 @@ jobs:
           RESULT: ${{ steps.apply.outputs.result || steps.release.outputs.result }}
           COMMIT: ${{ steps.apply.outputs.commit }}
           MAINLINE: ${{ steps.apply.outputs.mainline }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         with:
           retries: 3
           script: |
@@ -145,7 +146,8 @@ jobs:
               rejected: `The push to \`${BRANCH}\` was rejected. ${manual}`,
               rebase: `This PR was rebase-merged, so its ${process.env.COMMITS} commits are not one commit on main. `
                 + `Open a PR against \`${BRANCH}\` by hand with all of them.`,
-            }[RESULT];
+            }[RESULT] || `The job failed before it could pick this PR (${process.env.RUN_URL}). `
+              + `Pick it by hand onto the release branch: \`git cherry-pick -x ${MAINLINE}${SHA}\`.`;
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
