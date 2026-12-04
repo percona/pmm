@@ -23,7 +23,12 @@ import Stack from '@mui/material/Stack';
 import { EmptyState } from '../components/EmptyState';
 import { OmError } from '../components/OmError';
 import { SnapshotBar } from '../components/SnapshotBar';
-import { useOmBootstrapRuns } from '../inventoryHooks';
+import { WINDOWED_RUN_LIMIT } from '../inventory';
+import {
+  useOmBootstrapRuns,
+  useOmInventoryRuns,
+  useOmInventoryServices,
+} from '../inventoryHooks';
 import { toClusterRows } from '../topology';
 import { useOmTopology } from '../topologyHooks';
 import type { OmClusterRow, OmTopologySnapshotEnvelope } from '../types';
@@ -54,15 +59,29 @@ const ClusterDetails = ({
   const alerts = useClusterAlerts(cluster);
   const recommendations = useClusterRecommendations(cluster);
   const installs = useOmBootstrapRuns();
+  const scans = useOmInventoryRuns({
+    period: 'week',
+    limit: WINDOWED_RUN_LIMIT,
+  });
+  const inventoryServices = useOmInventoryServices();
   const events = useMemo(
     () =>
       clusterEvents({
         cluster,
         alerts: alerts.data ?? [],
         installs: installs.data ?? [],
+        scans: scans.data ?? [],
+        inventoryServices: inventoryServices.data ?? [],
         lastBackupAt: metrics.data?.lastBackupAt,
       }),
-    [cluster, alerts.data, installs.data, metrics.data?.lastBackupAt]
+    [
+      cluster,
+      alerts.data,
+      installs.data,
+      scans.data,
+      inventoryServices.data,
+      metrics.data?.lastBackupAt,
+    ]
   );
   const replicaSetLike = cluster.type !== 'CLUSTER_TYPE_SHARDED';
 

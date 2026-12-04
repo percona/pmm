@@ -153,9 +153,14 @@ export const Messages = {
       operations: 'Operations',
       monitoring: 'Monitoring',
       pbm: 'PBM',
+      inventory: 'Inventory',
     },
     install: (version: string, status: string) =>
       `MongoDB ${version} install ${status.replace('_', ' ')}`,
+    scanFailed: (count: number) =>
+      count === 1
+        ? 'Inventory scan failed'
+        : `Inventory scan failed ${count} times in a row`,
     memberDown: 'Stopped reporting; last seen up',
     backupCompleted: 'Backup completed',
   },

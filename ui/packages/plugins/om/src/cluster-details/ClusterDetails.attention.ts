@@ -15,7 +15,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { OmClusterRow, OmGetBootstrapRunResponse } from '../types';
+import type {
+  OmClusterRow,
+  OmGetBootstrapRunResponse,
+  OmInventoryRun,
+  OmInventoryService,
+  OmTopologyRunStatus,
+} from '../types';
 import { Messages } from './ClusterDetails.messages';
 import type {
   AttentionSeverity,
@@ -24,7 +30,7 @@ import type {
   Recommendation,
 } from './ClusterDetails.types';
 import { clusterDisplayName } from '../fleet-clusters-tab/FleetClustersTab.utils';
-import { memberHost } from './ClusterDetails.utils';
+import { memberHost, memberServiceIds } from './ClusterDetails.utils';
 
 /** What Grafana's Alertmanager API answers for one firing alert. */
 export interface AlertmanagerAlert {
@@ -176,20 +182,86 @@ const installEvent = (run: OmGetBootstrapRunResponse): ClusterEvent => ({
   source: Messages.events.sources.operations,
 });
 
+/** Finished scans that reached their nodes; the others say nothing about one node. */
+const SCANNED: OmTopologyRunStatus[] = [
+  'RUN_STATUS_SUCCESS',
+  'RUN_STATUS_PARTIAL',
+  'RUN_STATUS_FAILED',
+];
+
+/**
+ * One event per streak of scans that failed on a member's node. A scan that covered
+ * the node and passed it ends the streak; one scoped to other nodes does not.
+ */
+const scanFailureEvents = (
+  cluster: OmClusterRow,
+  scans: OmInventoryRun[],
+  inventoryServices: OmInventoryService[]
+): ClusterEvent[] => {
+  const serviceIds = new Set(memberServiceIds(cluster.services));
+  const nodeIds = new Set(
+    inventoryServices
+      .filter((service) => serviceIds.has(service.service_id))
+      .map((service) => service.node_id)
+  );
+  return [...nodeIds].flatMap((nodeId) => {
+    const streaks: OmInventoryRun[][] = [];
+    let streak: OmInventoryRun[] = [];
+    for (const scan of scans) {
+      if (
+        !SCANNED.includes(scan.status) ||
+        (scan.scope.length > 0 && !scan.scope.includes(nodeId))
+      ) {
+        continue;
+      }
+      if (scan.failing_nodes?.some((node) => node.node_id === nodeId)) {
+        streak.push(scan);
+      } else if (scan.status !== 'RUN_STATUS_FAILED' && streak.length > 0) {
+        streaks.push(streak);
+        streak = [];
+      }
+    }
+    if (streak.length > 0) {
+      streaks.push(streak);
+    }
+    return streaks.map((failed) => {
+      const [latest] = failed;
+      const node = latest.failing_nodes?.find(
+        (failing) => failing.node_id === nodeId
+      );
+      return {
+        id: `scan-${latest.run_id}-${nodeId}`,
+        at: latest.end_time ?? latest.start_time,
+        category: 'operation' as const,
+        entity: node?.name || nodeId,
+        text: Messages.events.scanFailed(failed.length),
+        source: Messages.events.sources.inventory,
+      };
+    });
+  });
+};
+
 /**
  * What happened to this cluster recently, newest first, from the sources PMM has:
- * firing alerts, installs, members that went down, and the last PBM backup.
+ * firing alerts, installs, failed inventory scans of its nodes, members that went
+ * down, and the last PBM backup.
  */
 export const clusterEvents = ({
   cluster,
   alerts,
   installs,
+  scans,
+  inventoryServices,
   lastBackupAt,
   now = Date.now(),
 }: {
   cluster: OmClusterRow;
   alerts: ClusterAlert[];
   installs: OmGetBootstrapRunResponse[];
+  /** Newest first. */
+  scans: OmInventoryRun[];
+  /** Joins the members to the nodes the scans name. */
+  inventoryServices: OmInventoryService[];
   lastBackupAt: string | null | undefined;
   now?: number;
 }): ClusterEvent[] => {
@@ -212,6 +284,7 @@ export const clusterEvents = ({
           (run.environment ?? '') === (cluster.env_name ?? '')
       )
       .map(installEvent),
+    ...scanFailureEvents(cluster, scans, inventoryServices),
     ...cluster.services
       .filter(
         (service) =>

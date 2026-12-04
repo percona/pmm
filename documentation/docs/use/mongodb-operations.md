@@ -317,6 +317,7 @@ The **Events** table lists what happened to the cluster in the last 7 days, newe
 
 - Alerts that fire for the cluster or its members
 - Installs that **Operations** ran for the cluster
+- Inventory scans that failed on a member's host, with consecutive failures on one host shown as one event
 - Members that stopped reporting, at the time they were last seen up
 - The newest completed PBM backup
 

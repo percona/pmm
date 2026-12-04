@@ -51,6 +51,8 @@ vi.mock('./useClusterAttention', () => ({
 vi.mock('../inventoryHooks', () => ({
   useLastScanFinishedAt: () => ({ status: 'ready', finishedAt: null }),
   useOmBootstrapRuns: () => ({ data: [] }),
+  useOmInventoryRuns: () => ({ data: [] }),
+  useOmInventoryServices: () => ({ data: [] }),
 }));
 
 const loaded = (data: OmTopologyResponse) =>

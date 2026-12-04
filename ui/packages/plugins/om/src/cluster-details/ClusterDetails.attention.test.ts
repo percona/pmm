@@ -17,7 +17,11 @@
 
 import { describe, expect, it } from 'vitest';
 import { toClusterRows } from '../topology';
-import type { OmGetBootstrapRunResponse } from '../types';
+import type {
+  OmGetBootstrapRunResponse,
+  OmInventoryRun,
+  OmInventoryService,
+} from '../types';
 import { replicaSetCluster, service, topology } from '../../tests/fixtures';
 import {
   type AdvisorInsight,
@@ -168,6 +172,8 @@ describe('clusterEvents', () => {
         run({ run_id: 'other', cluster: 'billing' }),
         run({ run_id: 'old', finished_at: '2026-11-01T00:00:00Z' }),
       ],
+      scans: [],
+      inventoryServices: [],
       lastBackupAt: '2026-11-30T06:00:00Z',
       now,
     });
@@ -179,5 +185,84 @@ describe('clusterEvents', () => {
       ['operation', 'rs-reporting'],
     ]);
     expect(events[3].text).toBe('MongoDB 8.0 install succeeded');
+  });
+
+  describe('failed inventory scans', () => {
+    const scan = (
+      hour: number,
+      overrides: Partial<OmInventoryRun> = {}
+    ): OmInventoryRun =>
+      ({
+        run_id: `scan-${hour}`,
+        status: 'RUN_STATUS_SUCCESS',
+        start_time: `2026-11-30T${String(hour).padStart(2, '0')}:00:00Z`,
+        end_time: `2026-11-30T${String(hour).padStart(2, '0')}:05:00Z`,
+        scope: [],
+        failing_nodes: [],
+        ...overrides,
+      }) as OmInventoryRun;
+    const failingOn = (...nodeIds: string[]) => ({
+      status: 'RUN_STATUS_PARTIAL' as const,
+      failing_nodes: nodeIds.map((node_id) => ({
+        node_id,
+        name: `${node_id}-name`,
+      })),
+    });
+    const inventoryServices = [
+      { service_id: 'rpt-1-id', node_id: 'n1' },
+      { service_id: 'rpt-2-id', node_id: 'n2' },
+      { service_id: 'billing-id', node_id: 'n9' },
+    ] as OmInventoryService[];
+    const scanEvents = (scans: OmInventoryRun[]) =>
+      clusterEvents({
+        cluster: rs(),
+        alerts: [],
+        installs: [],
+        scans,
+        inventoryServices,
+        lastBackupAt: null,
+        now,
+      }).map((event) => [event.at, event.entity, event.text, event.source]);
+
+    it('folds consecutive failures on a member’s node into one event', () => {
+      expect(
+        scanEvents([
+          scan(11, { status: 'RUN_STATUS_RUNNING' }),
+          scan(10, failingOn('n1')),
+          scan(9, { scope: ['n9'] }),
+          scan(8, { status: 'RUN_STATUS_SKIPPED' }),
+          scan(7, { status: 'RUN_STATUS_FAILED', error: 'nomad down' }),
+          scan(6, failingOn('n1', 'n9')),
+          scan(5),
+          scan(4, failingOn('n1')),
+        ])
+      ).toEqual([
+        [
+          '2026-11-30T10:05:00Z',
+          'n1-name',
+          'Inventory scan failed 2 times in a row',
+          'Inventory',
+        ],
+        [
+          '2026-11-30T04:05:00Z',
+          'n1-name',
+          'Inventory scan failed',
+          'Inventory',
+        ],
+      ]);
+    });
+
+    it('leaves out other clusters’ nodes and scans older than a week', () => {
+      expect(
+        scanEvents([
+          scan(10, failingOn('n9')),
+          scan(9, {
+            ...failingOn('n2'),
+            start_time: '2026-11-01T09:00:00Z',
+            end_time: '2026-11-01T09:05:00Z',
+          }),
+        ])
+      ).toEqual([]);
+    });
   });
 });
