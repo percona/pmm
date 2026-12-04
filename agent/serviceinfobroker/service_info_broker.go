@@ -186,6 +186,11 @@ func (sib *ServiceInfoBroker) getMongoDBInfo(ctx context.Context, dsn string, fi
 
 	err = client.Ping(ctx, nil)
 	if err != nil {
+		// An arbiter stores no users and rejects any credentialed connection; a reachable
+		// arbiter is a healthy member with no version to report without authentication.
+		if mongofix.ArbiterOnly(ctx, opts) {
+			return &res
+		}
 		sib.l.Debugf("getMongoDBInfo: failed to Ping: %s", err)
 		res.Error = err.Error()
 		return &res
@@ -193,6 +198,9 @@ func (sib *ServiceInfoBroker) getMongoDBInfo(ctx context.Context, dsn string, fi
 
 	mongoVersion, err := version.GetMongoDBVersion(ctx, client)
 	if err != nil {
+		if mongofix.ArbiterOnly(ctx, opts) {
+			return &res
+		}
 		sib.l.Debugf("getMongoDBInfo: failed to get MongoDB version: %s", err)
 		res.Error = err.Error()
 		return &res
