@@ -19,7 +19,6 @@ package home
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"time"
 
@@ -34,9 +33,6 @@ const (
 	msgHomeFailed  = "The Home request failed."
 	msgModelFailed = "The model request failed."
 )
-
-// errModel is wrapped in the error of a failed model request.
-var errModel = errors.New("the model request failed")
 
 // Params are the dependencies of Service.
 type Params struct {
@@ -126,9 +122,5 @@ func (s *Service) writeError(w http.ResponseWriter, r *http.Request, err error) 
 	}
 
 	s.l.WithError(err).Warn("Home request failed.")
-	msg := msgHomeFailed
-	if errors.Is(err, errModel) {
-		msg = msgModelFailed
-	}
-	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": msg})
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": msgHomeFailed})
 }

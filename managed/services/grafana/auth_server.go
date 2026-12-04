@@ -136,7 +136,7 @@ var rules = map[string]role{
 	// is authorized by its own rule; Viewer is the floor for the endpoint itself.
 	"/mcp": viewer,
 
-	// Personal Home (managed/services/home). Grafana refuses the writes of users who cannot make them.
+	// Personal Home (managed/services/home). Every user has one; its handlers change only what the caller owns.
 	"/v1/home": viewer,
 
 	// kept for backwards compatibility with PMM v2
@@ -184,8 +184,8 @@ var methodRules = map[string]role{
 	http.MethodPost + " /v1/om/inventory/hosts:bootstrap": admin,
 	http.MethodPost + " /v1/om/inventory/bootstrap-runs/": admin,
 
-	// The Home assistant runs model calls to save a panel, which Grafana refuses to a Viewer.
-	http.MethodPost + " /v1/home/assistant": editor,
+	// A Viewer may ask the Home assistant: it reads PMM's data as the caller and saves nothing.
+	http.MethodPost + " /v1/home/assistant": viewer,
 }
 
 var lbacPrefixes = []string{
