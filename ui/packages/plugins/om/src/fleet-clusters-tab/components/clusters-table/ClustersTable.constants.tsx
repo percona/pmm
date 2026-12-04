@@ -55,6 +55,9 @@ const withTooltip = (label: string, tooltip: string) => () => (
 
 export const DEFAULT_COLUMN: Partial<MRT_ColumnDef<OmClusterRow>> = {
   enableGlobalFilter: false,
+  // Group rows tie on every column, so sorting keeps the groups in GROUP_ORDER.
+  // Not undefined: sortUndefined orders two undefined values instead of tying them.
+  aggregationFn: () => 0,
   // The group header names the group; its row repeats it nowhere else.
   GroupedCell: () => null,
   // TanStack blanks a grouped column's cells on the cluster rows; draw them anyway.
@@ -125,9 +128,18 @@ export const CLUSTER_COLUMNS: MRT_ColumnDef<OmClusterRow>[] = [
     filterFn: filterBy('versions'),
     // As versions, not strings: 7.0.9-1 is older than 7.0.24-13.
     // A cluster with no version known goes after the rest.
-    sortingFn: ({ original: a }, { original: b }) =>
-      Number(!a.versions.length) - Number(!b.versions.length) ||
-      compareVersionLists(a.versions, b.versions),
+    // A group row's original is its first cluster, so group rows tie instead.
+    sortingFn: (rowA, rowB) => {
+      if (rowA.getIsGrouped()) {
+        return 0;
+      }
+      const { original: a } = rowA;
+      const { original: b } = rowB;
+      return (
+        Number(!a.versions.length) - Number(!b.versions.length) ||
+        compareVersionLists(a.versions, b.versions)
+      );
+    },
     Cell: ({ row: { original } }) => (
       <Stack direction="row" alignItems="center" gap={1}>
         <ClusterVersionCell cluster={original} />

@@ -1211,6 +1211,64 @@ describe('FleetClustersTab', () => {
       ).toEqual(['older', 'newer']);
     });
 
+    it.each(['Members', 'Version', 'Last seen'])(
+      'keeps the groups in order when sorted by %s',
+      (column) => {
+        // The unassigned group sorts first on any per-group sum or first cluster.
+        const seen = (name: string, at: string, version: string, up = 1) =>
+          cluster({
+            name,
+            services: Array.from({ length: 3 }, (_, index) =>
+              service({
+                service_name: `${name}-${index + 1}`,
+                observed_at: at,
+                version,
+                ...(index < up ? {} : down),
+              })
+            ),
+          });
+        useOmTopology.mockReturnValue({
+          data: topology([
+            {
+              env_name: 'dev',
+              clusters: [seen('charlie', '2026-12-01T10:30:00Z', '8.0.4-1', 3)],
+            },
+            {
+              env_name: 'production',
+              clusters: [seen('alpha', '2026-12-01T10:00:00Z', '8.0.4-1', 3)],
+            },
+            {
+              env_name: 'staging',
+              clusters: [seen('delta', '2026-12-01T08:00:00Z', '8.0.4-1', 3)],
+            },
+            {
+              env_name: null,
+              clusters: [
+                seen('bravo', '2026-12-01T09:00:00Z', '7.0.9-1'),
+                seen('yankee', '2026-12-01T09:30:00Z', '7.0.9-1'),
+              ],
+            },
+          ]),
+          isPending: false,
+          isError: false,
+        });
+        renderPage();
+
+        // Last seen's header is named by its tooltip, so find it by its text.
+        const header = screen
+          .getAllByRole('columnheader')
+          .find((cell) => cell.textContent?.startsWith(column)) as HTMLElement;
+        fireEvent.click(within(header).getByText(column));
+
+        expect(groupSummaries()).toEqual([
+          'dev: 1',
+          'production: 1',
+          'staging: 1',
+          'Unassigned environment: 2',
+        ]);
+      }
+    );
+
     it('sorts Members by the share of members up, clusters with none first', () => {
       const members = (name: string, up: number, total: number) =>
         cluster({
