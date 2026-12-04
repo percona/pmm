@@ -16,6 +16,8 @@ const MIGRATED_GRAFANA_PATHS = [
   '/graph/edit-instance',
   '/graph/advisors',
   '/graph/pmm-database-checks',
+  '/graph/alerting/alert-rule-templates',
+  '/graph/alerting/new-from-template',
 ];
 
 export const isMigratedPage = (src: string) =>

@@ -33,3 +33,9 @@ export const SEVERITY_BAND_CONFIG: Record<
 export const SEVERITY_BAND_ORDER = Object.keys(
   SEVERITY_BAND_CONFIG
 ) as AlertSeverityBand[];
+
+// One option per band, most severe first, for severity filters.
+export const SEVERITY_BAND_OPTIONS = SEVERITY_BAND_ORDER.map((band) => ({
+  value: band,
+  label: SEVERITY_BAND_CONFIG[band].label,
+}));

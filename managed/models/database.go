@@ -1379,6 +1379,11 @@ var databaseSchema = [][]string{
 	130: {
 		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
 	},
+	131: {
+		`ALTER TABLE alert_rule_templates
+			ADD COLUMN category VARCHAR NOT NULL CHECK (category <> '') DEFAULT 'unknown'`,
+		`ALTER TABLE alert_rule_templates ALTER COLUMN category DROP DEFAULT`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

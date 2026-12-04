@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AxiosError } from 'axios';
 import {
   useAdvisorCheckTestTargets,
   useTestAdvisorCheck,
@@ -9,6 +8,7 @@ import {
   AdvisorTechnology,
   TestAdvisorCheckResult,
 } from 'types/advisors.types';
+import { getApiErrorMessage } from 'utils/api.utils';
 import { Messages } from './CheckTest.messages';
 
 interface UseCheckTestOptions {
@@ -80,11 +80,7 @@ export const useCheckTest = ({
       setResults(runResults ?? []);
       setScriptOutput(output || null);
     } catch (err) {
-      const message =
-        err instanceof AxiosError
-          ? (err.response?.data?.message ?? err.message)
-          : Messages.testFailed;
-      setError(message);
+      setError(getApiErrorMessage(err, Messages.testFailed));
     }
   };
 

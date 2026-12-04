@@ -24,7 +24,7 @@ import { useNavigation } from 'contexts/navigation/navigation.hooks';
 import { useAdvisorCheck } from 'hooks/api/useAdvisors';
 import { AdvisorCheckRow } from 'types/advisors.types';
 import { ADVISOR_TECHNOLOGY } from 'lib/constants';
-import { ScriptEditorInput } from '../check-form/ScriptEditorInput';
+import { ScriptEditorInput } from 'components/script-editor';
 import { CheckTestControls } from '../check-test/CheckTestControls';
 import { CheckTestResults } from '../check-test/CheckTestResults';
 import { useCheckTest } from '../check-test/useCheckTest';
