@@ -59,7 +59,9 @@ Routes are defined in `ui/apps/pmm/src/router.tsx` using React Router's `createB
 
 | Route                                     | Page                                                             |
 | ----------------------------------------- | ---------------------------------------------------------------- |
-| `/`                                       | Redirects to `/graph` (Grafana)                                  |
+| `/`                                       | Redirects to `/home`                                             |
+| `/home`                                   | Personal Home: problems, pinned answers and Ask PMM              |
+| `/home/shared/:id`                        | An answer shared from a Home                                     |
 | `/updates`                                | PMM Server updates                                               |
 | `/updates/clients`                        | Client updates                                                   |
 | `/help`                                   | Help center                                                      |

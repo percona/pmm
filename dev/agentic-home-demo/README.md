@@ -63,13 +63,13 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
 
 2. In the worktree, create the env file if it does not exist: `cp .env.dev.example .env`.
 
-3. In your own terminal (never in a shared session, never written to a file) start the environment with its own data volume, with the key of either provider. The variables are passed through `docker-compose.dev.yml`.
+3. In your own terminal (never in a shared session, never written to a file) start the environment with its own data volume, with the key of either provider. The variables are passed through `docker-compose.dev.yml`. Use `pmm-data-native`, not the `pmm-data-demo` volume of the Grafana-based Home: this branch adds a database migration, which would change that volume for good.
 
    With an Anthropic API key:
 
    ```sh
    export ANTHROPIC_API_KEY=...
-   PMM_DATA_VOLUME=pmm-data-demo make env-up
+   PMM_DATA_VOLUME=pmm-data-native make env-up
    ```
 
    With an OpenRouter key (OpenRouter serves the Anthropic API at `https://openrouter.ai/api`):
@@ -79,13 +79,13 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
    read -rs OPENROUTER_KEY   # paste the key, then Enter; it is not echoed or kept in history
    ANTHROPIC_BASE_URL=https://openrouter.ai/api \
    ANTHROPIC_AUTH_TOKEN="$OPENROUTER_KEY" \
-   PMM_DATA_VOLUME=pmm-data-demo make env-up
+   PMM_DATA_VOLUME=pmm-data-native make env-up
    unset OPENROUTER_KEY
    ```
 
    The `unset` stops an exported `ANTHROPIC_API_KEY` from taking precedence over the token. The variables are not exported, so Claude Code in the same terminal keeps using your subscription. A Claude Pro/Max subscription token (`sk-ant-oat...`) cannot be used here: it is for Claude Code and Anthropic's own apps only.
 
-   Re-running `make env-up` later without the key recreates the container without it; keep `PMM_DATA_VOLUME=pmm-data-demo` on every run too, or the container comes back on the default `pmm-data` volume.
+   Re-running `make env-up` later without the key recreates the container without it; keep `PMM_DATA_VOLUME=pmm-data-native` on every run too, or the container comes back on the default `pmm-data` volume.
 
 4. Rebuild pmm-managed inside the dev container. Run this right after every `make env-up` that recreates the container: the image's pmm-managed is built from `main` and cannot read the credentials the branch build stored, so the container stays unhealthy (`make env-up` reports `application not healthy`) until the branch binary is back.
 
@@ -160,7 +160,7 @@ The Home is at `/pmm-ui/home`.
 
 1. Problems: open PMM, which lands on the Home. `Needs attention` lists the staged problems sorted by severity.
 2. Ask and refine: in the prompt box ask, for example, "show active connections of pg-orders-02 against max_connections over the last hour". The agent's steps are visible and the answer page appears with data. Ask a follow-up in the box under it to refine the page.
-3. Pin: press `Pin`. The answer moves under `Pinned` and is there when the Home is opened again.
+3. Pin: press `Pin`. The answer appears under `Pinned`, stays in `Ask PMM`, and is there when the Home is opened again.
 4. Share: press `Share` on the answer or on a pinned card and copy the link. Anyone logged in to the same PMM Server can open it at `/pmm-ui/home/shared/<id>`.
    To see what a user with less access gets from a shared link, run `dev/agentic-home-demo/lbac-viewer.sh`. It turns on access control, creates the role `MySQL only` (filter `{service_type="mysql"}`) and the Viewer `dba-mysql`, and assigns the role to that user. Rerunning it reuses what exists. Choose the password of `dba-mysql` first, in your own terminal: `read -rs DBA_PASSWORD; export DBA_PASSWORD`. The script also needs the credentials of an admin in `PMM_USER` / `PMM_PASSWORD`. Then log in as `dba-mysql` in another browser session and open the shared link: blocks about PostgreSQL services are empty.
 5. Pin from Claude Code: in a terminal next to the browser, ask Claude Code, for example, "pin to my PMM home the replication threads status of mysql-prod-01". It calls the MCP tool `pmm_pin_view`, and the answer shows up under `Pinned` in the open Home within a few seconds.
