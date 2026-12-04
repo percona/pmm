@@ -47,7 +47,7 @@ const (
 
 	msgTimeout   = "I ran out of time."
 	msgRefusal   = "The model declined this request."
-	msgEnableMCP = "Enable MCP in PMM Settings to create panels from a prompt."
+	msgEnableMCP = "Enable MCP in PMM Settings to ask PMM from the Home."
 	msgNoAnswer  = "The page was built, but the assistant could not finish its answer."
 	msgNoPage    = "The assistant did not build a page."
 	defaultTitle = "Answer"

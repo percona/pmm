@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-// Package home implements the personal Home dashboard of each user.
+// Package home implements the personal Home of each user.
 package home
 
 import (
@@ -87,9 +87,7 @@ func New(p Params) *Service {
 // Handler returns the HTTP handler of the /v1/home API.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /v1/home/ensure", s.handleEnsure)
 	mux.HandleFunc("GET /v1/home/problems", s.handleProblems)
-	mux.HandleFunc("POST /v1/home/panels", s.handleCreatePanel)
 	mux.HandleFunc("GET /v1/home/assistant", s.handleAssistantStatus)
 	mux.HandleFunc("POST /v1/home/assistant", s.handleAssistant)
 	mux.HandleFunc("GET /v1/home/views", s.handleListViews)

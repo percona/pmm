@@ -51,8 +51,4 @@ type toolSession interface {
 // grafanaAPI calls Grafana as the user who made the request.
 type grafanaAPI interface {
 	CallerUser(ctx context.Context, h http.Header) (*grafana.User, error)
-	CallerEnsureFolder(ctx context.Context, h http.Header, uid, title string) error
-	CallerDashboard(ctx context.Context, h http.Header, uid string) (*grafana.Dashboard, error)
-	CallerSaveDashboard(ctx context.Context, h http.Header, d *grafana.Dashboard, overwrite bool) error
-	CallerSetHomeDashboard(ctx context.Context, h http.Header, uid string) error
 }

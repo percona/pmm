@@ -7,18 +7,20 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${HERE}/common.sh"
 
 reset_home() {
-  local user_id status
-  user_id=$(pmm_api GET /graph/api/user | sed -n 's/^{"id":\([0-9]*\),.*/\1/p')
-  if [[ -z "$user_id" ]]; then
-    echo "Could not read the Grafana user id; is PMM up and are PMM_USER/PMM_PASSWORD right?" >&2
+  local ids id status
+  ids=$(pmm_api GET /v1/home/views | python3 -c '
+import json, sys
+for v in json.load(sys.stdin).get("views", []):
+    print(v["id"])
+') || {
+    echo "Could not list the pinned answers; is PMM up and are PMM_USER/PMM_PASSWORD right?" >&2
     exit 1
-  fi
-  echo "Deleting the personal Home dashboard pmm-home-u${user_id}"
-  status=$(pmm_api_status DELETE "/graph/api/dashboards/uid/pmm-home-u${user_id}")
-  echo "  HTTP ${status} (404 means it was already gone)"
-  echo "Recreating the personal Home"
-  status=$(pmm_api_status POST /v1/home/ensure '{}')
-  echo "  HTTP ${status}"
+  }
+  echo "Deleting the pinned answers of ${PMM_USER}"
+  for id in $ids; do
+    status=$(pmm_api_status DELETE "/v1/home/views/${id}")
+    echo "  ${id}: HTTP ${status}"
+  done
 }
 
 restart_replica_sql_thread() {

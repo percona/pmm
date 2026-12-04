@@ -227,9 +227,7 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/mcp/", viewer},
 		{http.MethodGet, "/mcpx", grafanaAdmin},
 		// Personal Home.
-		{http.MethodPost, "/v1/home/ensure", viewer},
 		{http.MethodGet, "/v1/home/problems", viewer},
-		{http.MethodPost, "/v1/home/panels", viewer},
 		{http.MethodPost, "/v1/home/assistant", viewer},
 		{http.MethodGet, "/v1/home/assistant", viewer},
 		// Advisors: editors run checks and schedules, and send test emails to schedule recipients.

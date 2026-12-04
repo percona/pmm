@@ -8,7 +8,6 @@ export const ProblemsBlock: FC<BlockProps> = ({
   block,
   shared,
   onEmptyChange,
-  onAsk,
 }) => {
   const { data, isLoading, error } = useProblems();
   const problems = (data?.problems ?? []).filter(
@@ -24,7 +23,7 @@ export const ProblemsBlock: FC<BlockProps> = ({
       shared={shared}
       onEmptyChange={onEmptyChange}
     >
-      <ProblemList problems={problems} onAsk={onAsk} />
+      <ProblemList problems={problems} />
     </BlockFrame>
   );
 };

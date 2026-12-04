@@ -5,5 +5,4 @@ export interface BlockProps {
   window: TimeWindow;
   shared?: boolean;
   onEmptyChange?: (blockId: string, empty: boolean) => void;
-  onAsk?: (prompt: string) => void;
 }

@@ -987,7 +987,7 @@ func TestAssistantMCPDisabled(t *testing.T) {
 			rec := postAssistant(t, s, http.Header{}, assistantBody(t, nil))
 
 			assert.Equal(t, http.StatusNotImplemented, rec.Code)
-			assert.JSONEq(t, `{"error": "Enable MCP in PMM Settings to create panels from a prompt."}`, rec.Body.String())
+			assert.JSONEq(t, `{"error": "Enable MCP in PMM Settings to ask PMM from the Home."}`, rec.Body.String())
 		})
 	}
 }
