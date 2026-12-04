@@ -352,7 +352,7 @@
             "type": "stat"
         },
         {
-            "description": "Total size of the node's disks, with each disk counted once. Temporary and virtual filesystems, such as `tmpfs` and `overlay`, aren't included.",
+            "description": "Total size of the filesystems mounted on the node, with each device counted once. Temporary and virtual filesystems, such as `tmpfs` and `overlay`, aren't included.",
             "fieldConfig": {
                 "defaults": {
                     "color": {

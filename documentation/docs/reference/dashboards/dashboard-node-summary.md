@@ -1,5 +1,7 @@
 # Node Summary
 
+This dashboard shows the system details, monitored services and resource usage of the node that you select in the **Node Name** list.
+
 ![!image](../../images/PMM_Node_Summary.jpg)
 
 ## Load Average
@@ -43,7 +45,7 @@ Disk I/O includes read or write or input/output operations involving a physical 
 
 ## Disk Operations
 
-The number of read and write operations per second on the node's disks. Reads are shown above the axis and writes below it. Sudden spikes often mean that the disks are overloaded. LVM and software RAID devices (`dm-*` and `md*`) aren't included, so the same operation isn't counted twice.
+The number of read and write operations per second on the node's disks. Reads are shown above the axis and writes below it. Sudden spikes often mean that the disks are overloaded. Logical Volume Manager (LVM) and software RAID devices (`dm-*` and `md*`) aren't included, so the same operation isn't counted twice.
 
 ## Disk IO Latency
 
