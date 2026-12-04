@@ -5,6 +5,7 @@ import { Updates } from 'pages/updates';
 import { UpdateClients } from 'pages/update-clients/UpdateClients';
 import { MainWithNav } from 'components/main/MainWithNav';
 import { HomePage } from 'pages/home/HomePage';
+import { SharedViewPage } from 'pages/home/shared/SharedViewPage';
 import { NotFoundPage } from 'pages/not-found';
 import { HelpCenter } from 'pages/help-center';
 import { RealtimeSelection } from 'pages/rta/selection';
@@ -74,6 +75,10 @@ const router = createBrowserRouter(
             {
               path: 'home',
               element: <HomePage />,
+            },
+            {
+              path: 'home/shared/:id',
+              element: <SharedViewPage />,
             },
             {
               path: 'updates',
