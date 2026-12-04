@@ -48,6 +48,8 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 - [PMM-15905](https://perconadev.atlassian.net/browse/PMM-15905): Fixed an issue where clearing the search in an **Inventory** table added `q=undefined` to the page address, so after a reload or from a shared link the table searched for "undefined" and showed no rows.
 
+- [PMM-15816](https://perconadev.atlassian.net/browse/PMM-15816): Fixed an issue where PMM Server failed to start when `PMM_DATA_RETENTION` was set in days, such as `30d`. You can now [set data retention](../install-pmm/install-pmm-server/deployment-options/docker/env_var.md) in days or hours, such as `30d` or `720h`.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
