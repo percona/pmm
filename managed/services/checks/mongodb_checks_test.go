@@ -1,0 +1,210 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+package checks
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+const gib = int64(1024 * 1024 * 1024)
+
+// Sections of getDiagnosticData that put the advisors over their thresholds: a lagging member,
+// too many connections, too few CPU cores and a nearly full oplog.
+func diagServerStatus() map[string]any {
+	return map[string]any{
+		"host":        "rs101:27017",
+		"version":     "8.0.38-16",
+		"connections": map[string]any{"current": int64(6000), "active": int64(90), "available": int64(10)},
+	}
+}
+
+func diagReplSetGetStatus() map[string]any {
+	return map[string]any{
+		"set": "rs1",
+		"members": []any{
+			map[string]any{"name": "rs101:27017", "state": int64(2), "optimeDate": int64(1000), "self": true},
+			map[string]any{"name": "rs102:27017", "state": int64(1), "optimeDate": int64(1030)},
+		},
+	}
+}
+
+func diagSystemMetrics() map[string]any {
+	return map[string]any{"cpu": map[string]any{"num_cpus": int64(2)}}
+}
+
+func diagOplogStats() map[string]any {
+	return map[string]any{"maxSize": gib, "size": gib - 1024}
+}
+
+// diagnosticData80Sharded is getDiagnosticData of a MongoDB 8.0 sharded-cluster member,
+// which groups its sections into common, shard and router.
+func diagnosticData80Sharded() []map[string]any {
+	return []map[string]any{{"data": map[string]any{
+		"start": int64(1),
+		"common": map[string]any{
+			"start":         int64(1),
+			"serverStatus":  diagServerStatus(),
+			"systemMetrics": diagSystemMetrics(),
+			"end":           int64(2),
+		},
+		"shard": map[string]any{
+			"start":                int64(1),
+			"replSetGetStatus":     diagReplSetGetStatus(),
+			"local.oplog.rs.stats": diagOplogStats(),
+			"end":                  int64(2),
+		},
+		"router": map[string]any{"start": int64(1), "connPoolStats": map[string]any{}, "end": int64(2)},
+		"end":    int64(2),
+	}}}
+}
+
+// diagnosticData83 is getDiagnosticData of a MongoDB 8.3 replica-set or shard member: flat,
+// with the oplog stats in $collStats form under storageStats.
+func diagnosticData83() []map[string]any {
+	return []map[string]any{{"data": map[string]any{
+		"start":            int64(1),
+		"serverStatus":     diagServerStatus(),
+		"replSetGetStatus": diagReplSetGetStatus(),
+		"local.oplog.rs.stats": map[string]any{
+			"ns":           "local.oplog.rs",
+			"shard":        "rs1",
+			"storageStats": diagOplogStats(),
+		},
+		"systemMetrics": diagSystemMetrics(),
+		"end":           int64(2),
+	}}}
+}
+
+func summaries(t *testing.T, name string, docs ...[]map[string]any) []string {
+	t.Helper()
+
+	results := findings(runBuiltinCheck(t, name, "2026-12-04", docs...))
+	out := make([]string, 0, len(results))
+	for _, f := range results {
+		out = append(out, f.Summary)
+	}
+
+	return out
+}
+
+func TestMongoDBDiagnosticDataChecks(t *testing.T) {
+	t.Parallel()
+
+	// two hours of oplog window
+	oplogWindow := []map[string]any{{"values": []any{[]any{int64(1), "2"}, []any{int64(2), "2"}}}}
+
+	checks := map[string]string{
+		"mongodb_active_vs_available_connections": "MongoDB has too many active connections",
+		"mongodb_connections":                     "The current number of connections for this MongoDB node are - 6000 ",
+		"mongodb_cpucores":                        "MongoDB node as configured does not have the recommended number of CPU cores - 2",
+		"mongodb_replication_lag":                 "MongoDB Replica Set member more than 10 sec behind the primary",
+		"mongodb_oplog_size_recommendation":       "The current average Oplog window is less than 24hrs. Please reconfigure your oplog according to the recommendation provided in the description.",
+	}
+
+	layouts := map[string]func() []map[string]any{
+		"8.0 sharded": diagnosticData80Sharded,
+		"8.3":         diagnosticData83,
+	}
+
+	for layout, data := range layouts {
+		for name, summary := range checks {
+			t.Run(layout+"/"+name, func(t *testing.T) {
+				t.Parallel()
+
+				docs := [][]map[string]any{data()}
+				if name == "mongodb_oplog_size_recommendation" {
+					docs = append(docs, oplogWindow)
+				}
+
+				assert.Equal(t, []string{summary}, summaries(t, name, docs...))
+			})
+		}
+
+		t.Run(layout+"/mongodb_replicaset_topology", func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, []string{"The current MongoDB Replica Set Topology is not recommended"},
+				summaries(t, "mongodb_replicaset_topology", data()))
+		})
+	}
+}
+
+func TestMongoDBWriteTicketsRuntime(t *testing.T) {
+	t.Parallel()
+
+	const fixedPool = "MongoDB runtime uses a fixed number of write tickets"
+
+	for name, tc := range map[string]struct {
+		version string
+		params  map[string]any
+		want    []string
+	}{
+		"8.0 default": {
+			version: "8.0.38-16",
+			params: map[string]any{
+				"storageEngineConcurrentWriteTransactions":    int64(0),
+				"storageEngineConcurrencyAdjustmentAlgorithm": "throughputProbing",
+			},
+		},
+		"8.0 ticket count set": {
+			version: "8.0.38-16",
+			params: map[string]any{
+				"storageEngineConcurrentWriteTransactions":    int64(64),
+				"storageEngineConcurrencyAdjustmentAlgorithm": "throughputProbing",
+			},
+			want: []string{fixedPool},
+		},
+		"8.3 default": {
+			version: "8.3.17-5",
+			params: map[string]any{
+				"storageEngineConcurrentWriteTransactions":       int64(128),
+				"executionControlConcurrentWriteTransactions":    int64(128),
+				"executionControlConcurrencyAdjustmentAlgorithm": "throughputProbing",
+			},
+		},
+		"8.3 fixed pool": {
+			version: "8.3.17-5",
+			params: map[string]any{
+				"storageEngineConcurrentWriteTransactions":       int64(64),
+				"executionControlConcurrentWriteTransactions":    int64(64),
+				"executionControlConcurrencyAdjustmentAlgorithm": "fixedConcurrentTransactions",
+			},
+			want: []string{fixedPool},
+		},
+		"6.0 above 128": {
+			version: "6.0.27-21",
+			params:  map[string]any{"storageEngineConcurrentWriteTransactions": int64(256)},
+			want:    []string{"MongoDB runtime is configured with more than 128 write tickets"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.ElementsMatch(t, tc.want, summaries(t, "mongodb_write_tickets_runtime",
+				[]map[string]any{tc.params}, mongoBuildInfo(tc.version)))
+		})
+	}
+}
+
+func TestMongoDBCacheSizeOnMongos(t *testing.T) {
+	t.Parallel()
+
+	memTotal := []map[string]any{{"metric": map[string]any{"node_name": "mongos"}, "value": []any{int64(1), "16000000"}}}
+
+	assert.Empty(t, summaries(t, "mongodb_cache_size", memTotal, []map[string]any{}))
+}

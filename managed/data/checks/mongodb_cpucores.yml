@@ -12,6 +12,17 @@ checks:
     script: |
       read_url = "https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/{}.html"
 
+      def diagnostic_data(row):
+          # MongoDB 8.0 groups getDiagnosticData of sharded-cluster members into common, shard and router sections.
+          data = row["data"]
+          flat = {}
+          for key, value in data.items():
+              if key in ("common", "shard", "router") and type(value) == "dict":
+                  flat.update(value)
+              else:
+                  flat[key] = value
+          return flat
+
       def check_context(docs, context):
           """
           This check returns warnings if the number of CPU cores does not meet the minimum requirements according to best practices.
@@ -25,7 +36,7 @@ checks:
               return "unexpected number of documents: {}".format(len(rows))
 
           print(repr(rows[0]))
-          data = rows[0]["data"]
+          data = diagnostic_data(rows[0])
           results = []
 
           # Checking MongoDB version

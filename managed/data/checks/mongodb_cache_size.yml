@@ -18,6 +18,10 @@ checks:
 
           results = []
 
+          # mongos has no WiredTiger cache
+          if not docs[0] or not docs[1]:
+              return results
+
           for row in docs[0]:
               state1 = row["metric"].get("rs_state", "")
               orig = int(int(row["value"][1])/1024)
