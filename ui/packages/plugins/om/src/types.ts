@@ -986,3 +986,19 @@ export interface OmUninstallReport {
 export interface OmTriggerUninstallResponse {
   operation_id: string;
 }
+
+/**
+ * One project a managed cluster belongs to, from the projects API
+ * (`GET /v1/om/projects`).
+ *
+ * A project is a configuration grouping, not an access boundary; every cluster is in
+ * exactly one, defaulting to the seeded Default.
+ */
+export interface OmProject {
+  id: string;
+  name: string;
+  /** The always-present Default project: renamable, but never deletable. */
+  is_default: boolean;
+  /** Live clusters in the project (`removed_at IS NULL`); delete is refused above zero. */
+  cluster_count: number;
+}
