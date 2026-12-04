@@ -15,32 +15,40 @@ If Percona templated alerts don't cover what you need, for example a condition t
 
 The steps are the same for both categories: you pick a built-in or custom template, adjust its values, such as the threshold, and choose which services or nodes the rule applies to.
 
-You can pick a built-in template, described in the [list of available alert templates](templates_list.md), or a custom template that you wrote. The **Alerts > Templates** page lists both. To add a custom template, upload it on that page, or store the file in the `/srv/alerting/templates` directory, where PMM loads it at startup.
+You can pick a built-in template, described in the [list of available alert templates](templates_list.md), or a custom template that you wrote. The **Alerts > Templates** page lists both. To add a custom template, [add it on that page](templates_list.md#add-a-template), or store the file in the `/srv/alerting/templates` directory, where PMM loads it at startup.
 
 ### Prerequisites
 
-Before you create alert rules, make sure that:
-
-- **Percona Alerting** is enabled in **Configuration > Settings > Advanced settings**. When it's disabled, the **Alerting** page shows only Grafana-managed alert rules, and you can't create alerts from PMM templates.
-- You have a folder to store your alert rules in. To check your folders, go to **All dashboards > Browse all dashboards**. To add one, click **New > New folder**.
+Before you create alert rules, make sure that **Percona Alerting** is enabled in **Configuration > Settings > Advanced settings**. When it's disabled, the **Alerting** page shows only Grafana-managed alert rules, and you can't create alerts from PMM templates.
 
 ### Create the rule
+
+The **Create alert rule from template** page walks you through the rule in numbered sections. The **Summary** panel next to them shows when the rule fires, the values you chose, and under **Still needed** what's left to fill in.
 
 To create an alert rule from a template:
 {.power-number}
 
-1. Go to **Alerts > Alert rules**, and click **New alert rule from template**.
-2. On the **Create alert rule from template** page, choose the template on which you want to base the new alert rule. This automatically populates the **Name**, **Duration**, and **Severity** fields with information from the template. You can change these values if you want to override the default specifications in the template.
-3. From the **Folder** drop-down menu, select the location where you want to store the rule.
-4. In the **Filters** section, specify if you want the alert rule to apply only to specific services or nodes. For example: `service_name=ps5.7`. When creating alert rule filters, consider the following:
-   
+1. Open the **Create alert rule from template** page in one of these ways:
+
+    - Go to **Alerts > Alert rules** and click **New alert rule from template**.
+    - On the **Alerts > Templates** page, click **Create alert rule** on a template row or in the template details. The template is already selected.
+
+2. In **Template**, choose the template for the rule. You can search by summary or name. Templates with a threshold that you can override for individual nodes carry a **Dynamic** badge.
+3. In **Threshold**, set the values at which the alert fires. Each field shows its allowed range and default, taken from the template. If the template is dynamic, you can later [change the threshold for individual nodes](alert-thresholds.md) without editing the rule.
+4. In **Rule details**, check the **Rule name** and **Severity**, and set the **Pending period**: how long the condition must hold before the alert fires, for example `5m`. The template fills in all three, and you can change them.
+5. In **Folder and evaluation**, select the **Folder** to store the rule in and an **Evaluation group**, which sets how often PMM evaluates the rule. To add either one, click **New folder** or **New evaluation group**. The pending period must be at least the group's evaluation interval.
+6. In **Filters**, click **Add filter** to apply the rule only to some services or nodes, for example `service_name` matches `ps5.7`. When you add filters, consider the following:
+
     - If you add more than one filter, the rule applies only where all of them match.
     - **Label** must be an exact match. To find the labels you can use, open the :material-compass-outline: **Explore** menu in PMM, or check the [labels reference](../reference/labels-reference.md).
     - For query performance templates, filters apply to the [columns that the query returns](#filter-and-route-query-performance-alerts).
 
-5. Click **Save and Exit** to close the page and go to the **Alert Rules** tab where you can review, edit and silence your new alert.
+7. Optionally, expand **Query and condition** to see what the template queries. This section is read-only.
+8. Click **Create alert rule**.
 
-If the template has a **Dynamic** badge, you can later [change the threshold of the new alert rule for individual nodes](alert-thresholds.md).
+PMM creates the rule and returns to the **Alerts > Templates** page. To review, edit or silence the new rule, go to **Alerts > Alert rules**.
+
+![Create alert rule from template page](../images/alert-rule-from-template.png)
 
 ### Alert rule states
 
@@ -73,7 +81,7 @@ For example, to check the CPU usage, run this expression:
 ```
 ![CPU usage query in Explore](../images/alerting-sample-query.png)
 
-When the template is ready, add it on the **Alerts > Templates** page by clicking **Add template**, then [create an alert rule from it](#create-an-alert-rule).
+When the template is ready, [add it on the **Alerts > Templates** page](templates_list.md#add-a-template), then [create an alert rule from it](#create-an-alert-rule).
 
 ## Set up query performance alerts
 
@@ -145,6 +153,7 @@ Alerts need one value for each series, so a template on Query Analytics data has
       - name: custom_qan_slow_queries
         version: 1
         summary: Slow queries
+        category: qan
         queries:
           - ref_id: A
             datasource: clickhouse
@@ -177,7 +186,7 @@ Alerts need one value for each series, so a template on Query Analytics data has
     {% endraw %}
     ```
 
-When the template is ready, add it on the **Alerts > Templates** page by clicking **Add template**, then [create an alert rule from it](#create-an-alert-rule).
+When the template is ready, [add it on the **Alerts > Templates** page](templates_list.md#add-a-template), then [create an alert rule from it](#create-an-alert-rule).
 
 ## Define a custom template
 
@@ -186,6 +195,7 @@ Custom templates are YAML files that contain general template details and the qu
 - **name** (required): the template's unique name. Spaces and special characters are not allowed.
 - **version** (required): the template format version.
 - **summary** (required): the template description.
+- **category** (optional): the technology the template applies to, which the **Category** filter on the **Alerts > Templates** page uses. One of `pmm`, `mongodb`, `mysql`, `node`, `postgresql`, `proxysql`, `valkey`, `haproxy` or `qan`. A template without a category shows as **Unspecified**.
 - **expr** (required unless you use **queries** and **expressions**): a MetricsQL query string with parameter placeholders.
 - **queries** (optional): a list of queries. Use them with **expressions** and **condition** instead of **expr**. Each query has these fields:
     - **ref_id** (required): the step ID. It must start with a letter or underscore and contain only letters, digits, and underscores.
@@ -221,6 +231,7 @@ Custom templates are YAML files that contain general template details and the qu
       - name: pmm_node_high_cpu_load
         version: 1
         summary: Node high CPU load
+        category: node
         queries:
           - ref_id: A
             expr: |-

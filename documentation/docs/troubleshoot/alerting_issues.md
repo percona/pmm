@@ -1,8 +1,8 @@
 # Percona Alerting issues
 
-## No Alert rule templates tab on the Alerting page
+## No Templates page in the Alerts menu
 
-Percona Alerting option isn't active.
+The **Alerts > Templates** page is available only when Percona Alerting is enabled. To enable it:
 {.power-number}
 
 1. Go to **Configuration > Settings > Advanced Settings**.
@@ -10,7 +10,7 @@ Percona Alerting option isn't active.
 
 ## Custom alert rule templates not migrated to Percona Alerting
 
-After upgrading from the latest PMM 2 version to PMM 3, you will find all your alert templates under **Alerts > Alert templates**.
+After upgrading from the latest PMM 2 version to PMM 3, you will find all your alert templates on the **Alerts > Templates** page.
 
 If you have any templates available in the `/srv/ia/templates` folder, make sure to transfer them to `/srv/alerting/templates` as PMM 3 will look for custom templates in this location.
 
@@ -20,8 +20,6 @@ If you get an email or page from your system that the IP is not reachable from o
 
 To configure your PMM Server’s Public Address, select  **Configuration > Settings > Advanced Settings**, and supply an address to use in your alert notifications.
 
-## Alert templates are disabled
+## Alert templates can't be edited
 
-Built-in alerts are not editable, but you can copy them and edit the copies. 
-
-If you create a custom alert rule template, you will have access to edit.
+Built-in templates and templates loaded from `/srv/alerting/templates` are read-only. To change one, [duplicate it](../alert/templates_list.md#duplicate-a-template) and edit the copy. You can [edit](../alert/templates_list.md#edit-a-template) custom templates that you added on the **Alerts > Templates** page or through the API, if you're a PMM administrator.
