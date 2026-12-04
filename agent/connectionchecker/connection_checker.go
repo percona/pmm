@@ -196,6 +196,11 @@ func (cc *ConnectionChecker) checkMongoDBConnection(ctx context.Context, dsn str
 
 	err = client.Ping(ctx, nil)
 	if err != nil {
+		// An arbiter stores no users and rejects any credentialed connection; a reachable
+		// arbiter is a healthy member, so treat it as a successful check, not an auth failure.
+		if mongofix.ArbiterOnly(ctx, opts) {
+			return &res
+		}
 		cc.l.Debugf("checkMongoDBConnection: failed to Ping: %s", err)
 		res.Error = err.Error()
 		return &res
