@@ -38,14 +38,16 @@ checks:
           if algorithm != None:
               fixed = algorithm != "throughputProbing"
               writeParameter = int(row.get("executionControlConcurrentWriteTransactions", writeParameter))
+              description = "executionControlConcurrencyAdjustmentAlgorithm is set to {}, which turns off the dynamic adjustment of write tickets and fixes them at {}. Remove the setting unless MongoDB Support recommended it.".format(algorithm, writeParameter)
           else:
               # starting with MongoDB 7.0, any value replaces the dynamic ticket adjustment with a fixed pool
               fixed = major >= 7 and writeParameter != 0
+              description = "The number of write tickets is set to {}, which turns off the dynamic adjustment of write tickets. Remove the setting unless MongoDB Support recommended it.".format(writeParameter)
 
           if fixed:
               results.append({
                   "summary": "MongoDB runtime uses a fixed number of write tickets",
-                  "description": "The number of write tickets is set to {}, which turns off the dynamic adjustment of write tickets. Remove the setting unless MongoDB Support recommended it.".format(writeParameter),
+                  "description": description,
                   "read_more_url": read_url.format("mongodb-non-default-runtime-write-tickets"),
                   "severity": "warning",
               })
