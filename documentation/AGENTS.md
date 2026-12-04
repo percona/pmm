@@ -3,7 +3,7 @@
 > **Parent guide**: [AGENTS.md](../AGENTS.md) — product overview, architecture, domain model, global conventions
 > **Related**: [api/AGENTS.md](../api/AGENTS.md) (protobuf behind the API reference)
 
-This file covers where the docs live, how they publish and how release-note entries work. The writing rules (voice, page structure, Markdown conventions, admonitions, icons, word choices and page templates) are in the `pmm-docs-writing` skill of the `pmm-docs` plugin in [percona/pmm-ai](https://github.com/percona/pmm-ai/tree/main/plugins/pmm-docs/skills/pmm-docs-writing). Use it whenever you write or edit a page under `documentation/docs/`.
+This file covers where the docs live, how they publish and how release-note entries work. The writing rules (voice, page structure, Markdown conventions, admonitions, icons, word choices and page templates) are in the `pmm-doc` skill of the `pmm-dev` plugin in [percona/pmm-ai](https://github.com/percona/pmm-ai/tree/main/plugins/pmm-dev/skills/pmm-doc), with the steps to cover a change. Use it whenever a change affects what users see, and whenever you write or edit a page under `documentation/docs/`.
 
 Every rule below was checked against the published pages under `docs/` rather than carried over on faith. Where a rule deliberately departs from what is published today, it says so and tells you not to sweep the old pages.
 
@@ -58,7 +58,7 @@ Pages carry **no YAML front matter** — not one does. Start the file with its `
 
 ## Writing rules
 
-Use the `pmm-docs-writing` skill. Before you open the PR, check every default, limit, version, and UI or menu name you state against the code or Helm chart it describes, and update every page that describes a changed behavior.
+Use the `pmm-doc` skill. Before you open the PR, check every default, limit, version, and UI or menu name you state against the code or Helm chart it describes, and update every page that describes a changed behavior.
 
 To add a page, add its `nav:` entry in `mkdocs-base.yml` (not `mkdocs.yml`), link to it from the pages a reader arrives from, and preview with `make doc-build-preview`.
 
@@ -67,22 +67,27 @@ To add a page, add its `nav:` entry in `mkdocs-base.yml` (not `mkdocs.yml`), lin
 Every user-facing change gets one release-note entry on the page for the version it ships in. Write it in the form it will publish in:
 
 ```markdown
-## ✅ Fixed issues
+### ✅ Fixed issues
 
 - [PMM-15310](https://perconadev.atlassian.net/browse/PMM-15310): Fixed an issue where PMM Client could get stuck showing as **Disconnected** after a network interruption, with metrics and Query Analytics data no longer flowing. The connection now recovers automatically within about a minute.
 ```
 
 Rules for the entry:
 
-- It goes under one of `## 📈 Improvements` (Feature and Improvement tickets), `## ✅ Fixed issues` (Bug tickets) or `## 🔶 Known issues` (a defect you are shipping knowingly). The emoji are part of the heading — match the scaffolded template exactly. Other top-level sections in the template: `## 📋 Release summary`, `## ✨ Release highlights`, `## 🔒 Security updates`, `## 🚀 Ready to upgrade to PMM X.Y.Z`.
-- Improvements and fixed issues are a single bullet opening with the linked ticket key: `- [PMM-XXXXX](https://perconadev.atlassian.net/browse/PMM-XXXXX): `.
-- Known issues take a `### Title ([PMM-XXXXX](url))` heading followed by prose — what the reader sees, and what to do about it.
-- Write the user-visible effect, not the implementation. If the fix changes something the reader already did, say what they have to redo.
-- Link to the documentation page that covers it, relative from `release-notes/` (`../reference/nomad.md`).
+- It goes under one of the `## 📝 Changelog` headings: `### 📈 Improvements` (Feature and Improvement tickets), `### ✅ Fixed issues` (Bug tickets) or `### 🔶 Known issues` (a defect you are shipping knowingly). The emoji are part of the heading, so match the scaffolded template exactly, and don't add headings: at RC the writer groups fixes by area and moves security fixes to the `## 🔒 Security` section.
+- Every entry is a single bullet opening with the linked ticket key: `- [PMM-XXXXX](https://perconadev.atlassian.net/browse/PMM-XXXXX): `. A known issue says what the reader sees and what to do about it.
+- Write what the user saw and what changes for them, not how the code changed. Leave out internal IDs, component internals, package names and chart axes. Write "Query Analytics could miss queries or show changing totals", not "PMM now creates the database with one ID on every replica".
+- Start every fixed issue with "Fixed an issue where" and the symptom the user saw, then say what works now.
+- Keep each entry to one or two sentences, about 45 words. Put lists of panels, columns or checks on the doc page, and link to it.
+- Give each user-visible change its own entry. A fix goes under Fixed issues even when it shares a ticket with an improvement.
+- If users have to do something before or after upgrading, say it in the entry with a link: "Before you upgrade, [remove the spaces](…)", "If you turned off one of these checks, turn off its replacement". Also add it as a bullet under `## ⚠️ Breaking changes`, and a planned removal to `### 🗓️ Plan ahead`.
+- If the change could be a release highlight, such as a new page, workflow or major option, attach a screenshot of the result to the PR, or a video of up to 30 seconds if it's a flow. The writer picks the highlights and their visuals at RC.
+- Link the action, not the page title: "To get started, [find your hot shards](…)", not "For details, see [Page title](…)". Links are relative from `release-notes/` (`../reference/nomad.md`).
+- Changed or removed API endpoints and fields go in `documentation/api/release-notes/X.Y.Z.md`, with what to update in scripts. The product release note gets one sentence and a link to it.
 
 Put the entry in `documentation/docs/release-notes/next.md` on `main`: it holds the next release, whatever its number, and is never published. A fix for a version in RC goes in that version's `X.Y.Z.md` instead, and its cherry-pick to `pmm-X.Y.Z` carries the entry. Merge to `main` first, then cherry-pick.
 
-Right before the RC job (`pmm3-release-candidate` in Jenkins) creates `pmm-X.Y.Z`, it turns `next.md` into `X.Y.Z.md` on `main`, lists it in the index and nav, and starts `next.md` over from `documentation/resources/release-notes-template.md`. It does nothing when `X.Y.Z.md` already exists. The version comes from `VERSION` in [Percona-Lab/pmm-submodules](https://github.com/Percona-Lab/pmm-submodules/blob/main/VERSION). The doc team writes the release summary, highlights, security updates and release date in `X.Y.Z.md`, on `main` and cherry-picked to `pmm-X.Y.Z`. An entry whose code is reverted on the release branch, as features are on a patch, comes out of `X.Y.Z.md` on both and goes back to `next.md`.
+Right before the RC job (`pmm3-release-candidate` in Jenkins) creates `pmm-X.Y.Z`, it turns `next.md` into `X.Y.Z.md` on `main`, lists it in the index and nav, and starts `next.md` over from `documentation/resources/release-notes-template.md`. It does nothing when `X.Y.Z.md` already exists. The version comes from `VERSION` in [Percona-Lab/pmm-submodules](https://github.com/Percona-Lab/pmm-submodules/blob/main/VERSION). The doc team writes the intro, highlights, security fixes, breaking changes and release date in `X.Y.Z.md`, following the `pmm-rn-create` skill of the `pmm-dev` plugin in percona/pmm-ai, on `main` and cherry-picked to `pmm-X.Y.Z`. An entry whose code is reverted on the release branch, as features are on a patch, comes out of `X.Y.Z.md` on both and goes back to `next.md`.
 
 At GA the site build fails unless `X.Y.Z.md` is the same on `pmm-X.Y.Z` and on `main`, and `next.md` on `pmm-X.Y.Z` is still empty: an entry there came with a cherry-picked fix and belongs in `X.Y.Z.md`.
 
