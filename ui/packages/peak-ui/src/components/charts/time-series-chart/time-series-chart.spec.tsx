@@ -5,8 +5,8 @@ import { renderInTheme } from '../../../test-utils';
 import TimeSeriesChart from './time-series-chart';
 import {
   resolveTimeZone,
+  shiftToZone,
   valueRange,
-  zoneOffsetMs,
 } from './time-series-chart.utils';
 
 const HOUR = 60 * 60 * 1000;
@@ -263,23 +263,20 @@ describe('TimeSeriesChart', () => {
     ).toBeInTheDocument();
   });
 
-  it('follows daylight saving when working out a zone offset', () => {
-    const HOUR_MS = 60 * 60 * 1000;
-    expect(zoneOffsetMs(Date.UTC(2026, 0, 15), 'Asia/Kolkata')).toBe(
-      5.5 * HOUR_MS
-    );
-    expect(zoneOffsetMs(Date.UTC(2026, 0, 15), 'America/New_York')).toBe(
-      -5 * HOUR_MS
-    );
-    expect(zoneOffsetMs(Date.UTC(2026, 6, 15), 'America/New_York')).toBe(
-      -4 * HOUR_MS
-    );
+  it('follows daylight saving when shifting times into a zone', () => {
+    const shift = (time: number, zone: string) =>
+      shiftToZone([new Date(time)], zone)[0].getTime() - time;
+
+    expect(shift(Date.UTC(2026, 0, 15), 'Asia/Kolkata')).toBe(5.5 * HOUR);
+    expect(shift(Date.UTC(2026, 0, 15), 'America/New_York')).toBe(-5 * HOUR);
+    expect(shift(Date.UTC(2026, 6, 15), 'America/New_York')).toBe(-4 * HOUR);
   });
 
   it('falls back to the viewer time zone for an unknown zone', () => {
-    expect(resolveTimeZone('local')).toBeUndefined();
+    const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(resolveTimeZone('local')).toBe(local);
     expect(resolveTimeZone('utc')).toBe('UTC');
-    expect(resolveTimeZone('Not/A_Zone')).toBeUndefined();
+    expect(resolveTimeZone('Not/A_Zone')).toBe(local);
     expect(() =>
       renderInTheme(
         <TimeSeriesChart series={[oplog]} timeZone="Not/A_Zone" width={400} />

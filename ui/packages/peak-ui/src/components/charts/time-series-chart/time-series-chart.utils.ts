@@ -1,7 +1,9 @@
 import {
   DAY_MS,
-  TIME_SERIES_CHART_TICK_FORMATS,
+  TIME_SERIES_CHART_DATE_FORMAT,
+  TIME_SERIES_CHART_OFFSET_BUCKET_MS,
   TIME_SERIES_CHART_TICKS,
+  TIME_SERIES_CHART_TIME_FORMAT,
 } from './time-series-chart.constants';
 import type {
   TimeSeriesChartSeries,
@@ -71,59 +73,66 @@ export const spansDays = (times: Date[]) =>
   times.length > 1 &&
   times[times.length - 1].getTime() - times[0].getTime() > DAY_MS;
 
-export const formatTick = (time: Date, days: boolean, zoned: boolean) => {
-  const formats = TIME_SERIES_CHART_TICK_FORMATS[zoned ? 'zoned' : 'local'];
-  return (days ? formats.date : formats.time).format(time);
-};
+export const formatTick = (time: Date, days: boolean) =>
+  (days ? TIME_SERIES_CHART_DATE_FORMAT : TIME_SERIES_CHART_TIME_FORMAT).format(
+    time
+  );
 
 export const resolveTimeZone = (timeZone: TimeSeriesChartTimeZone) => {
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (timeZone === 'local') {
-    return undefined;
+    return local;
   }
-  const zone = timeZone === 'utc' ? 'UTC' : timeZone;
   try {
     return new Intl.DateTimeFormat(undefined, {
-      timeZone: zone,
+      timeZone,
     }).resolvedOptions().timeZone;
   } catch {
-    return undefined;
+    return local;
   }
 };
 
-const wallClockFormats = new Map<string, Intl.DateTimeFormat>();
-
-const wallClockFormat = (timeZone: string) => {
-  let format = wallClockFormats.get(timeZone);
-  if (!format) {
-    format = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-      second: 'numeric',
-    });
-    wallClockFormats.set(timeZone, format);
+// Moves each time by the zone's offset at that moment, so a UTC scale shows the zone's wall clock.
+export const shiftToZone = (times: Date[], timeZone: string) => {
+  if (timeZone === 'UTC') {
+    return times;
   }
-  return format;
-};
-
-// How far the zone's wall clock is ahead of UTC at that moment, daylight saving included.
-export const zoneOffsetMs = (time: number, timeZone: string) => {
-  const parts = Object.fromEntries(
-    wallClockFormat(timeZone)
-      .formatToParts(time)
-      .map(({ type, value }) => [type, Number(value)])
+  const wallClock = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  });
+  // Offsets change only at daylight-saving transitions, which fall on quarter hours.
+  const offsets = new Map<number, number>();
+  const offsetAt = (time: number) => {
+    const bucket = Math.floor(time / TIME_SERIES_CHART_OFFSET_BUCKET_MS);
+    let offset = offsets.get(bucket);
+    if (offset === undefined) {
+      const parts = Object.fromEntries(
+        wallClock
+          .formatToParts(time)
+          .map(({ type, value }) => [type, Number(value)])
+      );
+      offset =
+        Date.UTC(
+          parts.year,
+          parts.month - 1,
+          parts.day,
+          parts.hour,
+          parts.minute,
+          parts.second
+        ) -
+        Math.floor(time / 1000) * 1000;
+      offsets.set(bucket, offset);
+    }
+    return offset;
+  };
+  return times.map(
+    (time) => new Date(time.getTime() + offsetAt(time.getTime()))
   );
-  const wallClock = Date.UTC(
-    parts.year,
-    parts.month - 1,
-    parts.day,
-    parts.hour,
-    parts.minute,
-    parts.second
-  );
-  return wallClock - (time - (((time % 1000) + 1000) % 1000));
 };
