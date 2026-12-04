@@ -39,6 +39,9 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-15036](https://perconadev.atlassian.net/browse/PMM-15036): Added **Reads Per Shard**, **Writes Per Shard**, **Documents Scanned Per Shard** and **Query Targeting Per Shard** to the [MongoDB Sharded Cluster Summary](../reference/dashboards/dashboard-mongodb-cluster-summary.md) dashboard. **Operations Per Shard** now counts only `find`, `insert`, `update` and `delete` commands, so its values differ from earlier releases. The **Replica Set** filter is now named **Shard / Replica Set**.
 - [PMM-15283](https://perconadev.atlassian.net/browse/PMM-15283): [Real-time Query Analytics](../use/qan/QAN-realtime-analytics-mysql.md) now works with MySQL, Percona Server for MySQL and MariaDB services, so you can see the statements running right now and find the transaction that's holding a lock they're waiting for. For MongoDB services, RTA now shows elapsed times under 10 seconds with millisecond precision, for example `1.500 s`, and the sessions list has a new **Technology** column.
 - [PMM-15948](https://perconadev.atlassian.net/browse/PMM-15948): The **Apps** menu now lists the apps that are enabled in PMM Extensions, so a new app can appear in PMM without a PMM upgrade, and an app you disable in PMM Extensions leaves the menu. Opening a disabled app's page tells you that it's disabled. For details, see [Database management apps](../apps/index.md).
+- [PMM-15899](https://perconadev.atlassian.net/browse/PMM-15899): PMM Server now also keeps the VictoriaMetrics password private. It copies the password from `PMM_VM_URL` to a file that only it can read, so the password is no longer in its service environments, configuration files or command lines. To also hide it from the container settings, for example in `docker inspect`, you can now [provide it in a file](../admin/security/credentials_as_files.md) instead, as with the other credentials since PMM 3.11.0.
+
+    To make sure that PMM Server starts after the upgrade, [check `PMM_VM_URL` before you upgrade](../admin/security/credentials_as_files.md#check-your-environment-variables-before-you-upgrade).
 
 ## ✅ Fixed issues
 
@@ -51,6 +54,7 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-15905](https://perconadev.atlassian.net/browse/PMM-15905): Fixed an issue where clearing the search in an **Inventory** table added `q=undefined` to the page address, so after a reload or from a shared link the table searched for "undefined" and showed no rows.
 
 - [PMM-15901](https://perconadev.atlassian.net/browse/PMM-15901): Fixed an issue where the [Node Summary](../reference/dashboards/dashboard-node-summary.md) dashboard could show information about the wrong node, or miss some of its services. The dashboard now correctly shows the system details of the node you select instead of PMM Server, and lists all its monitored services, including arbiters, ProxySQL and Valkey, with whether each one is up or down. It also has new **Disk Operations** and **Disk IO Utilization** panels, so you can spot when the node's disks are overloaded.
+- [PMM-15899](https://perconadev.atlassian.net/browse/PMM-15899): Fixed an issue where PMM Server never became ready when the VictoriaMetrics username or password in `PMM_VM_URL` contained `%` or a character that PMM Server percent-encodes, such as `:`, `@`, `!` or `'`.
 
 ## 🔶 Known issues
 
