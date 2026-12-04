@@ -115,7 +115,7 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
    dev/agentic-home-demo/setup.sh
    ```
 
-   It also re-stores the credentials of PMM's own PostgreSQL monitoring, because the image's pmm-managed boots first on a new volume and stores them in a format the branch build cannot read.
+   It also re-stores the credentials of PMM's own PostgreSQL monitoring, because the image's pmm-managed boots first on a new volume and stores them in a format the branch build cannot read. The branch includes `main`'s migration 130, so a volume first started by the image's pmm-managed migrates correctly.
 
 8. Wait at least 20 minutes. The QAN regression compares the last 15 minutes with the previous hour and needs at least 10 calls in each window, so the load has to run before the index is dropped.
 

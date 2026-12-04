@@ -1408,7 +1408,10 @@ var databaseSchema = [][]string{
 		`UPDATE settings SET settings = (settings - 'sass') || jsonb_build_object('advisors', jsonb_build_object('enabled', settings #> '{sass,enabled}'))`,
 	},
 	130: {
-		`CREATE TABLE home_views (
+		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
+	},
+	131: {
+		`CREATE TABLE IF NOT EXISTS home_views (
 			id VARCHAR NOT NULL,
 			user_id INTEGER NOT NULL,
 			user_login VARCHAR NOT NULL,
@@ -1423,7 +1426,7 @@ var databaseSchema = [][]string{
 
 			PRIMARY KEY (id)
 		)`,
-		`CREATE INDEX home_views_user_kind_idx ON home_views (user_id, kind)`,
+		`CREATE INDEX IF NOT EXISTS home_views_user_kind_idx ON home_views (user_id, kind)`,
 	},
 }
 
