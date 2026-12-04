@@ -212,7 +212,7 @@ export const AlertTemplates: FC = () => {
 
   if (isError && !data) {
     return (
-      <Page title={Messages.title} fullWidth>
+      <Page title={Messages.title} maxWidth="full">
         {header}
         <Alert
           severity="error"
