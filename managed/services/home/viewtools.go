@@ -106,8 +106,9 @@ type pageBuilder struct {
 	l       *logrus.Entry
 }
 
-// newPageBuilder starts from a copy of v, or from an empty page when v is nil, checked over w.
-func (s *Service) newPageBuilder(v *view.View, w window) *pageBuilder {
+// newPageBuilder starts from a copy of v, or from an empty page when v is nil, checked over v's own range ending
+// with w, or over w.
+func (s *Service) newPageBuilder(v *view.View, w window) (*pageBuilder, error) {
 	p := &pageBuilder{
 		view:    view.View{Blocks: []view.Block{}},
 		request: w,
@@ -115,12 +116,34 @@ func (s *Service) newPageBuilder(v *view.View, w window) *pageBuilder {
 		check:   s.checkBlock,
 		l:       s.l,
 	}
-	if v != nil {
-		p.view = *v
-		p.view.WrittenAt = nil
-		p.view.Blocks = slices.Clone(v.Blocks)
+	if v == nil {
+		return p, nil
 	}
-	return p
+
+	p.view = *v
+	p.view.WrittenAt = nil
+	p.view.Blocks = slices.Clone(v.Blocks)
+	err := p.applyRange(v.Range)
+	if err != nil {
+		return nil, fmt.Errorf("the range of the current page: %w", err)
+	}
+	return p, nil
+}
+
+// applyRange gives the page its own range, which ends with the request window, or the request window for "".
+func (p *pageBuilder) applyRange(expr string) error {
+	if expr == "" {
+		p.view.Range = ""
+		p.window = p.request
+		return nil
+	}
+	d, err := view.ParseRange(expr)
+	if err != nil {
+		return err
+	}
+	p.view.Range = expr
+	p.window = window{From: p.request.To.Add(-d), To: p.request.To}
+	return nil
 }
 
 // call runs the view tool name with input and returns its result, whether it changed the page and whether it failed.
@@ -176,18 +199,13 @@ func (p *pageBuilder) setRange(input json.RawMessage) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if in.Range == "" {
-		p.view.Range = ""
-		p.window = p.request
-		return "The page follows the range of the Home; " + p.checkedOver(), nil
-	}
-
-	d, err := view.ParseRange(in.Range)
+	err = p.applyRange(in.Range)
 	if err != nil {
 		return "", err
 	}
-	p.view.Range = in.Range
-	p.window = window{From: p.request.To.Add(-d), To: p.request.To}
+	if in.Range == "" {
+		return "The page follows the range of the Home; " + p.checkedOver(), nil
+	}
 	return fmt.Sprintf("The page shows the last %s; %s", in.Range, p.checkedOver()), nil
 }
 

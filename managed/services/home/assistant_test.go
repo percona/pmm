@@ -384,6 +384,46 @@ func TestAssistant_SetRangeWindow(t *testing.T) {
 	}}`, events[5].data)
 }
 
+func TestAssistant_FollowUpViewRange(t *testing.T) {
+	t.Parallel()
+
+	f := newAssistantFixture(t)
+	f.expectSession(toolList(allowedTools...))
+	current := map[string]any{"title": "Orders", "range": "15m", "blocks": []any{
+		map[string]any{"id": "b1", "type": "text", "text": "Load is normal."},
+	}}
+	top := func(id, orderBy string) map[string]any {
+		return map[string]any{"id": id, "type": "top_queries", "title": "Top queries", "service_name": "pg-orders-02", "order_by": orderBy}
+	}
+	f.model.On("New", mock.Anything, mock.MatchedBy(func(p anthropic.BetaMessageNewParams) bool {
+		return len(p.Messages) == 1 && p.Messages[0].OfUser != nil && len(p.Messages[0].OfUser.Content) == 1 &&
+			p.Messages[0].OfUser.Content[0].OfText != nil &&
+			strings.HasPrefix(p.Messages[0].OfUser.Content[0].OfText.Text, "Time range: last 15m (2026-12-04T11:45:00Z to 2026-12-04T12:00:00Z).\n\n")
+	})).Return(toolUseMessage(t,
+		toolUse("toolu_01", "view_put_block", map[string]any{"block": top("b2", "load")}),
+	), nil).Once()
+	f.mcp.On("CountTopQueries", mock.Anything, f.h, "pg-orders-02", rangeTo.Add(-15*time.Minute), rangeTo).Return(3, nil).Once()
+	f.model.On("New", mock.Anything, messagesLen(3)).Return(toolUseMessage(t,
+		toolUse("toolu_02", "view_set_range", map[string]any{"range": ""}),
+		toolUse("toolu_03", "view_put_block", map[string]any{"block": top("b3", "latency")}),
+	), nil).Once()
+	f.mcp.On("CountTopQueries", mock.Anything, f.h, "pg-orders-02", rangeFrom, rangeTo).Return(2, nil).Once()
+	f.model.On("New", mock.Anything, messagesLen(5)).Return(endTurn(t, "Added the top queries."), nil).Once()
+
+	events := readEvents(t, f.post(t, assistantBody(t, map[string]any{"prompt": "add the top queries", "view": current})))
+
+	require.Equal(t, []string{"step", "view", "step", "view", "step", "view", "message", "done"}, eventNames(events))
+	assert.JSONEq(t, `{"view": {
+		"title": "Orders",
+		"written_at": "2026-12-04T12:00:05Z",
+		"blocks": [
+			{"id": "b1", "type": "text", "text": "Load is normal."},
+			{"id": "b2", "type": "top_queries", "title": "Top queries", "service_name": "pg-orders-02", "order_by": "load"},
+			{"id": "b3", "type": "top_queries", "title": "Top queries", "service_name": "pg-orders-02", "order_by": "latency"}
+		]
+	}}`, events[7].data)
+}
+
 func TestAssistant_NoBlocks(t *testing.T) {
 	t.Parallel()
 
@@ -491,6 +531,20 @@ func TestAssistantRequest_Invalid(t *testing.T) {
 		"seven turns": {
 			body: assistantBody(t, map[string]any{"turns": sevenTurns}),
 			err:  "turns must have at most 6 items",
+		},
+		"long turn prompt": {
+			body: assistantBody(t, map[string]any{"turns": []any{
+				map[string]any{"prompt": "p", "message": "m"},
+				map[string]any{"prompt": "p", "message": "m"},
+				map[string]any{"prompt": strings.Repeat("é", 1001), "message": "m"},
+			}}),
+			err: "turn 3: prompt must be at most 1000 characters",
+		},
+		"long turn message": {
+			body: assistantBody(t, map[string]any{"turns": []any{
+				map[string]any{"prompt": "p", "message": strings.Repeat("é", 2001)},
+			}}),
+			err: "turn 1: message must be at most 2000 characters",
 		},
 		"range too short": {
 			body: assistantBody(t, map[string]any{"range": map[string]any{"expr": "1m", "from": rangeTo.Add(-time.Minute), "to": rangeTo}}),
@@ -823,6 +877,23 @@ func TestAssistantFailures(t *testing.T) {
 		f.model.On("New", mock.Anything, messagesLen(1)).Return(nil, errUpstream).Once()
 
 		events := readEvents(t, f.post(t, assistantBody(t, nil)))
+
+		require.Equal(t, []string{"error"}, eventNames(events))
+		assert.JSONEq(t, `{"error": "The model request failed."}`, events[0].data)
+	})
+
+	t.Run("model in a follow-up", func(t *testing.T) {
+		t.Parallel()
+
+		f := newAssistantFixture(t)
+		f.expectSession(toolList(allowedTools...))
+		current := map[string]any{"title": "Orders", "blocks": []any{
+			map[string]any{"id": "b1", "type": "text", "text": "Load is normal."},
+			map[string]any{"id": "b2", "type": "text", "text": "An old note."},
+		}}
+		f.model.On("New", mock.Anything, messagesLen(1)).Return(nil, errUpstream).Once()
+
+		events := readEvents(t, f.post(t, assistantBody(t, map[string]any{"prompt": "remove the note", "view": current})))
 
 		require.Equal(t, []string{"error"}, eventNames(events))
 		assert.JSONEq(t, `{"error": "The model request failed."}`, events[0].data)

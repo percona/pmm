@@ -42,7 +42,24 @@ func newPageFixture(t *testing.T, ids ...string) (*pageBuilder, *mockPmmMCP, htt
 	s := &Service{mcp: m, l: logrus.NewEntry(logrus.New())}
 	h := http.Header{}
 	h.Set("Authorization", "Basic abc")
-	return s.newPageBuilder(v, window{From: rangeFrom, To: rangeTo}), m, h
+	p, err := s.newPageBuilder(v, window{From: rangeFrom, To: rangeTo})
+	require.NoError(t, err)
+	return p, m, h
+}
+
+func TestNewPageBuilder_ViewRange(t *testing.T) {
+	t.Parallel()
+
+	s := &Service{l: logrus.NewEntry(logrus.New())}
+	w := window{From: rangeFrom, To: rangeTo}
+
+	p, err := s.newPageBuilder(&view.View{Title: "Orders", Range: "15m", Blocks: textBlocks("b1")}, w)
+	require.NoError(t, err)
+	assert.Equal(t, window{From: rangeTo.Add(-15 * time.Minute), To: rangeTo}, p.window)
+	assert.Equal(t, w, p.request)
+
+	_, err = s.newPageBuilder(&view.View{Title: "Orders", Range: "1m", Blocks: textBlocks("b1")}, w)
+	require.EqualError(t, err, "the range of the current page: range must be between 5m and 24h")
 }
 
 func textBlocks(ids ...string) []view.Block {
