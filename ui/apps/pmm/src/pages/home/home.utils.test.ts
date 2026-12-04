@@ -1,22 +1,59 @@
 import { describe, expect, it } from 'vitest';
+import { View } from 'types/home.types';
 import {
   formatValue,
+  isCompleteView,
+  ownRange,
   parseRange,
   qanQueryUrl,
   resolveWindow,
   stepFor,
+  viewWindow,
 } from './home.utils';
 
 describe('parseRange', () => {
   it('returns milliseconds', () => {
     expect(parseRange('15m')).toBe(900000);
     expect(parseRange('24h')).toBe(86400000);
+    expect(parseRange('90m')).toBe(5400000);
   });
 
-  it('throws outside 5m-24h', () => {
-    expect(() => parseRange('4m')).toThrow();
-    expect(() => parseRange('25h')).toThrow();
-    expect(() => parseRange('abc')).toThrow();
+  it.each(['4m', '25h', 'abc', '1h30m', '300s', '0.5h', ' 15m', ''])(
+    'returns undefined for %j, as the server refuses it',
+    (expr) => {
+      expect(parseRange(expr)).toBeUndefined();
+    }
+  );
+});
+
+describe('viewWindow', () => {
+  const to = new Date('2026-01-01T12:00:00Z');
+  const page = { from: new Date(to.getTime() - 3600000), to };
+  const view = (range?: string): View => ({ title: 'T', range, blocks: [] });
+
+  it('uses the view range, ending with the page window', () => {
+    expect(viewWindow(view('15m'), page)).toEqual({
+      from: new Date(to.getTime() - 900000),
+      to,
+    });
+    expect(ownRange(view('15m'))).toBe('15m');
+  });
+
+  it('falls back to the page window without a valid range of its own', () => {
+    expect(viewWindow(view(), page)).toBe(page);
+    expect(viewWindow(view('1h30m'), page)).toBe(page);
+    expect(ownRange(view('1h30m'))).toBeUndefined();
+  });
+});
+
+describe('isCompleteView', () => {
+  const block = { id: 'b1', type: 'text' as const, text: 'x' };
+
+  it('needs a title and a block', () => {
+    expect(isCompleteView({ title: 'T', blocks: [block] })).toBe(true);
+    expect(isCompleteView({ title: ' ', blocks: [block] })).toBe(false);
+    expect(isCompleteView({ title: 'T', blocks: [] })).toBe(false);
+    expect(isCompleteView(null)).toBe(false);
   });
 });
 

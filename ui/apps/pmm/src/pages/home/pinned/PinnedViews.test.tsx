@@ -8,6 +8,7 @@ const listPins = vi.fn();
 
 vi.mock('api/home', () => ({
   listPins: () => listPins(),
+  getAssistantStatus: () => Promise.resolve(true),
   updatePin: vi.fn(),
   deleteView: vi.fn(),
   createShare: vi.fn(),
@@ -36,7 +37,11 @@ describe('PinnedViews', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <TestWrapper>
-          <PinnedViews window={window_} pageRange="1h" />
+          <PinnedViews
+            window={window_}
+            pageRange="1h"
+            refreshWindow={() => to}
+          />
         </TestWrapper>
       </QueryClientProvider>
     );
@@ -52,7 +57,11 @@ describe('PinnedViews', () => {
     render(
       <QueryClientProvider client={client}>
         <TestWrapper>
-          <PinnedViews window={window_} pageRange="1h" />
+          <PinnedViews
+            window={window_}
+            pageRange="1h"
+            refreshWindow={() => to}
+          />
         </TestWrapper>
       </QueryClientProvider>
     );

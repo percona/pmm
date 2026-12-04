@@ -33,7 +33,12 @@ vi.mock('../view/ViewRenderer', () => ({
   ),
 }));
 
-const spec: View = { title: 'Load', blocks: [], range: '15m' };
+const spec: View = {
+  title: 'Load',
+  writtenAt: '2026-01-01T11:58:00Z',
+  blocks: [],
+  range: '15m',
+};
 const share: Share = {
   spec,
   from: '2026-01-01T11:00:00Z',
@@ -99,6 +104,18 @@ describe('SharedViewPage', () => {
     expect(
       screen.queryByText(/Some blocks show no data for you/)
     ).not.toBeInTheDocument();
+  });
+
+  it('says when the answer was written, not when the link was made', async () => {
+    renderPage();
+
+    const banner = await screen.findByText(/Shared by ana/);
+    expect(banner).toHaveTextContent(
+      `written at ${new Date('2026-01-01T11:58:00Z').toLocaleString()}`
+    );
+    expect(banner).not.toHaveTextContent(
+      new Date('2026-01-01T12:05:00Z').toLocaleString()
+    );
   });
 
   it('adds a sentence to the banner when a block is empty', async () => {

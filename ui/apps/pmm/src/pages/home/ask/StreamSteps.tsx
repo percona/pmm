@@ -1,4 +1,5 @@
 import { FC } from 'react';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -19,13 +20,28 @@ export const StreamSteps: FC<StreamStepsProps> = ({
 }) => (
   <Stack spacing={0.5}>
     {steps.map((step, i) => (
-      <Stack key={i} direction="row" spacing={1} alignItems="center">
+      <Stack key={i} direction="row" spacing={1} alignItems="flex-start">
         {step.ok ? (
-          <CheckCircleIcon fontSize="small" color="success" />
+          <CheckCircleIcon
+            fontSize="small"
+            color="success"
+            titleAccess="Succeeded"
+          />
         ) : (
-          <ErrorIcon fontSize="small" color="error" />
+          <ErrorIcon fontSize="small" color="error" titleAccess="Failed" />
         )}
-        <Typography variant="body2">{step.summary || step.tool}</Typography>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="body2">{step.tool}</Typography>
+          {step.summary && (
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: 'block', overflowWrap: 'anywhere' }}
+            >
+              {step.summary}
+            </Typography>
+          )}
+        </Box>
       </Stack>
     ))}
     {running && (

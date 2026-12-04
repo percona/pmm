@@ -3,8 +3,13 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useAssistantStatus, usePinView } from 'hooks/api/useHome';
-import { TimeWindow } from 'types/home.types';
+import {
+  useAssistantStatus,
+  usePinView,
+  useUpdatePin,
+} from 'hooks/api/useHome';
+import { TimeWindow, View } from 'types/home.types';
+import { formatWrittenAt, isCompleteView } from '../home.utils';
 import { ShareDialog } from '../share/ShareDialog';
 import { ViewRenderer } from '../view/ViewRenderer';
 import { PromptBox } from './PromptBox';
@@ -19,43 +24,45 @@ export interface AskRequest {
 interface AskPmmProps {
   pageRange: string;
   window: TimeWindow;
+  refreshWindow: () => Date;
   request?: AskRequest | null;
+}
+
+// The pin made from the answer on show, and the version of the answer it holds.
+interface PinnedAnswer {
+  id: string;
+  view: View;
 }
 
 export const NO_MODEL_TEXT =
   "Configure a model, or connect your own agent to PMM's MCP endpoint to pin answers to your Home.";
 
-const formatWrittenAt = (writtenAt?: string) => {
-  if (!writtenAt) {
-    return '';
-  }
-  const date = new Date(writtenAt);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  return `written at ${date.toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })}`;
-};
-
-export const AskPmm: FC<AskPmmProps> = ({ pageRange, window, request }) => {
+export const AskPmm: FC<AskPmmProps> = ({
+  pageRange,
+  window,
+  refreshWindow,
+  request,
+}) => {
   const { data: hasModel, isLoading } = useAssistantStatus();
   const { status, steps, view, message, error, ask, stop, reset, clearRange } =
     useAssistantStream();
   const pin = usePinView();
+  const update = useUpdatePin();
+  const [pinned, setPinned] = useState<PinnedAnswer | null>(null);
   const [sharing, setSharing] = useState(false);
   const handled = useRef<number | null>(null);
 
   const { reset: resetPin } = pin;
+  const { reset: resetUpdate } = update;
   const submit = useCallback(
     (prompt: string) => {
       reset();
       resetPin();
-      ask(prompt, pageRange);
+      resetUpdate();
+      setPinned(null);
+      ask(prompt, pageRange, refreshWindow());
     },
-    [reset, resetPin, ask, pageRange]
+    [reset, resetPin, resetUpdate, ask, pageRange, refreshWindow]
   );
 
   useEffect(() => {
@@ -68,7 +75,6 @@ export const AskPmm: FC<AskPmmProps> = ({ pageRange, window, request }) => {
     }
   }, [request, isLoading, hasModel, submit]);
 
-  const shown = view;
   const running = status === 'running';
 
   if (isLoading) {
@@ -83,6 +89,25 @@ export const AskPmm: FC<AskPmmProps> = ({ pageRange, window, request }) => {
     );
   }
 
+  const save = (answer: View) => {
+    if (pinned) {
+      update.mutate(
+        { id: pinned.id, spec: answer },
+        { onSuccess: () => setPinned({ id: pinned.id, view: answer }) }
+      );
+      return;
+    }
+    pin.mutate(answer, {
+      onSuccess: ({ id }) => setPinned({ id, view: answer }),
+    });
+  };
+
+  let pinLabel = 'Pin';
+  if (pinned) {
+    pinLabel = pinned.view === view ? 'Pinned' : 'Update pin';
+  }
+  const saveError = pin.error ?? update.error;
+
   return (
     <Stack spacing={2}>
       <PromptBox
@@ -94,16 +119,19 @@ export const AskPmm: FC<AskPmmProps> = ({ pageRange, window, request }) => {
       {(running || steps.length > 0) && (
         <StreamSteps steps={steps} running={running} onStop={stop} />
       )}
-      {shown && (
-        <ViewRenderer view={shown} window={window} onClearRange={clearRange} />
+      {view && (
+        <Stack spacing={1}>
+          {view.title && <Typography variant="h3">{view.title}</Typography>}
+          <ViewRenderer view={view} window={window} onClearRange={clearRange} />
+        </Stack>
       )}
       {message && <Typography variant="body2">{message}</Typography>}
       {error && <Alert severity="error">{error}</Alert>}
-      {shown && !running && (
+      {isCompleteView(view) && !running && (
         <Stack spacing={1}>
-          {formatWrittenAt(shown.writtenAt) && (
+          {formatWrittenAt(view.writtenAt) && (
             <Typography variant="caption" color="text.secondary">
-              {formatWrittenAt(shown.writtenAt)}
+              {formatWrittenAt(view.writtenAt)}
             </Typography>
           )}
           <PromptBox
@@ -111,27 +139,30 @@ export const AskPmm: FC<AskPmmProps> = ({ pageRange, window, request }) => {
             buttonLabel="Send"
             onSubmit={(prompt) => {
               resetPin();
-              ask(prompt, pageRange);
+              resetUpdate();
+              ask(prompt, pageRange, refreshWindow());
             }}
           />
           <Stack direction="row" spacing={1}>
             <Button
               variant="outlined"
-              disabled={pin.isPending || pin.isSuccess}
-              onClick={() => pin.mutate(shown)}
+              disabled={
+                pin.isPending || update.isPending || pinLabel === 'Pinned'
+              }
+              onClick={() => save(view)}
             >
-              {pin.isSuccess ? 'Pinned' : 'Pin'}
+              {pinLabel}
             </Button>
             <Button variant="outlined" onClick={() => setSharing(true)}>
               Share
             </Button>
           </Stack>
-          {pin.error && <Alert severity="error">{pin.error.message}</Alert>}
+          {saveError && <Alert severity="error">{saveError.message}</Alert>}
         </Stack>
       )}
-      {sharing && shown && (
+      {sharing && isCompleteView(view) && (
         <ShareDialog
-          spec={shown}
+          spec={view}
           window={window}
           onClose={() => setSharing(false)}
         />

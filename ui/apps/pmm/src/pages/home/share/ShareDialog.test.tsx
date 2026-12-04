@@ -55,4 +55,13 @@ describe('ShareDialog', () => {
       15 * 60000
     );
   });
+
+  it('shares the page window when the view range is not valid', async () => {
+    const spec: View = { title: 'Load', blocks: [], range: '1h30m' };
+
+    expect(() => renderDialog(spec)).not.toThrow();
+
+    await waitFor(() => expect(createShare).toHaveBeenCalledTimes(1));
+    expect(createShare).toHaveBeenCalledWith(spec, pageWindow);
+  });
 });

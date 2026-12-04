@@ -1,15 +1,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TestWrapper } from 'utils/testWrapper';
-import { TimeWindow } from 'types/home.types';
+import { StreamEvent, TimeWindow, View } from 'types/home.types';
 import { AskPmm, AskRequest, NO_MODEL_TEXT } from './AskPmm';
 
 const getAssistantStatus = vi.fn();
 const streamAssistant = vi.fn();
+const pinView = vi.fn();
+const updatePin = vi.fn();
 
 vi.mock('api/home', () => ({
   getAssistantStatus: () => getAssistantStatus(),
-  pinView: vi.fn(),
+  pinView: (...args: unknown[]) => pinView(...args),
+  updatePin: (...args: unknown[]) => updatePin(...args),
   createShare: vi.fn(),
 }));
 vi.mock('api/home.stream', () => ({
@@ -32,11 +35,29 @@ vi.mock('../view/ViewRenderer', () => ({
 
 const to = new Date('2026-01-01T12:00:00Z');
 const window_: TimeWindow = { from: new Date(to.getTime() - 3600000), to };
+const refreshWindow = vi.fn(() => to);
+
+const answer = (title: string, extra: Partial<View> = {}): View => ({
+  title,
+  blocks: [{ id: 'b1', type: 'text', text: 'conclusion' }],
+  ...extra,
+});
+
+const answering =
+  (v: View) => async (_body: unknown, onEvent: (e: StreamEvent) => void) => {
+    onEvent({ type: 'view', view: v });
+    onEvent({ type: 'done', view: v });
+  };
 
 const makeTree = (request?: AskRequest) => (
   <QueryClientProvider client={client}>
     <TestWrapper>
-      <AskPmm pageRange="1h" window={window_} request={request} />
+      <AskPmm
+        pageRange="1h"
+        window={window_}
+        refreshWindow={refreshWindow}
+        request={request}
+      />
     </TestWrapper>
   </QueryClientProvider>
 );
@@ -48,10 +69,27 @@ const renderAsk = (request?: AskRequest) => {
   return render(makeTree(request));
 };
 
+const askPmm = async (prompt: string) => {
+  fireEvent.change(await screen.findByLabelText('Ask PMM'), {
+    target: { value: prompt },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+};
+
+const followUp = (prompt: string) => {
+  fireEvent.change(screen.getByLabelText('Ask a follow-up'), {
+    target: { value: prompt },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+};
+
 describe('AskPmm', () => {
   beforeEach(() => {
     getAssistantStatus.mockReset();
     streamAssistant.mockReset();
+    pinView.mockReset().mockResolvedValue({ id: 'p1', homeUrl: '/home' });
+    updatePin.mockReset().mockResolvedValue(undefined);
+    refreshWindow.mockClear();
   });
 
   it('explains how to get a model when there is none', async () => {
@@ -62,31 +100,84 @@ describe('AskPmm', () => {
     expect(screen.queryByLabelText('Ask PMM')).not.toBeInTheDocument();
   });
 
-  it('shows the view, the message and the time it was written', async () => {
+  it('shows the title, the view, the message and the time it was written', async () => {
     getAssistantStatus.mockResolvedValue(true);
+    const load = answer('Load', { writtenAt: '2026-01-01T15:02:00' });
     streamAssistant.mockImplementation(async (_body, onEvent) => {
-      onEvent({
-        type: 'view',
-        view: { title: 'Load', blocks: [], writtenAt: '2026-01-01T15:02:00' },
-      });
+      onEvent({ type: 'view', view: load });
       onEvent({ type: 'message', text: 'Here it is' });
-      onEvent({
-        type: 'done',
-        view: { title: 'Load', blocks: [], writtenAt: '2026-01-01T15:02:00' },
-      });
+      onEvent({ type: 'done', view: load });
     });
     renderAsk();
 
-    fireEvent.change(await screen.findByLabelText('Ask PMM'), {
-      target: { value: 'show load' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    await askPmm('show load');
 
     expect(await screen.findByText('rendered Load')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Load' })).toBeInTheDocument();
     expect(screen.getByText('Here it is')).toBeInTheDocument();
     expect(screen.getByText('written at 15:02')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pin' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
+  });
+
+  it('asks over the window the Home moves to when the question is sent', async () => {
+    getAssistantStatus.mockResolvedValue(true);
+    streamAssistant.mockImplementation(answering(answer('Load')));
+    renderAsk();
+
+    await askPmm('show load');
+
+    await waitFor(() => expect(streamAssistant).toHaveBeenCalledTimes(1));
+    expect(refreshWindow).toHaveBeenCalledTimes(1);
+    expect(streamAssistant.mock.calls[0][0].range).toEqual({
+      expr: '1h',
+      from: window_.from.toISOString(),
+      to: to.toISOString(),
+    });
+  });
+
+  it('hides the actions on a stopped answer that has no title or blocks', async () => {
+    getAssistantStatus.mockResolvedValue(true);
+    streamAssistant.mockImplementation(async (_body, onEvent) => {
+      onEvent({ type: 'view', view: { title: 'Half built', blocks: [] } });
+      await new Promise(() => {});
+    });
+    renderAsk();
+
+    await askPmm('show load');
+    expect(await screen.findByText('rendered Half built')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    expect(screen.queryByRole('button', { name: 'Pin' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+    expect(screen.queryByLabelText('Ask a follow-up')).toBeNull();
+  });
+
+  it('updates its pin after a follow-up instead of pinning again', async () => {
+    getAssistantStatus.mockResolvedValue(true);
+    const first = answer('Load');
+    const refined = answer('Load per node');
+    streamAssistant
+      .mockImplementationOnce(answering(first))
+      .mockImplementationOnce(answering(refined));
+    renderAsk();
+
+    await askPmm('show load');
+    fireEvent.click(await screen.findByRole('button', { name: 'Pin' }));
+    expect(
+      await screen.findByRole('button', { name: 'Pinned' })
+    ).toBeDisabled();
+    expect(pinView).toHaveBeenCalledWith(first);
+
+    followUp('per node');
+    fireEvent.click(await screen.findByRole('button', { name: 'Update pin' }));
+
+    await waitFor(() => expect(updatePin).toHaveBeenCalledTimes(1));
+    expect(updatePin).toHaveBeenCalledWith('p1', refined);
+    expect(pinView).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByRole('button', { name: 'Pinned' })
+    ).toBeDisabled();
   });
 
   it('shows the server message when the request fails', async () => {
@@ -94,10 +185,7 @@ describe('AskPmm', () => {
     streamAssistant.mockRejectedValue(new Error('MCP is disabled'));
     renderAsk();
 
-    fireEvent.change(await screen.findByLabelText('Ask PMM'), {
-      target: { value: 'x' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    await askPmm('x');
 
     await waitFor(() =>
       expect(screen.getByText('MCP is disabled')).toBeInTheDocument()
@@ -137,17 +225,11 @@ describe('AskPmm', () => {
 
   it('removes the range from the view itself with the chip x', async () => {
     getAssistantStatus.mockResolvedValue(true);
-    const ranged = { title: 'Load', blocks: [], range: '15m' };
-    streamAssistant.mockImplementationOnce(async (_body, onEvent) => {
-      onEvent({ type: 'view', view: ranged });
-      onEvent({ type: 'done', view: ranged });
-    });
+    const ranged = answer('Load', { range: '15m' });
+    streamAssistant.mockImplementationOnce(answering(ranged));
     renderAsk();
 
-    fireEvent.change(await screen.findByLabelText('Ask PMM'), {
-      target: { value: 'q' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    await askPmm('q');
     expect(
       await screen.findByText('rendered Load last 15m')
     ).toBeInTheDocument();
@@ -156,15 +238,11 @@ describe('AskPmm', () => {
     expect(screen.getByText('rendered Load')).toBeInTheDocument();
 
     streamAssistant.mockImplementationOnce(async () => {});
-    fireEvent.change(screen.getByLabelText('Ask a follow-up'), {
-      target: { value: 'more' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    followUp('more');
 
     await waitFor(() => expect(streamAssistant).toHaveBeenCalledTimes(2));
     expect(streamAssistant.mock.calls[1][0].view).toEqual({
-      title: 'Load',
-      blocks: [],
+      ...ranged,
       range: undefined,
     });
   });

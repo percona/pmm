@@ -11,6 +11,13 @@ interface Turn {
 }
 
 const MAX_TURNS = 6;
+// The server refuses a turn whose message is longer.
+const MAX_TURN_MESSAGE = 2000;
+
+export const STOPPED_EARLY = 'The answer stopped before it finished.';
+
+const truncate = (text: string, max: number) =>
+  Array.from(text).slice(0, max).join('');
 
 export function useAssistantStream(initial?: View) {
   const [status, setStatus] = useState<StreamStatus>('idle');
@@ -34,12 +41,14 @@ export function useAssistantStream(initial?: View) {
 
   useEffect(() => abort, [abort]);
 
+  // Asks over the window of pageRange that ends at `to`, the end of the window the Home draws the answer over.
   const ask = useCallback(
-    (prompt: string, pageRange: string) => {
+    (prompt: string, pageRange: string, to: Date) => {
       abort();
       const controller = new AbortController();
       controllerRef.current = controller;
-      const window = resolveWindow(pageRange, new Date());
+      const window = resolveWindow(pageRange, to);
+      const before = viewRef.current;
 
       setStatus('running');
       setSteps([]);
@@ -47,6 +56,13 @@ export function useAssistantStream(initial?: View) {
       setError('');
 
       let latestMessage = '';
+      let finished = false;
+      const fail = (text: string) => {
+        finished = true;
+        updateView(before);
+        setError(text);
+        setStatus('error');
+      };
       const onEvent = (event: StreamEvent) => {
         if (controllerRef.current !== controller) {
           return;
@@ -63,6 +79,7 @@ export function useAssistantStream(initial?: View) {
             setMessage(event.text);
             break;
           case 'done':
+            finished = true;
             if (event.view) {
               updateView(event.view);
             }
@@ -70,8 +87,7 @@ export function useAssistantStream(initial?: View) {
             setStatus('done');
             break;
           case 'error':
-            setError(event.error);
-            setStatus('error');
+            fail(event.error);
             break;
         }
       };
@@ -85,14 +101,17 @@ export function useAssistantStream(initial?: View) {
             to: window.to.toISOString(),
           },
           view: viewRef.current ?? undefined,
-          turns: turnsRef.current.slice(-MAX_TURNS),
+          turns: turnsRef.current.slice(-MAX_TURNS).map((turn) => ({
+            prompt: turn.prompt,
+            message: truncate(turn.message, MAX_TURN_MESSAGE),
+          })),
         },
         onEvent,
         controller.signal
       )
         .then(() => {
-          if (controllerRef.current === controller) {
-            setStatus((current) => (current === 'running' ? 'done' : current));
+          if (controllerRef.current === controller && !finished) {
+            fail(STOPPED_EARLY);
           }
         })
         .catch((e: unknown) => {
@@ -102,8 +121,7 @@ export function useAssistantStream(initial?: View) {
           ) {
             return;
           }
-          setError(e instanceof Error ? e.message : String(e));
-          setStatus('error');
+          fail(e instanceof Error ? e.message : String(e));
         });
     },
     [abort, updateView]

@@ -10,9 +10,14 @@ import { PinnedViewCard } from './PinnedViewCard';
 interface PinnedViewsProps {
   window: TimeWindow;
   pageRange: string;
+  refreshWindow: () => Date;
 }
 
-export const PinnedViews: FC<PinnedViewsProps> = ({ window, pageRange }) => {
+export const PinnedViews: FC<PinnedViewsProps> = ({
+  window,
+  pageRange,
+  refreshWindow,
+}) => {
   const { data, isLoading, error } = usePins();
 
   if (isLoading) {
@@ -40,6 +45,7 @@ export const PinnedViews: FC<PinnedViewsProps> = ({ window, pageRange }) => {
           pin={pin}
           window={window}
           pageRange={pageRange}
+          refreshWindow={refreshWindow}
         />
       ))}
     </Stack>

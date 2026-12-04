@@ -22,8 +22,15 @@ export const HomePage: FC = () => {
 
   const window = useMemo(() => resolveWindow(range, now), [range, now]);
 
+  // Moves the Home's window to end now and returns that end, so an answer is asked and drawn over one window.
+  const refreshWindow = useCallback(() => {
+    const next = new Date();
+    setNow(next);
+    return next;
+  }, []);
+
   const changeRange = (next: string) => {
-    setNow(new Date());
+    refreshWindow();
     setSearchParams(
       (prev) => {
         const params = new URLSearchParams(prev);
@@ -51,10 +58,7 @@ export const HomePage: FC = () => {
           <Typography variant="h1">Home</Typography>
           <Stack direction="row" spacing={1}>
             <TimeRangeSelect value={range} onChange={changeRange} />
-            <Button
-              startIcon={<RefreshIcon />}
-              onClick={() => setNow(new Date())}
-            >
+            <Button startIcon={<RefreshIcon />} onClick={() => refreshWindow()}>
               Refresh
             </Button>
           </Stack>
@@ -65,11 +69,20 @@ export const HomePage: FC = () => {
         </Stack>
         <Stack spacing={1}>
           <Typography variant="h2">Pinned</Typography>
-          <PinnedViews window={window} pageRange={range} />
+          <PinnedViews
+            window={window}
+            pageRange={range}
+            refreshWindow={refreshWindow}
+          />
         </Stack>
         <Stack spacing={1}>
           <Typography variant="h2">Ask PMM</Typography>
-          <AskPmm pageRange={range} window={window} request={request} />
+          <AskPmm
+            pageRange={range}
+            window={window}
+            refreshWindow={refreshWindow}
+            request={request}
+          />
         </Stack>
       </Stack>
     </Page>

@@ -1,4 +1,4 @@
-import { TimeWindow } from 'types/home.types';
+import { TimeWindow, View } from 'types/home.types';
 
 export const RANGE_PRESETS = ['15m', '1h', '6h', '24h'];
 
@@ -6,20 +6,56 @@ const MIN_RANGE_MS = 5 * 60 * 1000;
 const MAX_RANGE_MS = 24 * 60 * 60 * 1000;
 const UNIT_MS: Record<string, number> = { m: 60000, h: 3600000 };
 
-export function parseRange(expr: string): number {
-  const match = /^(\d+)([mh])$/.exec(expr.trim());
+// Accepts what view.ParseRange in managed/services/home/view accepts: whole minutes or hours from 5m to 24h.
+export function parseRange(expr: string): number | undefined {
+  const match = /^(\d+)([mh])$/.exec(expr);
   if (!match) {
-    throw new Error(`Invalid range '${expr}'`);
+    return undefined;
   }
   const ms = Number(match[1]) * UNIT_MS[match[2]];
-  if (ms < MIN_RANGE_MS || ms > MAX_RANGE_MS) {
-    throw new Error(`Range '${expr}' must be between 5m and 24h`);
-  }
-  return ms;
+  return ms < MIN_RANGE_MS || ms > MAX_RANGE_MS ? undefined : ms;
 }
 
+// The window of a valid range, such as one of RANGE_PRESETS, ending at now.
 export function resolveWindow(expr: string, now: Date): TimeWindow {
-  return { from: new Date(now.getTime() - parseRange(expr)), to: now };
+  const ms = parseRange(expr);
+  if (ms === undefined) {
+    throw new Error(`Invalid range '${expr}'`);
+  }
+  return { from: new Date(now.getTime() - ms), to: now };
+}
+
+// A view's own range, or undefined when it has none or the range is invalid.
+export function ownRange(view: View): string | undefined {
+  return view.range && parseRange(view.range) !== undefined
+    ? view.range
+    : undefined;
+}
+
+// The window a view is drawn over: its own range ending with the page's window, or the page's window.
+export function viewWindow(view: View, page: TimeWindow): TimeWindow {
+  const range = ownRange(view);
+  return range ? resolveWindow(range, page.to) : page;
+}
+
+// Whether a view can be pinned, shared or followed up: the server refuses one without a title or blocks.
+export function isCompleteView(view: View | null): view is View {
+  return !!view && view.title.trim() !== '' && view.blocks.length > 0;
+}
+
+export function formatWrittenAt(writtenAt?: string): string {
+  if (!writtenAt) {
+    return '';
+  }
+  const date = new Date(writtenAt);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return `written at ${date.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })}`;
 }
 
 export function stepFor(w: TimeWindow): number {

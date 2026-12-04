@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TestWrapper } from 'utils/testWrapper';
-import { TimeWindow } from 'types/home.types';
+import { TimeWindow, View } from 'types/home.types';
 import { HomePage } from './HomePage';
 
-const windows: TimeWindow[] = [];
+const drawn: { title: string; window: TimeWindow }[] = [];
 
 const streamAssistant = vi.fn();
 
@@ -45,8 +45,8 @@ vi.mock('api/home', () => ({
   createShare: vi.fn(),
 }));
 vi.mock('./view/ViewRenderer', () => ({
-  ViewRenderer: ({ window }: { window: TimeWindow }) => {
-    windows.push(window);
+  ViewRenderer: ({ view, window }: { view: View; window: TimeWindow }) => {
+    drawn.push({ title: view.title, window });
     return <div>view</div>;
   },
 }));
@@ -62,7 +62,12 @@ const renderHome = (url: string) =>
 
 describe('HomePage', () => {
   beforeEach(() => {
-    windows.length = 0;
+    drawn.length = 0;
+    streamAssistant.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('shows the three sections in order', async () => {
@@ -81,7 +86,7 @@ describe('HomePage', () => {
     renderHome('/home?range=6h');
 
     await screen.findByText('view');
-    const w = windows[0];
+    const w = drawn[0].window;
     expect(w.to.getTime() - w.from.getTime()).toBe(6 * 3600000);
   });
 
@@ -89,7 +94,7 @@ describe('HomePage', () => {
     renderHome('/home');
 
     await screen.findByText('view');
-    const w = windows[0];
+    const w = drawn[0].window;
     expect(w.to.getTime() - w.from.getTime()).toBe(3600000);
   });
 
@@ -105,5 +110,40 @@ describe('HomePage', () => {
     const body = streamAssistant.mock.calls[0][0];
     expect(body.prompt).toBe('Investigate: Replication lag on db1');
     expect(body.range.expr).toBe('6h');
+  });
+
+  it('draws an answer over the window it was asked over, on a page opened earlier', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const opened = new Date('2026-01-01T12:00:00Z');
+    const asked = new Date('2026-01-01T12:30:00Z');
+    vi.setSystemTime(opened);
+    const answer: View = {
+      title: 'Answer',
+      blocks: [{ id: 'b1', type: 'text', text: 'x' }],
+    };
+    streamAssistant.mockImplementation(async (_body, onEvent) => {
+      onEvent({ type: 'view', view: answer });
+      onEvent({ type: 'done', view: answer });
+    });
+    renderHome('/home');
+    await screen.findByText('view');
+    expect(drawn[0].window.to).toEqual(opened);
+
+    vi.setSystemTime(asked);
+    fireEvent.change(await screen.findByLabelText('Ask PMM'), {
+      target: { value: 'show load' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+
+    await waitFor(() =>
+      expect(drawn.some((d) => d.title === 'Answer')).toBe(true)
+    );
+    const body = streamAssistant.mock.calls[0][0];
+    expect(body.range.to).toBe(asked.toISOString());
+    const lastWindow = (title: string) =>
+      drawn.filter((d) => d.title === title).at(-1)?.window;
+    expect(lastWindow('Answer')?.to).toEqual(asked);
+    expect(lastWindow('Answer')?.from.toISOString()).toBe(body.range.from);
+    expect(lastWindow('Pinned answer')?.to).toEqual(asked);
   });
 });

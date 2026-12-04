@@ -11,7 +11,7 @@ import Typography from '@mui/material/Typography';
 import { CopyToClipboardButton } from '@percona/peak-ui';
 import { useCreateShare } from 'hooks/api/useHome';
 import { TimeWindow, View } from 'types/home.types';
-import { resolveWindow } from '../home.utils';
+import { viewWindow } from '../home.utils';
 
 interface ShareDialogProps {
   spec: View;
@@ -33,10 +33,7 @@ export const ShareDialog: FC<ShareDialogProps> = ({
       return;
     }
     started.current = true;
-    const effective = spec.range
-      ? resolveWindow(spec.range, pageWindow.to)
-      : pageWindow;
-    mutate({ spec, window: effective });
+    mutate({ spec, window: viewWindow(spec, pageWindow) });
   }, [mutate, spec, pageWindow]);
 
   const link = data ? `${window.location.origin}${data.url}` : '';

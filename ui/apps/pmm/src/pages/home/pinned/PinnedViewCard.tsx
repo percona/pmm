@@ -6,11 +6,16 @@ import CardActions from '@mui/material/CardActions';
 import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useDeleteView, useUpdatePin } from 'hooks/api/useHome';
+import {
+  useAssistantStatus,
+  useDeleteView,
+  useUpdatePin,
+} from 'hooks/api/useHome';
 import { Pin, TimeWindow } from 'types/home.types';
 import { PromptBox } from '../ask/PromptBox';
 import { StreamSteps } from '../ask/StreamSteps';
 import { useAssistantStream } from '../ask/useAssistantStream';
+import { formatWrittenAt, isCompleteView } from '../home.utils';
 import { ShareDialog } from '../share/ShareDialog';
 import { ViewRenderer } from '../view/ViewRenderer';
 
@@ -18,14 +23,17 @@ interface PinnedViewCardProps {
   pin: Pin;
   window: TimeWindow;
   pageRange: string;
+  refreshWindow: () => Date;
 }
 
 export const PinnedViewCard: FC<PinnedViewCardProps> = ({
   pin,
   window,
   pageRange,
+  refreshWindow,
 }) => {
   const { id, spec } = pin;
+  const { data: hasModel } = useAssistantStatus();
   const [following, setFollowing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const stream = useAssistantStream(spec);
@@ -44,20 +52,29 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
   };
 
   const updatePin = () => {
-    if (!stream.view) {
+    if (!isCompleteView(stream.view)) {
       return;
     }
     update.mutate({ id, spec: stream.view }, { onSuccess: closeFollowUp });
   };
 
   const running = stream.status === 'running';
+  const complete = isCompleteView(stream.view);
   const changed = stream.view !== null && stream.view !== spec;
+  const writtenAt = formatWrittenAt(spec.writtenAt);
 
   return (
     <Card variant="outlined">
       <CardContent>
         <Stack spacing={2}>
-          <Typography variant="h3">{spec.title}</Typography>
+          <Stack spacing={0.5}>
+            <Typography variant="h3">{spec.title}</Typography>
+            {writtenAt && (
+              <Typography variant="caption" color="text.secondary">
+                {writtenAt}
+              </Typography>
+            )}
+          </Stack>
           <ViewRenderer
             view={spec}
             window={window}
@@ -67,12 +84,16 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
           />
           {following && (
             <Stack spacing={1}>
-              <PromptBox
-                label="Ask a follow-up"
-                buttonLabel="Send"
-                disabled={running}
-                onSubmit={(prompt) => stream.ask(prompt, pageRange)}
-              />
+              {complete && (
+                <PromptBox
+                  label="Ask a follow-up"
+                  buttonLabel="Send"
+                  disabled={running}
+                  onSubmit={(prompt) =>
+                    stream.ask(prompt, pageRange, refreshWindow())
+                  }
+                />
+              )}
               {(running || stream.steps.length > 0) && (
                 <StreamSteps
                   steps={stream.steps}
@@ -93,7 +114,9 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
               <Stack direction="row" spacing={1}>
                 <Button
                   variant="contained"
-                  disabled={!changed || running || update.isPending}
+                  disabled={
+                    !changed || !complete || running || update.isPending
+                  }
                   onClick={updatePin}
                 >
                   Update pin
@@ -105,7 +128,9 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
         </Stack>
       </CardContent>
       <CardActions>
-        {!following && <Button onClick={startFollowUp}>Ask a follow-up</Button>}
+        {hasModel && !following && (
+          <Button onClick={startFollowUp}>Ask a follow-up</Button>
+        )}
         <Button onClick={() => setSharing(true)}>Share</Button>
         <Button
           color="error"

@@ -299,4 +299,13 @@ describe('ViewRenderer', () => {
     );
     expect(screen.queryByText('Last 1h')).toBeNull();
   });
+
+  it('draws a view whose range the server would refuse over the page window', () => {
+    expect(() =>
+      renderView({ title: 'T', range: '1h30m', blocks: [all[2]] })
+    ).not.toThrow();
+
+    expect(screen.queryByText('Last 1h30m')).toBeNull();
+    expect(rangeQueries.mock.calls[0][1]).toBe(window_);
+  });
 });

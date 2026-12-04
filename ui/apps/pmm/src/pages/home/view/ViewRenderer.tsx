@@ -2,7 +2,7 @@ import { FC } from 'react';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import { Block, TimeWindow, View } from 'types/home.types';
-import { resolveWindow } from '../home.utils';
+import { ownRange, viewWindow } from '../home.utils';
 import { BarsBlock } from './blocks/BarsBlock';
 import { BlockProps } from './blocks/blocks.types';
 import { ProblemsBlock } from './blocks/ProblemsBlock';
@@ -48,15 +48,15 @@ export const ViewRenderer: FC<ViewRendererProps> = ({
   onClearRange,
   onEmptyChange,
 }) => {
-  const ownRange = !shared && view.range ? view.range : undefined;
-  const effective = ownRange ? resolveWindow(ownRange, window.to) : window;
+  const range = shared ? undefined : ownRange(view);
+  const effective = shared ? window : viewWindow(view, window);
 
   return (
     <Box>
-      {ownRange && (
+      {range && (
         <Chip
           size="small"
-          label={`Last ${ownRange}`}
+          label={`Last ${range}`}
           onDelete={onClearRange}
           deleteIcon={
             onClearRange ? (

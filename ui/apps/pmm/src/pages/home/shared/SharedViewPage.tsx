@@ -77,8 +77,18 @@ export const SharedViewPage: FC = () => {
     );
   }
 
-  const { spec, userLogin, createdAt, isOwner } = share;
+  const { spec, userLogin, isOwner } = share;
   const mutationError = pin.error ?? remove.error;
+  const writtenAt = spec.writtenAt ? new Date(spec.writtenAt) : undefined;
+  const banner = [
+    `Shared by ${userLogin}`,
+    `${window.from.toLocaleString()}–${window.to.toLocaleString()}`,
+    writtenAt && !Number.isNaN(writtenAt.getTime())
+      ? `written at ${writtenAt.toLocaleString()}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Page title="Shared answer" hideTitle>
@@ -86,7 +96,7 @@ export const SharedViewPage: FC = () => {
         <Typography variant="h1">{spec.title}</Typography>
         <Stack spacing={0.5}>
           <Typography variant="body2" color="text.secondary">
-            {`Shared by ${userLogin} · ${window.from.toLocaleString()}–${window.to.toLocaleString()} · written at ${new Date(createdAt).toLocaleString()}`}
+            {banner}
           </Typography>
           {emptyBlocks.size > 0 && (
             <Typography variant="body2" color="text.secondary">
