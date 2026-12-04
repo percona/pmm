@@ -121,6 +121,26 @@ jobs:
             exit 1
           fi
 
+      # The version and the GA date in the published docs come from the release itself, so the files in the
+      # branch keep whatever they hold and nobody edits them for a release.
+      - name: Set the release version and date
+        working-directory: documentation
+        run: |
+          date=$(git for-each-ref --format='%(creatordate:short)' "refs/tags/v$VERSION")
+          if [ -z "$date" ]; then
+            echo "::error::Tag v$VERSION not found"
+            exit 1
+          fi
+          day=$(date -d "$date" +%-d)
+          case "$day" in 1|21|31) suffix=st ;; 2|22) suffix=nd ;; 3|23) suffix=rd ;; *) suffix=th ;; esac
+          subtitle="$VERSION ($(date -d "$date" +%B) $day$suffix, $(date -d "$date" +%Y))"
+          sed -i -E "s/^release: .*/release: '$VERSION'/; s/^version: .*/version: '$VERSION'/; s/^release_date: .*/release_date: $date/" variables.yml
+          sed -i -E "s|^(    output_path: ).*|\1\"pdf/PerconaMonitoringAndManagement-$VERSION.pdf\"|; s|^(    cover_subtitle: ).*|\1$subtitle|" mkdocs-pdf.yml
+          sed -i "s|\"PMM $VERSION\": release-notes/$VERSION.md|\"PMM $VERSION ($date)\": release-notes/$VERSION.md|" mkdocs-base.yml
+          grep -E '^(release|version|release_date):' variables.yml
+          grep -E 'output_path|cover_subtitle' mkdocs-pdf.yml
+          grep -F "release-notes/$VERSION.md" mkdocs-base.yml
+
       # Builds Material-themed static web site in 'publish' branch
       - name: Build a themed site (3.x)
         working-directory: documentation
