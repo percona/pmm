@@ -102,7 +102,7 @@ func NewHandlers(db *reform.DB, grafana GrafanaAuth, vm v1.API, clickhouse Click
 		streams:       NewActiveChatStreams(),
 		searchLimiter: NewSearchRateLimiter(),
 		reqTimeout:    5 * time.Minute, //nolint:mnd
-		// Above LiteLLM's 10-minute model call timeout, so HolmesGPT reports a stuck model call itself.
+		// Above HolmesGPT's 10-minute model call timeout (LLM_REQUEST_TIMEOUT), so it reports a stuck call itself.
 		streamIdle: 15 * time.Minute, //nolint:mnd
 		streamMax:  30 * time.Minute, //nolint:mnd
 		// Well below nginx's 600 s proxy_read_timeout for /v1/adre/.

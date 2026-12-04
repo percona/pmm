@@ -98,6 +98,45 @@ func TestPostChatStreamTooLong(t *testing.T) {
 	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, h.streamErrorMessage(errStreamTooLong, nil))), body)
 }
 
+func TestPostChatStreamDataResetsIdle(t *testing.T) {
+	h := streamTestHandlers(200*time.Millisecond, 10*time.Second, time.Hour)
+	body := runChatStream(t, h, func(w http.ResponseWriter, _ *http.Request) {
+		for range 12 {
+			writeToolEvent(w, `{"id":"1","tool_name":"x"}`)
+			time.Sleep(50 * time.Millisecond)
+		}
+	})
+
+	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, "HolmesGPT ended without an answer. The holmesgpt container log shows why.")), body)
+}
+
+func TestPostChatStreamStopIsSilent(t *testing.T) {
+	h := streamTestHandlers(10*time.Second, 10*time.Second, time.Hour)
+	body := runChatStream(t, h, func(w http.ResponseWriter, r *http.Request) {
+		writeToolEvent(w, `{"id":"1","tool_name":"x"}`)
+		// Stop while the answer streams, after PMM has the response and the first event.
+		time.Sleep(200 * time.Millisecond)
+		h.streams.Abort(1)
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+		}
+	})
+
+	assert.Contains(t, body, `"tool_name":"x"`)
+	assert.NotContains(t, body, "event: error")
+}
+
+func TestPostChatStreamPausedIsSilent(t *testing.T) {
+	h := streamTestHandlers(10*time.Second, 10*time.Second, time.Hour)
+	body := runChatStream(t, h, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, "event: approval_required\ndata: {\"analysis\":\"\",\"pending_approvals\":[{\"tool_call_id\":\"1\",\"tool_name\":\"x\"}]}\n\n")
+	})
+
+	assert.Contains(t, body, "event: approval_required")
+	assert.NotContains(t, body, "event: error")
+}
+
 func TestPostChatStreamNoAnswer(t *testing.T) {
 	h := streamTestHandlers(5*time.Second, 10*time.Second, time.Hour)
 	body := runChatStream(t, h, func(w http.ResponseWriter, _ *http.Request) {

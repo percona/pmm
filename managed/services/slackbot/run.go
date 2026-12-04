@@ -45,7 +45,7 @@ type AlertProcessor interface {
 var mentionStripRE = regexp.MustCompile(`<@[^>]+>`)
 
 // slackTurnTimeout bounds a single Slack turn (investigation + posting). It must exceed the Holmes
-// client timeout (adre streamTimeout, 5m) so a completed investigation can still be posted back.
+// client timeout (adre chatTimeout, 5m) so a completed investigation can still be posted back.
 const slackTurnTimeout = 10 * time.Minute
 
 // Run polls settings every 30s (and once at startup) and runs Slack Socket Mode while ADRE Slack is enabled.

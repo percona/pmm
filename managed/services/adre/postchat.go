@@ -360,7 +360,7 @@ func (h *Handlers) streamErrorMessage(cause, err error) string {
 		return fmt.Sprintf("The answer took longer than %d minutes and was stopped. "+
 			"Try a narrower question or a faster model.", int(h.streamMax.Minutes()))
 	default:
-		return "The connection to HolmesGPT broke before the answer finished: " + err.Error()
+		return fmt.Sprintf("The connection to HolmesGPT broke before the answer finished: %v", err)
 	}
 }
 
@@ -441,18 +441,9 @@ func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *mod
 		l.Debugf("Chat stream to the browser ended: %v; assistant message not persisted", sse.err)
 		return
 	}
-	if readErr != nil {
-		cause := context.Cause(ctx)
-		if errors.Is(cause, context.Canceled) {
-			l.Debug("Chat stream canceled; assistant message not persisted")
-			return
-		}
-		reason := readErr
-		if cause != nil {
-			reason = cause
-		}
-		l.Warnf("HolmesGPT chat stream failed after %s: %v", time.Since(streamStart).Round(time.Second), reason)
-		sse.writeError(h.streamErrorMessage(cause, readErr))
+	cause := context.Cause(ctx)
+	if errors.Is(cause, context.Canceled) {
+		l.Debug("Chat stream canceled; assistant message not persisted")
 		return
 	}
 
@@ -460,24 +451,33 @@ func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *mod
 	if parseErr != nil {
 		l.Warnf("parseHolmesSSEStream: %v", parseErr)
 	}
-	if ctx.Err() != nil {
-		l.Debug("Chat stream context canceled; assistant message not persisted")
-		return
-	}
 	if sawErr {
 		l.Debug("Holmes stream ended with error event; assistant message not persisted")
 		return
 	}
-	if !out.Paused && strings.TrimSpace(out.Analysis) == "" {
-		l.Warnf("HolmesGPT chat stream ended without an answer after %s", time.Since(streamStart).Round(time.Second))
-		sse.writeError("HolmesGPT ended without an answer. The holmesgpt container log shows why.")
-		return
+	answered := strings.TrimSpace(out.Analysis) != ""
+	if readErr != nil {
+		if !answered {
+			reason := readErr
+			if cause != nil {
+				reason = cause
+			}
+			l.Warnf("HolmesGPT chat stream failed after %s: %v", time.Since(streamStart).Round(time.Second), reason)
+			sse.writeError(h.streamErrorMessage(cause, readErr))
+			return
+		}
+		l.Warnf("HolmesGPT chat stream broke after the answer: %v", readErr)
 	}
 	if len(out.ConversationHistory) > 0 {
 		h.saveHolmesHistory(convID, out.ConversationHistory)
 	}
-	if out.Paused && strings.TrimSpace(out.Analysis) == "" {
+	if out.Paused && !answered {
 		// Waiting for frontend tool results; Holmes reports no usage on approval_required, the resumed turn does.
+		return
+	}
+	if !answered {
+		l.Warnf("HolmesGPT chat stream ended without an answer after %s", time.Since(streamStart).Round(time.Second))
+		sse.writeError("HolmesGPT ended without an answer. The holmesgpt container log shows why.")
 		return
 	}
 	asst := &models.AdreMessage{
