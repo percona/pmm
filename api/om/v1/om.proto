@@ -967,6 +967,8 @@ message TriggerHostBootstrapRequest {
       ignore_empty: true
     }
   ];
+  // The project to place the installed cluster in. Empty uses the default project.
+  string project_id = 13;
 }
 
 // BootstrapMemberConfig is one host's replica-set election settings, for

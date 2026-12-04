@@ -68,6 +68,7 @@ import {
 } from './installForm';
 import { dataDirFreeBytes, toHostRows } from './inventory';
 import { useOmInventoryHosts, useTriggerHostBootstrap } from './inventoryHooks';
+import { useOmProjects } from './projectHooks';
 import { NodeNamesLinked } from './components/NodeNamesLinked';
 import { SecurityPosture } from './components/SecurityPosture';
 import { HostReadiness } from './components/HostReadiness';
@@ -345,6 +346,9 @@ export const BootstrapPage = () => {
     : '';
   const [environment, setEnvironment] = useState('');
   const [cluster, setCluster] = useState('');
+  // Empty means the default project, which the select also shows until the operator picks
+  // another; the backend applies that same default, so an untouched form sends nothing.
+  const [projectId, setProjectId] = useState('');
   const [dataPath, setDataPath] = useState(DEFAULT_DATA_PATH);
   const [logPath, setLogPath] = useState(DEFAULT_LOG_PATH);
   const [port, setPort] = useState(DEFAULT_PORT);
@@ -467,6 +471,15 @@ export const BootstrapPage = () => {
   // rather than its own fallback to the replica set name.
   const effectiveCluster = cluster.trim() || replicaSetName;
 
+  const projects = useOmProjects();
+  const projectOptions = projects.data ?? [];
+  const defaultProjectId =
+    projectOptions.find((project) => project.is_default)?.id ?? '';
+  const selectedProjectId = projectId || defaultProjectId;
+  const selectedProjectName =
+    projectOptions.find((project) => project.id === selectedProjectId)?.name ??
+    'Default';
+
   const selectionBlockers = [
     !isSupportedHostCount(hosts.length) &&
       `Select exactly one node for a single-member replica set, or three for a three-member one. ${hosts.length} selected.`,
@@ -490,6 +503,7 @@ export const BootstrapPage = () => {
     setMongodbVersion('');
     setEnvironment('');
     setCluster('');
+    setProjectId('');
     setDataPath(DEFAULT_DATA_PATH);
     setLogPath(DEFAULT_LOG_PATH);
     setPort(DEFAULT_PORT);
@@ -589,6 +603,7 @@ export const BootstrapPage = () => {
       mongodbVersion: selectedVersion,
       environment: environment.trim() || undefined,
       cluster: effectiveCluster,
+      projectId: projectId || undefined,
       dataPath,
       logPath,
       port: Number(port),
@@ -737,6 +752,20 @@ export const BootstrapPage = () => {
                 />
               )}
             />
+            <TextField
+              select
+              label="Project"
+              value={selectedProjectId}
+              onChange={(event) => setProjectId(event.target.value)}
+              disabled={projects.isPending || projectOptions.length === 0}
+              helperText="The project this managed cluster belongs to. Defaults to Default."
+            >
+              {projectOptions.map((project) => (
+                <MenuItem key={project.id} value={project.id}>
+                  {project.name}
+                </MenuItem>
+              ))}
+            </TextField>
             <TextField
               label="Data path"
               value={dataPath}
@@ -982,6 +1011,7 @@ export const BootstrapPage = () => {
                   ['MongoDB version', selectedVersion || '—'],
                   ['Environment', environment || '—'],
                   ['Cluster', effectiveCluster],
+                  ['Project', selectedProjectName],
                   ['Data path', dataPath],
                   ['Log path', logPath],
                   ['Port', port],
