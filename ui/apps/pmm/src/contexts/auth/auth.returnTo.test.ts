@@ -44,6 +44,12 @@ describe('auth.returnTo', () => {
     expect(consumeReturnTo()).toBe('/settings/advanced');
   });
 
+  it('saves the native Home, where PMM opens, so a login returns to it', () => {
+    saveReturnTo(at('/pmm-ui/home', '?range=6h'));
+
+    expect(consumeReturnTo()).toBe('/home?range=6h');
+  });
+
   it('keeps a later /pmm-ui segment intact', () => {
     saveReturnTo(at('/pmm-ui/graph/d/pmm-ui-dashboard'));
 

@@ -3,7 +3,7 @@ import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Tune from '@mui/icons-material/Tune';
 import { NavItem } from 'types/navigation.types';
 import { ServiceType } from 'types/services.types';
-import { User, UserPreferences } from 'types/user.types';
+import { User } from 'types/user.types';
 import { PMM_NEW_NAV_GRAFANA_PATH, OM_PATH } from 'lib/constants';
 import { ColorMode } from '@pmm/shared';
 import {
@@ -49,7 +49,6 @@ import {
   NAV_ACCESS_CONTROL,
   NAV_HIGH_AVAILABILITY_NODES,
   NAV_HIGH_AVAILABILITY_OVERVIEW,
-  NAV_HOME_PAGE,
   NAV_MANAGEMENT,
   NAV_EXTENSIONS_ATW,
   NAV_EXTENSIONS_MYSQL_BACKUPS,
@@ -301,21 +300,6 @@ export const addUsersAndAccess = (settings?: CombinedSettings): NavItem => {
   }
 
   return { ...NAV_USERS_AND_ACCESS, children };
-};
-
-export const addHomePage = (preferences?: UserPreferences): NavItem => {
-  if (preferences?.homeDashboardUID) {
-    return {
-      ...NAV_HOME_PAGE,
-      // highlight also the custom home dashboard
-      matches: [
-        ...(NAV_HOME_PAGE.matches || []),
-        `${PMM_NEW_NAV_GRAFANA_PATH}/d/${preferences.homeDashboardUID}`,
-      ],
-    };
-  }
-
-  return NAV_HOME_PAGE;
 };
 
 // PMM Extensions apps mounted as native PMM routes (migration). Metadata (icons/labels/routes)

@@ -16,11 +16,13 @@ export const PMM_HOME_URL = `${PMM_NEW_NAV_PATH}/home`;
 export const GRAFANA_HOME_URL = `${GRAFANA_SUB_PATH}/`;
 export const PMM_LOGIN_URL = `${GRAFANA_SUB_PATH}/login`;
 export const PMM_LOGOUT_URL = `${GRAFANA_SUB_PATH}/logout`;
-/** Shared so useFirstLoginRedirect's boot check and auth.returnTo's rejection list cannot drift. */
+/** Grafana's home, where a login lands; auth.returnTo never stores it as a return-to target. */
 export const GRAFANA_HOME_PATHS: string[] = [
   GRAFANA_SUB_PATH,
   `${GRAFANA_SUB_PATH}/`,
 ];
+/** Where PMM opens: the native Home, or Grafana's home after a login with no return-to target. */
+export const HOME_PATHS: string[] = [PMM_HOME_URL, ...GRAFANA_HOME_PATHS];
 export const PMM_SETTINGS_URL = `${PMM_BASE_PATH}/settings`;
 export const PMM_HELP_PATH = `${PMM_NEW_NAV_PATH}/help`;
 export const PMM_NEW_NAV_UPDATES_PATH = `${PMM_NEW_NAV_PATH}/updates`;

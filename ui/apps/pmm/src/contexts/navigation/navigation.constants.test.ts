@@ -1,8 +1,30 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as navConstants from './navigation.constants';
-import { NAV_SIGN_IN, NAV_SIGN_OUT } from './navigation.constants';
+import {
+  NAV_HOME_PAGE,
+  NAV_SIGN_IN,
+  NAV_SIGN_OUT,
+} from './navigation.constants';
 import { consumeReturnTo } from 'contexts/auth/auth.returnTo';
 import type { NavItem } from 'types/navigation.types';
+import { isActive } from 'utils/navigation.utils';
+
+describe('home page', () => {
+  it('opens the native Home', () => {
+    expect(NAV_HOME_PAGE.url).toBe('/home');
+  });
+
+  it.each(['/home', '/home/shared/s1'])('is active on %s', (pathname) => {
+    expect(isActive(NAV_HOME_PAGE, pathname)).toBe(true);
+  });
+
+  it.each(['/graph/', '/graph/d/pmm-home/home-dashboard', '/help'])(
+    'is not active on %s',
+    (pathname) => {
+      expect(isActive(NAV_HOME_PAGE, pathname)).toBe(false);
+    }
+  );
+});
 
 describe('default child', () => {
   it('marks at most one child of a menu as its default', () => {

@@ -11,7 +11,6 @@ import {
   addExplore,
   addHighAvailability,
   addUsersAndAccess,
-  addHomePage,
   addExtensionsApps,
   addOm,
 } from './navigation.utils';
@@ -23,6 +22,7 @@ import {
   NAV_BACKUPS,
   NAV_DIVIDERS,
   NAV_HELP,
+  NAV_HOME_PAGE,
   NAV_INVENTORY,
   NAV_QAN,
   NAV_SIGN_IN,
@@ -61,7 +61,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
       ? Object.values(ServiceType)
       : serviceTypes?.serviceTypes || [];
 
-    items.push(addHomePage(user?.preferences));
+    items.push(NAV_HOME_PAGE);
 
     if (haInfo.enabled) {
       items.push(addHighAvailability(haInfo));

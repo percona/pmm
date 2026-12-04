@@ -60,7 +60,7 @@ describe('useFirstLoginRedirect', () => {
     localStorage.clear();
   });
 
-  it.each(['/graph', '/graph/'])(
+  it.each(['/home', '/graph', '/graph/'])(
     'sends a first-time user from %s to the help page',
     (path) => {
       renderAt(path);
@@ -69,6 +69,13 @@ describe('useFirstLoginRedirect', () => {
       expect(localStorage.getItem(FIRST_LOGIN_KEY)).toBe('false');
     }
   );
+
+  it('leaves a shared Home answer alone', () => {
+    renderAt('/home/shared/s1');
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/home/shared/s1');
+    expect(localStorage.getItem(FIRST_LOGIN_KEY)).toBeNull();
+  });
 
   it('does not redirect a user who has already seen the welcome page', () => {
     localStorage.setItem(FIRST_LOGIN_KEY, 'false');
