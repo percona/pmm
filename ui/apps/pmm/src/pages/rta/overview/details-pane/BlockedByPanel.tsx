@@ -268,7 +268,9 @@ const BlockedByPanel: FC<Props> = ({
             {isIdle && (
               <Typography variant="caption" color="text.secondary">
                 {blockerAge
-                  ? Messages.idleNote
+                  ? technology === ServiceType.posgresql
+                    ? Messages.idleNoteTransactionPostgreSql
+                    : Messages.idleNote
                   : holdsSessionLock(primary, technology)
                     ? Messages.idleNoteSessionLock
                     : Messages.idleNoteNoTransaction}
@@ -343,7 +345,9 @@ const BlockedByPanel: FC<Props> = ({
                   ? Messages.resolveHintMetadata(sole.blockingConnId)
                   : holdsSessionLock(sole, technology)
                     ? Messages.resolveHintSessionLock(sole.blockingConnId)
-                    : Messages.resolveHint(sole.blockingConnId)
+                    : technology === ServiceType.posgresql
+                      ? Messages.resolveHintPostgreSql(sole.blockingConnId)
+                      : Messages.resolveHint(sole.blockingConnId)
             : roots.length > 1
               ? Messages.resolveHintRoots(culpritCount, queuedAhead.length)
               : Messages.resolveHintAllWaiting(culpritCount)}

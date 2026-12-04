@@ -397,14 +397,40 @@ describe('BlockedByPanel', () => {
   it('treats a PostgreSQL session idle in transaction as idle', () => {
     renderPostgreSQLPanel([PG_IDLE_ROOT]);
 
-    expect(screen.getByText(Messages.idleNote)).toBeInTheDocument();
+    // The transaction may also hold a session-level advisory lock, which outlives it.
+    expect(
+      screen.getByText(Messages.idleNoteTransactionPostgreSql)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(Messages.idleNote)).not.toBeInTheDocument();
     expect(screen.getByText('idle in transaction 2m 34s')).toBeInTheDocument();
-    expect(screen.getByText(Messages.resolveHint('4472'))).toBeInTheDocument();
+    expect(
+      screen.getByText(Messages.resolveHintPostgreSql('4472'))
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.resolveHint('4472'))
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByText(Messages.titles.lockType)
     ).not.toBeInTheDocument();
     expect(
       screen.queryByText(Messages.titles.lockedTable)
+    ).not.toBeInTheDocument();
+  });
+
+  it('names both lock scopes for an active PostgreSQL blocker', () => {
+    renderPostgreSQLPanel([
+      {
+        ...PG_IDLE_ROOT,
+        blockingCommand: 'active',
+        blockingQuery: 'UPDATE rta_t SET v = v + 1 WHERE id = 1;',
+      },
+    ]);
+
+    expect(
+      screen.getByText(Messages.resolveHintPostgreSql('4472'))
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.resolveHint('4472'))
     ).not.toBeInTheDocument();
   });
 
