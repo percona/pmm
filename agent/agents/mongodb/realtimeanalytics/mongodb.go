@@ -139,6 +139,7 @@ func (m *MongoDBRTA) Run(ctx context.Context) {
 			// and allow timely execution of next ticks in case collection/parsing takes longer
 			// than the collect interval.
 			go func(curCtx context.Context) {
+				collectTime := time.Now()
 				rtaQueryBucket, err := m.collectCurrentOps(curCtx)
 				if err != nil {
 					m.l.Warnf("CurrentOp collection failed: %v", err)
@@ -150,12 +151,11 @@ func (m *MongoDBRTA) Run(ctx context.Context) {
 					// If context is done, we don't send anything to the channel.
 					return
 				default:
-					if len(rtaQueryBucket) != 0 {
-						// If we have data, send it to the channel.
-						// If not, send only status without data to avoid triggering
-						// unnecessary processing in the receiver.
-						m.changes <- agents.Change{RTAQueriesBucket: rtaQueryBucket}
-					}
+					m.changes <- agents.Change{RTABatch: &agents.RTABatch{
+						ServiceID:   m.serviceID,
+						CollectTime: collectTime,
+						Queries:     rtaQueryBucket,
+					}}
 				}
 			}(ctx)
 		}

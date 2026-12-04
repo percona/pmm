@@ -28,7 +28,10 @@ type CollectRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// List of Real-Time Analytics query data points.
 	// All queries in a single CollectRequest are expected to have the same service_id and service_name.
-	Queries       []*QueryData `protobuf:"bytes,1,rep,name=queries,proto3" json:"queries,omitempty"`
+	Queries []*QueryData `protobuf:"bytes,1,rep,name=queries,proto3" json:"queries,omitempty"`
+	// Service of the collection. pmm-agent 3.12.0 and later send a CollectRequest after every collection,
+	// with no queries when nothing runs, so that PMM Server stops listing the previous collection's queries.
+	ServiceId     string `protobuf:"bytes,2,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -68,6 +71,13 @@ func (x *CollectRequest) GetQueries() []*QueryData {
 		return x.Queries
 	}
 	return nil
+}
+
+func (x *CollectRequest) GetServiceId() string {
+	if x != nil {
+		return x.ServiceId
+	}
+	return ""
 }
 
 // CollectResponse is stub for server response.
@@ -111,9 +121,11 @@ var File_realtimeanalytics_v1_collector_proto protoreflect.FileDescriptor
 
 const file_realtimeanalytics_v1_collector_proto_rawDesc = "" +
 	"\n" +
-	"$realtimeanalytics/v1/collector.proto\x12\x14realtimeanalytics.v1\x1a\x1bgoogle/api/visibility.proto\x1a realtimeanalytics/v1/query.proto\"K\n" +
+	"$realtimeanalytics/v1/collector.proto\x12\x14realtimeanalytics.v1\x1a\x1bgoogle/api/visibility.proto\x1a realtimeanalytics/v1/query.proto\"j\n" +
 	"\x0eCollectRequest\x129\n" +
-	"\aqueries\x18\x01 \x03(\v2\x1f.realtimeanalytics.v1.QueryDataR\aqueries\"\x11\n" +
+	"\aqueries\x18\x01 \x03(\v2\x1f.realtimeanalytics.v1.QueryDataR\aqueries\x12\x1d\n" +
+	"\n" +
+	"service_id\x18\x02 \x01(\tR\tserviceId\"\x11\n" +
 	"\x0fCollectResponse2~\n" +
 	"\x10CollectorService\x12X\n" +
 	"\aCollect\x12$.realtimeanalytics.v1.CollectRequest\x1a%.realtimeanalytics.v1.CollectResponse(\x01\x1a\x10\xfa\xd2\xe4\x93\x02\n" +

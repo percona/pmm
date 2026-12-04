@@ -10,6 +10,9 @@ message CollectRequest {
   // List of Real-Time Analytics query data points.
   // All queries in a single CollectRequest are expected to have the same service_id and service_name.
   repeated QueryData queries = 1;
+  // Service of the collection. pmm-agent 3.12.0 and later send a CollectRequest after every collection,
+  // with no queries when nothing runs, so that PMM Server stops listing the previous collection's queries.
+  string service_id = 2;
 }
 
 // CollectResponse is stub for server response.

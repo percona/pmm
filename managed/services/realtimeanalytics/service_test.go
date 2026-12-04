@@ -474,6 +474,7 @@ func TestStartSession(t *testing.T) {
 			RTAOptions: models.RTAOptions{CollectInterval: new(2 * time.Second)},
 		})
 		require.NoError(t, err)
+		store.Stop(service2.ServiceID)
 
 		resp, err := svc.StartSession(t.Context(), &rtav1.StartSessionRequest{
 			ServiceId: service2.ServiceID,
@@ -481,6 +482,7 @@ func TestStartSession(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotNil(t, resp)
 		assert.NotNil(t, resp.Session.StartTime)
+		assert.Equal(t, rtav1.SessionStatus_SESSION_STATUS_UNSPECIFIED, resp.Session.Status)
 
 		// Verify RTA agent was created
 		agents, err := models.FindAgents(db.Querier, models.AgentFilters{
@@ -490,6 +492,10 @@ func TestStartSession(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, agents, 1)
 		assert.False(t, agents[0].Disabled)
+		assert.Equal(t, models.AgentStatusUnknown, agents[0].Status)
+
+		store.Set(service2.ServiceID, getServiceQueries(service2.ServiceID, "mongodb-2", 1))
+		assert.Len(t, store.Get(service2.ServiceID), 1)
 	})
 
 	t.Run("error on non-existent service", func(t *testing.T) {
@@ -767,6 +773,10 @@ func TestStopSession(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, agents, 1)
 		assert.True(t, agents[0].Disabled)
+
+		// A batch pmm-agent collected before it applied the stop.
+		store.Set(service1.ServiceID, getServiceQueries(service1.ServiceID, "mongodb-1", 1))
+		assert.Empty(t, store.Get(service1.ServiceID))
 	})
 
 	t.Run("idempotent stop session", func(t *testing.T) {
@@ -1107,6 +1117,18 @@ func TestService_Collect(t *testing.T) {
 		assert.Equal(t, "service-1", storeqQs[i].ServiceId)
 		assert.Equal(t, "mongodb-1", storeqQs[i].ServiceName)
 	}
+
+	// A collection that found nothing replaces the previous batch.
+	stream, err = client.Collect(streamCtx)
+	require.NoError(t, err)
+
+	err = stream.Send(&rtav1.CollectRequest{ServiceId: "service-1"})
+	require.NoError(t, err)
+
+	_, err = stream.CloseAndRecv()
+	require.NoError(t, err)
+
+	assert.Empty(t, store.Get("service-1"))
 }
 
 func TestGetProtoServiceType(t *testing.T) {
