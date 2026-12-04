@@ -52,7 +52,6 @@ import {
   type TemplateActionHandlers,
 } from './columns/cell-actions';
 import { TemplateDetailsPane } from './details-pane';
-import { Messages as DetailsMessages } from './details-pane/TemplateDetailsPane.messages';
 import { TemplateEditorDialog, TemplateEditorMode } from './template-editor';
 import { DeleteTemplateModal } from './modal-delete-template';
 import { AlertTemplatesModalType } from './AlertTemplates.types';
@@ -411,13 +410,6 @@ export const AlertTemplates: FC = () => {
           template={detailsTemplate}
           onClose={() => setDetails()}
           navigation={navigation}
-          onCopyLink={() =>
-            copyToClipboardWithToast(
-              window.location.href,
-              DetailsMessages.copyLink.success,
-              DetailsMessages.copyLink.error
-            )
-          }
           onCreateRule={handlers.onCreateRule}
           onDuplicate={canManage ? handlers.onDuplicate : undefined}
           onDownload={download}

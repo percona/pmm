@@ -6,14 +6,12 @@ import Typography from '@mui/material/Typography';
 import AddAlertOutlinedIcon from '@mui/icons-material/AddAlertOutlined';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import LibraryAddOutlinedIcon from '@mui/icons-material/LibraryAddOutlined';
-import LinkOutlinedIcon from '@mui/icons-material/LinkOutlined';
 import { type Template, TemplateSourceKind } from 'types/alert-templates.types';
 import { getTemplateSourceKind } from 'utils/alert-templates.utils';
 import { TemplateOverview } from './TemplateOverview';
 import { Messages } from './TemplateDetailsPane.messages';
 
 export interface TemplateDetailsActions {
-  onCopyLink: () => void;
   onCreateRule: (template: Template) => void;
   // Unset when the user may not add templates.
   onDuplicate?: (template: Template) => void;
@@ -26,7 +24,6 @@ interface Props extends TemplateDetailsActions {
 
 export const TemplateDetailsTab: FC<Props> = ({
   template,
-  onCopyLink,
   onCreateRule,
   onDuplicate,
   onDownload,
@@ -80,14 +77,6 @@ export const TemplateDetailsTab: FC<Props> = ({
             onClick={() => onDownload(template)}
           >
             {Messages.actions.download}
-          </Button>
-          <Button
-            variant="text"
-            startIcon={<LinkOutlinedIcon />}
-            data-testid="template-details-copy-link"
-            onClick={onCopyLink}
-          >
-            {Messages.actions.copyLink}
           </Button>
         </Stack>
       </Stack>

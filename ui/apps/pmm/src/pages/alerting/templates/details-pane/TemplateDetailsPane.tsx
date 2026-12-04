@@ -4,7 +4,9 @@ import {
   DetailsPane,
   type DetailsPaneNavigation,
 } from '@percona/peak-ui';
+import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined';
 import type { Template } from 'types/alert-templates.types';
+import { copyToClipboardWithToast } from 'utils/clipboard.utils';
 import { Messages } from './TemplateDetailsPane.messages';
 import {
   TemplateDetailsTab,
@@ -28,6 +30,19 @@ export const TemplateDetailsPane: FC<Props> = ({
     onClose={onClose}
     navigation={navigation}
     labels={Messages.labels}
+    actions={[
+      {
+        label: Messages.actions.copyLink,
+        icon: <ShareOutlinedIcon />,
+        onClick: () =>
+          copyToClipboardWithToast(
+            window.location.href,
+            Messages.copyLink.success,
+            Messages.copyLink.error
+          ),
+        buttonProps: { 'data-testid': 'template-details-copy-link' },
+      },
+    ]}
     data-testid="template-details-pane"
     previousButtonProps={{ 'data-testid': 'template-details-previous' }}
     nextButtonProps={{ 'data-testid': 'template-details-next' }}

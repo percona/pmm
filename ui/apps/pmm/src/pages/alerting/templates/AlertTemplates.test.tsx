@@ -202,6 +202,13 @@ describe('AlertTemplates', () => {
       'name: builtin_one'
     );
 
+    fireEvent.click(screen.getByTestId('template-details-copy-link'));
+    await waitFor(() =>
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+        window.location.href
+      )
+    );
+
     fireEvent.click(screen.getByTestId('template-details-close'));
     await waitFor(() =>
       expect(screen.getByTestId('location')).not.toHaveTextContent('details=')
