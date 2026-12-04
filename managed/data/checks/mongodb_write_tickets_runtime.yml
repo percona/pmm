@@ -32,15 +32,26 @@ checks:
           writeParameter = int(row.get("storageEngineConcurrentWriteTransactions", row.get("wiredTigerConcurrentWriteTransactions", 0)))
           major = parse_version(build_info[0]["version"])["major"]
 
-          # starting with MongoDB 7.0, any value replaces the dynamic ticket adjustment with a fixed pool
-          if major >= 7 and writeParameter != 0:
+          # MongoDB 8.3 defaults the ticket count to 128 and keeps the dynamic adjustment,
+          # so only the algorithm tells whether the pool is fixed
+          algorithm = row.get("executionControlConcurrencyAdjustmentAlgorithm")
+          if algorithm != None:
+              fixed = algorithm != "throughputProbing"
+              writeParameter = int(row.get("executionControlConcurrentWriteTransactions", writeParameter))
+              description = "executionControlConcurrencyAdjustmentAlgorithm is set to {}, which turns off the dynamic adjustment of write tickets and fixes them at {}. Remove the setting unless MongoDB Support recommended it.".format(algorithm, writeParameter)
+          else:
+              # starting with MongoDB 7.0, any value replaces the dynamic ticket adjustment with a fixed pool
+              fixed = major >= 7 and writeParameter != 0
+              description = "The number of write tickets is set to {}, which turns off the dynamic adjustment of write tickets. Remove the setting unless MongoDB Support recommended it.".format(writeParameter)
+
+          if fixed:
               results.append({
                   "summary": "MongoDB runtime uses a fixed number of write tickets",
-                  "description": "The number of write tickets is set to {}, which turns off the dynamic adjustment of write tickets. Remove the setting unless MongoDB Support recommended it.".format(writeParameter),
+                  "description": description,
                   "read_more_url": read_url.format("mongodb-non-default-runtime-write-tickets"),
                   "severity": "warning",
               })
-          elif writeParameter > 128:
+          elif major < 7 and writeParameter > 128:
               results.append({
                   "summary": "MongoDB runtime is configured with more than 128 write tickets",
                   "description": "To avoid performance issues, see the following to set it to default (128)",

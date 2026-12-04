@@ -8,14 +8,15 @@ Write tickets limit the number of concurrent write transactions into the storage
 
 The check reads the parameter with the `getParameter` command and the server version with the `buildInfo` command. The rule depends on the MongoDB version:
 
-- **MongoDB 7.0 and later**: MongoDB adjusts the number of write tickets dynamically, up to 128. Setting the parameter to any value other than `0` replaces the dynamic adjustment with a fixed number of tickets, so the check warns about any such value.
+- **MongoDB 8.3 and later**: The parameter defaults to 128 and is an alias of `executionControlConcurrentWriteTransactions`. MongoDB still adjusts the number of write tickets dynamically unless `executionControlConcurrencyAdjustmentAlgorithm` is set to something other than `throughputProbing`, so the check warns only in that case.
+- **MongoDB 7.0 to 8.2**: MongoDB adjusts the number of write tickets dynamically, up to 128. Setting the parameter to any value other than `0` replaces the dynamic adjustment with a fixed number of tickets, so the check warns about any such value.
 - **Earlier versions**: The default number of write tickets is 128. The check warns if the number is more than 128, because performance can drop if the number of write tickets is too high. Ideally, the number of tickets is based on the number of available CPUs.
 
 To learn how MongoDB uses the parameter, read about [storageEngineConcurrentWriteTransactions](https://www.mongodb.com/docs/manual/reference/parameters/#mongodb-parameter-param.storageEngineConcurrentWriteTransactions) in the MongoDB documentation. To check the value that the startup options set, use the [MongoDB write tickets in the startup options](mongodb-write-tickets.md) check.
 
 ## Resolution
 
-For MongoDB 7.0 and later, remove the parameter from the `setParameter` section of the configuration file and from the command line, then restart `mongod`. Keep the parameter only if MongoDB Support recommended it.
+For MongoDB 8.3 and later, remove `executionControlConcurrencyAdjustmentAlgorithm` from the configuration file and from the command line, then restart `mongod`. For MongoDB 7.0 to 8.2, remove the parameter from the `setParameter` section of the configuration file and from the command line, then restart `mongod`. Keep the parameter only if MongoDB Support recommended it.
 
 For earlier versions, set the number of write tickets to 128 or lower in one of these ways:
 

@@ -13,6 +13,17 @@ checks:
     script: |
       read_url = "https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/{}.html"
 
+      def diagnostic_data(row):
+          # MongoDB 8.0 groups getDiagnosticData of sharded-cluster members into common, shard and router sections.
+          data = row["data"]
+          flat = {}
+          for key, value in data.items():
+              if key in ("common", "shard", "router") and type(value) == "dict":
+                  flat.update(value)
+              else:
+                  flat[key] = value
+          return flat
+
       def check_context(docs, context):
           """
           This check returns warnings if number of active connections is too high.
@@ -24,7 +35,7 @@ checks:
 
           results = []
 
-          data = rows[0]["data"]
+          data = diagnostic_data(rows[0])
           active_connections = data.get("serverStatus").get("connections").get("active")
           available_connections = data.get("serverStatus").get("connections").get("available")
           ratio = 100*active_connections/(active_connections+available_connections)
