@@ -24,6 +24,14 @@ interface GetMetricsResponse {
   metrics?: Record<string, { avg?: number; cnt?: number; sum?: number }>;
 }
 
+interface GetExampleResponse {
+  queryExamples?: { example?: string; serviceId?: string }[];
+}
+
+interface GetPlanResponse {
+  queryPlan?: string;
+}
+
 const ORDER_BY: Record<string, string> = {
   load: '-load',
   latency: '-query_time',
@@ -72,21 +80,45 @@ export const getQueryDetail = async (
   queryid: string,
   w: TimeWindow
 ): Promise<QueryDetail> => {
-  const res = await api.post<GetMetricsResponse>(
-    '/qan:getMetrics',
-    {
-      ...period(w),
-      filterBy: queryid,
-      groupBy: 'queryid',
-      labels: [{ key: 'service_name', value: [serviceName] }],
-    },
-    { disableNotifications: true }
-  );
-  const queryTime = res.data.metrics?.queryTime;
+  const body = {
+    ...period(w),
+    filterBy: queryid,
+    groupBy: 'queryid',
+    labels: [{ key: 'service_name', value: [serviceName] }],
+  };
+  const [metrics, example] = await Promise.all([
+    api.post<GetMetricsResponse>('/qan:getMetrics', body, {
+      disableNotifications: true,
+    }),
+    api
+      .post<GetExampleResponse>('/qan/query:getExample', body, {
+        disableNotifications: true,
+      })
+      .then((res) => res.data.queryExamples?.[0])
+      .catch(() => undefined),
+  ]);
+
+  let plan: string | undefined;
+  if (example?.serviceId) {
+    plan = await api
+      .get<GetPlanResponse>(`/qan/query/${encodeURIComponent(queryid)}/plan`, {
+        params: { serviceId: example.serviceId },
+        disableNotifications: true,
+      })
+      .then((res) => res.data.queryPlan || undefined)
+      .catch(() => undefined);
+  }
+
+  const m = metrics.data.metrics;
+  const queryTime = m?.queryTime;
   return {
-    fingerprint: res.data.fingerprint ?? '',
+    fingerprint: metrics.data.fingerprint ?? '',
     avgLatency: queryTime?.avg ?? 0,
-    count: res.data.metrics?.numQueries?.cnt ?? queryTime?.cnt ?? 0,
-    load: res.data.metrics?.load?.sum ?? 0,
+    count: m?.numQueries?.cnt ?? queryTime?.cnt ?? 0,
+    load: m?.load?.sum ?? 0,
+    example: example?.example || undefined,
+    rowsExamined: m?.rowsExamined?.avg,
+    rowsSent: m?.rowsSent?.avg,
+    plan,
   };
 };
