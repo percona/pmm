@@ -1,3 +1,4 @@
+import { type Dump, DumpStatus } from 'types/dump.types';
 import {
   BlockedStatus,
   QueryData,
@@ -29,7 +30,7 @@ export const TEST_USER_ADMIN: User = {
   orgId: 1,
   orgRole: OrgRole.Admin,
   orgs: [],
-  preferences: {},
+  preferences: { timezone: 'UTC' },
   info: {
     userId: 0,
     productTourCompleted: false,
@@ -231,4 +232,14 @@ export const TEST_RAW_MYSQL_QUERY_DATA: RawQueryData = {
     databaseName: 'mysql-database',
     username: 'mysql-user',
   },
+};
+
+export const TEST_DUMP: Dump = {
+  dumpId: 'dump-1',
+  status: DumpStatus.Success,
+  serviceNames: ['mysql-1', 'pg-1'],
+  startTime: '2026-10-26T18:39:00Z',
+  endTime: '2026-10-27T06:39:00Z',
+  createdAt: '2026-10-27T06:40:00Z',
+  encrypted: false,
 };
