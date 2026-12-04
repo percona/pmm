@@ -81,10 +81,10 @@ To switch such an installation to the `pmm-agent` user:
 2. Create the user:
 
     ```sh
-    sudo useradd --system --no-create-home --shell /sbin/nologin pmm-agent
+    sudo useradd --system --no-create-home --shell /sbin/nologin --user-group pmm-agent
     ```
 
-3. Run the update with the owner parameters:
+3. Run the update with the owner parameters. If you installed PMM Client in a directory other than `/usr/local/percona/pmm`, add `PMM_DIR` with that directory, and use the directory in the next steps as well:
 
     ```sh
     sudo PMM_USER=pmm-agent PMM_GROUP=pmm-agent ./install_tarball -u
@@ -101,6 +101,8 @@ To switch such an installation to the `pmm-agent` user:
     ```sh
     sudo -u pmm-agent /usr/local/percona/pmm/bin/pmm-agent --config-file=/usr/local/percona/pmm/config/pmm-agent.yaml
     ```
+
+    If a systemd unit of your own starts the agent, set `User=pmm-agent` and `Group=pmm-agent` in the unit instead, then reload systemd and start the service. Otherwise, the unit starts the agent as `root` again.
 
 After the switch, features that depended on `root` stop until you give the `pmm-agent` user access. For the list, see [PMM Client service user and permissions](../install-pmm/install-pmm-client/service-permissions.md#features-that-need-more-access).
 

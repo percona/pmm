@@ -218,6 +218,8 @@ When MongoDB rotates its log with the default `rename` behavior, it creates a ne
 }
 ```
 
+With `copytruncate`, the lines that MongoDB writes between the copy and the truncation are lost.
+
 ## Run the service as root
 
 Restoring a MySQL backup or a MongoDB physical backup stops and starts the database service and replaces its files, and MongoDB Operations requires `root`. On the hosts where you use MySQL backup and restore, MongoDB physical restore, or MongoDB Operations, run the `pmm-agent` service as `root`:

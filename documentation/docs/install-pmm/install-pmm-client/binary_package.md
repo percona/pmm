@@ -97,7 +97,7 @@ Select the appropriate instructions based on your access level:
     5. Create a system user that owns the installation and runs `pmm-agent`:
 
         ```sh
-        sudo useradd --system --no-create-home --shell /sbin/nologin pmm-agent
+        sudo useradd --system --no-create-home --shell /sbin/nologin --user-group pmm-agent
         ```
 
     6. Run the installer. `PMM_DIR` sets the installation directory, and `PMM_USER` and `PMM_GROUP` set the owner of the installed files. Pass them on the `sudo` command line, because `sudo` doesn't keep variables that you export in your shell:
