@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FC, useCallback, useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
@@ -42,10 +42,9 @@ const formatWrittenAt = (writtenAt?: string) => {
 
 export const AskPmm: FC<AskPmmProps> = ({ pageRange, window, request }) => {
   const { data: hasModel, isLoading } = useAssistantStatus();
-  const { status, steps, view, message, error, ask, stop, reset } =
+  const { status, steps, view, message, error, ask, stop, reset, clearRange } =
     useAssistantStream();
   const pin = usePinView();
-  const [rangeCleared, setRangeCleared] = useState(false);
   const [sharing, setSharing] = useState(false);
   const handled = useRef<number | null>(null);
 
@@ -53,7 +52,6 @@ export const AskPmm: FC<AskPmmProps> = ({ pageRange, window, request }) => {
   const submit = useCallback(
     (prompt: string) => {
       reset();
-      setRangeCleared(false);
       resetPin();
       ask(prompt, pageRange);
     },
@@ -61,17 +59,16 @@ export const AskPmm: FC<AskPmmProps> = ({ pageRange, window, request }) => {
   );
 
   useEffect(() => {
-    if (!request || handled.current === request.id) {
+    if (!request || isLoading || handled.current === request.id) {
       return;
     }
     handled.current = request.id;
-    submit(request.prompt);
-  }, [request, submit]);
+    if (hasModel) {
+      submit(request.prompt);
+    }
+  }, [request, isLoading, hasModel, submit]);
 
-  const shown = useMemo(
-    () => (view && rangeCleared ? { ...view, range: undefined } : view),
-    [view, rangeCleared]
-  );
+  const shown = view;
   const running = status === 'running';
 
   if (isLoading) {
@@ -98,11 +95,7 @@ export const AskPmm: FC<AskPmmProps> = ({ pageRange, window, request }) => {
         <StreamSteps steps={steps} running={running} onStop={stop} />
       )}
       {shown && (
-        <ViewRenderer
-          view={shown}
-          window={window}
-          onClearRange={() => setRangeCleared(true)}
-        />
+        <ViewRenderer view={shown} window={window} onClearRange={clearRange} />
       )}
       {message && <Typography variant="body2">{message}</Typography>}
       {error && <Alert severity="error">{error}</Alert>}

@@ -127,5 +127,11 @@ export function useAssistantStream(initial?: View) {
     [abort, updateView]
   );
 
-  return { status, steps, view, message, error, ask, stop, reset };
+  const clearRange = useCallback(() => {
+    if (viewRef.current) {
+      updateView({ ...viewRef.current, range: undefined });
+    }
+  }, [updateView]);
+
+  return { status, steps, view, message, error, ask, stop, reset, clearRange };
 }

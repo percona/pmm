@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TestWrapper } from 'utils/testWrapper';
 import { TimeWindow } from 'types/home.types';
-import { AskPmm, NO_MODEL_TEXT } from './AskPmm';
+import { AskPmm, AskRequest, NO_MODEL_TEXT } from './AskPmm';
 
 const getAssistantStatus = vi.fn();
 const streamAssistant = vi.fn();
@@ -16,22 +16,37 @@ vi.mock('api/home.stream', () => ({
   streamAssistant: (...args: unknown[]) => streamAssistant(...args),
 }));
 vi.mock('../view/ViewRenderer', () => ({
-  ViewRenderer: ({ view }: { view: { title: string } }) => (
-    <div>{`rendered ${view.title}`}</div>
+  ViewRenderer: ({
+    view,
+    onClearRange,
+  }: {
+    view: { title: string; range?: string };
+    onClearRange?: () => void;
+  }) => (
+    <div>
+      {`rendered ${view.title}${view.range ? ` last ${view.range}` : ''}`}
+      <button onClick={onClearRange}>clear range</button>
+    </div>
   ),
 }));
 
 const to = new Date('2026-01-01T12:00:00Z');
 const window_: TimeWindow = { from: new Date(to.getTime() - 3600000), to };
 
-const renderAsk = () =>
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <TestWrapper>
-        <AskPmm pageRange="1h" window={window_} />
-      </TestWrapper>
-    </QueryClientProvider>
-  );
+const makeTree = (request?: AskRequest) => (
+  <QueryClientProvider client={client}>
+    <TestWrapper>
+      <AskPmm pageRange="1h" window={window_} request={request} />
+    </TestWrapper>
+  </QueryClientProvider>
+);
+
+let client: QueryClient;
+
+const renderAsk = (request?: AskRequest) => {
+  client = new QueryClient();
+  return render(makeTree(request));
+};
 
 describe('AskPmm', () => {
   beforeEach(() => {
@@ -87,5 +102,70 @@ describe('AskPmm', () => {
     await waitFor(() =>
       expect(screen.getByText('MCP is disabled')).toBeInTheDocument()
     );
+  });
+
+  it('runs a request once the model status says there is a model', async () => {
+    let resolveStatus: (v: boolean) => void = () => {};
+    getAssistantStatus.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        resolveStatus = resolve;
+      })
+    );
+    streamAssistant.mockImplementation(async () => {});
+    renderAsk({ id: 1, prompt: 'Investigate: slow on db1' });
+
+    expect(streamAssistant).not.toHaveBeenCalled();
+
+    resolveStatus(true);
+
+    await waitFor(() => expect(streamAssistant).toHaveBeenCalledTimes(1));
+    expect(streamAssistant.mock.calls[0][0].prompt).toBe(
+      'Investigate: slow on db1'
+    );
+    expect(streamAssistant.mock.calls[0][0].range.expr).toBe('1h');
+  });
+
+  it('ignores a request when there is no model, even after rerenders', async () => {
+    getAssistantStatus.mockResolvedValue(false);
+    const { rerender } = renderAsk({ id: 1, prompt: 'Investigate: x on y' });
+
+    expect(await screen.findByText(NO_MODEL_TEXT)).toBeInTheDocument();
+    rerender(makeTree({ id: 1, prompt: 'Investigate: x on y' }));
+
+    expect(streamAssistant).not.toHaveBeenCalled();
+  });
+
+  it('removes the range from the view itself with the chip x', async () => {
+    getAssistantStatus.mockResolvedValue(true);
+    const ranged = { title: 'Load', blocks: [], range: '15m' };
+    streamAssistant.mockImplementationOnce(async (_body, onEvent) => {
+      onEvent({ type: 'view', view: ranged });
+      onEvent({ type: 'done', view: ranged });
+    });
+    renderAsk();
+
+    fireEvent.change(await screen.findByLabelText('Ask PMM'), {
+      target: { value: 'q' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(
+      await screen.findByText('rendered Load last 15m')
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear range' }));
+    expect(screen.getByText('rendered Load')).toBeInTheDocument();
+
+    streamAssistant.mockImplementationOnce(async () => {});
+    fireEvent.change(screen.getByLabelText('Ask a follow-up'), {
+      target: { value: 'more' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => expect(streamAssistant).toHaveBeenCalledTimes(2));
+    expect(streamAssistant.mock.calls[1][0].view).toEqual({
+      title: 'Load',
+      blocks: [],
+      range: undefined,
+    });
   });
 });
