@@ -18,6 +18,7 @@ package home
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
@@ -30,7 +31,9 @@ import (
 // pmmMCP lists the problems that need attention and runs the queries of new panels.
 type pmmMCP interface {
 	Problems(ctx context.Context, h http.Header) (pmmmcp.ProblemsResult, error)
-	PreviewQuery(ctx context.Context, h http.Header, expr string) (pmmmcp.QueryPreview, error)
+	PreviewQuery(ctx context.Context, h http.Header, expr string, at time.Time) (pmmmcp.QueryPreview, error)
+	CountTopQueries(ctx context.Context, h http.Header, serviceName string, from, to time.Time) (int, error)
+	QueryExists(ctx context.Context, h http.Header, serviceName, queryID string, from, to time.Time) error
 }
 
 // modelAPI sends messages to the model; *anthropic.BetaMessageService implements it.

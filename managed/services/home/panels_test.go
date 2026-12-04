@@ -166,7 +166,7 @@ func TestCreatePanelSaves(t *testing.T) {
 
 	s, api, m, h := newPanelsService(t)
 	expectEnsure(api, h, baseDashboard())
-	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 2}, nil).Once()
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds", mock.Anything).Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 2}, nil).Once()
 	api.On("CallerSaveDashboard", mock.Anything, h, mock.MatchedBy(func(d *grafana.Dashboard) bool {
 		panels, _ := d.Model["panels"].([]any)
 		if len(panels) != 4 || d.Model["version"] != float64(4) {
@@ -197,7 +197,7 @@ func TestCreatePanelNoData(t *testing.T) {
 
 	s, api, m, h := newPanelsService(t)
 	expectEnsure(api, h, baseDashboard())
-	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{}, mcp.ErrNoData).Once()
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds", mock.Anything).Return(mcp.QueryPreview{}, mcp.ErrNoData).Once()
 
 	rec := postPanel(t, s, h, panelBody)
 
@@ -230,7 +230,7 @@ func TestCreatePanelRetriesOnConflict(t *testing.T) {
 
 	s, api, m, h := newPanelsService(t)
 	expectEnsure(api, h, baseDashboard())
-	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds", mock.Anything).Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
 
 	other := baseDashboard()
 	other.Model["version"] = float64(5)
@@ -259,7 +259,7 @@ func TestCreatePanelConflictTwice(t *testing.T) {
 
 	s, api, m, h := newPanelsService(t)
 	expectEnsure(api, h, baseDashboard())
-	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds", mock.Anything).Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
 	api.On("CallerSaveDashboard", mock.Anything, h, mock.Anything, false).Return(grafana.ErrDashboardChanged).Twice()
 	api.On("CallerDashboard", mock.Anything, h, "pmm-home-u7").Return(baseDashboard(), nil).Once()
 
@@ -274,7 +274,7 @@ func TestCreatePanelQueryRejected(t *testing.T) {
 
 	s, api, m, h := newPanelsService(t)
 	expectEnsure(api, h, baseDashboard())
-	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{}, fmt.Errorf("%w: cannot parse query", mcp.ErrBadQuery)).Once()
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds", mock.Anything).Return(mcp.QueryPreview{}, fmt.Errorf("%w: cannot parse query", mcp.ErrBadQuery)).Once()
 
 	rec := postPanel(t, s, h, panelBody)
 
@@ -287,7 +287,7 @@ func TestCreatePanelPreviewFails(t *testing.T) {
 
 	s, api, m, h := newPanelsService(t)
 	expectEnsure(api, h, baseDashboard())
-	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{}, errors.New("boom")).Once()
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds", mock.Anything).Return(mcp.QueryPreview{}, errors.New("boom")).Once()
 
 	rec := postPanel(t, s, h, panelBody)
 
@@ -312,7 +312,7 @@ func TestCreatePanelSaveFails(t *testing.T) {
 
 	s, api, m, h := newPanelsService(t)
 	expectEnsure(api, h, baseDashboard())
-	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds", mock.Anything).Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
 	api.On("CallerSaveDashboard", mock.Anything, h, mock.Anything, false).Return(errors.New("boom")).Once()
 
 	rec := postPanel(t, s, h, panelBody)
@@ -333,7 +333,7 @@ func TestCreatePanelRetryReadFails(t *testing.T) {
 
 			s, api, m, h := newPanelsService(t)
 			expectEnsure(api, h, baseDashboard())
-			m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
+			m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds", mock.Anything).Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
 			api.On("CallerSaveDashboard", mock.Anything, h, mock.Anything, false).Return(grafana.ErrDashboardChanged).Once()
 			api.On("CallerDashboard", mock.Anything, h, "pmm-home-u7").Return(nil, err).Once()
 
@@ -353,7 +353,7 @@ func TestCreatePanelMissingRow(t *testing.T) {
 	d.Model["panels"] = panels[:2]
 	s, api, m, h := newPanelsService(t)
 	expectEnsure(api, h, d)
-	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds").Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
+	m.On("PreviewQuery", mock.Anything, h, "scrape_duration_seconds", mock.Anything).Return(mcp.QueryPreview{DatasourceUID: "vm1", Series: 1}, nil).Once()
 
 	rec := postPanel(t, s, h, panelBody)
 

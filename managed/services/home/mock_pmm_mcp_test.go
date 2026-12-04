@@ -5,6 +5,7 @@ package home
 import (
 	context "context"
 	http "net/http"
+	time "time"
 
 	mock "github.com/stretchr/testify/mock"
 
@@ -16,9 +17,37 @@ type mockPmmMCP struct {
 	mock.Mock
 }
 
-// PreviewQuery provides a mock function with given fields: ctx, h, expr
-func (_m *mockPmmMCP) PreviewQuery(ctx context.Context, h http.Header, expr string) (mcp.QueryPreview, error) {
-	ret := _m.Called(ctx, h, expr)
+// CountTopQueries provides a mock function with given fields: ctx, h, serviceName, from, to
+func (_m *mockPmmMCP) CountTopQueries(ctx context.Context, h http.Header, serviceName string, from time.Time, to time.Time) (int, error) {
+	ret := _m.Called(ctx, h, serviceName, from, to)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountTopQueries")
+	}
+
+	var r0 int
+	var r1 error
+	if rf, ok := ret.Get(0).(func(context.Context, http.Header, string, time.Time, time.Time) (int, error)); ok {
+		return rf(ctx, h, serviceName, from, to)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, http.Header, string, time.Time, time.Time) int); ok {
+		r0 = rf(ctx, h, serviceName, from, to)
+	} else {
+		r0 = ret.Get(0).(int)
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, http.Header, string, time.Time, time.Time) error); ok {
+		r1 = rf(ctx, h, serviceName, from, to)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// PreviewQuery provides a mock function with given fields: ctx, h, expr, at
+func (_m *mockPmmMCP) PreviewQuery(ctx context.Context, h http.Header, expr string, at time.Time) (mcp.QueryPreview, error) {
+	ret := _m.Called(ctx, h, expr, at)
 
 	if len(ret) == 0 {
 		panic("no return value specified for PreviewQuery")
@@ -26,17 +55,17 @@ func (_m *mockPmmMCP) PreviewQuery(ctx context.Context, h http.Header, expr stri
 
 	var r0 mcp.QueryPreview
 	var r1 error
-	if rf, ok := ret.Get(0).(func(context.Context, http.Header, string) (mcp.QueryPreview, error)); ok {
-		return rf(ctx, h, expr)
+	if rf, ok := ret.Get(0).(func(context.Context, http.Header, string, time.Time) (mcp.QueryPreview, error)); ok {
+		return rf(ctx, h, expr, at)
 	}
-	if rf, ok := ret.Get(0).(func(context.Context, http.Header, string) mcp.QueryPreview); ok {
-		r0 = rf(ctx, h, expr)
+	if rf, ok := ret.Get(0).(func(context.Context, http.Header, string, time.Time) mcp.QueryPreview); ok {
+		r0 = rf(ctx, h, expr, at)
 	} else {
 		r0 = ret.Get(0).(mcp.QueryPreview)
 	}
 
-	if rf, ok := ret.Get(1).(func(context.Context, http.Header, string) error); ok {
-		r1 = rf(ctx, h, expr)
+	if rf, ok := ret.Get(1).(func(context.Context, http.Header, string, time.Time) error); ok {
+		r1 = rf(ctx, h, expr, at)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -72,13 +101,30 @@ func (_m *mockPmmMCP) Problems(ctx context.Context, h http.Header) (mcp.Problems
 	return r0, r1
 }
 
+// QueryExists provides a mock function with given fields: ctx, h, serviceName, queryID, from, to
+func (_m *mockPmmMCP) QueryExists(ctx context.Context, h http.Header, serviceName string, queryID string, from time.Time, to time.Time) error {
+	ret := _m.Called(ctx, h, serviceName, queryID, from, to)
+
+	if len(ret) == 0 {
+		panic("no return value specified for QueryExists")
+	}
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, http.Header, string, string, time.Time, time.Time) error); ok {
+		r0 = rf(ctx, h, serviceName, queryID, from, to)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // newMockPmmMCP creates a new instance of mockPmmMCP. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
 // The first argument is typically a *testing.T value.
 func newMockPmmMCP(t interface {
 	mock.TestingT
 	Cleanup(func())
-},
-) *mockPmmMCP {
+}) *mockPmmMCP {
 	mock := &mockPmmMCP{}
 	mock.Mock.Test(t)
 

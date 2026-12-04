@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"time"
 )
 
 // previewSamples is how many series of a query PreviewQuery returns.
@@ -45,8 +46,8 @@ type SeriesPreview struct {
 	Value  float64           `json:"value"`
 }
 
-// PreviewQuery runs expr as an instant query as the caller and returns the number of series and the first few.
-func (s *Service) PreviewQuery(ctx context.Context, h http.Header, expr string) (QueryPreview, error) {
+// PreviewQuery runs expr as an instant query at a time as the caller and returns the number of series and the first few.
+func (s *Service) PreviewQuery(ctx context.Context, h http.Header, expr string, at time.Time) (QueryPreview, error) {
 	auth := callerAuthFromHeader(h)
 	uid, release, err := s.startMetricsRequests(ctx, auth)
 	if err != nil {
@@ -54,7 +55,7 @@ func (s *Service) PreviewQuery(ctx context.Context, h http.Header, expr string) 
 	}
 	defer release()
 
-	samples, err := s.api.QueryInstant(ctx, auth, uid, promRequest{Query: expr, Time: s.now()})
+	samples, err := s.api.QueryInstant(ctx, auth, uid, promRequest{Query: expr, Time: at})
 	se, ok := errors.AsType[*statusError](err)
 	if ok && (se.status == http.StatusBadRequest || se.status == http.StatusUnprocessableEntity) {
 		return QueryPreview{}, fmt.Errorf("%w: %w", ErrBadQuery, err)

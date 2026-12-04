@@ -23,6 +23,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/percona/pmm/managed/services/grafana"
@@ -232,7 +233,7 @@ func (s *Service) handleCreatePanel(w http.ResponseWriter, r *http.Request) {
 
 	previews := make([]mcp.QueryPreview, 0, len(req.Panel.Queries))
 	for i, q := range req.Panel.Queries {
-		p, err := s.mcp.PreviewQuery(r.Context(), r.Header, q.Expr)
+		p, err := s.mcp.PreviewQuery(r.Context(), r.Header, q.Expr, time.Now())
 		switch {
 		case errors.Is(err, mcp.ErrNoData):
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": fmt.Sprintf("query %d returned no data: %s", i+1, q.Expr)})
