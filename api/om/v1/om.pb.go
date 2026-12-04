@@ -4277,6 +4277,8 @@ type TriggerHostBootstrapRequest struct {
 	// Administrator's password, valid under SASLprep; requires admin_username.
 	// Empty means PMM generates one and returns it in generated_admin_password.
 	AdminPassword string `protobuf:"bytes,12,opt,name=admin_password,json=adminPassword,proto3" json:"admin_password,omitempty"`
+	// The project to place the installed cluster in. Empty uses the default project.
+	ProjectId     string `protobuf:"bytes,13,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4391,6 +4393,13 @@ func (x *TriggerHostBootstrapRequest) GetAdminUsername() string {
 func (x *TriggerHostBootstrapRequest) GetAdminPassword() string {
 	if x != nil {
 		return x.AdminPassword
+	}
+	return ""
+}
+
+func (x *TriggerHostBootstrapRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
 	}
 	return ""
 }
@@ -8803,7 +8812,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x06status\x18\x02 \x01(\x0e2\x10.om.v1.RunStatusR\x06status\x129\n" +
 	"\n" +
 	"start_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x12\x14\n" +
-	"\x05scope\x18\x04 \x03(\tR\x05scope\"\xea\x05\n" +
+	"\x05scope\x18\x04 \x03(\tR\x05scope\"\x89\x06\n" +
 	"\x1bTriggerHostBootstrapRequest\x12'\n" +
 	"\bnode_ids\x18\x01 \x03(\tB\f\xfaB\t\x92\x01\x06\b\x01\x10\x03\x18\x01R\anodeIds\x12E\n" +
 	"\x10replica_set_name\x18\x02 \x01(\tB\x1b\xfaB\x18r\x16\x10\x01\x18@2\x10^[A-Za-z0-9_-]+$R\x0ereplicaSetName\x120\n" +
@@ -8818,7 +8827,9 @@ const file_om_v1_om_proto_rawDesc = "" +
 	" \x03(\v25.om.v1.TriggerHostBootstrapRequest.MemberConfigsEntryR\rmemberConfigs\x12B\n" +
 	"\x0eadmin_username\x18\v \x01(\tB\x1b\xfaB\x18r\x16\x18@2\x12^[A-Za-z0-9._@-]*$R\radminUsername\x128\n" +
 	"\x0eadmin_password\x18\f \x01(\tB\x11\xfaB\n" +
-	"r\b\x10\b\x18\x80\x01\xd0\x01\x01\x88\xb5\x18\x01R\radminPassword\x1a^\n" +
+	"r\b\x10\b\x18\x80\x01\xd0\x01\x01\x88\xb5\x18\x01R\radminPassword\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\r \x01(\tR\tprojectId\x1a^\n" +
 	"\x12MemberConfigsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x122\n" +
 	"\x05value\x18\x02 \x01(\v2\x1c.om.v1.BootstrapMemberConfigR\x05value:\x028\x01B\x0e\n" +

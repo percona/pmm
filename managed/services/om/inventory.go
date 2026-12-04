@@ -721,6 +721,10 @@ func (s *Service) TriggerHostBootstrap(ctx context.Context, req *omv1.TriggerHos
 	if err != nil {
 		return nil, err
 	}
+	err = s.refuseUnknownProject(ctx, req.GetProjectId())
+	if err != nil {
+		return nil, err
+	}
 
 	hostsByNode := make(map[string]string, len(nodeIDs))
 	for i, nodeID := range nodeIDs {
@@ -764,6 +768,24 @@ func (s *Service) TriggerHostBootstrap(ctx context.Context, req *omv1.TriggerHos
 	}, nil
 }
 
+// refuseUnknownProject rejects an install whose target project is not a live project, empty meaning the default.
+func (s *Service) refuseUnknownProject(ctx context.Context, projectID string) error {
+	if projectID == "" {
+		return nil
+	}
+	project, err := models.FindOmProject(s.db.WithContext(ctx), projectID)
+	if err != nil {
+		if errors.Is(err, models.ErrNotFound) {
+			return status.Errorf(codes.InvalidArgument, "project '%s' does not exist", projectID)
+		}
+		return status.Errorf(codes.Internal, "failed to read the project: %s", err)
+	}
+	if project.RemovedAt != nil {
+		return status.Errorf(codes.InvalidArgument, "project '%s' is not a live project", projectID)
+	}
+	return nil
+}
+
 // installPlanParams seals the request's non-secret settings into the install operation's params; the
 // admin password is never placed here, only in the write-ahead secret.
 func installPlanParams(nodeIDs []string, hostsByNode map[string]string, osID string, req *omv1.TriggerHostBootstrapRequest) ([]byte, error) {
@@ -788,6 +810,7 @@ func installPlanParams(nodeIDs []string, hostsByNode map[string]string, osID str
 		MemberConfigs:  memberConfigs,
 		Environment:    req.GetEnvironment(),
 		Cluster:        req.GetCluster(),
+		ProjectID:      req.GetProjectId(),
 		AdminUsername:  req.GetAdminUsername(),
 	})
 	if err != nil {
