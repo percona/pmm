@@ -45,7 +45,7 @@ var ErrReloadUnsupported = errors.New("HolmesGPT reload endpoint unavailable (ad
 
 const (
 	defaultTimeout = 60 * time.Second
-	streamTimeout  = 5 * time.Minute
+	chatTimeout    = 5 * time.Minute
 )
 
 // Client is an HTTP client for the HolmesGPT API.
@@ -249,7 +249,7 @@ func (c *Client) Chat(ctx context.Context, req *ChatRequest) (*ChatResponse, err
 	c.setAuth(httpReq)
 
 	client := *c.httpClient
-	client.Timeout = streamTimeout
+	client.Timeout = chatTimeout
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		return nil, err
@@ -288,8 +288,9 @@ func (c *Client) ChatStream(ctx context.Context, req *ChatRequest) (io.ReadClose
 	httpReq.Header.Set("Accept", "text/event-stream")
 	c.setAuth(httpReq)
 
+	// The caller's context bounds the stream, which can run for many minutes while the model works.
 	client := *c.httpClient
-	client.Timeout = streamTimeout
+	client.Timeout = 0
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		return nil, err

@@ -20,10 +20,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"gopkg.in/reform.v1"
@@ -293,18 +295,97 @@ func (h *Handlers) maybeAutotitleConversation(convID int64, login, ask string) {
 	}
 }
 
+var (
+	errStreamIdle    = errors.New("no data from HolmesGPT within the idle limit")
+	errStreamTooLong = errors.New("chat stream reached its time limit")
+)
+
+// sseWriter serializes writes to the browser, so a keepalive comment never lands inside a line.
+type sseWriter struct {
+	mu          sync.Mutex
+	w           io.Writer
+	f           http.Flusher
+	atLineStart bool
+	err         error
+}
+
+func (s *sseWriter) write(p []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.writeLocked(p)
+}
+
+func (s *sseWriter) writeLocked(p []byte) error {
+	if s.err != nil || len(p) == 0 {
+		return s.err
+	}
+	_, s.err = s.w.Write(p)
+	if s.err == nil {
+		s.f.Flush()
+		s.atLineStart = p[len(p)-1] == '\n'
+	}
+	return s.err
+}
+
+// keepalive sends an SSE comment, which the UI ignores, unless a line is half sent.
+func (s *sseWriter) keepalive() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.atLineStart {
+		_ = s.writeLocked([]byte(": keepalive\n"))
+	}
+}
+
+// sseError is the data of an error event in HolmesGPT's format, which the UI shows in the chat.
+type sseError struct {
+	Msg     string `json:"msg"`
+	Success bool   `json:"success"`
+}
+
+func (s *sseWriter) writeError(msg string) {
+	data, err := json.Marshal(sseError{Msg: msg})
+	if err != nil {
+		return
+	}
+	_ = s.write([]byte("\nevent: error\ndata: " + string(data) + "\n\n"))
+}
+
+// streamErrorMessage says, for the chat window, why an answer stopped.
+func (h *Handlers) streamErrorMessage(cause, err error) string {
+	switch {
+	case errors.Is(cause, errStreamIdle):
+		return fmt.Sprintf("HolmesGPT sent nothing for %d minutes, so the answer was stopped. "+
+			"The model may be too slow for this question: try a faster model or a narrower question.", int(h.streamIdle.Minutes()))
+	case errors.Is(cause, errStreamTooLong):
+		return fmt.Sprintf("The answer took longer than %d minutes and was stopped. "+
+			"Try a narrower question or a faster model.", int(h.streamMax.Minutes()))
+	default:
+		return "The connection to HolmesGPT broke before the answer finished: " + err.Error()
+	}
+}
+
 func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *models.Settings, client *Client, req *ChatRequest, conv *models.AdreConversation, login, ask string) { //nolint:lll
 	convID := conv.ID
-	ctx, cancel := context.WithCancel(r.Context())
-	defer cancel()
-	unreg := h.streams.Register(convID, cancel)
+	l := h.l.WithField("conversation_id", convID)
+	maxCtx, cancelMax := context.WithTimeoutCause(r.Context(), h.streamMax, errStreamTooLong)
+	defer cancelMax()
+	ctx, cancel := context.WithCancelCause(maxCtx)
+	defer cancel(nil)
+	unreg := h.streams.Register(convID, func() { cancel(context.Canceled) })
 	defer unreg()
+	idle := time.AfterFunc(h.streamIdle, func() { cancel(errStreamIdle) })
+	defer idle.Stop()
 
 	streamStart := time.Now()
 	streamBody, err := client.ChatStream(ctx, req)
 	if err != nil {
-		h.l.Warnf("HolmesGPT ChatStream: %v", err)
-		writeJSONError(w, http.StatusBadGateway, err.Error())
+		l.Warnf("HolmesGPT ChatStream: %v", err)
+		msg := err.Error()
+		cause := context.Cause(ctx)
+		if errors.Is(cause, errStreamIdle) || errors.Is(cause, errStreamTooLong) {
+			msg = h.streamErrorMessage(cause, err)
+		}
+		writeJSONError(w, http.StatusBadGateway, msg)
 		return
 	}
 	defer func() { _ = streamBody.Close() }()
@@ -317,45 +398,80 @@ func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *mod
 		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
 		return
 	}
+	sse := &sseWriter{w: w, f: flusher, atLineStart: true}
+
+	var wg sync.WaitGroup
+	done := make(chan struct{})
+	wg.Go(func() {
+		t := time.NewTicker(h.keepalive)
+		defer t.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-t.C:
+				sse.keepalive()
+			}
+		}
+	})
 
 	var acc bytes.Buffer
-	tee := io.TeeReader(streamBody, &acc)
 	buf := make([]byte, 32*1024) //nolint:mnd
-	var copyErr error
+	var readErr error
 	for {
-		n, err := tee.Read(buf)
+		n, err := streamBody.Read(buf)
 		if n > 0 {
-			if _, werr := w.Write(buf[:n]); werr != nil { //nolint:noinlineerr
-				copyErr = werr
+			idle.Reset(h.streamIdle)
+			acc.Write(buf[:n])
+			if sse.write(buf[:n]) != nil {
 				break
 			}
-			flusher.Flush()
 		}
 		if err != nil {
-			if err != io.EOF {
-				copyErr = err
+			if !errors.Is(err, io.EOF) {
+				readErr = err
 			}
 			break
 		}
 	}
-	if copyErr != nil {
-		h.l.Warnf("ChatStream copy: %v", copyErr)
+	close(done)
+	wg.Wait()
+
+	if sse.err != nil {
+		l.Debugf("Chat stream to the browser ended: %v; assistant message not persisted", sse.err)
+		return
+	}
+	if readErr != nil {
+		cause := context.Cause(ctx)
+		if errors.Is(cause, context.Canceled) {
+			l.Debug("Chat stream canceled; assistant message not persisted")
+			return
+		}
+		reason := readErr
+		if cause != nil {
+			reason = cause
+		}
+		l.Warnf("HolmesGPT chat stream failed after %s: %v", time.Since(streamStart).Round(time.Second), reason)
+		sse.writeError(h.streamErrorMessage(cause, readErr))
+		return
 	}
 
 	out, sawErr, parseErr := parseHolmesSSEStream(bytes.NewReader(acc.Bytes()), nil)
 	if parseErr != nil {
-		h.l.Warnf("parseHolmesSSEStream: %v", parseErr)
+		l.Warnf("parseHolmesSSEStream: %v", parseErr)
 	}
 	if ctx.Err() != nil {
-		h.l.Debug("Chat stream context canceled; assistant message not persisted")
+		l.Debug("Chat stream context canceled; assistant message not persisted")
 		return
 	}
 	if sawErr {
-		h.l.Debug("Holmes stream ended with error event; assistant message not persisted")
+		l.Debug("Holmes stream ended with error event; assistant message not persisted")
 		return
 	}
-	if copyErr != nil && !errors.Is(copyErr, io.EOF) {
-		h.l.Warnf("ChatStream client write: %v", copyErr)
+	if !out.Paused && strings.TrimSpace(out.Analysis) == "" {
+		l.Warnf("HolmesGPT chat stream ended without an answer after %s", time.Since(streamStart).Round(time.Second))
+		sse.writeError("HolmesGPT ended without an answer. The holmesgpt container log shows why.")
+		return
 	}
 	if len(out.ConversationHistory) > 0 {
 		h.saveHolmesHistory(convID, out.ConversationHistory)

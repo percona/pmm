@@ -82,8 +82,12 @@ type Handlers struct {
 	streams       *ActiveChatStreams
 	searchLimiter *SearchRateLimiter
 	reqTimeout    time.Duration
-	streamTimeout time.Duration
-	l             *logrus.Entry
+	// A chat stream stops after streamIdle without data from HolmesGPT, or after streamMax in total.
+	streamIdle time.Duration
+	streamMax  time.Duration
+	// keepalive is how often an idle chat stream sends the browser a comment, so nginx keeps it open.
+	keepalive time.Duration
+	l         *logrus.Entry
 
 	chatInvestigator ChatInvestigator
 }
@@ -98,8 +102,12 @@ func NewHandlers(db *reform.DB, grafana GrafanaAuth, vm v1.API, clickhouse Click
 		streams:       NewActiveChatStreams(),
 		searchLimiter: NewSearchRateLimiter(),
 		reqTimeout:    5 * time.Minute, //nolint:mnd
-		streamTimeout: 5 * time.Minute, //nolint:mnd
-		l:             logrus.WithField("component", "adre-handlers"),
+		// Above LiteLLM's 10-minute model call timeout, so HolmesGPT reports a stuck model call itself.
+		streamIdle: 15 * time.Minute, //nolint:mnd
+		streamMax:  30 * time.Minute, //nolint:mnd
+		// Well below nginx's 600 s proxy_read_timeout for /v1/adre/.
+		keepalive: 30 * time.Second, //nolint:mnd
+		l:         logrus.WithField("component", "adre-handlers"),
 	}
 }
 

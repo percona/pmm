@@ -91,19 +91,17 @@ toolsets:
         command: |
           set -euo pipefail
           PMM_URL="${PMM_URL%/}"
-          DB="{{ database }}"
+          DB={{ database }}
           MAX={{ max_rows | default('') }}
           case "$MAX" in ''|None) MAX=500 ;; esac
-          # Holmes shell-escapes apostrophes in tool params; undo before POST (PromQL metrics tools are unaffected).
-          QUERY=$(printf '%s' "{{ query }}" | sed "s/'\"\\([^']*\\)\"'/'\\1'/g")
-          QUERY="${QUERY#\'}"; QUERY="${QUERY%\'}"
+          QUERY={{ query }}
           BODY=$(jq -n \
             --arg database "$DB" \
             --arg query "$QUERY" \
             --argjson max_rows "$MAX" \
             '{database:$database,query:$query,max_rows:$max_rows}')
           curl -s -k -X POST "${PMM_URL}/v1/adre/clickhouse/query" \
-            -H "Authorization: Bearer $PMM_API_TOKEN" \
+            -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" \
             -H "Content-Type: application/json" \
             -d "$BODY"
         parameters:
@@ -146,7 +144,7 @@ toolsets:
             '{filter: ({start: $start, end: $end, node_names: $nodes, sources: $sources, text: $text}
               + (if $minsev == "" then {} else {min_severity: ($minsev | tonumber)} end))}')
           curl -s -k -X POST "${PMM_URL}/v1/logs:getPatterns" \
-            -H "Authorization: Bearer $PMM_API_TOKEN" \
+            -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" \
             -H "Content-Type: application/json" \
             -d "$BODY" | jq .
         parameters:
@@ -190,13 +188,14 @@ toolsets:
         description: "List all PMM nodes. Returns node_id (UUID), node type, and name. Use this whenever you need a node_id; do not assume or use names instead of IDs."
         command: |
           set -e
-          curl -s -k "$PMM_URL/v1/inventory/nodes" -H "Authorization: Bearer $PMM_API_TOKEN" | jq .
+          curl -s -k "$PMM_URL/v1/inventory/nodes" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" | jq .
         parameters: {}
       - name: pmm_get_node
         description: "Get one PMM node by node_id (UUID). Use node_id from pmm_list_nodes."
         command: |
           set -e
-          curl -s -k "$PMM_URL/v1/inventory/nodes/{{ node_id }}" -H "Authorization: Bearer $PMM_API_TOKEN" | jq .
+          NID={{ node_id }}
+          curl -s -k "$PMM_URL/v1/inventory/nodes/$NID" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" | jq .
         parameters:
           node_id:
             description: "PMM node ID (UUID). Must come from pmm_list_nodes."
@@ -210,7 +209,7 @@ toolsets:
           [ -n "$SID" ] && [ "$SID" != None ] && PARAMS="${PARAMS:+$PARAMS&}service_id=$SID"
           [ -n "$PID" ] && [ "$PID" != None ] && PARAMS="${PARAMS:+$PARAMS&}pmm_agent_id=$PID"
           [ -n "$PARAMS" ] && PARAMS="?$PARAMS"
-          curl -s -k "$PMM_URL/v1/inventory/agents$PARAMS" -H "Authorization: Bearer $PMM_API_TOKEN" | jq .
+          curl -s -k "$PMM_URL/v1/inventory/agents$PARAMS" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" | jq .
         parameters:
           node_id:
             description: "Filter by node UUID."
@@ -225,7 +224,8 @@ toolsets:
         description: "Get one PMM agent by agent_id (UUID). Use agent_id from pmm_list_agents."
         command: |
           set -e
-          curl -s -k "$PMM_URL/v1/inventory/agents/{{ agent_id }}" -H "Authorization: Bearer $PMM_API_TOKEN" | jq .
+          AID={{ agent_id }}
+          curl -s -k "$PMM_URL/v1/inventory/agents/$AID" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" | jq .
         parameters:
           agent_id:
             description: "PMM agent ID (UUID). Must come from pmm_list_agents."
@@ -249,7 +249,7 @@ toolsets:
           esac
           [ -n "$SERVICE_TYPE" ] && PARAMS="${PARAMS:+$PARAMS&}service_type=$SERVICE_TYPE"
           [ -n "$PARAMS" ] && PARAMS="?$PARAMS"
-          curl -s -k "$PMM_URL/v1/inventory/services$PARAMS" -H "Authorization: Bearer $PMM_API_TOKEN" | jq .
+          curl -s -k "$PMM_URL/v1/inventory/services$PARAMS" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" | jq .
         parameters:
           node_id:
             description: "Filter by node UUID."
@@ -261,7 +261,8 @@ toolsets:
         description: "Get one PMM service by service_id (UUID). Use service_id from pmm_list_services."
         command: |
           set -e
-          curl -s -k "$PMM_URL/v1/inventory/services/{{ service_id }}" -H "Authorization: Bearer $PMM_API_TOKEN" | jq .
+          SID={{ service_id }}
+          curl -s -k "$PMM_URL/v1/inventory/services/$SID" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" | jq .
         parameters:
           service_id:
             description: "PMM service ID (UUID). Must come from pmm_list_services."
@@ -281,7 +282,7 @@ toolsets:
         description: "List all currently firing (active) alerts. Returns the same data as the PMM 'Firing alerts' panel (from Grafana Alertmanager). Use when the user asks which alerts are firing, what alerts are active, or to list firing alerts. Response includes .alerts array with labels (e.g. alertname), annotations, and fingerprint."
         command: |
           set -e
-          curl -s -k "$PMM_URL/v1/adre/alerts" -H "Authorization: Bearer $PMM_API_TOKEN" | jq .
+          curl -s -k "$PMM_URL/v1/adre/alerts" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" | jq .
         parameters: {}
   pmm-assistant-chat:
     description: |
@@ -295,7 +296,7 @@ toolsets:
           set -e
           LIM={{ limit | default('') }}
           case "$LIM" in ''|None) LIM=50 ;; esac
-          curl -s -k "${PMM_URL}/v1/adre/conversations?limit=${LIM}" -H "Authorization: Bearer $PMM_API_TOKEN" | jq .
+          curl -s -k "${PMM_URL}/v1/adre/conversations?limit=${LIM}" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" | jq .
         parameters:
           limit:
             description: "Max conversations (default 50)."
@@ -316,7 +317,7 @@ toolsets:
           curl -s -k -G "${PMM_URL}/v1/adre/messages/search" \
             --data-urlencode q={{ q }} \
             --data-urlencode "limit=$LIM" \
-            -H "Authorization: Bearer $PMM_API_TOKEN" | jq .
+            -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" | jq .
         parameters:
           q:
             description: "Search query (keywords or phrases)."
@@ -353,7 +354,7 @@ toolsets:
             --data-urlencode "alertname=$ALERT" --data-urlencode "service_name=$SERVICE" \
             --data-urlencode "node_name=$NODE" --data-urlencode "cluster=$CLUSTER" \
             --data-urlencode "q=$TEXT" \
-            -H "Authorization: Bearer $PMM_API_TOKEN" | jq .
+            -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" | jq .
         parameters:
           alertname:
             description: "The alert's alertname label."
@@ -405,7 +406,9 @@ toolsets:
         command: |
           set -euo pipefail
           PMM_URL="${PMM_URL%/}"
-          ARGS=(--data-urlencode "engine={{ engine }}" --data-urlencode "intent={{ intent }}")
+          ENGINE={{ engine }}
+          INTENT={{ intent }}
+          ARGS=(--data-urlencode "engine=$ENGINE" --data-urlencode "intent=$INTENT")
           SID={{ service_id | default('') }}
           PIDS={{ panel_ids | default('') }}
           IPQ={{ include_panel_queries | default('') }}
@@ -415,7 +418,7 @@ toolsets:
           curl -s -k -G "${PMM_URL}/v1/grafana/observability-map" \
             "${ARGS[@]}" \
             --data-urlencode "include_panel_queries=$IPQ" \
-            -H "Authorization: Bearer $PMM_API_TOKEN"
+            -H "Authorization: Bearer $(printenv PMM_API_TOKEN)"
         parameters:
           engine:
             description: "mysql, postgresql, mongodb, valkey or node."
@@ -442,6 +445,8 @@ toolsets:
         command: |
           set -euo pipefail
           PMM_URL="${PMM_URL%/}"
+          QUERY={{ query }}
+          START={{ start }}
           END={{ end | default('') }}
           STEP={{ step | default('') }}
           MAX={{ max_series | default('') }}
@@ -449,16 +454,16 @@ toolsets:
           [ "$STEP" = None ] && STEP=
           case "$MAX" in ''|None) MAX=5 ;; esac
           if [ -n "$END" ] && [ -n "$STEP" ]; then
-            BODY=$(jq -n --arg query "{{ query }}" --arg start "{{ start }}" --arg end "$END" --arg step "$STEP" --argjson max_series "$MAX" '{query:$query,start:$start,end:$end,step:$step,max_series:$max_series}')
+            BODY=$(jq -n --arg query "$QUERY" --arg start "$START" --arg end "$END" --arg step "$STEP" --argjson max_series "$MAX" '{query:$query,start:$start,end:$end,step:$step,max_series:$max_series}')
           elif [ -n "$END" ]; then
-            BODY=$(jq -n --arg query "{{ query }}" --arg start "{{ start }}" --arg end "$END" --argjson max_series "$MAX" '{query:$query,start:$start,end:$end,max_series:$max_series}')
+            BODY=$(jq -n --arg query "$QUERY" --arg start "$START" --arg end "$END" --argjson max_series "$MAX" '{query:$query,start:$start,end:$end,max_series:$max_series}')
           elif [ -n "$STEP" ]; then
-            BODY=$(jq -n --arg query "{{ query }}" --arg start "{{ start }}" --arg step "$STEP" --argjson max_series "$MAX" '{query:$query,start:$start,step:$step,max_series:$max_series}')
+            BODY=$(jq -n --arg query "$QUERY" --arg start "$START" --arg step "$STEP" --argjson max_series "$MAX" '{query:$query,start:$start,step:$step,max_series:$max_series}')
           else
-            BODY=$(jq -n --arg query "{{ query }}" --arg start "{{ start }}" --argjson max_series "$MAX" '{query:$query,start:$start,max_series:$max_series}')
+            BODY=$(jq -n --arg query "$QUERY" --arg start "$START" --argjson max_series "$MAX" '{query:$query,start:$start,max_series:$max_series}')
           fi
           curl -s -k -X POST "${PMM_URL}/v1/adre/metrics/snapshot" \
-            -H "Authorization: Bearer $PMM_API_TOKEN" \
+            -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" \
             -H "Content-Type: application/json" \
             -d "$BODY"
         parameters:
@@ -487,14 +492,15 @@ toolsets:
         command: |
           set -euo pipefail
           PMM_URL="${PMM_URL%/}"
-          PREFIX="{{ metric_prefix }}"
-          MATCH="{service_id=\"{{ service_id }}\",__name__=~\"${PREFIX}.*\"}"
-          START="{{ start }}"
+          PREFIX={{ metric_prefix }}
+          SID={{ service_id }}
+          MATCH="{service_id=\"${SID}\",__name__=~\"${PREFIX}.*\"}"
+          START={{ start }}
           END={{ end | default('') }}
           [ "$END" = None ] && END=
           ARGS=(-G "${PMM_URL}/prometheus/api/v1/series" --data-urlencode "match[]=$MATCH" --data-urlencode "start=$START")
           [ -n "$END" ] && ARGS+=(--data-urlencode "end=$END")
-          curl -s -k "${ARGS[@]}" -H "Authorization: Bearer $PMM_API_TOKEN" \
+          curl -s -k "${ARGS[@]}" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" \
             | jq '{status, data: (.data // []) | .[:50]}'
         parameters:
           service_id:
@@ -518,11 +524,11 @@ toolsets:
         command: |
           set -euo pipefail
           PMM_URL="${PMM_URL%/}"
-          PREFIX="{{ prefix }}"
+          PREFIX={{ prefix }}
           LIMIT={{ limit | default('') }}
           case "$LIMIT" in ''|None) LIMIT=50 ;; esac
           curl -s -k "${PMM_URL}/prometheus/api/v1/label/__name__/values" \
-            -H "Authorization: Bearer $PMM_API_TOKEN" \
+            -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" \
             | jq --arg p "$PREFIX" --argjson lim "$LIMIT" '{status, data: [.data[] | select(startswith($p))] | .[:$lim]}'
         parameters:
           prefix:
@@ -572,7 +578,7 @@ toolsets:
           }
           is_uuid "$SERVICE_ID" || SERVICE_ID=""
           is_uuid "$NODE_ID" || NODE_ID=""
-          AUTH=(-H "Authorization: Bearer ${PMM_API_TOKEN}")
+          AUTH=(-H "Authorization: Bearer $(printenv PMM_API_TOKEN)")
 
           # Dashboard variables come from inventory, so the model passes ids only.
           SERVICE_NAME="" CLUSTER="" REPLICATION_SET="" VERSION="" AGENT_ID=""
@@ -684,7 +690,7 @@ toolsets:
           set -euo pipefail
           DASHBOARD_UID=$(printf '%s' {{ dashboard_uid }} | LC_ALL=C tr -cd 'A-Za-z0-9_-')
           curl -s -k "${PMM_URL%/}/graph/api/dashboards/uid/${DASHBOARD_UID}" \
-            -H "Authorization: Bearer $PMM_API_TOKEN" \
+            -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" \
             -H "Accept: application/json" \
             | jq -c '[.dashboard.panels[] | select(.type != "row") | {id, title}] + [.dashboard.panels[]? | .panels[]? | select(.type != "row") | {id, title}]'
         parameters:
@@ -698,7 +704,7 @@ toolsets:
             --data-urlencode query={{ query }} \
             --data-urlencode type=dash-db \
             --data-urlencode limit=20 \
-            -H "Authorization: Bearer $PMM_API_TOKEN" \
+            -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" \
             | jq -c '[.[] | {uid, title, url, folder: .folderTitle}]'
         parameters:
           query:
@@ -746,12 +752,12 @@ toolsets:
               + (if $query_id != "" then {query_id: $query_id} else {} end)
               + (if $table_name != "" then {table_name: $table_name} else {} end)
               + (if $database != "" then {database: $database} else {} end))}')
-          RESP=$(curl -s -k -X POST "${PMM_URL}/v1/actions:startServiceAction" -H "Authorization: Bearer $PMM_API_TOKEN" -H "Content-Type: application/json" -d "$PAYLOAD")
+          RESP=$(curl -s -k -X POST "${PMM_URL}/v1/actions:startServiceAction" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" -H "Content-Type: application/json" -d "$PAYLOAD")
           AID=$(printf '%s' "$RESP" | jq -r 'to_entries[0].value.action_id? // empty' 2>/dev/null || true)
           [ -n "$AID" ] || { echo "Start failed: $RESP"; exit 1; }
           for _ in $(seq 1 20); do
             sleep 2
-            R=$(curl -s -k "${PMM_URL}/v1/actions/${AID}" -H "Authorization: Bearer $PMM_API_TOKEN")
+            R=$(curl -s -k "${PMM_URL}/v1/actions/${AID}" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)")
             ERR=$(printf '%s' "$R" | jq -r '.error // empty')
             [ -n "$ERR" ] && { echo "Error: $ERR"; exit 1; }
             if [ "$(printf '%s' "$R" | jq -r '.done')" = "true" ]; then
