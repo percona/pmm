@@ -13,6 +13,7 @@ import { formatDurationSeconds, parseDuration } from 'utils/duration.utils';
 import {
   blockingRoots,
   culpritCountOf,
+  isPreparedTransaction,
   soleBlockerOf,
 } from 'pages/rta/overview/table/OverviewTable.utils';
 import { Messages } from './BlockedByPanel.messages';
@@ -199,7 +200,9 @@ const BlockedByPanel: FC<Props> = ({
             data-testid="blocked-by-heading"
           >
             {sole
-              ? Messages.blockedByOne(sole.blockingConnId)
+              ? isPreparedTransaction(sole)
+                ? Messages.blockedByPrepared
+                : Messages.blockedByOne(sole.blockingConnId)
               : Messages.blockedByMany(culpritCount)}
           </Typography>
         </Stack>
@@ -234,7 +237,9 @@ const BlockedByPanel: FC<Props> = ({
                 ? blockerAge
                   ? Messages.noStatementIdleInTransaction
                   : Messages.noStatementIdle
-                : Messages.noStatement}
+                : isPreparedTransaction(primary)
+                  ? Messages.noStatementPrepared
+                  : Messages.noStatement}
             </Typography>
           </Stack>
         )}
@@ -332,11 +337,13 @@ const BlockedByPanel: FC<Props> = ({
           {sole
             ? !sole.root
               ? Messages.resolveHintWaiting(sole.blockingConnId)
-              : lockType === LockType.metadata
-                ? Messages.resolveHintMetadata(sole.blockingConnId)
-                : holdsSessionLock(sole, technology)
-                  ? Messages.resolveHintSessionLock(sole.blockingConnId)
-                  : Messages.resolveHint(sole.blockingConnId)
+              : isPreparedTransaction(sole)
+                ? Messages.resolveHintPrepared
+                : lockType === LockType.metadata
+                  ? Messages.resolveHintMetadata(sole.blockingConnId)
+                  : holdsSessionLock(sole, technology)
+                    ? Messages.resolveHintSessionLock(sole.blockingConnId)
+                    : Messages.resolveHint(sole.blockingConnId)
             : roots.length > 1
               ? Messages.resolveHintRoots(culpritCount, queuedAhead.length)
               : Messages.resolveHintAllWaiting(culpritCount)}
