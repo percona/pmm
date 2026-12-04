@@ -10,7 +10,10 @@ reset_home() {
   local ids id status
   ids=$(pmm_api GET /v1/home/views | python3 -c '
 import json, sys
-for v in json.load(sys.stdin).get("views", []):
+views = json.load(sys.stdin)["views"]
+if not isinstance(views, list):
+    sys.exit(1)
+for v in views:
     print(v["id"])
 ') || {
     echo "Could not list the pinned answers; is PMM up and are PMM_USER/PMM_PASSWORD right?" >&2

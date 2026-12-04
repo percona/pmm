@@ -129,7 +129,7 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
 
    Within about 5 minutes `curl -sk -u admin:admin https://localhost/v1/home/problems` lists the replica, the PostgreSQL connections, the QAN regression and the Advisor.
 
-10. Between takes: `dev/agentic-home-demo/reset.sh`. It deletes the pinned answers of `PMM_USER`, recreates the index, starts the SQL thread, closes the held connections and runs `stage.sh` again. Then open the Home in a new browser tab: `Ask PMM` keeps its last answer in the tab's session storage.
+10. Between takes: `dev/agentic-home-demo/reset.sh`. It deletes the pinned answers of `PMM_USER`, recreates the index, starts the SQL thread, closes the held connections and runs `stage.sh` again. Then reload the Home: the pinned answers are stored on the server, and an answer that was not pinned is gone when the page is closed or reloaded.
 
 ## What `stage.sh` stages
 
