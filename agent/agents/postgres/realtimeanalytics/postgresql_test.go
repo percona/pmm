@@ -38,6 +38,14 @@ func TestActivityQueryIsTagged(t *testing.T) {
 	assert.True(t, strings.HasPrefix(activityQuery, "WITH "+agents.RTAQueryTag+" "))
 }
 
+func TestActivityQueryListsNoRTAPolling(t *testing.T) {
+	t.Parallel()
+
+	// Another service's agent on the same server polls with the same query.
+	assert.Contains(t, activityQuery, "AND query NOT LIKE 'WITH "+agents.RTAQueryTag+" AS %'")
+	assert.True(t, strings.HasPrefix(activityQuery, "WITH "+agents.RTAQueryTag+" AS "))
+}
+
 func TestNewCollectInterval(t *testing.T) {
 	t.Parallel()
 

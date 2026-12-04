@@ -38,25 +38,49 @@ export const resolveSelection = (
   };
 };
 
+const statusMessages = (
+  serviceIds: string[],
+  sessions: RealtimeSession[],
+  status: RealtimeSessionStatus,
+  format: (serviceName: string, message: string) => string
+): string | undefined => {
+  const messages = sessions
+    .filter(
+      (session) =>
+        serviceIds.includes(session.serviceId) &&
+        session.status === status &&
+        !!session.statusMessage
+    )
+    .map((session) => format(session.serviceName, session.statusMessage ?? ''));
+
+  return messages.length > 0 ? messages.join('\n') : undefined;
+};
+
 // The agent's reasons, so an empty view of failed sessions does not read as an
 // idle server.
 export const sessionErrorsMessage = (
   serviceIds: string[],
   sessions: RealtimeSession[]
-): string | undefined => {
-  const reasons = sessions
-    .filter(
-      (session) =>
-        serviceIds.includes(session.serviceId) &&
-        session.status === RealtimeSessionStatus.error &&
-        !!session.statusMessage
-    )
-    .map((session) =>
-      Messages.sessionError(session.serviceName, session.statusMessage ?? '')
-    );
+): string | undefined =>
+  statusMessages(
+    serviceIds,
+    sessions,
+    RealtimeSessionStatus.error,
+    Messages.sessionError
+  );
 
-  return reasons.length > 0 ? reasons.join('\n') : undefined;
-};
+// What running sessions can't collect, such as other users' PostgreSQL sessions,
+// so a short list does not read as all that runs.
+export const sessionWarningsMessage = (
+  serviceIds: string[],
+  sessions: RealtimeSession[]
+): string | undefined =>
+  statusMessages(
+    serviceIds,
+    sessions,
+    RealtimeSessionStatus.running,
+    Messages.sessionWarning
+  );
 
 // An unreadable lock source needs a configuration change, an unattributed row only a refresh;
 // the tooltip must not send the reader to fix a configuration that is fine.

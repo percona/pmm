@@ -178,6 +178,37 @@ describe('RealtimeOverview', () => {
     ).toHaveTextContent('Unavailable');
   });
 
+  it('should warn above the table about what a running session cannot collect', async () => {
+    getRunningSessions.mockResolvedValue([
+      {
+        ...TEST_REAL_TIME_SESSION_MYSQL,
+        status: RealtimeSessionStatus.running,
+        statusMessage: 'The events_statements_current consumer is disabled.',
+      },
+    ]);
+    searchQueries.mockResolvedValue({ queries: [] });
+
+    renderComponent({
+      initialEntry: `/rta/overview?serviceIds=${TEST_REAL_TIME_SESSION_MYSQL.serviceId}`,
+    });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('rta-session-warnings')).toHaveTextContent(
+        `${TEST_REAL_TIME_SESSION_MYSQL.serviceName}: The events_statements_current consumer is disabled.`
+      )
+    );
+  });
+
+  it('should not warn when no running session carries a message', async () => {
+    renderComponent();
+
+    await waitFor(() => screen.getByTestId('realtime-overview-table'));
+
+    expect(
+      screen.queryByTestId('rta-session-warnings')
+    ).not.toBeInTheDocument();
+  });
+
   it('should hide the transaction control toggle for a MongoDB selection', async () => {
     renderComponent();
 

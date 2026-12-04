@@ -24,7 +24,7 @@ You need:
     GRANT pg_monitor TO pmm;
     ```
 
-    Without it, PostgreSQL hides other users' sessions from the monitoring user, and RTA shows only the monitoring user's own sessions.
+    Without it, PostgreSQL hides other users' sessions from the monitoring user, and RTA shows only the monitoring user's own sessions. A warning above the live table says so.
 
 RTA does not need `pg_stat_statements` or `pg_stat_monitor`. The PostgreSQL service that PMM Server uses for its own data, `pmm-server-postgresql`, is not offered for RTA: it holds PMM's own sessions and queries, not your application's.
 
@@ -99,7 +99,7 @@ Use **Auto-refresh** to adjust how often the view updates, from 1 to 5 seconds. 
 
 The PMM Client queries the database every 2 seconds. For PostgreSQL, this collect interval can't be changed.
 
-RTA's own polling query starts with `WITH pmm_agent_rta AS` and is left out of Query Analytics for the service, so it doesn't appear as part of your workload.
+RTA's own polling query starts with `WITH pmm_agent_rta AS` and is left out of Query Analytics for the service, so it doesn't appear as part of your workload. The live table leaves it out too, also when RTA watches several services of one server, such as its TCP and socket services.
 
 ### Pause the stream
 
@@ -120,10 +120,10 @@ This is what RTA is for. A session waiting on a lock carries a **Blocked by** ba
 | ----- | ------- |
 | **Blocked by** | The process ID of the session at the head of the chain, or the number of sessions holding the lock independently, and how long this session has been waiting |
 | **Blocker's statement** | What the blocking session is running. When the blocker is idle, this is the last query it ran, which is often, but not always, the query that took the lock: an earlier query in the same transaction may have taken it |
-| **Blocker state** | The blocker's state, such as `active` or `idle in transaction`. For a session idle in transaction, also how long its transaction has been open. For a background process that reports no state, its backend type |
+| **Blocker state** | The blocker's state, such as `active` or `idle in transaction`, with how long its transaction has been open. For a background process that reports no state, its backend type |
 | **Blocker user** | Who owns the blocking session |
 
-RTA asks PostgreSQL which sessions block each waiting session with `pg_blocking_pids()`, and follows the chain to its head. The **Blocked by** badge and the pane name the session at the head of the chain: it is not itself waiting on anything, and it is the one to resolve. Sessions queued for the same lock ahead of this one are listed under **more transactions ahead**, and they clear on their own once the head of the chain is resolved. When several sessions hold the lock independently, the badge shows a number of transactions instead of a process ID, and the pane shows one of them and lists the others under **more transactions holding it independently**, each marked **Root**. The waiting session stays blocked until all of them are resolved.
+RTA asks PostgreSQL which sessions block each waiting session with `pg_blocking_pids()`, and follows the chain to its head. The **Blocked by** badge and the pane name the session at the head of the chain: it is not itself waiting on anything, and it is the one to resolve. Sessions queued for the same lock ahead of this one are listed under **more transactions ahead**, each with its state, how long its transaction has been open and its statement. They clear on their own once the head of the chain is resolved. When several sessions hold the lock independently, the badge shows a number of transactions instead of a process ID, and the pane shows one of them and lists the others under **more transactions holding it independently**, each marked **Root**. The waiting session stays blocked until all of them are resolved.
 
 Only waits on heavyweight locks, the locks that `pg_locks` shows, have a blocker. A session waiting on I/O, a lightweight lock or a client is not blocked by another session: the **Wait event** field in the **Details** tab shows what it waits for.
 
@@ -240,7 +240,7 @@ If a session can't start, its status shows **Error**. Hover over the status in t
 
 ### Other users' sessions are missing
 
-The monitoring user is not a superuser and not a member of `pg_read_all_stats`, so PostgreSQL shows it only its own sessions. The session still starts, and its status in the sessions list carries a warning icon. Hover over the status to see the warning:
+The monitoring user is not a superuser and not a member of `pg_read_all_stats`, so PostgreSQL shows it only its own sessions. The session still starts, and the live table shows the warning above the list. The session's status in the sessions list carries a warning icon too: hover over it to see the same warning.
 
 ![Sessions list with a running PostgreSQL session and its warning in the tooltip](../../images/RTA_PostgreSQL_session_warning.png)
 

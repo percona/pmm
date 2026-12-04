@@ -126,7 +126,9 @@ describe('BlockedByPanel', () => {
     expect(
       screen.queryByText(/its open transaction still holds the lock/)
     ).not.toBeInTheDocument();
-    expect(screen.getByText('Query')).toBeInTheDocument();
+    expect(
+      screen.getByText('Query · transaction open 2m 1s')
+    ).toBeInTheDocument();
   });
 
   it('leads with the head of the chain rather than the nearest blocker', () => {
@@ -138,6 +140,17 @@ describe('BlockedByPanel', () => {
     );
     expect(screen.getByText('1 more transaction ahead')).toBeInTheDocument();
     expect(screen.getByText('412')).toBeInTheDocument();
+  });
+
+  it('shows the state, transaction age and statement of each transaction ahead', () => {
+    renderPanel([MIDDLE_OF_CHAIN, IDLE_ROOT]);
+
+    const item = screen.getByTestId('blocker-list-item');
+    expect(item).toHaveTextContent('412');
+    expect(item).toHaveTextContent('Query · transaction open 2m 1s');
+    expect(screen.getByTestId('blocker-list-query')).toHaveTextContent(
+      'UPDATE sbtest1 SET k=k+1 WHERE id=1'
+    );
   });
 
   it('names nobody when several blockers are all waiting themselves', () => {

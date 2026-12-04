@@ -48,6 +48,8 @@ import (
 //   - Blockers are matched to waiters in Go: done here, the match grows with the cube of a lock queue.
 //   - pg_locks is read once, and only while a session waits on a lock: each read copies the whole lock table.
 //   - query_text_truncated allows for a multibyte character cut short (up to 3 bytes) below track_activity_query_size.
+//   - Real-Time Analytics polling queries are left out, this agent's and those of agents of other services
+//     on the same server.
 //   - Parallel workers are left out; their leader is listed and carries the query and their lock waits:
 //     pg_blocking_pids() of a leader covers its whole group, and a worker's wait start counts as the leader's.
 //   - query_id (14+) and pg_locks.waitstart (14+) are read through to_jsonb, so one query serves 12 and 13 too.
@@ -63,6 +65,7 @@ const activityQuery = `WITH ` + agents.RTAQueryTag + ` AS (SELECT *, to_jsonb(a)
     WHERE p.wait_event_type = 'Lock') THEN pg_blocking_pids(pid) END AS blk FROM pg_stat_activity a),
 listed AS (SELECT pid, row_number() OVER (ORDER BY CASE WHEN state LIKE 'idle in transaction%' THEN xact_start ELSE query_start END NULLS LAST, pid) AS n
   FROM ` + agents.RTAQueryTag + ` WHERE backend_type = 'client backend' AND state IS DISTINCT FROM 'idle' AND pid <> pg_backend_pid()
+    AND query NOT LIKE 'WITH ` + agents.RTAQueryTag + ` AS %'
   ORDER BY n LIMIT 1000),
 waits AS (SELECT COALESCE((g.j->>'leader_pid')::int, lk.pid) AS pid, min((to_jsonb(lk)->>'waitstart')::timestamptz) AS since
   FROM pg_locks lk LEFT JOIN ` + agents.RTAQueryTag + ` g ON g.pid = lk.pid
