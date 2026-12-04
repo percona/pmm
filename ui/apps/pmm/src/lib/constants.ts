@@ -1,6 +1,10 @@
 import { GRAFANA_SUB_PATH } from '@pmm/shared';
-import { AdvisorFamily, AdvisorInterval } from 'types/advisors.types';
-import { ServiceType } from 'types/services.types';
+import {
+  AdvisorCheckResultStatus,
+  AdvisorTechnology,
+} from 'types/advisors.types';
+import { Severity } from 'types/severity.types';
+import { ManagedServiceType, ServiceType } from 'types/services.types';
 
 export const PMM_TITLE = 'Percona Monitoring and Management';
 // todo: remove completely in a follow up to reduce current scope
@@ -35,8 +39,10 @@ export const PMM_QAN_URL = `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-qan/pmm-query-anal
 // each plugin's `routeBase`) and the navigation builder (`url` / `matches`), so
 // the two cannot drift: a plugin's absolute nav links resolve against
 // `routeBase`, and a mismatch silently sends them outside the mount.
-export const EXTENSIONS_ATW_PATH = `${PMM_NEW_NAV_PATH}/extensions/atw`;
-export const EXTENSIONS_MYSQL_BACKUPS_PATH = `${PMM_NEW_NAV_PATH}/extensions/mysql-backups`;
+// Every other schema-driven app is mounted under `EXTENSIONS_PATH` by slug.
+export const EXTENSIONS_PATH = `${PMM_NEW_NAV_PATH}/extensions`;
+export const EXTENSIONS_ATW_PATH = `${EXTENSIONS_PATH}/atw`;
+export const EXTENSIONS_MYSQL_BACKUPS_PATH = `${EXTENSIONS_PATH}/mysql-backups`;
 
 // In-app (router-relative, no basename) path of the settings tab that owns the
 // ServiceNow connection — handed to the Support diagnostics app so its disabled
@@ -59,18 +65,42 @@ export const INTERVALS_MS = {
   SERVER_VERSION: 60000,
 };
 
-export const ADVISOR_FAMILY: Record<AdvisorFamily, string> = {
-  [AdvisorFamily.mysql]: 'MySQL',
-  [AdvisorFamily.postgresql]: 'PostgreSQL',
-  [AdvisorFamily.mongodb]: 'MongoDB',
-  [AdvisorFamily.unspecified]: 'Unspecified',
+export const ADVISOR_TECHNOLOGY: Record<AdvisorTechnology, string> = {
+  [AdvisorTechnology.mysql]: 'MySQL',
+  [AdvisorTechnology.postgresql]: 'PostgreSQL',
+  [AdvisorTechnology.mongodb]: 'MongoDB',
+  [AdvisorTechnology.unspecified]: 'Unspecified',
 };
 
-export const ADVISOR_INTERVAL: Record<AdvisorInterval, string> = {
-  [AdvisorInterval.standard]: 'Standard',
-  [AdvisorInterval.rare]: 'Rare',
-  [AdvisorInterval.frequent]: 'Frequent',
-  [AdvisorInterval.unspecified]: 'Unspecified',
+export const MANAGED_SERVICE_TYPE: Record<ManagedServiceType, string> = {
+  [ManagedServiceType.mysql]: 'MySQL',
+  [ManagedServiceType.postgresql]: 'PostgreSQL',
+  [ManagedServiceType.mongodb]: 'MongoDB',
+  [ManagedServiceType.proxysql]: 'ProxySQL',
+  [ManagedServiceType.haproxy]: 'HAProxy',
+  [ManagedServiceType.valkey]: 'Valkey',
+  [ManagedServiceType.external]: 'External',
+};
+
+export const ADVISOR_RESULT_STATUS: Record<AdvisorCheckResultStatus, string> = {
+  [AdvisorCheckResultStatus.ok]: 'OK',
+  [AdvisorCheckResultStatus.failed]: 'Failed',
+  [AdvisorCheckResultStatus.error]: 'Error',
+  [AdvisorCheckResultStatus.pending]: 'Pending',
+  [AdvisorCheckResultStatus.notRun]: 'Not run',
+  [AdvisorCheckResultStatus.unspecified]: 'Unspecified',
+};
+
+export const SEVERITY: Record<Severity, string> = {
+  [Severity.emergency]: 'Emergency',
+  [Severity.alert]: 'Alert',
+  [Severity.critical]: 'Critical',
+  [Severity.error]: 'Error',
+  [Severity.warning]: 'Warning',
+  [Severity.notice]: 'Notice',
+  [Severity.info]: 'Info',
+  [Severity.debug]: 'Debug',
+  [Severity.unspecified]: 'Unspecified',
 };
 
 export const ALL_SERVICE_TYPES = [
