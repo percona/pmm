@@ -17,7 +17,6 @@ package inventory
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/AlekSi/pointer"
@@ -26,7 +25,7 @@ import (
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/services"
-	"github.com/percona/pmm/utils/logger"
+	"github.com/percona/pmm/managed/utils/auth"
 )
 
 // NodesService works with inventory API Nodes.
@@ -60,6 +59,7 @@ func (s *NodesService) List(ctx context.Context, filters models.NodeFilters) ([]
 	if e != nil {
 		return nil, e
 	}
+	nodes = scopeNodes(ctx, nodes)
 
 	res := make([]inventoryv1.Node, len(nodes))
 	for i, n := range nodes {
@@ -73,6 +73,11 @@ func (s *NodesService) List(ctx context.Context, filters models.NodeFilters) ([]
 
 // Get returns a single Node by ID.
 func (s *NodesService) Get(ctx context.Context, req *inventoryv1.GetNodeRequest) (inventoryv1.Node, error) { //nolint:ireturn
+	err := auth.CheckNodeScope(ctx, req.NodeId)
+	if err != nil {
+		return nil, err
+	}
+
 	modelNode := &models.Node{}
 	e := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		var err error
@@ -96,6 +101,11 @@ func (s *NodesService) Get(ctx context.Context, req *inventoryv1.GetNodeRequest)
 
 // AddNode adds any type of Node.
 func (s *NodesService) AddNode(ctx context.Context, req *inventoryv1.AddNodeRequest) (*inventoryv1.AddNodeResponse, error) {
+	err := s.CheckAddNodeScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	res := &inventoryv1.AddNodeResponse{}
 
 	switch req.Node.(type) {
@@ -304,45 +314,6 @@ func (s *NodesService) AddRemoteAzureDatabaseNode(ctx context.Context, req *inve
 	return invNode.(*inventoryv1.RemoteAzureDatabaseNode), nil //nolint:forcetypeassert
 }
 
-// removeServiceAccount deletes the Grafana service account of a Node which has been removed, and returns
-// what the caller is to be told about it. Pmm-agent authenticates with a token of the account named after
-// the Node, so the account goes with the Node.
-//
-// The Node is already gone by the time this runs, so a Grafana which cannot be reached is reported rather
-// than returned as an error: refusing here would only leave the caller with a removal which did happen
-// and an error which says it did not.
-//
-// Force is deliberately not taken: removing a Node means "the Node with everything on it", while
-// DeleteServiceAccount reads its own force as "delete the account even when it holds tokens nobody here
-// created", which removing a Node does not ask for. Grafana keeps such an account, deletes only
-// pmm-agent's own token, and says so in the warning returned here.
-func (s *NodesService) removeServiceAccount(ctx context.Context, node *models.Node) string {
-	// Only a Node which pmm-agent registered has an account, and RegisterNode takes Generic and Container
-	// alone. Asking Grafana about the rest would make their removal depend on it to delete an account
-	// which cannot exist.
-	if node.NodeType != models.GenericNodeType && node.NodeType != models.ContainerNodeType {
-		return ""
-	}
-
-	warning, err := services.RemoveNodeServiceAccount(ctx, s.grafanaClient, node.NodeName, false)
-	switch {
-	case errors.Is(err, services.ErrServiceAccountNotFound):
-		// A Node no pmm-agent ever registered, one added through the inventory API among them, has none.
-		logger.Get(ctx).Debugf("Node %s had no service account to delete.", node.NodeName)
-		return ""
-	case err != nil:
-		logger.Get(ctx).Warnf("Failed to delete the service account of node %s: %s", node.NodeName, err)
-		return fmt.Sprintf("Node %s was removed, but its Grafana service account was not deleted, so the"+
-			" token of its pmm-agent is still live: %s", node.NodeName, err)
-	case warning != "":
-		// Also on the record here: the response reaches one caller, who may discard it, while a credential
-		// outliving its Node is worth being able to find afterwards.
-		logger.Get(ctx).Warnf("Service account of node %s: %s", node.NodeName, warning)
-	}
-
-	return warning
-}
-
 // agentsToNotify names the pmm-agents which have to hear about a Node removal: those running on the
 // Node, which go with it, and those whose state changes because something they monitor did.
 type agentsToNotify struct {
@@ -392,23 +363,34 @@ func agentsAffectedBy(q *reform.Querier, nodeID string) (agentsToNotify, error) 
 // The returned warning names what the removal left behind on purpose, which is the Grafana service
 // account when it holds tokens pmm-agent did not create.
 func (s *NodesService) Remove(ctx context.Context, id string, force bool) (string, error) {
+	err := auth.CheckNodeScope(ctx, id)
+	if err != nil {
+		return "", err
+	}
+
 	node, err := models.FindNodeByID(s.db.Querier, id)
 	if err != nil {
 		return "", err
 	}
 
 	var notify agentsToNotify
+	var hasServiceAccount bool
 
 	e := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		var err error
 		mode := models.RemoveRestrict
 		if force {
 			mode = models.RemoveCascade
 
-			var err error
 			notify, err = agentsAffectedBy(tx.Querier, id)
 			if err != nil {
 				return err
 			}
+		}
+
+		hasServiceAccount, err = services.HasServiceAccount(tx.Querier, node)
+		if err != nil {
+			return err
 		}
 
 		return models.RemoveNode(tx.Querier, id, mode)
@@ -429,13 +411,9 @@ func (s *NodesService) Remove(ctx context.Context, id string, force bool) (strin
 		s.vmdb.RequestConfigurationUpdate()
 	}
 
-	// After the commit, because deleting the account is not reversible while the removal still is: run
-	// inside the transaction, a commit which fails after Grafana answered would restore the Node, its
-	// Agents and its Services around a token which is permanently gone, leaving a pmm-agent which can
-	// never authenticate again and no path back but a --force re-registration. WithoutCancel for the
-	// mirror of the same reason UnregisterNode has it: the Node is gone, so a client which gave up must
-	// not leave the account behind.
-	warning := s.removeServiceAccount(context.WithoutCancel(ctx), node)
+	if !hasServiceAccount {
+		return "", nil
+	}
 
-	return warning, nil
+	return services.RemoveNodeServiceAccount(ctx, s.grafanaClient, node.NodeName), nil
 }

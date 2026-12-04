@@ -1379,6 +1379,33 @@ var databaseSchema = [][]string{
 	130: {
 		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
 	},
+	131: {
+		// Agent tokens issued by pmm-managed itself, so enrolling a node needs no Grafana
+		// credentials at all. Only the hash is stored; the token is shown once, at creation.
+		`CREATE TABLE agent_tokens (
+			token_hash VARCHAR NOT NULL,
+			node_id VARCHAR NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (token_hash),
+			FOREIGN KEY (node_id) REFERENCES nodes (node_id) ON DELETE CASCADE
+		)`,
+		`CREATE INDEX agent_tokens_node_id ON agent_tokens (node_id)`,
+	},
+	132: {
+		// Tokens that authorize enrolling a node and nothing else, so an operator can add
+		// nodes without holding Grafana Org Admin. Only the hash is stored.
+		`CREATE TABLE enrollment_tokens (
+			token_hash VARCHAR NOT NULL,
+			description VARCHAR NOT NULL,
+			expires_at TIMESTAMP,
+			max_uses INTEGER NOT NULL,
+			used_count INTEGER NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (token_hash)
+		)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

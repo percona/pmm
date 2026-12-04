@@ -22,7 +22,7 @@ The arguments depend on the service type:
 
 `pmm-admin update` takes the same flags as [`pmm-admin add`](add.md) for the same service type. To list them, run `pmm-admin update <SERVICE_TYPE> --help`.
 
-You can run the command on any node with a registered `pmm-agent`, not only on the node of the service. If you pass `--server-url`, use an Admin user or token. Files that you pass, such as TLS certificates and credentials files, are read from the machine where you run the command.
+Without `--server-url`, the command uses the [client token](../../../admin/security/index.md#what-a-client-token-can-do) of the node where you run it. That token can update only the services of that node and can't change the cluster of a service. To update a service on another node or to change its cluster, pass `--server-url` with an Admin user or token. Files that you pass, such as TLS certificates and credentials files, are read from the machine where you run the command.
 
 ## Choose the service
 
@@ -197,7 +197,7 @@ To move a service to another cluster, pass `--cluster`. Scheduled backups belong
 
 2. Check that no backup or restore is running in the current or the new cluster. PMM rejects the change while one is running. If this happens, run the update again after the backup or restore finishes.
 
-3. Run `pmm-admin update` with `--cluster` set to the new cluster.
+3. Run `pmm-admin update` with `--cluster` set to the new cluster, and with `--server-url` set to an Admin user or token.
 
 4. Create the scheduled backups again with the settings that you noted.
 

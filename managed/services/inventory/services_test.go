@@ -34,6 +34,7 @@ import (
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/services/management/common"
+	"github.com/percona/pmm/managed/utils/auth"
 	"github.com/percona/pmm/managed/utils/testdb"
 	"github.com/percona/pmm/managed/utils/tests"
 	"github.com/percona/pmm/utils/logger"
@@ -1071,5 +1072,26 @@ func TestServices(t *testing.T) {
 			assert.Len(t, labels, 1)
 			assert.Equal(t, "newValue3", labels["newKey3"])
 		})
+	})
+
+	t.Run("NodeTokenCannotChangeCluster", func(t *testing.T) {
+		s, _, _, teardown, ctx, _ := setup(t)
+		defer teardown(t)
+
+		service, err := models.AddNewService(s.db.Querier, models.MySQLServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "test-mysql",
+			NodeID:      models.PMMServerNodeID,
+			Address:     new("127.0.0.1"),
+			Port:        new(uint16(3306)),
+		})
+		require.NoError(t, err)
+
+		ctx = auth.WithNodeScope(ctx, models.PMMServerNodeID)
+		_, err = s.ChangeService(ctx, &models.ChangeStandardLabelsParams{ServiceID: service.ServiceID, Cluster: new("rs-cluster")}, nil)
+		tests.AssertGRPCError(t, status.New(codes.PermissionDenied, "This token may not change the cluster of a service."), err)
+
+		service, err = models.FindServiceByID(s.db.Querier, service.ServiceID)
+		require.NoError(t, err)
+		assert.Empty(t, service.Cluster)
 	})
 }
