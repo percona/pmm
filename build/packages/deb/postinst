@@ -9,9 +9,12 @@ fi
 
 case "$1" in
     configure)
-        chown -R pmm-agent:pmm-agent /usr/local/percona/pmm
+        chown root:root /usr/local/percona/pmm
+        chown -R root:root /usr/local/percona/pmm/bin /usr/local/percona/pmm/exporters /usr/local/percona/pmm/tools
+        install -d -m 0755 -o pmm-agent -g pmm-agent /usr/local/percona/pmm/config
+        install -d -m 0700 -o pmm-agent -g pmm-agent /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
+        chown -R pmm-agent:pmm-agent /usr/local/percona/pmm/config /usr/local/percona/pmm/collectors /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
         if [ ! -f /usr/local/percona/pmm/config/pmm-agent.yaml ]; then
-            install -d -m 0755 -o pmm-agent -g pmm-agent /usr/local/percona/pmm/config
             install -m 0660 -o pmm-agent -g pmm-agent /dev/null /usr/local/percona/pmm/config/pmm-agent.yaml
         fi
 
@@ -29,6 +32,7 @@ case "$1" in
                  /^[^[:space:]]/!d
             }' "/usr/local/percona/pmm/config/pmm-agent.yaml" > "/usr/local/percona/pmm/config/pmm-agent.yaml.tmp" && mv "/usr/local/percona/pmm/config/pmm-agent.yaml.tmp" "/usr/local/percona/pmm/config/pmm-agent.yaml"
             chown pmm-agent:pmm-agent /usr/local/percona/pmm/config/pmm-agent.yaml
+            chmod 0660 /usr/local/percona/pmm/config/pmm-agent.yaml
 
             # Clean up old directories if empty
             if [ -d /usr/local/percona/pmm2/config ] && [ -z "$(ls -A /usr/local/percona/pmm2/config)" ]; then

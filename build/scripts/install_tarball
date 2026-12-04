@@ -17,7 +17,6 @@ Example:
     For help command - $0 -help
     To install PMM tarball - $0
     To update the installed PMM tarball - $0 -u
-    To install PMM tarball for a dedicated user - sudo PMM_USER=pmm-agent PMM_GROUP=pmm-agent $0
 EOF
 }
 
