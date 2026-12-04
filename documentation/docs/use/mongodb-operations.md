@@ -282,6 +282,14 @@ If a service shows **Down** or no data on **MongoDB > Operations > Fleet**:
 
 A service marked **not running** had no `mongod` or `mongos` running when PMM last scanned its node.
 
+### A saved setting isn't in effect
+
+If a setting on **MongoDB > Operations > Settings** shows a warning that your saved value no longer meets a rule, PMM Extensions is using the value from its deployment configuration instead of yours.
+
+This happens when the deployment configuration changes after you saved your value, and your value no longer fits with it. Some settings follow a rule that depends on other settings. For example, **Consider a scan stuck after** has to be longer than **Scan job timeout**, so your saved value stops working if the deployment raises the timeout above it.
+
+To use your own value again, change it so that it meets the rule and click **Save**. To use the deployed value instead, click **Reset**, which removes your saved value. Only Admins can change settings.
+
 ### An install fails or has to stop
 
 If an install step fails, PMM retries it once. If the retry also fails, PMM rolls back what it installed on all nodes: packages, configuration, and data. PMM doesn't retry failed pre-checks.
