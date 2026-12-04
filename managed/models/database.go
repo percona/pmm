@@ -1407,6 +1407,24 @@ var databaseSchema = [][]string{
 		// Advisor schedules replace the interval settings; only the on/off switch carries over.
 		`UPDATE settings SET settings = (settings - 'sass') || jsonb_build_object('advisors', jsonb_build_object('enabled', settings #> '{sass,enabled}'))`,
 	},
+	130: {
+		`CREATE TABLE home_views (
+			id VARCHAR NOT NULL,
+			user_id INTEGER NOT NULL,
+			user_login VARCHAR NOT NULL,
+			kind VARCHAR NOT NULL,
+			title VARCHAR NOT NULL,
+			spec JSONB NOT NULL,
+			range_from TIMESTAMP,
+			range_to TIMESTAMP,
+			position INTEGER,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX home_views_user_kind_idx ON home_views (user_id, kind)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
