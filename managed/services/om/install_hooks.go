@@ -52,7 +52,7 @@ func installOnEnterRunning(tx *reform.TX, op *models.OmOperation) error {
 		ID: clusterID, Name: params.ReplicaSetName, Kind: models.OmClusterReplicaSet,
 		Origin: models.OmClusterInstalled, Status: models.OmClusterInstalling, CreatedBy: op.ID,
 	}
-	err = tx.Insert(cluster)
+	err = models.CreateOmCluster(tx.Querier, cluster, params.ProjectID)
 	if err != nil {
 		return err
 	}

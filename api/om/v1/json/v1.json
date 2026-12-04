@@ -2263,6 +2263,11 @@
                   "description": "Administrator's password, valid under SASLprep; requires admin_username.\nEmpty means PMM generates one and returns it in generated_admin_password.",
                   "type": "string",
                   "x-order": 11
+                },
+                "project_id": {
+                  "description": "The project to place the installed cluster in. Empty uses the default project.",
+                  "type": "string",
+                  "x-order": 12
                 }
               }
             }
