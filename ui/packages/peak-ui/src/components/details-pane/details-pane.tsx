@@ -81,6 +81,7 @@ const DetailsPane = forwardRef<HTMLDivElement, DetailsPaneProps>(
       defaultTab,
       onTabChange,
       navigation,
+      actions,
       labels,
       previousButtonProps,
       nextButtonProps,
@@ -201,6 +202,9 @@ const DetailsPane = forwardRef<HTMLDivElement, DetailsPaneProps>(
               alignItems="center"
               sx={{ flex: 'none', gap: 0.5, mr: -1 }}
             >
+              {actions?.map((action) => (
+                <HeaderButton key={action.label} {...action} />
+              ))}
               {navigation && (
                 <>
                   <HeaderButton
