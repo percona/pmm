@@ -666,7 +666,7 @@ func TestAssistantOnlyAllowlistedTools(t *testing.T) {
 	t.Parallel()
 
 	f := newAssistantFixture(t)
-	listed := slices.Insert(slices.Clone(allowedTools), 3, "pmm_explain", "pmm_create_panel")
+	listed := slices.Insert(slices.Clone(allowedTools), 3, "pmm_explain", "pmm_pin_view")
 	f.expectSession(toolList(listed...))
 	f.model.On("New", mock.Anything, mock.MatchedBy(func(p anthropic.BetaMessageNewParams) bool {
 		names := make([]string, 0, len(p.Tools))

@@ -543,10 +543,10 @@ func (c *client) FailedInsights(ctx context.Context, auth callerAuth) ([]advisor
 	return resp.Results, nil
 }
 
-// CreateHomePanel adds a panel to the caller's personal Home.
-func (c *client) CreateHomePanel(ctx context.Context, auth callerAuth, body homePanelRequest) (*homePanelResult, error) {
-	var out homePanelResult
-	err := c.do(ctx, auth, http.MethodPost, "v1/home/panels", nil, body, &out, 0)
+// PinHomeView pins an answer to the caller's personal Home.
+func (c *client) PinHomeView(ctx context.Context, auth callerAuth, body pinViewRequest) (*pinViewResult, error) {
+	var out pinViewResult
+	err := c.do(ctx, auth, http.MethodPost, "v1/home/views", nil, body, &out, 0)
 	if err != nil {
 		return nil, err
 	}

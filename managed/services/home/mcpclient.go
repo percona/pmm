@@ -54,7 +54,6 @@ func (t callerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if host != "" {
 		req.Host = host
 	}
-	req.Header.Set(pmmmcp.HomeAssistantHeader, "1")
 	return http.DefaultTransport.RoundTrip(req)
 }
 

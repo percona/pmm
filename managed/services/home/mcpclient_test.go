@@ -24,8 +24,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	pmmmcp "github.com/percona/pmm/managed/services/mcp"
 )
 
 func TestConnectLoopbackSendsCallerHeaders(t *testing.T) {
@@ -72,7 +70,6 @@ func TestConnectLoopbackSendsCallerHeaders(t *testing.T) {
 		assert.Equal(t, "grafana_session=xyz", rh.Get("Cookie"))
 		assert.Equal(t, "pmm.example.com", rh.Get("X-Forwarded-Host"))
 		assert.Equal(t, "https", rh.Get("X-Forwarded-Proto"))
-		assert.Equal(t, "1", rh.Get(pmmmcp.HomeAssistantHeader))
 		assert.Empty(t, rh.Get("X-Other"))
 	}
 }

@@ -16,93 +16,96 @@
 package mcp
 
 import (
+	"context"
 	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+
+	"github.com/percona/pmm/managed/services/home/view"
 )
 
-const homePanelsPath = "/v1/home/panels"
+const homeViewsPath = "/v1/home/views"
 
-// panelArgs is a valid pmm_create_panel call.
-func panelArgs() map[string]any {
+// pinArgs is a valid pmm_pin_view call.
+func pinArgs() map[string]any {
 	return map[string]any{
-		"title":   "Up services",
-		"type":    "stat",
-		"queries": []map[string]any{{"expr": "sum(up)", "legend": "up"}},
-		"unit":    "short",
+		"title": "Up services",
+		"blocks": []map[string]any{{
+			"id": "up", "type": "stat", "title": "Up", "unit": "short",
+			"query": map[string]any{"expr": "sum(up)", "legend": "up"},
+		}},
 	}
 }
 
-func TestCreatePanelTool(t *testing.T) {
+func pinnedView() view.View {
+	return view.View{
+		Title: "Up services",
+		Blocks: []view.Block{{
+			ID: "up", Type: view.TypeStat, Title: "Up", Unit: "short",
+			Query: &view.Query{Expr: "sum(up)", Legend: "up"},
+		}},
+	}
+}
+
+func TestPinView_SendsCheckData(t *testing.T) {
 	t.Parallel()
 
-	fake := newFakePMM(t, map[string]fixture{"POST " + homePanelsPath: {file: "home_panel_created.json"}})
-	res, text, isError := callAs[homePanelResult](t, newTestService(t, fake), "pmm_create_panel", panelArgs())
+	api := newMockPmmAPI(t)
+	api.On("PinHomeView", mock.Anything, callerAuthFromHeader(http.Header{"Authorization": {testToken}}), pinViewRequest{Spec: pinnedView(), CheckData: true}).
+		Return(&pinViewResult{ID: "a1", HomeURL: "/pmm-ui/home"}, nil).Once()
+	s, err := New(Params{
+		API:     api,
+		Enabled: func() bool { return true },
+		PublicAddress: func(context.Context) string {
+			return "pmm.example.com"
+		},
+	})
+	require.NoError(t, err)
+
+	res, text, isError := callAs[pinViewResult](t, s, "pmm_pin_view", pinArgs())
 	require.False(t, isError, text)
 
-	assert.Equal(t, 4, res.PanelID)
-	assert.Equal(t, "/graph/d/pmm-home-u7", res.DashboardURL)
-	require.Len(t, res.Preview, 1)
-	assert.Equal(t, 2, res.Preview[0].Series)
-	require.Len(t, res.Preview[0].Sample, 2)
-	assert.Equal(t, "db0", res.Preview[0].Sample[0].Labels["service_name"])
-	assert.Contains(t, text, "/graph/d/pmm-home-u7")
+	assert.Equal(t, "a1", res.ID)
+	assert.Equal(t, "/pmm-ui/home", res.HomeURL)
+	assert.Equal(t, "Pinned \"Up services\" to your Home. [Open the Home ↗](https://pmm.example.com/pmm-ui/home)", text)
+}
 
-	reqs := fake.requestsTo(homePanelsPath)
+func TestPinView_InvalidInput(t *testing.T) {
+	t.Parallel()
+
+	for name, status := range map[string]int{
+		"Format": http.StatusBadRequest,
+		"Full":   http.StatusConflict,
+		"NoData": http.StatusUnprocessableEntity,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := newFakePMM(t, map[string]fixture{"POST " + homeViewsPath: {body: []byte(`{"error":"query up returned no data"}`), status: status}})
+			text, isError := callText(t, connect(t, newTestService(t, fake)), "pmm_pin_view", pinArgs())
+
+			require.True(t, isError, text)
+			assertToolError(t, text, codeInvalidInput, "query up returned no data")
+		})
+	}
+}
+
+func TestPinView_Request(t *testing.T) {
+	t.Parallel()
+
+	fake := newFakePMM(t, map[string]fixture{"POST " + homeViewsPath: {body: []byte(`{"id":"a1","home_url":"/pmm-ui/home"}`)}})
+	_, text, isError := callAs[pinViewResult](t, newTestService(t, fake), "pmm_pin_view", pinArgs())
+	require.False(t, isError, text)
+
+	reqs := fake.requestsTo(homeViewsPath)
 	require.Len(t, reqs, 1)
 	assert.Equal(t, http.MethodPost, reqs[0].method)
 	assert.Equal(t, testToken, reqs[0].header.Get("Authorization"))
 	assert.JSONEq(t, `{
-		"panel": {"title": "Up services", "type": "stat", "queries": [{"expr": "sum(up)", "legend": "up"}], "unit": "short"},
-		"origin": "mcp"
+		"spec": {"title": "Up services", "blocks": [{"id": "up", "type": "stat", "title": "Up", "unit": "short", "query": {"expr": "sum(up)", "legend": "up"}}]},
+		"check_data": true
 	}`, string(reqs[0].body))
-}
-
-func TestCreatePanelToolFromTheAssistant(t *testing.T) {
-	t.Parallel()
-
-	fake := newFakePMM(t, map[string]fixture{"POST " + homePanelsPath: {file: "home_panel_created.json"}})
-	session := connectWithHeaders(t, newTestService(t, fake), http.Header{
-		"Authorization": {testToken},
-		http.CanonicalHeaderKey(HomeAssistantHeader): {"1"},
-	})
-	text, isError := callText(t, session, "pmm_create_panel", panelArgs())
-	require.False(t, isError, text)
-
-	reqs := fake.requestsTo(homePanelsPath)
-	require.Len(t, reqs, 1)
-	assert.Equal(t, "prompt", unmarshalBody[homePanelRequest](t, reqs[0]).Origin)
-}
-
-func TestCreatePanelToolNoData(t *testing.T) {
-	t.Parallel()
-
-	fake := newFakePMM(t, map[string]fixture{"POST " + homePanelsPath: {file: "home_panel_no_data.json", status: http.StatusUnprocessableEntity}})
-	text, isError := callText(t, connect(t, newTestService(t, fake)), "pmm_create_panel", panelArgs())
-
-	require.True(t, isError, text)
-	assertToolError(t, text, codeInvalidInput, `query 1 returned no data: up{x="y"}`)
-}
-
-func TestCreatePanelToolConflict(t *testing.T) {
-	t.Parallel()
-
-	fake := newFakePMM(t, map[string]fixture{"POST " + homePanelsPath: {body: []byte(`{"error":"the Home changed, try again"}`), status: http.StatusConflict}})
-	text, isError := callText(t, connect(t, newTestService(t, fake)), "pmm_create_panel", panelArgs())
-
-	require.True(t, isError, text)
-	assertToolError(t, text, codePMMUnavailable, "PMM returned 409 on POST /v1/home/panels: the Home changed, try again")
-}
-
-func TestPanelOrigin(t *testing.T) {
-	t.Parallel()
-
-	h := http.Header{}
-	assert.Equal(t, "mcp", panelOrigin(h))
-	h.Set("X-Pmm-Home-Assistant", "0")
-	assert.Equal(t, "mcp", panelOrigin(h))
-	h.Set("X-Pmm-Home-Assistant", "1")
-	assert.Equal(t, "prompt", panelOrigin(h))
 }

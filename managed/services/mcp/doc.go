@@ -19,7 +19,7 @@
 // client, such as Claude Code or Cursor, a small set of tools: inventory,
 // Query Analytics, EXPLAIN, schema, configuration, metrics, alerts and the
 // problems that need attention. All tools are read-only except
-// pmm_create_panel, which adds a panel to the caller's own Home.
+// pmm_pin_view, which pins an answer to the caller's own Home.
 //
 // Every tool call goes back out through PMM's public REST API on the nginx
 // loopback (http://127.0.0.1:8080 by default), forwarding the caller's

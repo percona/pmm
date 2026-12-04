@@ -263,5 +263,5 @@ type pmmAPI interface {
 	Silences(ctx context.Context, auth callerAuth) ([]amSilence, error)
 	FailedInsights(ctx context.Context, auth callerAuth) ([]advisorInsight, error)
 	AlertTemplates(ctx context.Context, auth callerAuth) ([]alertTemplate, error)
-	CreateHomePanel(ctx context.Context, auth callerAuth, body homePanelRequest) (*homePanelResult, error)
+	PinHomeView(ctx context.Context, auth callerAuth, body pinViewRequest) (*pinViewResult, error)
 }

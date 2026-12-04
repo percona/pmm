@@ -166,7 +166,7 @@ func TestUntrustedFieldsMarked(t *testing.T) {
 		"pmm_query_metrics":  {"series[].labels", "shared_labels"},
 		"pmm_list_metrics":   {"names[].name", "groups[].prefix", "labels", "values", "series"},
 		"pmm_service_health": {"service_name", "signals[].error.message"},
-		"pmm_create_panel":   {"preview[].sample[].labels"},
+		"pmm_pin_view":       {},
 	}
 	tools := listedTools(t)
 	requireEntries(t, tools, slices.Collect(maps.Keys(untrusted)))
@@ -197,7 +197,7 @@ func TestErrorsCarryNoStructuredContent(t *testing.T) {
 		"pmm_query_metrics":  {"query": "mysql_up"},
 		"pmm_list_metrics":   nil,
 		"pmm_service_health": {"service_id": "svc-1"},
-		"pmm_create_panel":   panelArgs(),
+		"pmm_pin_view":       pinArgs(),
 	}
 	// pmm_problems leaves out a source that fails and names it in skipped, so a failing PMM is not an error for it.
 	requireEntries(t, listedTools(t), append(slices.Collect(maps.Keys(calls)), "pmm_problems"))
@@ -314,7 +314,7 @@ func TestRedactionInBothRenderings(t *testing.T) {
 		"pmm_query_metrics":  "returns no statement text",
 		"pmm_list_metrics":   "returns metric names, label names and values, no statement text",
 		"pmm_service_health": "returns metric values and the service's name, no statement text",
-		"pmm_create_panel":   "returns a panel id, a link and metric label values, no statement text",
+		"pmm_pin_view":       "returns an answer id and a link, no statement text",
 	}
 	requireEntries(t, listedTools(t), slices.Concat(slices.Collect(maps.Keys(cases)), slices.Collect(maps.Keys(exempt))))
 
@@ -557,9 +557,9 @@ func TestEmptyAndDegradedResults(t *testing.T) {
 			{name: "NoProblems", fake: routed(map[string]fixture{"GET " + rulesPath: {body: []byte(`{"status":"success","data":{"groups":[]}}`)}, "GET " + insightsPath: {body: []byte(`{"results":[]}`)}})},
 			{name: "SourcesFail", fake: routed(withRoutes(problemsRoutes(), map[string]fixture{"GET " + rulesPath: failed, "GET " + insightsPath: failed}))},
 		},
-		"pmm_create_panel": {
-			{name: "Created", fake: routed(map[string]fixture{"POST /v1/home/panels": {file: "home_panel_created.json"}}), args: panelArgs()},
-			{name: "NoData", fake: routed(map[string]fixture{"POST /v1/home/panels": {file: "home_panel_no_data.json", status: http.StatusUnprocessableEntity}}), args: panelArgs(), wantErr: true},
+		"pmm_pin_view": {
+			{name: "Pinned", fake: routed(map[string]fixture{"POST /v1/home/views": {body: []byte(`{"id":"a1","home_url":"/pmm-ui/home"}`)}}), args: pinArgs()},
+			{name: "NoData", fake: routed(map[string]fixture{"POST /v1/home/views": {body: []byte(`{"error":"query 1 returned no data"}`), status: http.StatusUnprocessableEntity}}), args: pinArgs(), wantErr: true},
 		},
 		"pmm_list_metrics": {
 			{name: "NoNames", fake: routed(listRoutes(map[string]fixture{vmNames: {body: stringsBody(nil)}}))},
@@ -678,7 +678,7 @@ func TestResultMapsAreOmitempty(t *testing.T) {
 		"pmm_query_metrics":  reflect.TypeFor[metricsResult](),
 		"pmm_list_metrics":   reflect.TypeFor[listMetricsResult](),
 		"pmm_service_health": reflect.TypeFor[healthResult](),
-		"pmm_create_panel":   reflect.TypeFor[homePanelResult](),
+		"pmm_pin_view":       reflect.TypeFor[pinViewResult](),
 	}
 	// Map fields without omitempty that their constructors always set, as "type.Field", each covered by
 	// TestEmptyAndDegradedResults.
