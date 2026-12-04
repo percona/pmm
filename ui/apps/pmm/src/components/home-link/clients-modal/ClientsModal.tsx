@@ -13,11 +13,13 @@ import {
 } from '@mui/material';
 import { Messages } from './ClientsModal.messages';
 import { PMM_HOME_URL } from 'lib/constants';
+import { Link as RouterLink } from 'react-router-dom';
 import CloseIcon from '@mui/icons-material/Close';
 
 export const ClientsModal: FC<ClientsModalProps> = ({
   homeLinkProps = {
-    href: PMM_HOME_URL,
+    to: PMM_HOME_URL,
+    component: RouterLink,
   },
   isOpen,
   onClose,

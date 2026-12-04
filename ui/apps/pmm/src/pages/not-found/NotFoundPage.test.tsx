@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { TestWrapper } from 'utils/testWrapper';
-import { PMM_TITLE } from 'lib/constants';
+import { PMM_NEW_NAV_HOME_URL, PMM_TITLE } from 'lib/constants';
 import { NotFoundPage } from './NotFoundPage';
 import { Messages } from './NotFoundPage.messages';
 
@@ -49,7 +49,7 @@ describe('NotFoundPage', () => {
 
     expect(screen.getByTestId('not-found-home-button')).toHaveAttribute(
       'href',
-      '/graph/'
+      PMM_NEW_NAV_HOME_URL
     );
   });
 

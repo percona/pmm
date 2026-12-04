@@ -9,20 +9,6 @@ import {
   View,
 } from 'types/home.types';
 
-export interface EnsureHomeResponse {
-  uid: string;
-  url: string;
-}
-
-export const ensureHome = async (): Promise<EnsureHomeResponse> => {
-  const response = await api.post<EnsureHomeResponse>(
-    '/home/ensure',
-    undefined,
-    { disableNotifications: true }
-  );
-  return response.data;
-};
-
 export const getProblems = async (): Promise<ProblemsResponse> => {
   const response = await api.get<ProblemsResponse>('/home/problems', {
     disableNotifications: true,

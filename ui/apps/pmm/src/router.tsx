@@ -4,6 +4,7 @@ import { Settings } from 'pages/settings';
 import { Updates } from 'pages/updates';
 import { UpdateClients } from 'pages/update-clients/UpdateClients';
 import { MainWithNav } from 'components/main/MainWithNav';
+import { HomePage } from 'pages/home/HomePage';
 import { NotFoundPage } from 'pages/not-found';
 import { HelpCenter } from 'pages/help-center';
 import { RealtimeSelection } from 'pages/rta/selection';
@@ -68,7 +69,11 @@ const router = createBrowserRouter(
           children: [
             {
               path: '',
-              element: <Navigate to="graph" />,
+              element: <Navigate to="home" replace />,
+            },
+            {
+              path: 'home',
+              element: <HomePage />,
             },
             {
               path: 'updates',

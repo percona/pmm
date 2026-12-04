@@ -10,6 +10,7 @@ import {
   Alert,
 } from '@mui/material';
 import { FC } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { PMM_HOME_URL } from 'lib/constants';
 import { Messages } from './UpdateCard.messages';
 import { FetchingIcon } from 'components/fetching-icon';
@@ -113,7 +114,7 @@ export const UpdateCard: FC = () => {
           >
             {isRefetching ? Messages.checking : Messages.checkNow}
           </Button>
-          <Link href={PMM_HOME_URL}>
+          <Link to={PMM_HOME_URL} component={RouterLink}>
             <Button variant="outlined">{Messages.home}</Button>
           </Link>
         </CardActions>

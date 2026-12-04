@@ -1,6 +1,6 @@
 import { Link, LinkProps } from '@mui/material';
 import {
-  PMM_HOME_URL,
+  PMM_BASE_PATH,
   PMM_NEW_NAV_HOME_URL,
   PMM_NEW_NAV_PATH,
 } from 'lib/constants';
@@ -27,7 +27,7 @@ export const HomeLink: FC<LinkProps> = ({ children, sx, ...props }) => {
     }
 
     return {
-      href: PMM_HOME_URL,
+      href: `${PMM_BASE_PATH}/home`,
     };
   }, [location.pathname]);
   const homeLinkProps = useMemo(() => {

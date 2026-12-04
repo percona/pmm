@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { ClientsModal } from './ClientsModal';
 import { PMM_HOME_URL } from 'lib/constants';
 
@@ -10,7 +11,11 @@ describe('ClientsModal', () => {
   });
 
   it('closes when close icon is clicked', () => {
-    render(<ClientsModal isOpen onClose={onCloseMock} />);
+    render(
+      <MemoryRouter>
+        <ClientsModal isOpen onClose={onCloseMock} />
+      </MemoryRouter>
+    );
 
     fireEvent.click(screen.getByTestId('modal-close-button'));
 
@@ -18,7 +23,11 @@ describe('ClientsModal', () => {
   });
 
   it('closes when close window button is clicked', () => {
-    render(<ClientsModal isOpen onClose={onCloseMock} />);
+    render(
+      <MemoryRouter>
+        <ClientsModal isOpen onClose={onCloseMock} />
+      </MemoryRouter>
+    );
 
     fireEvent.click(screen.getByTestId('modal-close-window-button'));
 
@@ -26,7 +35,11 @@ describe('ClientsModal', () => {
   });
 
   it('navigates home when "Go to PMM Home" is clicked', () => {
-    render(<ClientsModal isOpen onClose={onCloseMock} />);
+    render(
+      <MemoryRouter>
+        <ClientsModal isOpen onClose={onCloseMock} />
+      </MemoryRouter>
+    );
 
     expect(screen.getByTestId('modal-pmm-home-link')).toHaveAttribute(
       'href',

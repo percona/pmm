@@ -8,8 +8,6 @@ import {
 import {
   createShare,
   deleteView,
-  ensureHome,
-  EnsureHomeResponse,
   getAssistantStatus,
   getProblems,
   getShare,
@@ -29,15 +27,6 @@ import {
 } from 'types/home.types';
 
 export const PINS_QUERY_KEY = ['home:pins'];
-
-export const useEnsureHome = (
-  options?: UseMutationOptions<EnsureHomeResponse, ApiError, void>
-) =>
-  useMutation({
-    mutationKey: ['home:ensure'],
-    mutationFn: ensureHome,
-    ...options,
-  });
 
 export const usePins = (
   options?: Partial<UseQueryOptions<PinsResponse, ApiError>>

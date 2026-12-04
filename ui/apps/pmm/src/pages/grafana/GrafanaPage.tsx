@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import { useGrafana } from 'contexts/grafana';
-import { PMM_BASE_PATH, PMM_HOME_URL } from 'lib/constants';
+import { GRAFANA_HOME_URL, PMM_BASE_PATH } from 'lib/constants';
 import messenger from 'lib/messenger';
 import { constructUrl } from 'utils/link.utils';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
@@ -26,7 +26,7 @@ export const GrafanaPage: FC = () => {
             ...window.location,
             pathname: window.location.pathname.replace(PMM_BASE_PATH, ''),
           })
-        : PMM_HOME_URL,
+        : GRAFANA_HOME_URL,
     [isFrameLoaded]
   );
   const [loading, setLoading] = useState(true);

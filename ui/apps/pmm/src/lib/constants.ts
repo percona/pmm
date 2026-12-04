@@ -12,7 +12,8 @@ export const PMM_NEW_NAV_PATH = '';
 export { GRAFANA_SUB_PATH };
 export const PMM_BASE_PATH = `/pmm-ui${PMM_NEW_NAV_PATH}`;
 export const PMM_NEW_NAV_GRAFANA_PATH = `${PMM_NEW_NAV_PATH}${GRAFANA_SUB_PATH}`;
-export const PMM_HOME_URL = `${GRAFANA_SUB_PATH}/`;
+export const PMM_HOME_URL = `${PMM_NEW_NAV_PATH}/home`;
+export const GRAFANA_HOME_URL = `${GRAFANA_SUB_PATH}/`;
 export const PMM_LOGIN_URL = `${GRAFANA_SUB_PATH}/login`;
 export const PMM_LOGOUT_URL = `${GRAFANA_SUB_PATH}/logout`;
 /** Shared so useFirstLoginRedirect's boot check and auth.returnTo's rejection list cannot drift. */
@@ -28,7 +29,7 @@ export const PMM_DOCS_UPDATES_URL = 'https://per.co.na/pmm-upgrade';
 export const PMM_DOCS_UPDATE_CLIENT_URL = 'https://per.co.na/pmm-upgrade-agent';
 export const PMM_DOCS_INVENTORY_SERVICES_URL =
   'https://per.co.na/pmm/inventory_services';
-export const PMM_NEW_NAV_HOME_URL = `${PMM_NEW_NAV_PATH}/graph/`;
+export const PMM_NEW_NAV_HOME_URL = `${PMM_NEW_NAV_PATH}/home`;
 export const PMM_INVENTORY_PATH = `${PMM_NEW_NAV_PATH}/inventory`;
 export const PMM_INVENTORY_SERVICES_PATH = `${PMM_INVENTORY_PATH}/services`;
 export const PMM_INVENTORY_NODES_PATH = `${PMM_INVENTORY_PATH}/nodes`;
