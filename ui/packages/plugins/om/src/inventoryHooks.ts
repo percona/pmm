@@ -472,6 +472,8 @@ export function useTriggerHostBootstrap() {
       adminUsername: string;
       /** Omitted to have PMM generate one. */
       adminPassword?: string;
+      /** Omitted to place the cluster in the default project. */
+      projectId?: string;
     }
   >({
     mutationFn: ({
@@ -487,6 +489,7 @@ export function useTriggerHostBootstrap() {
       memberConfigs,
       adminUsername,
       adminPassword,
+      projectId,
     }) =>
       request<OmHostBootstrapAccepted>('/inventory/hosts:bootstrap', {
         method: 'POST',
@@ -511,6 +514,8 @@ export function useTriggerHostBootstrap() {
             : {}),
           admin_username: adminUsername,
           ...(adminPassword ? { admin_password: adminPassword } : {}),
+          // An empty project id reads server-side as the default project, so omit it.
+          ...(projectId ? { project_id: projectId } : {}),
         }),
       }),
     // The trigger records a checking install operation; the page navigates to Automations on
