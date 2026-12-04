@@ -3,7 +3,11 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderInTheme } from '../../../test-utils';
 import TimeSeriesChart from './time-series-chart';
-import { valueRange } from './time-series-chart.utils';
+import {
+  resolveTimeZone,
+  valueRange,
+  zoneOffsetMs,
+} from './time-series-chart.utils';
 
 const HOUR = 60 * 60 * 1000;
 const points = (values: number[]) =>
@@ -224,6 +228,63 @@ describe('TimeSeriesChart', () => {
         new Date(0).toLocaleString(undefined, { timeZone: 'UTC' })
       )
     ).toBeInTheDocument();
+  });
+
+  it('places and labels ticks on whole hours of an IANA zone', async () => {
+    const twelveHours = {
+      label: 'Oplog window',
+      data: points(Array.from({ length: 13 }, (_, index) => index)),
+    };
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[twelveHours]}
+        timeZone="Asia/Kolkata"
+        width={400}
+      />
+    );
+
+    const sixAmInKolkata = new Intl.DateTimeFormat(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Kolkata',
+    }).format(Date.UTC(1970, 0, 1, 0, 30));
+    expect(xTicks(container)[0]).toBe(sixAmInKolkata);
+    const proxy = container.querySelector(
+      '[role="group"] [tabindex="0"]'
+    ) as HTMLElement;
+    await act(async () => {
+      proxy.focus();
+      fireEvent.keyDown(proxy, { key: 'ArrowRight' });
+    });
+    expect(
+      await screen.findByText(
+        new Date(0).toLocaleString(undefined, { timeZone: 'Asia/Kolkata' })
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('follows daylight saving when working out a zone offset', () => {
+    const HOUR_MS = 60 * 60 * 1000;
+    expect(zoneOffsetMs(Date.UTC(2026, 0, 15), 'Asia/Kolkata')).toBe(
+      5.5 * HOUR_MS
+    );
+    expect(zoneOffsetMs(Date.UTC(2026, 0, 15), 'America/New_York')).toBe(
+      -5 * HOUR_MS
+    );
+    expect(zoneOffsetMs(Date.UTC(2026, 6, 15), 'America/New_York')).toBe(
+      -4 * HOUR_MS
+    );
+  });
+
+  it('falls back to the viewer time zone for an unknown zone', () => {
+    expect(resolveTimeZone('local')).toBeUndefined();
+    expect(resolveTimeZone('utc')).toBe('UTC');
+    expect(resolveTimeZone('Not/A_Zone')).toBeUndefined();
+    expect(() =>
+      renderInTheme(
+        <TimeSeriesChart series={[oplog]} timeZone="Not/A_Zone" width={400} />
+      )
+    ).not.toThrow();
   });
 
   it('shows a placeholder and reports busy while loading', () => {

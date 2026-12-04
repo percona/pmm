@@ -17,8 +17,8 @@ export interface TimeSeriesChartSeries {
   area?: boolean;
 }
 
-/** Where the time axis puts days and hours: the viewer's time zone, or UTC. */
-export type TimeSeriesChartTimeZone = 'local' | 'utc';
+/** Where the time axis puts days and hours: `local` for the viewer's time zone, `utc`, or an IANA zone such as "Europe/Prague". */
+export type TimeSeriesChartTimeZone = 'local' | 'utc' | (string & {});
 
 export interface TimeSeriesChartThreshold {
   /** The value the dashed reference line marks, such as a target or a limit. */
@@ -49,7 +49,7 @@ export interface TimeSeriesChartProps extends Omit<
   /** Turns a point's time into the text shown in the tooltip; keep it in the chart's `timeZone`. */
   timeFormatter?: (time: Date) => string;
   /**
-   * The time zone of the axis ticks and the default tooltip time: the viewer's, or UTC.
+   * The time zone of the axis ticks and the default tooltip time: the viewer's, UTC, or an IANA zone such as the user's PMM preference; an unknown zone falls back to the viewer's.
    * @default 'local'
    */
   timeZone?: TimeSeriesChartTimeZone;

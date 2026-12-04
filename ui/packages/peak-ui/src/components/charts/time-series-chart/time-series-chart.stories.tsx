@@ -80,7 +80,7 @@ const meta: Meta<typeof TimeSeriesChart> = {
         component: [
           'A line chart over time with axes, for a panel that answers one question about a trend, such as whether the oplog window stays above its target. Built on the MIT `LineChart` from `@mui/x-charts`. Each series is a list of `{ timestamp, value }` points, the same shape as a `Sparkline`; series measured at different times share one axis.',
           '',
-          'The time axis shows dates for ranges over a day and times of day otherwise, in the viewer\'s time zone or, with `timeZone="utc"`, in UTC; a custom `timeFormatter` should use the same zone, so the tooltip matches the ticks. `valueFormatter` labels the value axis and the tooltip, so pass values in a unit whose round numbers read well (hours for an oplog window, not seconds). The value axis starts at 0, keeps a step of room above a maximum that would otherwise sit on its top edge, and stretches to include `threshold`, a dashed reference line named in the legend, so its label never covers the data.',
+          "The time axis shows dates for ranges over a day and times of day otherwise, in the viewer's time zone unless `timeZone` names `utc` or an IANA zone, such as the user's PMM preference; a custom `timeFormatter` should use the same zone, so the tooltip matches the ticks. `valueFormatter` labels the value axis and the tooltip, so pass values in a unit whose round numbers read well (hours for an oplog window, not seconds). The value axis starts at 0, keeps a step of room above a maximum that would otherwise sit on its top edge, and stretches to include `threshold`, a dashed reference line named in the legend, so its label never covers the data.",
           '',
           'The legend sits next to the `title` whenever there is more than one line to tell apart: several series, or a series and a threshold. Tab focuses the chart and the arrow keys step through the points, with the tooltip announcing each; the chart is a group named by `ariaLabel`, or by its `title`.',
         ].join('\n'),
@@ -179,6 +179,33 @@ export const HoursRange: Story = {
     docs: {
       description: {
         story: 'A range of a day or less labels the time axis with times.',
+      },
+    },
+  },
+};
+
+export const TimeZone: Story = {
+  decorators: narrow,
+  name: 'In a chosen time zone',
+  args: {
+    title: 'Oplog window, last 12 hours (Asia/Kolkata)',
+    series: [
+      {
+        label: 'Oplog window',
+        data: oplogWindow.slice(-12),
+        color: 'primary',
+        area: true,
+      },
+    ],
+    threshold: target,
+    timeZone: 'Asia/Kolkata',
+    timeFormatter: undefined,
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The same 12 hours as above in Asia/Kolkata (UTC+5:30): ticks still land on whole hours there, and the default tooltip time is in that zone too.',
       },
     },
   },

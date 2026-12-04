@@ -1,6 +1,4 @@
 import { lineClasses } from '@mui/x-charts/LineChart';
-import { defaultTimeFormatter } from '../charts.utils';
-import type { TimeSeriesChartTimeZone } from './time-series-chart.types';
 
 export const TIME_SERIES_CHART_DEFAULT_HEIGHT = 200;
 export const TIME_SERIES_CHART_TICKS = 5;
@@ -23,16 +21,10 @@ const tickFormats = (timeZone?: string) => ({
     timeZone,
   }),
 });
-export const TIME_SERIES_CHART_TICK_FORMATS: Record<
-  TimeSeriesChartTimeZone,
-  ReturnType<typeof tickFormats>
-> = { local: tickFormats(), utc: tickFormats('UTC') };
-export const TIME_SERIES_CHART_TIME_FORMATTERS: Record<
-  TimeSeriesChartTimeZone,
-  (time: Date) => string
-> = {
-  local: defaultTimeFormatter,
-  utc: (time) => time.toLocaleString(undefined, { timeZone: 'UTC' }),
+// Zoned ticks are shifted onto the UTC scale, so their wall-clock time reads in UTC.
+export const TIME_SERIES_CHART_TICK_FORMATS = {
+  local: tickFormats(),
+  zoned: tickFormats('UTC'),
 };
 export const TIME_SERIES_CHART_AREA_SX = {
   [`& .${lineClasses.area}`]: { fillOpacity: 0.2 },

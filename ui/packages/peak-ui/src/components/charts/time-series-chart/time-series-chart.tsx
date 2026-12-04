@@ -24,14 +24,15 @@ import {
   TIME_SERIES_CHART_AREA_SX,
   TIME_SERIES_CHART_DEFAULT_HEIGHT,
   TIME_SERIES_CHART_MARGIN,
-  TIME_SERIES_CHART_TIME_FORMATTERS,
 } from './time-series-chart.constants';
 import type { TimeSeriesChartProps } from './time-series-chart.types';
 import {
   alignSeries,
   formatTick,
+  resolveTimeZone,
   spansDays,
   valueRange,
+  zoneOffsetMs,
 } from './time-series-chart.utils';
 
 const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
@@ -44,7 +45,7 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
       width,
       valueFormatter = defaultValueFormatter,
       timeZone = 'local',
-      timeFormatter = TIME_SERIES_CHART_TIME_FORMATTERS[timeZone],
+      timeFormatter,
       ariaLabel,
       loading = false,
       emptyText = CHARTS_EMPTY_TEXT,
@@ -58,6 +59,27 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
     const thresholdColor = theme.palette.text.secondary;
     const { times, values } = useMemo(() => alignSeries(series), [series]);
     const days = spansDays(times);
+    const zone = useMemo(() => resolveTimeZone(timeZone), [timeZone]);
+    const axisTimes = useMemo(
+      () =>
+        zone
+          ? times.map(
+              (time) =>
+                new Date(time.getTime() + zoneOffsetMs(time.getTime(), zone))
+            )
+          : times,
+      [times, zone]
+    );
+    const formatTime = useMemo(() => {
+      const realTimes = new Map(
+        axisTimes.map((time, index) => [time.getTime(), times[index]])
+      );
+      const format =
+        timeFormatter ??
+        ((time: Date) => time.toLocaleString(undefined, { timeZone: zone }));
+      return (axisTime: Date) =>
+        format(realTimes.get(axisTime.getTime()) ?? axisTime);
+    }, [axisTimes, times, timeFormatter, zone]);
     const colors = useMemo(
       () =>
         series.map((item, index) =>
@@ -73,18 +95,18 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
     const xAxis = useMemo<XAxis<'time' | 'utc'>[]>(
       () => [
         {
-          scaleType: timeZone === 'utc' ? 'utc' : 'time',
-          data: times,
+          scaleType: zone ? 'utc' : 'time',
+          data: axisTimes,
           tickMinStep: days ? DAY_MS : undefined,
           disableLine: true,
           disableTicks: true,
           valueFormatter: (time: Date, context: AxisValueFormatterContext) =>
             context.location === 'tick'
-              ? formatTick(time, days, timeZone)
-              : timeFormatter(time),
+              ? formatTick(time, days, Boolean(zone))
+              : formatTime(time),
         },
       ],
-      [times, days, timeZone, timeFormatter]
+      [axisTimes, days, zone, formatTime]
     );
 
     const thresholdValue = threshold?.value;

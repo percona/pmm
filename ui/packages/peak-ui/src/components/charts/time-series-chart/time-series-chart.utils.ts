@@ -71,11 +71,59 @@ export const spansDays = (times: Date[]) =>
   times.length > 1 &&
   times[times.length - 1].getTime() - times[0].getTime() > DAY_MS;
 
-export const formatTick = (
-  time: Date,
-  days: boolean,
-  timeZone: TimeSeriesChartTimeZone
-) => {
-  const formats = TIME_SERIES_CHART_TICK_FORMATS[timeZone];
+export const formatTick = (time: Date, days: boolean, zoned: boolean) => {
+  const formats = TIME_SERIES_CHART_TICK_FORMATS[zoned ? 'zoned' : 'local'];
   return (days ? formats.date : formats.time).format(time);
+};
+
+export const resolveTimeZone = (timeZone: TimeSeriesChartTimeZone) => {
+  if (timeZone === 'local') {
+    return undefined;
+  }
+  const zone = timeZone === 'utc' ? 'UTC' : timeZone;
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone: zone,
+    }).resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+};
+
+const wallClockFormats = new Map<string, Intl.DateTimeFormat>();
+
+const wallClockFormat = (timeZone: string) => {
+  let format = wallClockFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+    wallClockFormats.set(timeZone, format);
+  }
+  return format;
+};
+
+// How far the zone's wall clock is ahead of UTC at that moment, daylight saving included.
+export const zoneOffsetMs = (time: number, timeZone: string) => {
+  const parts = Object.fromEntries(
+    wallClockFormat(timeZone)
+      .formatToParts(time)
+      .map(({ type, value }) => [type, Number(value)])
+  );
+  const wallClock = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second
+  );
+  return wallClock - (time - (((time % 1000) + 1000) % 1000));
 };
