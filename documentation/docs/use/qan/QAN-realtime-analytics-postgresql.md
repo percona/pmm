@@ -61,7 +61,7 @@ To watch several services at once, for example a primary and its replicas during
 
 ## Read the overview
 
-Each row is one client session that is running a query or holds a transaction open, with the longest-running sessions first. Idle sessions outside a transaction are not listed. A parallel query is listed once, under the session that started it, which also shows the lock waits of its parallel workers.
+Each row is one client session that is running a query or holds a transaction open, with the longest-running sessions first. Idle sessions outside a transaction are not listed. A parallel query is listed once, under the session that started it, which on PostgreSQL 13 and later also shows the lock waits of its parallel workers.
 
 ![RTA overview for a PostgreSQL service, with Blocked by and idle in transaction labels](../../images/RTA_PostgreSQL_overview.png)
 
@@ -133,7 +133,7 @@ What releases the lock depends on the blocker's state:
 
 - **`active`** — the blocker is still running a query. A lock its transaction took is released when the transaction ends.
 - **`idle in transaction`** — the blocker opened a transaction and stopped sending queries. Committing or rolling back that transaction releases the locks it took. Until then, every lock the transaction took stays held.
-- **`idle`** — the blocker is outside any transaction, so it holds a session-level lock, such as an advisory lock from `pg_advisory_lock()`. Committing or rolling back does not release it. Calling `pg_advisory_unlock()` in that session, or ending the session, does.
+- **`idle`** — the blocker is outside any transaction, so it holds a session-level lock, such as an advisory lock from `pg_advisory_lock()`. Committing or rolling back does not release it. Calling `pg_advisory_unlock()` in that session once for each time it took the lock, or ending the session, does.
 - **`prepared transaction`** — a transaction prepared with `PREPARE TRANSACTION` holds the lock and belongs to no session, so the badge reads **Blocked by a prepared transaction** and the CSV export gives it process ID `0`. Find it in `pg_prepared_xacts` and run `COMMIT PREPARED` or `ROLLBACK PREPARED` with its `gid`.
 
 An `active` or `idle in transaction` session can hold a session-level lock too, such as an advisory lock. Ending its transaction does not release that lock: only releasing it in that session, for example with `pg_advisory_unlock()`, or ending the session does.
