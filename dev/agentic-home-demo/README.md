@@ -162,6 +162,7 @@ The Home is at `/pmm-ui/home`.
 2. Ask and refine: in the prompt box ask, for example, "show active connections of pg-orders-02 against max_connections over the last hour". The agent's steps are visible and the answer page appears with data. Ask a follow-up in the box under it to refine the page.
 3. Pin: press `Pin`. The answer moves under `Pinned` and is there when the Home is opened again.
 4. Share: press `Share` on the answer or on a pinned card and copy the link. Anyone logged in to the same PMM Server can open it at `/pmm-ui/home/shared/<id>`.
+   To see what a user with less access gets from a shared link, run `dev/agentic-home-demo/lbac-viewer.sh`. It turns on access control, creates the role `MySQL only` (filter `{service_type="mysql"}`) and the Viewer `dba-mysql`, and assigns the role to that user. Rerunning it reuses what exists. Choose the password of `dba-mysql` first, in your own terminal: `read -rs DBA_PASSWORD; export DBA_PASSWORD`. The script also needs the credentials of an admin in `PMM_USER` / `PMM_PASSWORD`. Then log in as `dba-mysql` in another browser session and open the shared link: blocks about PostgreSQL services are empty.
 5. Pin from Claude Code: in a terminal next to the browser, ask Claude Code, for example, "pin to my PMM home the replication threads status of mysql-prod-01". It calls the MCP tool `pmm_pin_view`, and the answer shows up under `Pinned` in the open Home within a few seconds.
 
 Keep requests to one subject, based on metrics, and compare with the past only through `offset 1h`.
