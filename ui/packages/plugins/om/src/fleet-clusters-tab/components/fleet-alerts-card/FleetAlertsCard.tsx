@@ -65,9 +65,7 @@ export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
   let lines: ReactNode[] = [];
   let link: { to: string; text: string } | undefined;
 
-  if (alerts.isError || rules.isError) {
-    lines = [alertsCard.unavailable];
-  } else if (firing && firing.firing > 0) {
+  if (firing && firing.firing > 0) {
     count = firing.firing;
     label = alertsCard.firing(firing.firing);
     lines = [
@@ -76,6 +74,8 @@ export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
       firing.lastHour > 0 && alertsCard.lastHour(firing.lastHour),
     ];
     link = { to: FIRED_ALERTS_PATH, text: alertsCard.reviewAlerts };
+  } else if (alerts.isLoadingError || rules.isLoadingError) {
+    lines = [alertsCard.unavailable];
   } else if (ruled && ruled.rules > 0) {
     count = 0;
     label = alertsCard.firing(0);
