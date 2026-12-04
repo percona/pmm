@@ -426,6 +426,7 @@ nav:
           - admin/security/data_encryption.md
           - admin/security/client_config_encryption.md
           - admin/security/credentials_as_files.md
+          - admin/security/advisories.md
   - Administer:
       - admin/index.md
       - Manage users:
