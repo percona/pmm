@@ -33,7 +33,7 @@ RTA needs at least one MySQL service monitored by PMM. If you haven't set one up
 
 You need:
 
-- **PMM Client 3.12.0 or later** on the monitored host. Run `pmm-admin status` to check.
+- **PMM Client 3.12.0 or later** on the host that monitors the service: the host where you ran `pmm-admin add` for it, or PMM Server for a service added in the PMM UI. Run `pmm-admin status` there to check.
 - **`performance_schema` enabled** on the monitored server. RTA doesn't start without it.
 - **The standard PMM monitoring user**. RTA reuses your existing MySQL exporter credentials and needs nothing beyond the grants PMM already documents:
 
@@ -45,7 +45,7 @@ You need:
 
 ### Get complete data on MySQL 5.7 and MariaDB
 
-On MySQL 5.7 and MariaDB, some Performance Schema settings are off by default, and RTA shows less data until you turn them on. To see which settings are off on your server, start a session and hover over its status in the sessions list.
+On MySQL 5.7 and MariaDB, some Performance Schema settings are off by default, and RTA shows less data until you turn them on. To see which settings are off on your server, start a session and read the warning above the live table, or hover over the session's status in the sessions list.
 
 To turn on all the settings RTA uses:
 {.power-number}
@@ -201,7 +201,7 @@ PMM Client reads statements from the database at its own collect interval, every
 To change the collect interval:
 {.power-number}
 
-1. On the monitored host, run `pmm-admin list` and find the agent ID of the `rta_mysql_agent`.
+1. On the host that monitors the service, run `pmm-admin list` and find the agent ID of the `rta_mysql_agent`.
 2. Set the new interval, 1 second or more:
 
     ```sh
@@ -278,7 +278,7 @@ Before you end a blocking transaction, check what it's doing, so you know whethe
 {.power-number}
 
 1. Click the row of the blocked statement to open its **Details** tab.
-2. Check **Blocker state**. `Sleep` means that the blocker has an open transaction and is sitting idle.
+2. Check **Blocker state**. `Sleep` means that the blocker has an open transaction and is sitting idle. The state also shows how long the blocker's transaction has been open. Transactions queued ahead of the blocked statement are listed below, each with its state, transaction age and statement.
 3. Check **Blocker's statement** to see which statement took the lock. For an idle blocker, this is the last statement it ran. That's usually the one that took the lock, but an earlier statement in the same transaction may have taken it instead. On MariaDB, the field starts with **No current statement** unless the `events_statements_current` consumer is on.
 4. If you're investigating a deadlock, compare **Requested mode** and **Blocker's mode**. On MySQL 8.0 and later and Percona Server for MySQL 8.0 and later, the mode tells a wait on a row apart from a wait on the gap before it, for example `X,REC_NOT_GAP` and `X,GAP`. That difference can explain a deadlock that otherwise looks impossible. MySQL 5.7 and MariaDB report lock modes less precisely, so you can't always tell these waits apart.
 
@@ -377,7 +377,7 @@ To fix it:
 {.power-number}
 
 1. In the sessions list, hover over the **Error** status to see which check failed.
-2. Check the PMM Client version: run `pmm-admin status` on the monitored host. If PMM Client is older than 3.12.0, upgrade it. A service with an older PMM Client doesn't appear in the **Cluster/Service** drop-down.
+2. Check the PMM Client version: run `pmm-admin status` on the host that monitors the service. If PMM Client is older than 3.12.0, upgrade it. A service with an older PMM Client doesn't appear in the **Cluster/Service** drop-down.
 3. Check that `performance_schema` is on: run `SELECT @@performance_schema;`. If it returns `0`, turn it on in the server configuration and restart the server. This setting applies only at startup, so you can't change it while the server is running.
 4. Check the grants of the monitoring user: it needs `SELECT` to start a session and `PROCESS` to read lock information. If either is missing, grant it. For the full list, see [Check the service requirements](#check-the-service-requirements).
 5. Check your role: only users with the **Admin** [role](../../admin/roles/index.md) can start or stop sessions. If you're not an Admin, ask one to start the session.
@@ -408,7 +408,7 @@ To find out why:
 2. If the label is **Blocked by unknown**, turn on the metadata lock instrument, as described in [Get complete data on MySQL 5.7 and MariaDB](#get-complete-data-on-mysql-57-and-mariadb). It's off by default on MySQL 5.7 and MariaDB.
 3. If lock information is missing on every statement, check that the monitoring user has the `PROCESS` privilege, as described in [Check the service requirements](#check-the-service-requirements).
 
-To see which data RTA can't collect, hover over the session status in the sessions list. It shows what RTA found when the session started. Problems found later, such as a missing privilege, appear only in the [pmm-agent log](../commands/pmm-agent.md#logging) on the monitored host.
+To see which data RTA can't collect, read the warning above the live table, or hover over the session status in the sessions list. Both show what RTA found when the session started. Problems found later, such as a missing privilege, appear only in the [pmm-agent log](../commands/pmm-agent.md#logging) on the monitored host.
 
 ### Lock details are missing for some statements during a large pile-up
 
@@ -417,6 +417,7 @@ During a very large pile-up, you might see lock details for some waiting stateme
 ## Related topics
 
 - [Real-time Query Analytics for MongoDB](QAN-realtime-analytics.md)
+- [Real-time Query Analytics for PostgreSQL](QAN-realtime-analytics-postgresql.md)
 - [Query Analytics overview](index.md)
 - [Connect MySQL to PMM](../../install-pmm/install-pmm-client/connect-database/mysql/mysql.md)
 - [Stored metrics for MySQL](mysql.md)

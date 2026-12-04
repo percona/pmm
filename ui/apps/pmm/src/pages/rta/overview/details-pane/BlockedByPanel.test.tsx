@@ -2,7 +2,9 @@ import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { BlockingTransaction, LockType } from 'types/rta.types';
+import { ServiceType } from 'types/services.types';
 import BlockedByPanel from './BlockedByPanel';
+import { Messages } from './BlockedByPanel.messages';
 
 // 409 sits idle in an open transaction and heads the chain; 412 is queued and waiting itself.
 const IDLE_ROOT: BlockingTransaction = {
@@ -30,7 +32,8 @@ const renderPanel = (
   lockedTable = 'sbtest.sbtest1',
   lockedIndex = 'PRIMARY',
   lockType: LockType | undefined = LockType.row,
-  requestedLockMode: string | undefined = 'X,REC_NOT_GAP'
+  requestedLockMode: string | undefined = 'X,REC_NOT_GAP',
+  technology: ServiceType | undefined = ServiceType.mysql
 ) =>
   render(
     <ThemeProvider theme={createTheme({ palette: { mode: 'light' } })}>
@@ -40,9 +43,28 @@ const renderPanel = (
         lockedIndex={lockedIndex}
         lockType={lockType}
         requestedLockMode={requestedLockMode}
+        technology={technology}
       />
     </ThemeProvider>
   );
+
+// As QueryAndDetails renders a PostgreSQL row: lock facts come from the MySQL payload only.
+const renderPostgreSQLPanel = (blockers: BlockingTransaction[]) =>
+  render(
+    <ThemeProvider theme={createTheme({ palette: { mode: 'light' } })}>
+      <BlockedByPanel blockers={blockers} technology={ServiceType.posgresql} />
+    </ThemeProvider>
+  );
+
+const PG_IDLE_ROOT: BlockingTransaction = {
+  blockingConnId: '4472',
+  blockingQuery: 'UPDATE rta_t SET v = v + 1 WHERE id = 1;',
+  blockingCommand: 'idle in transaction',
+  blockingUsername: 'app',
+  waitDuration: '134s',
+  blockerTransactionDuration: '154s',
+  root: true,
+};
 
 // SHARED_READ heads the chain; the DDL wanting EXCLUSIVE is queued behind it, blocking the rest.
 const MDL_ROOT: BlockingTransaction = {
@@ -104,7 +126,9 @@ describe('BlockedByPanel', () => {
     expect(
       screen.queryByText(/its open transaction still holds the lock/)
     ).not.toBeInTheDocument();
-    expect(screen.getByText('Query')).toBeInTheDocument();
+    expect(
+      screen.getByText('Query · transaction open 2m 1s')
+    ).toBeInTheDocument();
   });
 
   it('leads with the head of the chain rather than the nearest blocker', () => {
@@ -116,6 +140,17 @@ describe('BlockedByPanel', () => {
     );
     expect(screen.getByText('1 more transaction ahead')).toBeInTheDocument();
     expect(screen.getByText('412')).toBeInTheDocument();
+  });
+
+  it('shows the state, transaction age and statement of each transaction ahead', () => {
+    renderPanel([MIDDLE_OF_CHAIN, IDLE_ROOT]);
+
+    const item = screen.getByTestId('blocker-list-item');
+    expect(item).toHaveTextContent('412');
+    expect(item).toHaveTextContent('Query · transaction open 2m 1s');
+    expect(screen.getByTestId('blocker-list-query')).toHaveTextContent(
+      'UPDATE sbtest1 SET k=k+1 WHERE id=1'
+    );
   });
 
   it('names nobody when several blockers are all waiting themselves', () => {
@@ -370,6 +405,102 @@ describe('BlockedByPanel', () => {
     expect(
       screen.queryByTestId('blocker-query-truncated')
     ).not.toBeInTheDocument();
+  });
+
+  it('treats a PostgreSQL session idle in transaction as idle', () => {
+    renderPostgreSQLPanel([PG_IDLE_ROOT]);
+
+    // The transaction may also hold a session-level advisory lock, which outlives it.
+    expect(
+      screen.getByText(Messages.idleNoteTransactionPostgreSql)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(Messages.idleNote)).not.toBeInTheDocument();
+    expect(screen.getByText('idle in transaction 2m 34s')).toBeInTheDocument();
+    expect(
+      screen.getByText(Messages.resolveHintPostgreSql('4472'))
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.resolveHint('4472'))
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.titles.lockType)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.titles.lockedTable)
+    ).not.toBeInTheDocument();
+  });
+
+  it('names both lock scopes for an active PostgreSQL blocker', () => {
+    renderPostgreSQLPanel([
+      {
+        ...PG_IDLE_ROOT,
+        blockingCommand: 'active',
+        blockingQuery: 'UPDATE rta_t SET v = v + 1 WHERE id = 1;',
+      },
+    ]);
+
+    expect(
+      screen.getByText(Messages.resolveHintPostgreSql('4472'))
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.resolveHint('4472'))
+    ).not.toBeInTheDocument();
+  });
+
+  it('treats an idle PostgreSQL session outside a transaction as idle', () => {
+    // A session-level advisory lock outlives the statement and has no transaction.
+    renderPostgreSQLPanel([
+      {
+        ...PG_IDLE_ROOT,
+        blockingCommand: 'idle',
+        blockingQuery: 'SELECT pg_advisory_lock(42);',
+        blockerTransactionDuration: undefined,
+      },
+    ]);
+
+    expect(screen.getByText(Messages.idleNoteSessionLock)).toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.idleNoteNoTransaction)
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('idle')).toBeInTheDocument();
+    expect(
+      screen.getByText(Messages.resolveHintSessionLock('4472'))
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.resolveHint('4472'))
+    ).not.toBeInTheDocument();
+  });
+
+  it('points to pg_prepared_xacts for a prepared transaction instead of connection 0', () => {
+    renderPostgreSQLPanel([
+      {
+        blockingConnId: '0',
+        blockingQuery: '',
+        blockingCommand: 'prepared transaction',
+        blockingUsername: '',
+        waitDuration: '12s',
+        root: true,
+      },
+    ]);
+
+    expect(screen.getByTestId('blocked-by-heading')).toHaveTextContent(
+      Messages.blockedByPrepared
+    );
+    expect(screen.getByTestId('blocker-query-unavailable')).toHaveTextContent(
+      Messages.noStatementPrepared
+    );
+    expect(screen.getByText(Messages.resolveHintPrepared)).toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.resolveHint('0'))
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not suggest a MySQL consumer for a PostgreSQL blocker without a statement', () => {
+    renderPostgreSQLPanel([{ ...PG_IDLE_ROOT, blockingQuery: '' }]);
+
+    expect(screen.getByTestId('blocker-query-unavailable')).toHaveTextContent(
+      Messages.noStatement
+    );
   });
 
   it('says an idle blocker has no current statement instead of leaving it blank', () => {

@@ -2,7 +2,7 @@
 
 Use Real-time Query Analytics (RTA) to see what your MongoDB services are doing right now. RTA shows the operations that are running, so you can find the ones that are slow, scanning whole collections or waiting for a lock.
 
-RTA also supports MySQL, Percona Server for MySQL and MariaDB, but shows different data for them. For those services, [follow the MySQL instructions](QAN-realtime-analytics-mysql.md) instead.
+RTA also supports MySQL, Percona Server for MySQL, MariaDB and PostgreSQL, but shows different data for them. For those services, follow the [MySQL instructions](QAN-realtime-analytics-mysql.md) or the [PostgreSQL instructions](QAN-realtime-analytics-postgresql.md) instead.
 
 ## Choose between RTA and QAN
 
@@ -20,7 +20,7 @@ RTA needs at least one MongoDB service monitored by PMM. If you haven't set one 
 
 You need:
 
-- **PMM Client 3.7.0 or later** on the monitored host. Run `pmm-admin status` to check.
+- **PMM Client 3.7.0 or later** on the host that monitors the service: the host where you ran `pmm-admin add` for it, or PMM Server for a service added in the PMM UI. Run `pmm-admin status` there to check.
 - **A running MongoDB exporter** for the service. RTA reuses its credentials, so you don't need to configure anything else.
 
 ### Check your role
@@ -102,7 +102,7 @@ To find the operations behind your problem:
 On a busy server, the live operations table can list many operations at once. To narrow it down to the ones behind your problem:
 {.power-number}
 
-1. If several sessions are running, select only the services you're investigating in **Cluster/Service**. The view shows one database type at a time, so you can't combine MongoDB and MySQL services in it.
+1. If several sessions are running, select only the services you're investigating in **Cluster/Service**. The view shows one database type at a time, so you can't combine MongoDB services with MySQL or PostgreSQL services in it.
 2. To find specific operations, click :material-filter-variant: **Show/Hide filters** and filter by query text, or by a **Min** and **Max** elapsed time.
 
 ### Pause the view
@@ -123,7 +123,7 @@ PMM Client reads operations from the database at its own collect interval, every
 To change the collect interval:
 {.power-number}
 
-1. On the monitored host, run `pmm-admin list` and find the agent ID of the `rta_mongodb_agent`.
+1. On the host that monitors the service, run `pmm-admin list` and find the agent ID of the `rta_mongodb_agent`.
 2. Set the new interval, 1 second or more:
 
     ```sh
@@ -283,8 +283,8 @@ When a session can't start, its status shows **Error**.
 To fix it:
 {.power-number}
 
-1. Check the PMM Client version: run `pmm-admin status` on the monitored host. If PMM Client is older than 3.7.0, upgrade it. In that case, hovering over the **Error** status also shows the reason.
-2. If PMM Client is up to date, find the reason in the [pmm-agent log](../commands/pmm-agent.md#logging) on the monitored host.
+1. Check the PMM Client version: run `pmm-admin status` on the host that monitors the service. If PMM Client is older than 3.7.0, upgrade it. In that case, hovering over the **Error** status also shows the reason.
+2. If PMM Client is up to date, find the reason in the [pmm-agent log](../commands/pmm-agent.md#logging) on that host.
 3. Check the MongoDB exporter: go to **Inventory > Services**, click the **Monitoring** status of your MongoDB service, and check that the **MongoDB exporter** shows **Running**.
 4. Check your role: only users with the **Admin** [role](../../admin/roles/index.md) can start or stop sessions. If you're not an Admin, ask one to start the session.
 5. Start the session again.
@@ -306,6 +306,7 @@ MongoDB's `currentOp()` doesn't return the original query text, so RTA reconstru
 ## Related topics
 
 - [Real-time Query Analytics for MySQL](QAN-realtime-analytics-mysql.md)
+- [Real-time Query Analytics for PostgreSQL](QAN-realtime-analytics-postgresql.md)
 - [Query Analytics overview](index.md)
 - [Connect MongoDB to PMM](../../install-pmm/install-pmm-client/connect-database/mongodb.md)
 - [MongoDB dashboards](../../reference/dashboards/dashboard-mongodb-instance-summary.md)

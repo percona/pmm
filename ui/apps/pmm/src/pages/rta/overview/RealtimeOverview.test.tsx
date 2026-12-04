@@ -6,6 +6,7 @@ import {
   TEST_MYSQL_QUERY_DATA,
   TEST_RAW_MONGO_DB_QUERY_DATA,
   TEST_RAW_MYSQL_QUERY_DATA,
+  TEST_POSTGRESQL_QUERY_DATA,
   TEST_REAL_TIME_SESSION,
   TEST_REAL_TIME_SESSION_2,
   TEST_REAL_TIME_SESSION_MYSQL,
@@ -177,6 +178,37 @@ describe('RealtimeOverview', () => {
     ).toHaveTextContent('Unavailable');
   });
 
+  it('should warn above the table about what a running session cannot collect', async () => {
+    getRunningSessions.mockResolvedValue([
+      {
+        ...TEST_REAL_TIME_SESSION_MYSQL,
+        status: RealtimeSessionStatus.running,
+        statusMessage: 'The events_statements_current consumer is disabled.',
+      },
+    ]);
+    searchQueries.mockResolvedValue({ queries: [] });
+
+    renderComponent({
+      initialEntry: `/rta/overview?serviceIds=${TEST_REAL_TIME_SESSION_MYSQL.serviceId}`,
+    });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('rta-session-warnings')).toHaveTextContent(
+        `${TEST_REAL_TIME_SESSION_MYSQL.serviceName}: The events_statements_current consumer is disabled.`
+      )
+    );
+  });
+
+  it('should not warn when no running session carries a message', async () => {
+    renderComponent();
+
+    await waitFor(() => screen.getByTestId('realtime-overview-table'));
+
+    expect(
+      screen.queryByTestId('rta-session-warnings')
+    ).not.toBeInTheDocument();
+  });
+
   it('should hide the transaction control toggle for a MongoDB selection', async () => {
     renderComponent();
 
@@ -195,6 +227,29 @@ describe('RealtimeOverview', () => {
         screen.getByTestId('overview-table-hide-commit-toggle')
       ).toHaveTextContent('Hide transaction control')
     );
+  });
+
+  it('should offer blocked-only but not transaction control for a PostgreSQL selection', async () => {
+    const session = {
+      ...TEST_REAL_TIME_SESSION_MYSQL,
+      serviceId: TEST_POSTGRESQL_QUERY_DATA.serviceId,
+      serviceType: ServiceType.posgresql,
+    };
+    getRunningSessions.mockResolvedValue([session]);
+    searchQueries.mockResolvedValue({ queries: [TEST_POSTGRESQL_QUERY_DATA] });
+    renderComponent({
+      initialEntry: `/rta/overview?serviceIds=${session.serviceId}`,
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('overview-table-blocked-only-toggle')
+      ).toHaveTextContent('Blocked only (1)')
+    );
+    // PostgreSQL lists a session idle in transaction by its last statement, often BEGIN.
+    expect(
+      screen.queryByTestId('overview-table-hide-commit-toggle')
+    ).not.toBeInTheDocument();
   });
 
   it('should hide the blocked-only toggle for a MongoDB selection', async () => {

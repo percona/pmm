@@ -17,7 +17,7 @@ For MySQL, RTA also shows:
 - statements waiting for locks, the transactions holding those locks and how long they've been waiting, so you can end the transaction at the head of the chain
 - inefficient queries, based on row counts and full table scans, while they're still running
 
-RTA for MySQL needs PMM Client 3.12.0 or later on the database host, and you can also control it through the [Real-time Analytics API](https://percona-pmm.readme.io/reference/real-time-analytics). To get started, go to **Query Analytics > Real-time** and [start a session for a MySQL service](../use/qan/QAN-realtime-analytics-mysql.md#start-an-rta-session).
+RTA for MySQL needs PMM Client 3.12.0 or later on the host that monitors the service, and you can also control it through the [Real-time Analytics API](https://percona-pmm.readme.io/reference/real-time-analytics). To get started, go to **Query Analytics > Real-time** and [start a session for a MySQL service](../use/qan/QAN-realtime-analytics-mysql.md#start-an-rta-session).
 
 ### Spot the hot shard in your MongoDB cluster
 
@@ -36,6 +36,7 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 ## 📈 Improvements
 
 - [PMM-15036](https://perconadev.atlassian.net/browse/PMM-15036): Added **Reads Per Shard**, **Writes Per Shard**, **Documents Scanned Per Shard** and **Query Targeting Per Shard** to the [MongoDB Sharded Cluster Summary](../reference/dashboards/dashboard-mongodb-cluster-summary.md) dashboard. **Operations Per Shard** now counts only `find`, `insert`, `update` and `delete` commands, so its values differ from earlier releases. The **Replica Set** filter is now named **Shard / Replica Set**.
+- [PMM-15167](https://perconadev.atlassian.net/browse/PMM-15167): [Real-time Query Analytics](../use/qan/QAN-realtime-analytics-postgresql.md) now works with PostgreSQL services, as a Technical Preview, so you can see the sessions running right now and find the session holding a lock they're waiting for. It needs PMM Client 3.12.0 or later on the host that monitors the service.
 - [PMM-15283](https://perconadev.atlassian.net/browse/PMM-15283): [Real-time Query Analytics](../use/qan/QAN-realtime-analytics-mysql.md) now works with MySQL, Percona Server for MySQL and MariaDB services, so you can see the statements running right now and find the transaction that's holding a lock they're waiting for. For MongoDB services, RTA now shows elapsed times under 10 seconds with millisecond precision, for example `1.500 s`, and the sessions list has a new **Technology** column.
 - [PMM-15948](https://perconadev.atlassian.net/browse/PMM-15948): The **Apps** menu now lists the apps that are enabled in PMM Extensions, so a new app can appear in PMM without a PMM upgrade, and an app you disable in PMM Extensions leaves the menu. Opening a disabled app's page tells you that it's disabled. For details, see [Database management apps](../apps/index.md).
 

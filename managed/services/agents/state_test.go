@@ -125,8 +125,10 @@ func TestStateUpdaterVMAgentDeployment(t *testing.T) {
 func TestRTAAgentRunnable(t *testing.T) {
 	mysql := &models.Service{ServiceType: models.MySQLServiceType}
 	mongo := &models.Service{ServiceType: models.MongoDBServiceType}
+	postgres := &models.Service{ServiceType: models.PostgreSQLServiceType}
 	rtaMySQL := &models.Agent{AgentType: models.RTAMySQLAgentType}
 	rtaMongo := &models.Agent{AgentType: models.RTAMongoDBAgentType}
+	rtaPostgres := &models.Agent{AgentType: models.RTAPostgreSQLAgentType}
 	exporter := &models.Agent{AgentType: models.MySQLdExporterType}
 
 	for _, tc := range []struct {
@@ -142,6 +144,9 @@ func TestRTAAgentRunnable(t *testing.T) {
 		{name: "MySQL RTA on 3.12.0 is sent", row: rtaMySQL, service: mysql, version: "3.12.0", want: true},
 		{name: "MongoDB RTA on 3.6.0 is withheld", row: rtaMongo, service: mongo, version: "3.6.0"},
 		{name: "MongoDB RTA on 3.9.1 is sent", row: rtaMongo, service: mongo, version: "3.9.1", want: true},
+		{name: "PostgreSQL RTA on 3.10.1 is withheld", row: rtaPostgres, service: postgres, version: "3.10.1"},
+		{name: "PostgreSQL RTA on 3.11.0 is withheld", row: rtaPostgres, service: postgres, version: "3.11.0"},
+		{name: "PostgreSQL RTA on 3.12.0-rc is sent", row: rtaPostgres, service: postgres, version: "3.12.0-rc", want: true},
 		{name: "other agents on 3.9.1 are sent", row: exporter, service: mysql, version: "3.9.1", want: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -157,6 +162,7 @@ func TestRTAAgentConfigChangesWithSession(t *testing.T) {
 	// session start time is what tells it to restart the agent, so that it reports a fresh status.
 	mysql := &models.Service{ServiceID: "service-mysql", ServiceType: models.MySQLServiceType, Address: new("127.0.0.1"), Port: new(uint16(3306))}
 	mongo := &models.Service{ServiceID: "service-mongo", ServiceType: models.MongoDBServiceType, Address: new("127.0.0.1"), Port: new(uint16(27017))}
+	postgres := &models.Service{ServiceID: "service-postgres", ServiceType: models.PostgreSQLServiceType, Address: new("127.0.0.1"), Port: new(uint16(5432))}
 	pmmAgentVersion := version.MustParse("3.12.0")
 	firstStart := time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC)
 	restart := firstStart.Add(500 * time.Millisecond)
@@ -169,6 +175,7 @@ func TestRTAAgentConfigChangesWithSession(t *testing.T) {
 	}{
 		{name: "MySQL", service: mysql, config: rtaMySQLAgentConfig, typ: models.RTAMySQLAgentType},
 		{name: "MongoDB", service: mongo, config: rtaMongoDBAgentConfig, typ: models.RTAMongoDBAgentType},
+		{name: "PostgreSQL", service: postgres, config: rtaPostgreSQLAgentConfig, typ: models.RTAPostgreSQLAgentType},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
