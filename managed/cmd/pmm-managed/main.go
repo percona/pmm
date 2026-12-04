@@ -1301,6 +1301,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	}
 
 	homeParams := home.Params{
+		DB:          db,
 		Grafana:     grafanaClient,
 		MCP:         mcpService,
 		MCPEndpoint: strings.TrimSuffix(cmp.Or(os.Getenv(pkgenv.MCPLoopbackURL), mcp.DefaultLoopbackURL), "/") + "/mcp",

@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/sirupsen/logrus"
+	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/services/grafana"
 )
@@ -39,6 +40,7 @@ var errModel = errors.New("the model request failed")
 
 // Params are the dependencies of Service.
 type Params struct {
+	DB      *reform.DB
 	Grafana grafanaAPI
 	MCP     pmmMCP
 	// Model is nil when no model is configured; the assistant then answers 501.
@@ -54,6 +56,8 @@ type Params struct {
 
 // Service serves the /v1/home API.
 type Service struct {
+	db               *reform.DB
+	now              func() time.Time
 	grafana          grafanaAPI
 	mcp              pmmMCP
 	model            modelAPI
@@ -71,6 +75,8 @@ func New(p Params) *Service {
 		mcpEnabled = func() bool { return false }
 	}
 	return &Service{
+		db:               p.DB,
+		now:              time.Now,
 		grafana:          p.Grafana,
 		mcp:              p.MCP,
 		model:            p.Model,
@@ -90,6 +96,12 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/home/panels", s.handleCreatePanel)
 	mux.HandleFunc("GET /v1/home/assistant", s.handleAssistantStatus)
 	mux.HandleFunc("POST /v1/home/assistant", s.handleAssistant)
+	mux.HandleFunc("GET /v1/home/views", s.handleListViews)
+	mux.HandleFunc("POST /v1/home/views", s.handlePinView)
+	mux.HandleFunc("PUT /v1/home/views/{id}", s.handleUpdatePin)
+	mux.HandleFunc("DELETE /v1/home/views/{id}", s.handleDeleteView)
+	mux.HandleFunc("POST /v1/home/shares", s.handleCreateShare)
+	mux.HandleFunc("GET /v1/home/shares/{id}", s.handleGetShare)
 	return mux
 }
 
