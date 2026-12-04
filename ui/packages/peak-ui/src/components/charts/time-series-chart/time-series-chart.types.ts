@@ -17,6 +17,9 @@ export interface TimeSeriesChartSeries {
   area?: boolean;
 }
 
+/** Where the time axis puts days and hours: the viewer's time zone, or UTC. */
+export type TimeSeriesChartTimeZone = 'local' | 'utc';
+
 export interface TimeSeriesChartThreshold {
   /** The value the dashed reference line marks, such as a target or a limit. */
   value: number;
@@ -43,8 +46,13 @@ export interface TimeSeriesChartProps extends Omit<
   width?: number;
   /** Turns a value into the text on the value axis and in the tooltip, such as "2 h"; pass values in a unit whose round numbers read well. */
   valueFormatter?: (value: number) => string;
-  /** Turns a point's time into the text shown in the tooltip. */
+  /** Turns a point's time into the text shown in the tooltip; keep it in the chart's `timeZone`. */
   timeFormatter?: (time: Date) => string;
+  /**
+   * The time zone of the axis ticks and the default tooltip time: the viewer's, or UTC.
+   * @default 'local'
+   */
+  timeZone?: TimeSeriesChartTimeZone;
   /** What screen readers announce for the chart. */
   ariaLabel?: string;
   /** Shows a placeholder while the data loads. */

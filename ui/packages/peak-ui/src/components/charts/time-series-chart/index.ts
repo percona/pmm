@@ -3,4 +3,5 @@ export type {
   TimeSeriesChartProps,
   TimeSeriesChartSeries,
   TimeSeriesChartThreshold,
+  TimeSeriesChartTimeZone,
 } from './time-series-chart.types';

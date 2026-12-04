@@ -5,13 +5,17 @@ import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { ChartsReferenceLine } from '@mui/x-charts/ChartsReferenceLine';
 import { LineChart } from '@mui/x-charts/LineChart';
-import type { XAxis, YAxis } from '@mui/x-charts/models';
+import type {
+  AxisValueFormatterContext,
+  XAxis,
+  YAxis,
+} from '@mui/x-charts/models';
 import {
   CHART_SERIES_COLORS,
   getChartColor,
 } from '../../../design/chart-colors';
 import { CHART_FOCUS_RING, CHARTS_EMPTY_TEXT } from '../charts.constants';
-import { defaultTimeFormatter, defaultValueFormatter } from '../charts.utils';
+import { defaultValueFormatter } from '../charts.utils';
 import TimeSeriesChartLegend, {
   type LegendItem,
 } from './time-series-chart-legend';
@@ -20,6 +24,7 @@ import {
   TIME_SERIES_CHART_AREA_SX,
   TIME_SERIES_CHART_DEFAULT_HEIGHT,
   TIME_SERIES_CHART_MARGIN,
+  TIME_SERIES_CHART_TIME_FORMATTERS,
 } from './time-series-chart.constants';
 import type { TimeSeriesChartProps } from './time-series-chart.types';
 import {
@@ -38,7 +43,8 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
       height = TIME_SERIES_CHART_DEFAULT_HEIGHT,
       width,
       valueFormatter = defaultValueFormatter,
-      timeFormatter = defaultTimeFormatter,
+      timeZone = 'local',
+      timeFormatter = TIME_SERIES_CHART_TIME_FORMATTERS[timeZone],
       ariaLabel,
       loading = false,
       emptyText = CHARTS_EMPTY_TEXT,
@@ -64,21 +70,21 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
       [series, theme]
     );
 
-    const xAxis = useMemo<XAxis<'time'>[]>(
+    const xAxis = useMemo<XAxis<'time' | 'utc'>[]>(
       () => [
         {
-          scaleType: 'time',
+          scaleType: timeZone === 'utc' ? 'utc' : 'time',
           data: times,
           tickMinStep: days ? DAY_MS : undefined,
           disableLine: true,
           disableTicks: true,
-          valueFormatter: (time: Date, context) =>
+          valueFormatter: (time: Date, context: AxisValueFormatterContext) =>
             context.location === 'tick'
-              ? formatTick(time, days)
+              ? formatTick(time, days, timeZone)
               : timeFormatter(time),
         },
       ],
-      [times, days, timeFormatter]
+      [times, days, timeZone, timeFormatter]
     );
 
     const thresholdValue = threshold?.value;
@@ -106,7 +112,8 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
           data: values[index],
           color: colors[index],
           area: item.area,
-          showMark: false,
+          showMark:
+            values[index].filter((value) => value !== null).length === 1,
           connectNulls: true,
           valueFormatter: (value: number | null) =>
             value === null ? '' : valueFormatter(value),

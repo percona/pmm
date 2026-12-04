@@ -31,10 +31,10 @@ const TimeSeriesChartLegend = ({ items }: TimeSeriesChartLegendProps) => (
       listStyle: 'none',
     }}
   >
-    {items.map(({ label, color, dashed }) => (
+    {items.map(({ label, color, dashed }, index) => (
       <Box
         component="li"
-        key={label}
+        key={index}
         sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
       >
         <ChartsLabelMark
