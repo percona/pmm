@@ -17,9 +17,12 @@
 package models_test
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/lib/pq"
 	"github.com/lib/pq/pqerror"
@@ -558,4 +561,95 @@ func TestDatabaseMigrations(t *testing.T) {
 		}
 		assert.Equal(t, expected, actual)
 	})
+
+	t.Run("advisor schedules and runs migrations: interval settings are dropped, the switch kept and the default schedule created", func(t *testing.T) {
+		sqlDB := testdb.Open(t, models.SkipFixtures, new(127))
+		t.Cleanup(func() {
+			assert.NoError(t, sqlDB.Close())
+		})
+
+		_, err := sqlDB.ExecContext(
+			t.Context(),
+			`UPDATE settings SET settings = settings || jsonb_build_object('sass', jsonb_build_object(
+				'enabled', false,
+				'advisor_run_intervals', jsonb_build_object('rare_interval', 280800000000000)))`,
+		)
+		require.NoError(t, err)
+
+		// the default schedule is created on the full schema only
+		testdb.SetupDB(t, sqlDB, models.SkipFixtures, nil)
+
+		var hasSaaS bool
+		var advisors string
+		err = sqlDB.QueryRowContext(t.Context(), `SELECT settings ? 'sass', settings ->> 'advisors' FROM settings`).Scan(&hasSaaS, &advisors)
+		require.NoError(t, err)
+		assert.False(t, hasSaaS)
+		assert.JSONEq(t, `{"enabled": false}`, advisors)
+
+		var names []string
+		err = sqlDB.QueryRowContext(t.Context(), `SELECT array_agg(name) FROM advisor_schedules`).Scan(pq.Array(&names))
+		require.NoError(t, err)
+		assert.Equal(t, []string{"All checks daily"}, names)
+
+		// deleting every schedule is a choice the next start keeps
+		_, err = sqlDB.ExecContext(t.Context(), `DELETE FROM advisor_schedules`)
+		require.NoError(t, err)
+		testdb.SetupDB(t, sqlDB, models.SkipFixtures, nil)
+
+		var count int
+		err = sqlDB.QueryRowContext(t.Context(), `SELECT count(*) FROM advisor_schedules`).Scan(&count)
+		require.NoError(t, err)
+		assert.Zero(t, count)
+	})
+}
+
+func TestSetupDBKeepsRolePasswordOutOfPgStatStatements(t *testing.T) {
+	root := testdb.Open(t, models.SkipFixtures, nil)
+
+	_, err := root.ExecContext(t.Context(), `CREATE EXTENSION IF NOT EXISTS pg_stat_statements`)
+	require.NoError(t, err)
+	_, err = root.ExecContext(t.Context(), `SELECT 1 FROM pg_stat_statements LIMIT 1`)
+	if err != nil {
+		t.Skipf("pg_stat_statements is not loaded: %s", err)
+	}
+
+	for _, tc := range []struct {
+		name       string
+		roleExists bool
+	}{
+		{name: "creates the role", roleExists: false},
+		{name: "resets the password of an existing role", roleExists: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
+			params := models.SetupDBParams{
+				Address:       models.DefaultPostgreSQLAddr,
+				Name:          "pmm-test-" + suffix,
+				Username:      "pmm-test-" + suffix,
+				Password:      "secret-" + suffix,
+				SetupFixtures: models.SkipFixtures,
+			}
+			t.Cleanup(func() {
+				ctx := context.WithoutCancel(t.Context())
+				_, _ = root.ExecContext(ctx, `DROP DATABASE IF EXISTS `+pq.QuoteIdentifier(params.Name)+` WITH (FORCE)`)
+				_, _ = root.ExecContext(ctx, `DROP ROLE IF EXISTS `+pq.QuoteIdentifier(params.Username))
+			})
+			if tc.roleExists {
+				_, err := root.ExecContext(t.Context(), `CREATE ROLE `+pq.QuoteIdentifier(params.Username)+` LOGIN PASSWORD 'another'`)
+				require.NoError(t, err)
+			}
+
+			// The role can't log in with this password yet, so SetupDB sets it through the superuser connection.
+			sqlDB, err := models.OpenDB(params)
+			require.NoError(t, err)
+			_, err = models.SetupDB(t.Context(), sqlDB, params)
+			require.NoError(t, err)
+			require.NoError(t, sqlDB.Close())
+
+			var recorded int
+			err = root.QueryRowContext(t.Context(), `SELECT count(*) FROM pg_stat_statements WHERE query LIKE '%' || $1 || '%'`, params.Password).Scan(&recorded)
+			require.NoError(t, err)
+			assert.Zero(t, recorded, "pg_stat_statements recorded the role's password")
+		})
+	}
 }

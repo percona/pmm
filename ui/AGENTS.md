@@ -13,9 +13,10 @@ The UI uses a **pnpm workspaces + Turborepo** monorepo:
 
 | Package                         | Path                                | Purpose                                                                         |
 | ------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- |
-| **pmm**                         | `ui/apps/pmm/`                      | Main PMM UI application (Vite + React)                                          |
+| **ui**                          | `ui/apps/pmm/`                      | Main PMM UI application (Vite + React)                                          |
 | **pmm-compat**                  | `ui/apps/pmm-compat/`               | Grafana plugin for PMM ↔ Grafana integration (Webpack)                          |
 | **@pmm/shared**                 | `ui/packages/shared/`               | Shared code: cross-frame messaging, types, utilities (Rollup)                   |
+| **@percona/peak-ui**            | `ui/packages/peak-ui/`              | Percona's component library and theme; published to npm on every PMM release    |
 | **@pmm/plugins-om**             | `ui/packages/plugins/om/`           | MongoDB Operations app (`OmApp`), mounted by `pmm` under its own routes         |
 | **@pmm-extensions/plugins-atw** | `ui/packages/plugins/atw/`          | Support diagnostics app (`AtwApp`), mounted by `pmm` under its own routes       |
 | **@pmm-extensions/framework**   | `ui/packages/extensions/framework/` | Building blocks for PMM Extensions pages: schema-driven forms, lists, selectors |
@@ -28,7 +29,7 @@ The plugin and extension packages are part of PMM and follow this guide like `pm
 
 | Technology                       | Role                                                 |
 | -------------------------------- | ---------------------------------------------------- |
-| **React 18**                     | UI framework                                         |
+| **React 19**                     | UI framework                                         |
 | **TypeScript**                   | Type-safe development                                |
 | **Vite**                         | Dev server and production build (main app)           |
 | **MUI (Material UI)**            | Component library                                    |
@@ -56,23 +57,27 @@ PMM UI is the top frame and Grafana runs inside its `#grafana-iframe`; the `pmm-
 
 Routes are defined in `ui/apps/pmm/src/router.tsx` using React Router's `createBrowserRouter` with `basename: '/pmm-ui'`:
 
-| Route                                     | Page                                        |
-| ----------------------------------------- | ------------------------------------------- |
-| `/`                                       | Redirects to `/graph` (Grafana)             |
-| `/updates`                                | PMM Server updates                          |
-| `/updates/clients`                        | Client updates                              |
-| `/help`                                   | Help center                                 |
-| `/alerting/status`                        | Fired alerts                                |
-| `/settings/:tab?`                         | PMM Server settings                         |
-| `/inventory/services`, `/inventory/nodes` | Inventory                                   |
-| `/inventory/{services,nodes}/:id/agents`  | Agents of a service or node                 |
-| `/inventory/services/:id/edit`            | Edit a service's labels and RDS credentials |
-| `/rta`                                    | Real-Time Analytics tab                     |
-| `/rta/selection`                          | RTA service selection                       |
-| `/rta/sessions`                           | RTA sessions list                           |
-| `/rta/overview`                           | RTA overview                                |
-| `/graph/*`                                | Grafana iframe                              |
-| `*`                                       | Page not found (`NotFoundPage`)             |
+| Route                                     | Page                                                             |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| `/`                                       | Redirects to `/graph` (Grafana)                                  |
+| `/updates`                                | PMM Server updates                                               |
+| `/updates/clients`                        | Client updates                                                   |
+| `/help`                                   | Help center                                                      |
+| `/alerting/status`                        | Fired alerts                                                     |
+| `/settings/:tab?`                         | PMM Server settings                                              |
+| `/inventory/services`, `/inventory/nodes` | Inventory                                                        |
+| `/inventory/{services,nodes}/:id/agents`  | Agents of a service or node                                      |
+| `/inventory/services/:id/edit`            | Edit a service's labels, monitoring settings and RDS credentials |
+| `/rta`                                    | Real-Time Analytics tab                                          |
+| `/rta/selection`                          | RTA service selection                                            |
+| `/rta/sessions`                           | RTA sessions list                                                |
+| `/rta/overview`                           | RTA overview                                                     |
+| `/advisors`                               | Advisors                                                         |
+| `/advisors/insights`                      | Advisor insights                                                 |
+| `/advisors/runs`                          | Advisor runs                                                     |
+| `/advisors/scheduler`                     | Advisor schedules                                                |
+| `/graph/*`                                | Grafana iframe                                                   |
+| `*`                                       | Page not found (`NotFoundPage`)                                  |
 
 Pages migrated from Grafana keep their old `/graph/...` URLs working: a fallback route in `router.tsx` redirects them to the native page, and `isMigratedPage` (`src/contexts/grafana/grafana.utils.ts`) keeps the iframe hidden when Grafana navigates there.
 
@@ -112,9 +117,10 @@ API calls are organized in `src/api/` using axios. Each API module provides type
 
 `@percona/peak-ui` ("Peak Design") is PMM's shared component library — MUI v7-based themed components, design tokens, and `react-hook-form`-integrated inputs, exposing a `pmmThemeOptions` theme variant. **Browse the catalog before hand-rolling a component:**
 
-- **Storybook (component catalog):** https://percona.github.io/peak-ui
-- **Source & theme options:** https://github.com/percona/peak-ui
-- **Agent guide, matching the installed version:** `node_modules/@percona/peak-ui/AGENTS.md` (usage rules) and `llms.txt` (every export, one line each), in any package that depends on peak-ui, such as `ui/apps/pmm/`
+- **Storybook (component catalog):** https://main--6a31152ea29e3a78e1060595.chromatic.com/
+- **Source & theme options:** `packages/peak-ui/` in this workspace, published to npm as `@percona/peak-ui` on every PMM release
+- **Agent guide:** `packages/peak-ui/AGENTS.md` (usage rules) and `packages/peak-ui/llms.txt` (every export, one line each)
+- **Changing a component:** edit it in `packages/peak-ui/`; one PR can change Peak UI and the code that uses it
 
 The app is wrapped in `ThemeContextProvider` (see `App.tsx`); style with the theme-aware `sx` prop rather than ad-hoc CSS.
 
@@ -141,7 +147,7 @@ Two traps:
 
 - Use TanStack Query (`useQuery`, `useMutation`) for all server state
 - Create custom hooks per API domain in `src/hooks/`
-- Use MUI and `@percona/peak-ui` components for consistent styling — browse the [Storybook catalog](https://percona.github.io/peak-ui) before building a component from scratch
+- Use MUI and `@percona/peak-ui` components for consistent styling — browse the [Storybook catalog](https://main--6a31152ea29e3a78e1060595.chromatic.com/) before building a component from scratch
 - Use TypeScript strict mode — define types in `src/types/`
 - Co-locate test files next to components (`*.test.tsx`)
 - Use `CrossFrameMessenger` for communication with the Grafana iframe
@@ -204,6 +210,9 @@ make test
 # Lint (oxlint) and format (oxfmt)
 make lint
 make format        # make format-check in CI
+
+# Type-check (tsc)
+make check-types
 ```
 
 Inside the PMM devcontainer (`make env-up` then `make env` from the repo root), `make run-ui` (main UI HMR via Vite on port 5173) and `make run-qan-ui` (QAN livereload on port 35730) replace `make dev` and wire the dev servers into the bundled Grafana automatically. See `ui/README.md` for details.

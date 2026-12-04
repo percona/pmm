@@ -6,26 +6,40 @@ import { User } from 'types/user.types';
 import {
   EXTENSIONS_ATW_PATH,
   EXTENSIONS_MYSQL_BACKUPS_PATH,
+  EXTENSIONS_PATH,
   OM_PATH,
 } from 'lib/constants';
+import { useExtensionsApps } from 'hooks/api/useExtensionsApps';
+import {
+  DEFAULT_EXTENSIONS_APP_ICON,
+  type ExtensionsApp,
+} from 'extensions/extensionsApps';
 import { findActiveNavItem } from 'utils/navigation.utils';
 import {
   TEST_USER_ADMIN,
-  TEST_USER_ANONYMOUS,
   TEST_USER_EDITOR,
   TEST_USER_VIEWER,
 } from 'utils/testStubs';
 import { TestWrapper } from 'utils/testWrapper';
 import { wrapWithSettings, wrapWithUpdatesProvider } from 'utils/testUtils';
+import type { AuthContextProps } from 'contexts/auth';
 import { NavigationProvider } from './navigation.provider';
 import { useNavigation } from './navigation.hooks';
+import {
+  NAV_ALERTS,
+  NAV_HELP,
+  NAV_INVENTORY,
+  NAV_MONGO,
+  NAV_MYSQL,
+  NAV_OS,
+  NAV_POSTGRESQL,
+  NAV_QAN,
+  NAV_SIGN_IN,
+  NAV_VALKEY,
+} from './navigation.constants';
 
 vi.mock('hooks/api/useServices', () => ({
   useServiceTypes: () => ({ data: { serviceTypes: [] } }),
-}));
-
-vi.mock('hooks/api/useAdvisors', () => ({
-  useAdvisors: () => ({ data: [] }),
 }));
 
 vi.mock('hooks/api/useFolders', () => ({
@@ -40,19 +54,51 @@ vi.mock('hooks/theme', () => ({
   useColorMode: () => ({ colorMode: 'light', toggleColorMode: () => {} }),
 }));
 
+// The list is fetched from the side-car; these tests decide what it returned.
+vi.mock('hooks/api/useExtensionsApps', () => ({
+  useExtensionsApps: vi.fn(() => ({ data: undefined })),
+}));
+
+const extensionsApps = vi.mocked(useExtensionsApps);
+
+const listApps = (apps: ExtensionsApp[]) =>
+  extensionsApps.mockReturnValue({ data: apps } as ReturnType<
+    typeof useExtensionsApps
+  >);
+
+const listedApp = (overrides: Partial<ExtensionsApp>): ExtensionsApp => ({
+  key: 'pg_backups',
+  slug: 'pg-backups',
+  label: 'PostgreSQL Backups',
+  icon: DEFAULT_EXTENSIONS_APP_ICON,
+  order: 10,
+  enabled: true,
+  customUi: false,
+  blockedBy: [],
+  ...overrides,
+});
+
+beforeEach(() => {
+  extensionsApps.mockReturnValue({ data: undefined } as ReturnType<
+    typeof useExtensionsApps
+  >);
+});
+
 const renderNavTree = (
-  user: User = TEST_USER_ADMIN,
+  user: User | null = TEST_USER_ADMIN,
   routerProps?: MemoryRouterProps,
   settings?: {
     extensionsEnabled?: boolean;
     backupManagementEnabled?: boolean;
     omEnabled?: boolean;
-  }
+  },
+  authContext?: AuthContextProps
 ) => {
   const { result } = renderHook(() => useNavigation(), {
     wrapper: ({ children }) => (
       <TestWrapper
-        userContext={{ isLoading: false, user }}
+        authContext={authContext}
+        userContext={{ isLoading: false, user: user ?? undefined }}
         routerProps={routerProps}
       >
         {wrapWithSettings(
@@ -78,7 +124,54 @@ const renderNavTree = (
 const findById = (items: NavItem[], id: string): NavItem | undefined =>
   items.find((item) => item.id === id);
 
+const ANONYMOUS_AUTH: AuthContextProps = {
+  isLoading: false,
+  isLoggedIn: false,
+  isAnonymous: true,
+};
+
 describe('NavigationProvider', () => {
+  describe('Anonymous visitors', () => {
+    const anonymousIds = () =>
+      renderNavTree(null, undefined, undefined, ANONYMOUS_AUTH).map(
+        (item) => item.id
+      );
+
+    it('get every database menu, since they cannot list service types', () => {
+      expect(anonymousIds()).toEqual(
+        expect.arrayContaining([
+          NAV_MYSQL.id,
+          NAV_MONGO.id,
+          NAV_POSTGRESQL.id,
+          NAV_VALKEY.id,
+          NAV_OS.id,
+        ])
+      );
+    });
+
+    it('get a sign-in entry and nothing that needs PMM APIs', () => {
+      const ids = anonymousIds();
+
+      expect(ids).toContain(NAV_SIGN_IN.id);
+      for (const id of [
+        NAV_QAN.id,
+        NAV_INVENTORY.id,
+        NAV_ALERTS.id,
+        NAV_HELP.id,
+        'account',
+      ]) {
+        expect(ids).not.toContain(id);
+      }
+    });
+
+    it('leave Query Analytics in place for a signed-in Viewer', () => {
+      const ids = renderNavTree(TEST_USER_VIEWER).map((item) => item.id);
+
+      expect(ids).toContain(NAV_QAN.id);
+      expect(ids).not.toContain(NAV_SIGN_IN.id);
+    });
+  });
+
   describe('Apps section', () => {
     it.each([
       ['admin', TEST_USER_ADMIN],
@@ -92,8 +185,8 @@ describe('NavigationProvider', () => {
       expect(management?.text).toBe('Apps');
       expect(management?.url).toBeUndefined();
       expect(management?.children?.map((child) => child.id)).toEqual([
-        'extensions-mysql-backups',
         'extensions-atw',
+        'extensions-mysql-backups',
       ]);
     });
 
@@ -106,7 +199,7 @@ describe('NavigationProvider', () => {
 
     it('preserves each child url, matches and icon', () => {
       const management = findById(renderNavTree(), 'management');
-      const [mysqlBackups, atw] = management?.children || [];
+      const [atw, mysqlBackups] = management?.children || [];
 
       expect(mysqlBackups).toMatchObject({
         text: 'MySQL Backups',
@@ -143,13 +236,61 @@ describe('NavigationProvider', () => {
       ]);
     });
 
-    it('is withheld from anonymous, which has no side-car session to exchange', () => {
-      const ids = renderNavTree(TEST_USER_ANONYMOUS).map((item) => item.id);
+    it('is withheld when PMM Extensions is disabled in server settings', () => {
+      const ids = renderNavTree(TEST_USER_ADMIN, undefined, {
+        extensionsEnabled: false,
+      }).map((item) => item.id);
 
       expect(ids).not.toContain('management');
     });
 
-    it('is withheld when PMM Extensions is disabled in server settings', () => {
+    it('is built from the app list once it arrives', () => {
+      listApps([
+        listedApp({ key: 'atw', slug: 'atw', order: 3, customUi: true }),
+        listedApp({ key: 'mysql_backups', slug: 'mysql-backups', order: 8 }),
+        listedApp({}),
+      ]);
+
+      const management = findById(
+        renderNavTree(TEST_USER_VIEWER),
+        'management'
+      );
+
+      expect(management?.children?.map((child) => child.id)).toEqual([
+        'extensions-atw',
+        'extensions-mysql-backups',
+        'extensions-pg-backups',
+      ]);
+      expect(management?.children?.[2]).toMatchObject({
+        text: 'PostgreSQL Backups',
+        url: `${EXTENSIONS_PATH}/pg-backups`,
+      });
+    });
+
+    it('leaves out the apps the list reports as disabled', () => {
+      listApps([
+        listedApp({ key: 'atw', slug: 'atw', enabled: false, customUi: true }),
+        listedApp({ key: 'mysql_backups', slug: 'mysql-backups' }),
+      ]);
+
+      const management = findById(renderNavTree(), 'management');
+
+      expect(management?.children?.map((child) => child.id)).toEqual([
+        'extensions-mysql-backups',
+      ]);
+    });
+
+    it('is withheld when the list enables no app', () => {
+      listApps([listedApp({ enabled: false })]);
+
+      const ids = renderNavTree().map((item) => item.id);
+
+      expect(ids).not.toContain('management');
+    });
+
+    it('is withheld when PMM Extensions is disabled, whatever the list says', () => {
+      listApps([listedApp({})]);
+
       const ids = renderNavTree(TEST_USER_ADMIN, undefined, {
         extensionsEnabled: false,
       }).map((item) => item.id);
@@ -199,9 +340,9 @@ describe('NavigationProvider', () => {
     });
 
     it('is withheld from an anonymous reader', () => {
-      expect(
-        findById(renderNavTree(TEST_USER_ANONYMOUS), 'mongo')
-      ).toBeUndefined();
+      const navTree = renderNavTree(null, undefined, undefined, ANONYMOUS_AUTH);
+
+      expect(mongoChildIds(navTree)).not.toContain('om');
     });
 
     it.each([
@@ -222,6 +363,19 @@ describe('NavigationProvider', () => {
   });
 
   describe('deep links into a PMM Extensions app', () => {
+    it('marks a listed app active for a path below it', () => {
+      listApps([listedApp({})]);
+      const path = `${EXTENSIONS_PATH}/pg-backups/backups/123`;
+      const navTree = renderNavTree(TEST_USER_VIEWER, {
+        initialEntries: [path],
+      });
+      const management = findById(navTree, 'management');
+      const active = findActiveNavItem(navTree, path);
+
+      expect(active?.id).toBe('extensions-pg-backups');
+      expect(management?.children).toContain(active);
+    });
+
     it.each([
       ['extensions-atw', EXTENSIONS_ATW_PATH],
       ['extensions-atw', `${EXTENSIONS_ATW_PATH}/runs/abc`],
