@@ -2,19 +2,25 @@
 
 **Release date**: TBD
 
-Percona Monitoring and Management (PMM) is an open source solution for monitoring and managing MySQL, PostgreSQL, MongoDB, Valkey, and Redis databases, on premises or in the cloud.
+Welcome to PMM {{VERSION}}!
 
-## 📋 Release summary
+## ✨ Release highlights {% raw %}{#release-highlights}{% endraw %}
 
-## ✨ Release highlights
+## 📝 Changelog {% raw %}{#changelog}{% endraw %}
 
-## 🔒 Security updates
+### 📈 Improvements
 
-## 📈 Improvements
+### ✅ Fixed issues
 
-## ✅ Fixed issues
+### 🧩 API changes
 
-## 🔶 Known issues
+### 🔶 Known issues
+
+## 🔒 Security {% raw %}{#security}{% endraw %}
+
+## ⚠️ Breaking changes {% raw %}{#breaking-changes}{% endraw %}
+
+### 🗓️ Plan ahead
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 
