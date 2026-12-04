@@ -49,6 +49,8 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 - [PMM-15905](https://perconadev.atlassian.net/browse/PMM-15905): Fixed an issue where clearing the search in an **Inventory** table added `q=undefined` to the page address, so after a reload or from a shared link the table searched for "undefined" and showed no rows.
 
+- [PMM-15964](https://perconadev.atlassian.net/browse/PMM-15964): Fixed an issue where, on slow storage, PMM Server could stop with `pg_ctl: server does not shut down` on first start or during the PostgreSQL 14 to 18 upgrade. PMM Server now waits up to 10 minutes for its built-in PostgreSQL to start or stop.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
