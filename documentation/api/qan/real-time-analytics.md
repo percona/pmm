@@ -27,7 +27,7 @@ Use the RTA API to:
 
 ## Supported databases
 
-RTA works with MongoDB, MySQL and PostgreSQL services. Before you start a session, make sure PMM Client on the database host meets the minimum version for your database:
+RTA works with MongoDB, MySQL and PostgreSQL services. Before you start a session, make sure PMM Client on the host that monitors the service meets the minimum version for your database:
 
 | Database | Minimum PMM Client | Service type |
 |----------|--------------------|--------------|

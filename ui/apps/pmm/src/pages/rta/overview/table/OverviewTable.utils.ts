@@ -200,6 +200,10 @@ export const culpritCountOf = (blockers: BlockingTransaction[]): number => {
   return roots.length > 1 ? roots.length : blockers.length;
 };
 
+// PostgreSQL reports a prepared transaction, which belongs to no session, as connection 0.
+export const isPreparedTransaction = (blocker: BlockingTransaction): boolean =>
+  blocker.blockingCommand === 'prepared transaction';
+
 export const soleBlocker = (
   query: RawQueryData
 ): BlockingTransaction | undefined =>

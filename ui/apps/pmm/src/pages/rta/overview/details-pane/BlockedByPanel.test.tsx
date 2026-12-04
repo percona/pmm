@@ -432,6 +432,30 @@ describe('BlockedByPanel', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('points to pg_prepared_xacts for a prepared transaction instead of connection 0', () => {
+    renderPostgreSQLPanel([
+      {
+        blockingConnId: '0',
+        blockingQuery: '',
+        blockingCommand: 'prepared transaction',
+        blockingUsername: '',
+        waitDuration: '12s',
+        root: true,
+      },
+    ]);
+
+    expect(screen.getByTestId('blocked-by-heading')).toHaveTextContent(
+      Messages.blockedByPrepared
+    );
+    expect(screen.getByTestId('blocker-query-unavailable')).toHaveTextContent(
+      Messages.noStatementPrepared
+    );
+    expect(screen.getByText(Messages.resolveHintPrepared)).toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.resolveHint('0'))
+    ).not.toBeInTheDocument();
+  });
+
   it('does not suggest a MySQL consumer for a PostgreSQL blocker without a statement', () => {
     renderPostgreSQLPanel([{ ...PG_IDLE_ROOT, blockingQuery: '' }]);
 
