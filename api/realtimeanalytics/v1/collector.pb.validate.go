@@ -91,6 +91,8 @@ func (m *CollectRequest) validate(all bool) error {
 
 	}
 
+	// no validation rules for ServiceId
+
 	if len(errors) > 0 {
 		return CollectRequestMultiError(errors)
 	}

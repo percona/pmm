@@ -62,6 +62,8 @@ type queryBucket struct {
 type shard struct {
 	mu      sync.RWMutex            // Lock only for this shard's data
 	buckets map[string]*queryBucket // Query buckets stored in this shard
+	// Services whose session was stopped: pmm-agent sends until it applies the stop.
+	stopped map[string]struct{}
 }
 
 // Store provides thread-safe in-memory storage for real-time query data.
@@ -92,6 +94,7 @@ func NewStore() *Store {
 	for i := range numShards {
 		s.shards[i] = &shard{
 			buckets: make(map[string]*queryBucket),
+			stopped: make(map[string]struct{}),
 		}
 	}
 
@@ -149,6 +152,10 @@ func (s *Store) Set(serviceID string, queries []*rtav1.QueryData) {
 
 	shard.mu.Lock() // Lock ONLY this shard, not the entire store
 	defer shard.mu.Unlock()
+
+	if _, stopped := shard.stopped[serviceID]; stopped {
+		return
+	}
 
 	shard.buckets[serviceID] = &queryBucket{
 		timestamp: time.Now(),
@@ -208,15 +215,25 @@ func (s *Store) cleanup() {
 	}
 }
 
-// Clear removes all queries for a specific service.
-// Safe to call even if the service has no data (delete on non-existent key is a no-op).
-func (s *Store) Clear(serviceID string) {
+// Stop removes the queries of a service and drops those Set for it until Start.
+func (s *Store) Stop(serviceID string) {
 	shard := s.getShard(serviceID)
 
 	shard.mu.Lock()
 	defer shard.mu.Unlock()
 
-	delete(shard.buckets, serviceID) // Safe: delete on non-existent key is a no-op
+	delete(shard.buckets, serviceID)
+	shard.stopped[serviceID] = struct{}{}
+}
+
+// Start makes Set store the queries of a service again after Stop.
+func (s *Store) Start(serviceID string) {
+	shard := s.getShard(serviceID)
+
+	shard.mu.Lock()
+	defer shard.mu.Unlock()
+
+	delete(shard.stopped, serviceID)
 }
 
 // Stats returns the number of queries stored per service across all shards.

@@ -449,20 +449,18 @@ func (m *MySQLRTA) Run(ctx context.Context) {
 				defer collectors.Done()
 				defer collecting.Store(false)
 
+				collectTime := time.Now()
 				rtaQueryBucket, err := m.collectProcessList(curCtx)
 				if err != nil {
 					m.l.Warnf("processlist collection failed: %v", err)
 					return
 				}
 
-				if len(rtaQueryBucket) == 0 {
-					return
-				}
-
+				batch := &agents.RTABatch{ServiceID: m.serviceID, CollectTime: collectTime, Queries: rtaQueryBucket}
 				// Nothing drains m.changes during shutdown, so a send that ignored ctx could hang Run.
 				select {
 				case <-curCtx.Done():
-				case m.changes <- agents.Change{RTAQueriesBucket: rtaQueryBucket}:
+				case m.changes <- agents.Change{RTABatch: batch}:
 				}
 			}(ctx)
 		}

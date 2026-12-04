@@ -122,6 +122,11 @@ func (m *MongoDBRTA) Run(ctx context.Context) {
 	m.dbAdmin = client.Database("admin")
 
 	m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING}
+
+	// Collections still running at shutdown use the client and send on m.changes, so both outlive them.
+	var collectors sync.WaitGroup
+	defer collectors.Wait()
+
 	// fetch RTA data periodically
 	ticker := time.NewTicker(m.collectInterval)
 	defer ticker.Stop()
@@ -138,26 +143,21 @@ func (m *MongoDBRTA) Run(ctx context.Context) {
 			// We run collection in a separate goroutine to avoid blocking the main loop
 			// and allow timely execution of next ticks in case collection/parsing takes longer
 			// than the collect interval.
-			go func(curCtx context.Context) {
-				rtaQueryBucket, err := m.collectCurrentOps(curCtx)
+			collectors.Go(func() {
+				collectTime := time.Now()
+				rtaQueryBucket, err := m.collectCurrentOps(ctx)
 				if err != nil {
 					m.l.Warnf("CurrentOp collection failed: %v", err)
 					return
 				}
 
+				batch := &agents.RTABatch{ServiceID: m.serviceID, CollectTime: collectTime, Queries: rtaQueryBucket}
+				// Nothing drains m.changes during shutdown, so a send that ignored ctx could hang Run.
 				select {
-				case <-curCtx.Done():
-					// If context is done, we don't send anything to the channel.
-					return
-				default:
-					if len(rtaQueryBucket) != 0 {
-						// If we have data, send it to the channel.
-						// If not, send only status without data to avoid triggering
-						// unnecessary processing in the receiver.
-						m.changes <- agents.Change{RTAQueriesBucket: rtaQueryBucket}
-					}
+				case <-ctx.Done():
+				case m.changes <- agents.Change{RTABatch: batch}:
 				}
-			}(ctx)
+			})
 		}
 	}
 }

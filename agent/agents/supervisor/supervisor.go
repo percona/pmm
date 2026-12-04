@@ -1045,23 +1045,26 @@ func (s *Supervisor) startBuiltin(agentID string, builtinAgent *agentv1.SetState
 				}
 			}
 
-			if len(change.RTAQueriesBucket) != 0 {
+			if batch := change.RTABatch; batch != nil {
 				// It may appear that buckets in channel are not in order of their collection.
 				// This may happen because of some bucket is huge and takes a lot of time to process,
 				// so the next one is already collected and sent to channel.
 				// We check that collect time of the next bucket is not earlier than the prev one.
 				// See MongoDBRTA.collectCurrentOps() for details.
-				currentBucketCollectTime := change.RTAQueriesBucket[0].QueryCollectTime.AsTime()
-				if rtaBucketLastCollectTime.After(currentBucketCollectTime) {
+				if rtaBucketLastCollectTime.After(batch.CollectTime) {
 					continue
 				}
 
-				l.Infof("Sending %d RTA queries buckets.", len(change.RTAQueriesBucket))
+				// An empty batch follows every collection that found nothing, so it is not logged.
+				if len(batch.Queries) != 0 {
+					l.Infof("Sending %d RTA queries buckets.", len(batch.Queries))
+				}
 
-				rtaBucketLastCollectTime = currentBucketCollectTime
+				rtaBucketLastCollectTime = batch.CollectTime
 
 				if !forward(s.ctx, s.rtaRequests, &rtav1.CollectRequest{
-					Queries: change.RTAQueriesBucket,
+					ServiceId: batch.ServiceID,
+					Queries:   batch.Queries,
 				}) {
 					return
 				}
