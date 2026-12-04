@@ -47,14 +47,18 @@ export const valueRange = (values: (number | null)[][], threshold?: number) => {
       }
     }
   }
-  if (min === max) {
+  const flat = min === max;
+  if (flat) {
     max = 1;
   }
   const step = niceStep((max - min) / TIME_SERIES_CHART_TICKS);
   const first = Math.floor(roundFloat(min / step));
-  const tickInterval = Array.from(
-    { length: Math.ceil(roundFloat(max / step)) - first + 1 },
-    (_, index) => roundFloat((first + index) * step)
+  const top = roundFloat(max / step);
+  // A maximum on the top tick would sit on the plot's edge, half clipped.
+  const last =
+    Math.ceil(top) + (!flat && max > 0 && Number.isInteger(top) ? 1 : 0);
+  const tickInterval = Array.from({ length: last - first + 1 }, (_, index) =>
+    roundFloat((first + index) * step)
   );
   return {
     min: tickInterval[0],

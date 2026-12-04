@@ -190,7 +190,13 @@ describe('TimeSeriesChart', () => {
   });
 
   it('keeps float noise from adding an empty band to the value axis', () => {
-    expect(valueRange([[0.1, 0.30000000000000004]]).max).toBe(0.3);
+    expect(valueRange([[-0.30000000000000004, 0.05]]).min).toBe(-0.3);
+  });
+
+  it('leaves a step above a maximum that lands on the top tick', () => {
+    expect(valueRange([[0, 4, 10]]).max).toBe(12);
+    expect(valueRange([[0, 9]]).max).toBe(10);
+    expect(valueRange([[0, 0]]).max).toBe(1);
   });
 
   it('labels the time axis and the default tooltip in UTC when asked', async () => {
