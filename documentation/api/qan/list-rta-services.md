@@ -21,7 +21,7 @@ This endpoint returns only services whose PMM Agent supports Real-time Analytics
 - MySQL services need PMM Agent 3.12.0 or later.
 - PostgreSQL services need PMM Agent 3.12.0 or later.
 
-Services with an older PMM Agent don't appear in the results, even if they're registered in PMM. To include them, [upgrade PMM Client](https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_client.html) on those hosts. PMM Server's own PostgreSQL database (`pmm-server-postgresql`) never appears in the results.
+Services with an older PMM Agent don't appear in the results, even if they're registered in PMM. To include them, [upgrade PMM Client](https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_client.html) on the hosts that monitor them. PMM Server's own PostgreSQL database (`pmm-server-postgresql`) never appears in the results.
 
 ### Query parameters
 
