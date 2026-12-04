@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/plan-pmm-installation/network_and_firewall.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/plan-pmm-installation/network_and_firewall.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/plan-pmm-installation/network_and_firewall.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16302,10 +16302,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="network-and-firewall-requirements">Network and firewall requirements<a class="headerlink" href="#network-and-firewall-requirements" title="Permanent link">&para;</a></h1>
+<h1 id="network-and-firewall-requirements">Network and firewall requirements<a data-markdown-ignore class="headerlink" href="#network-and-firewall-requirements" title="Permanent link">&para;</a></h1>
 <p>Before installing PMM, ensure your network configuration allows the necessary connections between PMM components. Here are the required ports and connectivity settings.</p>
 <p>For guidance on selecting the best deployment method based on these requirements, see the <a href="choose-deployment.html">choosing your PMM deployment strategy</a>.</p>
-<h2 id="system-requirements">System requirements<a class="headerlink" href="#system-requirements" title="Permanent link">&para;</a></h2>
+<h2 id="system-requirements">System requirements<a data-markdown-ignore class="headerlink" href="#system-requirements" title="Permanent link">&para;</a></h2>
 <p>For detailed system specifications, see <a href="hardware_and_system.html">Hardware and system requirements</a></p>
 <p>Key requirements at a glance:</p>
 <ul>
@@ -16314,7 +16314,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Supports modern 64-bit Linux distributions.</li>
 </ul>
 <p>This is a list of ports used by the various components of PMM. For PMM to work correctly, your system&rsquo;s firewall should allow TCP traffic on these ports (UDP is not needed).</p>
-<h3 id="essential-ports">Essential ports<a class="headerlink" href="#essential-ports" title="Permanent link">&para;</a></h3>
+<h3 id="essential-ports">Essential ports<a data-markdown-ignore class="headerlink" href="#essential-ports" title="Permanent link">&para;</a></h3>
 <p>These are the host ports that must be accessible for basic PMM functionality:</p>
 <table>
 <thead>
@@ -16338,7 +16338,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>PMM Server containers listen on port 8443 internally. </p>
 <p>When running PMM in Docker or Podman, map the container port to a host port using <code>-p 443:8443</code>. </p>
 <p>If privileged ports (&lt;1024) are not allowed in your environment, use:<code>-p 8443:8443</code> instead.</p>
-<h3 id="internal-component-ports">Internal component ports<a class="headerlink" href="#internal-component-ports" title="Permanent link">&para;</a></h3>
+<h3 id="internal-component-ports">Internal component ports<a data-markdown-ignore class="headerlink" href="#internal-component-ports" title="Permanent link">&para;</a></h3>
 <p>These ports are used for communication between PMM components:</p>
 <table>
 <thead>
@@ -16388,7 +16388,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="port-range-configuration">Port range configuration<a class="headerlink" href="#port-range-configuration" title="Permanent link">&para;</a></h2>
+<h2 id="port-range-configuration">Port range configuration<a data-markdown-ignore class="headerlink" href="#port-range-configuration" title="Permanent link">&para;</a></h2>
 <p>The default port range for <code>pmm-agent</code> is intentionally wide to accommodate various deployment sizes. You can adjust this range to fit your environment:</p>
 <ul>
 <li>Small deployments: For monitoring fewer than 20 services, you can reduce the range significantly</li>
@@ -16396,10 +16396,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Minimum allocation: Allow at least one port per monitored service/exporter</li>
 </ul>
 <p>For example, to set a custom port range for 50 services:
-<div class="highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>--ports-min<span class="o">=</span><span class="m">9001</span><span class="w"> </span>--ports-max<span class="o">=</span><span class="m">9050</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>--ports-min<span class="o">=</span><span class="m">9001</span><span class="w"> </span>--ports-max<span class="o">=</span><span class="m">9050</span>
 </code></pre></div></p>
 <p>Learn more about available settings for <code>pmm-agent</code> in <a href="../../use/commands/pmm-agent.html">Percona PMM-Agent documentation</a>.</p>
-<h2 id="network-configuration-for-locked-down-environments">Network configuration for locked-down environments<a class="headerlink" href="#network-configuration-for-locked-down-environments" title="Permanent link">&para;</a></h2>
+<h2 id="network-configuration-for-locked-down-environments">Network configuration for locked-down environments<a data-markdown-ignore class="headerlink" href="#network-configuration-for-locked-down-environments" title="Permanent link">&para;</a></h2>
 <p>For computers in a locked-down corporate environment without direct access to the Internet:</p>
 <ul>
 <li>configure appropriate proxy settings if PMM Server needs to access external services through a proxy</li>

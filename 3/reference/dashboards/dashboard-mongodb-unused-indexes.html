@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-unused-indexes.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-unused-indexes.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-unused-indexes.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16460,34 +16460,34 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-unused-indexes">MongoDB Unused Indexes<a class="headerlink" href="#mongodb-unused-indexes" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-unused-indexes">MongoDB Unused Indexes<a data-markdown-ignore class="headerlink" href="#mongodb-unused-indexes" title="Permanent link">&para;</a></h1>
 <p>Surfaces MongoDB indexes that have had zero accesses since the last <code>mongod</code> restart, so you can identify candidates for removal and reduce write overhead, disk usage, and memory pressure.</p>
 <p>Use the filters at the top to scope the view to a specific environment, cluster, replica set, MongoDB node, or database.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>To use this dashboard, enable the <code>indexstats</code> collector by passing <code>--enable-all-collectors</code> when <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html">adding the MongoDB service</a>.</p>
 <p><img alt="MongoDB Unused Indexes dashboard" src="../../images/dashboard-mongodb-unused-indexes.png" /></p>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<h3 id="instance-uptime">Instance Uptime<a class="headerlink" href="#instance-uptime" title="Permanent link">&para;</a></h3>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h3 id="instance-uptime">Instance Uptime<a data-markdown-ignore class="headerlink" href="#instance-uptime" title="Permanent link">&para;</a></h3>
 <p>Shows the minimum uptime across the selected MongoDB nodes since the last restart, in days.</p>
 <p>Use this to assess how long index usage has been tracked. A node restarted recently may not have accumulated enough activity for its index stats to be meaningful. An index with zero accesses on a node that restarted an hour ago is very different from one that has been idle for weeks.</p>
-<h3 id="unused-indexes">Unused Indexes<a class="headerlink" href="#unused-indexes" title="Permanent link">&para;</a></h3>
+<h3 id="unused-indexes">Unused Indexes<a data-markdown-ignore class="headerlink" href="#unused-indexes" title="Permanent link">&para;</a></h3>
 <p>Shows the count of indexes with zero accesses since the last restart. The <code>_id_</code> index is always excluded.</p>
 <p>Use this as your headline number. A non-zero value means there are indexes that have not been used on the selected nodes since the last restart. Cross-reference with <strong>Instance Uptime</strong> before acting, as a short uptime makes this number less reliable.</p>
-<h3 id="indexes-monitored">Indexes Monitored<a class="headerlink" href="#indexes-monitored" title="Permanent link">&para;</a></h3>
+<h3 id="indexes-monitored">Indexes Monitored<a data-markdown-ignore class="headerlink" href="#indexes-monitored" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of indexes tracked by the <code>indexstats</code> collector for the selected filters.</p>
 <p>Use this alongside <strong>Unused Indexes</strong> to understand the proportion of unused indexes relative to the total. A high ratio on a long-running instance is a stronger signal than the same ratio on a recently restarted one.</p>
-<h2 id="unused-index-candidates">Unused Index Candidates<a class="headerlink" href="#unused-index-candidates" title="Permanent link">&para;</a></h2>
-<h3 id="unused-indexes-by-collection">Unused Indexes by Collection<a class="headerlink" href="#unused-indexes-by-collection" title="Permanent link">&para;</a></h3>
+<h2 id="unused-index-candidates">Unused Index Candidates<a data-markdown-ignore class="headerlink" href="#unused-index-candidates" title="Permanent link">&para;</a></h2>
+<h3 id="unused-indexes-by-collection">Unused Indexes by Collection<a data-markdown-ignore class="headerlink" href="#unused-indexes-by-collection" title="Permanent link">&para;</a></h3>
 <p>Lists indexes with zero accesses since the last <code>mongod</code> restart. Each row shows the cluster, database, collection, index name, and service.</p>
 <p>On replica sets, an index may appear unused on one member but still be accessed on another, since index usage is tracked per node. Review all replica set members and confirm with your application team before dropping any index.</p>
-<h2 id="index-access-activity">Index Access Activity<a class="headerlink" href="#index-access-activity" title="Permanent link">&para;</a></h2>
-<h3 id="index-accesses-since-restart">Index Accesses Since Restart<a class="headerlink" href="#index-accesses-since-restart" title="Permanent link">&para;</a></h3>
+<h2 id="index-access-activity">Index Access Activity<a data-markdown-ignore class="headerlink" href="#index-access-activity" title="Permanent link">&para;</a></h2>
+<h3 id="index-accesses-since-restart">Index Accesses Since Restart<a data-markdown-ignore class="headerlink" href="#index-accesses-since-restart" title="Permanent link">&para;</a></h3>
 <p>Shows index access counts over time for the selected filters. Flat lines at zero confirm indexes that have never been used during the current uptime window.</p>
 <p>Use this to distinguish indexes that have genuinely never been accessed from indexes that were active earlier in the selected time range but have since gone idle.</p>
-<h3 id="least-used-indexes">Least Used Indexes<a class="headerlink" href="#least-used-indexes" title="Permanent link">&para;</a></h3>
+<h3 id="least-used-indexes">Least Used Indexes<a data-markdown-ignore class="headerlink" href="#least-used-indexes" title="Permanent link">&para;</a></h3>
 <p>Shows the 20 indexes with the lowest total access counts since the last restart.</p>
 <p>Use this to find rarely used indexes that have not yet reached zero but may still be worth reviewing. An index accessed only a handful of times on a busy instance is unlikely to be contributing meaningfully to query performance.</p>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../advisors/checks/mongodb-unused-indexes.html">MongoDB Unused Indexes Advisor check</a></li>
 <li><a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html">Connect MongoDB to PMM</a></li>

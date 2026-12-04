@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/restore_container_podman.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/restore_container_podman.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/restore_container_podman.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16208,7 +16208,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="restore-pmm-server-podman-container">Restore PMM Server Podman container<a class="headerlink" href="#restore-pmm-server-podman-container" title="Permanent link">&para;</a></h1>
+<h1 id="restore-pmm-server-podman-container">Restore PMM Server Podman container<a data-markdown-ignore class="headerlink" href="#restore-pmm-server-podman-container" title="Permanent link">&para;</a></h1>
 <p>Restore your PMM Server from a backup when you need to recover from an upgrade issue or data corruption, or when migrating to a different system.</p>
 <details class="info">
 <summary>Summary</summary>
@@ -16228,22 +16228,22 @@ Restoration is only necessary if you experience issues with an upgrade or with y
 <ol>
 <li>
 <p>Stop PMM Server:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Run PMM on the previous image, replacing <code>x.yy.z</code> with the specific version you were using when you created the backup. Using the same version ensures compatibility with your backup data.</p>
-<div class="highlight"><pre><span></span><code>sed<span class="w"> </span>-i<span class="w"> </span><span class="s2">&quot;s|PMM_IMAGE=.*|PMM_IMAGE=docker.io/percona/pmm-server:x.yy.z|g&quot;</span><span class="w"> </span>%h/.config/systemd/user/pmm-server.env
+<div class="language-sh highlight"><pre><span></span><code>sed<span class="w"> </span>-i<span class="w"> </span><span class="s2">&quot;s|PMM_IMAGE=.*|PMM_IMAGE=docker.io/percona/pmm-server:x.yy.z|g&quot;</span><span class="w"> </span>%h/.config/systemd/user/pmm-server.env
 </code></pre></div>
 </li>
 <li>
 <p>Restore the volume:</p>
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span>volume<span class="w"> </span>import<span class="w"> </span>pmm-server<span class="w"> </span>pmm-server-backup.tar
+<div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span>volume<span class="w"> </span>import<span class="w"> </span>pmm-server<span class="w"> </span>pmm-server-backup.tar
 </code></pre></div>
 </li>
 <li>
 <p>Start PMM Server:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>start<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>start<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 </ol>
@@ -16253,7 +16253,7 @@ timeout 60 podman wait --condition=running pmm-server
 ```
 </div>
 
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="backup_container_podman.html">Back up PMM Server Podman container</a> </li>
 <li><a href="remove_container_podman.html">Remove PMM Server Podman container</a> </li>

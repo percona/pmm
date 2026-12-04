@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-ha-health-overview.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-ha-health-overview.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-ha-health-overview.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17082,7 +17082,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="pmm-ha-health-overview">PMM HA Health Overview<a class="headerlink" href="#pmm-ha-health-overview" title="Permanent link">&para;</a></h1>
+<h1 id="pmm-ha-health-overview">PMM HA Health Overview<a data-markdown-ignore class="headerlink" href="#pmm-ha-health-overview" title="Permanent link">&para;</a></h1>
 <p>Use the PMM HA Health Overview dashboard to spot failed or degraded components in your PMM HA Cluster and find the pods that need attention. It covers PMM Server, PostgreSQL, ClickHouse, VictoriaMetrics, and HAProxy, and shows which nodes currently hold the leader and primary roles.</p>
 <p>To open the dashboard, go to <strong>PMM HA &gt; Overview</strong>.</p>
 <p><img alt="PMM HA Health Overview Dashboard" src="../../images/PMM_HA_Health_Overview.png" /></p>
@@ -17093,35 +17093,35 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Red</strong>: one-third or fewer are alive, or PMM found no instances</li>
 </ul>
 <p>The <strong>PMM HA</strong> badge in the side menu uses the same thresholds.</p>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>The Overview section shows whether each HA component has enough healthy instances, which nodes hold the leader and primary roles, and how stable your pods are.</p>
-<h3 id="pmm">PMM<a class="headerlink" href="#pmm" title="Permanent link">&para;</a></h3>
+<h3 id="pmm">PMM<a data-markdown-ignore class="headerlink" href="#pmm" title="Permanent link">&para;</a></h3>
 <p>Shows how many PMM Server replicas are alive, how many the cluster expects, and the resulting health percentage.</p>
 <p>Use this to check that PMM has enough healthy replicas to keep running if one fails. PMM needs more than half of its replicas running. With three replicas, PMM keeps working if one goes down, but stops if two go down.</p>
 <p>If <strong>Alive</strong> is lower than <strong>Expected</strong>, find the failed replica in the <a href="#pmm-pods"><strong>PMM Pods</strong></a> table and bring it back quickly, before another failure takes PMM down.</p>
-<h3 id="leader-pmm-instance">Leader PMM Instance<a class="headerlink" href="#leader-pmm-instance" title="Permanent link">&para;</a></h3>
+<h3 id="leader-pmm-instance">Leader PMM Instance<a data-markdown-ignore class="headerlink" href="#leader-pmm-instance" title="Permanent link">&para;</a></h3>
 <p>Shows the name of the PMM Server replica that is currently the leader, or <strong>No active instance</strong> when the dashboard can&rsquo;t find a leader.</p>
 <p>Use this to confirm which replica serves the PMM UI and API and runs cluster-wide tasks such as Advisor checks and scheduled backups. After a failover or an upgrade, the name changes to the new leader.</p>
 <p>If the panel shows <strong>No active instance</strong> right after a replica restarts, wait a minute or two for the dashboard to catch up with the new leader. </p>
 <p>If it keeps showing <strong>No active instance</strong> while PMM works normally, check that the <a href="#filters"><strong>Namespace</strong></a> filter is set to the namespace where PMM HA runs.</p>
-<h3 id="postgresql">PostgreSQL<a class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h3>
+<h3 id="postgresql">PostgreSQL<a data-markdown-ignore class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h3>
 <p>Shows how many PostgreSQL instances are alive, how many are expected, and the resulting health percentage.</p>
 <p>Use this to check that PMM&rsquo;s internal database is healthy. PostgreSQL stores PMM&rsquo;s critical data, including user accounts, dashboard settings, alert rules, and inventory.</p>
 <p>If the primary fails, a replica is promoted automatically, and PMM can&rsquo;t save changes during the switch, which usually takes less than 10 seconds. </p>
 <p>If <strong>Alive</strong> stays lower than <strong>Expected</strong>, check the <a href="#postgresql-pods"><strong>PostgreSQL Pods</strong></a> table to see whether the primary or a replica is down.</p>
-<h3 id="postgresql-primary">PostgreSQL Primary<a class="headerlink" href="#postgresql-primary" title="Permanent link">&para;</a></h3>
+<h3 id="postgresql-primary">PostgreSQL Primary<a data-markdown-ignore class="headerlink" href="#postgresql-primary" title="Permanent link">&para;</a></h3>
 <p>Shows the name of the PostgreSQL instance that currently accepts writes.</p>
 <p>Use this to confirm that a primary exists and to see whether it changed after a failover. A new name after a pod restart is expected.</p>
 <p>If the panel shows no primary, PMM can&rsquo;t save any changes. Check the <a href="#postgresql-pods"><strong>PostgreSQL Pods</strong></a> table to find out which instances are down.</p>
-<h3 id="clickhouse">ClickHouse<a class="headerlink" href="#clickhouse" title="Permanent link">&para;</a></h3>
+<h3 id="clickhouse">ClickHouse<a data-markdown-ignore class="headerlink" href="#clickhouse" title="Permanent link">&para;</a></h3>
 <p>Shows how many ClickHouse database and Keeper nodes are alive, how many are expected, and the resulting health percentage.</p>
 <p>Use this to check whether QAN data is being collected and stored. If one node is down, QAN keeps working. If the cluster loses enough nodes to stop accepting data, QAN collection stops and queries that ran during the outage are not recorded and cannot be recovered.</p>
 <p>If <strong>Alive</strong> is lower than <strong>Expected</strong>, check the <a href="#clickhouse-pods"><strong>ClickHouse Pods</strong></a> table to see whether a database node or a Keeper node failed. Losing Keeper nodes is more serious, because ClickHouse stops working when half or more of them are down.</p>
-<h3 id="victoriametrics">VictoriaMetrics<a class="headerlink" href="#victoriametrics" title="Permanent link">&para;</a></h3>
+<h3 id="victoriametrics">VictoriaMetrics<a data-markdown-ignore class="headerlink" href="#victoriametrics" title="Permanent link">&para;</a></h3>
 <p>Shows how many VictoriaMetrics instances are alive, how many are expected, and the resulting health percentage.</p>
 <p>Use this to check that metrics are being collected, stored, and served to your dashboards.</p>
 <p>If <strong>Alive</strong> is lower than <strong>Expected</strong>, check the <a href="#victoriametrics-components"><strong>VictoriaMetrics Components</strong></a> panel to see which part is affected.</p>
-<h3 id="victoriametrics-components">VictoriaMetrics Components<a class="headerlink" href="#victoriametrics-components" title="Permanent link">&para;</a></h3>
+<h3 id="victoriametrics-components">VictoriaMetrics Components<a data-markdown-ignore class="headerlink" href="#victoriametrics-components" title="Permanent link">&para;</a></h3>
 <p>Shows a health percentage for each VictoriaMetrics component:</p>
 <ul>
 <li><code>vmagent</code> collects metrics from your monitored services</li>
@@ -17132,99 +17132,99 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>Use this to see which part of VictoriaMetrics has a problem and how it affects you. If <code>vminsert</code> or <code>vmstorage</code> fails, you can lose metrics or see gaps in your graphs. If <code>vmselect</code> fails, your dashboards might load slowly, but you don&rsquo;t lose any data.</p>
 <p>If a component is below 100%, check the <a href="#victoriametrics-pods"><strong>VictoriaMetrics Pods</strong></a> table to find the failed pods.</p>
-<h3 id="haproxy">HAProxy<a class="headerlink" href="#haproxy" title="Permanent link">&para;</a></h3>
+<h3 id="haproxy">HAProxy<a data-markdown-ignore class="headerlink" href="#haproxy" title="Permanent link">&para;</a></h3>
 <p>Shows how many HAProxy instances are alive, how many are expected, and the resulting health percentage.</p>
 <p>Use this to check that users can reach PMM. All PMM UI and API traffic goes through HAProxy, which sends it to the current leader.</p>
 <p>If some HAProxy instances are down, PMM stays reachable through the remaining ones. If all are down, you can&rsquo;t open the PMM UI or use the PMM API. Check the <a href="#haproxy-instances"><strong>HAProxy Instances</strong></a> and <a href="#haproxy-backend-servers"><strong>HAProxy Backend Servers</strong></a> tables to see what failed.</p>
-<h3 id="overall-system-health">Overall System Health<a class="headerlink" href="#overall-system-health" title="Permanent link">&para;</a></h3>
+<h3 id="overall-system-health">Overall System Health<a data-markdown-ignore class="headerlink" href="#overall-system-health" title="Permanent link">&para;</a></h3>
 <p>Shows the percentage of healthy pods across your whole PMM HA deployment, from 0 to 100%. A pod counts as healthy only if it&rsquo;s ready and hasn&rsquo;t restarted during the selected time range. Red means below 80%, yellow means 80-95%, and green means 95% or more.</p>
 <p>Use this as the first check when something seems wrong. A pod that crashed and recovered still lowers the score until the restart falls outside the selected time range.</p>
 <p>A single pod failure in a well-sized cluster usually drops the score to 95-98%, which needs no immediate action. Below 90%, you likely have several failures. Check the component panels in this section to find which ones.</p>
-<h3 id="pod-count">Pod Count<a class="headerlink" href="#pod-count" title="Permanent link">&para;</a></h3>
+<h3 id="pod-count">Pod Count<a data-markdown-ignore class="headerlink" href="#pod-count" title="Permanent link">&para;</a></h3>
 <p>Shows how many pods are running and how many pods the deployment has in total.</p>
 <p>Use this to see at a glance how many pods are down.</p>
 <p>If <strong>Running</strong> is lower than <strong>Total</strong>, find the missing pods in the pod status tables for each component, starting with <a href="#pmm-pods"><strong>PMM Pods</strong></a>. </p>
 <p>If the panel shows <strong>No data</strong>, check that the <a href="#filters"><strong>Namespace</strong></a> filter is set to the namespace where PMM HA runs.</p>
-<h3 id="pod-restarts">Pod Restarts<a class="headerlink" href="#pod-restarts" title="Permanent link">&para;</a></h3>
+<h3 id="pod-restarts">Pod Restarts<a data-markdown-ignore class="headerlink" href="#pod-restarts" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of pod restarts across your PMM HA deployment in the selected time range. Green means no restarts, yellow means one to four, and red means five or more.</p>
 <p>Use this to spot crashing pods that look healthy. Kubernetes restarts crashed pods automatically, so a pod can show as running while it keeps failing.</p>
 <p>If the value is yellow or red, check the <a href="#pods-with-restarts"><strong>Pods with Restarts</strong></a> table to find the unstable pods. </p>
 <p>If the panel shows <strong>No data</strong>, check that the <a href="#filters"><strong>Namespace</strong></a> filter is set to the namespace where PMM HA runs.</p>
-<h3 id="pods-with-restarts">Pods with Restarts<a class="headerlink" href="#pods-with-restarts" title="Permanent link">&para;</a></h3>
+<h3 id="pods-with-restarts">Pods with Restarts<a data-markdown-ignore class="headerlink" href="#pods-with-restarts" title="Permanent link">&para;</a></h3>
 <p>Shows each pod that restarted in the selected time range, with its restart count. A pod turns yellow after one restart and red after three or more.</p>
 <p>Use this to find which components are unstable and whether the restarts match a change you made recently, such as an upgrade or a configuration change.</p>
 <p>If a pod keeps restarting, it&rsquo;s likely stuck in a crash loop. The usual causes are a configuration mistake or too little CPU or memory for the pod. </p>
 <p>Run <code>kubectl logs &lt;pod-name&gt;</code> to see what&rsquo;s causing the crashes, and check <a href="#resource-usage"><strong>Resource Usage</strong></a> for memory or CPU pressure.</p>
-<h2 id="resource-usage">Resource Usage<a class="headerlink" href="#resource-usage" title="Permanent link">&para;</a></h2>
+<h2 id="resource-usage">Resource Usage<a data-markdown-ignore class="headerlink" href="#resource-usage" title="Permanent link">&para;</a></h2>
 <p>Shows how much CPU and memory each pod uses over time.</p>
 <p>If the CPU, memory, and storage panels are empty, check that you upgraded the <code>pmm-ha</code> Helm chart and not only the PMM Server image. These panels need the chart that ships with PMM 3.10.0 or later.</p>
-<h3 id="cpu-usage">CPU Usage<a class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h3>
+<h3 id="cpu-usage">CPU Usage<a data-markdown-ignore class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h3>
 <p>Shows the CPU used by each pod over time, in cores, as a stacked area chart.</p>
 <p>Use this to find pods that use more CPU than expected. Compare similar pods, such as all your <code>vmselect</code> pods. If one pod is consistently higher than the others, traffic might not be balanced, or that pod has a problem.</p>
 <p>Gradual growth is normal as you monitor more services. Sudden spikes can point to heavy queries or batch jobs. High CPU on PostgreSQL, ClickHouse, or <code>vmstorage</code> pods during backups or maintenance is expected.</p>
-<h3 id="memory-usage">Memory Usage<a class="headerlink" href="#memory-usage" title="Permanent link">&para;</a></h3>
+<h3 id="memory-usage">Memory Usage<a data-markdown-ignore class="headerlink" href="#memory-usage" title="Permanent link">&para;</a></h3>
 <p>Shows the memory used by each pod over time, in bytes, as a stacked area chart.</p>
 <p>Use this to find pods that are close to their memory limit. Steady or slowly growing memory is normal. Sudden jumps usually mean large queries, data imports, or a memory leak.</p>
 <p>If a pod restarts right after its memory peaks, Kubernetes stopped it for exceeding its memory limit (an OOM kill). 
 Increase the pod&rsquo;s memory limit in your Helm values, or find out what&rsquo;s using the memory, such as query patterns or cache sizes.</p>
-<h2 id="storage-usage">Storage Usage<a class="headerlink" href="#storage-usage" title="Permanent link">&para;</a></h2>
+<h2 id="storage-usage">Storage Usage<a data-markdown-ignore class="headerlink" href="#storage-usage" title="Permanent link">&para;</a></h2>
 <p>Shows how full the persistent volumes are for each data store.</p>
-<h3 id="postgresql-storage">PostgreSQL Storage<a class="headerlink" href="#postgresql-storage" title="Permanent link">&para;</a></h3>
+<h3 id="postgresql-storage">PostgreSQL Storage<a data-markdown-ignore class="headerlink" href="#postgresql-storage" title="Permanent link">&para;</a></h3>
 <p>Shows how full the PostgreSQL persistent volume is, from 0 to 100%. Green means below 70%, yellow means 70-85%, and red means 85% or more.</p>
 <p>Use this to plan storage before PMM stops working. PostgreSQL grows more slowly than metrics or QAN data, but when its volume is full, PostgreSQL stops accepting writes and PMM can&rsquo;t save any changes.</p>
 <p>When the gauge turns yellow, plan to expand the volume. When it turns red, expand the persistent volume or clean up old data, such as backup history and audit logs.</p>
-<h3 id="clickhouse-storage">ClickHouse Storage<a class="headerlink" href="#clickhouse-storage" title="Permanent link">&para;</a></h3>
+<h3 id="clickhouse-storage">ClickHouse Storage<a data-markdown-ignore class="headerlink" href="#clickhouse-storage" title="Permanent link">&para;</a></h3>
 <p>Shows how full the ClickHouse persistent volume is, from 0 to 100%. Green means below 70%, yellow means 70-85%, and red means 85% or more.</p>
 <p>Use this to make sure that QAN data keeps being stored. ClickHouse usage grows with the number of queries you collect and your retention settings.</p>
 <p>When the gauge turns yellow, plan to expand storage. When it turns red, act immediately: expand the persistent volume, reduce QAN data retention, or check that your slow query log isn&rsquo;t capturing too many queries. </p>
 <p>If the volume fills up, ClickHouse stops storing QAN data and the gaps can&rsquo;t be recovered.</p>
-<h3 id="victoriametrics-storage">VictoriaMetrics Storage<a class="headerlink" href="#victoriametrics-storage" title="Permanent link">&para;</a></h3>
+<h3 id="victoriametrics-storage">VictoriaMetrics Storage<a data-markdown-ignore class="headerlink" href="#victoriametrics-storage" title="Permanent link">&para;</a></h3>
 <p>Shows how full the VictoriaMetrics persistent volume is, from 0 to 100%. Green means below 70%, yellow means 70-85%, and red means 85% or more.</p>
 <p>Use this to make sure that metrics keep being stored. Usage grows with the number of services you monitor, your retention period (30 days by default), and the number of distinct metrics you collect.</p>
 <p>When the gauge turns yellow, plan to expand storage. When it turns red, act immediately, because VictoriaMetrics stops storing new metrics when the volume is full, which leaves gaps in all your dashboards.</p>
-<h2 id="service-availability">Service Availability<a class="headerlink" href="#service-availability" title="Permanent link">&para;</a></h2>
+<h2 id="service-availability">Service Availability<a data-markdown-ignore class="headerlink" href="#service-availability" title="Permanent link">&para;</a></h2>
 <p>Shows how healthy each component was over time.</p>
-<h3 id="service-availability-by-component">Service Availability by Component<a class="headerlink" href="#service-availability-by-component" title="Permanent link">&para;</a></h3>
+<h3 id="service-availability-by-component">Service Availability by Component<a data-markdown-ignore class="headerlink" href="#service-availability-by-component" title="Permanent link">&para;</a></h3>
 <p>Shows the percentage of running pods for each component (PMM, PostgreSQL, ClickHouse, VictoriaMetrics, and HAProxy) over the selected time range. Green means 100%, yellow means 75-99%, orange means 50-74%, and red means below 50%.</p>
 <p>Use this to find when a problem started and whether a component has recurring stability issues. Match drops to known events, such as upgrades or maintenance.</p>
 <p>A healthy deployment stays at 100% except for short drops during planned maintenance or upgrades. </p>
 <p>If a component drops repeatedly without a known cause, check its pod status table and the <a href="#pods-with-restarts"><strong>Pods with Restarts</strong></a> table.</p>
-<h2 id="postgresql-pods-status">PostgreSQL Pod&rsquo;s Status<a class="headerlink" href="#postgresql-pods-status" title="Permanent link">&para;</a></h2>
-<h3 id="postgresql-pods">PostgreSQL Pods<a class="headerlink" href="#postgresql-pods" title="Permanent link">&para;</a></h3>
+<h2 id="postgresql-pods-status">PostgreSQL Pod&rsquo;s Status<a data-markdown-ignore class="headerlink" href="#postgresql-pods-status" title="Permanent link">&para;</a></h2>
+<h3 id="postgresql-pods">PostgreSQL Pods<a data-markdown-ignore class="headerlink" href="#postgresql-pods" title="Permanent link">&para;</a></h3>
 <p>Shows each PostgreSQL pod with its <strong>Status</strong>, <strong>Role</strong>, and <strong>Replication</strong> state. <strong>Status</strong> is UP when the pod is ready. <strong>Role</strong> is <strong>Primary</strong> or <strong>Replica</strong>. <strong>Replication</strong> is <strong>Healthy</strong> when the pod is the primary or a replica that receives changes from it, and <strong>Not streaming</strong> when a replica has stopped receiving changes. <strong>No data</strong> means the dashboard has no metrics for that pod.</p>
 <p>Use this to see which PostgreSQL pod failed and whether replication is working. In a healthy cluster, one pod is the Primary, the others are Replicas, and all rows show <strong>UP</strong> and <strong>Healthy</strong>.</p>
 <p>If the Primary shows <strong>DOWN</strong>, PostgreSQL automatically switches to one of the replicas, which usually takes less than 10 seconds. Once the switch is done, check that another pod shows as <strong>Primary</strong>. If no pod shows as <strong>Primary</strong>, PMM can&rsquo;t save any changes.</p>
 <p>If more than one pod shows as Primary, the cluster is in a split-brain state and needs immediate attention. </p>
 <p>If a replica shows <strong>Not streaming</strong>, its copy of PMM&rsquo;s data is falling behind and it can&rsquo;t safely take over as primary. Check that replica&rsquo;s pod logs to find out why replication stopped.</p>
-<h2 id="pmm-pods-status">PMM Pod&rsquo;s Status<a class="headerlink" href="#pmm-pods-status" title="Permanent link">&para;</a></h2>
-<h3 id="pmm-pods">PMM Pods<a class="headerlink" href="#pmm-pods" title="Permanent link">&para;</a></h3>
+<h2 id="pmm-pods-status">PMM Pod&rsquo;s Status<a data-markdown-ignore class="headerlink" href="#pmm-pods-status" title="Permanent link">&para;</a></h2>
+<h3 id="pmm-pods">PMM Pods<a data-markdown-ignore class="headerlink" href="#pmm-pods" title="Permanent link">&para;</a></h3>
 <p>Shows each PMM Server replica with its <strong>Status</strong> (UP or DOWN) and <strong>Role</strong> (<strong>Leader</strong> or <strong>Follower</strong>). Replicas that are DOWN show <strong>No data</strong> in the <strong>Role</strong> column.</p>
 <p>Use this to find which replica failed and which one is the current leader. In a healthy cluster, one replica is the <strong>Leader</strong>, the others are <strong>Follower</strong>, and all rows show UP.</p>
 <p>If one replica shows <strong>DOWN</strong>, find out why and bring it back quickly. If half or more of your replicas show DOWN, PMM stops working until enough replicas recover. </p>
 <p>During a failover, the previous leader can still show as <strong>Leader</strong> while DOWN for one to two minutes. This delay is expected. The current leader is the replica that shows both UP and <strong>Leader</strong>.</p>
-<h3 id="clickhouse-pods">ClickHouse Pods<a class="headerlink" href="#clickhouse-pods" title="Permanent link">&para;</a></h3>
+<h3 id="clickhouse-pods">ClickHouse Pods<a data-markdown-ignore class="headerlink" href="#clickhouse-pods" title="Permanent link">&para;</a></h3>
 <p>Shows each ClickHouse pod with its <strong>Component</strong> (<code>pmmdb</code> for database nodes, <code>keeper</code> for Keeper nodes), <strong>Status</strong> (UP when the pod is ready), and <strong>Role</strong>. Keeper nodes show <strong>Leader</strong> or <strong>Follower</strong>, and database nodes show <strong>Replica</strong>. The table doesn&rsquo;t show how data is split across shards.</p>
 <p>Use this to see which ClickHouse node failed. Database nodes store QAN data. Keeper nodes coordinate the cluster, and one of them is the Leader.</p>
 <p>If a database node is DOWN, QAN keeps working with reduced capacity. If a Keeper node is DOWN, a new Keeper leader is elected within seconds, but ClickHouse stops working when half or more of the Keeper nodes are down. Bring failed Keeper nodes back first.</p>
-<h3 id="victoriametrics-pods">VictoriaMetrics Pods<a class="headerlink" href="#victoriametrics-pods" title="Permanent link">&para;</a></h3>
+<h3 id="victoriametrics-pods">VictoriaMetrics Pods<a data-markdown-ignore class="headerlink" href="#victoriametrics-pods" title="Permanent link">&para;</a></h3>
 <p>Shows each VictoriaMetrics pod with its <strong>Component</strong> and <strong>Status</strong>. UP means Kubernetes reports the pod as running.</p>
 <p>Use this to find which VictoriaMetrics pods failed after the <a href="#victoriametrics-components"><strong>VictoriaMetrics Components</strong></a> panel shows a problem.</p>
 <p>Check <code>vmstorage</code> pods first, because each one stores part of your metrics and too many failures cause data loss. Next, check <code>vminsert</code> pods, because failures there leave gaps in data collection. </p>
 <p>Failed <code>vmselect</code>, <code>vmagent</code>, or <code>vmauth</code> pods slow down dashboards or metric collection but don&rsquo;t lose stored data.</p>
-<h2 id="haproxy-pods-status">HAProxy Pod&rsquo;s Status<a class="headerlink" href="#haproxy-pods-status" title="Permanent link">&para;</a></h2>
-<h3 id="haproxy-instances">HAProxy Instances<a class="headerlink" href="#haproxy-instances" title="Permanent link">&para;</a></h3>
+<h2 id="haproxy-pods-status">HAProxy Pod&rsquo;s Status<a data-markdown-ignore class="headerlink" href="#haproxy-pods-status" title="Permanent link">&para;</a></h2>
+<h3 id="haproxy-instances">HAProxy Instances<a data-markdown-ignore class="headerlink" href="#haproxy-instances" title="Permanent link">&para;</a></h3>
 <p>Shows each HAProxy pod with its <strong>Status</strong>. UP means Kubernetes reports the pod as running.</p>
 <p>Use this to find which HAProxy pods failed.</p>
 <p>If one pod is DOWN, PMM stays reachable through the remaining pods. If all pods are DOWN, you can&rsquo;t open the PMM UI or use the PMM API. Check the pod logs to find out whether the cause is configuration, resource limits, or connectivity.</p>
-<h3 id="haproxy-backend-servers">HAProxy Backend Servers<a class="headerlink" href="#haproxy-backend-servers" title="Permanent link">&para;</a></h3>
+<h3 id="haproxy-backend-servers">HAProxy Backend Servers<a data-markdown-ignore class="headerlink" href="#haproxy-backend-servers" title="Permanent link">&para;</a></h3>
 <p>Shows each server that HAProxy sends traffic to, grouped by <strong>Backend</strong> and <strong>Service</strong>, with its <strong>Status</strong> (UP or DOWN).</p>
 <p>Use this to check which PMM services are reachable and receiving traffic.</p>
 <p>For PMM Server, only the current leader shows UP at a time. The other PMM Server pods show DOWN on purpose, because only the leader accepts traffic. If you see no PMM Server entry showing UP, your cluster has no active leader and the PMM UI is unreachable.</p>
 <p>For all other services, a brief DOWN during a pod restart is normal. If an entry stays DOWN for more than a few minutes, check the pod status tables for that component to find out what went wrong.</p>
-<h2 id="dashboard-usage-tips">Dashboard usage tips<a class="headerlink" href="#dashboard-usage-tips" title="Permanent link">&para;</a></h2>
-<h3 id="filters">Filters<a class="headerlink" href="#filters" title="Permanent link">&para;</a></h3>
+<h2 id="dashboard-usage-tips">Dashboard usage tips<a data-markdown-ignore class="headerlink" href="#dashboard-usage-tips" title="Permanent link">&para;</a></h2>
+<h3 id="filters">Filters<a data-markdown-ignore class="headerlink" href="#filters" title="Permanent link">&para;</a></h3>
 <p>The <strong>Namespace</strong> filter lists only namespaces that run PMM HA.</p>
-<h3 id="investigation-workflow">Investigation workflow<a class="headerlink" href="#investigation-workflow" title="Permanent link">&para;</a></h3>
+<h3 id="investigation-workflow">Investigation workflow<a data-markdown-ignore class="headerlink" href="#investigation-workflow" title="Permanent link">&para;</a></h3>
 <p class="power-number">When you notice problems, follow this approach to quickly figure out what&rsquo;s wrong:</p>
 <ol>
 <li>Start with the <strong>Overall System Health</strong> gauge. If it&rsquo;s below 95%, something&rsquo;s wrong.</li>
@@ -17234,14 +17234,14 @@ Increase the pod&rsquo;s memory limit in your Helm values, or find out what&rsqu
 <li>Check <strong>Resource Usage</strong> to see if pods ran out of CPU, memory, or storage.</li>
 <li>Review <strong>Service Availability</strong> timeline to see when things started going wrong.</li>
 </ol>
-<h4 id="common-patterns">Common patterns<a class="headerlink" href="#common-patterns" title="Permanent link">&para;</a></h4>
+<h4 id="common-patterns">Common patterns<a data-markdown-ignore class="headerlink" href="#common-patterns" title="Permanent link">&para;</a></h4>
 <ul>
 <li><strong>Storage full</strong>: Red storage gauges + pods crashing = expand storage immediately</li>
 <li><strong>Resource exhaustion</strong>: High CPU/memory + pod restarts = increase resource limits</li>
 <li><strong>Network issues</strong>: Multiple components partially down + high restart counts = investigate cluster networking</li>
 <li><strong>Single pod failure</strong>: One component&rsquo;s health percentage is below 100% but no restarts = stuck pod requiring manual intervention</li>
 </ul>
-<h2 id="related-alert-rules">Related alert rules<a class="headerlink" href="#related-alert-rules" title="Permanent link">&para;</a></h2>
+<h2 id="related-alert-rules">Related alert rules<a data-markdown-ignore class="headerlink" href="#related-alert-rules" title="Permanent link">&para;</a></h2>
 <p>PMM HA Cluster creates <a href="../../alert/templates_list.html#pmm_ha_alerts">built-in alert rules</a> for failure scenarios such as a missing leader, split-brain, and quorum at risk. Configure a <a href="../../alert/contact_points.html">contact point</a> to receive notifications without watching this dashboard.</p>
 
 

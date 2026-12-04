@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-pxc-galera-node-summary.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-pxc-galera-node-summary.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-pxc-galera-node-summary.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16424,29 +16424,29 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="pxcgalera-node-summary">PXC/Galera Node Summary<a class="headerlink" href="#pxcgalera-node-summary" title="Permanent link">&para;</a></h1>
+<h1 id="pxcgalera-node-summary">PXC/Galera Node Summary<a data-markdown-ignore class="headerlink" href="#pxcgalera-node-summary" title="Permanent link">&para;</a></h1>
 <p><img alt="!image" src="../../images/PMM_PXC_Galera_Node_Summary.jpg" /></p>
-<h2 id="galera-replication-latency">Galera Replication Latency<a class="headerlink" href="#galera-replication-latency" title="Permanent link">&para;</a></h2>
+<h2 id="galera-replication-latency">Galera Replication Latency<a data-markdown-ignore class="headerlink" href="#galera-replication-latency" title="Permanent link">&para;</a></h2>
 <p>Shows figures for the replication latency on group communication. It measures latency from the time point when a message is sent out to the time point when a message is received. As replication is a group operation, this essentially gives you the slowest ACK and longest RTT in the cluster.</p>
-<h2 id="galera-replication-queues">Galera Replication Queues<a class="headerlink" href="#galera-replication-queues" title="Permanent link">&para;</a></h2>
+<h2 id="galera-replication-queues">Galera Replication Queues<a data-markdown-ignore class="headerlink" href="#galera-replication-queues" title="Permanent link">&para;</a></h2>
 <p>Shows the length of receive and send queues.</p>
-<h2 id="galera-cluster-size">Galera Cluster Size<a class="headerlink" href="#galera-cluster-size" title="Permanent link">&para;</a></h2>
+<h2 id="galera-cluster-size">Galera Cluster Size<a data-markdown-ignore class="headerlink" href="#galera-cluster-size" title="Permanent link">&para;</a></h2>
 <p>Shows the number of members currently connected to the cluster.</p>
-<h2 id="galera-flow-control">Galera Flow Control<a class="headerlink" href="#galera-flow-control" title="Permanent link">&para;</a></h2>
+<h2 id="galera-flow-control">Galera Flow Control<a data-markdown-ignore class="headerlink" href="#galera-flow-control" title="Permanent link">&para;</a></h2>
 <p>Shows the number of <code>FC_PAUSE</code> events sent/received. They are sent by a node when its replication queue gets too full. If a node is sending out FC messages it indicates a problem.</p>
-<h2 id="galera-parallelization-efficiency">Galera Parallelization Efficiency<a class="headerlink" href="#galera-parallelization-efficiency" title="Permanent link">&para;</a></h2>
+<h2 id="galera-parallelization-efficiency">Galera Parallelization Efficiency<a data-markdown-ignore class="headerlink" href="#galera-parallelization-efficiency" title="Permanent link">&para;</a></h2>
 <p>Shows the average distances between highest and lowest seqno that are concurrently applied, committed and can be possibly applied in parallel (potential degree of parallelization).</p>
-<h2 id="galera-writing-conflicts">Galera Writing Conflicts<a class="headerlink" href="#galera-writing-conflicts" title="Permanent link">&para;</a></h2>
+<h2 id="galera-writing-conflicts">Galera Writing Conflicts<a data-markdown-ignore class="headerlink" href="#galera-writing-conflicts" title="Permanent link">&para;</a></h2>
 <p>Shows the number of local transactions being committed on this node that failed certification (some other node had a commit that conflicted with ours) – client received deadlock error on commit and also the number of local transactions in flight on this node that were aborted because they locked something an applier thread needed – deadlock error anywhere in an open transaction. Spikes in the graph may indicate writing to the same table potentially the same rows from 2 nodes.</p>
-<h2 id="available-downtime-before-sst-required">Available Downtime before SST Required<a class="headerlink" href="#available-downtime-before-sst-required" title="Permanent link">&para;</a></h2>
+<h2 id="available-downtime-before-sst-required">Available Downtime before SST Required<a data-markdown-ignore class="headerlink" href="#available-downtime-before-sst-required" title="Permanent link">&para;</a></h2>
 <p>Shows for how long the node can be taken out of the cluster before SST is required. SST is a full state transfer method.</p>
-<h2 id="galera-writeset-count">Galera Writeset Count<a class="headerlink" href="#galera-writeset-count" title="Permanent link">&para;</a></h2>
+<h2 id="galera-writeset-count">Galera Writeset Count<a data-markdown-ignore class="headerlink" href="#galera-writeset-count" title="Permanent link">&para;</a></h2>
 <p>Shows the count of transactions received from the cluster (any other node) and replicated to the cluster (from this node).</p>
-<h2 id="galera-writeset-size">Galera Writeset Size<a class="headerlink" href="#galera-writeset-size" title="Permanent link">&para;</a></h2>
+<h2 id="galera-writeset-size">Galera Writeset Size<a data-markdown-ignore class="headerlink" href="#galera-writeset-size" title="Permanent link">&para;</a></h2>
 <p>Shows the average transaction size received/replicated.</p>
-<h2 id="galera-writeset-traffic">Galera Writeset Traffic<a class="headerlink" href="#galera-writeset-traffic" title="Permanent link">&para;</a></h2>
+<h2 id="galera-writeset-traffic">Galera Writeset Traffic<a data-markdown-ignore class="headerlink" href="#galera-writeset-traffic" title="Permanent link">&para;</a></h2>
 <p>Shows the bytes of data received from the cluster (any other node) and replicated to the cluster (from this node).</p>
-<h2 id="galera-network-usage-hourly">Galera Network Usage Hourly<a class="headerlink" href="#galera-network-usage-hourly" title="Permanent link">&para;</a></h2>
+<h2 id="galera-network-usage-hourly">Galera Network Usage Hourly<a data-markdown-ignore class="headerlink" href="#galera-network-usage-hourly" title="Permanent link">&para;</a></h2>
 <p>Shows the bytes of data received from the cluster (any other node) and replicated to the cluster (from this node).</p>
 
 

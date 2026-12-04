@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-pxc-galera-cluster-summary.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-pxc-galera-cluster-summary.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-pxc-galera-cluster-summary.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16512,53 +16512,53 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="pxcgalera-cluster-summary">PXC/Galera Cluster Summary<a class="headerlink" href="#pxcgalera-cluster-summary" title="Permanent link">&para;</a></h1>
+<h1 id="pxcgalera-cluster-summary">PXC/Galera Cluster Summary<a data-markdown-ignore class="headerlink" href="#pxcgalera-cluster-summary" title="Permanent link">&para;</a></h1>
 <p>This dashboard shows replication health and traffic metrics for your Percona XtraDB Cluster or Galera cluster. It covers cluster size, writeset throughput, flow control activity, queue depths, transaction counts, IST progress, and replication latency.</p>
 <p>Use it to monitor cluster stability, detect flow control pressure, and diagnose replication lag across cluster members.</p>
 <p><img alt="PXC/Galera Cluster Summary dashboard" src="../../images/pxc-galera-cluster-summary.png" /></p>
-<h2 id="percona-xtradb-galera-cluster-size">Percona XtraDB / Galera cluster size<a class="headerlink" href="#percona-xtradb-galera-cluster-size" title="Permanent link">&para;</a></h2>
+<h2 id="percona-xtradb-galera-cluster-size">Percona XtraDB / Galera cluster size<a data-markdown-ignore class="headerlink" href="#percona-xtradb-galera-cluster-size" title="Permanent link">&para;</a></h2>
 <p>Shows the number of nodes currently active in the cluster over time.</p>
 <p>A drop in cluster size means one or more nodes left the cluster — through a crash, a network partition, or a deliberate shutdown. A value of 1 means the cluster has lost quorum or is operating in a split-brain scenario and needs immediate attention.</p>
-<h2 id="flow-control-messages-sent">Flow control messages sent<a class="headerlink" href="#flow-control-messages-sent" title="Permanent link">&para;</a></h2>
+<h2 id="flow-control-messages-sent">Flow control messages sent<a data-markdown-ignore class="headerlink" href="#flow-control-messages-sent" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of flow control messages sent per second, broken down by cluster member.</p>
 <p>Galera uses flow control to slow down the primary when a node&rsquo;s receive queue fills up faster than it can apply writesets. Any non-zero value means at least one node is struggling to keep up and is throttling the entire cluster&rsquo;s write throughput. A sustained or rising rate points to an underpowered node or excessive write load.</p>
-<h2 id="writeset-inbound-traffic">Writeset inbound traffic<a class="headerlink" href="#writeset-inbound-traffic" title="Permanent link">&para;</a></h2>
+<h2 id="writeset-inbound-traffic">Writeset inbound traffic<a data-markdown-ignore class="headerlink" href="#writeset-inbound-traffic" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of writeset data received from other cluster members in bytes per second, stacked by service.</p>
 <p>This is the replication traffic flowing into each node. A sudden spike means another node committed a large transaction or a burst of transactions. Sustained high inbound traffic alongside a growing receive queue suggests the node cannot apply changes fast enough.</p>
-<h2 id="writeset-outbound-traffic">Writeset outbound traffic<a class="headerlink" href="#writeset-outbound-traffic" title="Permanent link">&para;</a></h2>
+<h2 id="writeset-outbound-traffic">Writeset outbound traffic<a data-markdown-ignore class="headerlink" href="#writeset-outbound-traffic" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of writeset data replicated to other cluster members in bytes per second, stacked by service.</p>
 <p>This is the traffic originating from each node&rsquo;s own writes. Compare with <strong>Writeset Inbound Traffic</strong> to understand which nodes are primarily writers versus readers in your workload.</p>
-<h2 id="receive-queue">Receive queue<a class="headerlink" href="#receive-queue" title="Permanent link">&para;</a></h2>
+<h2 id="receive-queue">Receive queue<a data-markdown-ignore class="headerlink" href="#receive-queue" title="Permanent link">&para;</a></h2>
 <p>Shows the average number of writesets waiting in each node&rsquo;s receive queue over time.</p>
 <p>The receive queue holds writesets that have been received from the cluster but not yet applied locally. A queue above zero means the node is falling behind. A growing queue is an early indicator of replication lag and may trigger flow control if it reaches the high limit. Check <strong>FC Trigger High Limit</strong> to see what threshold applies.</p>
-<h2 id="send-queue">Send queue<a class="headerlink" href="#send-queue" title="Permanent link">&para;</a></h2>
+<h2 id="send-queue">Send queue<a data-markdown-ignore class="headerlink" href="#send-queue" title="Permanent link">&para;</a></h2>
 <p>Shows the average number of writesets waiting in each node&rsquo;s send queue over time.</p>
 <p>The send queue holds locally committed transactions waiting to be replicated to other cluster members. A non-zero send queue means the network or remote nodes are not consuming writesets fast enough. A persistently growing send queue can indicate network saturation or slow receiving nodes.</p>
-<h2 id="transactions-received">Transactions received<a class="headerlink" href="#transactions-received" title="Permanent link">&para;</a></h2>
+<h2 id="transactions-received">Transactions received<a data-markdown-ignore class="headerlink" href="#transactions-received" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of transactions received from other cluster members per second.</p>
 <p>Use this alongside <strong>Writeset Inbound Traffic</strong> to understand whether high inbound byte volume comes from many small transactions or fewer large ones. A rising rate with stable byte volume means transaction count is increasing but individual transactions are small.</p>
-<h2 id="transactions-replicated">Transactions replicated<a class="headerlink" href="#transactions-replicated" title="Permanent link">&para;</a></h2>
+<h2 id="transactions-replicated">Transactions replicated<a data-markdown-ignore class="headerlink" href="#transactions-replicated" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of transactions replicated to other cluster members per second.</p>
 <p>This reflects write activity originating on each node. Compare with <strong>Transactions Received</strong> to see the balance between local writes and replicated writes across your cluster.</p>
-<h2 id="average-incoming-transaction-size">Average incoming transaction size<a class="headerlink" href="#average-incoming-transaction-size" title="Permanent link">&para;</a></h2>
+<h2 id="average-incoming-transaction-size">Average incoming transaction size<a data-markdown-ignore class="headerlink" href="#average-incoming-transaction-size" title="Permanent link">&para;</a></h2>
 <p>Shows the average size in bytes of writesets received from other cluster members.</p>
 <p>A rising average size means incoming transactions are getting larger, which increases the time needed to apply each writeset and puts more pressure on the receive queue. Large transactions are a common cause of flow control events.</p>
-<h2 id="average-replicated-transaction-size">Average replicated transaction size<a class="headerlink" href="#average-replicated-transaction-size" title="Permanent link">&para;</a></h2>
+<h2 id="average-replicated-transaction-size">Average replicated transaction size<a data-markdown-ignore class="headerlink" href="#average-replicated-transaction-size" title="Permanent link">&para;</a></h2>
 <p>Shows the average size in bytes of writesets replicated from each node to the rest of the cluster.</p>
 <p>Use this alongside <strong>Average Incoming Transaction Size</strong> to compare the write patterns of different cluster members. A node with consistently larger outbound transaction sizes is likely running bulk operations or large writes.</p>
-<h2 id="fc-trigger-low-limit">FC trigger low limit<a class="headerlink" href="#fc-trigger-low-limit" title="Permanent link">&para;</a></h2>
+<h2 id="fc-trigger-low-limit">FC trigger low limit<a data-markdown-ignore class="headerlink" href="#fc-trigger-low-limit" title="Permanent link">&para;</a></h2>
 <p>Shows the low threshold of the flow control interval over time, per cluster member.</p>
 <p>When the receive queue drops below this value, flow control pauses and the cluster resumes normal write throughput. Use this alongside <strong>FC Trigger High Limit</strong> and <strong>Receive Queue</strong> to understand how flow control is being triggered and released on each node.</p>
-<h2 id="fc-trigger-high-limit">FC trigger high limit<a class="headerlink" href="#fc-trigger-high-limit" title="Permanent link">&para;</a></h2>
+<h2 id="fc-trigger-high-limit">FC trigger high limit<a data-markdown-ignore class="headerlink" href="#fc-trigger-high-limit" title="Permanent link">&para;</a></h2>
 <p>Shows the high threshold of the flow control interval over time, per cluster member.</p>
 <p>When a node&rsquo;s receive queue exceeds this value, it sends flow control messages to slow down the cluster. A high limit that is frequently reached means the node consistently struggles to keep up. Consider tuning <code>wsrep_flow_control_interval</code> or investigating the node&rsquo;s apply throughput.</p>
-<h2 id="ist-progress">IST progress<a class="headerlink" href="#ist-progress" title="Permanent link">&para;</a></h2>
+<h2 id="ist-progress">IST progress<a data-markdown-ignore class="headerlink" href="#ist-progress" title="Permanent link">&para;</a></h2>
 <p>Shows the progress of an Incremental State Transfer (IST) in sequence numbers, with three series per node: <strong>first</strong> (the starting sequence number), <strong>current</strong> (progress so far), and <strong>last</strong> (the target sequence number).</p>
 <p>IST happens when a node rejoins the cluster after a short absence and needs to catch up on missed transactions without a full SST. When <strong>current</strong> equals <strong>last</strong>, the IST is complete and the node is back in sync. A <strong>current</strong> value that stops moving means the IST has stalled. This panel only shows data when an IST is actively in progress.</p>
-<h2 id="average-galera-replication-latency">Average Galera replication latency<a class="headerlink" href="#average-galera-replication-latency" title="Permanent link">&para;</a></h2>
+<h2 id="average-galera-replication-latency">Average Galera replication latency<a data-markdown-ignore class="headerlink" href="#average-galera-replication-latency" title="Permanent link">&para;</a></h2>
 <p>Shows the average round-trip latency in seconds for Galera group communication over time, per cluster member.</p>
 <p>Galera uses the EVS protocol to replicate writesets across all nodes before committing. Higher average latency means each transaction waits longer before it can commit, which directly increases application-level write latency. Network congestion, a slow node, or geographic distance between members are common causes.</p>
-<h2 id="maximum-galera-replication-latency">Maximum Galera replication latency<a class="headerlink" href="#maximum-galera-replication-latency" title="Permanent link">&para;</a></h2>
+<h2 id="maximum-galera-replication-latency">Maximum Galera replication latency<a data-markdown-ignore class="headerlink" href="#maximum-galera-replication-latency" title="Permanent link">&para;</a></h2>
 <p>Shows the maximum round-trip latency in seconds for Galera group communication within each measurement interval, per cluster member. Values are plotted as individual data points to highlight spikes.</p>
 <p>The maximum latency captures the worst-case commit delay experienced during each interval. Occasional spikes above the average are normal, but a maximum that is consistently many times higher than the average points to intermittent network issues or GC pauses on a cluster member. Use this alongside <strong>Average Galera Replication Latency</strong> to distinguish steady-state latency from outliers.</p>
 

@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-network.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-network.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-network.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16278,16 +16278,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 
   <h1>Network</h1>
 
-<h2 id="valkeyredis-network">Valkey/Redis Network<a class="headerlink" href="#valkeyredis-network" title="Permanent link">&para;</a></h2>
+<h2 id="valkeyredis-network">Valkey/Redis Network<a data-markdown-ignore class="headerlink" href="#valkeyredis-network" title="Permanent link">&para;</a></h2>
 <p>This dashboard monitors network traffic patterns for Valkey/Redis instances, tracking inbound and outbound bandwidth consumption. </p>
 <p>Use it to identify traffic trends, detect bandwidth bottlenecks, and understand the balance between read and write network activity across services.</p>
 <p><img alt="!Valkey/Redis Network dashboard" src="../../images/Valkey_network.png" /></p>
-<h2 id="network-io">Network IO<a class="headerlink" href="#network-io" title="Permanent link">&para;</a></h2>
-<h3 id="service-name-network-input">[Service name] - Network Input<a class="headerlink" href="#service-name-network-input" title="Permanent link">&para;</a></h3>
+<h2 id="network-io">Network IO<a data-markdown-ignore class="headerlink" href="#network-io" title="Permanent link">&para;</a></h2>
+<h3 id="service-name-network-input">[Service name] - Network Input<a data-markdown-ignore class="headerlink" href="#service-name-network-input" title="Permanent link">&para;</a></h3>
 <p>Displays the rate of incoming network traffic in bytes per second for each service.</p>
 <p>Use this to monitor inbound network bandwidth consumption and identify traffic patterns. High input rates may indicate heavy write operations, large value retrievals, or increased client activity. </p>
 <p>The legend shows mean, max, and min rates to help identify typical traffic levels and peak demands. Compare input with output rates to understand bidirectional traffic balance. Sudden spikes may indicate bulk operations or traffic surges requiring investigation.</p>
-<h3 id="service-name-network-output">[Service name] - Network Output<a class="headerlink" href="#service-name-network-output" title="Permanent link">&para;</a></h3>
+<h3 id="service-name-network-output">[Service name] - Network Output<a data-markdown-ignore class="headerlink" href="#service-name-network-output" title="Permanent link">&para;</a></h3>
 <p>Displays the rate of outgoing network traffic in bytes per second for each service.</p>
 <p>Use this to monitor outbound network bandwidth consumption and identify data transfer patterns. High output rates typically indicate heavy read operations, large result sets being returned to clients, or replication traffic. </p>
 <p>The legend shows mean, max, and min rates to help identify typical traffic levels and peak demands. Compare output with input rates to understand traffic balance. Read-heavy workloads show higher output, while write-heavy workloads show higher input.</p>

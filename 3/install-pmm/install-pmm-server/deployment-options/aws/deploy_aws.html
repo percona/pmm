@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/aws/deploy_aws.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/aws/deploy_aws.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/aws/deploy_aws.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16376,9 +16376,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="deploy-pmm-server-on-aws">Deploy PMM Server on AWS<a class="headerlink" href="#deploy-pmm-server-on-aws" title="Permanent link">&para;</a></h1>
+<h1 id="deploy-pmm-server-on-aws">Deploy PMM Server on AWS<a data-markdown-ignore class="headerlink" href="#deploy-pmm-server-on-aws" title="Permanent link">&para;</a></h1>
 <p>After <a href="plan_aws.html">planning your instance size, storage, and network requirements</a>, deploy PMM Server from AWS Marketplace to get monitoring running.</p>
-<h2 id="launch-pmm-server-from-aws-marketplace">Launch PMM Server from  AWS Marketplace<a class="headerlink" href="#launch-pmm-server-from-aws-marketplace" title="Permanent link">&para;</a></h2>
+<h2 id="launch-pmm-server-from-aws-marketplace">Launch PMM Server from  AWS Marketplace<a data-markdown-ignore class="headerlink" href="#launch-pmm-server-from-aws-marketplace" title="Permanent link">&para;</a></h2>
 <p class="power-number">To launch  PMM Server via AWS Marketplace:</p>
 <ol>
 <li>
@@ -16415,7 +16415,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Assign a meaningful name to the instance to help distinguish it from others in your environment.</p>
 </li>
 </ol>
-<h3 id="access-the-ec2-console">Access the EC2 console<a class="headerlink" href="#access-the-ec2-console" title="Permanent link">&para;</a></h3>
+<h3 id="access-the-ec2-console">Access the EC2 console<a data-markdown-ignore class="headerlink" href="#access-the-ec2-console" title="Permanent link">&para;</a></h3>
 <p class="power-number">Monitor the deployment progress and access your instance through the EC2 console:</p>
 <ol>
 <li>
@@ -16426,7 +16426,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ol>
 <p><img alt="EC2 Console Instance List" src="../../../../images/aws-marketplace.ec2-console.pmm.1.png" /></p>
-<h4 id="monitor-instance-status">Monitor instance status<a class="headerlink" href="#monitor-instance-status" title="Permanent link">&para;</a></h4>
+<h4 id="monitor-instance-status">Monitor instance status<a data-markdown-ignore class="headerlink" href="#monitor-instance-status" title="Permanent link">&para;</a></h4>
 <p>Monitor your instance deployment progress through its status checks:</p>
 <table>
 <thead>
@@ -16454,7 +16454,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="initial-pmm-server-access">Initial PMM Server access<a class="headerlink" href="#initial-pmm-server-access" title="Permanent link">&para;</a></h2>
+<h2 id="initial-pmm-server-access">Initial PMM Server access<a data-markdown-ignore class="headerlink" href="#initial-pmm-server-access" title="Permanent link">&para;</a></h2>
 <p class="power-number">Once your instance status shows &ldquo;Running&rdquo; and passes all status checks in the AWS console:</p>
 <ol>
 <li>
@@ -16473,12 +16473,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Change the default password to one that meets the <a href="../../../../admin/manage-users/add_users.html#password-requirements">password requirements</a>, then use the new credentials to log in to the PMM Server home page. You will reuse these credentials when configuring PMM Clients on other hosts.</p>
 </li>
 </ol>
-<h2 id="configure-pmm-server-and-ip-settings">Configure PMM Server and IP settings<a class="headerlink" href="#configure-pmm-server-and-ip-settings" title="Permanent link">&para;</a></h2>
+<h2 id="configure-pmm-server-and-ip-settings">Configure PMM Server and IP settings<a data-markdown-ignore class="headerlink" href="#configure-pmm-server-and-ip-settings" title="Permanent link">&para;</a></h2>
 <p>After initial access, configure your PMM Server&rsquo;s security groups and IP addressing.</p>
-<h3 id="ssh-access">SSH access<a class="headerlink" href="#ssh-access" title="Permanent link">&para;</a></h3>
+<h3 id="ssh-access">SSH access<a data-markdown-ignore class="headerlink" href="#ssh-access" title="Permanent link">&para;</a></h3>
 <p>For SSH access instructions, see <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/AccessingInstancesLinux.html">Connecting to Your Linux Instance Using SSH</a>.</p>
 <p>Replace the user name <code>ec2-user</code> with <code>admin</code>. You can also add SSH keys later through the <strong>Configuration &gt; Settings &gt; SSH Key</strong> page.</p>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <p>With your PMM Server deployed and accessible:</p>
 <ul>
 <li><a href="configure_aws.html">Configure PMM Server</a> for security and authentication</li>

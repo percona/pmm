@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/dashboard-inventory.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/dashboard-inventory.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/dashboard-inventory.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16656,18 +16656,18 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="about-pmm-inventory">About PMM Inventory<a class="headerlink" href="#about-pmm-inventory" title="Permanent link">&para;</a></h1>
+<h1 id="about-pmm-inventory">About PMM Inventory<a data-markdown-ignore class="headerlink" href="#about-pmm-inventory" title="Permanent link">&para;</a></h1>
 <p>Use the <strong>Inventory</strong> page to check that PMM monitors your databases, find the services and nodes that you&rsquo;re working on, export your services to a CSV file, change how PMM monitors a service, and remove what you no longer monitor.</p>
 <p><strong>Inventory</strong> lists every node, service and agent registered in PMM. A node hosts services, and the agents on the node collect the data of the node and its services.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p><strong>Inventory</strong> appears in the main menu only for users with the <a href="../admin/roles/index.html">Admin role</a>. If you manage the services that PMM monitors but don&rsquo;t see <strong>Inventory</strong>, ask a PMM Admin to give you the Admin role.</p>
-<h2 id="open-the-inventory-page">Open the Inventory page<a class="headerlink" href="#open-the-inventory-page" title="Permanent link">&para;</a></h2>
+<h2 id="open-the-inventory-page">Open the Inventory page<a data-markdown-ignore class="headerlink" href="#open-the-inventory-page" title="Permanent link">&para;</a></h2>
 <p>Click <strong>Inventory</strong> in the main menu. The <strong>Services</strong> tab opens, with the monitored services and the nodes that they run on. The <strong>Nodes</strong> tab lists the nodes, with the services and agents on each one. </p>
 <p>To open a tab directly, go to <strong>Inventory &gt; Services</strong> or <strong>Inventory &gt; Nodes</strong>.</p>
 <p><img alt="PMM Inventory Services tab" src="../images/PMM_Inventory_Services.png" /></p>
-<h2 id="add-a-service">Add a service<a class="headerlink" href="#add-a-service" title="Permanent link">&para;</a></h2>
+<h2 id="add-a-service">Add a service<a data-markdown-ignore class="headerlink" href="#add-a-service" title="Permanent link">&para;</a></h2>
 <p>To start monitoring another database, click <strong>Add Service</strong> on the <strong>Services</strong> tab, or go to <strong>Inventory &gt; Add service</strong>, then <a href="../install-pmm/install-pmm-client/connect-database/index.html">connect your database</a>.</p>
-<h2 id="check-that-your-databases-are-monitored">Check that your databases are monitored<a class="headerlink" href="#check-that-your-databases-are-monitored" title="Permanent link">&para;</a></h2>
+<h2 id="check-that-your-databases-are-monitored">Check that your databases are monitored<a data-markdown-ignore class="headerlink" href="#check-that-your-databases-are-monitored" title="Permanent link">&para;</a></h2>
 <p>After you add a database, or when its dashboards or Query Analytics show no data, check in <strong>Inventory</strong> whether the database is running and whether PMM collects its data.</p>
 <p class="power-number">To check a service:</p>
 <ol>
@@ -16682,7 +16682,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ol>
 <p>To check a node, use the <strong>Nodes</strong> tab the same way. It has the same <strong>Status</strong> and <strong>Monitoring</strong> columns.</p>
-<h3 id="what-the-statuses-mean">What the statuses mean<a class="headerlink" href="#what-the-statuses-mean" title="Permanent link">&para;</a></h3>
+<h3 id="what-the-statuses-mean">What the statuses mean<a data-markdown-ignore class="headerlink" href="#what-the-statuses-mean" title="Permanent link">&para;</a></h3>
 <p>Use these values to find out what&rsquo;s wrong with a service or node. To see the status descriptions in PMM, hover over <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11 9h2V7h-2m1 13c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8m0-18A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2m-1 15h2v-6h-2z"/></svg></span> in the <strong>Status</strong> column header on the <strong>Services</strong> tab.</p>
 <p><a id="service-and-node-status"></a></p>
 <p>The <strong>Status</strong> of a service or node shows whether the database or node is available:</p>
@@ -16700,7 +16700,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Failed</strong>: one or more agents that are expected to run aren&rsquo;t running.</li>
 </ul>
 <p>Some agents are disabled by design, so they don&rsquo;t cause <strong>Warning</strong>. The <strong>Real-Time Analytics MongoDB agent</strong> is disabled when no Real-Time Analytics session runs. A <strong>QAN PostgreSQL pg_stat_statements agent</strong> is disabled when the service uses <code>pg_stat_monitor</code> instead.</p>
-<h3 id="check-the-agents-of-a-service-or-node">Check the agents of a service or node<a class="headerlink" href="#check-the-agents-of-a-service-or-node" title="Permanent link">&para;</a></h3>
+<h3 id="check-the-agents-of-a-service-or-node">Check the agents of a service or node<a data-markdown-ignore class="headerlink" href="#check-the-agents-of-a-service-or-node" title="Permanent link">&para;</a></h3>
 <p>When the <strong>Monitoring</strong> status shows <strong>Warning</strong> or <strong>Failed</strong>, the agent list shows which agent stopped. Each binary that runs on a client, such as an exporter or a Query Analytics agent, is an agent. </p>
 <p>For example, <code>pmm-agent</code> manages the other agents on its node, <code>node_exporter</code> collects node metrics, and <code>mysqld_exporter</code> collects MySQL metrics.</p>
 <p class="power-number">To check the agents:</p>
@@ -16763,7 +16763,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="find-services-and-nodes">Find services and nodes<a class="headerlink" href="#find-services-and-nodes" title="Permanent link">&para;</a></h2>
+<h2 id="find-services-and-nodes">Find services and nodes<a data-markdown-ignore class="headerlink" href="#find-services-and-nodes" title="Permanent link">&para;</a></h2>
 <p>When PMM monitors many databases, narrow the tables down to the services and nodes that you&rsquo;re working on. Each table and agent list has the same tools:</p>
 <ul>
 <li>click <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg></span> to search all columns</li>
@@ -16774,7 +16774,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>PMM keeps the search, filters, sort order and page number in the page URL, so you can bookmark or share a filtered view. The tables refresh every 5 seconds.</p>
 <p>To group services by their <code>cluster</code> label, turn on <strong>Organize by Clusters</strong> on the <strong>Services</strong> tab. Services without a cluster appear first, under <strong>Non-clustered services</strong>. </p>
 <p>To show the services of a cluster, click <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.58 12 13.17l4.59-4.59L18 10l-6 6-6-6z"/></svg></span> next to it. When you search or filter, PMM expands all clusters. PMM remembers this setting in your browser.</p>
-<h3 id="find-the-node-of-a-service-or-the-services-of-a-node">Find the node of a service, or the services of a node<a class="headerlink" href="#find-the-node-of-a-service-or-the-services-of-a-node" title="Permanent link">&para;</a></h3>
+<h3 id="find-the-node-of-a-service-or-the-services-of-a-node">Find the node of a service, or the services of a node<a data-markdown-ignore class="headerlink" href="#find-the-node-of-a-service-or-the-services-of-a-node" title="Permanent link">&para;</a></h3>
 <p>Services run on nodes and rely on them for resources such as CPU, memory and storage. Knowing which node hosts which service helps you avoid underused or overloaded nodes, find resource limits by comparing node and service metrics, and focus your troubleshooting on the nodes and services that an incident affects.</p>
 <ul>
 <li>To see the node that a service runs on, click its name in the <strong>Node Name</strong> column of the <strong>Services</strong> tab.</li>
@@ -16784,13 +16784,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ul>
 <p>If PMM runs as an HA Cluster, to see only the PMM Server nodes, turn on <strong>List PMM Server only nodes</strong> on the <strong>Nodes</strong> tab, or select <strong>PMM HA &gt; Identify Nodes</strong> in the main menu. A <strong>Leader</strong> or <strong>Follower</strong> badge next to each node name shows its role.</p>
-<h3 id="open-the-dashboard-or-query-analytics-of-a-service">Open the dashboard or Query Analytics of a service<a class="headerlink" href="#open-the-dashboard-or-query-analytics-of-a-service" title="Permanent link">&para;</a></h3>
+<h3 id="open-the-dashboard-or-query-analytics-of-a-service">Open the dashboard or Query Analytics of a service<a data-markdown-ignore class="headerlink" href="#open-the-dashboard-or-query-analytics-of-a-service" title="Permanent link">&para;</a></h3>
 <p>To go from a service to its data, click <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2"/></svg></span> at the end of its row, then select:</p>
 <ul>
 <li><strong>Dashboard</strong> to open the summary dashboard for the service type. External services don&rsquo;t have one.</li>
 <li><strong>QAN</strong> to open <a href="qan/index.html">Query Analytics</a> for the service. Available for MySQL, MongoDB and PostgreSQL services.</li>
 </ul>
-<h2 id="export-services-to-a-csv-file">Export services to a CSV file<a class="headerlink" href="#export-services-to-a-csv-file" title="Permanent link">&para;</a></h2>
+<h2 id="export-services-to-a-csv-file">Export services to a CSV file<a data-markdown-ignore class="headerlink" href="#export-services-to-a-csv-file" title="Permanent link">&para;</a></h2>
 <p>You can download the services as a CSV file, for example to keep an inventory report or to review the services in a spreadsheet.</p>
 <p class="power-number">To export services:</p>
 <ol>
@@ -16799,7 +16799,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Click <strong>Export</strong>. PMM downloads the file as <code>inventory_services_export_{timestamp}.csv</code>.</li>
 </ol>
 <p>If you select services that match the search and filters, the file contains only those services. Otherwise, it contains every service that matches the search and filters, in the order of the table. This includes the services on other pages and in collapsed clusters. If no service matches, <strong>Export</strong> is disabled.</p>
-<h3 id="exported-columns">Exported columns<a class="headerlink" href="#exported-columns" title="Permanent link">&para;</a></h3>
+<h3 id="exported-columns">Exported columns<a data-markdown-ignore class="headerlink" href="#exported-columns" title="Permanent link">&para;</a></h3>
 <p>Each row of the file is a service. The columns don&rsquo;t depend on which columns the table shows. The file starts with these columns:</p>
 <ul>
 <li><code>service_id</code>: the unique ID of the service</li>
@@ -16818,7 +16818,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>If a value starts with <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, a tab or a carriage return, PMM adds an apostrophe (<code>'</code>) before it. This prevents spreadsheet applications from running the value as a formula.</p>
 <p>If you process the file automatically, match columns by header name rather than by position. The label columns depend on which services you export.</p>
 <p><a id="editing-labels-for-a-service"></a></p>
-<h2 id="edit-a-service">Edit a service<a class="headerlink" href="#edit-a-service" title="Permanent link">&para;</a></h2>
+<h2 id="edit-a-service">Edit a service<a data-markdown-ignore class="headerlink" href="#edit-a-service" title="Permanent link">&para;</a></h2>
 <p>You can change how PMM monitors a service without removing the service and adding it again. The service keeps its ID, and its metrics and Query Analytics (QAN) history. For an Amazon RDS service, you can also change how PMM authenticates to AWS.</p>
 <p>The form opens with the current settings of the service and shows only the settings that apply to its type. They match the settings that <code>pmm-admin update</code> changes, except the address of the service and the environment variables of a MongoDB exporter. Depending on the type of service, you can change:</p>
 <ul>
@@ -16855,14 +16855,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ol>
 <p>If you changed the Amazon RDS credentials and the save fails, for example because the connection check fails, the credentials stay changed: PMM saves them before the other settings and shows a warning. Fix the error, then save the other settings again.</p>
 <p>Start a custom label name with a letter or an underscore, and use only letters, digits and underscores. Don&rsquo;t start it with two underscores, and don&rsquo;t leave the label value empty.</p>
-<h3 id="query-source-limits">Query source limits<a class="headerlink" href="#query-source-limits" title="Permanent link">&para;</a></h3>
+<h3 id="query-source-limits">Query source limits<a data-markdown-ignore class="headerlink" href="#query-source-limits" title="Permanent link">&para;</a></h3>
 <p>Some services can&rsquo;t use every query source:</p>
 <ul>
 <li>On an Amazon RDS or Azure node, only the query source that adding the service sets up is available: <strong>Performance Schema</strong> for MySQL and <strong>pg_stat_statements</strong> for PostgreSQL.</li>
 <li>The query source of PMM Server&rsquo;s internal PostgreSQL can&rsquo;t be changed here. To turn its QAN on or off, <a href="qan/QAN-stored-metrics.html#monitor-pmm-servers-internal-postgresql">monitor PMM Server&rsquo;s internal PostgreSQL</a> instead.</li>
 <li>If you select <strong>pg_stat_monitor</strong> and the database doesn&rsquo;t have the <code>pg_stat_monitor</code> extension, PMM uses <strong>pg_stat_statements</strong> instead and shows a warning.</li>
 </ul>
-<h3 id="effect-of-editing-a-service">Effect of editing a service<a class="headerlink" href="#effect-of-editing-a-service" title="Permanent link">&para;</a></h3>
+<h3 id="effect-of-editing-a-service">Effect of editing a service<a data-markdown-ignore class="headerlink" href="#effect-of-editing-a-service" title="Permanent link">&para;</a></h3>
 <p>Editing a service can affect the following PMM functions:</p>
 <ul>
 <li><strong>Monitoring</strong>: the agents of the service restart with the new settings, so expect a short gap in its metrics and QAN data.</li>
@@ -16872,12 +16872,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Dashboard data</strong>: edited labels apply only to new time series. Existing time series keep the previous labels.</li>
 <li><strong>Amazon RDS metrics</strong>: changing the credentials restarts the RDS exporter, so expect a short gap in CloudWatch metrics. If you select <strong>Host credentials</strong>, PMM stops storing AWS credentials for the service. If the PMM Client host provides no credentials, monitoring for the service stops.</li>
 </ul>
-<h2 id="change-the-alert-thresholds-of-a-node">Change the alert thresholds of a node<a class="headerlink" href="#change-the-alert-thresholds-of-a-node" title="Permanent link">&para;</a></h2>
+<h2 id="change-the-alert-thresholds-of-a-node">Change the alert thresholds of a node<a data-markdown-ignore class="headerlink" href="#change-the-alert-thresholds-of-a-node" title="Permanent link">&para;</a></h2>
 <p>When a node needs different alert thresholds from the rest of your fleet, override them for that node only: click <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2"/></svg></span> at the end of the node&rsquo;s row on the <strong>Nodes</strong> tab and select <strong>Override alert thresholds</strong>. To choose the thresholds, check how <a href="../alert/alert-thresholds.html">dynamic alert thresholds</a> work.</p>
 <p><a id="remove-items-from-the-inventory"></a></p>
-<h2 id="remove-what-you-no-longer-monitor">Remove what you no longer monitor<a class="headerlink" href="#remove-what-you-no-longer-monitor" title="Permanent link">&para;</a></h2>
+<h2 id="remove-what-you-no-longer-monitor">Remove what you no longer monitor<a data-markdown-ignore class="headerlink" href="#remove-what-you-no-longer-monitor" title="Permanent link">&para;</a></h2>
 <p>When you stop monitoring a database or a host, remove its services, nodes or agents, so that <strong>Inventory</strong> lists only what PMM monitors. Removal is permanent.</p>
-<h3 id="remove-services">Remove services<a class="headerlink" href="#remove-services" title="Permanent link">&para;</a></h3>
+<h3 id="remove-services">Remove services<a data-markdown-ignore class="headerlink" href="#remove-services" title="Permanent link">&para;</a></h3>
 <p class="power-number">To remove services:</p>
 <ol>
 <li>Go to <strong>Inventory &gt; Services</strong>.</li>
@@ -16885,7 +16885,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Select <strong>Force mode</strong>. PMM can&rsquo;t remove a service that still has agents, and Force mode removes them with the service. Force mode also removes the scheduled backups and restore history of the services, but keeps their backup artifacts.</li>
 <li>Click <strong>Yes, delete service</strong>, or <strong>Yes, delete services</strong> if you selected more than one.</li>
 </ol>
-<h3 id="remove-nodes">Remove nodes<a class="headerlink" href="#remove-nodes" title="Permanent link">&para;</a></h3>
+<h3 id="remove-nodes">Remove nodes<a data-markdown-ignore class="headerlink" href="#remove-nodes" title="Permanent link">&para;</a></h3>
 <p class="power-number">To remove nodes:</p>
 <ol>
 <li>Go to <strong>Inventory &gt; Nodes</strong>.</li>
@@ -16894,7 +16894,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Click <strong>Proceed</strong>.</li>
 </ol>
 <p>You can&rsquo;t delete PMM Server nodes from <strong>Inventory</strong>. In an HA cluster, Helm manages them, and deleting one would drop it from monitoring without stopping the pod. To add or remove replicas, <a href="../install-pmm/install-HA-clustered.html#scale-pmm-server-replicas">use <code>helm upgrade</code></a>.</p>
-<h3 id="remove-agents">Remove agents<a class="headerlink" href="#remove-agents" title="Permanent link">&para;</a></h3>
+<h3 id="remove-agents">Remove agents<a data-markdown-ignore class="headerlink" href="#remove-agents" title="Permanent link">&para;</a></h3>
 <p class="power-number">To remove agents:</p>
 <ol>
 <li><a href="#check-the-agents-of-a-service-or-node">Open the agent list</a> of the service or node.</li>

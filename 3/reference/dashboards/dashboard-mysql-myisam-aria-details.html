@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-myisam-aria-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-myisam-aria-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-myisam-aria-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16270,16 +16270,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mysql-myisamaria-details">MySQL MyISAM/Aria Details<a class="headerlink" href="#mysql-myisamaria-details" title="Permanent link">&para;</a></h1>
+<h1 id="mysql-myisamaria-details">MySQL MyISAM/Aria Details<a data-markdown-ignore class="headerlink" href="#mysql-myisamaria-details" title="Permanent link">&para;</a></h1>
 <p><img alt="!image" src="../../images/PMM_MySQL_MyISAM_Aria_Details.jpg" /></p>
-<h2 id="myisam-key-buffer-performance">MyISAM Key Buffer Performance<a class="headerlink" href="#myisam-key-buffer-performance" title="Permanent link">&para;</a></h2>
+<h2 id="myisam-key-buffer-performance">MyISAM Key Buffer Performance<a data-markdown-ignore class="headerlink" href="#myisam-key-buffer-performance" title="Permanent link">&para;</a></h2>
 <p>The <code>Key Read Ratio</code>  (<code>Key_reads</code> / <code>Key_read_requests</code>) ratio should normally be less than 0.01.</p>
 <p>The  <code>Key Write Ratio</code> (<code>Key_writes</code> / <code>Key_write_requests</code>) ratio is usually near 1 if you are using mostly updates and deletes, but might be much smaller if you tend to do updates that affect many rows at the same time or if you are using the <code>DELAY_KEY_WRITE</code> table option.</p>
-<h2 id="aria-pagecache-readswrites">Aria Pagecache Reads/Writes<a class="headerlink" href="#aria-pagecache-readswrites" title="Permanent link">&para;</a></h2>
+<h2 id="aria-pagecache-readswrites">Aria Pagecache Reads/Writes<a data-markdown-ignore class="headerlink" href="#aria-pagecache-readswrites" title="Permanent link">&para;</a></h2>
 <p>This graph is similar to InnoDB buffer pool reads/writes. <code>aria-pagecache-buffer-size</code> is the main cache for the Aria storage engine. If you see high reads/writes (physical IO), i.e. reads are close to read requests and/or writes are close to write requests you may need to increase the <code>aria-pagecache-buffer-size</code> (may need to decrease other buffers: <code>key_buffer_size</code>, <code>innodb_buffer_pool_size</code>, etc.)</p>
-<h2 id="aria-transaction-log-syncs">Aria Transaction Log Syncs<a class="headerlink" href="#aria-transaction-log-syncs" title="Permanent link">&para;</a></h2>
+<h2 id="aria-transaction-log-syncs">Aria Transaction Log Syncs<a data-markdown-ignore class="headerlink" href="#aria-transaction-log-syncs" title="Permanent link">&para;</a></h2>
 <p>This is similar to InnoDB log file syncs. If you see lots of log syncs and want to relax the durability settings you can change <code>aria_checkpoint_interval</code> (in seconds) from 30 (default) to a higher number. It is good to look at the disk IO dashboard as well.</p>
-<h2 id="aria-pagecache-blocks">Aria Pagecache Blocks<a class="headerlink" href="#aria-pagecache-blocks" title="Permanent link">&para;</a></h2>
+<h2 id="aria-pagecache-blocks">Aria Pagecache Blocks<a data-markdown-ignore class="headerlink" href="#aria-pagecache-blocks" title="Permanent link">&para;</a></h2>
 <p>This graph shows the utilization for the Aria pagecache. This is similar to InnoDB buffer pool graph. If you see all blocks are used you may consider increasing <code>aria-pagecache-buffer-size</code> (may need to decrease other buffers: <code>key_buffer_size</code>, <code>innodb_buffer_pool_size</code>, etc.)</p>
 
 

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.8.0.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.8.0.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.8.0.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17354,7 +17354,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-380">Percona Monitoring and Management 3.8.0<a class="headerlink" href="#percona-monitoring-and-management-380" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-380">Percona Monitoring and Management 3.8.0<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-380" title="Permanent link">&para;</a></h1>
 <p><strong>Release date</strong>: May 28, 2026</p>
 <p>Percona Monitoring and Management (PMM) is an open source database monitoring, management, and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. PMM empowers you to:</p>
 <ul>
@@ -17363,128 +17363,128 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>diagnose and resolve issues faster with actionable insights</li>
 <li>manage databases across on-premises, cloud, and hybrid environments</li>
 </ul>
-<h2 id="release-summary">📋 Release summary<a class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
+<h2 id="release-summary">📋 Release summary<a data-markdown-ignore class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
 <p>PMM 3.8.0 upgrades Grafana to 12.4, adds encrypted PMM dumps for safer data sharing, and continues the native PMM UI migration with an updated <strong>Settings</strong> page and refreshed visual identity.</p>
 <p>This release also improves dashboard readability and navigation across PostgreSQL, MongoDB, and Home dashboards, includes security hardening updates, and announces the deprecation of UI-based upgrades ahead of their removal in PMM 3.9.0.</p>
-<h2 id="release-highlights">✨ Release highlights<a class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
-<h3 id="grafana-124-upgrade">Grafana 12.4 upgrade<a class="headerlink" href="#grafana-124-upgrade" title="Permanent link">&para;</a></h3>
+<h2 id="release-highlights">✨ Release highlights<a data-markdown-ignore class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
+<h3 id="grafana-124-upgrade">Grafana 12.4 upgrade<a data-markdown-ignore class="headerlink" href="#grafana-124-upgrade" title="Permanent link">&para;</a></h3>
 <p>PMM 3.8.0 ships with <a href="https://grafana.com/docs/grafana/latest/whatsnew/whats-new-in-v12-0/">Grafana 12.4</a>, so you will notice several day-to-day monitoring improvements right away:</p>
 <p><strong>Less alert noise</strong>: Alert rules now support a <a href="https://grafana.com/docs/grafana/latest/whatsnew/whats-new-in-v12-0/#recovering-state-for-alert-rules"><strong>Recovering</strong> state</a>. This helps avoid repeated fire/resolved notifications when a metric keeps moving above and below an alert threshold, so you get fewer noisy alerts for spiky metrics like replication lag, query response time, and connection counts.</p>
 <p><img alt="Recovering alert state" src="../images/recovering-alert.jpg" /></p>
-<h4 id="faster-monitoring-dashboards">Faster monitoring dashboards<a class="headerlink" href="#faster-monitoring-dashboards" title="Permanent link">&para;</a></h4>
+<h4 id="faster-monitoring-dashboards">Faster monitoring dashboards<a data-markdown-ignore class="headerlink" href="#faster-monitoring-dashboards" title="Permanent link">&para;</a></h4>
 <p>Tables in PMM dashboards load, sort, and filter significantly faster. This affects dashboards across PMM including <strong>Nodes Overview</strong>, <strong>MySQL User Details</strong>, <strong>PostgreSQL Instances Overview</strong>, MongoDB, and HA/PXC <strong>Cluster Summary</strong>.</p>
-<h4 id="explore-metrics-now-opt-in">Explore metrics now opt-in<a class="headerlink" href="#explore-metrics-now-opt-in" title="Permanent link">&para;</a></h4>
+<h4 id="explore-metrics-now-opt-in">Explore metrics now opt-in<a data-markdown-ignore class="headerlink" href="#explore-metrics-now-opt-in" title="Permanent link">&para;</a></h4>
 <p>Starting with Grafana 12, <strong>Explore metrics</strong> is disabled by default. If you used it to visually browse metrics without writing queries, you need to re-enable it. Go to the <strong>Home</strong> page, type <strong>plugins</strong> in the search bar and install <strong>Grafana Metrics Drilldown</strong>. Once enabled, <strong>Explore metrics</strong> will reappear under <strong>Explore</strong> in the left sidebar. </p>
-<h4 id="recording-rules">Recording rules<a class="headerlink" href="#recording-rules" title="Permanent link">&para;</a></h4>
+<h4 id="recording-rules">Recording rules<a data-markdown-ignore class="headerlink" href="#recording-rules" title="Permanent link">&para;</a></h4>
 <p>Alert rules now support <a href="https://grafana.com/docs/grafana/latest/alerting/alerting-rules/create-recording-rules/">recording rules</a>. A recording rule runs a query on a schedule and saves the result as a new metric, so your alerts reference the pre-computed result instead of re-running the full query on every evaluation cycle. </p>
 <p>This is especially useful when the same query powers multiple alert rules, for example, average CPU load across all nodes or replication lag across a cluster.</p>
-<h4 id="more-changes-in-grafana-12">More changes in Grafana 12<a class="headerlink" href="#more-changes-in-grafana-12" title="Permanent link">&para;</a></h4>
+<h4 id="more-changes-in-grafana-12">More changes in Grafana 12<a data-markdown-ignore class="headerlink" href="#more-changes-in-grafana-12" title="Permanent link">&para;</a></h4>
 <p>Grafana 12 removes Angular support. If you have custom dashboards using legacy <strong>Graph (old)</strong> or <strong>Table (old)</strong> panels, they are automatically converted to <strong>Time series</strong> and <strong>Table</strong> panels the first time you open them after upgrading to PMM 3.8.0. </p>
 <p>For the full list of changes, see the <a href="https://grafana.com/docs/grafana/latest/whatsnew/whats-new-in-v12-0/">Grafana 12 release notes</a>.</p>
-<h3 id="refreshed-look-and-feel">Refreshed look and feel<a class="headerlink" href="#refreshed-look-and-feel" title="Permanent link">&para;</a></h3>
+<h3 id="refreshed-look-and-feel">Refreshed look and feel<a data-markdown-ignore class="headerlink" href="#refreshed-look-and-feel" title="Permanent link">&para;</a></h3>
 <p>PMM 3.8.0 introduces a new visual identity reflecting Percona&rsquo;s <a href="https://www.percona.com/press/percona-declares-the-way-is-open-in-bold-rebrand-as-the-industrys-loudest-challenger/">commitment to open, lock-in-free data infrastructure</a>. You&rsquo;ll notice an updated logo, new technology icons for MySQL, PostgreSQL, MongoDB, and Valkey, and a cleaner color palette across the UI.</p>
 <p><img alt="Rebranded Home page" src="../images/rebranded_PMM.jpg" /></p>
-<h3 id="settings-page-now-in-native-pmm-ui">Settings page now in native PMM UI<a class="headerlink" href="#settings-page-now-in-native-pmm-ui" title="Permanent link">&para;</a></h3>
+<h3 id="settings-page-now-in-native-pmm-ui">Settings page now in native PMM UI<a data-markdown-ignore class="headerlink" href="#settings-page-now-in-native-pmm-ui" title="Permanent link">&para;</a></h3>
 <p>Building on the <a href="3.6.0.html#new-native-pmm-navigation-and-revamped-user-interface">native PMM navigation introduced in 3.6.0</a>, the <strong>Settings</strong> page now also runs in native PMM UI. You get the same settings with <strong>Metrics resolution</strong>, <strong>Advanced settings</strong>, and <strong>SSH key</strong> tabs in a page that loads faster and looks consistent with the rest of the new interface. 
 Access it at <strong>Configuration &gt; Settings</strong> in the left sidebar.</p>
 <p><img alt="PMM Settings in native UI" src="../images/PMM_Settings_native_ui.png" /></p>
-<h3 id="encrypted-pmm-data-dumps">Encrypted PMM data dumps<a class="headerlink" href="#encrypted-pmm-data-dumps" title="Permanent link">&para;</a></h3>
+<h3 id="encrypted-pmm-data-dumps">Encrypted PMM data dumps<a data-markdown-ignore class="headerlink" href="#encrypted-pmm-data-dumps" title="Permanent link">&para;</a></h3>
 <p>PMM Dump now supports encrypting dump files with AES-256-CTR, so you can safely share them externally without exposing your monitoring data. When creating a dataset under <strong>Help &gt; PMM Dump &gt; Create dataset</strong>, toggle on <strong>Enable encryption</strong> and enter a password. Encrypted files are saved with an <code>.enc</code> suffix. </p>
 <p><img alt="PMM Dump encryption options" src="../images/PMM_Dump_encryption.jpg" /></p>
 <p>For details on encrypting and decrypting dumps, see <a href="../troubleshoot/pmm_dump.html#encrypted-dumps">Encrypted dumps</a>.</p>
-<h2 id="security-updates">🔒 Security updates<a class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
-<h3 id="zero-vulnerabilities-in-pmms-own-components">Zero vulnerabilities in PMM&rsquo;s own components<a class="headerlink" href="#zero-vulnerabilities-in-pmms-own-components" title="Permanent link">&para;</a></h3>
+<h2 id="security-updates">🔒 Security updates<a data-markdown-ignore class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
+<h3 id="zero-vulnerabilities-in-pmms-own-components">Zero vulnerabilities in PMM&rsquo;s own components<a data-markdown-ignore class="headerlink" href="#zero-vulnerabilities-in-pmms-own-components" title="Permanent link">&para;</a></h3>
 <p>PMM&rsquo;s own components have zero known vulnerabilities in this release. Any remaining risks are in third-party dependencies where upstream fixes are not yet available, and none are exploitable in a typical PMM deployment.</p>
-<h3 id="remaining-third-party-security-risks">Remaining third-party security risks<a class="headerlink" href="#remaining-third-party-security-risks" title="Permanent link">&para;</a></h3>
+<h3 id="remaining-third-party-security-risks">Remaining third-party security risks<a data-markdown-ignore class="headerlink" href="#remaining-third-party-security-risks" title="Permanent link">&para;</a></h3>
 <p>Some vulnerabilities in third-party dependencies could not be fixed in this release because upstream fixes were not yet available. Percona assessed each one and considers the risk low for typical PMM deployments. Affected dependencies will be updated as fixes become available.</p>
-<h4 id="docker-engine-vulnerabilities-cve-2026-34040-cve-2026-41567-cve-2026-42306">Docker engine vulnerabilities (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-34040">CVE-2026-34040</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-41567">CVE-2026-41567</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-42306">CVE-2026-42306</a>)<a class="headerlink" href="#docker-engine-vulnerabilities-cve-2026-34040-cve-2026-41567-cve-2026-42306" title="Permanent link">&para;</a></h4>
-<h5 id="affected-component">Affected component<a class="headerlink" href="#affected-component" title="Permanent link">&para;</a></h5>
+<h4 id="docker-engine-vulnerabilities-cve-2026-34040-cve-2026-41567-cve-2026-42306">Docker engine vulnerabilities (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-34040">CVE-2026-34040</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-41567">CVE-2026-41567</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-42306">CVE-2026-42306</a>)<a data-markdown-ignore class="headerlink" href="#docker-engine-vulnerabilities-cve-2026-34040-cve-2026-41567-cve-2026-42306" title="Permanent link">&para;</a></h4>
+<h5 id="affected-component">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component" title="Permanent link">&para;</a></h5>
 <p>The <code>moby/moby</code> Docker engine library, included in the Grafana and Nomad components shipped with PMM Server.</p>
-<h5 id="why-this-is-hard-to-exploit-in-pmm">Why this is hard to exploit in PMM<a class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm" title="Permanent link">&para;</a></h5>
+<h5 id="why-this-is-hard-to-exploit-in-pmm">Why this is hard to exploit in PMM<a data-markdown-ignore class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm" title="Permanent link">&para;</a></h5>
 <p>These vulnerabilities target Docker engine features such as authorization bypass and container file operations. PMM does not run a Docker daemon, so none of these attack paths can be triggered. The <code>moby/moby</code> library is present in Grafana and Nomad only because those components require it at build time, not because PMM uses Docker. PMM itself does not use Docker.</p>
-<h5 id="mitigating-factors">Mitigating factors<a class="headerlink" href="#mitigating-factors" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors" title="Permanent link">&para;</a></h5>
 <p>The following factors further reduce the risk:</p>
 <ul>
 <li>PMM Server does not run a Docker daemon or expose any Docker API endpoints.</li>
 <li>The Docker-related code in Grafana and Nomad is never executed during PMM operation.</li>
 <li>No part of PMM interacts with Docker containers at runtime.</li>
 </ul>
-<h5 id="risk-decision">Risk decision<a class="headerlink" href="#risk-decision" title="Permanent link">&para;</a></h5>
+<h5 id="risk-decision">Risk decision<a data-markdown-ignore class="headerlink" href="#risk-decision" title="Permanent link">&para;</a></h5>
 <p>We&rsquo;re accepting this risk for PMM 3.8.0 and will fix it through upstream dependency updates in a future release.</p>
-<h4 id="grafana-tempo-denial-of-service-and-information-disclosure-cve-2026-21728-cve-2026-28377">Grafana Tempo denial of service and information disclosure (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-21728">CVE-2026-21728</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-28377">CVE-2026-28377</a>)<a class="headerlink" href="#grafana-tempo-denial-of-service-and-information-disclosure-cve-2026-21728-cve-2026-28377" title="Permanent link">&para;</a></h4>
-<h5 id="affected-component_1">Affected component<a class="headerlink" href="#affected-component_1" title="Permanent link">&para;</a></h5>
+<h4 id="grafana-tempo-denial-of-service-and-information-disclosure-cve-2026-21728-cve-2026-28377">Grafana Tempo denial of service and information disclosure (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-21728">CVE-2026-21728</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-28377">CVE-2026-28377</a>)<a data-markdown-ignore class="headerlink" href="#grafana-tempo-denial-of-service-and-information-disclosure-cve-2026-21728-cve-2026-28377" title="Permanent link">&para;</a></h4>
+<h5 id="affected-component_1">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_1" title="Permanent link">&para;</a></h5>
 <p>The Grafana component shipped with PMM Server, which includes Grafana Tempo as a built-in optional datasource plugin.</p>
-<h5 id="why-this-is-hard-to-exploit-in-pmm_1">Why this is hard to exploit in PMM<a class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm_1" title="Permanent link">&para;</a></h5>
+<h5 id="why-this-is-hard-to-exploit-in-pmm_1">Why this is hard to exploit in PMM<a data-markdown-ignore class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm_1" title="Permanent link">&para;</a></h5>
 <p>Tempo is a distributed tracing backend. PMM does not use Tempo, does not set up a Tempo datasource, and does not handle tracing data. Because of this, neither the denial of service attack nor the information disclosure can be triggered in a PMM deployment.</p>
-<h5 id="mitigating-factors_1">Mitigating factors<a class="headerlink" href="#mitigating-factors_1" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_1">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_1" title="Permanent link">&para;</a></h5>
 <p>The following factors reduce the risk:</p>
 <ul>
 <li>PMM does not configure or enable the Tempo datasource.</li>
 <li>No PMM component sends or receives tracing data through Tempo.</li>
 <li>The vulnerable endpoints are not exposed in PMM&rsquo;s Grafana configuration.</li>
 </ul>
-<h5 id="risk-decision_1">Risk decision<a class="headerlink" href="#risk-decision_1" title="Permanent link">&para;</a></h5>
+<h5 id="risk-decision_1">Risk decision<a data-markdown-ignore class="headerlink" href="#risk-decision_1" title="Permanent link">&para;</a></h5>
 <p>We&rsquo;re accepting this risk for PMM 3.8.0 and will fix it through upstream dependency updates in a future release.</p>
-<h4 id="apache-thrift-integer-overflow-cve-2026-41602">Apache Thrift integer overflow (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-41602">CVE-2026-41602</a>)<a class="headerlink" href="#apache-thrift-integer-overflow-cve-2026-41602" title="Permanent link">&para;</a></h4>
-<h5 id="affected-component_2">Affected component<a class="headerlink" href="#affected-component_2" title="Permanent link">&para;</a></h5>
+<h4 id="apache-thrift-integer-overflow-cve-2026-41602">Apache Thrift integer overflow (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-41602">CVE-2026-41602</a>)<a data-markdown-ignore class="headerlink" href="#apache-thrift-integer-overflow-cve-2026-41602" title="Permanent link">&para;</a></h4>
+<h5 id="affected-component_2">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_2" title="Permanent link">&para;</a></h5>
 <p>The Grafana component shipped with PMM Server, which includes Apache Thrift as an unused build dependency.</p>
-<h5 id="why-this-is-hard-to-exploit-in-pmm_2">Why this is hard to exploit in PMM<a class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm_2" title="Permanent link">&para;</a></h5>
+<h5 id="why-this-is-hard-to-exploit-in-pmm_2">Why this is hard to exploit in PMM<a data-markdown-ignore class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm_2" title="Permanent link">&para;</a></h5>
 <p>This CVE allows an attacker to send a value too large for Thrift to handle correctly, potentially causing a crash or unexpected behavior. PMM does not use Thrift for any communication between its components, so this vulnerability cannot be triggered in PMM.    </p>
-<h5 id="mitigating-factors_2">Mitigating factors<a class="headerlink" href="#mitigating-factors_2" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_2">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_2" title="Permanent link">&para;</a></h5>
 <p>The following factors further reduce the risk:</p>
 <ul>
 <li>PMM uses gRPC and HTTP/JSON for all inter-component communication, not Thrift.</li>
 <li>The Thrift library is an unused dependency in the Grafana component.</li>
 </ul>
-<h5 id="risk-decision_2">Risk decision<a class="headerlink" href="#risk-decision_2" title="Permanent link">&para;</a></h5>
+<h5 id="risk-decision_2">Risk decision<a data-markdown-ignore class="headerlink" href="#risk-decision_2" title="Permanent link">&para;</a></h5>
 <p>We&rsquo;re accepting this risk for PMM 3.8.0 and will fix it through upstream dependency updates in a future release.</p>
-<h4 id="prometheus-library-vulnerabilities-cve-2026-42151-cve-2026-42154">Prometheus library vulnerabilities (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-42151">CVE-2026-42151</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-42154">CVE-2026-42154</a>)<a class="headerlink" href="#prometheus-library-vulnerabilities-cve-2026-42151-cve-2026-42154" title="Permanent link">&para;</a></h4>
-<h5 id="affected-component_3">Affected component<a class="headerlink" href="#affected-component_3" title="Permanent link">&para;</a></h5>
+<h4 id="prometheus-library-vulnerabilities-cve-2026-42151-cve-2026-42154">Prometheus library vulnerabilities (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-42151">CVE-2026-42151</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-42154">CVE-2026-42154</a>)<a data-markdown-ignore class="headerlink" href="#prometheus-library-vulnerabilities-cve-2026-42151-cve-2026-42154" title="Permanent link">&para;</a></h4>
+<h5 id="affected-component_3">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_3" title="Permanent link">&para;</a></h5>
 <p>The Grafana component shipped with PMM Server, which uses the Prometheus client library for PromQL query evaluation.</p>
-<h5 id="why-this-is-hard-to-exploit-in-pmm_3">Why this is hard to exploit in PMM<a class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm_3" title="Permanent link">&para;</a></h5>
+<h5 id="why-this-is-hard-to-exploit-in-pmm_3">Why this is hard to exploit in PMM<a data-markdown-ignore class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm_3" title="Permanent link">&para;</a></h5>
 <p>PMM uses VictoriaMetrics as its metrics backend, not Prometheus. The Prometheus library is present in Grafana for PromQL query evaluation. To exploit these vulnerabilities, an attacker would need to already be authenticated in PMM and craft specific PromQL queries through Grafana.</p>
-<h5 id="mitigating-factors_3">Mitigating factors<a class="headerlink" href="#mitigating-factors_3" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_3">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_3" title="Permanent link">&para;</a></h5>
 <p>The following factors reduce the risk:</p>
 <ul>
 <li>PMM authentication is required to access Grafana and execute queries.</li>
 <li>PMM does not expose Grafana query endpoints to unauthenticated users.</li>
 <li>The Prometheus library is used for query parsing only, not as a metrics storage backend.</li>
 </ul>
-<h5 id="risk-decision_3">Risk decision<a class="headerlink" href="#risk-decision_3" title="Permanent link">&para;</a></h5>
+<h5 id="risk-decision_3">Risk decision<a data-markdown-ignore class="headerlink" href="#risk-decision_3" title="Permanent link">&para;</a></h5>
 <p>We&rsquo;re accepting this risk for PMM 3.8.0. The potential impact is limited to authenticated users executing crafted queries. We&rsquo;ll update the dependency in a future release.</p>
-<h4 id="opentelemetry-vulnerabilities-cve-2026-29181-cve-2026-24051-cve-2026-39883">OpenTelemetry vulnerabilities (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-29181">CVE-2026-29181</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-24051">CVE-2026-24051</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-39883">CVE-2026-39883</a>)<a class="headerlink" href="#opentelemetry-vulnerabilities-cve-2026-29181-cve-2026-24051-cve-2026-39883" title="Permanent link">&para;</a></h4>
-<h5 id="affected-component_4">Affected component<a class="headerlink" href="#affected-component_4" title="Permanent link">&para;</a></h5>
+<h4 id="opentelemetry-vulnerabilities-cve-2026-29181-cve-2026-24051-cve-2026-39883">OpenTelemetry vulnerabilities (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-29181">CVE-2026-29181</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-24051">CVE-2026-24051</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-39883">CVE-2026-39883</a>)<a data-markdown-ignore class="headerlink" href="#opentelemetry-vulnerabilities-cve-2026-29181-cve-2026-24051-cve-2026-39883" title="Permanent link">&para;</a></h4>
+<h5 id="affected-component_4">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_4" title="Permanent link">&para;</a></h5>
 <p>The Grafana component shipped with PMM Server, which includes the OpenTelemetry SDK for telemetry collection.</p>
-<h5 id="why-this-is-hard-to-exploit-in-pmm_4">Why this is hard to exploit in PMM<a class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm_4" title="Permanent link">&para;</a></h5>
+<h5 id="why-this-is-hard-to-exploit-in-pmm_4">Why this is hard to exploit in PMM<a data-markdown-ignore class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm_4" title="Permanent link">&para;</a></h5>
 <p>Two of these CVEs involve PATH hijacking, where an attacker places a malicious program in a location that gets run instead of the intended one. This requires already having shell access to the PMM Server container and the ability to modify the <code>$PATH</code> variable. The third is a denial of service that requires sending crafted OpenTelemetry baggage headers to Grafana from an untrusted source.</p>
-<h5 id="mitigating-factors_4">Mitigating factors<a class="headerlink" href="#mitigating-factors_4" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_4">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_4" title="Permanent link">&para;</a></h5>
 <p>The following factors further reduce the risk:</p>
 <ul>
 <li>PMM Server containers run as non-root with restricted filesystem access.</li>
 <li>PMM does not accept inbound OpenTelemetry traffic.</li>
 <li>PATH hijacking is only possible if an attacker has already taken control of the container, which is not a realistic attack scenario for most PMM deployments.</li>
 </ul>
-<h5 id="risk-decision_4">Risk decision<a class="headerlink" href="#risk-decision_4" title="Permanent link">&para;</a></h5>
+<h5 id="risk-decision_4">Risk decision<a data-markdown-ignore class="headerlink" href="#risk-decision_4" title="Permanent link">&para;</a></h5>
 <p>We&rsquo;re accepting this risk for PMM 3.8.0 and will fix it through upstream dependency updates in a future release.</p>
-<h4 id="go-standard-library-vulnerabilities-in-grafana-clickhouse-datasource-plugin">Go standard library vulnerabilities in Grafana ClickHouse Datasource plugin<a class="headerlink" href="#go-standard-library-vulnerabilities-in-grafana-clickhouse-datasource-plugin" title="Permanent link">&para;</a></h4>
+<h4 id="go-standard-library-vulnerabilities-in-grafana-clickhouse-datasource-plugin">Go standard library vulnerabilities in Grafana ClickHouse Datasource plugin<a data-markdown-ignore class="headerlink" href="#go-standard-library-vulnerabilities-in-grafana-clickhouse-datasource-plugin" title="Permanent link">&para;</a></h4>
 <p>The following CVEs are present in the Grafana ClickHouse Datasource plugin because Grafana Labs has not yet released an updated build:
 <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-25679">CVE-2026-25679</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-27137">CVE-2026-27137</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-32280">CVE-2026-32280</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-32281">CVE-2026-32281</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-32283">CVE-2026-32283</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-33810">CVE-2026-33810</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-33811">CVE-2026-33811</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-33814">CVE-2026-33814</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-39820">CVE-2026-39820</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-39836">CVE-2026-39836</a> and <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-42499">CVE-2026-42499</a>.</p>
-<h5 id="affected-component_5">Affected component<a class="headerlink" href="#affected-component_5" title="Permanent link">&para;</a></h5>
+<h5 id="affected-component_5">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_5" title="Permanent link">&para;</a></h5>
 <p>The Grafana ClickHouse Datasource plugin, which ships with PMM Server and is maintained by Grafana Labs. Its current build uses Go 1.26.0, and fixing these vulnerabilities requires Grafana Labs to release a new version built with Go 1.26.1 or later.</p>
-<h5 id="why-this-is-hard-to-exploit-in-pmm_5">Why this is hard to exploit in PMM<a class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm_5" title="Permanent link">&para;</a></h5>
+<h5 id="why-this-is-hard-to-exploit-in-pmm_5">Why this is hard to exploit in PMM<a data-markdown-ignore class="headerlink" href="#why-this-is-hard-to-exploit-in-pmm_5" title="Permanent link">&para;</a></h5>
 <p>These vulnerabilities are in the Go standard library and affect areas such as certificate validation, TLS key handling, URL and email parsing, and HTTP/2 frame processing.</p>
 <p>The ClickHouse datasource only communicates with PMM&rsquo;s internal ClickHouse instance over a trusted network. The TLS and certificate issues require a connection to a malicious endpoint, which does not happen in PMM&rsquo;s setup. The parsing issues require untrusted input, which cannot reach the datasource without PMM authentication. </p>
 <p>One CVE is Windows-specific and does not apply to PMM Server, which runs on Linux.</p>
-<h5 id="mitigating-factors_5">Mitigating factors<a class="headerlink" href="#mitigating-factors_5" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_5">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_5" title="Permanent link">&para;</a></h5>
 <p>The following factors further reduce the risk:</p>
 <ul>
 <li>The ClickHouse datasource connects only to PMM&rsquo;s internal ClickHouse instance.</li>
 <li>PMM Server runs on Linux, so the Windows-specific CVE does not apply.</li>
 <li>Untrusted input cannot reach the ClickHouse datasource without PMM authentication.</li>
 </ul>
-<h5 id="risk-decision_5">Risk decision<a class="headerlink" href="#risk-decision_5" title="Permanent link">&para;</a></h5>
+<h5 id="risk-decision_5">Risk decision<a data-markdown-ignore class="headerlink" href="#risk-decision_5" title="Permanent link">&para;</a></h5>
 <p>We&rsquo;re accepting this risk for PMM 3.8.0. A fix depends on Grafana Labs rebuilding the plugin with Go 1.26.3 or later. We&rsquo;ll update it once that  release is available.</p>
-<h4 id="how-to-reduce-risk">How to reduce risk<a class="headerlink" href="#how-to-reduce-risk" title="Permanent link">&para;</a></h4>
+<h4 id="how-to-reduce-risk">How to reduce risk<a data-markdown-ignore class="headerlink" href="#how-to-reduce-risk" title="Permanent link">&para;</a></h4>
 <p>To lower your exposure in the meantime:</p>
 <ul>
 <li>Restrict network access to PMM Server to trusted networks and users.</li>
@@ -17492,14 +17492,14 @@ Access it at <strong>Configuration &gt; Settings</strong> in the left sidebar.</
 <li>Apply resource limits to PMM Server containers where supported.</li>
 <li>Keep Nomad disabled unless you specifically need it.</li>
 </ul>
-<h2 id="deprecations">⚠️ Deprecations<a class="headerlink" href="#deprecations" title="Permanent link">&para;</a></h2>
+<h2 id="deprecations">⚠️ Deprecations<a data-markdown-ignore class="headerlink" href="#deprecations" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-14968">PMM-14968</a>: UI-based upgrades are now officially deprecated and will be removed in PMM 3.9.0 (July 2026). PMM now shows a warning on all pages where UI-based upgrades were available. Switch to <a href="../pmm-upgrade/upgrade_docker.html">Docker</a>, <a href="../pmm-upgrade/upgrade_podman.html">Podman</a>, or <a href="../pmm-upgrade/upgrade_helm.html">Helm</a> before then. </p>
 <p>If you use Watchtower, remove it before switching to avoid conflicts.</p>
 </li>
 </ul>
-<h2 id="improvements">📈 Improvements<a class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
+<h2 id="improvements">📈 Improvements<a data-markdown-ignore class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-15005">PMM-15005</a>: Removed a shared self-signed TLS certificate from the PMM Server image that CVE scanners flagged as a security risk. The certificate was only used to suppress ClickHouse startup log noise, which is now handled without needing a certificate at all.</p>
@@ -17538,7 +17538,7 @@ Access it at <strong>Configuration &gt; Settings</strong> in the left sidebar.</
 <p><a href="https://perconadev.atlassian.net/browse/PMM-9966">PMM-9966</a>: Clarified in <a href="../install-pmm/install-pmm-client/connect-database/mysql/mysql.html">Connect MySQL databases to PMM</a> and <a href="../install-pmm/install-pmm-client/connect-database/postgresql.html">Connect PostgreSQL databases to PMM</a> that using <code>pmm-admin</code> is the recommended way to add a service, as it also collects node-level metrics. The UI method is now listed as a secondary option for cases where PMM Client cannot be installed on the database host.       </p>
 </li>
 </ul>
-<h2 id="fixed-issues">✅ Fixed issues<a class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
+<h2 id="fixed-issues">✅ Fixed issues<a data-markdown-ignore class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-14906">PMM-14906</a>: PMM was flooding your PostgreSQL logs with thousands of entries per hour since 3.6.0 if you had query logging enabled (<code>log_min_duration_statement = 0</code>), filling them with monitoring noise that buried your actual database activity. This is now fixed.</p>
@@ -17566,7 +17566,7 @@ Access it at <strong>Configuration &gt; Settings</strong> in the left sidebar.</
 <p><a href="https://perconadev.atlassian.net/browse/PMM-11487">PMM-11487</a>: Fixed the <strong>Explain</strong> tab in Query Analytics getting stuck in an endless loading state when no query example is available. PMM also no longer shows repeated error notifications in the upper right corner in this situation.</p>
 </li>
 </ul>
-<h2 id="ready-to-upgrade-to-pmm-380">🚀 Ready to upgrade to PMM 3.8.0?<a class="headerlink" href="#ready-to-upgrade-to-pmm-380" title="Permanent link">&para;</a></h2>
+<h2 id="ready-to-upgrade-to-pmm-380">🚀 Ready to upgrade to PMM 3.8.0?<a data-markdown-ignore class="headerlink" href="#ready-to-upgrade-to-pmm-380" title="Permanent link">&para;</a></h2>
 <p>Choose an upgrade path based on your current setup:</p>
 <ul>
 <li><a href="../quickstart/quickstart.html">New installation</a></li>

@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/configuration-pg-log-autovacuum-disabled.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/configuration-pg-log-autovacuum-disabled.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/configuration-pg-log-autovacuum-disabled.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,16 +16250,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="postgresql-log_autovacuum_min_duration-is-disabled-set-to-1">PostgreSQL log_autovacuum_min_duration is disabled (Set to -1)<a class="headerlink" href="#postgresql-log_autovacuum_min_duration-is-disabled-set-to-1" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="postgresql-log_autovacuum_min_duration-is-disabled-set-to-1">PostgreSQL log_autovacuum_min_duration is disabled (Set to -1)<a data-markdown-ignore class="headerlink" href="#postgresql-log_autovacuum_min_duration-is-disabled-set-to-1" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>Enable logging of autovacuum run information for useful information about autovacuum with almost no drawbacks.</p>
 <p>Information about autovacuum (and autoanalyze) executions in the logs is extremely useful and provides a detailed history of dead row garbage collection on the PostgreSQL instance, and may show signs of misconfiguration. </p>
 <p>It is a cheap way of augmenting the regular monitoring based on views, and the only downside is that the volume of logs will be increased slightly.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>Set <strong>log_autovacuum_min_duration</strong> server configuration option to the value of <strong>0</strong> or more. </p>
 <p>Value &gt;0 will mean that only runs taking longer than so many milliseconds are logged. That can be done online, and the change will reflect immediately. </p>
 <p>Next autovacuum or autoanalyze run information will be present in the PostgreSQL logs.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/performance-pg-low-cache-hit-ratio.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/performance-pg-low-cache-hit-ratio.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/performance-pg-low-cache-hit-ratio.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,18 +16250,18 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="postgresql-cache-hit-ratio">PostgreSQL cache hit ratio<a class="headerlink" href="#postgresql-cache-hit-ratio" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="postgresql-cache-hit-ratio">PostgreSQL cache hit ratio<a data-markdown-ignore class="headerlink" href="#postgresql-cache-hit-ratio" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>In an ideal, healthy, and well-configured PostgreSQL environment, the hit ratio metric should be above 90%. This means that every 9 out of 10 reads are successfully resolved from in-memory reads rather than performing IO access to the disk. This produces a higly performant environment. </p>
 <p>When the hit ratio metric value falls below 80% consistently, this can be due to a misconfigured instance in relation to the workload. Typically, the cache is not big enough to keep the most accessed data in memory.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>For PostgreSQL databases, the cache buffer size is configured with the shared_buffer configuration.</p>
 <p>It tells the database how much of the machine’s memory can allocate for storing data in memory. </p>
 <p>The default is very low since it is set to only 128 MB. The optimal value ultimately depends on the data access patterns for a given database, but PostgreSQL recommends that you should initially configure it to 25% of the available total memory if you are using a dedicated database server. </p>
 <p>As a first remediation action, you can check that the shared_buffer cache is well-configured in relation to the machine&rsquo;s memory.</p>
 <p>In some other scenarios, the application can be accessing historical data, which is rarely visited. Therefore, it is not present in memory so the disk reads are required. </p>
 <p>Here the recommendation can involve setting up a separate system for the historical data to avoid impacting the OLTP workload.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

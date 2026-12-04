@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/index.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/index.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/index.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16268,29 +16268,29 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="standard-role-permissions">Standard role permissions<a class="headerlink" href="#standard-role-permissions" title="Permanent link">&para;</a></h1>
+<h1 id="standard-role-permissions">Standard role permissions<a data-markdown-ignore class="headerlink" href="#standard-role-permissions" title="Permanent link">&para;</a></h1>
 <p>Roles are the sets of permissions and configurations that determine which metrics a user can access in Percona Monitoring and Management (PMM). Each PMM user is associated with a role that includes permissions. PMM Users then inherit permissions defined in the role which then determines the privileges that a user has in PMM.</p>
 <p>PMM provides two methods of access control: standard roles (Viewer, Editor, Admin) that determine feature-level permissions, and label-based access control that allows administrators to create custom roles to specify which data can be queried based on specific label criteria, for instance, allowing the QA team to view data related only to test environments.</p>
 <p>For more granular data access control, see <a href="access-control/intro.html">Labels for access control</a> which allows you to restrict which metrics users can query based on labels.</p>
-<h2 id="role-types-in-pmm">Role types in PMM<a class="headerlink" href="#role-types-in-pmm" title="Permanent link">&para;</a></h2>
+<h2 id="role-types-in-pmm">Role types in PMM<a data-markdown-ignore class="headerlink" href="#role-types-in-pmm" title="Permanent link">&para;</a></h2>
 <p>PMM inherits its basic role structure from <a href="https://grafana.com/docs/grafana/latest/administration/roles-and-permissions/">Grafana</a> but with customizations specific to database monitoring. PMM has three main role types:</p>
 <ul>
 <li><strong>Admin</strong>: Has access to all resources and features within a PMM instance. This role can manage all aspects of PMM including users, teams, data sources, dashboards, and server settings.</li>
 <li><strong>Editor</strong>: Can view and edit dashboards, create custom visualizations, work with alerts, and manage specific configurations. Editors cannot modify server-wide settings or manage users.</li>
 <li><strong>Viewer</strong>: Has read-only access to monitoring data and dashboards. Viewers can query data but cannot make changes to configurations.</li>
 </ul>
-<h2 id="default-role-assignment">Default role assignment<a class="headerlink" href="#default-role-assignment" title="Permanent link">&para;</a></h2>
+<h2 id="default-role-assignment">Default role assignment<a data-markdown-ignore class="headerlink" href="#default-role-assignment" title="Permanent link">&para;</a></h2>
 <p>When a user signs in to PMM for the first time and has no role assigned, they are automatically assigned the default role. Administrators can configure which role is used as the default through the access control settings.</p>
 <p>If an Admin has not configured a custom default role, PMM assigns:</p>
 <ul>
 <li>Grafana role: Viewer</li>
 <li>PMM access control: Full Access to all metrics</li>
 </ul>
-<h2 id="dashboard-permissions">Dashboard permissions<a class="headerlink" href="#dashboard-permissions" title="Permanent link">&para;</a></h2>
+<h2 id="dashboard-permissions">Dashboard permissions<a data-markdown-ignore class="headerlink" href="#dashboard-permissions" title="Permanent link">&para;</a></h2>
 <p>Dashboard creators in PMM automatically get Admin permissions for the dashboards they create. Folder permissions cascade to all dashboards within that folder.</p>
-<h2 id="permission-matrix">Permission matrix<a class="headerlink" href="#permission-matrix" title="Permanent link">&para;</a></h2>
+<h2 id="permission-matrix">Permission matrix<a data-markdown-ignore class="headerlink" href="#permission-matrix" title="Permanent link">&para;</a></h2>
 <p>Use the matrix below to check which permissions users have based on their assigned role:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:5"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><input id="__tabbed_1_5" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Dashboard &amp; Monitoring</label><label for="__tabbed_1_2">Alerting &amp; Advisors</label><label for="__tabbed_1_3">Configuration &amp; Management</label><label for="__tabbed_1_4">Data sources</label><label for="__tabbed_1_5">API access</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:5"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><input id="__tabbed_1_5" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Dashboard &amp; Monitoring</label><label for="__tabbed_1_2">Alerting &amp; Advisors</label><label for="__tabbed_1_3">Configuration &amp; Management</label><label for="__tabbed_1_4">Data sources</label><label for="__tabbed_1_5">API access</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <table>

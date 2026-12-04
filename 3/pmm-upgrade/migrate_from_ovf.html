@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/migrate_from_ovf.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/migrate_from_ovf.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/migrate_from_ovf.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16246,37 +16246,37 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="migrate-from-the-virtual-appliance-ovf">Migrate from the virtual appliance (OVF)<a class="headerlink" href="#migrate-from-the-virtual-appliance-ovf" title="Permanent link">&para;</a></h1>
+<h1 id="migrate-from-the-virtual-appliance-ovf">Migrate from the virtual appliance (OVF)<a data-markdown-ignore class="headerlink" href="#migrate-from-the-virtual-appliance-ovf" title="Permanent link">&para;</a></h1>
 <p>PMM 3.9.0 removed the OVF virtual appliance. Existing appliances keep running, but they don&rsquo;t get new PMM versions. To keep upgrading PMM, move your PMM Server to a supported deployment, such as <a href="../install-pmm/install-pmm-server/deployment-options/docker/index.html">Docker</a>, <a href="../install-pmm/install-pmm-server/deployment-options/podman/index.html">Podman</a>, or <a href="../install-pmm/install-pmm-server/deployment-options/helm/index.html">Helm</a>.</p>
 <p>The virtual appliance runs PMM Server as a <code>pmm-server</code> systemd user service that launches a Podman container, and keeps PMM data in <code>/home/admin/volume/srv</code>. To migrate, you copy this directory to the new PMM Server.</p>
-<h2 id="before-you-migrate">Before you migrate<a class="headerlink" href="#before-you-migrate" title="Permanent link">&para;</a></h2>
+<h2 id="before-you-migrate">Before you migrate<a data-markdown-ignore class="headerlink" href="#before-you-migrate" title="Permanent link">&para;</a></h2>
 <p class="power-number">Before you start, prepare so that you can go back to the appliance if something goes wrong:</p>
 <ol>
 <li>Take a snapshot or backup of the appliance VM. Keep the appliance until you&rsquo;ve confirmed that the migration worked.</li>
 <li>Note your current PMM Server version. Check <strong>Configuration &gt; Updates</strong> in the PMM UI, or run <code>pmm-admin status</code> on a connected PMM Client. Deploy the same version or a newer one on the new server.</li>
 </ol>
-<h2 id="migrate-to-docker">Migrate to Docker<a class="headerlink" href="#migrate-to-docker" title="Permanent link">&para;</a></h2>
+<h2 id="migrate-to-docker">Migrate to Docker<a data-markdown-ignore class="headerlink" href="#migrate-to-docker" title="Permanent link">&para;</a></h2>
 <p class="power-number">To move your PMM data from the appliance to PMM Server on Docker:</p>
 <ol>
 <li>
 <p>On the appliance, log in as the <code>admin</code> user and stop PMM Server:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>On the new host, copy the PMM data directory from the appliance, replacing <code>&lt;APPLIANCE_IP&gt;</code> with the appliance address:</p>
-<div class="highlight"><pre><span></span><code>scp<span class="w"> </span>-r<span class="w"> </span>admin@&lt;APPLIANCE_IP&gt;:/home/admin/volume/srv<span class="w"> </span>/home/user/
+<div class="language-sh highlight"><pre><span></span><code>scp<span class="w"> </span>-r<span class="w"> </span>admin@&lt;APPLIANCE_IP&gt;:/home/admin/volume/srv<span class="w"> </span>/home/user/
 </code></pre></div>
 <p>This creates <code>/home/user/srv</code> on the new host.</p>
 </li>
 <li>
 <p>Give the directory the owner that PMM Server expects, user ID <code>1000</code> and group ID <code>0</code>:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/home/user/srv
+<div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/home/user/srv
 </code></pre></div>
 </li>
 <li>
 <p>Start PMM Server with this directory mounted, as described in <a href="../install-pmm/install-pmm-server/deployment-options/docker/run_with_host_dir.html">Run Docker with the host directory</a>:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--detach<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--detach<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 --publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
 --volume<span class="w"> </span>/home/user/srv:/srv<span class="w"> </span><span class="se">\</span>
 --name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
@@ -16290,12 +16290,12 @@ percona/pmm-server:3
 <p>For production, <a href="../install-pmm/install-pmm-server/deployment-options/docker/run_with_host_dir.html#migrate-from-host-directory-to-docker-volume">move the data from the host directory to a Docker volume</a>.</p>
 </li>
 </ol>
-<h2 id="after-you-migrate">After you migrate<a class="headerlink" href="#after-you-migrate" title="Permanent link">&para;</a></h2>
+<h2 id="after-you-migrate">After you migrate<a data-markdown-ignore class="headerlink" href="#after-you-migrate" title="Permanent link">&para;</a></h2>
 <p class="power-number">When the new PMM Server is running:</p>
 <ol>
 <li>
 <p>Point each PMM Client to the new server, replacing <code>&lt;YOUR_GLSA_TOKEN&gt;</code> with a service account token and <code>&lt;NEW_PMM_SERVER_IP&gt;</code> with the new server address:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span>--server-url<span class="o">=</span>https://service_token:&lt;YOUR_GLSA_TOKEN&gt;@&lt;NEW_PMM_SERVER_IP&gt;:443
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span>--server-url<span class="o">=</span>https://service_token:&lt;YOUR_GLSA_TOKEN&gt;@&lt;NEW_PMM_SERVER_IP&gt;:443
 </code></pre></div>
 </li>
 <li>

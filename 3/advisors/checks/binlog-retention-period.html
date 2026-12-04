@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/binlog-retention-period.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/binlog-retention-period.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/binlog-retention-period.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,15 +16250,15 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mysql-binlog_expire_logs_seconds-too-low">MySQL binlog_expire_logs_seconds too low<a class="headerlink" href="#mysql-binlog_expire_logs_seconds-too-low" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="mysql-binlog_expire_logs_seconds-too-low">MySQL binlog_expire_logs_seconds too low<a data-markdown-ignore class="headerlink" href="#mysql-binlog_expire_logs_seconds-too-low" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>The <strong>binlog_expire_logs_seconds</strong> variable sets, measured in seconds, the expiration period for a binary log. Binary log files can be removed when the period ends. A binary log may also be removed at server startup and when flushing the binary log. </p>
 <p>Setting the <strong>binlog_expire_logs_seconds</strong> variable to a low value can cause short rotation cycles for binary logs. These rotations can make Point In Time Recovery impossible.</p>
 <p>Having short rotation cycles can also make maintenance of a replica difficult since the maintenance can only be performed in the rotation cycle.  </p>
 <p>For more information, see <a href="https://dev.mysql.com/doc/refman/8.4/en/replication-options-binary-log.html#sysvar_binlog_expire_logs_second"><strong>binlog_expire_logs_seconds</strong> in the MySQL documentation</a>. </p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>Consider increasing <strong>binlog_expire_logs_seconds</strong> to at least 604800 seconds (1 week). The default value is 2592000 seconds, which is 30 days.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

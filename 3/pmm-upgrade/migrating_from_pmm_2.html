@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/migrating_from_pmm_2.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/migrating_from_pmm_2.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/migrating_from_pmm_2.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16600,20 +16600,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="migrate-pmm-2-to-pmm-3">Migrate PMM 2 to PMM 3<a class="headerlink" href="#migrate-pmm-2-to-pmm-3" title="Permanent link">&para;</a></h1>
+<h1 id="migrate-pmm-2-to-pmm-3">Migrate PMM 2 to PMM 3<a data-markdown-ignore class="headerlink" href="#migrate-pmm-2-to-pmm-3" title="Permanent link">&para;</a></h1>
 <p>If you are still running PMM 2, plan your migration now. PMM 2 reached end of life on October 31, 2025 and no longer receives new features, security updates, or bug fixes.</p>
 <p>Starting with PMM 3.8.0, direct migration from PMM 2.x to the latest PMM 3.x version will be deprecated and may not work as expected. If you migrate after PMM 3.8.0 and run into issues, you can still use PMM 3.7 as a stepping stone since this is the last version where migration from PMM 2.x has been fully tested.</p>
 <p>This two-step path will only be available through PMM 3.12.0 After PMM 3.13.0 (expected January 2027), you will no longer be able to migrate from PMM 2.x at all.</p>
-<h2 id="migration-path">Migration path<a class="headerlink" href="#migration-path" title="Permanent link">&para;</a></h2>
+<h2 id="migration-path">Migration path<a data-markdown-ignore class="headerlink" href="#migration-path" title="Permanent link">&para;</a></h2>
 <p>To migrate from PMM 2.x, you can try upgrading directly to the latest PMM 3.x version. If the migration fails, use PMM 3.7.0 as a fallback since this is the last version where migration from PMM 2.x has been fully tested:</p>
-<div class="highlight"><pre><span></span><code>PMM 2.x &gt; PMM 2.44.1 &gt; PMM 3.7 &gt; latest PMM 3.x
+<div class="language-text highlight"><pre><span></span><code>PMM 2.x &gt; PMM 2.44.1 &gt; PMM 3.7 &gt; latest PMM 3.x
 </code></pre></div>
-<h2 id="step-1-create-a-backup-before-any-changes">Step 1: Create a backup before any changes<a class="headerlink" href="#step-1-create-a-backup-before-any-changes" title="Permanent link">&para;</a></h2>
+<h2 id="step-1-create-a-backup-before-any-changes">Step 1: Create a backup before any changes<a data-markdown-ignore class="headerlink" href="#step-1-create-a-backup-before-any-changes" title="Permanent link">&para;</a></h2>
 <p>Migration involves significant architectural changes that cannot be reversed without a backup. 
 Before proceeding with migration, you must <a href="../install-pmm/install-pmm-server/deployment-options/docker/backup_container.html">create a complete backup</a> of your current PMM 2 deployment. </p>
-<h2 id="step-2-upgrade-to-the-latest-pmm-2-release">Step 2: Upgrade to the latest PMM 2 release<a class="headerlink" href="#step-2-upgrade-to-the-latest-pmm-2-release" title="Permanent link">&para;</a></h2>
+<h2 id="step-2-upgrade-to-the-latest-pmm-2-release">Step 2: Upgrade to the latest PMM 2 release<a data-markdown-ignore class="headerlink" href="#step-2-upgrade-to-the-latest-pmm-2-release" title="Permanent link">&para;</a></h2>
 <p>Before migrating to PMM 3, ensure your PMM 2 Server is running PMM 2.44.1 (the final PMM 2 release). Migration is only tested and supported from this version.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">From the UI</label><label for="__tabbed_1_2">Using Docker</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">From the UI</label><label for="__tabbed_1_2">Using Docker</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Use the built-in upgrade feature in PMM 2 to update to the latest version:</p>
@@ -16627,38 +16627,38 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 <p class="power-number">If your PMM 2 Server runs in Docker, pull the latest PMM 2 image and recreate the container:</p>
 <ol>
 <li>Stop and remove the current container:
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div></li>
 <li>Pull the latest PMM 2 image:
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:2
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:2
 </code></pre></div></li>
 <li>Run the updated container with your existing volume:
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:443<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span>percona/pmm-server:2
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:443<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span>percona/pmm-server:2
 </code></pre></div></li>
 <li>Verify the version shows 2.44.1 in the PMM UI.</li>
 </ol>
 </div>
 </div>
 </div>
-<h2 id="step-3-migrate-to-the-latest-pmm-3">Step 3: Migrate to the latest PMM 3<a class="headerlink" href="#step-3-migrate-to-the-latest-pmm-3" title="Permanent link">&para;</a></h2>
+<h2 id="step-3-migrate-to-the-latest-pmm-3">Step 3: Migrate to the latest PMM 3<a data-markdown-ignore class="headerlink" href="#step-3-migrate-to-the-latest-pmm-3" title="Permanent link">&para;</a></h2>
 <p>Once your server is running PMM 2.44.1, try migrating directly to the latest PMM 3 version using one of the methods below:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Automated Docker migration (Recommended)</label><label for="__tabbed_2_2">Manual migration (Docker/Kubernetes/Podman/AMI)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Automated Docker migration (Recommended)</label><label for="__tabbed_2_2">Manual migration (Docker/Kubernetes/Podman/AMI)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Use this upgrade script for a simplified migration process.</p>
 <ol>
 <li>Download and prepare the automated migration script: <br />
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-o<span class="w"> </span>get-pmm.sh<span class="w"> </span>https://www.percona.com/get/pmm
+<div class="language-sh highlight"><pre><span></span><code>curl<span class="w"> </span>-o<span class="w"> </span>get-pmm.sh<span class="w"> </span>https://www.percona.com/get/pmm
 </code></pre></div></li>
 <li>Make the script executable: 
-<div class="highlight"><pre><span></span><code>chmod<span class="w"> </span>+x<span class="w"> </span>get-pmm.sh
+<div class="language-sh highlight"><pre><span></span><code>chmod<span class="w"> </span>+x<span class="w"> </span>get-pmm.sh
 </code></pre></div></li>
 <li>Run the migration script with the <code>-b</code> flag to create a backup of your PMM 2 instance before the migration:
-<div class="highlight"><pre><span></span><code>./get-pmm.sh<span class="w"> </span>-n<span class="w"> </span>&lt;container-name&gt;<span class="w"> </span>-b
+<div class="language-sh highlight"><pre><span></span><code>./get-pmm.sh<span class="w"> </span>-n<span class="w"> </span>&lt;container-name&gt;<span class="w"> </span>-b
 </code></pre></div></li>
 <li>Note the backup volume name displayed during the migration (e.g., <code>pmm-data-2025-01-16-165135</code>) so that you can restore this backup if needed.</li>
 <li>Check additional script options:
-<div class="highlight"><pre><span></span><code>./get-pmm.sh<span class="w"> </span>-h
+<div class="language-sh highlight"><pre><span></span><code>./get-pmm.sh<span class="w"> </span>-h
 </code></pre></div></li>
 </ol>
 <div class="admonition note alert alert-primary">
@@ -16666,11 +16666,11 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 <p class="power-number">If you need to revert to the PMM 2 instance, restore the backup created above:</p>
 <ol>
 <li>Stop the PMM 3 container:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div></li>
 <li>
 <p>Start a PMM 2 container using the backup volume, replacing <code>&lt;backup-volume-name&gt;</code> (e.g., <code>pmm-data-2025-01-16-165135</code>) with your actual backup volume name:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:443<span class="w"> </span>--volume<span class="w"> </span>&lt;backup-volume-name&gt;:/srv<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span>percona/pmm-server:2.44.0
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:443<span class="w"> </span>--volume<span class="w"> </span>&lt;backup-volume-name&gt;:/srv<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span>percona/pmm-server:2.44.0
 </code></pre></div>
 </li>
 <li>
@@ -16680,39 +16680,39 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 </div>
 </div>
 <div class="tabbed-block">
-<div class="tabbed-set tabbed-alternate" data-tabs="3:5"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><input id="__tabbed_3_4" name="__tabbed_3" type="radio" /><input id="__tabbed_3_5" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Docker with volume</label><label for="__tabbed_3_2">Docker with data container</label><label for="__tabbed_3_3">Helm</label><label for="__tabbed_3_4">Podman</label><label for="__tabbed_3_5">AMI instance</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:5"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><input id="__tabbed_3_4" name="__tabbed_3" type="radio" /><input id="__tabbed_3_5" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">Docker with volume</label><label for="__tabbed_3_2">Docker with data container</label><label for="__tabbed_3_3">Helm</label><label for="__tabbed_3_4">Podman</label><label for="__tabbed_3_5">AMI instance</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Follow these manual steps to migrate your PMM 2 Server to PMM 3:</p>
 <ol>
 <li>
 <p>Stop all PMM Server services:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>&lt;pmm-server&gt;<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>&lt;pmm-server&gt;<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
 </code></pre></div>
 </li>
 <li>
 <p>Transfer <code>/srv</code> directory ownership:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>&lt;pmm-server&gt;<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>&lt;pmm-server&gt;<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
 </code></pre></div>
 </li>
 <li>
 <p>List and note down your Docker volume:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>inspect<span class="w"> </span>-f<span class="w"> </span><span class="s1">&#39;{{ range .Mounts }}{{ if eq .Type &quot;volume&quot; }}{{ .Name }}{{ &quot;\n&quot; }}{{ end }}{{ end }}&#39;</span><span class="w"> </span>&lt;pmm-server&gt;
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>inspect<span class="w"> </span>-f<span class="w"> </span><span class="s1">&#39;{{ range .Mounts }}{{ if eq .Type &quot;volume&quot; }}{{ .Name }}{{ &quot;\n&quot; }}{{ end }}{{ end }}&#39;</span><span class="w"> </span>&lt;pmm-server&gt;
 </code></pre></div>
 </li>
 <li>
 <p>Stop and remove existing container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Pull PMM 3 Server image:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
 </code></pre></div>
 </li>
 <li>
 <p>Run the new version of PMM Server with the existing volume:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>-v<span class="w"> </span>pmm-server-data:/srv<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span>percona/pmm-server:3
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>-v<span class="w"> </span>pmm-server-data:/srv<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span>percona/pmm-server:3
 </code></pre></div>
 </li>
 </ol>
@@ -16722,35 +16722,35 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 <ol>
 <li>
 <p>Stop all PMM Server services:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>&lt;pmm-server&gt;<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>&lt;pmm-server&gt;<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
 </code></pre></div>
 </li>
 <li>
 <p>Transfer <code>/srv</code> directory ownership:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>&lt;pmm-server&gt;<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>&lt;pmm-server&gt;<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
 </code></pre></div>
 </li>
 <li>
 <p>Identify the data container using either:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>ps<span class="w"> </span>-a<span class="w"> </span>--filter<span class="w"> </span><span class="s2">&quot;status=created&quot;</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>ps<span class="w"> </span>-a<span class="w"> </span>--filter<span class="w"> </span><span class="s2">&quot;status=created&quot;</span>
 </code></pre></div>
 <p>OR</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>inspect<span class="w"> </span>-f<span class="w"> </span><span class="s1">&#39;{{ range .Mounts }}{{ if eq .Type &quot;volume&quot; }}{{ .Name }}{{ &quot;\n&quot; }}{{ end }}{{ end }}&#39;</span><span class="w"> </span>&lt;pmm-server&gt;
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>inspect<span class="w"> </span>-f<span class="w"> </span><span class="s1">&#39;{{ range .Mounts }}{{ if eq .Type &quot;volume&quot; }}{{ .Name }}{{ &quot;\n&quot; }}{{ end }}{{ end }}&#39;</span><span class="w"> </span>&lt;pmm-server&gt;
 </code></pre></div>
 </li>
 <li>
 <p>Stop and remove the existing container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Pull PMM 3 Server image:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
 </code></pre></div>
 </li>
 <li>
 <p>Run the new version of PMM Server with the existing data container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--volumes-from<span class="w"> </span>pmm-server-data<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span>percona/pmm-server:3
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--volumes-from<span class="w"> </span>pmm-server-data<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span>percona/pmm-server:3
 </code></pre></div>
 </li>
 </ol>
@@ -16760,12 +16760,12 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 <ol>
 <li>
 <p>Update the Percona Helm repository:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>update<span class="w"> </span>percona
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>update<span class="w"> </span>percona
 </code></pre></div>
 </li>
 <li>
 <p>Export current values to a file:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>show<span class="w"> </span>values<span class="w"> </span>percona/pmm<span class="w"> </span>&gt;<span class="w"> </span>values.yaml
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>show<span class="w"> </span>values<span class="w"> </span>percona/pmm<span class="w"> </span>&gt;<span class="w"> </span>values.yaml
 </code></pre></div>
 </li>
 <li>
@@ -16773,22 +16773,22 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 </li>
 <li>
 <p>Stop all PMM Server services:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-0<span class="w"> </span>--<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-0<span class="w"> </span>--<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
 </code></pre></div>
 </li>
 <li>
 <p>Transfer <code>/srv</code> directory ownership:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-0<span class="w"> </span>--<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-0<span class="w"> </span>--<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
 </code></pre></div>
 </li>
 <li>
 <p>Upgrade PMM using Helm:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml<span class="w"> </span>--set<span class="w"> </span>podSecurityContext.runAsGroup<span class="o">=</span>null<span class="w"> </span>--set<span class="w"> </span>podSecurityContext.fsGroup<span class="o">=</span>null<span class="w"> </span>percona/pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml<span class="w"> </span>--set<span class="w"> </span>podSecurityContext.runAsGroup<span class="o">=</span>null<span class="w"> </span>--set<span class="w"> </span>podSecurityContext.fsGroup<span class="o">=</span>null<span class="w"> </span>percona/pmm
 </code></pre></div>
 </li>
 <li>
 <p>If Kubernetes did not trigger the upgrade automatically, delete the pod to force recreation:
-    <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>pmm-0
+    <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>pmm-0
 </code></pre></div></p>
 </li>
 </ol>
@@ -16798,22 +16798,22 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 <ol>
 <li>
 <p>Pull the PMM 3 Server image:</p>
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
+<div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
 </code></pre></div>
 </li>
 <li>
 <p>Stop all PMM Server services:</p>
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
+<div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
 </code></pre></div>
 </li>
 <li>
 <p>Transfer <code>/srv</code> directory ownership:
-    <div class="highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
+    <div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
 </code></pre></div></p>
 </li>
 <li>
 <p>Remove the existing systemd service file:</p>
-<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>~/.config/systemd/user/pmm-server.service
+<div class="language-sh highlight"><pre><span></span><code>rm<span class="w"> </span>~/.config/systemd/user/pmm-server.service
 </code></pre></div>
 </li>
 <li>
@@ -16832,32 +16832,32 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 </li>
 <li>
 <p>On the new instance, stop the Podman service:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Clear the service volume directory:</p>
-<div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/home/admin/volume/srv/*
+<div class="language-sh highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>/home/admin/volume/srv/*
 </code></pre></div>
 </li>
 <li>
 <p>On the old instance, stop all services:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
+<div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
 </code></pre></div>
 </li>
 <li>
 <p>Transfer data from old to new instance:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>scp<span class="w"> </span>-r<span class="w"> </span>/srv/*<span class="w"> </span>admin@newhost:/home/admin/volume/srv
+<div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>scp<span class="w"> </span>-r<span class="w"> </span>/srv/*<span class="w"> </span>admin@newhost:/home/admin/volume/srv
 </code></pre></div>
 </li>
 <li>
 <p>Set proper permissions on the new instance:</p>
-<div class="highlight"><pre><span></span><code>chown<span class="w"> </span>-R<span class="w"> </span>admin:admin<span class="w"> </span>/home/admin/volume/srv/
+<div class="language-sh highlight"><pre><span></span><code>chown<span class="w"> </span>-R<span class="w"> </span>admin:admin<span class="w"> </span>/home/admin/volume/srv/
 </code></pre></div>
 </li>
 <li>
 <p>Start the PMM service on the new instance:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>start<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>start<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
@@ -16883,7 +16883,7 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 </div>
 </div>
 <p>If the migration succeeds, skip to <a href="#step-5-migrate-pmm-2-clients-to-pmm-3">Step 5: Migrate PMM 2 Clients to PMM 3</a></p>
-<h2 id="step-4-if-direct-migration-fails-migrate-through-pmm-370">Step 4: If direct migration fails, migrate through PMM 3.7.0<a class="headerlink" href="#step-4-if-direct-migration-fails-migrate-through-pmm-370" title="Permanent link">&para;</a></h2>
+<h2 id="step-4-if-direct-migration-fails-migrate-through-pmm-370">Step 4: If direct migration fails, migrate through PMM 3.7.0<a data-markdown-ignore class="headerlink" href="#step-4-if-direct-migration-fails-migrate-through-pmm-370" title="Permanent link">&para;</a></h2>
 <p>If Step 3 didn&rsquo;t work, restore your PMM 2 backup from Step 1, then repeat the same migration steps but use the PMM 3.7.0 image tag instead:</p>
 <ul>
 <li>Docker: <code>percona/pmm-server:3.7.0</code> instead of <code>percona/pmm-server:3</code></li>
@@ -16896,10 +16896,10 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 <li><a href="upgrade_podman.html">Upgrade PMM Server using Podman</a></li>
 <li><a href="upgrade_helm.html">Upgrade PMM Server using Helm</a></li>
 </ul>
-<h2 id="step-5-migrate-pmm-2-clients-to-pmm-3">Step 5: Migrate PMM 2 Clients to PMM 3<a class="headerlink" href="#step-5-migrate-pmm-2-clients-to-pmm-3" title="Permanent link">&para;</a></h2>
+<h2 id="step-5-migrate-pmm-2-clients-to-pmm-3">Step 5: Migrate PMM 2 Clients to PMM 3<a data-markdown-ignore class="headerlink" href="#step-5-migrate-pmm-2-clients-to-pmm-3" title="Permanent link">&para;</a></h2>
 <p>PMM 3 Server provides limited support for PMM 2 Clients (metrics and Query Analytics only). Upgrade to PMM 3 Client as soon as possible to ensure full functionality.</p>
 <p>How you upgrade depends on how your PMM Server was set up:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Server migrated from PMM 2 to PMM 3</label><label for="__tabbed_4_2">PMM 2 Client added to a fresh PMM 3 Server</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_4_1">Server migrated from PMM 2 to PMM 3</label><label for="__tabbed_4_2">PMM 2 Client added to a fresh PMM 3 Server</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>If you migrated your PMM 2 Server to PMM 3 (following Step 3 or Step 4), the server automatically removed legacy inventory prefixes during migration. You can <a href="upgrade_client.html">upgrade each PMM Client from v2 to v3 directly</a> without unregistering first.</p>
@@ -16908,7 +16908,7 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 <p class="power-number">If you added a PMM 2 Client to a PMM 3 Server that was not migrated from v2, inventory prefixes are not removed automatically. Unregister the client before upgrading:</p>
 <ol>
 <li>Unregister the PMM 2 Client:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>unregister
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>unregister
 </code></pre></div></li>
 <li><a href="upgrade_client.html">Upgrade to PMM 3 Client</a>.</li>
 <li><a href="../install-pmm/install-pmm-client/package_manager.html#step-2-install-pmm-client">Configure the PMM 3 Client</a> to connect to your PMM Server using service accounts.</li>
@@ -16916,21 +16916,21 @@ Before proceeding with migration, you must <a href="../install-pmm/install-pmm-s
 </div>
 </div>
 </div>
-<h2 id="step-6-migrate-your-api-keys-to-service-accounts">Step 6: Migrate your API keys to service accounts<a class="headerlink" href="#step-6-migrate-your-api-keys-to-service-accounts" title="Permanent link">&para;</a></h2>
+<h2 id="step-6-migrate-your-api-keys-to-service-accounts">Step 6: Migrate your API keys to service accounts<a data-markdown-ignore class="headerlink" href="#step-6-migrate-your-api-keys-to-service-accounts" title="Permanent link">&para;</a></h2>
 <p>PMM 3 replaces API keys with service accounts to enhance security and simplify access management. You can trigger this API key conversion from the UI or from the CLI.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1">From CLI</label><label for="__tabbed_5_2">From the UI</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_5_1">From CLI</label><label for="__tabbed_5_2">From the UI</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>You can also initiate the conversion using the following command. </p>
 <p>Be sure to replace <code>admin:admin</code> with your credentials and update the server address to match your PMM Server address (the same URL you use to access the PMM web interface):</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-k<span class="w"> </span>https://&lt;pmm-server-address&gt;/graph/api/serviceaccounts/migrate<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>-k<span class="w"> </span>https://&lt;pmm-server-address&gt;/graph/api/serviceaccounts/migrate<span class="w"> </span><span class="se">\</span>
 -u<span class="w"> </span>admin:admin<span class="w"> </span><span class="se">\</span>
 -H<span class="w"> </span><span class="s2">&quot;Content-Type: application/json&quot;</span>
 </code></pre></div>
 <p>The response will display the migration details:</p>
 <div class="admonition example">
 <p class="admonition-title">Expected output</p>
-<div class="highlight"><pre><span></span><code>{&quot;total&quot;:3,&quot;migrated&quot;:3,&quot;failed&quot;:0,&quot;failedApikeyIDs&quot;:[],&quot;failedDetails&quot;:[]}
+<div class="language-text highlight"><pre><span></span><code>{&quot;total&quot;:3,&quot;migrated&quot;:3,&quot;failed&quot;:0,&quot;failedApikeyIDs&quot;:[],&quot;failedDetails&quot;:[]}
 </code></pre></div>
 </div>
 </div>
@@ -16940,39 +16940,39 @@ If no popup appears, it likely means there are no API keys to migrate. This is t
 </div>
 </div>
 </div>
-<h3 id="verify-the-conversion">Verify the conversion<a class="headerlink" href="#verify-the-conversion" title="Permanent link">&para;</a></h3>
+<h3 id="verify-the-conversion">Verify the conversion<a data-markdown-ignore class="headerlink" href="#verify-the-conversion" title="Permanent link">&para;</a></h3>
 <p>To verify that API keys were successfully migrated, go to <strong>Users and Access &gt; Service accounts</strong>, where you can check the list of service accounts available and confirm that the <strong>API Keys</strong> menu is no longer displayed.</p>
 <p>If any API keys fail to migrate, you can either: </p>
 <ul>
 <li>delete the problematic API keys and create new service accounts</li>
 <li>keep using the existing API keys until you&rsquo;re ready to replace them</li>
 </ul>
-<h3 id="post-migration-steps">Post-migration steps<a class="headerlink" href="#post-migration-steps" title="Permanent link">&para;</a></h3>
+<h3 id="post-migration-steps">Post-migration steps<a data-markdown-ignore class="headerlink" href="#post-migration-steps" title="Permanent link">&para;</a></h3>
 <p class="power-number">After you finish migrating PMM:</p>
 <ol>
 <li>Verify that all PMM Clients are up to date by checking <strong>Configuration &gt; Updates</strong>.</li>
 <li>Confirm all previously monitored services are reporting correctly to the new PMM 3 Server by reviewing <strong>Inventory &gt; Services</strong>.</li>
 <li>Check the dashboards to make sure you&rsquo;re receiving the metrics and QAN data.</li>
 </ol>
-<h3 id="variables-for-migrating-from-pmm-v2-to-pmm-v3">Variables for migrating from PMM v2 to PMM v3<a class="headerlink" href="#variables-for-migrating-from-pmm-v2-to-pmm-v3" title="Permanent link">&para;</a></h3>
+<h3 id="variables-for-migrating-from-pmm-v2-to-pmm-v3">Variables for migrating from PMM v2 to PMM v3<a data-markdown-ignore class="headerlink" href="#variables-for-migrating-from-pmm-v2-to-pmm-v3" title="Permanent link">&para;</a></h3>
 <p>When migrating from PMM v2 to PMM v3, you&rsquo;ll need to update your environment variables to match the new naming convention. This is because PMM v3 introduces several important changes to improve consistency and clarity:</p>
 <ul>
 <li>environment variables now use <code>PMM_</code> prefix</li>
 <li>some boolean flags reversed (e.g., <code>DISABLE_</code> → <code>ENABLE_</code>)</li>
 <li>removed deprecated variables</li>
 </ul>
-<h3 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><span class="c1"># PMM v2</span>
+<h3 id="examples">Examples<a data-markdown-ignore class="headerlink" href="#examples" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># PMM v2</span>
 -e<span class="w"> </span><span class="nv">DISABLE_UPDATES</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>-e<span class="w"> </span><span class="nv">DATA_RETENTION</span><span class="o">=</span>720h
 
 <span class="c1"># PMM v3 equivalent</span>
 -e<span class="w"> </span><span class="nv">PMM_ENABLE_UPDATES</span><span class="o">=</span><span class="nb">false</span><span class="w"> </span>-e<span class="w"> </span><span class="nv">PMM_DATA_RETENTION</span><span class="o">=</span>720h
 </code></pre></div>
-<h4 id="migration-reference-table">Migration reference table<a class="headerlink" href="#migration-reference-table" title="Permanent link">&para;</a></h4>
+<h4 id="migration-reference-table">Migration reference table<a data-markdown-ignore class="headerlink" href="#migration-reference-table" title="Permanent link">&para;</a></h4>
 <p>The following table lists all the environment variable changes between PMM v2 and PMM v3. Review this table when updating your deployment configurations.</p>
 <details class="note">
 <summary>Click to expand migration reference table</summary>
-<h4 id="configuration-variables">Configuration variables<a class="headerlink" href="#configuration-variables" title="Permanent link">&para;</a></h4>
+<h4 id="configuration-variables">Configuration variables<a data-markdown-ignore class="headerlink" href="#configuration-variables" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -17024,7 +17024,7 @@ If no popup appears, it likely means there are no API keys to migrate. This is t
 </tr>
 </tbody>
 </table>
-<h4 id="metrics-configuration">Metrics configuration<a class="headerlink" href="#metrics-configuration" title="Permanent link">&para;</a></h4>
+<h4 id="metrics-configuration">Metrics configuration<a data-markdown-ignore class="headerlink" href="#metrics-configuration" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -17051,7 +17051,7 @@ If no popup appears, it likely means there are no API keys to migrate. This is t
 </tr>
 </tbody>
 </table>
-<h4 id="clickhouse-configuration">ClickHouse configuration<a class="headerlink" href="#clickhouse-configuration" title="Permanent link">&para;</a></h4>
+<h4 id="clickhouse-configuration">ClickHouse configuration<a data-markdown-ignore class="headerlink" href="#clickhouse-configuration" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -17103,7 +17103,7 @@ If no popup appears, it likely means there are no API keys to migrate. This is t
 </tr>
 </tbody>
 </table>
-<h4 id="postgresql-configuration">PostgreSQL configuration<a class="headerlink" href="#postgresql-configuration" title="Permanent link">&para;</a></h4>
+<h4 id="postgresql-configuration">PostgreSQL configuration<a data-markdown-ignore class="headerlink" href="#postgresql-configuration" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -17150,7 +17150,7 @@ If no popup appears, it likely means there are no API keys to migrate. This is t
 </tr>
 </tbody>
 </table>
-<h4 id="telemetry-development">Telemetry &amp; development<a class="headerlink" href="#telemetry-development" title="Permanent link">&para;</a></h4>
+<h4 id="telemetry-development">Telemetry &amp; development<a data-markdown-ignore class="headerlink" href="#telemetry-development" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -17193,7 +17193,7 @@ If no popup appears, it likely means there are no API keys to migrate. This is t
 </tr>
 </tbody>
 </table>
-<h4 id="removed-variables">Removed variables<a class="headerlink" href="#removed-variables" title="Permanent link">&para;</a></h4>
+<h4 id="removed-variables">Removed variables<a data-markdown-ignore class="headerlink" href="#removed-variables" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>

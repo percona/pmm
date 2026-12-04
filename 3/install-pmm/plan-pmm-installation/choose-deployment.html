@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/plan-pmm-installation/choose-deployment.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/plan-pmm-installation/choose-deployment.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/plan-pmm-installation/choose-deployment.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16390,23 +16390,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="choose-a-pmm-deployment-strategy">Choose a PMM deployment strategy<a class="headerlink" href="#choose-a-pmm-deployment-strategy" title="Permanent link">&para;</a></h1>
+<h1 id="choose-a-pmm-deployment-strategy">Choose a PMM deployment strategy<a data-markdown-ignore class="headerlink" href="#choose-a-pmm-deployment-strategy" title="Permanent link">&para;</a></h1>
 <p>Whether you&rsquo;re monitoring a single database or managing hundreds across your organization, it&rsquo;s important to select the appropriate deployment approach for both PMM Server and PMM Client components.</p>
 <p>Plan your PMM architecture to align with your infrastructure, growth expectations, and operational needs.</p>
-<h2 id="pmm-architecture-overview">PMM architecture overview<a class="headerlink" href="#pmm-architecture-overview" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-architecture-overview">PMM architecture overview<a data-markdown-ignore class="headerlink" href="#pmm-architecture-overview" title="Permanent link">&para;</a></h2>
 <p>PMM can be deployed in flexible ways depending on your infrastructure and monitoring needs. Its architecture consists of two main components:</p>
 <ul>
 <li><a href="../install-pmm-server/index.html">PMM Server</a>: The central component that stores, analyzes, and visualizes monitoring data</li>
 <li><a href="../install-pmm-client/index.html">PMM Client</a>: The distributed component installed on database hosts to collect metrics</li>
 </ul>
-<h2 id="planning-considerations">Planning considerations<a class="headerlink" href="#planning-considerations" title="Permanent link">&para;</a></h2>
-<h3 id="hardware-and-network-requirements">Hardware and network requirements<a class="headerlink" href="#hardware-and-network-requirements" title="Permanent link">&para;</a></h3>
+<h2 id="planning-considerations">Planning considerations<a data-markdown-ignore class="headerlink" href="#planning-considerations" title="Permanent link">&para;</a></h2>
+<h3 id="hardware-and-network-requirements">Hardware and network requirements<a data-markdown-ignore class="headerlink" href="#hardware-and-network-requirements" title="Permanent link">&para;</a></h3>
 <p>For detailed hardware and network specifications, see:</p>
 <ul>
 <li><a href="hardware_and_system.html">Hardware and system requirements</a> </li>
 <li><a href="network_and_firewall.html">Network and firewall requirements</a></li>
 </ul>
-<h3 id="architecture-considerations">Architecture considerations<a class="headerlink" href="#architecture-considerations" title="Permanent link">&para;</a></h3>
+<h3 id="architecture-considerations">Architecture considerations<a data-markdown-ignore class="headerlink" href="#architecture-considerations" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Consider network segmentation and access controls</li>
 <li>Plan user authentication and authorization strategy</li>
@@ -16416,7 +16416,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Plan backup strategy early. Different deployment methods have different backup requirements and capabilities.</li>
 </ul>
 <p>For information on PMM&rsquo;s architecture, see <a href="../../reference/index.html">PMM architecture</a>. </p>
-<h2 id="pmm-server-deployment-options">PMM Server deployment options<a class="headerlink" href="#pmm-server-deployment-options" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-server-deployment-options">PMM Server deployment options<a data-markdown-ignore class="headerlink" href="#pmm-server-deployment-options" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -16453,7 +16453,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="pmm-client-deployment-options">PMM Client deployment options<a class="headerlink" href="#pmm-client-deployment-options" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-client-deployment-options">PMM Client deployment options<a data-markdown-ignore class="headerlink" href="#pmm-client-deployment-options" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -16484,9 +16484,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="recommended-deployment-patterns">Recommended deployment patterns<a class="headerlink" href="#recommended-deployment-patterns" title="Permanent link">&para;</a></h2>
+<h2 id="recommended-deployment-patterns">Recommended deployment patterns<a data-markdown-ignore class="headerlink" href="#recommended-deployment-patterns" title="Permanent link">&para;</a></h2>
 <p>Based on the scale and environment of your monitoring needs, we recommend different deployment patterns:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Small-scale (1-30 database instances)</label><label for="__tabbed_1_2">Medium (31-200)</label><label for="__tabbed_1_3">Large (200+)</label><label for="__tabbed_1_4">Cloud-based database monitoring</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Small-scale (1-30 database instances)</label><label for="__tabbed_1_2">Medium (31-200)</label><label for="__tabbed_1_3">Large (200+)</label><label for="__tabbed_1_4">Cloud-based database monitoring</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <ul>
@@ -16543,7 +16543,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 <!-- **PMM Server**: AWS Marketplace (for AWS) or Kubernetes (for other clouds) -->
 
-<h2 id="deployment-planning-checklist">Deployment planning checklist<a class="headerlink" href="#deployment-planning-checklist" title="Permanent link">&para;</a></h2>
+<h2 id="deployment-planning-checklist">Deployment planning checklist<a data-markdown-ignore class="headerlink" href="#deployment-planning-checklist" title="Permanent link">&para;</a></h2>
 <p>Review this checklist to help you plan and size your monitoring environment and ensure your PMM environment is efficient, secure, and scalable from day one:</p>
 <p>✓ Inventory of systems - Document all database instances that need monitoring </p>
 <p>✓ <a href="hardware_and_system.html#storage-planning">Estimate monitoring scope</a> - Calculate number of instances and expected metric volume </p>
@@ -16553,7 +16553,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>✓ <a href="network_and_firewall.html">Verify network access</a> - Ensure proper connectivity and firewall rules are in place </p>
 <p>✓ <a href="../../configure-pmm/advanced_settings.html#data-retention">Plan data retention</a> - Establish backup and disaster recovery processes </p>
 <p>✓ <a href="../../pmm-upgrade/index.html">Define maintenance</a> - Create upgrade and patching procedures for PMM components</p>
-<h2 id="next-step">Next step<a class="headerlink" href="#next-step" title="Permanent link">&para;</a></h2>
+<h2 id="next-step">Next step<a data-markdown-ignore class="headerlink" href="#next-step" title="Permanent link">&para;</a></h2>
 <p><a class="md-button" href="hardware_and_system.html">Hardware and system requirements</a> </p>
 
 

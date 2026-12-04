@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/haproxy.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/haproxy.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/haproxy.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16340,9 +16340,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="connect-haproxy-databases-to-pmm">Connect HAProxy databases to PMM<a class="headerlink" href="#connect-haproxy-databases-to-pmm" title="Permanent link">&para;</a></h1>
+<h1 id="connect-haproxy-databases-to-pmm">Connect HAProxy databases to PMM<a data-markdown-ignore class="headerlink" href="#connect-haproxy-databases-to-pmm" title="Permanent link">&para;</a></h1>
 <p>Monitor your HAProxy load balancer performance with Percona Monitoring and Management (PMM). PMM collects metrics from HAProxy&rsquo;s built-in Prometheus endpoint to provide insights into proxy performance, backend health, and traffic patterns.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p class="power-number">Before adding HAProxy to PMM, ensure:</p>
 <ol>
 <li>
@@ -16359,21 +16359,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>PMM Client (pmm-agent) running on the same host as HAProxy</li>
 <li>Node registered with PMM Server using pmm-admin config</li>
 </ol>
-<h2 id="add-haproxy-service">Add HAProxy service<a class="headerlink" href="#add-haproxy-service" title="Permanent link">&para;</a></h2>
+<h2 id="add-haproxy-service">Add HAProxy service<a data-markdown-ignore class="headerlink" href="#add-haproxy-service" title="Permanent link">&para;</a></h2>
 <p>Add HAProxy monitoring with the required port specification:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span>--listen-port<span class="o">=</span><span class="m">8404</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span>--listen-port<span class="o">=</span><span class="m">8404</span>
 </code></pre></div>
 <p>where <code>listen-port</code> is the port number where HAProxy is running. This is the only required flag.</p>
 <details class="example">
 <summary>Successful output</summary>
-<div class="highlight"><pre><span></span><code>HAProxy Service added.
+<div class="language-text highlight"><pre><span></span><code>HAProxy Service added.
 Service ID  : c481183f-70a2-443f-91e5-cae5cecd06a2
 Service name: Ubuntu-haproxy
 </code></pre></div>
 </details>
-<h3 id="advanced-configuration-options">Advanced configuration options<a class="headerlink" href="#advanced-configuration-options" title="Permanent link">&para;</a></h3>
+<h3 id="advanced-configuration-options">Advanced configuration options<a data-markdown-ignore class="headerlink" href="#advanced-configuration-options" title="Permanent link">&para;</a></h3>
 <p>Customize the HAProxy service with additional parameters:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># With authentication</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># With authentication</span>
 pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span>--listen-port<span class="o">=</span><span class="m">8404</span><span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pmm<span class="w"> </span>MyHAProxy
 
 <span class="c1"># With custom metrics path and HTTPS</span>
@@ -16382,7 +16382,7 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="
 <span class="c1"># With custom service name</span>
 pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span>--listen-port<span class="o">=</span><span class="m">8404</span><span class="w"> </span>Production-HAProxy
 </code></pre></div>
-<h4 id="available-options">Available options<a class="headerlink" href="#available-options" title="Permanent link">&para;</a></h4>
+<h4 id="available-options">Available options<a data-markdown-ignore class="headerlink" href="#available-options" title="Permanent link">&para;</a></h4>
 <ul>
 <li><code>--listen-port</code>: HAProxy metrics port (required)</li>
 <li><code>--username</code>: Basic authentication username</li>
@@ -16391,16 +16391,16 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="
 <li><code>--scheme</code>: Connection protocol (http or https)</li>
 <li><code>--skip-connection-check</code>: Skip connectivity validation</li>
 </ul>
-<h3 id="via-web-ui">Via web UI<a class="headerlink" href="#via-web-ui" title="Permanent link">&para;</a></h3>
+<h3 id="via-web-ui">Via web UI<a data-markdown-ignore class="headerlink" href="#via-web-ui" title="Permanent link">&para;</a></h3>
 <p class="power-number">To add HAProxy through the PMM web interface:</p>
 <ol>
 <li>Go to <strong>Inventory &gt; Add service</strong>.</li>
 <li>Select HAProxy from the service types.</li>
 <li>Configure the connection parameters then click <strong>Add Service</strong>.</li>
 </ol>
-<h2 id="verify-the-connection">Verify the connection<a class="headerlink" href="#verify-the-connection" title="Permanent link">&para;</a></h2>
+<h2 id="verify-the-connection">Verify the connection<a data-markdown-ignore class="headerlink" href="#verify-the-connection" title="Permanent link">&para;</a></h2>
 <p>Check that HAProxy monitoring is active:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
 </code></pre></div>
 <p>HAProxy data is visible in the <strong>Advanced Data Exploration</strong> dashboard:</p>
 <p><img alt="!" src="../../../images/PMM_Advanced_Data_Exploration_HAProxy.png" /></p>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-agent.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-agent.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-agent.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16380,16 +16380,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="configure-the-pmm-agent-daemon">Configure the pmm-agent daemon<a class="headerlink" href="#configure-the-pmm-agent-daemon" title="Permanent link">&para;</a></h1>
+<h1 id="configure-the-pmm-agent-daemon">Configure the pmm-agent daemon<a data-markdown-ignore class="headerlink" href="#configure-the-pmm-agent-daemon" title="Permanent link">&para;</a></h1>
 <p><code>pmm-agent</code> is the daemon process that runs on each monitored host. It manages exporters, collects metrics, and handles communication between your databases and PMM Server. </p>
 <p>You typically don&rsquo;t interact with pmm-agent directly, <code>pmm-admin</code> communicates with PMM Server, which then sends commands to <code>pmm-agent</code>. </p>
-<h2 id="name">NAME<a class="headerlink" href="#name" title="Permanent link">&para;</a></h2>
+<h2 id="name">NAME<a data-markdown-ignore class="headerlink" href="#name" title="Permanent link">&para;</a></h2>
 <p><code>pmm-agent</code>: The PMM Client daemon program.</p>
-<h2 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h2>
+<h2 id="syntax">Syntax<a data-markdown-ignore class="headerlink" href="#syntax" title="Permanent link">&para;</a></h2>
 <p><code>pmm-agent [command] [options]</code></p>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p><code>pmm-agent</code>, part of the PMM Client package, runs as a daemon process on all monitored hosts.</p>
-<h2 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
+<h2 id="commands">Commands<a data-markdown-ignore class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
 <dl>
 <dt><code>pmm-agent run</code></dt>
 <dd>Run pmm-agent (default).</dd>
@@ -16411,7 +16411,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <dt><code>pmm-agent help [command]</code></dt>
 <dd>Show help (for command) and exit.</dd>
 </dl>
-<h2 id="options-and-environment">Options and environment<a class="headerlink" href="#options-and-environment" title="Permanent link">&para;</a></h2>
+<h2 id="options-and-environment">Options and environment<a data-markdown-ignore class="headerlink" href="#options-and-environment" title="Permanent link">&para;</a></h2>
 <p>When you run <code>pmm-agent</code> from the command line, pass options as flags. When you run PMM Client in a container or as a service, set them as environment variables instead, so you don&rsquo;t have to change the start command. </p>
 <p>Use the following table to find the flag or variable for the setting you want to change. Options with no variable, such as <code>--version</code>, work only as flags:</p>
 <table>
@@ -16690,7 +16690,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="configure-the-pmm-client-container">Configure the PMM Client container<a class="headerlink" href="#configure-the-pmm-client-container" title="Permanent link">&para;</a></h2>
+<h2 id="configure-the-pmm-client-container">Configure the PMM Client container<a data-markdown-ignore class="headerlink" href="#configure-the-pmm-client-container" title="Permanent link">&para;</a></h2>
 <p>If you run PMM Client as a container (<code>percona/pmm-client</code>), you configure it with environment variables. Besides the <code>pmm-agent</code> variables in the previous table, use the following variables to register the container with PMM Server, add services when it starts, and restart <code>pmm-agent</code> if it fails:</p>
 <table>
 <thead>
@@ -16728,7 +16728,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="switch-to-a-service-account-token">Switch to a service account token<a class="headerlink" href="#switch-to-a-service-account-token" title="Permanent link">&para;</a></h2>
+<h2 id="switch-to-a-service-account-token">Switch to a service account token<a data-markdown-ignore class="headerlink" href="#switch-to-a-service-account-token" title="Permanent link">&para;</a></h2>
 <p>PMM creates and manages the <code>pmm-agent</code> configuration file for you, so you don&rsquo;t normally edit it. Edit it only to change how <code>pmm-agent</code> authenticates to PMM Server, for example to use a <a href="../../api/authentication.html">service account token</a> instead of a username and password.</p>
 <p class="power-number">To authenticate with a service account token:</p>
 <ol>
@@ -16737,32 +16737,32 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>In the <code>server</code> section, set the username to <code>service_token</code> and the password to your token:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">server</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">server</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">service_token</span>
 <span class="w">  </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;your-service-account-token&gt;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Restart <code>pmm-agent</code>. If PMM Client runs in a container, restart the container instead:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>pmm-agent
+<div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>pmm-agent
 </code></pre></div>
 </li>
 </ol>
 <p>The configuration file stores this token in plain text. To protect it, <a href="../../admin/security/client_config_encryption.html">encrypt the PMM Client configuration file</a>.</p>
-<h2 id="install-pmm-client-files-in-a-custom-location">Install PMM Client files in a custom location<a class="headerlink" href="#install-pmm-client-files-in-a-custom-location" title="Permanent link">&para;</a></h2>
+<h2 id="install-pmm-client-files-in-a-custom-location">Install PMM Client files in a custom location<a data-markdown-ignore class="headerlink" href="#install-pmm-client-files-in-a-custom-location" title="Permanent link">&para;</a></h2>
 <p>By default, PMM Client keeps its exporters and tools in <code>/usr/local/percona/pmm</code>, which needs root permissions. To run PMM Client without root, or to keep its files somewhere else, set a different base path when you register <code>pmm-agent</code>. All exporters and tools then use that path.</p>
 <p class="power-number">To use a custom location:</p>
 <ol>
 <li>
 <p>Register <code>pmm-agent</code> with <code>--paths-base</code> set to a directory that the <code>pmm-agent</code> user can write to:</p>
-<div class="highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>setup<span class="w"> </span>--paths-base<span class="o">=</span>/home/user/pmm<span class="w"> </span>--config-file<span class="o">=</span>pmm-agent.yaml<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>setup<span class="w"> </span>--paths-base<span class="o">=</span>/home/user/pmm<span class="w"> </span>--config-file<span class="o">=</span>pmm-agent.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-address<span class="o">=</span>&lt;pmm-server-address&gt;:443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-username<span class="o">=</span>service_token<span class="w"> </span>--server-password<span class="o">=</span>&lt;service-account-token&gt;
 </code></pre></div>
 </li>
 <li>
 <p>Check the <code>paths</code> section of the configuration file. Every exporter and tool path now starts with your base path:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">paths</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">paths</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">paths_base</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/home/user/pmm</span>
 <span class="w">    </span><span class="nt">exporters_base</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/home/user/pmm/exporters</span>
 <span class="w">    </span><span class="nt">node_exporter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/home/user/pmm/exporters/node_exporter</span>
@@ -16771,7 +16771,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ol>
 <p>To keep the exporters in a separate directory, also pass <code>--paths-exporters_base</code>, for example <code>--paths-exporters_base=/home/user/exporters</code>. To move a single exporter or tool, use its own flag, such as <code>--paths-mongodb_exporter</code> or <code>--paths-pt-mysql-summary</code>. For all path flags, see <a href="#options-and-environment">Options and environment</a>.</p>
-<h2 id="logging">LOGGING<a class="headerlink" href="#logging" title="Permanent link">&para;</a></h2>
+<h2 id="logging">LOGGING<a data-markdown-ignore class="headerlink" href="#logging" title="Permanent link">&para;</a></h2>
 <p>By default, pmm-agent sends messages to stderr and to the system log (<code>syslogd</code> or <code>journald</code> on Linux).</p>
 <p>To get a separate log file, edit the <code>pmm-agent</code> start-up script.</p>
 <p><strong><code>systemd</code>-based systems</strong></p>
@@ -16781,7 +16781,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Default value: <code>file:/var/log/pmm-agent.log</code></li>
 </ul>
 <p>Example:</p>
-<div class="highlight"><pre><span></span><code><span class="na">StandardError</span><span class="o">=</span><span class="s">file:/var/log/pmm-agent.log</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="na">StandardError</span><span class="o">=</span><span class="s">file:/var/log/pmm-agent.log</span>
 </code></pre></div>
 <p><strong><code>initd</code>-based systems</strong></p>
 <ul>
@@ -16790,7 +16790,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Default value: <code>/var/log/pmm-agent.log</code></li>
 </ul>
 <p>Example:</p>
-<div class="highlight"><pre><span></span><code><span class="na">pmm_log</span><span class="o">=</span><span class="s">&quot;/var/log/pmm-agent.log&quot;</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="na">pmm_log</span><span class="o">=</span><span class="s">&quot;/var/log/pmm-agent.log&quot;</span>
 </code></pre></div>
 
 

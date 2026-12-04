@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.10.0.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.10.0.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.10.0.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17722,7 +17722,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-3100">Percona Monitoring and Management 3.10.0<a class="headerlink" href="#percona-monitoring-and-management-3100" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-3100">Percona Monitoring and Management 3.10.0<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-3100" title="Permanent link">&para;</a></h1>
 <p><strong>Release date</strong>: 22 October 2026</p>
 <p>Percona Monitoring and Management (PMM) is an open source database monitoring, management, and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. PMM empowers you to:</p>
 <ul>
@@ -17731,10 +17731,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>diagnose and resolve issues faster with actionable insights</li>
 <li>manage databases across on-premises, cloud, and hybrid environments</li>
 </ul>
-<h2 id="release-summary">📋 Release summary<a class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
+<h2 id="release-summary">📋 Release summary<a data-markdown-ignore class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
 <p>PMM 3.10.0 makes PMM HA Cluster generally available with OpenShift support, in-place upgrades, backup and restore. It also adds the first database management Apps, native ARM64 support for PMM Server, MySQL 9.7 support, and a new MongoDB Unused Indexes dashboard.</p>
 <p>This release also includes security fixes, multiple improvements, and bug fixes across all deployments.</p>
-<h3 id="pmm-ha-cluster-is-now-generally-available">PMM HA Cluster is now generally available<a class="headerlink" href="#pmm-ha-cluster-is-now-generally-available" title="Permanent link">&para;</a></h3>
+<h3 id="pmm-ha-cluster-is-now-generally-available">PMM HA Cluster is now generally available<a data-markdown-ignore class="headerlink" href="#pmm-ha-cluster-is-now-generally-available" title="Permanent link">&para;</a></h3>
 <p>PMM 3.10.0 completes the HA Tech Preview introduced in PMM 3.6.0 with the features and improvements needed to run HA reliably in production:</p>
 <ul>
 <li><a href="../install-pmm/backup-restore-HA-clustered.html">Backup and restore</a> for your entire HA installation to S3-compatible storage or a shared volume, on demand or on a schedule. Restore into the same cluster or a new namespace for disaster recovery.</li>
@@ -17752,7 +17752,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ul>
 <p>For help with lost Raft quorum, leader election problems, and component logs, <a href="../troubleshoot/ha_issues.html">troubleshoot PMM HA Cluster issues</a>.</p>
-<h3 id="built-in-alerts-for-pmms-own-components">Built-in alerts for PMM&rsquo;s own components<a class="headerlink" href="#built-in-alerts-for-pmms-own-components" title="Permanent link">&para;</a></h3>
+<h3 id="built-in-alerts-for-pmms-own-components">Built-in alerts for PMM&rsquo;s own components<a data-markdown-ignore class="headerlink" href="#built-in-alerts-for-pmms-own-components" title="Permanent link">&para;</a></h3>
 <p>PMM monitors its own components and alerts you when one stops responding, so you can act before gaps appear in your monitoring data. Four <a href="../alert/templates_list.html#pmm_component_alerts">built-in alert rules</a> warn you when:</p>
 <ul>
 <li><strong>VictoriaMetrics</strong> components fail, to avoid gaps in your metrics</li>
@@ -17762,31 +17762,31 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>The new rules are turned on automatically on every PMM Server, including when you upgrade.</p>
 <p>To get started, <a href="../alert/contact_points.html">configure a contact point</a> and <a href="../alert/built_in_alerts.html">customize the rules or turn them off</a>.</p>
-<h3 id="database-management-apps-mysql-backups-and-support-diagnostics">Database management apps: MySQL Backups and Support diagnostics<a class="headerlink" href="#database-management-apps-mysql-backups-and-support-diagnostics" title="Permanent link">&para;</a></h3>
+<h3 id="database-management-apps-mysql-backups-and-support-diagnostics">Database management apps: MySQL Backups and Support diagnostics<a data-markdown-ignore class="headerlink" href="#database-management-apps-mysql-backups-and-support-diagnostics" title="Permanent link">&para;</a></h3>
 <div class="admonition warning">
 <p class="admonition-title">Tech Preview</p>
 <p>This feature is not production-ready. Use for testing and feedback only.</p>
 </div>
 <p>PMM has always been about monitoring your databases. Now, it enables you to manage them too. This release introduces PMM&rsquo;s first database management apps, letting you run operations on your hosts directly from PMM, without SSH access.</p>
 <p>With this initial integration, you can run MySQL backups and send diagnostic results to your Percona Support case. Both apps are available under <strong>Apps</strong> in the sidebar. More apps will follow in future releases.</p>
-<h4 id="mysql-backups">MySQL Backups<a class="headerlink" href="#mysql-backups" title="Permanent link">&para;</a></h4>
+<h4 id="mysql-backups">MySQL Backups<a data-markdown-ignore class="headerlink" href="#mysql-backups" title="Permanent link">&para;</a></h4>
 <p>Schedule and run MySQL backups for services in your PMM inventory using XtraBackup, Mydumper, or Binlog, restore from any saved backup, and track job status, backup type, and execution history.</p>
 <p>This app runs alongside the existing MySQL backup feature in <strong>Backups &gt; All backups</strong> and is intended to replace it in a future release. Backups made in one do not appear in the other.</p>
 <p><img alt="Management MySQL Backup screen" src="../images/apps_mysql_backups.png" /></p>
-<h4 id="support-diagnostics">Support diagnostics<a class="headerlink" href="#support-diagnostics" title="Permanent link">&para;</a></h4>
+<h4 id="support-diagnostics">Support diagnostics<a data-markdown-ignore class="headerlink" href="#support-diagnostics" title="Permanent link">&para;</a></h4>
 <p>Run targeted diagnostic scripts on your monitored hosts and send the results directly to your Percona Support case in ServiceNow, without SSH access or manual file uploads.</p>
 <p><img alt="Management Support Diagnostics screen" src="../images/apps-support_diagnostics.png" /></p>
 <p>To get started, <a href="../apps/deploy-pmm-extensions.html">set up Apps</a> to enable the new <strong>Apps</strong> menu. For programmatic access, see the <a href="../api/index.html">PMM API documentation</a>.</p>
-<h3 id="mongodb-unused-indexes-dashboard">MongoDB Unused Indexes dashboard<a class="headerlink" href="#mongodb-unused-indexes-dashboard" title="Permanent link">&para;</a></h3>
+<h3 id="mongodb-unused-indexes-dashboard">MongoDB Unused Indexes dashboard<a data-markdown-ignore class="headerlink" href="#mongodb-unused-indexes-dashboard" title="Permanent link">&para;</a></h3>
 <p>Go to <strong>Dashboards &gt; MongoDB &gt; <a href="../reference/dashboards/dashboard-mongodb-unused-indexes.html">MongoDB Unused Indexes</a></strong> to spot unused indexes directly in PMM, without running manual queries against each node. The dashboard shows indexes with zero accesses since the last <code>mongod</code> restart, along with access trends and a least-used index ranking across clusters, replica sets, nodes, and databases. Requires the <code>indexstats</code> collector on the MongoDB exporter.</p>
-<h3 id="override-alert-thresholds-for-individual-nodes">Override alert thresholds for individual nodes<a class="headerlink" href="#override-alert-thresholds-for-individual-nodes" title="Permanent link">&para;</a></h3>
+<h3 id="override-alert-thresholds-for-individual-nodes">Override alert thresholds for individual nodes<a data-markdown-ignore class="headerlink" href="#override-alert-thresholds-for-individual-nodes" title="Permanent link">&para;</a></h3>
 <p>If you have the PMM <strong>Admin</strong> role, you can now set a custom alert threshold for a specific node without editing the alert rule or creating a new one. One rule still covers all nodes, but each node can use its own sensitivity. A node with an override uses its own threshold, and the others keep the rule&rsquo;s default.</p>
 <p>Templates that support overrides show a <strong>Dynamic</strong> badge in <strong>Alerts &gt; Templates</strong>. Currently, only the built-in <a href="../alert/templates_list.html#os_alerts">Node high CPU load</a> template supports this, but you can add override support to your own custom templates. More built-in templates will support overrides in future releases.</p>
 <p>To get started, see <a href="../alert/alert-thresholds.html">Override alert thresholds for individual nodes</a>.</p>
-<h3 id="environment-filter-for-mysql-replication-summary">Environment filter for MySQL Replication Summary<a class="headerlink" href="#environment-filter-for-mysql-replication-summary" title="Permanent link">&para;</a></h3>
+<h3 id="environment-filter-for-mysql-replication-summary">Environment filter for MySQL Replication Summary<a data-markdown-ignore class="headerlink" href="#environment-filter-for-mysql-replication-summary" title="Permanent link">&para;</a></h3>
 <p>The <a href="../reference/dashboards/dashboard-mysql-replication-summary.html">MySQL Replication Summary</a> dashboard now includes an <strong>Environment</strong> filter, consistent with other PMM dashboards. Use it to quickly narrow replication data to a specific environment when working with a large number of replication sets across multiple environments.</p>
 <p><img alt="Environment filter on MySQL Replication Summary dashboard" src="../images/env_filter.png" /></p>
-<h3 id="mysql-97-support-and-monitoring-improvements">MySQL 9.7 support and monitoring improvements<a class="headerlink" href="#mysql-97-support-and-monitoring-improvements" title="Permanent link">&para;</a></h3>
+<h3 id="mysql-97-support-and-monitoring-improvements">MySQL 9.7 support and monitoring improvements<a data-markdown-ignore class="headerlink" href="#mysql-97-support-and-monitoring-improvements" title="Permanent link">&para;</a></h3>
 <p>PMM 3.10.0 adds support for Oracle MySQL 9.7 and Percona Server 9.7 with changes that also improve MySQL 8.0 and newer monitoring:</p>
 <ul>
 <li><strong>Service Summary reports</strong> now work on MySQL 9.x hosts where <code>mysqldump</code> is not installed.</li>
@@ -17798,21 +17798,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>AHI Miss Ratio</strong> in <a href="../reference/dashboards/dashboard-mysql-innodb-details.html">MySQL InnoDB Details</a> now correctly shows the miss ratio on short time ranges.</li>
 <li><strong>Query Cache panels</strong> across <a href="../reference/dashboards/dashboard-mysql-instances-overview.html">MySQL Instances Overview</a> and <a href="../reference/dashboards/dashboard-mysql-instance-summary.html">MySQL Instance Summary</a> now show a notice on MySQL 8.0 and newer instead of silently showing no data.</li>
 </ul>
-<h4 id="changes-to-be-aware-of">Changes to be aware of<a class="headerlink" href="#changes-to-be-aware-of" title="Permanent link">&para;</a></h4>
+<h4 id="changes-to-be-aware-of">Changes to be aware of<a data-markdown-ignore class="headerlink" href="#changes-to-be-aware-of" title="Permanent link">&para;</a></h4>
 <ul>
 <li>The Checkpoint Age limit series is now labeled <strong>Redo Log Capacity / Max Checkpoint Age</strong>. The same workload reports a lower percentage on MySQL 8.0.30 and newer, so compare a server against itself over time rather than against a server on a different version.</li>
 <li>On MySQL 5.7 and Percona Server 5.7, the redo log checkpoint age metric is no longer exported while the server reports a placeholder value. Panels and alerts that relied on the placeholder now see a gap instead.</li>
 </ul>
-<h3 id="added-support-and-deprecations">Added support and deprecations<a class="headerlink" href="#added-support-and-deprecations" title="Permanent link">&para;</a></h3>
-<h4 id="native-arm64-support-for-pmm-server">Native ARM64 support for PMM Server<a class="headerlink" href="#native-arm64-support-for-pmm-server" title="Permanent link">&para;</a></h4>
+<h3 id="added-support-and-deprecations">Added support and deprecations<a data-markdown-ignore class="headerlink" href="#added-support-and-deprecations" title="Permanent link">&para;</a></h3>
+<h4 id="native-arm64-support-for-pmm-server">Native ARM64 support for PMM Server<a data-markdown-ignore class="headerlink" href="#native-arm64-support-for-pmm-server" title="Permanent link">&para;</a></h4>
 <p>You can now run PMM Server natively on ARM64 hosts, such as AWS Graviton instances, without x86_64 emulation. The <code>percona/pmm-server:3</code> image now includes an ARM64 build, and Docker pulls the one that matches your host automatically.</p>
 <p>To get started, <a href="../install-pmm/install-pmm-server/deployment-options/docker/index.html">install PMM Server with Docker</a> on your ARM64 host.</p>
 <p>PMM <a href="../apps/index.html">Apps</a> is only available for amd64 and cannot be deployed on ARM64 hosts.</p>
-<h4 id="removed-support-for-debian-11-bullseye">Removed support for Debian 11 (Bullseye)<a class="headerlink" href="#removed-support-for-debian-11-bullseye" title="Permanent link">&para;</a></h4>
+<h4 id="removed-support-for-debian-11-bullseye">Removed support for Debian 11 (Bullseye)<a data-markdown-ignore class="headerlink" href="#removed-support-for-debian-11-bullseye" title="Permanent link">&para;</a></h4>
 <p>Debian 11 reached the end of its long-term support on 31 August 2026, so PMM Client no longer ships packages for it. Existing PMM Client installations on Debian 11 keep working, but don&rsquo;t receive further updates.</p>
 <p>To keep getting PMM Client updates, upgrade the host to Debian 12 or later, then <a href="../install-pmm/install-pmm-client/package_manager.html">reinstall PMM Client</a>.</p>
-<h2 id="improvements">📈 Improvements<a class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
-<h3 id="improvements-for-all-deployments">Improvements for all deployments<a class="headerlink" href="#improvements-for-all-deployments" title="Permanent link">&para;</a></h3>
+<h2 id="improvements">📈 Improvements<a data-markdown-ignore class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
+<h3 id="improvements-for-all-deployments">Improvements for all deployments<a data-markdown-ignore class="headerlink" href="#improvements-for-all-deployments" title="Permanent link">&para;</a></h3>
 <ul>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-15659">PMM-15659</a>: Added <a href="../use/mongodb-operations.html">Operations for MongoDB</a>, an early-access feature for managing your MongoDB fleet directly from PMM. Operations for MongoDB gives you a single view of all your MongoDB clusters, services, and nodes, and lets you install Percona Server for MongoDB on empty nodes without SSH access. To try it, complete the <a href="../use/mongodb-operations.html#prepare-pmm-server">prerequisites</a> and <a href="../apps/deploy-pmm-extensions.html">deploy PMM Extensions</a>.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-14919">PMM-14919</a>: The <a href="../use/commands/pmm-admin/inventory.html#pmm-admin-inventory-change-agent"><code>pmm-admin inventory change agent</code></a> reference now covers every agent type you can change in place, including MySQL, PostgreSQL, ProxySQL, Valkey, Amazon RDS, Azure, and external agents, with the flags each one accepts.</li>
@@ -17841,7 +17841,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="https://perconadev.atlassian.net/browse/PMM-15172">PMM-15172</a>: After you upgrade PMM Server outside the UI, for example with Docker, Podman, or Helm, open PMM browser tabs now reload automatically to load the new version.</li>
 </ul>
 <p><a id="improvements-ha"></a></p>
-<h3 id="improvements-for-ha-deployments">Improvements for HA deployments<a class="headerlink" href="#improvements-for-ha-deployments" title="Permanent link">&para;</a></h3>
+<h3 id="improvements-for-ha-deployments">Improvements for HA deployments<a data-markdown-ignore class="headerlink" href="#improvements-for-ha-deployments" title="Permanent link">&para;</a></h3>
 <ul>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-13858">PMM-13858</a>: Added optional <a href="../install-pmm/backup-restore-HA-clustered.html">backup and restore</a> for PMM HA Cluster. Back up PostgreSQL, ClickHouse, VictoriaMetrics, PMM Server data, and the encryption key to S3-compatible storage or a shared volume, on demand or on a schedule. You can restore in place or into another namespace for disaster recovery.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-14735">PMM-14735</a>: You can now <a href="../pmm-upgrade/upgrade_helm_ha.html">upgrade PMM HA Cluster</a> to new PMM releases with <code>helm upgrade</code>, supported starting with PMM 3.10.0 and <code>percona/pmm-ha</code> chart 1.8.0.</li>
@@ -17855,36 +17855,36 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="https://perconadev.atlassian.net/browse/PMM-14731">PMM-14731</a>: Raft consensus metrics are now exposed for PMM HA Cluster, so you can track leader elections and quorum state over time. The built-in HA alert rules use these metrics.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-15462">PMM-15462</a>: PMM HA Cluster now uses the latest VictoriaMetrics, ClickHouse, and PostgreSQL operators, including Percona Operator for PostgreSQL 3.0.0. If you&rsquo;re upgrading an existing HA cluster, see <a href="../pmm-upgrade/upgrade_helm_ha.html#upgrade-the-operators">Upgrade the operators</a>.</li>
 </ul>
-<h2 id="security-updates">🔒 Security updates<a class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
-<h3 id="grafana-port-3000-bypassed-nginx-authentication-pmm-15602">Grafana port 3000 bypassed nginx authentication (<a href="https://perconadev.atlassian.net/browse/PMM-15602">PMM-15602</a>)<a class="headerlink" href="#grafana-port-3000-bypassed-nginx-authentication-pmm-15602" title="Permanent link">&para;</a></h3>
+<h2 id="security-updates">🔒 Security updates<a data-markdown-ignore class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
+<h3 id="grafana-port-3000-bypassed-nginx-authentication-pmm-15602">Grafana port 3000 bypassed nginx authentication (<a href="https://perconadev.atlassian.net/browse/PMM-15602">PMM-15602</a>)<a data-markdown-ignore class="headerlink" href="#grafana-port-3000-bypassed-nginx-authentication-pmm-15602" title="Permanent link">&para;</a></h3>
 <p>Fixed an issue where Grafana was reachable on port 3000 without authentication, bypassing nginx. Grafana now only accepts connections through nginx.</p>
-<h3 id="haproxy-statistics-page-reachable-without-authentication-in-pmm-ha-cluster-pmm-15662">HAProxy statistics page reachable without authentication in PMM HA Cluster (<a href="https://perconadev.atlassian.net/browse/PMM-15662">PMM-15662</a>)<a class="headerlink" href="#haproxy-statistics-page-reachable-without-authentication-in-pmm-ha-cluster-pmm-15662" title="Permanent link">&para;</a></h3>
+<h3 id="haproxy-statistics-page-reachable-without-authentication-in-pmm-ha-cluster-pmm-15662">HAProxy statistics page reachable without authentication in PMM HA Cluster (<a href="https://perconadev.atlassian.net/browse/PMM-15662">PMM-15662</a>)<a data-markdown-ignore class="headerlink" href="#haproxy-statistics-page-reachable-without-authentication-in-pmm-ha-cluster-pmm-15662" title="Permanent link">&para;</a></h3>
 <p>Fixed an issue where the HAProxy statistics page could be reached from outside the cluster without authentication when HAProxy was exposed through a <code>LoadBalancer</code> or <code>NodePort</code> service. The page is now read-only and available only inside the cluster.</p>
-<h3 id="grafana-kept-the-default-credentials-in-pmm-ha-cluster-pmm-15400">Grafana kept the default credentials in PMM HA Cluster (<a href="https://perconadev.atlassian.net/browse/PMM-15400">PMM-15400</a>)<a class="headerlink" href="#grafana-kept-the-default-credentials-in-pmm-ha-cluster-pmm-15400" title="Permanent link">&para;</a></h3>
+<h3 id="grafana-kept-the-default-credentials-in-pmm-ha-cluster-pmm-15400">Grafana kept the default credentials in PMM HA Cluster (<a href="https://perconadev.atlassian.net/browse/PMM-15400">PMM-15400</a>)<a data-markdown-ignore class="headerlink" href="#grafana-kept-the-default-credentials-in-pmm-ha-cluster-pmm-15400" title="Permanent link">&para;</a></h3>
 <p>Fixed an issue where fresh installations with the default Helm chart value <code>secret.create: false</code> didn&rsquo;t set Grafana&rsquo;s admin password. Grafana kept the default <code>admin/admin</code> credentials, and the <code>pmm-token-init</code> job failed with a 401 error.</p>
-<h3 id="remaining-third-party-security-risks">Remaining third-party security risks<a class="headerlink" href="#remaining-third-party-security-risks" title="Permanent link">&para;</a></h3>
+<h3 id="remaining-third-party-security-risks">Remaining third-party security risks<a data-markdown-ignore class="headerlink" href="#remaining-third-party-security-risks" title="Permanent link">&para;</a></h3>
 <p>PMM includes third-party components with known vulnerabilities that couldn&rsquo;t be fixed in this release. Percona assessed each one, and the affected dependencies will be updated as fixes become available.</p>
 <p>An affected dependency in PMM doesn&rsquo;t mean that its vulnerable code is reachable. Exposure depends on the features you turn on, your network access, and your deployment. Use the details for each finding to assess your own deployment. They don&rsquo;t prove that every finding is impossible to exploit.</p>
-<h4 id="http2-denial-of-service-in-nomad-and-the-clickhouse-data-source-cve-2026-78669">HTTP/2 denial of service in Nomad and the ClickHouse data source (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-78669">CVE-2026-78669</a>)<a class="headerlink" href="#http2-denial-of-service-in-nomad-and-the-clickhouse-data-source-cve-2026-78669" title="Permanent link">&para;</a></h4>
-<h5 id="affected-component">Affected component<a class="headerlink" href="#affected-component" title="Permanent link">&para;</a></h5>
+<h4 id="http2-denial-of-service-in-nomad-and-the-clickhouse-data-source-cve-2026-78669">HTTP/2 denial of service in Nomad and the ClickHouse data source (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-78669">CVE-2026-78669</a>)<a data-markdown-ignore class="headerlink" href="#http2-denial-of-service-in-nomad-and-the-clickhouse-data-source-cve-2026-78669" title="Permanent link">&para;</a></h4>
+<h5 id="affected-component">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component" title="Permanent link">&para;</a></h5>
 <ul>
 <li>Nomad in PMM Server, with <code>golang.org/x/net</code> v0.59.0</li>
 <li>Grafana, with <code>golang.org/x/net</code> v0.55.0</li>
 <li>The Grafana ClickHouse data source plugin, with <code>golang.org/x/net</code> v0.58.0 and Go 1.26.5</li>
 </ul>
 <p>The dependency fix is in <code>golang.org/x/net</code> v0.60.0. The Go standard library fix is in Go 1.26.9 or 1.27.2.</p>
-<h5 id="how-this-affects-pmm">How this affects PMM<a class="headerlink" href="#how-this-affects-pmm" title="Permanent link">&para;</a></h5>
+<h5 id="how-this-affects-pmm">How this affects PMM<a data-markdown-ignore class="headerlink" href="#how-this-affects-pmm" title="Permanent link">&para;</a></h5>
 <p>An attacker who can reach an affected HTTP/2 server can cause a denial of service by sending too many SETTINGS frames. <a href="../reference/nomad.html">Nomad is turned off by default</a>. Grafana listens on loopback by default, and you reach it through nginx. These defaults limit exposure, but don&rsquo;t prove that every affected HTTP/2 code path is unreachable.</p>
-<h5 id="mitigating-factors">Mitigating factors<a class="headerlink" href="#mitigating-factors" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors" title="Permanent link">&para;</a></h5>
 <p>The following factors reduce the risk:</p>
 <ul>
 <li>Leave Nomad turned off unless you need it.</li>
 <li>If you turn on Nomad, allow network access to it only from trusted PMM nodes.</li>
 <li>Keep Grafana and plugin backend ports unreachable from untrusted networks.</li>
 </ul>
-<h5 id="remediation-plan">Remediation plan<a class="headerlink" href="#remediation-plan" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan" title="Permanent link">&para;</a></h5>
 <p>Nomad, Grafana, and the ClickHouse data source plugin need <code>golang.org/x/net</code> v0.60.0 or later. Go 1.26.9 or 1.27.2 fixes this HTTP/2 issue in the standard library. The plugin needs Go 1.26.10, 1.27.3, or later, to also fix the <a href="#certificate-validation-in-the-clickhouse-data-source-cve-2026-111943">certificate validation finding</a>. Updating Go doesn&rsquo;t update the separate <code>golang.org/x/net</code> dependency.</p>
-<h4 id="kin-openapi-authentication-bypass-and-denial-of-service">kin-openapi authentication bypass and denial of service<a class="headerlink" href="#kin-openapi-authentication-bypass-and-denial-of-service" title="Permanent link">&para;</a></h4>
+<h4 id="kin-openapi-authentication-bypass-and-denial-of-service">kin-openapi authentication bypass and denial of service<a data-markdown-ignore class="headerlink" href="#kin-openapi-authentication-bypass-and-denial-of-service" title="Permanent link">&para;</a></h4>
 <p>Grafana includes <code>github.com/getkin/kin-openapi</code> v0.133.0, which has the following findings:</p>
 <ul>
 <li><a href="https://github.com/advisories/GHSA-r277-6w6q-xmqw">GHSA-r277-6w6q-xmqw</a>: critical-severity authentication bypass when <code>ValidationHandler.Load()</code> defaults to <code>NoopAuthenticationFunc</code>. Fixed in v0.144.0.</li>
@@ -17894,32 +17894,32 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-100352">CVE-2026-100352</a>: improper handling of non-finite numeric values. Fixed in v0.148.0.</li>
 <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-100354">CVE-2026-100354</a>: unbounded recursion during schema validation. Fixed in v0.149.0.</li>
 </ul>
-<h5 id="affected-component_1">Affected component<a class="headerlink" href="#affected-component_1" title="Permanent link">&para;</a></h5>
+<h5 id="affected-component_1">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_1" title="Permanent link">&para;</a></h5>
 <p>The Grafana binary in PMM Server.</p>
-<h5 id="how-this-affects-pmm_1">How this affects PMM<a class="headerlink" href="#how-this-affects-pmm_1" title="Permanent link">&para;</a></h5>
+<h5 id="how-this-affects-pmm_1">How this affects PMM<a data-markdown-ignore class="headerlink" href="#how-this-affects-pmm_1" title="Permanent link">&para;</a></h5>
 <p>These findings apply to applications that use the affected OpenAPI validation functions. A matching dependency version alone doesn&rsquo;t show that Grafana calls those functions on a request path that an attacker can reach. Because Grafana listens on loopback by default, port 3000 isn&rsquo;t reachable from outside, but this doesn&rsquo;t replace authorization in the application.</p>
-<h5 id="mitigating-factors_1">Mitigating factors<a class="headerlink" href="#mitigating-factors_1" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_1">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_1" title="Permanent link">&para;</a></h5>
 <p>The following factors reduce the risk:</p>
 <ul>
 <li>Keep Grafana behind nginx, and don&rsquo;t change its loopback binding to expose port 3000.</li>
 <li>Allow access to PMM only from trusted users and networks.</li>
 </ul>
-<h5 id="remediation-plan_1">Remediation plan<a class="headerlink" href="#remediation-plan_1" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan_1">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan_1" title="Permanent link">&para;</a></h5>
 <p>Grafana needs <code>github.com/getkin/kin-openapi</code> v0.149.0 or later to fix all six findings.</p>
-<h4 id="compression-dictionary-denial-of-service-in-grafana-cve-2026-63209">Compression dictionary denial of service in Grafana (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-63209">CVE-2026-63209</a>)<a class="headerlink" href="#compression-dictionary-denial-of-service-in-grafana-cve-2026-63209" title="Permanent link">&para;</a></h4>
-<h5 id="affected-component_2">Affected component<a class="headerlink" href="#affected-component_2" title="Permanent link">&para;</a></h5>
+<h4 id="compression-dictionary-denial-of-service-in-grafana-cve-2026-63209">Compression dictionary denial of service in Grafana (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-63209">CVE-2026-63209</a>)<a data-markdown-ignore class="headerlink" href="#compression-dictionary-denial-of-service-in-grafana-cve-2026-63209" title="Permanent link">&para;</a></h4>
+<h5 id="affected-component_2">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_2" title="Permanent link">&para;</a></h5>
 <p>The Grafana binary in PMM Server, which includes <code>github.com/klauspost/compress</code> v1.18.5. The fix is in v1.18.7.</p>
-<h5 id="how-this-affects-pmm_2">How this affects PMM<a class="headerlink" href="#how-this-affects-pmm_2" title="Permanent link">&para;</a></h5>
+<h5 id="how-this-affects-pmm_2">How this affects PMM<a data-markdown-ignore class="headerlink" href="#how-this-affects-pmm_2" title="Permanent link">&para;</a></h5>
 <p>A crafted S2 compression dictionary can crash a process when it&rsquo;s passed to <code>s2.NewDict()</code> and then processed by <code>Dict.Encode()</code>. A matching dependency version doesn&rsquo;t show that Grafana accepts attacker-controlled dictionaries through this code path.</p>
-<h5 id="mitigating-factors_2">Mitigating factors<a class="headerlink" href="#mitigating-factors_2" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_2">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_2" title="Permanent link">&para;</a></h5>
 <p>The following factors reduce the risk:</p>
 <ul>
 <li>Allow access to PMM only from trusted users and networks.</li>
 <li>Set container resource limits to reduce the impact of resource exhaustion attacks. These limits don&rsquo;t prevent the crash described in this advisory.</li>
 </ul>
-<h5 id="remediation-plan_2">Remediation plan<a class="headerlink" href="#remediation-plan_2" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan_2">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan_2" title="Permanent link">&para;</a></h5>
 <p>Grafana needs <code>github.com/klauspost/compress</code> v1.18.7 or later and a rebuild. Percona builds its Grafana fork from source, so it can add and test this update without waiting for an upstream Grafana release.</p>
-<h4 id="other-high-severity-findings-in-grafana-dependencies">Other high-severity findings in Grafana dependencies<a class="headerlink" href="#other-high-severity-findings-in-grafana-dependencies" title="Permanent link">&para;</a></h4>
+<h4 id="other-high-severity-findings-in-grafana-dependencies">Other high-severity findings in Grafana dependencies<a data-markdown-ignore class="headerlink" href="#other-high-severity-findings-in-grafana-dependencies" title="Permanent link">&para;</a></h4>
 <p>The report lists more high-severity findings in libraries that Grafana includes:</p>
 <ul>
 <li><strong>Apache Thrift</strong>: <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-43871">CVE-2026-43871</a>, denial of service through an infinite loop. Installed version: v0.23.1-0.20260429145742-d2acd3c49e58. Fixed in v0.24.0.</li>
@@ -17930,21 +17930,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Go text library</strong>: <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56851">CVE-2026-56851</a> and <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56852">CVE-2026-56852</a>, denial of service through text processing. Installed version: <code>golang.org/x/text</code> v0.37.0. Fixed in v0.41.0 and v0.39.0.</li>
 <li><strong>gRPC-Go</strong>: <a href="https://github.com/advisories/GHSA-hrxh-6v49-42gf">GHSA-hrxh-6v49-42gf</a>, xDS RBAC and HTTP/2 vulnerabilities, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-84304">CVE-2026-84304</a>, denial of service through HTTP/2 DATA frame fragmentation, and <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-84445">CVE-2026-84445</a>, denial of service through malformed RPC requests. Installed version: v1.80.0. Version v1.83.2 fixes all three.</li>
 </ul>
-<h5 id="affected-component_3">Affected component<a class="headerlink" href="#affected-component_3" title="Permanent link">&para;</a></h5>
+<h5 id="affected-component_3">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_3" title="Permanent link">&para;</a></h5>
 <p>The Grafana binary in PMM Server.</p>
-<h5 id="how-this-affects-pmm_3">How this affects PMM<a class="headerlink" href="#how-this-affects-pmm_3" title="Permanent link">&para;</a></h5>
+<h5 id="how-this-affects-pmm_3">How this affects PMM<a data-markdown-ignore class="headerlink" href="#how-this-affects-pmm_3" title="Permanent link">&para;</a></h5>
 <p>PMM uses VictoriaMetrics as its metrics backend, not a standalone Prometheus server. A Prometheus library finding in Grafana doesn&rsquo;t show that the affected Prometheus configuration API is exposed. The Tempo backend, SSH server, and xDS RBAC findings also require that functionality to be turned on and reachable. The scan doesn&rsquo;t show that it is.</p>
 <p>The DNS and text processing findings require the affected functions to process triggering input. Because Grafana listens on loopback, it isn&rsquo;t directly reachable from the network, but this doesn&rsquo;t prove that input passed through nginx can&rsquo;t reach the affected code.</p>
-<h5 id="mitigating-factors_3">Mitigating factors<a class="headerlink" href="#mitigating-factors_3" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_3">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_3" title="Permanent link">&para;</a></h5>
 <p>The following factors reduce the risk:</p>
 <ul>
 <li>Restrict access to PMM, and don&rsquo;t expose internal component ports.</li>
 <li>Review any custom Tempo, Azure OAuth, SSH, or xDS configuration against the linked advisories.</li>
 <li>Set container resource limits to reduce the impact of resource exhaustion attacks.</li>
 </ul>
-<h5 id="remediation-plan_3">Remediation plan<a class="headerlink" href="#remediation-plan_3" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan_3">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan_3" title="Permanent link">&para;</a></h5>
 <p>Grafana needs dependency updates or compatible backports for the affected libraries. The report lists the upstream fixes, but this release candidate still includes the affected versions. Percona needs to add and test these changes in its Grafana build.</p>
-<h4 id="go-standard-library-vulnerabilities-in-the-clickhouse-data-source">Go standard library vulnerabilities in the ClickHouse data source<a class="headerlink" href="#go-standard-library-vulnerabilities-in-the-clickhouse-data-source" title="Permanent link">&para;</a></h4>
+<h4 id="go-standard-library-vulnerabilities-in-the-clickhouse-data-source">Go standard library vulnerabilities in the ClickHouse data source<a data-markdown-ignore class="headerlink" href="#go-standard-library-vulnerabilities-in-the-clickhouse-data-source" title="Permanent link">&para;</a></h4>
 <p>The Grafana ClickHouse data source plugin is built with Go 1.26.5. The report lists the following high-severity standard library findings:</p>
 <ul>
 <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-33818">CVE-2026-33818</a>: excessive recursion during ASN.1 decoding</li>
@@ -17959,34 +17959,34 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-78669">CVE-2026-78669</a>: denial of service through HTTP/2 SETTINGS frames</li>
 <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-97031">CVE-2026-97031</a>: denial of service through TLS Encrypted Client Hello processing</li>
 </ul>
-<h5 id="affected-component_4">Affected component<a class="headerlink" href="#affected-component_4" title="Permanent link">&para;</a></h5>
+<h5 id="affected-component_4">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_4" title="Permanent link">&para;</a></h5>
 <p>The Grafana ClickHouse data source plugin in PMM Server.</p>
-<h5 id="how-this-affects-pmm_4">How this affects PMM<a class="headerlink" href="#how-this-affects-pmm_4" title="Permanent link">&para;</a></h5>
+<h5 id="how-this-affects-pmm_4">How this affects PMM<a data-markdown-ignore class="headerlink" href="#how-this-affects-pmm_4" title="Permanent link">&para;</a></h5>
 <p>The plugin queries ClickHouse for Grafana users. These findings require specific HTTP, TLS, DNS, template, or decoder code paths to process triggering input. Their presence in the plugin doesn&rsquo;t show that a PMM dashboard query can reach every path.</p>
-<h5 id="mitigating-factors_4">Mitigating factors<a class="headerlink" href="#mitigating-factors_4" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_4">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_4" title="Permanent link">&para;</a></h5>
 <p>The following factors reduce the risk:</p>
 <ul>
 <li>Restrict access to PMM and to the data source configuration.</li>
 <li>Keep ClickHouse and plugin backend ports unreachable from untrusted networks.</li>
 <li>When you configure external connections, use trusted ClickHouse endpoints and keep TLS certificate verification on.</li>
 </ul>
-<h5 id="remediation-plan_4">Remediation plan<a class="headerlink" href="#remediation-plan_4" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan_4">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan_4" title="Permanent link">&para;</a></h5>
 <p>The plugin needs a rebuild with Go 1.26.10, 1.27.3, or later to fix these findings and the <a href="#certificate-validation-in-the-clickhouse-data-source-cve-2026-111943">certificate validation finding</a>. It also needs <code>golang.org/x/net</code> v0.60.0 or later. PMM ships a prebuilt upstream plugin, so the fix depends on an upstream plugin release that includes both changes.</p>
-<h4 id="certificate-validation-in-the-clickhouse-data-source-cve-2026-111943">Certificate validation in the ClickHouse data source (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-111943">CVE-2026-111943</a>)<a class="headerlink" href="#certificate-validation-in-the-clickhouse-data-source-cve-2026-111943" title="Permanent link">&para;</a></h4>
-<h5 id="affected-component_5">Affected component<a class="headerlink" href="#affected-component_5" title="Permanent link">&para;</a></h5>
+<h4 id="certificate-validation-in-the-clickhouse-data-source-cve-2026-111943">Certificate validation in the ClickHouse data source (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-111943">CVE-2026-111943</a>)<a data-markdown-ignore class="headerlink" href="#certificate-validation-in-the-clickhouse-data-source-cve-2026-111943" title="Permanent link">&para;</a></h4>
+<h5 id="affected-component_5">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_5" title="Permanent link">&para;</a></h5>
 <p>The Grafana ClickHouse data source plugin in PMM Server, which is built with Go 1.26.5. The fix is in Go 1.26.10 or 1.27.3.</p>
-<h5 id="how-this-affects-pmm_5">How this affects PMM<a class="headerlink" href="#how-this-affects-pmm_5" title="Permanent link">&para;</a></h5>
+<h5 id="how-this-affects-pmm_5">How this affects PMM<a data-markdown-ignore class="headerlink" href="#how-this-affects-pmm_5" title="Permanent link">&para;</a></h5>
 <p>This finding concerns specific intermediate certificates that are no longer trusted. The Go fix adds a denylist for these certificates to <code>crypto/x509</code> verification. It doesn&rsquo;t affect TLS certificate validation in general.</p>
 <p>Exposure depends on the plugin&rsquo;s outbound TLS connections and trust configuration, including external ClickHouse connections. A plaintext connection to localhost doesn&rsquo;t use this TLS verification. The scan alone doesn&rsquo;t show whether a deployment can accept an affected certificate chain.</p>
-<h5 id="mitigating-factors_5">Mitigating factors<a class="headerlink" href="#mitigating-factors_5" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_5">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_5" title="Permanent link">&para;</a></h5>
 <p>The following factors reduce the risk:</p>
 <ul>
 <li>Use trusted ClickHouse endpoints, and keep TLS certificate verification on for external connections.</li>
 <li>Keep the container&rsquo;s CA trust store up to date. This doesn&rsquo;t replace the Go certificate denylist fix.</li>
 </ul>
-<h5 id="remediation-plan_5">Remediation plan<a class="headerlink" href="#remediation-plan_5" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan_5">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan_5" title="Permanent link">&para;</a></h5>
 <p>Use an upstream plugin build compiled with Go 1.26.10, 1.27.3, or later. Updating PMM&rsquo;s own Go binaries or the Go installation in the container doesn&rsquo;t change the standard library built into the prebuilt plugin.</p>
-<h4 id="how-to-reduce-risk">How to reduce risk<a class="headerlink" href="#how-to-reduce-risk" title="Permanent link">&para;</a></h4>
+<h4 id="how-to-reduce-risk">How to reduce risk<a data-markdown-ignore class="headerlink" href="#how-to-reduce-risk" title="Permanent link">&para;</a></h4>
 <p>To lower your exposure in the meantime:</p>
 <ul>
 <li>Allow access to PMM only from trusted networks and users.</li>
@@ -17994,8 +17994,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Leave optional services turned off unless you need them, and restrict their network access when you turn them on.</li>
 <li>Set resource limits on PMM containers where possible.</li>
 </ul>
-<h2 id="fixed-issues">✅ Fixed issues<a class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
-<h3 id="fixes-for-all-deployments">Fixes for all deployments<a class="headerlink" href="#fixes-for-all-deployments" title="Permanent link">&para;</a></h3>
+<h2 id="fixed-issues">✅ Fixed issues<a data-markdown-ignore class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
+<h3 id="fixes-for-all-deployments">Fixes for all deployments<a data-markdown-ignore class="headerlink" href="#fixes-for-all-deployments" title="Permanent link">&para;</a></h3>
 <ul>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-15322">PMM-15322</a>: Fixed an issue where <a href="../install-pmm/install-pmm-client/connect-database/valkey-redis.html">Valkey and Redis instances that require TLS</a> reported no metrics, because the <code>--tls-ca</code>, <code>--tls-cert</code>, <code>--tls-key</code> and <code>--tls-skip-verify</code> options of <code>pmm-admin add valkey</code> were accepted but not applied. Existing services start reporting metrics after you upgrade PMM Server, without re-adding them.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-15599">PMM-15599</a>: Fixed the X.509 example in the <a href="../install-pmm/install-pmm-client/connect-database/mongodb.html#step-3-add-mongodb-service-to-pmm">MongoDB connection topic</a>. It no longer asks for a username and password, because with X.509 authentication MongoDB identifies PMM by its client certificate.</li>
@@ -18055,7 +18055,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <a id="fixed-issues-ha"></a></p>
 </li>
 </ul>
-<h3 id="fixes-for-ha-deployments">Fixes for HA deployments<a class="headerlink" href="#fixes-for-ha-deployments" title="Permanent link">&para;</a></h3>
+<h3 id="fixes-for-ha-deployments">Fixes for HA deployments<a data-markdown-ignore class="headerlink" href="#fixes-for-ha-deployments" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-15487">PMM-15487</a>: Fixed an issue where the PMM UI returned 502 errors when Grafana stopped on the leader replica, even though other replicas were healthy.</p>
@@ -18133,14 +18133,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><a href="https://perconadev.atlassian.net/browse/PMM-15422">PMM-15422</a>: Fixed an issue where Azure databases added to PMM HA Cluster showed a <strong>Failed</strong> monitoring status, because their Azure database exporter kept restarting.</p>
 </li>
 </ul>
-<h2 id="known-issues">🔶 Known issues<a class="headerlink" href="#known-issues" title="Permanent link">&para;</a></h2>
-<h3 id="special-characters-in-database-passwords-prevent-pmm-server-from-starting-pmm-15446">Special characters in database passwords prevent PMM Server from starting (<a href="https://perconadev.atlassian.net/browse/PMM-15446">PMM-15446</a>)<a class="headerlink" href="#special-characters-in-database-passwords-prevent-pmm-server-from-starting-pmm-15446" title="Permanent link">&para;</a></h3>
+<h2 id="known-issues">🔶 Known issues<a data-markdown-ignore class="headerlink" href="#known-issues" title="Permanent link">&para;</a></h2>
+<h3 id="special-characters-in-database-passwords-prevent-pmm-server-from-starting-pmm-15446">Special characters in database passwords prevent PMM Server from starting (<a href="https://perconadev.atlassian.net/browse/PMM-15446">PMM-15446</a>)<a data-markdown-ignore class="headerlink" href="#special-characters-in-database-passwords-prevent-pmm-server-from-starting-pmm-15446" title="Permanent link">&para;</a></h3>
 <p>PMM Server doesn&rsquo;t start if the password for its ClickHouse, PostgreSQL, or VictoriaMetrics database contains <code>%</code>. The VictoriaMetrics password also can&rsquo;t contain <code>!</code>, <code>*</code>, or <code>'</code>. This mainly affects PMM HA Cluster and deployments with external databases, where you set these passwords yourself.</p>
 <p>Use only letters and numbers in these passwords. The PMM admin password is not affected.</p>
-<h3 id="some-nodes-stop-sending-metrics-after-a-pmm-client-upgrade-pmm-15773">Some nodes stop sending metrics after a PMM Client upgrade (<a href="https://perconadev.atlassian.net/browse/PMM-15773">PMM-15773</a>)<a class="headerlink" href="#some-nodes-stop-sending-metrics-after-a-pmm-client-upgrade-pmm-15773" title="Permanent link">&para;</a></h3>
+<h3 id="some-nodes-stop-sending-metrics-after-a-pmm-client-upgrade-pmm-15773">Some nodes stop sending metrics after a PMM Client upgrade (<a href="https://perconadev.atlassian.net/browse/PMM-15773">PMM-15773</a>)<a data-markdown-ignore class="headerlink" href="#some-nodes-stop-sending-metrics-after-a-pmm-client-upgrade-pmm-15773" title="Permanent link">&para;</a></h3>
 <p>After you upgrade PMM Client, some nodes can stop sending metrics, and CPU usage on PMM Server goes up. This happens when the vmagent on a node can&rsquo;t start after the upgrade.</p>
 <p>To fix an affected node, stop any <code>vmagent</code> and <code>pmm-agent</code> processes left over from before the upgrade, then restart <code>pmm-agent</code>.</p>
-<h3 id="operations-for-mongodb-needs-a-manual-connection-to-pmm-extensions-pmm-15772">Operations for MongoDB needs a manual connection to PMM Extensions (<a href="https://perconadev.atlassian.net/browse/PMM-15772">PMM-15772</a>)<a class="headerlink" href="#operations-for-mongodb-needs-a-manual-connection-to-pmm-extensions-pmm-15772" title="Permanent link">&para;</a></h3>
+<h3 id="operations-for-mongodb-needs-a-manual-connection-to-pmm-extensions-pmm-15772">Operations for MongoDB needs a manual connection to PMM Extensions (<a href="https://perconadev.atlassian.net/browse/PMM-15772">PMM-15772</a>)<a data-markdown-ignore class="headerlink" href="#operations-for-mongodb-needs-a-manual-connection-to-pmm-extensions-pmm-15772" title="Permanent link">&para;</a></h3>
 <p>In PMM 3.10.0, PMM Server doesn&rsquo;t connect to PMM Extensions automatically. Until you connect them manually, you can&rsquo;t turn on Operations for MongoDB and <strong>MongoDB &gt; Operations</strong> doesn&rsquo;t appear in the sidebar.</p>
 <p class="power-number">To connect them:</p>
 <ol>
@@ -18152,7 +18152,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>On <code>pmm-extensions</code>: <code>EXTENSIONS_INTERNAL_TOKEN=&lt;token&gt;</code></li>
 </ul>
 <p>If you use Docker Compose, store the token in your <code>.env</code> file as <code>PMM_EXTENSIONS_TOKEN</code> and reference it from both services:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">pmm-server</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">environment</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">PMM_EXTENSIONS_URL</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://pmm-extensions:9000</span>
@@ -18166,9 +18166,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Recreate both containers so they pick up the new environment variables. A simple restart won&rsquo;t work, because Docker only reads environment variables when it creates a container. If you use Docker Compose, run <code>docker compose up -d</code>, which recreates any container whose configuration has changed.</p>
 </li>
 </ol>
-<h3 id="operations-for-mongodb-monitors-installs-on-the-wrong-port-pmm-15764">Operations for MongoDB monitors installs on the wrong port (<a href="https://perconadev.atlassian.net/browse/PMM-15764">PMM-15764</a>)<a class="headerlink" href="#operations-for-mongodb-monitors-installs-on-the-wrong-port-pmm-15764" title="Permanent link">&para;</a></h3>
+<h3 id="operations-for-mongodb-monitors-installs-on-the-wrong-port-pmm-15764">Operations for MongoDB monitors installs on the wrong port (<a href="https://perconadev.atlassian.net/browse/PMM-15764">PMM-15764</a>)<a data-markdown-ignore class="headerlink" href="#operations-for-mongodb-monitors-installs-on-the-wrong-port-pmm-15764" title="Permanent link">&para;</a></h3>
 <p>If you install a replica set with Operations for MongoDB on a port other than <code>27017</code>, PMM still registers the service for monitoring on port <code>27017</code>, so monitoring doesn&rsquo;t work. Keep the default port <code>27017</code> for installs.</p>
-<h2 id="ready-to-upgrade-to-pmm-3100">🚀 Ready to upgrade to PMM 3.10.0?<a class="headerlink" href="#ready-to-upgrade-to-pmm-3100" title="Permanent link">&para;</a></h2>
+<h2 id="ready-to-upgrade-to-pmm-3100">🚀 Ready to upgrade to PMM 3.10.0?<a data-markdown-ignore class="headerlink" href="#ready-to-upgrade-to-pmm-3100" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../quickstart/quickstart.html">New installation</a></li>
 <li><a href="../pmm-upgrade/index.html">Upgrading from PMM 3</a></li>

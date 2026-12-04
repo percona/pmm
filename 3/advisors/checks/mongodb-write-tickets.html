@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-write-tickets.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-write-tickets.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-write-tickets.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,9 +16250,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-write-tickets-in-the-startup-options">MongoDB write tickets in the startup options<a class="headerlink" href="#mongodb-write-tickets-in-the-startup-options" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-write-tickets-in-the-startup-options">MongoDB write tickets in the startup options<a data-markdown-ignore class="headerlink" href="#mongodb-write-tickets-in-the-startup-options" title="Permanent link">&para;</a></h1>
 <p>The <code>mongodb_write_tickets</code> check warns if the startup options of MongoDB set a number of write tickets that isn&rsquo;t the recommended one.</p>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>Write tickets limit the number of concurrent write transactions into the storage engine. The <code>storageEngineConcurrentWriteTransactions</code> parameter sets the number of write tickets. Before MongoDB 6.0, the parameter was named <code>wiredTigerConcurrentWriteTransactions</code>, and later versions keep the old name as an alias.</p>
 <p>The check reads the parameter, under either name, from the startup options with the <code>getCmdLineOpts</code> command. The startup options come from the configuration file or the command line. The check also reads the server version with the <code>buildInfo</code> command, and the rule depends on the version:</p>
 <ul>
@@ -16260,13 +16260,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Earlier versions</strong>: The default number of write tickets is 128. The check warns if the startup options set more than 128, because performance can drop if the number of write tickets is too high. Ideally, the number of tickets is based on the number of available CPUs.</li>
 </ul>
 <p>To learn how MongoDB uses the parameter, read about <a href="https://www.mongodb.com/docs/manual/reference/parameters/#mongodb-parameter-param.storageEngineConcurrentWriteTransactions">storageEngineConcurrentWriteTransactions</a> in the MongoDB documentation. To check the value that MongoDB uses at runtime, use the <a href="mongodb-non-default-runtime-write-tickets.html">MongoDB write tickets at runtime</a> check.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>For MongoDB 7.0 and later, remove the parameter from the <code>setParameter</code> section of the configuration file and from the command line, then restart <code>mongod</code>. Keep the parameter only if MongoDB Support recommended it.</p>
 <p>For earlier versions, set the number of write tickets to 128 or lower in the <code>setParameter</code> section of the configuration file, or in the <code>--setParameter</code> option on the command line. The check reads the startup options, so changing the value at runtime with <code>setParameter</code> doesn&rsquo;t clear the warning. Restart <code>mongod</code> to apply the change:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">setParameter</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">setParameter</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">wiredTigerConcurrentWriteTransactions</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">128</span>
 </code></pre></div>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

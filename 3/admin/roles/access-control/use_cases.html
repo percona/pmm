@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/access-control/use_cases.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/access-control/use_cases.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/access-control/use_cases.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16248,13 +16248,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="implementing-lbac-practical-scenarios">Implementing LBAC: practical scenarios<a class="headerlink" href="#implementing-lbac-practical-scenarios" title="Permanent link">&para;</a></h1>
+<h1 id="implementing-lbac-practical-scenarios">Implementing LBAC: practical scenarios<a data-markdown-ignore class="headerlink" href="#implementing-lbac-practical-scenarios" title="Permanent link">&para;</a></h1>
 <p>Here are a few practical examples of how label-based access control can be implemented in PMM to meet specific organizational needs.</p>
-<h2 id="infrastructure-overview">Infrastructure overview<a class="headerlink" href="#infrastructure-overview" title="Permanent link">&para;</a></h2>
+<h2 id="infrastructure-overview">Infrastructure overview<a data-markdown-ignore class="headerlink" href="#infrastructure-overview" title="Permanent link">&para;</a></h2>
 <p>The diagram below shows a sample infrastructure monitored by PMM. Notice how the metrics stored in VictoriaMetrics include labels like <strong>environment</strong> and <strong>region</strong> that can be used for access control.</p>
 <!-- source: https://miro.com/app/board/uXjVPfHchvM=/ -->
 <p><img alt="PMM Access Control - Metrics collection" src="../../../images/lbac/pmm-lbac-collect-metrics.jpg" /></p>
-<h2 id="use-case-1-simple-selectors">Use case 1: Simple selectors<a class="headerlink" href="#use-case-1-simple-selectors" title="Permanent link">&para;</a></h2>
+<h2 id="use-case-1-simple-selectors">Use case 1: Simple selectors<a data-markdown-ignore class="headerlink" href="#use-case-1-simple-selectors" title="Permanent link">&para;</a></h2>
 <p>This scenario demonstrates how to create three distinct roles with different levels of access:</p>
 <p><img alt="PMM Access Control - Basic Roles" src="../../../images/lbac/pmm-lbac-query-metrics-1.jpg" /></p>
 <table>
@@ -16288,7 +16288,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p>This approach allows for a clear separation of responsibilities while ensuring each team has access to exactly what they need.</p>
-<h2 id="use-case-2-compound-selectors">Use case 2 - Compound selectors<a class="headerlink" href="#use-case-2-compound-selectors" title="Permanent link">&para;</a></h2>
+<h2 id="use-case-2-compound-selectors">Use case 2 - Compound selectors<a data-markdown-ignore class="headerlink" href="#use-case-2-compound-selectors" title="Permanent link">&para;</a></h2>
 <p>This advanced use case demonstrates how compound selectors create more granular access control by combining multiple label conditions using logical operators (AND, OR). </p>
 <p>By requiring matches on multiple labels simultaneously, you can implement sophisticated access patterns that reflect real-world organizational structures and security requirements.</p>
 <!-- source: https://miro.com/app/board/uXjVPfHchvM=/ -->

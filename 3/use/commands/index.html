@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/index.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/index.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/commands/index.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16226,20 +16226,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="about-pmm-commands">About PMM commands<a class="headerlink" href="#about-pmm-commands" title="Permanent link">&para;</a></h1>
+<h1 id="about-pmm-commands">About PMM commands<a data-markdown-ignore class="headerlink" href="#about-pmm-commands" title="Permanent link">&para;</a></h1>
 <p>PMM provides two command-line tools for managing your monitoring setup from the terminal. </p>
 <p>Use these tools to add databases, configure agents, check status, and troubleshoot issues without leaving the command line.</p>
 <p>You can also perform most of these tasks through the <a href="../../reference/ui/ui_components.html">PMM web interface</a> or the <a href="../../api/index.html">PMM API</a>.</p>
-<h2 id="command-line-tools">Command-line tools<a class="headerlink" href="#command-line-tools" title="Permanent link">&para;</a></h2>
+<h2 id="command-line-tools">Command-line tools<a data-markdown-ignore class="headerlink" href="#command-line-tools" title="Permanent link">&para;</a></h2>
 <p><code>pmm-admin</code>: The primary CLI tool for administering PMM. Use it to add and remove database services, check connection status, list monitored services, modify agent configurations, create diagnostic archives, and annotate dashboards. Communicates directly with PMM Server.</p>
-<div class="highlight"><pre><span></span><code>`pmm-admin` is installed automatically as part of the [PMM Client](../../../install-pmm/install-pmm-client/index.md) package.
+<div class="language-text highlight"><pre><span></span><code>`pmm-admin` is installed automatically as part of the [PMM Client](../../../install-pmm/install-pmm-client/index.md) package.
 
 See [`pmm-admin` reference](pmm-admin/pmm-admin.md) for syntax, common flags, and links to all subcommands.
 </code></pre></div>
 <p><code>pmm-agent</code>: The daemon process that runs on each monitored host. It manages exporters and agents locally, coordinating data collection and communication between PMM Client and PMM Server. </p>
-<div class="highlight"><pre><span></span><code>You typically don&#39;t interact with pmm-agent directly, `pmm-admin` communicates with PMM Server, which then sends commands to `pmm-agent`. See [Coordinate monitoring agents with pmm-agent](pmm-agent.md) for configuration options and startup flags.
+<div class="language-text highlight"><pre><span></span><code>You typically don&#39;t interact with pmm-agent directly, `pmm-admin` communicates with PMM Server, which then sends commands to `pmm-agent`. See [Coordinate monitoring agents with pmm-agent](pmm-agent.md) for configuration options and startup flags.
 </code></pre></div>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="pmm-admin/pmm-admin.html">Get started with <code>pmm-admin</code></a></li>
 <li><a href="pmm-admin/add.html">Add databases to monitoring</a></li>

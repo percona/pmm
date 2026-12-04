@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/apps/mysql-backup.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/apps/mysql-backup.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/apps/mysql-backup.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16702,17 +16702,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="back-up-and-restore-mysql-databases">Back up and restore MySQL databases<a class="headerlink" href="#back-up-and-restore-mysql-databases" title="Permanent link">&para;</a></h1>
+<h1 id="back-up-and-restore-mysql-databases">Back up and restore MySQL databases<a data-markdown-ignore class="headerlink" href="#back-up-and-restore-mysql-databases" title="Permanent link">&para;</a></h1>
 <div class="admonition warning">
 <p class="admonition-title">Tech Preview</p>
 <p>This feature is not production-ready. Use it for testing and feedback only.</p>
 </div>
 <p>Use MySQL Backups to protect your MySQL databases directly from PMM. Schedule recurring backups, restore from any saved backup, and monitor job progress. Find it under <strong>Apps &gt; MySQL Backups</strong> in the sidebar. It is part of PMM&rsquo;s growing set of <a href="index.html">database management apps</a>.</p>
 <p>This app runs alongside the MySQL backup feature in <strong>Backups &gt; All backups</strong>. Backups made in one won&rsquo;t appear in the other. Once this app reaches GA, it will replace the MySQL backup part of that feature.</p>
-<h2 id="supported-databases">Supported databases<a class="headerlink" href="#supported-databases" title="Permanent link">&para;</a></h2>
+<h2 id="supported-databases">Supported databases<a data-markdown-ignore class="headerlink" href="#supported-databases" title="Permanent link">&para;</a></h2>
 <p>You can back up and restore MySQL Community Edition, Percona Server, Percona XtraDB Cluster, and MariaDB. Your databases appear as MySQL-type services in PMM inventory, and backup and restore treat them identically.</p>
 <p>Match your backup binary to your server version before you start. See <a href="#backup-tools">Backup tools</a>.</p>
-<h2 id="supported-backup-types">Supported backup types<a class="headerlink" href="#supported-backup-types" title="Permanent link">&para;</a></h2>
+<h2 id="supported-backup-types">Supported backup types<a data-markdown-ignore class="headerlink" href="#supported-backup-types" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -16739,7 +16739,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="backup-tools">Backup tools<a class="headerlink" href="#backup-tools" title="Permanent link">&para;</a></h2>
+<h2 id="backup-tools">Backup tools<a data-markdown-ignore class="headerlink" href="#backup-tools" title="Permanent link">&para;</a></h2>
 <p>Not every compression algorithm works with every backup binary. If you manage multiple MySQL versions, your compression options will differ across hosts, and a backup compressed on one host may not be readable on another.</p>
 <p>Use the following table to find your binary and the compression algorithms you can select when configuring a backup:</p>
 <table>
@@ -16790,7 +16790,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p class="power-number">Complete the following steps before creating your first backup:</p>
 <ol>
 <li>
@@ -16801,7 +16801,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Install the tool for your backup type and make sure it is available on <code>$PATH</code>:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">XtraBackup</label><label for="__tabbed_1_2">Mydumper</label><label for="__tabbed_1_3">Binlog</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">XtraBackup</label><label for="__tabbed_1_2">Mydumper</label><label for="__tabbed_1_3">Binlog</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Install <a href="https://docs.percona.com/percona-xtrabackup/latest/installation.html">Percona XtraBackup</a>, <a href="https://mariadb.com/docs/server/server-usage/backup-and-restore/mariadb-backup/mariadb-backup-overview"><code>mariadb-backup</code></a>, or <code>innobackupex</code> (bundled with PXB 2.4 only), matching your database.</p>
@@ -16864,7 +16864,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>If your MySQL service does not appear in the backup form, ask a PMM administrator to sync the inventory through the API: <code>POST /extensions/api/apps/inventory/sync/</code>.</p>
 </li>
 </ol>
-<h2 id="run-a-backup">Run a backup<a class="headerlink" href="#run-a-backup" title="Permanent link">&para;</a></h2>
+<h2 id="run-a-backup">Run a backup<a data-markdown-ignore class="headerlink" href="#run-a-backup" title="Permanent link">&para;</a></h2>
 <p class="power-number">To run a MySQL backup:</p>
 <ol>
 <li>Go to <strong>Apps &gt; MySQL Backups</strong> in the sidebar.</li>
@@ -16879,7 +16879,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Click <strong>Execute</strong> to run the task immediately. To run it on a recurring schedule instead, see <a href="#schedule-a-backup">Schedule a backup</a>.</li>
 <li>Click <strong>Execution History</strong> to see past runs. XtraBackup and Mydumper runs that completed successfully appear there with their location, upload destination, size, and timestamps. Binlog runs are not catalogued.</li>
 </ol>
-<h3 id="schedule-a-backup">Schedule a backup<a class="headerlink" href="#schedule-a-backup" title="Permanent link">&para;</a></h3>
+<h3 id="schedule-a-backup">Schedule a backup<a data-markdown-ignore class="headerlink" href="#schedule-a-backup" title="Permanent link">&para;</a></h3>
 <p class="power-number">Scheduling is a two-step process: first create the backup task, then attach a recurrence to it.</p>
 <ol>
 <li>
@@ -16906,7 +16906,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ol>
 <p>Scheduled tasks appear in the <strong>Scheduled MySQL Backups</strong> list, and on the task&rsquo;s own detail page under <strong>Schedule</strong>.</p>
-<h2 id="restore-from-a-backup">Restore from a backup<a class="headerlink" href="#restore-from-a-backup" title="Permanent link">&para;</a></h2>
+<h2 id="restore-from-a-backup">Restore from a backup<a data-markdown-ignore class="headerlink" href="#restore-from-a-backup" title="Permanent link">&para;</a></h2>
 <p class="power-number">To restore from a backup:</p>
 <ol>
 <li>Go to <strong>Apps &gt; MySQL Backups</strong> and select the <strong>Restores</strong> tab.</li>
@@ -16930,8 +16930,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>(Optional) Check <strong>Alert on failure</strong> to receive an alert if the restore task fails.</li>
 <li>Click <strong>Create restore</strong>.</li>
 </ol>
-<h3 id="restore-options-by-backup-type">Restore options by backup type<a class="headerlink" href="#restore-options-by-backup-type" title="Permanent link">&para;</a></h3>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Mydumper</label><label for="__tabbed_2_2">XtraBackup</label><label for="__tabbed_2_3">Binlog</label></div>
+<h3 id="restore-options-by-backup-type">Restore options by backup type<a data-markdown-ignore class="headerlink" href="#restore-options-by-backup-type" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Mydumper</label><label for="__tabbed_2_2">XtraBackup</label><label for="__tabbed_2_3">Binlog</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>The destination must be a MySQL service in inventory. Optionally scope the restore with <strong>Include databases</strong> or <strong>Skip databases</strong>, or pick a <strong>Target database</strong> from the list to restore into a single schema.</p>
@@ -16961,11 +16961,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 </div>
 </div>
-<h3 id="pre-and-post-scripts">Pre- and post-scripts<a class="headerlink" href="#pre-and-post-scripts" title="Permanent link">&para;</a></h3>
+<h3 id="pre-and-post-scripts">Pre- and post-scripts<a data-markdown-ignore class="headerlink" href="#pre-and-post-scripts" title="Permanent link">&para;</a></h3>
 <p>Mydumper restores support <strong>Pre-script</strong> and <strong>Post-script</strong>: the path on the execution host to a script that runs before or after the data is loaded. A <code>.sql</code> file runs against the destination MySQL. Any other file runs as a command.</p>
-<h2 id="configure-backup-options">Configure backup options<a class="headerlink" href="#configure-backup-options" title="Permanent link">&para;</a></h2>
+<h2 id="configure-backup-options">Configure backup options<a data-markdown-ignore class="headerlink" href="#configure-backup-options" title="Permanent link">&para;</a></h2>
 <p>The following options are configured per task when creating a backup.</p>
-<h3 id="store-backups-off-host">Store backups off-host<a class="headerlink" href="#store-backups-off-host" title="Permanent link">&para;</a></h3>
+<h3 id="store-backups-off-host">Store backups off-host<a data-markdown-ignore class="headerlink" href="#store-backups-off-host" title="Permanent link">&para;</a></h3>
 <p>By default, backups stay on the execution host. To store them off-host, go to <strong>Apps &gt; MySQL Backups</strong>, click <strong>New backup</strong>, and select one or more providers under <strong>Upload</strong>:</p>
 <ul>
 <li>S3-compatible storage: S3 bucket</li>
@@ -16973,14 +16973,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Rsync: Rsync destination path</li>
 </ul>
 <p>You can select multiple providers at the same time. To upload to S3 or Google Cloud Storage, install the corresponding client on the execution host first.</p>
-<h3 id="limit-how-many-backups-to-keep">Limit how many backups to keep<a class="headerlink" href="#limit-how-many-backups-to-keep" title="Permanent link">&para;</a></h3>
+<h3 id="limit-how-many-backups-to-keep">Limit how many backups to keep<a data-markdown-ignore class="headerlink" href="#limit-how-many-backups-to-keep" title="Permanent link">&para;</a></h3>
 <p>Each backup type has a default retention limit: XtraBackup keeps 2 copies, Mydumper keeps 7 daily and 4 weekly backups, and Binlog purges files after 30 days. To change it, set these fields in each backup type&rsquo;s section when creating a backup in <strong>Apps &gt; MySQL Backups</strong>:</p>
 <ul>
 <li>Mydumper: daily purge (days), weekly purge (weeks)</li>
 <li>XtraBackup: number of copies to keep</li>
 <li>Binlog: purge after (days)</li>
 </ul>
-<h3 id="compress-backups">Compress backups<a class="headerlink" href="#compress-backups" title="Permanent link">&para;</a></h3>
+<h3 id="compress-backups">Compress backups<a data-markdown-ignore class="headerlink" href="#compress-backups" title="Permanent link">&para;</a></h3>
 <p>When creating a backup in <strong>Apps &gt; MySQL Backups</strong>, enable <strong>Compress backup data</strong> and pick an algorithm.</p>
 <p>The algorithms shown after enabling <strong>Compress backup data</strong> depend on your backup tool and, for XtraBackup, which PXB version is installed on the host. See <a href="#backup-tools">Backup tools</a> for a full breakdown.</p>
 <ul>
@@ -16991,7 +16991,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Binlog: always compresses completed binlog files with <code>gzip</code>, whatever this setting says</li>
 </ul>
 <p>If you manage databases across multiple MySQL versions, make sure the algorithm you pick is supported on the host you plan to restore on. A backup compressed with <code>quicklz</code> on a MySQL 5.7 host can&rsquo;t be read by a PXB 8.x binary.</p>
-<h3 id="encrypt-backups">Encrypt backups<a class="headerlink" href="#encrypt-backups" title="Permanent link">&para;</a></h3>
+<h3 id="encrypt-backups">Encrypt backups<a data-markdown-ignore class="headerlink" href="#encrypt-backups" title="Permanent link">&para;</a></h3>
 <p>When creating a backup in <strong>Apps &gt; MySQL Backups</strong>, configure encryption in the <strong>Encryption</strong> section. Start by selecting an <strong>Encryption format</strong>:</p>
 <ul>
 <li><strong>No encryption</strong>: no encryption is applied.</li>
@@ -17006,20 +17006,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>With <strong>GPG</strong> or <strong>AES-256 + GPG</strong>, enter an <strong>Encryption recipient</strong> (GPG key or recipient ID) and turn on <strong>Encrypt backup</strong>, <strong>Encrypt after backup completes</strong>, or both.</p>
 <p>For Binlog backups, AES-256 formats require at least one upload provider, because AES-256 runs during upload for Binlog.</p>
-<h2 id="monitor-backups">Monitor backups<a class="headerlink" href="#monitor-backups" title="Permanent link">&para;</a></h2>
+<h2 id="monitor-backups">Monitor backups<a data-markdown-ignore class="headerlink" href="#monitor-backups" title="Permanent link">&para;</a></h2>
 <p>Task status and execution history are visible in the <strong>Apps &gt; MySQL Backups</strong> list. Use the <strong>Status</strong> filter to narrow results.</p>
-<h3 id="find-and-manage-task-logs">Find and manage task logs<a class="headerlink" href="#find-and-manage-task-logs" title="Permanent link">&para;</a></h3>
+<h3 id="find-and-manage-task-logs">Find and manage task logs<a data-markdown-ignore class="headerlink" href="#find-and-manage-task-logs" title="Permanent link">&para;</a></h3>
 <p>Each backup and restore run captures <code>stdout</code> and <code>stderr</code> as task logs.</p>
-<h4 id="find-logs">Find logs<a class="headerlink" href="#find-logs" title="Permanent link">&para;</a></h4>
+<h4 id="find-logs">Find logs<a data-markdown-ignore class="headerlink" href="#find-logs" title="Permanent link">&para;</a></h4>
 <p>Check the <code>taskhistory_log</code> table in PMM&rsquo;s embedded PostgreSQL database (<code>pmm_extensions</code>). Logs are not written to disk or Docker container logs.</p>
-<h4 id="configure-retention">Configure retention<a class="headerlink" href="#configure-retention" title="Permanent link">&para;</a></h4>
+<h4 id="configure-retention">Configure retention<a data-markdown-ignore class="headerlink" href="#configure-retention" title="Permanent link">&para;</a></h4>
 <p>To override the default 90-day log retention, set <code>TASKS__LOG_RETENTION_DAYS</code> on the <code>pmm-extensions</code> container, or change <code>LOG_RETENTION_DAYS</code> through the PMM Extensions settings API. The maximum is 365 days.</p>
 <p>A daily purge job removes log bodies for finished tasks older than the configured threshold. Task history records (who ran what, when, and final status) are never purged.</p>
-<h4 id="handle-large-runs">Handle large runs<a class="headerlink" href="#handle-large-runs" title="Permanent link">&para;</a></h4>
+<h4 id="handle-large-runs">Handle large runs<a data-markdown-ignore class="headerlink" href="#handle-large-runs" title="Permanent link">&para;</a></h4>
 <p>PMM caps each log stream at 100 MiB. If a run exceeds this limit, PMM drops the oldest log chunks. To retain all logs, keep each run&rsquo;s log output under 100 MiB.</p>
-<h4 id="spot-incomplete-logs">Spot incomplete logs<a class="headerlink" href="#spot-incomplete-logs" title="Permanent link">&para;</a></h4>
+<h4 id="spot-incomplete-logs">Spot incomplete logs<a data-markdown-ignore class="headerlink" href="#spot-incomplete-logs" title="Permanent link">&para;</a></h4>
 <p>If some of a finished run&rsquo;s log output was lost before PMM could store it, the <strong>Execution History</strong> tab shows a warning icon beside the run&rsquo;s status. Hover over or tab to the icon to see <strong>Captured logs are incomplete</strong>. Runs that are still in progress never show the icon.</p>
-<h4 id="execution-host-logs">Execution host logs<a class="headerlink" href="#execution-host-logs" title="Permanent link">&para;</a></h4>
+<h4 id="execution-host-logs">Execution host logs<a data-markdown-ignore class="headerlink" href="#execution-host-logs" title="Permanent link">&para;</a></h4>
 <p>Nomad allocation files on the execution host follow Nomad&rsquo;s own garbage collection, independent of <code>TASKS__LOG_RETENTION_DAYS</code>.</p>
 
 

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-instance-summary.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-instance-summary.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-instance-summary.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16622,10 +16622,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-instance-summary">MongoDB Instance Summary<a class="headerlink" href="#mongodb-instance-summary" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-instance-summary">MongoDB Instance Summary<a data-markdown-ignore class="headerlink" href="#mongodb-instance-summary" title="Permanent link">&para;</a></h1>
 <p>Provides detailed metrics for a single MongoDB instance, including performance, operations, and system resource usage.</p>
 <p><img alt="!image" src="../../images/PMM_MongoDB_Instance_Summary.jpg" /></p>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>At the top of the dashboard, summary panels show key metrics at a glance:</p>
 <ul>
 <li><strong>Node</strong>: Link to the Node Summary dashboard for the underlying host.</li>
@@ -16635,50 +16635,50 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>ReplSet</strong>: Name of the replica set this instance belongs to. Click to open the MongoDB ReplSet Summary dashboard.</li>
 <li><strong>Current ReplSet State</strong>: Current role of this instance. Normal values are PRIMARY, SECONDARY, and ARBITER. A state of STARTUP2 means the instance is in initial sync. Click to open the MongoDB ReplSet Summary dashboard.</li>
 </ul>
-<h2 id="replset-states">ReplSet States<a class="headerlink" href="#replset-states" title="Permanent link">&para;</a></h2>
+<h2 id="replset-states">ReplSet States<a data-markdown-ignore class="headerlink" href="#replset-states" title="Permanent link">&para;</a></h2>
 <p>Shows a timeline of replica set state transitions over the selected time range, color-coded by state.</p>
 <p>Use this to identify elections, failovers, or unexpected role changes. A transition away from PRIMARY or SECONDARY and back again can indicate a brief network issue or an election. See <a href="https://docs.mongodb.com/manual/reference/replica-states/">Replica Set Member States</a> for a full list of states and their meanings.</p>
-<h2 id="service-summary">Service Summary<a class="headerlink" href="#service-summary" title="Permanent link">&para;</a></h2>
+<h2 id="service-summary">Service Summary<a data-markdown-ignore class="headerlink" href="#service-summary" title="Permanent link">&para;</a></h2>
 <p>Detailed summary information for the selected MongoDB service.</p>
-<h2 id="command-operations">Command Operations<a class="headerlink" href="#command-operations" title="Permanent link">&para;</a></h2>
+<h2 id="command-operations">Command Operations<a data-markdown-ignore class="headerlink" href="#command-operations" title="Permanent link">&para;</a></h2>
 <p>Shows operation rates per second over time, broken down by type: legacy wire protocol operations (<code>query</code>, <code>insert</code>, <code>update</code>, <code>delete</code>, <code>getmore</code>), replicated operations (<code>repl_insert</code>, <code>repl_update</code>, <code>repl_delete</code>), and TTL index deletions (<code>ttl_delete</code>).</p>
 <p>Use this to understand what the instance is doing and how the workload is composed. A rising <code>repl_*</code> rate on a secondary means it is actively applying changes from the primary. </p>
 <p>Compare regular and replicated operation rates to distinguish client-driven load from replication catch-up traffic</p>
-<h2 id="latency-detail">Latency Detail<a class="headerlink" href="#latency-detail" title="Permanent link">&para;</a></h2>
+<h2 id="latency-detail">Latency Detail<a data-markdown-ignore class="headerlink" href="#latency-detail" title="Permanent link">&para;</a></h2>
 <p>Shows average operation latency in microseconds over time, broken down by type: read, write, and command.</p>
 <p>Use this to spot which operation type is responsible for latency increases. If read latency rises while write latency stays flat, the cause is likely on the query side (missing indexes, large scans). If all types rise together, the bottleneck is more likely a shared resource like CPU or lock contention.</p>
-<h2 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
+<h2 id="connections">Connections<a data-markdown-ignore class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
 <p>Shows the number of active incoming TCP connections to the MongoDB instance over time.</p>
 <p>Monitor this against your configured <code>maxIncomingConnections</code> limit. A count climbing toward the limit means the instance is approaching saturation. A sudden drop to zero or near-zero means the instance became unreachable.</p>
-<h2 id="cursors">Cursors<a class="headerlink" href="#cursors" title="Permanent link">&para;</a></h2>
+<h2 id="cursors">Cursors<a data-markdown-ignore class="headerlink" href="#cursors" title="Permanent link">&para;</a></h2>
 <p>Shows the number of open cursors over time, broken down by state, including idle cursors.</p>
 <p>A large and growing cursor count usually means cursors are not being closed by the application after use. This consumes server memory and can eventually cause issues. If the count keeps rising without a corresponding increase in active queries, investigate whether your application is leaking cursors.</p>
-<h2 id="document-operations">Document Operations<a class="headerlink" href="#document-operations" title="Permanent link">&para;</a></h2>
+<h2 id="document-operations">Document Operations<a data-markdown-ignore class="headerlink" href="#document-operations" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of documents per second inserted, updated, deleted, or returned over time.</p>
 <p>Note that document counts don&rsquo;t map 1-to-1 with operation counts: a single update operation can affect multiple documents. Use this alongside <strong>Command Operations</strong> to understand both the operation rate and the data throughput it generates.</p>
-<h2 id="queued-operations">Queued Operations<a class="headerlink" href="#queued-operations" title="Permanent link">&para;</a></h2>
+<h2 id="queued-operations">Queued Operations<a data-markdown-ignore class="headerlink" href="#queued-operations" title="Permanent link">&para;</a></h2>
 <p>Shows the number of operations waiting for a lock over time, broken down by read and write queues.</p>
 <p>Any value above zero means lock contention is occurring. A small queue that resolves quickly is usually normal. A queue that grows and stays elevated means long-running operations are blocking others, which will increase latency across the board.</p>
-<h2 id="query-efficiency">Query Efficiency<a class="headerlink" href="#query-efficiency" title="Permanent link">&para;</a></h2>
+<h2 id="query-efficiency">Query Efficiency<a data-markdown-ignore class="headerlink" href="#query-efficiency" title="Permanent link">&para;</a></h2>
 <p>Shows two efficiency ratios over time: documents returned versus documents scanned (Document), and index entries scanned versus documents scanned (Index).</p>
 <p>A Document ratio close to 100% means queries are returning almost everything they scan, which is ideal. A low ratio means the query engine is scanning many more documents than it returns, which typically indicates a missing or unused index. </p>
 <p>A consistently low <strong>Index ratio</strong> means queries are relying on collection scans rather than index lookups.</p>
-<h2 id="scanned-and-moved-objects">Scanned and Moved Objects<a class="headerlink" href="#scanned-and-moved-objects" title="Permanent link">&para;</a></h2>
+<h2 id="scanned-and-moved-objects">Scanned and Moved Objects<a data-markdown-ignore class="headerlink" href="#scanned-and-moved-objects" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of data objects and index entries scanned per second, plus the rate of documents moved to a new location.</p>
 <p>High scan rates relative to documents returned (visible in <strong>Query Efficiency</strong>) indicate collection scans that may benefit from indexes. The moved documents metric only applies to the MMAPv1 storage engine, which is no longer used in modern MongoDB versions; expect this to show zero on current deployments.</p>
-<h2 id="getlasterror-write-time">getLastError Write Time<a class="headerlink" href="#getlasterror-write-time" title="Permanent link">&para;</a></h2>
+<h2 id="getlasterror-write-time">getLastError Write Time<a data-markdown-ignore class="headerlink" href="#getlasterror-write-time" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of time spent per second executing <code>getLastError</code> commands to confirm write concern, in milliseconds.</p>
 <p><code>getLastError</code> is a legacy write concern mechanism used by older drivers. If you see activity here, your application is using an older driver version. Monitor for spikes, which can indicate write concern timeouts or slow writes.</p>
-<h2 id="getlasterror-write-operations">getLastError Write Operations<a class="headerlink" href="#getlasterror-write-operations" title="Permanent link">&para;</a></h2>
+<h2 id="getlasterror-write-operations">getLastError Write Operations<a data-markdown-ignore class="headerlink" href="#getlasterror-write-operations" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of <code>getLastError</code> commands per second, broken down into Total (all commands) and Timeouts (commands that failed to confirm within the timeout).</p>
 <p>A rising Timeouts line means write concern confirmations are frequently failing to complete in time, which can indicate slow writes, replication lag, or an overly strict write concern setting. If both Total and Timeouts are non-zero, older drivers are still in use.</p>
-<h2 id="assert-events">Assert Events<a class="headerlink" href="#assert-events" title="Permanent link">&para;</a></h2>
+<h2 id="assert-events">Assert Events<a data-markdown-ignore class="headerlink" href="#assert-events" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of assert events per second over time, broken down by type.</p>
 <p>Asserts are internal consistency checks. Occasional asserts are normal. A spike or sustained high value means something unexpected is happening internally and you should check the MongoDB logs for details.</p>
-<h2 id="page-faults">Page Faults<a class="headerlink" href="#page-faults" title="Permanent link">&para;</a></h2>
+<h2 id="page-faults">Page Faults<a data-markdown-ignore class="headerlink" href="#page-faults" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of operating system memory page faults per second.</p>
 <p>A page fault occurs when a process accesses a memory page that isn&rsquo;t currently in RAM, either because it was never loaded yet or because it was swapped out. High page fault rates on a MongoDB instance usually mean the working set no longer fits in RAM and MongoDB is frequently fetching data from disk. Check <strong>Memory Available</strong> in the node section to confirm whether the host is under memory pressure.</p>
-<h2 id="system-resources">System Resources<a class="headerlink" href="#system-resources" title="Permanent link">&para;</a></h2>
+<h2 id="system-resources">System Resources<a data-markdown-ignore class="headerlink" href="#system-resources" title="Permanent link">&para;</a></h2>
 <p>The lower section shows host-level metrics:</p>
 <ul>
 <li><strong>System Uptime</strong>: How long the host has been running. The display turns orange after 5 minutes and green after 1 hour. A low value may mean an unexpected host restart.</li>
@@ -16690,16 +16690,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Min Space Available</strong>: Lowest free disk space percentage across all partitions. Turns orange below 5% and green above 20%. A low value means at least one filesystem is nearly full.</li>
 <li><strong>Node</strong>: Link to the Node Summary dashboard for the underlying host.</li>
 </ul>
-<h2 id="cpu-usage">CPU Usage<a class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h2>
+<h2 id="cpu-usage">CPU Usage<a data-markdown-ignore class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h2>
 <p>Shows CPU utilization over time as a stacked chart, broken down by mode: user, system, iowait, steal, and others.</p>
 <p>A high user percentage means application processes (including MongoDB) are driving the load. A high iowait percentage means the CPU is frequently waiting for disk I/O, which can point to a working set that doesn&rsquo;t fit in memory. A high steal percentage means the host&rsquo;s vCPU is being time-sliced by the hypervisor.</p>
-<h2 id="cpu-saturation-and-max-core-usage">CPU Saturation and Max Core Usage<a class="headerlink" href="#cpu-saturation-and-max-core-usage" title="Permanent link">&para;</a></h2>
+<h2 id="cpu-saturation-and-max-core-usage">CPU Saturation and Max Core Usage<a data-markdown-ignore class="headerlink" href="#cpu-saturation-and-max-core-usage" title="Permanent link">&para;</a></h2>
 <p>Shows normalized CPU load (load average divided by CPU count) and the maximum utilization of any single CPU core over time.</p>
 <p>The normalized load shows whether the system is overloaded overall: values above 1.0 mean processes are waiting for CPU. The Max CPU Core Utilization line (on the right axis) shows whether work is concentrated on a single core, which can be a bottleneck even when overall CPU looks healthy.</p>
-<h2 id="disk-io-and-swap-activity">Disk I/O and Swap Activity<a class="headerlink" href="#disk-io-and-swap-activity" title="Permanent link">&para;</a></h2>
+<h2 id="disk-io-and-swap-activity">Disk I/O and Swap Activity<a data-markdown-ignore class="headerlink" href="#disk-io-and-swap-activity" title="Permanent link">&para;</a></h2>
 <p>Shows disk read throughput (positive Y axis) and disk write throughput (negative Y axis), plus swap in and swap out activity over time. Links to the Disk Performance dashboard for more detail.</p>
 <p>Swap activity is a warning sign: if the host is swapping, RAM is exhausted and performance will degrade significantly. A sustained increase in disk reads can indicate that the working set has grown beyond what fits in memory.</p>
-<h2 id="network-traffic">Network Traffic<a class="headerlink" href="#network-traffic" title="Permanent link">&para;</a></h2>
+<h2 id="network-traffic">Network Traffic<a data-markdown-ignore class="headerlink" href="#network-traffic" title="Permanent link">&para;</a></h2>
 <p>Shows inbound network throughput (positive Y axis) and outbound network throughput (negative Y axis) in bytes per second.</p>
 <p>Unexpected spikes can indicate replication traffic, a client sending or receiving large result sets, or a backup in progress.</p>
 

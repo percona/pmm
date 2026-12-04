@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-instances-overview.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-instances-overview.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-instances-overview.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17222,103 +17222,103 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-instances-overview">MongoDB Instances Overview<a class="headerlink" href="#mongodb-instances-overview" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-instances-overview">MongoDB Instances Overview<a data-markdown-ignore class="headerlink" href="#mongodb-instances-overview" title="Permanent link">&para;</a></h1>
 <p>This dashboard provides a high-level view of all MongoDB deployments monitored by PMM, including sharded clusters, replica sets, and standalone instances.</p>
 <p>Start with this dashboard to get a quick view of overall fleet health before drilling into specific instances or replica sets.</p>
 <p><img alt="PMM MongoDB Instances Overview" src="../../images/PMM_MongoDB_Instances_Overview.png" /></p>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<h3 id="sharded-clusters">Sharded Clusters<a class="headerlink" href="#sharded-clusters" title="Permanent link">&para;</a></h3>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h3 id="sharded-clusters">Sharded Clusters<a data-markdown-ignore class="headerlink" href="#sharded-clusters" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of sharded clusters currently monitored by PMM as a single number.</p>
-<h3 id="replica-sets">Replica Sets<a class="headerlink" href="#replica-sets" title="Permanent link">&para;</a></h3>
+<h3 id="replica-sets">Replica Sets<a data-markdown-ignore class="headerlink" href="#replica-sets" title="Permanent link">&para;</a></h3>
 <p>Shows the number of replica sets that are not part of a sharded cluster.</p>
-<h3 id="processes">Processes<a class="headerlink" href="#processes" title="Permanent link">&para;</a></h3>
+<h3 id="processes">Processes<a data-markdown-ignore class="headerlink" href="#processes" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of MongoDB processes (mongod and mongos) currently monitored across all environments and clusters as a single number.</p>
-<h3 id="availability">Availability<a class="headerlink" href="#availability" title="Permanent link">&para;</a></h3>
+<h3 id="availability">Availability<a data-markdown-ignore class="headerlink" href="#availability" title="Permanent link">&para;</a></h3>
 <p>Shows the lowest percentage of time that any selected replica set had a primary node during the selected time range. A replica set that never had a primary shows 0%.</p>
 <p>Color thresholds show availability health: dark green means 100% availability (primary was always present), dark yellow means availability was between 50% and 100%, and dark red means availability was below 50% or no data was recorded. Use this to quickly spot replica sets that experienced prolonged primary outages during the time range.</p>
-<h3 id="operations">Operations<a class="headerlink" href="#operations" title="Permanent link">&para;</a></h3>
+<h3 id="operations">Operations<a data-markdown-ignore class="headerlink" href="#operations" title="Permanent link">&para;</a></h3>
 <p>Shows the total rate of read and write operations per second across all selected instances, excluding administrative commands.</p>
 <p>Use this for a quick sense of overall fleet throughput. A spike here means something is driving unusually high traffic across your deployment.</p>
-<h3 id="docs-accessed">Docs Accessed<a class="headerlink" href="#docs-accessed" title="Permanent link">&para;</a></h3>
+<h3 id="docs-accessed">Docs Accessed<a data-markdown-ignore class="headerlink" href="#docs-accessed" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of documents inserted, updated, deleted, or returned per second across all selected instances.</p>
 <p>Use this alongside <strong>Operations</strong> to understand both the operation rate and the volume of data each operation is touching fleet-wide.</p>
-<h3 id="time-since-election">Time Since Election<a class="headerlink" href="#time-since-election" title="Permanent link">&para;</a></h3>
+<h3 id="time-since-election">Time Since Election<a data-markdown-ignore class="headerlink" href="#time-since-election" title="Permanent link">&para;</a></h3>
 <p>Shows how long ago the most recent replica set election occurred.</p>
 <p>The display turns dark red if an election happened less than 5 minutes ago, dark yellow for elections between 5 minutes and 1 hour ago, and dark green for elections older than 1 hour. A recent election (red or yellow) is worth investigating to find out whether it was a planned failover or an unexpected event.</p>
-<h3 id="min-uptime">Min Uptime<a class="headerlink" href="#min-uptime" title="Permanent link">&para;</a></h3>
+<h3 id="min-uptime">Min Uptime<a data-markdown-ignore class="headerlink" href="#min-uptime" title="Permanent link">&para;</a></h3>
 <p>Shows the lowest uptime value among all monitored MongoDB processes.</p>
 <p>The display turns red when the minimum uptime is zero (meaning at least one process just started or restarted), orange when it is under 5 minutes, and green once it is over 1 hour. A red or orange value means at least one instance restarted recently. Use this to catch unexpected restarts without having to check each instance individually.</p>
-<h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
-<h3 id="node-summary">Node Summary<a class="headerlink" href="#node-summary" title="Permanent link">&para;</a></h3>
+<h2 id="status">Status<a data-markdown-ignore class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
+<h3 id="node-summary">Node Summary<a data-markdown-ignore class="headerlink" href="#node-summary" title="Permanent link">&para;</a></h3>
 <p>A donut chart showing the distribution of mongod node states across your fleet. Nodes in healthy states (PRIMARY, SECONDARY, ARBITER) are grouped as OK. Nodes in any other state are grouped as CHECK and shown in red.</p>
 <p>A large OK segment means your fleet is healthy. Any CHECK slice means some nodes are in unexpected states and should be investigated. Click through to find the affected instances.</p>
-<h3 id="replica-set-status">Replica Set Status<a class="headerlink" href="#replica-set-status" title="Permanent link">&para;</a></h3>
+<h3 id="replica-set-status">Replica Set Status<a data-markdown-ignore class="headerlink" href="#replica-set-status" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the health of each replica set, with one hexagon per replica set. Green means OK; red means CHECK. Click any hexagon to open the Replica Set Summary dashboard for that replica set.</p>
 <p>Use this to scan your entire replica set fleet at once. Red hexagons pinpoint which replica sets need attention.</p>
-<h3 id="sharded-cluster-status">Sharded Cluster Status<a class="headerlink" href="#sharded-cluster-status" title="Permanent link">&para;</a></h3>
+<h3 id="sharded-cluster-status">Sharded Cluster Status<a data-markdown-ignore class="headerlink" href="#sharded-cluster-status" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the health of each sharded cluster. Click any hexagon to navigate to the Sharded Cluster Summary dashboard for that cluster.</p>
-<h3 id="router-status">Router Status<a class="headerlink" href="#router-status" title="Permanent link">&para;</a></h3>
+<h3 id="router-status">Router Status<a data-markdown-ignore class="headerlink" href="#router-status" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the status of each mongos router, with one hexagon per router. Green means OK; red means CHECK. Click any hexagon to open the Router Summary dashboard for that router.</p>
-<h2 id="connections-details">Connections Details<a class="headerlink" href="#connections-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-connections">Top 5 Connections<a class="headerlink" href="#top-5-connections" title="Permanent link">&para;</a></h3>
+<h2 id="connections-details">Connections Details<a data-markdown-ignore class="headerlink" href="#connections-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-connections">Top 5 Connections<a data-markdown-ignore class="headerlink" href="#top-5-connections" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest current TCP connection counts, plus a red reference line for the fleet average.</p>
 <p>Use this to spot which services are absorbing the most connections and whether any stand out relative to the average. A service with connections far above the average may be receiving uneven traffic or have a connection pooling issue.</p>
-<h3 id="current-connections">Current Connections<a class="headerlink" href="#current-connections" title="Permanent link">&para;</a></h3>
+<h3 id="current-connections">Current Connections<a data-markdown-ignore class="headerlink" href="#current-connections" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current connection count for each service. Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
 <p>Use this to see the full fleet at once after checking the Top 5 time series. Services with higher connection counts stand out by color.</p>
-<h2 id="opcounters-details">Opcounters Details<a class="headerlink" href="#opcounters-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-command-operations">Top 5 Command Operations<a class="headerlink" href="#top-5-command-operations" title="Permanent link">&para;</a></h3>
+<h2 id="opcounters-details">Opcounters Details<a data-markdown-ignore class="headerlink" href="#opcounters-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-command-operations">Top 5 Command Operations<a data-markdown-ignore class="headerlink" href="#top-5-command-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest rate of command operations per second, plus a red reference line for the fleet average.</p>
-<h3 id="command-operations">Command Operations<a class="headerlink" href="#command-operations" title="Permanent link">&para;</a></h3>
+<h3 id="command-operations">Command Operations<a data-markdown-ignore class="headerlink" href="#command-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current command operation rate for each service. Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h3 id="top-5-getmore-operations">Top 5 Getmore Operations<a class="headerlink" href="#top-5-getmore-operations" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-getmore-operations">Top 5 Getmore Operations<a data-markdown-ignore class="headerlink" href="#top-5-getmore-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest getmore rate per second, plus a red reference line for the fleet average.</p>
 <p>Getmore operations fetch additional results from an open cursor. A high getmore rate means services are paginating through large result sets. Use this to identify services with heavy cursor-based query patterns.</p>
-<h3 id="getmore-operations">Getmore Operations<a class="headerlink" href="#getmore-operations" title="Permanent link">&para;</a></h3>
+<h3 id="getmore-operations">Getmore Operations<a data-markdown-ignore class="headerlink" href="#getmore-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current getmore rate for each service. Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h3 id="top-5-delete-operations">Top 5 Delete Operations<a class="headerlink" href="#top-5-delete-operations" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-delete-operations">Top 5 Delete Operations<a data-markdown-ignore class="headerlink" href="#top-5-delete-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest delete command rate per second, plus a red reference line for the fleet average.</p>
-<h3 id="delete-operations">Delete Operations<a class="headerlink" href="#delete-operations" title="Permanent link">&para;</a></h3>
+<h3 id="delete-operations">Delete Operations<a data-markdown-ignore class="headerlink" href="#delete-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current delete rate for each service. Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h3 id="top-5-insert-operations">Top 5 Insert Operations<a class="headerlink" href="#top-5-insert-operations" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-insert-operations">Top 5 Insert Operations<a data-markdown-ignore class="headerlink" href="#top-5-insert-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest insert command rate per second, plus a red reference line for the fleet average.</p>
-<h3 id="insert-operations">Insert Operations<a class="headerlink" href="#insert-operations" title="Permanent link">&para;</a></h3>
+<h3 id="insert-operations">Insert Operations<a data-markdown-ignore class="headerlink" href="#insert-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current insert rate for each service. Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h3 id="top-5-update-operations">Top 5 Update Operations<a class="headerlink" href="#top-5-update-operations" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-update-operations">Top 5 Update Operations<a data-markdown-ignore class="headerlink" href="#top-5-update-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest update command rate per second, plus a red reference line for the fleet average.</p>
-<h3 id="update-operations">Update Operations<a class="headerlink" href="#update-operations" title="Permanent link">&para;</a></h3>
+<h3 id="update-operations">Update Operations<a data-markdown-ignore class="headerlink" href="#update-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current update rate for each service. Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h3 id="top-5-query-operations">Top 5 Query Operations<a class="headerlink" href="#top-5-query-operations" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-query-operations">Top 5 Query Operations<a data-markdown-ignore class="headerlink" href="#top-5-query-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest query (find) operation rate per second, plus a red reference line for the fleet average.</p>
-<h3 id="query-operations">Query Operations<a class="headerlink" href="#query-operations" title="Permanent link">&para;</a></h3>
+<h3 id="query-operations">Query Operations<a data-markdown-ignore class="headerlink" href="#query-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current query rate for each service. Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h2 id="document-operations-details">Document Operations Details<a class="headerlink" href="#document-operations-details" title="Permanent link">&para;</a></h2>
+<h2 id="document-operations-details">Document Operations Details<a data-markdown-ignore class="headerlink" href="#document-operations-details" title="Permanent link">&para;</a></h2>
 <p>These panels count the actual number of documents affected by operations, not the number of operations issued. A single update command can affect many documents, so document counts can be much higher than operation counts for bulk workloads.</p>
-<h3 id="top-5-document-delete-operations">Top 5 Document Delete Operations<a class="headerlink" href="#top-5-document-delete-operations" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-document-delete-operations">Top 5 Document Delete Operations<a data-markdown-ignore class="headerlink" href="#top-5-document-delete-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest rate of documents deleted per second, plus a red reference line for the fleet average.</p>
-<h3 id="document-delete-operations">Document Delete Operations<a class="headerlink" href="#document-delete-operations" title="Permanent link">&para;</a></h3>
+<h3 id="document-delete-operations">Document Delete Operations<a data-markdown-ignore class="headerlink" href="#document-delete-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current document delete rate for each service. Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h3 id="top-5-document-insert-operations">Top 5 Document Insert Operations<a class="headerlink" href="#top-5-document-insert-operations" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-document-insert-operations">Top 5 Document Insert Operations<a data-markdown-ignore class="headerlink" href="#top-5-document-insert-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest rate of documents inserted per second, plus a red reference line for the fleet average.</p>
-<h3 id="document-insert-operations">Document Insert Operations<a class="headerlink" href="#document-insert-operations" title="Permanent link">&para;</a></h3>
+<h3 id="document-insert-operations">Document Insert Operations<a data-markdown-ignore class="headerlink" href="#document-insert-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current document insert rate for each service. Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h3 id="top-5-document-return-operations">Top 5 Document Return Operations<a class="headerlink" href="#top-5-document-return-operations" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-document-return-operations">Top 5 Document Return Operations<a data-markdown-ignore class="headerlink" href="#top-5-document-return-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest rate of documents returned per second, plus a red reference line for the fleet average.</p>
-<h3 id="document-return-operations">Document Return Operations<a class="headerlink" href="#document-return-operations" title="Permanent link">&para;</a></h3>
+<h3 id="document-return-operations">Document Return Operations<a data-markdown-ignore class="headerlink" href="#document-return-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current document return rate for each service. Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h3 id="top-5-document-update-operations">Top 5 Document Update Operations<a class="headerlink" href="#top-5-document-update-operations" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-document-update-operations">Top 5 Document Update Operations<a data-markdown-ignore class="headerlink" href="#top-5-document-update-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest rate of documents updated per second, plus a red reference line for the fleet average.</p>
-<h3 id="document-update-operations">Document Update Operations<a class="headerlink" href="#document-update-operations" title="Permanent link">&para;</a></h3>
+<h3 id="document-update-operations">Document Update Operations<a data-markdown-ignore class="headerlink" href="#document-update-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current document update rate for each service. Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h2 id="queued-operations-details">Queued Operations Details<a class="headerlink" href="#queued-operations-details" title="Permanent link">&para;</a></h2>
+<h2 id="queued-operations-details">Queued Operations Details<a data-markdown-ignore class="headerlink" href="#queued-operations-details" title="Permanent link">&para;</a></h2>
 <p>Queued operations are operations waiting to acquire a lock. Any value above zero means lock contention is occurring. Use these panels to identify which services are experiencing the most contention.</p>
-<h3 id="top-5-queued-read-operations">Top 5 Queued Read Operations<a class="headerlink" href="#top-5-queued-read-operations" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-queued-read-operations">Top 5 Queued Read Operations<a data-markdown-ignore class="headerlink" href="#top-5-queued-read-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest number of read operations queued waiting for a lock, plus a red reference line for the fleet average.</p>
-<h3 id="queued-read-operations">Queued Read Operations<a class="headerlink" href="#queued-read-operations" title="Permanent link">&para;</a></h3>
+<h3 id="queued-read-operations">Queued Read Operations<a data-markdown-ignore class="headerlink" href="#queued-read-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current read queue depth for each service. The hexagon turns orange when any operations are queued (1 or more). Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h3 id="top-5-queued-write-operations">Top 5 Queued Write Operations<a class="headerlink" href="#top-5-queued-write-operations" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-queued-write-operations">Top 5 Queued Write Operations<a data-markdown-ignore class="headerlink" href="#top-5-queued-write-operations" title="Permanent link">&para;</a></h3>
 <p>Shows a time series of the five services with the highest number of write operations queued waiting for a lock, plus a red reference line for the fleet average.</p>
-<h3 id="queued-write-operations">Queued Write Operations<a class="headerlink" href="#queued-write-operations" title="Permanent link">&para;</a></h3>
+<h3 id="queued-write-operations">Queued Write Operations<a data-markdown-ignore class="headerlink" href="#queued-write-operations" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current write queue depth for each service. The hexagon turns orange when any operations are queued (1 or more). Click any hexagon to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
 
 

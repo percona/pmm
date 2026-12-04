@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/upgrade_container.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/upgrade_container.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/upgrade_container.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16274,27 +16274,27 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="upgrade-pmm-server-docker-container">Upgrade PMM Server Docker container<a class="headerlink" href="#upgrade-pmm-server-docker-container" title="Permanent link">&para;</a></h1>
+<h1 id="upgrade-pmm-server-docker-container">Upgrade PMM Server Docker container<a data-markdown-ignore class="headerlink" href="#upgrade-pmm-server-docker-container" title="Permanent link">&para;</a></h1>
 <p>Upgrade your PMM Server Docker container to the latest version, ensuring you benefit from new features, improvements, and bug fixes while preserving your monitoring data and configuration.</p>
 <div class="admonition caution alert alert-warning">
 <p class="admonition-title">Important</p>
 <p>Downgrades are not possible. To go back to using a previous version you must have <a href="backup_container.html">created a backup</a> of it before upgrading.</p>
 </div>
-<h2 id="prerequisite-check-current-version">Prerequisite: check current version<a class="headerlink" href="#prerequisite-check-current-version" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisite-check-current-version">Prerequisite: check current version<a data-markdown-ignore class="headerlink" href="#prerequisite-check-current-version" title="Permanent link">&para;</a></h2>
 <p>Before you start upgrading, check current PMM Server version:</p>
-<div class="highlight"><pre><span></span><code>```sh
+<div class="language-text highlight"><pre><span></span><code>```sh
 docker exec -it pmm-server \
 curl -ku admin:admin https://localhost/v1/version
 ```
 
 For remote access, replace `localhost` with your PMM Server&#39;s address.
 </code></pre></div>
-<h2 id="upgrade-procedure">Upgrade procedure<a class="headerlink" href="#upgrade-procedure" title="Permanent link">&para;</a></h2>
+<h2 id="upgrade-procedure">Upgrade procedure<a data-markdown-ignore class="headerlink" href="#upgrade-procedure" title="Permanent link">&para;</a></h2>
 <p class="power-number">To upgrade the container:</p>
 <ol>
 <li>
 <p>Stop the current PMM Server container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
@@ -16302,17 +16302,17 @@ For remote access, replace `localhost` with your PMM Server&#39;s address.
 </li>
 <li>
 <p>Pull the latest PMM Server image:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
 </code></pre></div>
 </li>
 <li>
 <p>Rename the original container to keep it as a fallback: </p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rename<span class="w"> </span>pmm-server<span class="w"> </span>pmm-server-old
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rename<span class="w"> </span>pmm-server<span class="w"> </span>pmm-server-old
 </code></pre></div>
 </li>
 <li>
 <p>Run a new container with the latest image, connecting to your existing data. Make sure to adjust the volume parameter based on your setup (using <code>--volumes-from</code> for container data, <code>--volume pmm-data:/srv</code> for Docker volumes, or <code>--volume /path/on/host:/srv</code> for host directories):</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 --detach<span class="w"> </span><span class="se">\</span>
 --restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 --publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -16323,7 +16323,7 @@ percona/pmm-server:3
 </li>
 <li>
 <p>Verify the upgrade was successful:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 curl<span class="w"> </span>-ku<span class="w"> </span>admin:admin<span class="w"> </span>https://localhost/v1/version
 </code></pre></div></p>
 </li>
@@ -16331,14 +16331,14 @@ curl<span class="w"> </span>-ku<span class="w"> </span>admin:admin<span class="w
 <p>Access the PMM web interface and confirm your dashboards and monitoring are working correctly.</p>
 </li>
 </ol>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <p class="power-number">If you encounter issues after upgrading:</p>
 <ol>
 <li>Check the PMM Server logs:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>logs<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>logs<span class="w"> </span>pmm-server
 </code></pre></div></li>
 <li>If the upgrade fails, revert to your previous version:
-   <div class="highlight"><pre><span></span><code><span class="c1"># Stop and remove the problematic container</span>
+   <div class="language-sh highlight"><pre><span></span><code><span class="c1"># Stop and remove the problematic container</span>
 docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 
@@ -16347,7 +16347,7 @@ docker<span class="w"> </span>rename<span class="w"> </span>pmm-server-backup<sp
 docker<span class="w"> </span>start<span class="w"> </span>pmm-server
 </code></pre></div></li>
 </ol>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="backup_container.html">Create a backup</a> before upgrading</li>
 <li><a href="restore_container.html">Restore from backup</a> if needed</li>

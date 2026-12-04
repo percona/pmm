@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/postgresql.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/postgresql.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/postgresql.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16542,7 +16542,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="connect-postgresql-databases-to-pmm">Connect PostgreSQL databases to PMM<a class="headerlink" href="#connect-postgresql-databases-to-pmm" title="Permanent link">&para;</a></h1>
+<h1 id="connect-postgresql-databases-to-pmm">Connect PostgreSQL databases to PMM<a data-markdown-ignore class="headerlink" href="#connect-postgresql-databases-to-pmm" title="Permanent link">&para;</a></h1>
 <p>Connect your self-hosted or cloud PostgreSQL databases to Percona Monitoring and Management (PMM) for comprehensive performance monitoring and analysis.</p>
 <p>PMM Client supports collecting metrics from PostgreSQL-based database systems:</p>
 <ul>
@@ -16561,7 +16561,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="#check-the-service">Verify connection</a>: Check PMM Inventory and dashboards for data. </li>
 </ol>
 </details>
-<h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
+<h2 id="before-you-start">Before you start<a data-markdown-ignore class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
 <p>Check that:</p>
 <ul>
 <li><a href="../../install-pmm-server/index.html">PMM Server is installed</a> and running with a known IP address accessible from the client node.</li>
@@ -16570,21 +16570,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>You have superuser access to any database servers that you want to monitor.</li>
 </ul>
 <p>PMM follows <a href="https://www.postgresql.org/support/versioning/">PostgreSQL&rsquo;s end-of-life policy</a>. For specific details on supported platforms and versions, see <a href="https://www.percona.com/services/policies/percona-services-lifecycle-policy/">Percona&rsquo;s Software Platform Lifecycle page</a>.</p>
-<h2 id="create-a-database-account-for-pmm">Create a database account for PMM<a class="headerlink" href="#create-a-database-account-for-pmm" title="Permanent link">&para;</a></h2>
+<h2 id="create-a-database-account-for-pmm">Create a database account for PMM<a data-markdown-ignore class="headerlink" href="#create-a-database-account-for-pmm" title="Permanent link">&para;</a></h2>
 <p>PMM requires a dedicated database account with appropriate permissions to collect metrics effectively. We recommend creating a PMM database account that can connect to the postgres database with the SUPERUSER role.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Standard PostgreSQL</label><label for="__tabbed_1_2">Amazon RDS/Aurora PostgreSQL</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Standard PostgreSQL</label><label for="__tabbed_1_2">Amazon RDS/Aurora PostgreSQL</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">To create a user with the SUPERUSER role:</p>
 <ol>
 <li>
 <p>Create a user with SUPERUSER role:</p>
-<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="n">pmm</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="n">SUPERUSER</span><span class="w"> </span><span class="k">ENCRYPTED</span><span class="w"> </span><span class="n">PASSWORD</span><span class="w"> </span><span class="s1">&#39;strong_password&#39;</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="n">pmm</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="n">SUPERUSER</span><span class="w"> </span><span class="k">ENCRYPTED</span><span class="w"> </span><span class="n">PASSWORD</span><span class="w"> </span><span class="s1">&#39;strong_password&#39;</span><span class="p">;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Edit the <code>pg_hba.conf</code> file to enable local login:</p>
-<div class="highlight"><pre><span></span><code>local   all             pmm                                md5
+<div class="language-text highlight"><pre><span></span><code>local   all             pmm                                md5
 # TYPE  DATABASE        USER        ADDRESS                METHOD
 </code></pre></div>
 </li>
@@ -16595,42 +16595,42 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>Create the user:</p>
-<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="n">pmm</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="k">ENCRYPTED</span><span class="w"> </span><span class="n">PASSWORD</span><span class="w"> </span><span class="s1">&#39;strong_password&#39;</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="n">pmm</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="k">ENCRYPTED</span><span class="w"> </span><span class="n">PASSWORD</span><span class="w"> </span><span class="s1">&#39;strong_password&#39;</span><span class="p">;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Grant the <code>rds_superuser</code> role:</p>
-<div class="highlight"><pre><span></span><code><span class="k">GRANT</span><span class="w"> </span><span class="n">rds_superuser</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="n">pmm</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">GRANT</span><span class="w"> </span><span class="n">rds_superuser</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="n">pmm</span><span class="p">;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Optionally, set a connection limit (only if the user is not a SUPERUSER):</p>
-<div class="highlight"><pre><span></span><code><span class="k">ALTER</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="n">pmm</span><span class="w"> </span><span class="k">CONNECTION</span><span class="w"> </span><span class="k">LIMIT</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">ALTER</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="n">pmm</span><span class="w"> </span><span class="k">CONNECTION</span><span class="w"> </span><span class="k">LIMIT</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
 </code></pre></div>
 </li>
 </ol>
 </div>
 </div>
 </div>
-<h3 id="configure-authentication">Configure authentication<a class="headerlink" href="#configure-authentication" title="Permanent link">&para;</a></h3>
+<h3 id="configure-authentication">Configure authentication<a data-markdown-ignore class="headerlink" href="#configure-authentication" title="Permanent link">&para;</a></h3>
 <p class="power-number">After creating the database user, complete the configuration:</p>
 <ol>
 <li>
 <p>Reload the PostgreSQL configuration:</p>
-<div class="highlight"><pre><span></span><code>su<span class="w"> </span>-<span class="w"> </span>postgres
+<div class="language-sh highlight"><pre><span></span><code>su<span class="w"> </span>-<span class="w"> </span>postgres
 psql<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;select pg_reload_conf()&quot;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Verify the PMM user can connect locally:</p>
-<div class="highlight"><pre><span></span><code>psql<span class="w"> </span>postgres<span class="w"> </span>pmm<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;\conninfo&quot;</span>
+<div class="language-sh highlight"><pre><span></span><code>psql<span class="w"> </span>postgres<span class="w"> </span>pmm<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;\conninfo&quot;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Enter the password for the pmm user when prompted:</p>
 </li>
 </ol>
-<h2 id="choose-a-monitoring-extension">Choose a monitoring extension<a class="headerlink" href="#choose-a-monitoring-extension" title="Permanent link">&para;</a></h2>
+<h2 id="choose-a-monitoring-extension">Choose a monitoring extension<a data-markdown-ignore class="headerlink" href="#choose-a-monitoring-extension" title="Permanent link">&para;</a></h2>
 <p>Decide which  PostgreSQL monitoring extensions to use, and configure your database server for it. </p>
 <p>Choose:</p>
 <ul>
@@ -16684,8 +16684,8 @@ psql<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;sel
 </tbody>
 </table>
 <p>For a more detailed comparison of extensions, see the <a href="https://docs.percona.com/pg-stat-monitor/user_guide.html">pg_stat_monitor documentation</a>.</p>
-<h3 id="configure-monitoring-extension">Configure monitoring extension<a class="headerlink" href="#configure-monitoring-extension" title="Permanent link">&para;</a></h3>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">pg_stat_monitor</label><label for="__tabbed_2_2">pg_stat_statements</label></div>
+<h3 id="configure-monitoring-extension">Configure monitoring extension<a data-markdown-ignore class="headerlink" href="#configure-monitoring-extension" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">pg_stat_monitor</label><label for="__tabbed_2_2">pg_stat_statements</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p><code>pg_stat_monitor</code> is Percona’s advanced PostgreSQL monitoring extension that enhances observability with detailed query metrics and improved aggregation. It is compatible with PostgreSQL versions 13 through 18 and Percona Distribution for PostgreSQL versions 13 through 18.</p>
@@ -16693,11 +16693,11 @@ psql<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;sel
 <p class="admonition-title">Query plan metrics known issue</p>
 <p>Before configuring <code>pg_stat_monitor</code>, make sure that <code>pg_stat_monitor.pgsm_enable_query_plan</code> stays disabled. This is because query plans causes <code>pg_stat_monitor</code> to create multiple records for each query, leading to incorrect timing calculations.</p>
 <p>To keep query plan disabled during configuration:
-    <div class="highlight"><pre><span></span><code><span class="k">ALTER</span><span class="w"> </span><span class="k">SYSTEM</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="n">pg_stat_monitor</span><span class="p">.</span><span class="n">pgsm_enable_query_plan</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">off</span><span class="p">;</span>
+    <div class="language-sql highlight"><pre><span></span><code><span class="k">ALTER</span><span class="w"> </span><span class="k">SYSTEM</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="n">pg_stat_monitor</span><span class="p">.</span><span class="n">pgsm_enable_query_plan</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">off</span><span class="p">;</span>
 <span class="k">SELECT</span><span class="w"> </span><span class="n">pg_reload_conf</span><span class="p">();</span>
 </code></pre></div>
 To check current setting:
-<div class="highlight"><pre><span></span><code><span class="k">SHOW</span><span class="w"> </span><span class="n">pg_stat_monitor</span><span class="p">.</span><span class="n">pgsm_enable_query_plan</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">SHOW</span><span class="w"> </span><span class="n">pg_stat_monitor</span><span class="p">.</span><span class="n">pgsm_enable_query_plan</span><span class="p">;</span>
 </code></pre></div></p>
 </div>
 <p class="power-number">To configure <code>pg_stat_monitor</code>: </p>
@@ -16711,7 +16711,7 @@ To check current setting:
 </li>
 <li>
 <p>Configure PostgreSQL settings in <code>postgresql.conf</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Add to shared libraries</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="c1"># Add to shared libraries</span>
 <span class="na">shared_preload_libraries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&#39;pg_stat_monitor&#39;</span>
 
 <span class="c1"># Required for PMM</span>
@@ -16723,27 +16723,27 @@ To check current setting:
 <div class="admonition caution">
 <p class="admonition-title">Using both extensions?</p>
 <p>If using with pg_stat_statements, list it first:
-<div class="highlight"><pre><span></span><code><span class="na">shared_preload_libraries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&#39;pg_stat_statements, pg_stat_monitor&#39;</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="na">shared_preload_libraries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&#39;pg_stat_statements, pg_stat_monitor&#39;</span>
 </code></pre></div></p>
 </div>
 </li>
 <li>
 <p>Restart your PostgreSQL instance:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>restart<span class="w"> </span>postgresql
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>restart<span class="w"> </span>postgresql
 </code></pre></div>
 </li>
 <li>
 <p>Create the extension:</p>
-<div class="highlight"><pre><span></span><code><span class="n">psql</span><span class="w"> </span><span class="o">-</span><span class="n">d</span><span class="w"> </span><span class="n">postgres</span><span class="w"> </span><span class="o">-</span><span class="k">c</span><span class="w"> </span><span class="ss">&quot;CREATE EXTENSION pg_stat_monitor;&quot;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="n">psql</span><span class="w"> </span><span class="o">-</span><span class="n">d</span><span class="w"> </span><span class="n">postgres</span><span class="w"> </span><span class="o">-</span><span class="k">c</span><span class="w"> </span><span class="ss">&quot;CREATE EXTENSION pg_stat_monitor;&quot;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Verify the installation:</p>
-<div class="highlight"><pre><span></span><code><span class="k">SELECT</span><span class="w"> </span><span class="n">pg_stat_monitor_version</span><span class="p">();</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">SELECT</span><span class="w"> </span><span class="n">pg_stat_monitor_version</span><span class="p">();</span>
 </code></pre></div>
 </li>
 </ol>
-<h4 id="about-bucket-based-aggregation">About bucket-based aggregation<a class="headerlink" href="#about-bucket-based-aggregation" title="Permanent link">&para;</a></h4>
+<h4 id="about-bucket-based-aggregation">About bucket-based aggregation<a data-markdown-ignore class="headerlink" href="#about-bucket-based-aggregation" title="Permanent link">&para;</a></h4>
 <p><code>pg_stat_monitor</code> uses buckets to collect and aggregate statistics:</p>
 <ul>
 <li>Each bucket collects data for a configurable time period</li>
@@ -16764,7 +16764,7 @@ To check current setting:
 </li>
 <li>
 <p>Add these lines to your <code>postgresql.conf</code> file:</p>
-<div class="highlight"><pre><span></span><code>shared_preload_libraries = &#39;pg_stat_statements&#39;
+<div class="language-text highlight"><pre><span></span><code>shared_preload_libraries = &#39;pg_stat_statements&#39;
 track_activity_query_size = 2048 # Increase tracked query string size
 pg_stat_statements.track = all   # Track all statements including nested
 track_io_timing = on             # Capture read/write stats
@@ -16772,12 +16772,12 @@ track_io_timing = on             # Capture read/write stats
 </li>
 <li>
 <p>Restart the PostgreSQL server:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>restart<span class="w"> </span>postgresql
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>restart<span class="w"> </span>postgresql
 </code></pre></div>
 </li>
 <li>
 <p>Create the extension:</p>
-<div class="highlight"><pre><span></span><code>psql<span class="w"> </span>postgres<span class="w"> </span>postgres<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;CREATE EXTENSION pg_stat_statements SCHEMA public&quot;</span>
+<div class="language-sh highlight"><pre><span></span><code>psql<span class="w"> </span>postgres<span class="w"> </span>postgres<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;CREATE EXTENSION pg_stat_statements SCHEMA public&quot;</span>
 </code></pre></div>
 <div class="admonition note">
 <p class="admonition-title">Best practice</p>
@@ -16788,19 +16788,19 @@ track_io_timing = on             # Capture read/write stats
 </div>
 </div>
 </div>
-<h2 id="query-examples-and-data-privacy">Query examples and data privacy<a class="headerlink" href="#query-examples-and-data-privacy" title="Permanent link">&para;</a></h2>
+<h2 id="query-examples-and-data-privacy">Query examples and data privacy<a data-markdown-ignore class="headerlink" href="#query-examples-and-data-privacy" title="Permanent link">&para;</a></h2>
 <p>PostgreSQL query example collection depends on your chosen query source.</p>
-<h3 id="disabling-query-examples-with-pgstatmonitor">Disabling query examples with pgstatmonitor<a class="headerlink" href="#disabling-query-examples-with-pgstatmonitor" title="Permanent link">&para;</a></h3>
+<h3 id="disabling-query-examples-with-pgstatmonitor">Disabling query examples with pgstatmonitor<a data-markdown-ignore class="headerlink" href="#disabling-query-examples-with-pgstatmonitor" title="Permanent link">&para;</a></h3>
 <p>When using <code>pgstatmonitor</code>, query examples are collected by default but can be disabled for privacy. </p>
 <p>For <code>pg_stat_statements</code>, query examples are never collected by design, providing inherent privacy without requiring any configuration. </p>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Via UI</label><label for="__tabbed_3_2">Via command line</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">Via UI</label><label for="__tabbed_3_2">Via command line</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>When adding a PostgreSQL service through the PMM UI, expand <strong>Advanced Settings</strong> and check <strong>Disable query examples</strong>. This prevents PMM from storing actual query values while maintaining all other Query Analytics functionality.</p>
 </div>
 <div class="tabbed-block">
 <p>Use the <code>--disable-queryexamples</code> flag:
-<div class="highlight"><pre><span></span><code><span class="w">    </span>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="w">    </span>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--password<span class="o">=</span>password<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--query-source<span class="o">=</span>pgstatmonitor<span class="w"> </span><span class="se">\</span>
@@ -16810,17 +16810,17 @@ track_io_timing = on             # Capture read/write stats
 </div>
 </div>
 </div>
-<h2 id="add-service-to-pmm">Add service to PMM<a class="headerlink" href="#add-service-to-pmm" title="Permanent link">&para;</a></h2>
+<h2 id="add-service-to-pmm">Add service to PMM<a data-markdown-ignore class="headerlink" href="#add-service-to-pmm" title="Permanent link">&para;</a></h2>
 <p>After configuring your database server with the appropriate extension, you need to add it as a service to PMM. You can do this using the command line or the UI.</p>
 <p>The <strong>command line</strong> (<code>pmm-admin</code>) deploys an exporter directly on the database host and automatically collects node-level metrics (CPU, memory, disk I/O) alongside PostgreSQL metrics. Use the UI only if you cannot install PMM Client on the database host.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Via command line (recommended)</label><label for="__tabbed_4_2">Via UI</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_4_1">Via command line (recommended)</label><label for="__tabbed_4_2">Via UI</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="tabbed-set tabbed-alternate" data-tabs="5:4"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><input id="__tabbed_5_3" name="__tabbed_5" type="radio" /><input id="__tabbed_5_4" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1">Basic setup</label><label for="__tabbed_5_2">Custom service name</label><label for="__tabbed_5_3">UNIX socket connection</label><label for="__tabbed_5_4">TLS connection</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="5:4"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><input id="__tabbed_5_3" name="__tabbed_5" type="radio" /><input id="__tabbed_5_4" name="__tabbed_5" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_5_1">Basic setup</label><label for="__tabbed_5_2">Custom service name</label><label for="__tabbed_5_3">UNIX socket connection</label><label for="__tabbed_5_4">TLS connection</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Add an instance with default node name:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
 --username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 --password<span class="o">=</span>password<span class="w"> </span><span class="se">\</span>
 --server-url<span class="o">=</span>https://admin:admin@X.X.X.X:443<span class="w"> </span><span class="se">\</span>
@@ -16830,7 +16830,7 @@ track_io_timing = on             # Capture read/write stats
 </div>
 <div class="tabbed-block">
 <p>Add an instance with a specified service name:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
 --username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 --password<span class="o">=</span>password<span class="w"> </span><span class="se">\</span>
 --server-url<span class="o">=</span>https://admin:admin@X.X.X.X:443<span class="w"> </span><span class="se">\</span>
@@ -16840,7 +16840,7 @@ track_io_timing = on             # Capture read/write stats
 </div>
 <div class="tabbed-block">
 <p>Add an instance using a UNIX socket:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span>--socket<span class="o">=</span>/var/run/postgresql
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span>--socket<span class="o">=</span>/var/run/postgresql
 </code></pre></div>
 <p>where:</p>
 <ul>
@@ -16849,7 +16849,7 @@ track_io_timing = on             # Capture read/write stats
 </div>
 <div class="tabbed-block">
 <p>Add an instance with TLS security:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span>--tls<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span>--tls<span class="w"> </span><span class="se">\</span>
 --tls-cert-file<span class="o">=</span>PATHTOCERT<span class="w"> </span><span class="se">\</span>
 --tls-ca-file<span class="o">=</span>PATHTOCACERT<span class="w"> </span><span class="se">\</span>
 --tls-key-file<span class="o">=</span>PATHTOKEY<span class="w"> </span><span class="se">\</span>
@@ -16898,7 +16898,7 @@ See PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current
 </div>
 </div>
 </div>
-<h3 id="configure-auto-discovery">Configure auto-discovery<a class="headerlink" href="#configure-auto-discovery" title="Permanent link">&para;</a></h3>
+<h3 id="configure-auto-discovery">Configure auto-discovery<a data-markdown-ignore class="headerlink" href="#configure-auto-discovery" title="Permanent link">&para;</a></h3>
 <p>Auto-discovery dynamically identifies all databases in your PostgreSQL instance. This feature helps balance comprehensive monitoring with resource efficiency.</p>
 <div class="admonition caution">
 <p class="admonition-title">Performance impact</p>
@@ -16908,11 +16908,11 @@ See PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current
 <li><strong>Low limits</strong> may result in missing metrics from non-primary databases</li>
 </ul>
 </div>
-<div class="tabbed-set tabbed-alternate" data-tabs="6:2"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><div class="tabbed-labels"><label for="__tabbed_6_1">Via command line</label><label for="__tabbed_6_2">Via UI</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="6:2"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_6_1">Via command line</label><label for="__tabbed_6_2">Via UI</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>The <code>pmm-admin</code> flag controls Auto-discovery behavior:</p>
-<div class="highlight"><pre><span></span><code>--auto-discovery-limit<span class="o">=</span>XXX
+<div class="language-sh highlight"><pre><span></span><code>--auto-discovery-limit<span class="o">=</span>XXX
 </code></pre></div>
 <p>How the limit works:</p>
 <ul>
@@ -16922,7 +16922,7 @@ See PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current
 <li>if Auto-discovery limit &lt; 0: Auto-discovery is <strong>OFF</strong></li>
 </ul>
 <p><strong>Example</strong>:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
 --username<span class="o">=</span><span class="s2">&quot;pmm&quot;</span><span class="w"> </span><span class="se">\</span>
 --password<span class="o">=</span><span class="s2">&quot;password&quot;</span><span class="w"> </span><span class="se">\</span>
 --auto-discovery-limit<span class="o">=</span><span class="m">10</span>
@@ -16938,18 +16938,18 @@ See PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current
 </div>
 </div>
 </div>
-<h2 id="check-the-service">Check the service<a class="headerlink" href="#check-the-service" title="Permanent link">&para;</a></h2>
+<h2 id="check-the-service">Check the service<a data-markdown-ignore class="headerlink" href="#check-the-service" title="Permanent link">&para;</a></h2>
 <p>After adding a PostgreSQL service, verify that it&rsquo;s properly connected and sending data to PMM.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="7:3"><input checked="checked" id="__tabbed_7_1" name="__tabbed_7" type="radio" /><input id="__tabbed_7_2" name="__tabbed_7" type="radio" /><input id="__tabbed_7_3" name="__tabbed_7" type="radio" /><div class="tabbed-labels"><label for="__tabbed_7_1">Via command line</label><label for="__tabbed_7_2">Via UI</label><label for="__tabbed_7_3">Check the dashboard data</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="7:3"><input checked="checked" id="__tabbed_7_1" name="__tabbed_7" type="radio" /><input id="__tabbed_7_2" name="__tabbed_7" type="radio" /><input id="__tabbed_7_3" name="__tabbed_7" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_7_1">Via command line</label><label for="__tabbed_7_2">Via UI</label><label for="__tabbed_7_3">Check the dashboard data</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Run this command to view all services:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services
 </code></pre></div>
 <div class="admonition hint">
 <p class="admonition-title">Docker environments</p>
 <p>If using Docker, use: 
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-client<span class="w"> </span>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-client<span class="w"> </span>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services
 </code></pre></div></p>
 </div>
 <p>Look for your PostgreSQL service in the output and verify that its status is &ldquo;RUNNING&rdquo;.</p>
@@ -16987,13 +16987,13 @@ See PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current
 </div>
 </div>
 </div>
-<h3 id="running-custom-queries">Running custom queries<a class="headerlink" href="#running-custom-queries" title="Permanent link">&para;</a></h3>
+<h3 id="running-custom-queries">Running custom queries<a data-markdown-ignore class="headerlink" href="#running-custom-queries" title="Permanent link">&para;</a></h3>
 <p>The PostgreSQL exporter can execute custom queries to collect additional metrics beyond what PMM provides by default.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="8:3"><input checked="checked" id="__tabbed_8_1" name="__tabbed_8" type="radio" /><input id="__tabbed_8_2" name="__tabbed_8" type="radio" /><input id="__tabbed_8_3" name="__tabbed_8" type="radio" /><div class="tabbed-labels"><label for="__tabbed_8_1">Configuration basics</label><label for="__tabbed_8_2">Query definition format</label><label for="__tabbed_8_3">Metric types</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="8:3"><input checked="checked" id="__tabbed_8_1" name="__tabbed_8" type="radio" /><input id="__tabbed_8_2" name="__tabbed_8" type="radio" /><input id="__tabbed_8_3" name="__tabbed_8" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_8_1">Configuration basics</label><label for="__tabbed_8_2">Query definition format</label><label for="__tabbed_8_3">Metric types</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Custom queries must be defined in this directory on the host where the exporter is running:
-<div class="highlight"><pre><span></span><code>/usr/local/percona/pmm/collectors/custom-queries/postgresql
+<div class="language-text highlight"><pre><span></span><code>/usr/local/percona/pmm/collectors/custom-queries/postgresql
 </code></pre></div></p>
 <p>Three resolution directories are available:</p>
 <table>
@@ -17022,7 +17022,7 @@ See PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current
 </div>
 <div class="tabbed-block">
 <p>Create YAML files in the appropriate resolution directory with this structure:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">query_name</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">query_name</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">query</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;SELECT</span><span class="nv"> </span><span class="s">statement</span><span class="nv"> </span><span class="s">goes</span><span class="nv"> </span><span class="s">here&quot;</span>
 <span class="w">  </span><span class="nt">master</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true|false</span><span class="w">  </span><span class="c1"># Whether to run only on the master</span>
 <span class="w">  </span><span class="nt">metrics</span><span class="p">:</span>
@@ -17031,7 +17031,7 @@ See PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current
 <span class="w">        </span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;Human-readable</span><span class="nv"> </span><span class="s">description</span><span class="nv"> </span><span class="s">of</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">metric&quot;</span>
 </code></pre></div>
 <p><strong>Example</strong>:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">pg_postmaster_uptime</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">pg_postmaster_uptime</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">query</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;select</span><span class="nv"> </span><span class="s">extract(epoch</span><span class="nv"> </span><span class="s">from</span><span class="nv"> </span><span class="s">current_timestamp</span><span class="nv"> </span><span class="s">-</span><span class="nv"> </span><span class="s">pg_postmaster_start_time())</span><span class="nv"> </span><span class="s">as</span><span class="nv"> </span><span class="s">seconds&quot;</span>
 <span class="w">  </span><span class="nt">master</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">  </span><span class="nt">metrics</span><span class="p">:</span>
@@ -17080,7 +17080,7 @@ See PostgreSQL documentation on <a href="https://www.postgresql.org/docs/current
 </div>
 </div>
 </div>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../../use/commands/pmm-admin/add.html"><code>pmm-admin</code> man page for <code>pmm-admin add postgresql</code></a></li>
 <li><a href="https://www.percona.com/doc/percona-repo-config/percona-release.html">Configuring Percona repositories with percona-release</a></li>

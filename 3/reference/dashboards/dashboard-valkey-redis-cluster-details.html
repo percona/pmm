@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-cluster-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-cluster-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-cluster-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16592,73 +16592,73 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="valkeyredis-cluster-details">Valkey/Redis Cluster Details<a class="headerlink" href="#valkeyredis-cluster-details" title="Permanent link">&para;</a></h1>
+<h1 id="valkeyredis-cluster-details">Valkey/Redis Cluster Details<a data-markdown-ignore class="headerlink" href="#valkeyredis-cluster-details" title="Permanent link">&para;</a></h1>
 <p>This dashboard provides in-depth monitoring of Valkey/Redis cluster topology, replication health, and synchronization status.</p>
 <p>Use it to track cluster state, monitor node roles and failovers, analyze replication lag, and ensure proper data synchronization across primaries and replicas.</p>
 <p><img alt="!Valkey/Redis Cluster Details.png" src="../../images/valkey_cluster_details.png" /></p>
-<h2 id="cluster">Cluster<a class="headerlink" href="#cluster" title="Permanent link">&para;</a></h2>
-<h3 id="slots-status">Slots Status<a class="headerlink" href="#slots-status" title="Permanent link">&para;</a></h3>
+<h2 id="cluster">Cluster<a data-markdown-ignore class="headerlink" href="#cluster" title="Permanent link">&para;</a></h2>
+<h3 id="slots-status">Slots Status<a data-markdown-ignore class="headerlink" href="#slots-status" title="Permanent link">&para;</a></h3>
 <p>Provides visibility into cluster health and slot distribution across the Valkey/Redis cluster.</p>
-<h3 id="cluster-state">Cluster State<a class="headerlink" href="#cluster-state" title="Permanent link">&para;</a></h3>
+<h3 id="cluster-state">Cluster State<a data-markdown-ignore class="headerlink" href="#cluster-state" title="Permanent link">&para;</a></h3>
 <p>Shows the overall cluster state for each service over time, indicating whether the cluster is operational.</p>
 <p>Use this to monitor the health status of your cluster. A value of <code>1</code> indicates the cluster is in an <code>OK</code> state with all slots covered, while <code>0</code> indicates the cluster is in a <code>FAIL</code> state with some slots uncovered or unreachable. </p>
 <p>This is a critical health indicator. Any time spent in a failed state means the cluster cannot serve all key ranges and may result in application errors or data unavailability for certain keys.</p>
-<h3 id="cluster-messages">Cluster messages<a class="headerlink" href="#cluster-messages" title="Permanent link">&para;</a></h3>
+<h3 id="cluster-messages">Cluster messages<a data-markdown-ignore class="headerlink" href="#cluster-messages" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of cluster communication messages sent and received across the cluster over time.</p>
 <p>Use this to monitor inter-node communication health and identify potential network issues or excessive cluster chatter. </p>
 <p>High message rates may indicate cluster instability, frequent topology changes, or gossip protocol overhead. Compare sent versus received messages to ensure balanced communication patterns across nodes.</p>
-<h3 id="node-name-known-nodes">[Node name] Known nodes<a class="headerlink" href="#node-name-known-nodes" title="Permanent link">&para;</a></h3>
+<h3 id="node-name-known-nodes">[Node name] Known nodes<a data-markdown-ignore class="headerlink" href="#node-name-known-nodes" title="Permanent link">&para;</a></h3>
 <p>Shows the number of nodes known to each service in the cluster over time.</p>
 <p>Use this to verify that all nodes have consistent views of the cluster topology. In a healthy cluster, all nodes should report the same count of known nodes, matching the total number of nodes in your cluster. </p>
 <p>Discrepancies in known node counts may indicate split-brain scenarios, network partitions, gossip protocol delays, or configuration issues preventing proper cluster formation. </p>
 <p>If a node reports fewer known nodes than expected, it may be isolated from part of the cluster and unable to participate fully in cluster operations.</p>
-<h2 id="replication-roles">Replication Roles<a class="headerlink" href="#replication-roles" title="Permanent link">&para;</a></h2>
-<h3 id="service-name">[Service name]<a class="headerlink" href="#service-name" title="Permanent link">&para;</a></h3>
+<h2 id="replication-roles">Replication Roles<a data-markdown-ignore class="headerlink" href="#replication-roles" title="Permanent link">&para;</a></h2>
+<h3 id="service-name">[Service name]<a data-markdown-ignore class="headerlink" href="#service-name" title="Permanent link">&para;</a></h3>
 <p>Shows the role timeline for each service, displaying whether each node is functioning as a primary (master) or replica (slave) over time.</p>
 <p>Use this to track role changes, identify failover events, and monitor replication topology stability. Green bars indicate primary/master nodes that handle both reads and writes, while orange bars represent replica/slave nodes that replicate data from primaries. </p>
 <p>Sudden role changes may indicate planned failovers, automatic failover due to primary node failures, or manual cluster reconfiguration events. Monitoring this timeline helps you understand when and why nodes switched roles, which is crucial for troubleshooting performance issues or validating failover mechanisms.</p>
-<h2 id="replication-offsets">Replication Offsets<a class="headerlink" href="#replication-offsets" title="Permanent link">&para;</a></h2>
-<h3 id="service-name-replica-vs-primary-offsets">[Service name] - Replica vs Primary offsets<a class="headerlink" href="#service-name-replica-vs-primary-offsets" title="Permanent link">&para;</a></h3>
+<h2 id="replication-offsets">Replication Offsets<a data-markdown-ignore class="headerlink" href="#replication-offsets" title="Permanent link">&para;</a></h2>
+<h3 id="service-name-replica-vs-primary-offsets">[Service name] - Replica vs Primary offsets<a data-markdown-ignore class="headerlink" href="#service-name-replica-vs-primary-offsets" title="Permanent link">&para;</a></h3>
 <p>Displays the replication offset difference between primary nodes and their replicas, measured in bytes.</p>
 <p>Use this to monitor replication lag and identify replicas falling behind. Lower values indicate replicas are closely synchronized, while higher values suggest lag that could impact data consistency and failover readiness. </p>
 <p>Summary statistics show mean, max, and min lag values sorted by average. High or growing differences may indicate network issues, resource constraints on replicas, or excessive write load. Zero or near-zero values indicate replicas are fully caught up.</p>
-<h3 id="replicas">Replicas<a class="headerlink" href="#replicas" title="Permanent link">&para;</a></h3>
+<h3 id="replicas">Replicas<a data-markdown-ignore class="headerlink" href="#replicas" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of connected replicas across all services over time.</p>
 <p>Use this to monitor replication topology health and ensure the expected number of replicas are connected and actively replicating data from their primaries. This aggregated view provides a quick overview of your entire deployment&rsquo;s replication status. </p>
 <p>Sudden drops in the count may indicate replica failures, network connectivity issues, configuration problems affecting replication relationships, or nodes being taken offline. </p>
 <p>A stable count matching your expected replica configuration indicates healthy replication across the cluster. If the count is lower than expected, investigate which replicas have disconnected and why.</p>
-<h3 id="connected-replicas">Connected Replicas<a class="headerlink" href="#connected-replicas" title="Permanent link">&para;</a></h3>
+<h3 id="connected-replicas">Connected Replicas<a data-markdown-ignore class="headerlink" href="#connected-replicas" title="Permanent link">&para;</a></h3>
 <p>Displays a table showing the number of connected replicas for each node, including environment, service name, node name, and role information.</p>
 <p>Use this to get a detailed, node-by-node view of replica distribution across your deployment and verify that each primary has the expected number of replicas. This snapshot view complements the time-series <strong>Replicas</strong> graph by providing current replica counts with full node context. </p>
 <p>The table helps you quickly identify which primaries have the correct number of replicas and which may be under-replicated, ensuring your redundancy and high availability requirements are met. </p>
 <p>If a primary shows fewer replicas than expected, it may be at risk during failover scenarios or already experiencing replica failures.</p>
-<h3 id="full-resyncs">Full Resyncs<a class="headerlink" href="#full-resyncs" title="Permanent link">&para;</a></h3>
+<h3 id="full-resyncs">Full Resyncs<a data-markdown-ignore class="headerlink" href="#full-resyncs" title="Permanent link">&para;</a></h3>
 <p>Shows a table of full resynchronization events that have occurred on each node.</p>
 <p>Use this to identify nodes that have required complete data resyncs from their primaries. Full resyncs are expensive operations that transfer entire datasets and typically occur when a replica has been disconnected too long for a partial resync, when replication is first established, or after certain failures. </p>
 <p>High full resync counts warrant investigation into replica stability, replication buffer sizing, or network reliability issues. </p>
 <p>Each full resync consumes significant network bandwidth, disk I/O, and can temporarily increase load on the primary node. Ideally, this count should remain low or increase only during planned maintenance or initial replica setup.</p>
-<h3 id="partial-resyncs">Partial Resyncs<a class="headerlink" href="#partial-resyncs" title="Permanent link">&para;</a></h3>
+<h3 id="partial-resyncs">Partial Resyncs<a data-markdown-ignore class="headerlink" href="#partial-resyncs" title="Permanent link">&para;</a></h3>
 <p>Displays a table of partial resynchronization events that have been accepted on each node.</p>
 <p>Use this to monitor efficient replication recovery when replicas briefly disconnect from their primaries. </p>
 <p>Partial resyncs only transfer the missed changes from the replication backlog rather than entire datasets, making them much more efficient than full resyncs in terms of network bandwidth, disk I/O, and time to recovery. </p>
 <p>Higher partial resync counts compared to full resyncs indicate a healthy replication configuration with adequate backlog sizing. </p>
 <p>However, very high partial resync counts may indicate unstable network connections, frequent replica restarts, or intermittent connectivity issues between primaries and replicas that should be investigated.</p>
-<h3 id="backlog-size">Backlog Size<a class="headerlink" href="#backlog-size" title="Permanent link">&para;</a></h3>
+<h3 id="backlog-size">Backlog Size<a data-markdown-ignore class="headerlink" href="#backlog-size" title="Permanent link">&para;</a></h3>
 <p>Displays the current replication backlog size in bytes for each node in a table format.</p>
 <p>Use this to monitor the size of the circular buffer that stores recent write operations for replica synchronization. A properly sized backlog allows replicas to perform partial resyncs after brief disconnections rather than requiring expensive full resyncs. </p>
 <p>Compare backlog sizes against your typical replica disconnection durations and write throughput to ensure adequate capacity. If replicas frequently require full resyncs despite brief disconnections, the backlog may be too small and should be increased using the <code>repl-backlog-size</code> configuration parameter.</p>
 <p>Larger backlogs consume more memory but provide longer windows for successful partial resyncs.</p>
-<h3 id="backlog-first-byte-offset">Backlog First Byte Offset<a class="headerlink" href="#backlog-first-byte-offset" title="Permanent link">&para;</a></h3>
+<h3 id="backlog-first-byte-offset">Backlog First Byte Offset<a data-markdown-ignore class="headerlink" href="#backlog-first-byte-offset" title="Permanent link">&para;</a></h3>
 <p>Shows the replication offset of the first byte in the replication backlog for each node.</p>
 <p>Use this to understand the oldest replication data still available in the backlog buffer. This offset marks the beginning of the circular buffer&rsquo;s valid data range. When combined with the master&rsquo;s current replication offset, you can determine the time window available for partial resyncs. </p>
 <p>If a replica&rsquo;s offset is older than this first byte offset, it has fallen too far behind and will require a full resync instead of a partial resync. </p>
 <p>Monitor this value alongside replica offsets to predict when replicas might need full resyncs due to extended disconnections or slow replication.</p>
-<h3 id="backlog-history-bytes">Backlog History Bytes<a class="headerlink" href="#backlog-history-bytes" title="Permanent link">&para;</a></h3>
+<h3 id="backlog-history-bytes">Backlog History Bytes<a data-markdown-ignore class="headerlink" href="#backlog-history-bytes" title="Permanent link">&para;</a></h3>
 <p>Displays the amount of historical replication data currently retained in the backlog for each node, measured in bytes.</p>
 <p>Use this to monitor the effective depth of the replication backlog and understand how much replication history is actually available for partial resyncs. </p>
 <p>This value represents the actual amount of data stored in the backlog buffer at this moment, which may be less than the configured backlog size if the node hasn&rsquo;t accumulated that much write activity yet. </p>
 <p>Larger history sizes provide longer windows for replicas to reconnect and perform partial resyncs, reducing the likelihood of expensive full resyncs after temporary disconnections. Compare this value with the configured backlog size to see if the buffer is fully utilized.</p>
-<h3 id="replica-resync-info">Replica Resync Info<a class="headerlink" href="#replica-resync-info" title="Permanent link">&para;</a></h3>
+<h3 id="replica-resync-info">Replica Resync Info<a data-markdown-ignore class="headerlink" href="#replica-resync-info" title="Permanent link">&para;</a></h3>
 <p>Shows the trends for full resyncs, partial resyncs accepted, and partial resyncs denied over time for each service.</p>
 <p>Use this to analyze replication synchronization patterns and identify issues with replica stability or backlog configuration. 
 The graph displays three key metrics: full resyncs (complete dataset transfers), partial resyncs accepted (efficient incremental syncs), and partial resyncs denied (failed attempts at partial sync that forced full resyncs). </p>

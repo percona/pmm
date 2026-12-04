@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-amazon-aurora-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-amazon-aurora-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-amazon-aurora-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16314,9 +16314,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mysql-amazon-aurora-details">MySQL Amazon Aurora Details<a class="headerlink" href="#mysql-amazon-aurora-details" title="Permanent link">&para;</a></h1>
+<h1 id="mysql-amazon-aurora-details">MySQL Amazon Aurora Details<a data-markdown-ignore class="headerlink" href="#mysql-amazon-aurora-details" title="Permanent link">&para;</a></h1>
 <p><img alt="!image" src="../../images/PMM_MySQL_Amazon_Aurora_Details_full.jpg" /></p>
-<h2 id="amazon-aurora-transaction-commits">Amazon Aurora Transaction Commits<a class="headerlink" href="#amazon-aurora-transaction-commits" title="Permanent link">&para;</a></h2>
+<h2 id="amazon-aurora-transaction-commits">Amazon Aurora Transaction Commits<a data-markdown-ignore class="headerlink" href="#amazon-aurora-transaction-commits" title="Permanent link">&para;</a></h2>
 <p>This graph shows the number of Commits which Amazon Aurora engine performed as well as average commit latency. Graph Latency does not always correlate with the number of performed commits and can be quite high in certain situations.</p>
 <ul>
 <li>
@@ -16326,7 +16326,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><strong>Amazon Aurora Commit avg Latency</strong>: The average amount of latency for commit operations</p>
 </li>
 </ul>
-<h2 id="amazon-aurora-load">Amazon Aurora Load<a class="headerlink" href="#amazon-aurora-load" title="Permanent link">&para;</a></h2>
+<h2 id="amazon-aurora-load">Amazon Aurora Load<a data-markdown-ignore class="headerlink" href="#amazon-aurora-load" title="Permanent link">&para;</a></h2>
 <p>This graph shows us what statements contribute most load on the system as well as what load corresponds to Amazon Aurora transaction commit.</p>
 <ul>
 <li>
@@ -16346,7 +16346,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ul>
 <p>An <em>active session</em> is a connection that has submitted work to the database engine and is waiting for a response from it. For example, if you submit an SQL query to the database engine, the database session is active while the database engine is processing that query.</p>
-<h2 id="aurora-memory-used">Aurora Memory Used<a class="headerlink" href="#aurora-memory-used" title="Permanent link">&para;</a></h2>
+<h2 id="aurora-memory-used">Aurora Memory Used<a data-markdown-ignore class="headerlink" href="#aurora-memory-used" title="Permanent link">&para;</a></h2>
 <p>This graph shows how much memory is used by Amazon Aurora lock manager as well as amount of memory used by Amazon Aurora to store Data Dictionary.</p>
 <ul>
 <li>
@@ -16356,7 +16356,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><strong>Aurora Dictionary Memory</strong>: the amount of memory used by the Dictionary, the space that contains metadata used to keep track of database objects, such as tables and indexes.</p>
 </li>
 </ul>
-<h2 id="amazon-aurora-statement-latency">Amazon Aurora Statement Latency<a class="headerlink" href="#amazon-aurora-statement-latency" title="Permanent link">&para;</a></h2>
+<h2 id="amazon-aurora-statement-latency">Amazon Aurora Statement Latency<a data-markdown-ignore class="headerlink" href="#amazon-aurora-statement-latency" title="Permanent link">&para;</a></h2>
 <p>This graph shows average latency for the most important types of statements. Latency spikes are often indicative of the instance overload.</p>
 <ul>
 <li>
@@ -16375,7 +16375,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><strong>INSERT Latency</strong>: Average time to execute INSERT queries</p>
 </li>
 </ul>
-<h2 id="amazon-aurora-special-command-counters">Amazon Aurora Special Command Counters<a class="headerlink" href="#amazon-aurora-special-command-counters" title="Permanent link">&para;</a></h2>
+<h2 id="amazon-aurora-special-command-counters">Amazon Aurora Special Command Counters<a data-markdown-ignore class="headerlink" href="#amazon-aurora-special-command-counters" title="Permanent link">&para;</a></h2>
 <p>Amazon Aurora MySQL allows a number of commands which are not available in standard MySQL. This graph shows usage of such commands.  Regular <code>unit_test</code> calls can be seen in default Amazon Aurora install, the rest will depend on your workload.</p>
 <ul>
 <li>
@@ -16388,7 +16388,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>alter_system</code>: The number of executions per second of the special query ALTER SYSTEM, that is a special query to simulate an instance crash, a disk failure, a disk congestion or a replica failure. It’s a useful query for testing the system.</p>
 </li>
 </ul>
-<h2 id="amazon-aurora-problems">Amazon Aurora Problems<a class="headerlink" href="#amazon-aurora-problems" title="Permanent link">&para;</a></h2>
+<h2 id="amazon-aurora-problems">Amazon Aurora Problems<a data-markdown-ignore class="headerlink" href="#amazon-aurora-problems" title="Permanent link">&para;</a></h2>
 <p>This graph shows different kinds of Internal Amazon Aurora MySQL Problems which general should be zero in normal operation.</p>
 <p>Anything non-zero is worth examining in greater depth.</p>
 

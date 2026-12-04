@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-node-summary.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-node-summary.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-node-summary.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16424,30 +16424,30 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="node-summary">Node Summary<a class="headerlink" href="#node-summary" title="Permanent link">&para;</a></h1>
+<h1 id="node-summary">Node Summary<a data-markdown-ignore class="headerlink" href="#node-summary" title="Permanent link">&para;</a></h1>
 <p><img alt="!image" src="../../images/PMM_Node_Summary.jpg" /></p>
-<h2 id="system-summary">System Summary<a class="headerlink" href="#system-summary" title="Permanent link">&para;</a></h2>
+<h2 id="system-summary">System Summary<a data-markdown-ignore class="headerlink" href="#system-summary" title="Permanent link">&para;</a></h2>
 <p>The output from <code>pt-summary</code>, one of the <a href="https://www.percona.com/doc/percona-toolkit/LATEST/pt-summary.html">Percona Toolkit utilities</a>.</p>
-<h2 id="cpu-usage">CPU Usage<a class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h2>
+<h2 id="cpu-usage">CPU Usage<a data-markdown-ignore class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h2>
 <p>The CPU time is measured in clock ticks or seconds. It is useful to measure CPU time as a percentage of the CPU&rsquo;s capacity, which is called the CPU usage.</p>
-<h2 id="cpu-saturation-and-max-core-usage">CPU Saturation and Max Core Usage<a class="headerlink" href="#cpu-saturation-and-max-core-usage" title="Permanent link">&para;</a></h2>
+<h2 id="cpu-saturation-and-max-core-usage">CPU Saturation and Max Core Usage<a data-markdown-ignore class="headerlink" href="#cpu-saturation-and-max-core-usage" title="Permanent link">&para;</a></h2>
 <p>When a system is running with maximum CPU utilization, the transmitting and receiving threads must all share the available CPU. This will cause data to be queued more frequently to cope with the lack of CPU. CPU Saturation may be measured as the length of a wait queue, or the time spent waiting on the queue.</p>
-<h2 id="interrupts-and-context-switches">Interrupts and Context Switches<a class="headerlink" href="#interrupts-and-context-switches" title="Permanent link">&para;</a></h2>
+<h2 id="interrupts-and-context-switches">Interrupts and Context Switches<a data-markdown-ignore class="headerlink" href="#interrupts-and-context-switches" title="Permanent link">&para;</a></h2>
 <p>Interrupt is an input signal to the processor indicating an event that needs immediate attention. An interrupt signal alerts the processor and serves as a request for the processor to interrupt the currently executing code, so that the event can be processed in a timely manner.</p>
 <p>Context switch is the process of storing the state of a process or thread, so that it can be restored and resume execution at a later point. This allows multiple processes to share a single CPU, and is an essential feature of a multitasking operating system.</p>
-<h2 id="swap-activity">Swap Activity<a class="headerlink" href="#swap-activity" title="Permanent link">&para;</a></h2>
+<h2 id="swap-activity">Swap Activity<a data-markdown-ignore class="headerlink" href="#swap-activity" title="Permanent link">&para;</a></h2>
 <p>Swap Activity is memory management that involves swapping sections of memory to and from physical storage.</p>
-<h2 id="io-activity">I/O Activity<a class="headerlink" href="#io-activity" title="Permanent link">&para;</a></h2>
+<h2 id="io-activity">I/O Activity<a data-markdown-ignore class="headerlink" href="#io-activity" title="Permanent link">&para;</a></h2>
 <p>Disk I/O includes read or write or input/output operations involving a physical disk. It is the speed with which the data transfer takes place between the hard disk drive and RAM.</p>
-<h2 id="disk-io-latency">Disk IO Latency<a class="headerlink" href="#disk-io-latency" title="Permanent link">&para;</a></h2>
+<h2 id="disk-io-latency">Disk IO Latency<a data-markdown-ignore class="headerlink" href="#disk-io-latency" title="Permanent link">&para;</a></h2>
 <p>Shows average latency for Reads and Writes IO Devices.  Higher than typical latency for highly loaded storage indicates saturation (overload) and is frequent cause of performance problems.  Higher than normal latency also can indicate internal storage problems.</p>
-<h2 id="disk-io-load">Disk IO Load<a class="headerlink" href="#disk-io-load" title="Permanent link">&para;</a></h2>
+<h2 id="disk-io-load">Disk IO Load<a data-markdown-ignore class="headerlink" href="#disk-io-load" title="Permanent link">&para;</a></h2>
 <p>Shows how much disk was loaded for reads or writes as average number of outstanding requests at different period of time.  High disk load is a good measure of actual storage utilization. Different storage types handle load differently - some will show latency increases on low loads others can handle higher load with no problems.</p>
-<h2 id="network-traffic">Network Traffic<a class="headerlink" href="#network-traffic" title="Permanent link">&para;</a></h2>
+<h2 id="network-traffic">Network Traffic<a data-markdown-ignore class="headerlink" href="#network-traffic" title="Permanent link">&para;</a></h2>
 <p>Network traffic refers to the amount of data moving across a network at a given point in time.</p>
-<h2 id="local-network-errors">Local Network Errors<a class="headerlink" href="#local-network-errors" title="Permanent link">&para;</a></h2>
+<h2 id="local-network-errors">Local Network Errors<a data-markdown-ignore class="headerlink" href="#local-network-errors" title="Permanent link">&para;</a></h2>
 <p>Total Number of Local Network Interface Transmit Errors, Receive Errors and Drops.  Should be  Zero</p>
-<h2 id="tcp-retransmission">TCP Retransmission<a class="headerlink" href="#tcp-retransmission" title="Permanent link">&para;</a></h2>
+<h2 id="tcp-retransmission">TCP Retransmission<a data-markdown-ignore class="headerlink" href="#tcp-retransmission" title="Permanent link">&para;</a></h2>
 <p>Retransmission, essentially identical with Automatic repeat request (ARQ), is the resending of packets which have been either damaged or lost. Retransmission is one of the basic mechanisms used by protocols operating over a packet switched computer network to provide reliable communication (such as that provided by a reliable byte stream, for example TCP).</p>
 
 

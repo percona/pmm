@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/index.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/index.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/index.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16224,7 +16224,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="about-pmm-server-upgrade">About PMM Server upgrade<a class="headerlink" href="#about-pmm-server-upgrade" title="Permanent link">&para;</a></h1>
+<h1 id="about-pmm-server-upgrade">About PMM Server upgrade<a data-markdown-ignore class="headerlink" href="#about-pmm-server-upgrade" title="Permanent link">&para;</a></h1>
 <div class="admonition caution alert alert-warning">
 <p class="admonition-title">Upgrade PMM Server before Clients</p>
 <ul>
@@ -16232,7 +16232,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Make sure that the PMM Server version is higher than or equal to the PMM Client version. Mismatched versions can lead to configuration issues and failures in Client-Server communication, as the PMM Server may not recognize all parameters in the client configuration.</li>
 </ul>
 </div>
-<h2 id="available-upgrade-methods">Available upgrade methods<a class="headerlink" href="#available-upgrade-methods" title="Permanent link">&para;</a></h2>
+<h2 id="available-upgrade-methods">Available upgrade methods<a data-markdown-ignore class="headerlink" href="#available-upgrade-methods" title="Permanent link">&para;</a></h2>
 <p>Choose your preferred upgrade method based on your setup:</p>
 <ul>
 <li><a href="upgrade_client.html">Upgrade PMM Client</a></li>
@@ -16241,7 +16241,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="upgrade_helm_ha.html">Upgrade PMM HA Cluster using Helm</a> (upgrading HA clusters not supported before PMM 3.10.0)</li>
 <li><a href="migrating_from_pmm_2.html">Migrate from PMM 2</a> (direct migration deprecated)</li>
 </ul>
-<h2 id="upgrade-from-pmm-391-or-earlier">Upgrade from PMM 3.9.1 or earlier<a class="headerlink" href="#upgrade-from-pmm-391-or-earlier" title="Permanent link">&para;</a></h2>
+<h2 id="upgrade-from-pmm-391-or-earlier">Upgrade from PMM 3.9.1 or earlier<a data-markdown-ignore class="headerlink" href="#upgrade-from-pmm-391-or-earlier" title="Permanent link">&para;</a></h2>
 <p>If your PMM Server runs PMM 3.9.1 or earlier, upgrading it also moves your data from PostgreSQL 14 to PostgreSQL 18, which takes a bit more time.</p>
 <p>This is because PMM 3.10.0 and later use PostgreSQL 18. Following the end of PostgreSQL support for version 14, PMM 3.11.0 deprecates it and will remove it completely in PMM 3.13.0 (expected January 2027).</p>
 <p>Once PMM 3.13.0 removes PostgreSQL 14, PMM can no longer migrate that data, so it can&rsquo;t upgrade a PMM Server that runs PMM 3.9.1 or earlier directly. If your PMM Server runs PMM 3.9.1 or earlier:</p>

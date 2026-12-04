@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/nomad.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/nomad.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/nomad.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16388,7 +16388,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="configure-nomad">Configure Nomad<a class="headerlink" href="#configure-nomad" title="Permanent link">&para;</a></h1>
+<h1 id="configure-nomad">Configure Nomad<a data-markdown-ignore class="headerlink" href="#configure-nomad" title="Permanent link">&para;</a></h1>
 <p>Percona Monitoring and Management (PMM) includes HashiCorp Nomad to enable future extensibility and enhanced service capabilities.</p>
 <p><a href="https://www.nomadproject.io/">Nomad</a> is a workload orchestrator designed to deploy and manage containers and non-containerized applications. In PMM, Nomad provides the underlying infrastructure to:</p>
 <ul>
@@ -16397,10 +16397,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>manage distributed monitoring agents more efficiently</li>
 </ul>
 <p>Nomad is <strong>disabled by default</strong> in PMM and has no impact on system performance when not enabled. </p>
-<h2 id="set-a-public-address">Set a public address<a class="headerlink" href="#set-a-public-address" title="Permanent link">&para;</a></h2>
+<h2 id="set-a-public-address">Set a public address<a data-markdown-ignore class="headerlink" href="#set-a-public-address" title="Permanent link">&para;</a></h2>
 <p>Nomad requires both <code>PMM_ENABLE_NOMAD=1</code> and a public address to start.</p>
 <p>Set the public address before enabling Nomad:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">via Environment variable</label><label for="__tabbed_1_2">via PMM UI</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">via Environment variable</label><label for="__tabbed_1_2">via PMM UI</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Pass <code>-e PMM_PUBLIC_ADDRESS=&lt;your-address&gt;</code> when starting the container.</p>
@@ -16409,30 +16409,30 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Go to <strong>Configuration &gt; Settings &gt; Advanced settings</strong>, set the public address, then restart PMM Server.</p>
 <p><strong>When PMM logs a startup warning</strong></p>
 <p>If <code>PMM_ENABLE_NOMAD</code> is set but <code>PMM_PUBLIC_ADDRESS</code> is not, PMM Server logs this warning at startup in <code>docker logs pmm-server</code> and <code>/srv/logs/pmm-managed.log</code>:</p>
-<div class="highlight"><pre><span></span><code>PMM_ENABLE_NOMAD is set but PMM_PUBLIC_ADDRESS is not. Nomad will not start unless a public address is configured in PMM settings.
+<div class="language-text highlight"><pre><span></span><code>PMM_ENABLE_NOMAD is set but PMM_PUBLIC_ADDRESS is not. Nomad will not start unless a public address is configured in PMM settings.
 </code></pre></div>
 <p>Since you configured the address in PMM settings, you can ignore this warning. The startup check only reads environment variables, so the warning appears even when the address is configured in the UI.</p>
 </div>
 </div>
 </div>
-<h3 id="enable-nomad">Enable Nomad<a class="headerlink" href="#enable-nomad" title="Permanent link">&para;</a></h3>
+<h3 id="enable-nomad">Enable Nomad<a data-markdown-ignore class="headerlink" href="#enable-nomad" title="Permanent link">&para;</a></h3>
 <p class="power-number">If you&rsquo;re an advanced user who needs Nomad for specific use cases, follow these steps to enable Nomad in PMM:</p>
 <ol>
 <li>
 <p>Start PMM Server with both <code>PMM_PUBLIC_ADDRESS</code> and <code>PMM_ENABLE_NOMAD</code> set:
-   <div class="highlight"><pre><span></span><code>-e PMM_PUBLIC_ADDRESS=&lt;your-pmm-address&gt; \
+   <div class="language-text highlight"><pre><span></span><code>-e PMM_PUBLIC_ADDRESS=&lt;your-pmm-address&gt; \
 -e PMM_ENABLE_NOMAD=1
 </code></pre></div></p>
 </li>
 <li>
 <p>Expose the Nomad port:
-   <div class="highlight"><pre><span></span><code>-p 4647:4647
+   <div class="language-text highlight"><pre><span></span><code>-p 4647:4647
 </code></pre></div></p>
 </li>
 </ol>
 <details class="info">
 <summary>Docker run command</summary>
-<div class="highlight"><pre><span></span><code>docker run -d \
+<div class="language-text highlight"><pre><span></span><code>docker run -d \
 -e PMM_PUBLIC_ADDRESS=&lt;your-pmm-address&gt; \
 -e PMM_ENABLE_NOMAD=1 \
 -e PMM_PUBLIC_ADDRESS=&lt;your-pmm-server-address&gt; \
@@ -16442,23 +16442,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 percona/pmm-server:3
 </code></pre></div>
 </details>
-<h3 id="disable-nomad">Disable Nomad<a class="headerlink" href="#disable-nomad" title="Permanent link">&para;</a></h3>
+<h3 id="disable-nomad">Disable Nomad<a data-markdown-ignore class="headerlink" href="#disable-nomad" title="Permanent link">&para;</a></h3>
 <p>To disable Nomad:</p>
-<div class="highlight"><pre><span></span><code>-e PMM_ENABLE_NOMAD=0
+<div class="language-text highlight"><pre><span></span><code>-e PMM_ENABLE_NOMAD=0
 </code></pre></div>
 <p>When Nomad is disabled on the PMM Server, the Nomad agent on PMM Clients will automatically stop.</p>
-<h2 id="system-requirements">System requirements<a class="headerlink" href="#system-requirements" title="Permanent link">&para;</a></h2>
+<h2 id="system-requirements">System requirements<a data-markdown-ignore class="headerlink" href="#system-requirements" title="Permanent link">&para;</a></h2>
 <p>When Nomad is enabled, PMM Client nodes have the following additional requirements:</p>
 <ul>
 <li><code>iproute</code> package must be installed</li>
 <li>access to cgroup must be available</li>
 </ul>
-<h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
+<h2 id="verification">Verification<a data-markdown-ignore class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p class="power-number">To verify that Nomad is running correctly:</p>
 <ol>
 <li>
 <p>Check that the Nomad API is available at:
-   <div class="highlight"><pre><span></span><code>https://&lt;PMM_SERVER_URL&gt;/nomad/v1/nodes
+   <div class="language-text highlight"><pre><span></span><code>https://&lt;PMM_SERVER_URL&gt;/nomad/v1/nodes
 </code></pre></div></p>
 </li>
 <li>
@@ -16466,7 +16466,7 @@ percona/pmm-server:3
 </li>
 </ol>
 <p>If the Nomad API isn&rsquo;t available, check the PMM Server log for the public address warning described in <a href="#set-a-public-address">Set a public address</a>.</p>
-<h2 id="internal-architecture">Internal architecture<a class="headerlink" href="#internal-architecture" title="Permanent link">&para;</a></h2>
+<h2 id="internal-architecture">Internal architecture<a data-markdown-ignore class="headerlink" href="#internal-architecture" title="Permanent link">&para;</a></h2>
 <p>When enabled, PMM runs the following Nomad components:</p>
 <ul>
 <li><strong>Nomad server</strong> on PMM Server - manages the cluster and schedules workloads</li>
@@ -16474,7 +16474,7 @@ percona/pmm-server:3
 <li><strong>Nomad client</strong> on PMM Clients - executes distributed workloads</li>
 </ul>
 <p>Communication between these components is secured and managed automatically when configured with the proper public address.</p>
-<h2 id="api-access">API access<a class="headerlink" href="#api-access" title="Permanent link">&para;</a></h2>
+<h2 id="api-access">API access<a data-markdown-ignore class="headerlink" href="#api-access" title="Permanent link">&para;</a></h2>
 <p>The Nomad API is available through the PMM Server&rsquo;s HTTPS port via the <code>/nomad</code> prefix. This allows you to access Nomad endpoints without requiring a separate port for the Nomad API.</p>
 <ul>
 <li>Nomad endpoints are only available to users with admin privileges</li>
@@ -16485,9 +16485,9 @@ percona/pmm-server:3
 <summary>Example API request</summary>
 <p><code>https://&lt;PMM_SERVER_URL&gt;/nomad/v1/jobs</code></p>
 </details>
-<h2 id="future-compatibility">Future compatibility<a class="headerlink" href="#future-compatibility" title="Permanent link">&para;</a></h2>
+<h2 id="future-compatibility">Future compatibility<a data-markdown-ignore class="headerlink" href="#future-compatibility" title="Permanent link">&para;</a></h2>
 <p>Nomad is included in PMM to support future extensibility features. Nomad will remain within PMM to provide infrastructure for upcoming enhancements and to deliver improved services for existing Percona customers.</p>
-<h2 id="related-links">Related links<a class="headerlink" href="#related-links" title="Permanent link">&para;</a></h2>
+<h2 id="related-links">Related links<a data-markdown-ignore class="headerlink" href="#related-links" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://developer.hashicorp.com/nomad/docs">Nomad documentation</a></li>
 </ul>

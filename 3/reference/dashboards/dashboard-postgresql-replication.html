@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-replication.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-replication.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-replication.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16468,48 +16468,48 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="postgresql-replication-overview">PostgreSQL Replication Overview<a class="headerlink" href="#postgresql-replication-overview" title="Permanent link">&para;</a></h1>
+<h1 id="postgresql-replication-overview">PostgreSQL Replication Overview<a data-markdown-ignore class="headerlink" href="#postgresql-replication-overview" title="Permanent link">&para;</a></h1>
 <p>This dashboard monitors PostgreSQL streaming replication health, tracks lag between primary and replica nodes, and identifies replication issues. </p>
 <p>This information is essential for database administrators managing high-availability PostgreSQL setups who need to verify replication status, troubleshoot lag problems, or investigate failover readiness. </p>
 <p>Start here when you need to check if your replicas are keeping up with the primary, diagnose replication conflicts, or verify your disaster recovery setup is working properly.</p>
 <p><img alt="PMM PostgreSQL Replication Overview" src="../../images/PMM_PostgreSQL_Replication_Overview.png" /></p>
-<h2 id="primary-host">Primary Host<a class="headerlink" href="#primary-host" title="Permanent link">&para;</a></h2>
+<h2 id="primary-host">Primary Host<a data-markdown-ignore class="headerlink" href="#primary-host" title="Permanent link">&para;</a></h2>
 <p>Shows which server currently acts as the primary (master) node in your replication setup. </p>
 <p>Monitor this to verify the correct node is serving as primary - unexpected changes indicate failover events or configuration issues.</p>
-<h2 id="number-of-replicas">Number of Replicas<a class="headerlink" href="#number-of-replicas" title="Permanent link">&para;</a></h2>
+<h2 id="number-of-replicas">Number of Replicas<a data-markdown-ignore class="headerlink" href="#number-of-replicas" title="Permanent link">&para;</a></h2>
 <p>Shows how many replica servers are currently connected and replicating from your primary. </p>
 <p>Watch for drops in replica count - missing replicas reduce your high availability protection and may indicate network or configuration problems.</p>
-<h2 id="replicas">Replicas<a class="headerlink" href="#replicas" title="Permanent link">&para;</a></h2>
+<h2 id="replicas">Replicas<a data-markdown-ignore class="headerlink" href="#replicas" title="Permanent link">&para;</a></h2>
 <p>Shows detailed information about each replica including client address, replication state, sync state, and current lag in seconds. </p>
 <p>Focus on replicas with high lag values or &ldquo;streaming&rdquo; state issues - these indicate replication problems that need immediate attention.</p>
-<h2 id="max-replication-lag">Max Replication Lag<a class="headerlink" href="#max-replication-lag" title="Permanent link">&para;</a></h2>
+<h2 id="max-replication-lag">Max Replication Lag<a data-markdown-ignore class="headerlink" href="#max-replication-lag" title="Permanent link">&para;</a></h2>
 <p>Shows the longest delay (in seconds) between when the primary processes a transaction and when your slowest replica applies it. </p>
 <p>Set alerts based on your data loss tolerance because if your primary fails, you&rsquo;ll lose any transactions from the lag period when failing over to a replica.</p>
-<h2 id="max-written-lag">Max Written Lag<a class="headerlink" href="#max-written-lag" title="Permanent link">&para;</a></h2>
+<h2 id="max-written-lag">Max Written Lag<a data-markdown-ignore class="headerlink" href="#max-written-lag" title="Permanent link">&para;</a></h2>
 <p>Shows the maximum lag in bytes for WAL data written to replicas. </p>
 <p>Monitor for consistently increasing values because growing written lag indicates network or replica performance issues.</p>
-<h2 id="max-flush-lag">Max Flush Lag<a class="headerlink" href="#max-flush-lag" title="Permanent link">&para;</a></h2>
+<h2 id="max-flush-lag">Max Flush Lag<a data-markdown-ignore class="headerlink" href="#max-flush-lag" title="Permanent link">&para;</a></h2>
 <p>Shows the maximum lag in bytes for WAL data flushed to disk on replicas. </p>
 <p>Watch for spikes during heavy write periods because high flush lag can indicate storage performance bottlenecks on replica nodes.</p>
-<h2 id="replication-members-state">Replication Members State<a class="headerlink" href="#replication-members-state" title="Permanent link">&para;</a></h2>
+<h2 id="replication-members-state">Replication Members State<a data-markdown-ignore class="headerlink" href="#replication-members-state" title="Permanent link">&para;</a></h2>
 <p>Shows the timeline of which nodes served as primary (green) versus secondary (yellow) over time. </p>
 <p>Look for frequent role changes because excessive switching may indicate cluster instability or configuration problems.</p>
-<h2 id="replication-lag-seconds">Replication Lag (Seconds)<a class="headerlink" href="#replication-lag-seconds" title="Permanent link">&para;</a></h2>
+<h2 id="replication-lag-seconds">Replication Lag (Seconds)<a data-markdown-ignore class="headerlink" href="#replication-lag-seconds" title="Permanent link">&para;</a></h2>
 <p>Shows replication lag trends over time measured in seconds for each replica. </p>
 <p>Set alerts for lag spikes above your SLA requirements because sustained high lag indicates replicas cannot keep up with primary workload.</p>
-<h2 id="replication-lag-bytes">Replication Lag (Bytes)<a class="headerlink" href="#replication-lag-bytes" title="Permanent link">&para;</a></h2>
+<h2 id="replication-lag-bytes">Replication Lag (Bytes)<a data-markdown-ignore class="headerlink" href="#replication-lag-bytes" title="Permanent link">&para;</a></h2>
 <p>Shows replication lag trends over time measured in bytes for each replica. </p>
 <p>Monitor for consistently growing lag because increasing byte lag often precedes time-based lag increases.</p>
-<h2 id="top-10-replication-conflicts-by-node">Top 10 Replication Conflicts by Node<a class="headerlink" href="#top-10-replication-conflicts-by-node" title="Permanent link">&para;</a></h2>
+<h2 id="top-10-replication-conflicts-by-node">Top 10 Replication Conflicts by Node<a data-markdown-ignore class="headerlink" href="#top-10-replication-conflicts-by-node" title="Permanent link">&para;</a></h2>
 <p>Shows nodes experiencing the highest rates of replication conflicts. </p>
 <p>Investigate nodes with consistent conflicts because frequent conflicts indicate query interference between primary workload and replica recovery.</p>
-<h2 id="wal-activity">WAL Activity<a class="headerlink" href="#wal-activity" title="Permanent link">&para;</a></h2>
+<h2 id="wal-activity">WAL Activity<a data-markdown-ignore class="headerlink" href="#wal-activity" title="Permanent link">&para;</a></h2>
 <p>Shows Write-Ahead Log activity including WAL writes and data transfer rates to replicas. </p>
 <p>Monitor for unusual spikes or drops because changes in WAL patterns can indicate performance issues or configuration changes.</p>
-<h2 id="replication-slots-status">Replication Slots Status<a class="headerlink" href="#replication-slots-status" title="Permanent link">&para;</a></h2>
+<h2 id="replication-slots-status">Replication Slots Status<a data-markdown-ignore class="headerlink" href="#replication-slots-status" title="Permanent link">&para;</a></h2>
 <p>Shows the status of replication slots with <code>1</code> indicating active slots and <code>0</code> indicating inactive slots. </p>
 <p>Ensure critical replicas maintain active slots because inactive slots can cause WAL retention issues and storage problems on the primary.</p>
-<h2 id="top-10-replication-conflicts">Top 10 Replication Conflicts<a class="headerlink" href="#top-10-replication-conflicts" title="Permanent link">&para;</a></h2>
+<h2 id="top-10-replication-conflicts">Top 10 Replication Conflicts<a data-markdown-ignore class="headerlink" href="#top-10-replication-conflicts" title="Permanent link">&para;</a></h2>
 <p>Shows databases experiencing the highest rates of replication conflicts. </p>
 <p>Focus optimization efforts on databases with frequent conflicts considering that high conflict rates can slow replica recovery and affect read query performance.</p>
 

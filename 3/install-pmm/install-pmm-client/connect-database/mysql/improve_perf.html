@@ -110,7 +110,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mysql/improve_perf.md"></head>
   
   
     
@@ -120,7 +120,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mysql/improve_perf.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mysql/improve_perf.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16236,25 +16236,25 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="optimize-mysql-monitoring-performance-in-pmm">Optimize MySQL monitoring performance in PMM<a class="headerlink" href="#optimize-mysql-monitoring-performance-in-pmm" title="Permanent link">&para;</a></h1>
+<h1 id="optimize-mysql-monitoring-performance-in-pmm">Optimize MySQL monitoring performance in PMM<a data-markdown-ignore class="headerlink" href="#optimize-mysql-monitoring-performance-in-pmm" title="Permanent link">&para;</a></h1>
 <p>When monitoring MySQL instances with a large number of tables, PMM&rsquo;s data collection can impact both client and database performance. </p>
 <p>Here are a few optimization options to ensure efficient monitoring without overloading your systems.</p>
-<h2 id="options-for-table-statistics-optimization">Options for table statistics optimization<a class="headerlink" href="#options-for-table-statistics-optimization" title="Permanent link">&para;</a></h2>
+<h2 id="options-for-table-statistics-optimization">Options for table statistics optimization<a data-markdown-ignore class="headerlink" href="#options-for-table-statistics-optimization" title="Permanent link">&para;</a></h2>
 <p>PMM provides two command-line options when adding MySQL instances to control table statistics collection:</p>
 <ul>
 <li><code>--disable-tablestats</code>- Completely disables table statistics collection when there are more than 1000 tables (the default limit).</li>
 <li><code>--disable-tablestats-limit</code>- Customizes the threshold (number of tables) at which table statistics collection is disabled</li>
 </ul>
-<h3 id="when-to-use-these-options">When to use these options<a class="headerlink" href="#when-to-use-these-options" title="Permanent link">&para;</a></h3>
+<h3 id="when-to-use-these-options">When to use these options<a data-markdown-ignore class="headerlink" href="#when-to-use-these-options" title="Permanent link">&para;</a></h3>
 <p>Consider using these options in the following when:</p>
 <ul>
 <li>monitoring MySQL instances with thousands of tables</li>
 <li>you notice high resource usage on either PMM Client or your MySQL server</li>
 <li>you observe monitoring delays or timeouts during data collection</li>
 </ul>
-<h3 id="disable-table-statistics">Disable table statistics<a class="headerlink" href="#disable-table-statistics" title="Permanent link">&para;</a></h3>
+<h3 id="disable-table-statistics">Disable table statistics<a data-markdown-ignore class="headerlink" href="#disable-table-statistics" title="Permanent link">&para;</a></h3>
 <p>For MySQL instances with many tables, you can completely disable per-table statistics collection:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--disable-tablestats
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--disable-tablestats
 </code></pre></div></p>
 <p>This command configures PMM to: </p>
 <ul>
@@ -16262,11 +16262,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>still collect all instance-level and database-level metrics</li>
 <li>significantly reduce the monitoring load when you have more than 1000 tables</li>
 </ul>
-<h2 id="set-a-custom-table-limit">Set a custom table limit<a class="headerlink" href="#set-a-custom-table-limit" title="Permanent link">&para;</a></h2>
+<h2 id="set-a-custom-table-limit">Set a custom table limit<a data-markdown-ignore class="headerlink" href="#set-a-custom-table-limit" title="Permanent link">&para;</a></h2>
 <p>For more precise control, you can specify a custom limit for when table statistics should be disabled.</p>
-<h3 id="change-the-number-of-tables">Change the number of tables<a class="headerlink" href="#change-the-number-of-tables" title="Permanent link">&para;</a></h3>
+<h3 id="change-the-number-of-tables">Change the number of tables<a data-markdown-ignore class="headerlink" href="#change-the-number-of-tables" title="Permanent link">&para;</a></h3>
 <p>When adding an instance with <code>pmm-admin add</code>, the <code>--disable-tablestats-limit</code> option changes the number of tables (from the default of 1000) beyond which per-table statistics collection is disabled:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--disable-tablestats-limit<span class="o">=</span>&lt;LIMIT&gt;
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--disable-tablestats-limit<span class="o">=</span>&lt;LIMIT&gt;
 </code></pre></div>
 <p>This command configures PMM to: </p>
 <ul>
@@ -16274,7 +16274,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>automatically disable table statistics when the number of tables exceeds 2000</li>
 <li>continue collecting all other MySQL metrics normally</li>
 </ul>
-<h3 id="best-practices-for-performance-optimization">Best practices for performance optimization<a class="headerlink" href="#best-practices-for-performance-optimization" title="Permanent link">&para;</a></h3>
+<h3 id="best-practices-for-performance-optimization">Best practices for performance optimization<a data-markdown-ignore class="headerlink" href="#best-practices-for-performance-optimization" title="Permanent link">&para;</a></h3>
 <p>To find the right balance between visibility and performance:</p>
 <ul>
 <li>If you have more than 1000 tables, begin with <code>--disable-tablestats</code> to start conservative</li>
@@ -16288,18 +16288,18 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Adjust metrics collection frequency for remote instances. For details, see <a href="../remote.html#recommended-resolution-settings">Remote instances monitoring</a></li>
 <li>Ensure PMM Client has adequate CPU and memory resources on busy database servers</li>
 </ul>
-<h2 id="change-settings-after-initial-setup">Change settings after initial setup<a class="headerlink" href="#change-settings-after-initial-setup" title="Permanent link">&para;</a></h2>
+<h2 id="change-settings-after-initial-setup">Change settings after initial setup<a data-markdown-ignore class="headerlink" href="#change-settings-after-initial-setup" title="Permanent link">&para;</a></h2>
 <p>These settings only apply when adding an instance with <code>pmm-admin add</code>. Only one of the table statistics options can be used when adding an instance.</p>
 <p class="power-number">To change them after initial setup:</p>
 <ol>
 <li>Remove the existing MySQL service:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>mysql<span class="w"> </span>SERVICE_NAME
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>mysql<span class="w"> </span>SERVICE_NAME
 </code></pre></div></li>
 <li>Add the service again with the desired table statistics settings:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--disable-tablestats-limit<span class="o">=</span><span class="m">3000</span><span class="w"> </span><span class="o">[</span>OTHER_OPTIONS<span class="o">]</span><span class="w"> </span>SERVICE_NAME
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--disable-tablestats-limit<span class="o">=</span><span class="m">3000</span><span class="w"> </span><span class="o">[</span>OTHER_OPTIONS<span class="o">]</span><span class="w"> </span>SERVICE_NAME
 </code></pre></div></li>
 </ol>
-<h2 id="performance-impact-comparison">Performance impact comparison<a class="headerlink" href="#performance-impact-comparison" title="Permanent link">&para;</a></h2>
+<h2 id="performance-impact-comparison">Performance impact comparison<a data-markdown-ignore class="headerlink" href="#performance-impact-comparison" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -16331,7 +16331,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="mysql.html">MySQL connection options</a></li>
 <li><a href="mysql.html#configure-data-source">Performance Schema vs. Slow Query Log</a></li>

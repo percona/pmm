@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/plugin_issues.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/plugin_issues.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/plugin_issues.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16222,21 +16222,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="plugin-issues">Plugin issues<a class="headerlink" href="#plugin-issues" title="Permanent link">&para;</a></h1>
-<h2 id="pmm-cannot-install-upgrade-or-remove-plugins">PMM cannot install, upgrade, or remove plugins<a class="headerlink" href="#pmm-cannot-install-upgrade-or-remove-plugins" title="Permanent link">&para;</a></h2>
+<h1 id="plugin-issues">Plugin issues<a data-markdown-ignore class="headerlink" href="#plugin-issues" title="Permanent link">&para;</a></h1>
+<h2 id="pmm-cannot-install-upgrade-or-remove-plugins">PMM cannot install, upgrade, or remove plugins<a data-markdown-ignore class="headerlink" href="#pmm-cannot-install-upgrade-or-remove-plugins" title="Permanent link">&para;</a></h2>
 <p>If you cannot install, upgrade, or remove plugins in PMM, check the permissions on the <code>/srv/grafana/plugins</code> directory. </p>
 <p>When permissions are wrong, Grafana cannot write to the directory, which blocks all plugin operations.</p>
-<h2 id="solution">Solution<a class="headerlink" href="#solution" title="Permanent link">&para;</a></h2>
+<h2 id="solution">Solution<a data-markdown-ignore class="headerlink" href="#solution" title="Permanent link">&para;</a></h2>
 <p class="power-number">To fix the permissions and restart Grafana, run the following commands:</p>
 <ol>
 <li>
 <p>Set ownership on the <code>/srv/grafana/plugins</code> directory to <code>1000:0</code>, which is the UID/GID that PMM Server runs as:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>--user<span class="w"> </span>root<span class="w"> </span>pmm-server<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv/grafana/plugins
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>--user<span class="w"> </span>root<span class="w"> </span>pmm-server<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv/grafana/plugins
 </code></pre></div>
 </li>
 <li>
 <p>Restart Grafana to pick up the change:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>--user<span class="w"> </span>root<span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>restart<span class="w"> </span>grafana
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>--user<span class="w"> </span>root<span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>restart<span class="w"> </span>grafana
 </code></pre></div>
 </li>
 </ol>

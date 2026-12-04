@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/third-party/clickhouse.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/third-party/clickhouse.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/third-party/clickhouse.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16338,10 +16338,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="use-external-clickhouse-with-pmm">Use external ClickHouse with PMM<a class="headerlink" href="#use-external-clickhouse-with-pmm" title="Permanent link">&para;</a></h1>
+<h1 id="use-external-clickhouse-with-pmm">Use external ClickHouse with PMM<a data-markdown-ignore class="headerlink" href="#use-external-clickhouse-with-pmm" title="Permanent link">&para;</a></h1>
 <p>Use an external ClickHouse instance when you want PMM to store Query Analytics data outside the <code>pmm-server</code> container, on a host or cluster you manage yourself.</p>
 <p>This applies to standalone PMM deployments. If you&rsquo;re running PMM HA Cluster, PMM&rsquo;s Helm chart deploys and manages ClickHouse for you automatically, using the <a href="../../install-pmm/install-HA-clustered.html#pre-configured-ha-variables">PMM HA environment variables</a> instead of the ones on this page.</p>
-<h2 id="environment-variables-for-external-clickhouse">Environment variables for external ClickHouse<a class="headerlink" href="#environment-variables-for-external-clickhouse" title="Permanent link">&para;</a></h2>
+<h2 id="environment-variables-for-external-clickhouse">Environment variables for external ClickHouse<a data-markdown-ignore class="headerlink" href="#environment-variables-for-external-clickhouse" title="Permanent link">&para;</a></h2>
 <p>PMM predefines certain flags that enable you to use ClickHouse parameters as environment variables.</p>
 <p>To use ClickHouse as an external database instance, provide the following environment variables:</p>
 <table>
@@ -16395,7 +16395,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="optional-environment-variables">Optional environment variables<a class="headerlink" href="#optional-environment-variables" title="Permanent link">&para;</a></h3>
+<h3 id="optional-environment-variables">Optional environment variables<a data-markdown-ignore class="headerlink" href="#optional-environment-variables" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16412,9 +16412,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h4 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h4>
+<h4 id="example">Example<a data-markdown-ignore class="headerlink" href="#example" title="Permanent link">&para;</a></h4>
 <p>To use ClickHouse as an external database instance, run PMM in docker or podman with the specified variables for external ClickHouse:</p>
-<div class="highlight"><pre><span></span><code>-e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_ADDR</span><span class="o">=</span>&lt;hostname&gt;:&lt;port&gt;
+<div class="language-sh highlight"><pre><span></span><code>-e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_ADDR</span><span class="o">=</span>&lt;hostname&gt;:&lt;port&gt;
 -e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_DATABASE</span><span class="o">=</span>&lt;database-name&gt;
 -e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_USER</span><span class="o">=</span>&lt;username&gt;
 -e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_PASSWORD</span><span class="o">=</span>&lt;password&gt;
@@ -16423,7 +16423,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 -e<span class="w"> </span><span class="nv">PMM_DISABLE_BUILTIN_CLICKHOUSE</span><span class="o">=</span><span class="m">1</span>
 </code></pre></div>
 <p>Alternatively, you can use the <code>PMM_CLICKHOUSE_HOST</code> and <code>PMM_CLICKHOUSE_PORT</code> variables instead of <code>PMM_CLICKHOUSE_ADDR</code>.</p>
-<div class="highlight"><pre><span></span><code>-e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_HOST</span><span class="o">=</span>&lt;hostname&gt;
+<div class="language-sh highlight"><pre><span></span><code>-e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_HOST</span><span class="o">=</span>&lt;hostname&gt;
 -e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_PORT</span><span class="o">=</span>&lt;port&gt;
 -e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_DATABASE</span><span class="o">=</span>&lt;database-name&gt;
 -e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_USER</span><span class="o">=</span>&lt;username&gt;
@@ -16432,11 +16432,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 -e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_DATASOURCE_PASSWORD</span><span class="o">=</span>&lt;datasource-password&gt;
 -e<span class="w"> </span><span class="nv">PMM_DISABLE_BUILTIN_CLICKHOUSE</span><span class="o">=</span><span class="m">1</span>
 </code></pre></div>
-<h2 id="restrict-the-clickhouse-data-source-to-a-read-only-user">Restrict the ClickHouse data source to a read-only user<a class="headerlink" href="#restrict-the-clickhouse-data-source-to-a-read-only-user" title="Permanent link">&para;</a></h2>
+<h2 id="restrict-the-clickhouse-data-source-to-a-read-only-user">Restrict the ClickHouse data source to a read-only user<a data-markdown-ignore class="headerlink" href="#restrict-the-clickhouse-data-source-to-a-read-only-user" title="Permanent link">&para;</a></h2>
 <p>As of PMM 3.9.1, the Grafana ClickHouse data source connects as a dedicated, read-only user instead of the privileged account PMM&rsquo;s Query Analytics service uses to write data into ClickHouse. </p>
 <p>This limits what a signed-in Grafana user can do through the data source, even one with the lowest-privilege <a href="../../admin/roles/index.html">Viewer role</a>.</p>
 <p>Before upgrading to PMM 3.9.1, check whether you need to create this user yourself:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Built-in ClickHouse</label><label for="__tabbed_1_2">External ClickHouse</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Built-in ClickHouse</label><label for="__tabbed_1_2">External ClickHouse</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>PMM creates and provisions this user for you automatically. No action is required.</p>
@@ -16446,7 +16446,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>In your ClickHouse server configuration (<code>config.xml</code> or a drop-in file under <code>config.d/</code>), confirm that both settings are enabled:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">&lt;access_control_improvements&gt;</span>
+<div class="language-xml highlight"><pre><span></span><code><span class="nt">&lt;access_control_improvements&gt;</span>
 <span class="w">    </span><span class="nt">&lt;settings_constraints_replace_previous&gt;</span>true<span class="nt">&lt;/settings_constraints_replace_previous&gt;</span>
 <span class="w">    </span><span class="nt">&lt;select_from_system_db_requires_grant&gt;</span>true<span class="nt">&lt;/select_from_system_db_requires_grant&gt;</span>
 <span class="nt">&lt;/access_control_improvements&gt;</span>
@@ -16474,14 +16474,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Run the following on your external ClickHouse instance to create a dedicated read-only user for PMM. Make sure to replace <code>your-password</code> with a <a href="#enhance-clickhouse-security-for-pmm">strong, randomly generated password</a> and its SHA256 hash:</p>
-<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="n">grafana</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="n">sha256_password</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">&#39;your-password&#39;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="n">grafana</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="n">sha256_password</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">&#39;your-password&#39;</span>
 <span class="n">SETTINGS</span><span class="w"> </span><span class="n">readonly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">max_execution_time</span><span class="w"> </span><span class="n">CHANGEABLE_IN_READONLY</span><span class="p">;</span>
 
 <span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">pmm</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="n">grafana</span><span class="p">;</span>
 </code></pre></div>
 <p>If you set <code>PMM_CLICKHOUSE_DATABASE</code> to something other than <code>pmm</code>, grant <code>SELECT</code> on that database instead. Grant nothing beyond <code>SELECT</code>. If you restrict the user by network, allow the PMM Server host, since Grafana connects from there.</p>
 <p>If you manage ClickHouse users through configuration files instead, use the XML equivalent:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">&lt;clickhouse&gt;</span>
+<div class="language-xml highlight"><pre><span></span><code><span class="nt">&lt;clickhouse&gt;</span>
 <span class="w">    </span><span class="nt">&lt;users&gt;</span>
 <span class="w">        </span><span class="nt">&lt;grafana&gt;</span>
 <span class="w">            </span><span class="nt">&lt;password_sha256_hex&gt;</span>your-password-hash<span class="nt">&lt;/password_sha256_hex&gt;</span>
@@ -16516,7 +16516,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 </div>
 </div>
-<h2 id="enhance-clickhouse-security-for-pmm">Enhance ClickHouse security for PMM<a class="headerlink" href="#enhance-clickhouse-security-for-pmm" title="Permanent link">&para;</a></h2>
+<h2 id="enhance-clickhouse-security-for-pmm">Enhance ClickHouse security for PMM<a data-markdown-ignore class="headerlink" href="#enhance-clickhouse-security-for-pmm" title="Permanent link">&para;</a></h2>
 <p>When configuring PMM to use an external ClickHouse instance, make sure to enforce robust security practices to protect sensitive data and prevent unauthorized access:</p>
 <ul>
 <li>enable SSL/TLS encryption for all connections</li>
@@ -16525,14 +16525,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>define all ClickHouse users explicitly, including permissions, to prevent automatic creation of unsecured users without passwords.</li>
 <li>
 <p>generate strong, random passwords for the dedicated PMM ClickHouse user. Use the following commands to generate a password and its SHA256 hash (useful for advanced ClickHouse configurations):</p>
-<div class="highlight"><pre><span></span><code><span class="nv">PASSWORD</span><span class="o">=</span><span class="k">$(</span>base64<span class="w"> </span>&lt;<span class="w"> </span>/dev/urandom<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-c12<span class="k">)</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">PASSWORD</span><span class="o">=</span><span class="k">$(</span>base64<span class="w"> </span>&lt;<span class="w"> </span>/dev/urandom<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-c12<span class="k">)</span>
 <span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PASSWORD</span><span class="s2">&quot;</span><span class="w"> </span><span class="c1"># note it down</span>
 <span class="nb">echo</span><span class="w"> </span>-n<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PASSWORD</span><span class="s2">&quot;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sha256sum<span class="w"> </span><span class="p">|</span><span class="w"> </span>tr<span class="w"> </span>-d<span class="w"> </span><span class="s1">&#39;-&#39;</span>
 </code></pre></div>
 </li>
 </ul>
 <p>For more details, see the <a href="https://clickhouse.com/docs/operations/settings/settings-users">ClickHouse user and roles settings</a>.</p>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <p>To troubleshoot issues, see the ClickHouse <a href="https://clickhouse.com/docs/guides/troubleshooting">troubleshooting documentation</a>.</p>
 
 

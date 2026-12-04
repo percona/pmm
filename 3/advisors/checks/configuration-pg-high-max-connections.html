@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/configuration-pg-high-max-connections.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/configuration-pg-high-max-connections.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/configuration-pg-high-max-connections.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,15 +16250,15 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="postgresql-max_connections-set-too-high">PostgreSQL max_connections set too high<a class="headerlink" href="#postgresql-max_connections-set-too-high" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="postgresql-max_connections-set-too-high">PostgreSQL max_connections set too high<a data-markdown-ignore class="headerlink" href="#postgresql-max_connections-set-too-high" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>PostgreSQL doesn&rsquo;t cope well with having many connections, even if they are idle. </p>
 <p>The recommended value is below 300.</p>
 <p>Even if there are currently fewer connections than the <strong>max_connections</strong> value configured, the recommendation is to set a hard limit. </p>
 <p>Connection spikes and new applications will eventually move the number of connections higher than an acceptable threshold. </p>
 <p>If a significant number of connections is required, a pooling solution should be used.</p>
 <p>This limitation comes from the fact that PostgreSQL maintains snapshots for each connection. Each new transaction will have to perform operations on the snapshots, and the more connections (and thus snapshots) there are, the higher the impact on TPS. </p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>To optimize PostgreSQL connection management and maintain performance:</p>
 <ul>
 <li>Analyze the number of connections that applications require during peak usage</li>
@@ -16267,7 +16267,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Allocate fewer connections per application when using application-side pooling</li>
 <li>Implement a solution like PgBouncer when application-side pooling isn&rsquo;t available</li>
 </ul>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

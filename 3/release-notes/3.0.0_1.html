@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.0.0_1.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.0.0_1.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.0.0_1.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16400,27 +16400,27 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-300-1">Percona Monitoring and Management 3.0.0-1<a class="headerlink" href="#percona-monitoring-and-management-300-1" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-300-1">Percona Monitoring and Management 3.0.0-1<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-300-1" title="Permanent link">&para;</a></h1>
 <p><strong>Release date</strong>: February 10<sup>th</sup>, 2025                                                                     </p>
 <p>Percona Monitoring and Management (PMM) is an open-source database monitoring, management, and observability solution for MySQL, PostgreSQL, and MongoDB. </p>
 <p>It provides tools to observe database health, analyze performance trends, troubleshoot issues, and execute database management tasks—whether your databases are on-premises or in the cloud.</p>
-<h2 id="severity-critical-immediate-action-required">SEVERITY: CRITICAL - IMMEDIATE ACTION REQUIRED<a class="headerlink" href="#severity-critical-immediate-action-required" title="Permanent link">&para;</a></h2>
+<h2 id="severity-critical-immediate-action-required">SEVERITY: CRITICAL - IMMEDIATE ACTION REQUIRED<a data-markdown-ignore class="headerlink" href="#severity-critical-immediate-action-required" title="Permanent link">&para;</a></h2>
 <p>A critical vulnerability has been identified in PMM Open Virtual Appliance (OVA) installations that enables unauthorized <code>root</code> access and potential exposure of system credentials. This vulnerability is tracked as <a href="https://cve.mitre.org/cgi-bin/cvename.cgi?name=2025-26701">CVE-2025-26701</a>.</p>
-<h3 id="immediate-actions-required">Immediate actions required<a class="headerlink" href="#immediate-actions-required" title="Permanent link">&para;</a></h3>
+<h3 id="immediate-actions-required">Immediate actions required<a data-markdown-ignore class="headerlink" href="#immediate-actions-required" title="Permanent link">&para;</a></h3>
 <p class="power-number">Your system may be exposed to unauthorized root access and credential theft. Take the following steps immediately to secure your infrastructure:</p>
 <ol>
 <li>UPGRADE IMMEDIATELY to PMM 3.0.0-1 (strongly recommended).</li>
 <li>CHANGE ALL CREDENTIALS for connected services and databases.</li>
 <li>AUDIT ACCESS LOGS for potential unauthorized access.</li>
 </ol>
-<h3 id="vulnerability-details">Vulnerability details<a class="headerlink" href="#vulnerability-details" title="Permanent link">&para;</a></h3>
+<h3 id="vulnerability-details">Vulnerability details<a data-markdown-ignore class="headerlink" href="#vulnerability-details" title="Permanent link">&para;</a></h3>
 <p>This vulnerability stems from default service account credentials in OVA provisioning that enables:</p>
 <ul>
 <li>unauthorized SSH access</li>
 <li>privilege escalation to <code>root</code> via <code>sudo</code> capabilities</li>
 <li>potential exposure of service credentials and configurations</li>
 </ul>
-<h3 id="affected-installations">Affected installations<a class="headerlink" href="#affected-installations" title="Permanent link">&para;</a></h3>
+<h3 id="affected-installations">Affected installations<a data-markdown-ignore class="headerlink" href="#affected-installations" title="Permanent link">&para;</a></h3>
 <p>The table below lists currently known affected deployments. We will update it if additional products are identified:</p>
 <table>
 <thead>
@@ -16442,15 +16442,15 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Restrict SSH access</p>
 <p>PMM OVA installations should never have port 22 exposed to the public Internet unless you have implemented additional security hardening measures. Always use firewalls, VPNs, or other secure remote access methods.</p>
 </div>
-<h3 id="not-affected">Not affected<a class="headerlink" href="#not-affected" title="Permanent link">&para;</a></h3>
+<h3 id="not-affected">Not affected<a data-markdown-ignore class="headerlink" href="#not-affected" title="Permanent link">&para;</a></h3>
 <p>This vulnerability affects ONLY OVA installations. The following deployment methods are NOT affected:</p>
 <ul>
 <li>Docker/Podman containers</li>
 <li>Amazon Machine Images (AMIs)</li>
 <li>Kubernetes deployments (via Helm)</li>
 </ul>
-<h3 id="mitigation-options">Mitigation options<a class="headerlink" href="#mitigation-options" title="Permanent link">&para;</a></h3>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">PREFERRED: Upgrade to PMM 3.0.0-1</label><label for="__tabbed_1_2">TEMPORARY: If you cannot upgrade immediately</label></div>
+<h3 id="mitigation-options">Mitigation options<a data-markdown-ignore class="headerlink" href="#mitigation-options" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">PREFERRED: Upgrade to PMM 3.0.0-1</label><label for="__tabbed_1_2">TEMPORARY: If you cannot upgrade immediately</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>This release enhances security in OVA deployments by automatically removing unnecessary system accounts during the initial setup.</p>
@@ -16461,23 +16461,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Log in to your system:
-    <div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>admin@your-pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>ssh<span class="w"> </span>admin@your-pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Switch to <code>root</code> or use <code>sudo</code> for the following commands:
-    <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+    <div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
 <span class="c1"># or use sudo before each command</span>
 </code></pre></div></p>
 </li>
 <li>
 <p>Stop services on your current installation: 
-    <div class="highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
+    <div class="language-sh highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
 </code></pre></div></p>
 </li>
 <li>
 <p>Back up and transfer your data:
-    <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/home/admin/volume/srv
+    <div class="language-sh highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/home/admin/volume/srv
 tar<span class="w"> </span>-cvf<span class="w"> </span>srv.tar<span class="w"> </span>.
 </code></pre></div></p>
 </li>
@@ -16486,7 +16486,7 @@ tar<span class="w"> </span>-cvf<span class="w"> </span>srv.tar<span class="w"> <
 </li>
 <li>
 <p>Deploy data on the new installation:
-    <div class="highlight"><pre><span></span><code><span class="c1"># Stop all services</span>
+    <div class="language-sh highlight"><pre><span></span><code><span class="c1"># Stop all services</span>
 supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
 
 <span class="c1"># Clear existing data</span>
@@ -16504,11 +16504,11 @@ supervisorctl<span class="w"> </span>start<span class="w"> </span>all
 <p>Update DNS records or swap IP addresses to ensure uninterrupted Client connectivity.</p>
 </li>
 </ol>
-<h4 id="verification-steps">Verification steps<a class="headerlink" href="#verification-steps" title="Permanent link">&para;</a></h4>
+<h4 id="verification-steps">Verification steps<a data-markdown-ignore class="headerlink" href="#verification-steps" title="Permanent link">&para;</a></h4>
 <p class="power-number">After upgrading, verify that your system is functioning correctly:</p>
 <ol>
 <li>Check service status to confirm both PMM Client and PMM Server are running:
-    <div class="highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>status
+    <div class="language-sh highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>status
 </code></pre></div></li>
 <li>
 <p>Ensure Client connectivity to validate data flow.</p>
@@ -16531,12 +16531,12 @@ supervisorctl<span class="w"> </span>start<span class="w"> </span>all
 </li>
 <li>
 <p>Log in to your system:
-    <div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>admin@your-pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>ssh<span class="w"> </span>admin@your-pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Switch to <code>root</code> or use <code>sudo</code> for the following commands.
-    <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
+    <div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>-i
 <span class="c1"># or use sudo before each command</span>
 </code></pre></div></p>
 </li>
@@ -16545,17 +16545,17 @@ supervisorctl<span class="w"> </span>start<span class="w"> </span>all
 <ul>
 <li>
 <p>disable login:
-    <div class="highlight"><pre><span></span><code>usermod<span class="w"> </span>-s<span class="w"> </span>/sbin/nologin<span class="w"> </span>vagrant
+    <div class="language-sh highlight"><pre><span></span><code>usermod<span class="w"> </span>-s<span class="w"> </span>/sbin/nologin<span class="w"> </span>vagrant
 </code></pre></div></p>
 </li>
 <li>
 <p>lock account:
-    <div class="highlight"><pre><span></span><code>passwd<span class="w"> </span>-l<span class="w"> </span>vagrant
+    <div class="language-sh highlight"><pre><span></span><code>passwd<span class="w"> </span>-l<span class="w"> </span>vagrant
 </code></pre></div></p>
 </li>
 <li>
 <p>remove user completely:
-    <div class="highlight"><pre><span></span><code><span class="nb">kill</span><span class="w"> </span>-9<span class="w"> </span><span class="k">$(</span>pgrep<span class="w"> </span>-f<span class="w"> </span>vagrant<span class="k">)</span>
+    <div class="language-sh highlight"><pre><span></span><code><span class="nb">kill</span><span class="w"> </span>-9<span class="w"> </span><span class="k">$(</span>pgrep<span class="w"> </span>-f<span class="w"> </span>vagrant<span class="k">)</span>
 userdel<span class="w"> </span>-r<span class="w"> </span>vagrant
 </code></pre></div></p>
 </li>
@@ -16578,14 +16578,14 @@ userdel<span class="w"> </span>-r<span class="w"> </span>vagrant
 </div>
 </div>
 </div>
-<h3 id="support-additional-resources">Support &amp; additional resources<a class="headerlink" href="#support-additional-resources" title="Permanent link">&para;</a></h3>
+<h3 id="support-additional-resources">Support &amp; additional resources<a data-markdown-ignore class="headerlink" href="#support-additional-resources" title="Permanent link">&para;</a></h3>
 <p>If you require further clarification or assistance, we are available to assist you 24/7:</p>
 <ul>
 <li><a href="https://my.percona.com">Technical support portal for customers</a></li>
 <li><a href="https://forums.percona.com/c/percona-monitoring-and-management-pmm">Technical support for community</a></li>
 <li><a href="https://www.percona.com/blog/security-advisory-cve-affecting-percona-monitoring-and-management-pmm/">Security advisory announcement</a></li>
 </ul>
-<h3 id="upgrading-from-pmm-2x">Upgrading from PMM 2.x?<a class="headerlink" href="#upgrading-from-pmm-2x" title="Permanent link">&para;</a></h3>
+<h3 id="upgrading-from-pmm-2x">Upgrading from PMM 2.x?<a data-markdown-ignore class="headerlink" href="#upgrading-from-pmm-2x" title="Permanent link">&para;</a></h3>
 <p>If you are running PMM 2.38 or later, make sure to upgrade to PMM 2.44.0-1. For upgrade instructions, see the <a href="https://docs.percona.com/percona-monitoring-and-management/2/release-notes/2.44.0.1.html">PMM 2.44.0-1 Release Notes</a> for specific upgrade instructions.</p>
 
 

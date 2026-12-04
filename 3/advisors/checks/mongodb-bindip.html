@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-bindip.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-bindip.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-bindip.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16206,19 +16206,19 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-bindip-check">MongoDB BindIP Check<a class="headerlink" href="#mongodb-bindip-check" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="mongodb-bindip-check">MongoDB BindIP Check<a data-markdown-ignore class="headerlink" href="#mongodb-bindip-check" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>This check returns a warning if MongoDB network binding setting is not recommended.
 This is to avoid possible security breach from listening to unidentified client IP addresses. </p>
 <p>For more information, see the <a href="https://docs.mongodb.com/manual/reference/configuration-options/#mongodb-setting-net.bindIp">MongoDB documentation</a>.</p>
-<h1 id="rule">Rule<a class="headerlink" href="#rule" title="Permanent link">&para;</a></h1>
-<div class="highlight"><pre><span></span><code>db.adminCommand({&#39;getCmdLineOpts&#39;:1}).parsed.net.bindIp
+<h1 id="rule">Rule<a data-markdown-ignore class="headerlink" href="#rule" title="Permanent link">&para;</a></h1>
+<div class="language-text highlight"><pre><span></span><code>db.adminCommand({&#39;getCmdLineOpts&#39;:1}).parsed.net.bindIp
 
 net = parsed.get(&quot;net&quot;, {})
             bindIP = (net.get(&quot;bindIp&quot;) == &quot;0.0.0.0&quot;)
             bindIP = bindIP or (&quot;bindIpAll&quot; in net)
 </code></pre></div>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p class="power-number">Adjust network binding settings:</p>
 <ol>
 <li>Adjust IP addresses in <em>net.bindIp</em> or <em>bindIpAll</em> boolean flag</li>
@@ -16228,7 +16228,7 @@ net = parsed.get(&quot;net&quot;, {})
   bindIp: &lt;private IP or hostname of DB server&gt;
   #bindIpAll: false //Any of these parameters might be enabled so adjust accordingly</code>
 3. Roll-restart your mongod nodes to apply the changes.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

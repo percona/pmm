@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/mysql.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/mysql.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/qan/mysql.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16360,12 +16360,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="stored-metrics-for-mysql">Stored metrics for MySQL<a class="headerlink" href="#stored-metrics-for-mysql" title="Permanent link">&para;</a></h1>
+<h1 id="stored-metrics-for-mysql">Stored metrics for MySQL<a data-markdown-ignore class="headerlink" href="#stored-metrics-for-mysql" title="Permanent link">&para;</a></h1>
 <p>This topic covers limitations and tuning options specific to MySQL in QAN Stored metrics.</p>
-<h2 id="missing-query-examples-in-mysql-performance-schema">Missing query examples in MySQL Performance Schema<a class="headerlink" href="#missing-query-examples-in-mysql-performance-schema" title="Permanent link">&para;</a></h2>
+<h2 id="missing-query-examples-in-mysql-performance-schema">Missing query examples in MySQL Performance Schema<a data-markdown-ignore class="headerlink" href="#missing-query-examples-in-mysql-performance-schema" title="Permanent link">&para;</a></h2>
 <p>When using MySQL&rsquo;s Performance Schema as the query source, you may encounter the message <em>“Sorry, no examples found”</em> in the QAN dashboard. This typically occurs due to the way MySQL handles query sampling and can be influenced by the volume of unique queries, and Performance Schema settings.</p>
 <p>Despite the absence of query examples, all other query metrics are still collected and displayed as expected.</p>
-<h3 id="why-this-happens">Why this happens<a class="headerlink" href="#why-this-happens" title="Permanent link">&para;</a></h3>
+<h3 id="why-this-happens">Why this happens<a data-markdown-ignore class="headerlink" href="#why-this-happens" title="Permanent link">&para;</a></h3>
 <p>MySQL Performance Schema manages query data across two different tables, which can lead to missing query examples:</p>
 <ul>
 <li>
@@ -16381,24 +16381,24 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>all its individual executions were overwritten in the history buffer due to high query volume overwhelming the buffer and ongoing activity</li>
 </ul>
 <p>When this happens, QAN can still display the query’s metrics, but cannot show an example query because it&rsquo;s no longer available in <code>events_statements_history</code> table when PMM tries to capture it.</p>
-<h2 id="performance-schema-refresh-rate-tuning">Performance Schema refresh rate tuning<a class="headerlink" href="#performance-schema-refresh-rate-tuning" title="Permanent link">&para;</a></h2>
+<h2 id="performance-schema-refresh-rate-tuning">Performance Schema refresh rate tuning<a data-markdown-ignore class="headerlink" href="#performance-schema-refresh-rate-tuning" title="Permanent link">&para;</a></h2>
 <p>PMM Agent includes a configurable <strong>Performance Schema Refresh Rate</strong> that can help capture more query examples. This setting controls how often PMM scrapes data from the history table. Using a shorter interval increases the likelihood that query examples will be captured before being overwritten.</p>
-<h3 id="configuration-options">Configuration options<a class="headerlink" href="#configuration-options" title="Permanent link">&para;</a></h3>
+<h3 id="configuration-options">Configuration options<a data-markdown-ignore class="headerlink" href="#configuration-options" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Default value: 5 seconds</li>
 <li>Minimum value: 1 second</li>
 <li>Value of 0 uses the default (5 seconds)</li>
 </ul>
-<h3 id="how-to-configure">How to configure<a class="headerlink" href="#how-to-configure" title="Permanent link">&para;</a></h3>
+<h3 id="how-to-configure">How to configure<a data-markdown-ignore class="headerlink" href="#how-to-configure" title="Permanent link">&para;</a></h3>
 <ul>
 <li>environment variable: <code>PMM_AGENT_PERFSCHEMA_REFRESH_RATE</code>.</li>
 <li>flag for PMM agent binary: <code>--perfschema-refresh-rate=NUMBER</code>.</li>
 <li>property in PMM agent config: <code>perfschema-refresh-rate: NUMBER</code>.</li>
 </ul>
-<h3 id="workaround">Workaround<a class="headerlink" href="#workaround" title="Permanent link">&para;</a></h3>
+<h3 id="workaround">Workaround<a data-markdown-ignore class="headerlink" href="#workaround" title="Permanent link">&para;</a></h3>
 <p>If you&rsquo;re still missing some query examples, consider <a href="../../install-pmm/install-pmm-client/connect-database/mysql/mysql.html#configure-data-source">using the slow query log (<code>slowlog</code>)</a> as the query source instead. 
 The <code>slowlog</code> retains actual query texts over time and can help capture examples even when Performance Schema history buffers are exhausted.</p>
-<h2 id="prepared-statements-show-placeholders-instead-of-values">Prepared statements show placeholders instead of values<a class="headerlink" href="#prepared-statements-show-placeholders-instead-of-values" title="Permanent link">&para;</a></h2>
+<h2 id="prepared-statements-show-placeholders-instead-of-values">Prepared statements show placeholders instead of values<a data-markdown-ignore class="headerlink" href="#prepared-statements-show-placeholders-instead-of-values" title="Permanent link">&para;</a></h2>
 <p>If your application uses server-side prepared statements (common with JDBC and most ORM frameworks), query examples in QAN appear as <code>?</code> placeholders instead of literal values, and EXPLAIN is unavailable for those queries.</p>
 <p>This is how upstream MySQL exposes prepared statements to Performance Schema, not a PMM limitation.</p>
 <p>To see real values and working EXPLAIN, switch to the <a href="../../install-pmm/install-pmm-client/connect-database/mysql/mysql.html#configure-data-source">file-based slow query log</a> as your query source. The slowlog records executed statements with their actual parameter values.</p>

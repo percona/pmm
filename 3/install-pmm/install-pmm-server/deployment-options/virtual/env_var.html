@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/virtual/env_var.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/virtual/env_var.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/virtual/env_var.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16286,43 +16286,43 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="configure-environment-variables-for-pmm-server-aws-ami">Configure environment variables for PMM Server (AWS AMI)<a class="headerlink" href="#configure-environment-variables-for-pmm-server-aws-ami" title="Permanent link">&para;</a></h1>
+<h1 id="configure-environment-variables-for-pmm-server-aws-ami">Configure environment variables for PMM Server (AWS AMI)<a data-markdown-ignore class="headerlink" href="#configure-environment-variables-for-pmm-server-aws-ami" title="Permanent link">&para;</a></h1>
 <p>Set up environment variables in the <code>systemd</code> environment file to customize performance, storage, features, and other settings without modifying the container directly. Use these instructions if you have PMM Server running on an AWS AMI instance deployed from AWS Marketplace.</p>
 <p>AMI instances use a <code>systemd</code> user service that launches a Podman container, with environment variables configured through a dedicated environment file.</p>
-<h2 id="configure-environment-variables">Configure environment variables<a class="headerlink" href="#configure-environment-variables" title="Permanent link">&para;</a></h2>
+<h2 id="configure-environment-variables">Configure environment variables<a data-markdown-ignore class="headerlink" href="#configure-environment-variables" title="Permanent link">&para;</a></h2>
 <p>Your PMM Server runs as a systemd user service that launches a Podman container. You can customize its behavior by setting environment variables in the <code>pmm-server.env</code> file on your virtual machine.</p>
 <p class="power-number">To set environment variables for PMM Server on virtual machine deployments:</p>
 <ol>
 <li>
 <p>Connect to your PMM Server virtual machine via SSH using the <code>admin</code> user (see <a href="ssh.html">SSH configuration</a> for authentication setup):
-    <div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>-i<span class="w"> </span>your-key<span class="w"> </span>admin@&lt;pmm-server-ip&gt;
+    <div class="language-bash highlight"><pre><span></span><code>ssh<span class="w"> </span>-i<span class="w"> </span>your-key<span class="w"> </span>admin@&lt;pmm-server-ip&gt;
 </code></pre></div></p>
 </li>
 <li>
 <p>Open <code>/home/admin/.config/systemd/user/pmm-server.env</code> and edit the environment variables file. This file is automatically loaded by the <code>systemd</code> service:</p>
-<div class="highlight"><pre><span></span><code>nano<span class="w"> </span>~/.config/systemd/user/pmm-server.env
+<div class="language-bash highlight"><pre><span></span><code>nano<span class="w"> </span>~/.config/systemd/user/pmm-server.env
 </code></pre></div>
 </li>
 <li>
 <p>Add your desired environment variables in <code>KEY=VALUE</code> format:</p>
-<div class="highlight"><pre><span></span><code><span class="nv">PMM_METRICS_RESOLUTION_HR</span><span class="o">=</span>10s
+<div class="language-bash highlight"><pre><span></span><code><span class="nv">PMM_METRICS_RESOLUTION_HR</span><span class="o">=</span>10s
 <span class="nv">PMM_ENABLE_ACCESS_CONTROL</span><span class="o">=</span><span class="nb">true</span>
 </code></pre></div>
 </li>
 <li>
 <p>Restart the PMM Server service to apply the changes:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>restart<span class="w"> </span>pmm-server
+<div class="language-bash highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>restart<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Verify the service is running with the new configuration:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>status<span class="w"> </span>pmm-server
+<div class="language-bash highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>status<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 </ol>
-<h2 id="available-variables">Available variables<a class="headerlink" href="#available-variables" title="Permanent link">&para;</a></h2>
+<h2 id="available-variables">Available variables<a data-markdown-ignore class="headerlink" href="#available-variables" title="Permanent link">&para;</a></h2>
 <p>Unlike Docker deployments that use <code>-e</code> flags, virtual machines configure PMM Server using the systemd environment file instructions above. However, PMM uses the same <a href="../docker/env_var.html">list of environment variables</a> across all deployment methods.</p>
-<h3 id="common-examples-for-virtual-machines">Common examples for virtual machines<a class="headerlink" href="#common-examples-for-virtual-machines" title="Permanent link">&para;</a></h3>
+<h3 id="common-examples-for-virtual-machines">Common examples for virtual machines<a data-markdown-ignore class="headerlink" href="#common-examples-for-virtual-machines" title="Permanent link">&para;</a></h3>
 <p>These variables are particularly useful for AWS AMI deployments:</p>
 <table>
 <thead>
@@ -16366,12 +16366,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p>Set <code>PMM_DATA_RETENTION</code> in hours, as a multiple of <code>24h</code>, such as <code>720h</code> for 30 days. The minimum is <code>24h</code>. If you use days, such as <code>30d</code>, PMM Server won&rsquo;t start.</p>
-<h3 id="victoriametrics-performance-tuning">VictoriaMetrics performance tuning<a class="headerlink" href="#victoriametrics-performance-tuning" title="Permanent link">&para;</a></h3>
+<h3 id="victoriametrics-performance-tuning">VictoriaMetrics performance tuning<a data-markdown-ignore class="headerlink" href="#victoriametrics-performance-tuning" title="Permanent link">&para;</a></h3>
 <p class="power-number">PMM Server uses VictoriaMetrics as its metrics storage engine. For high-volume environments or extended retention periods, you may need to tune VictoriaMetrics settings to optimize performance and resource usage. To do this: </p>
 <ol>
 <li>
 <p>Add the following variables to your <code>pmm-server.env</code> file:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Configure disk space limit per client during network outages</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Configure disk space limit per client during network outages</span>
 <span class="nv">VMAGENT_remoteWrite_maxDiskUsagePerURL</span><span class="o">=</span><span class="m">52428800</span>
 
 <span class="c1"># Configure temporary data storage path</span>

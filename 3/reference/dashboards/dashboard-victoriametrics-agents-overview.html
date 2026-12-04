@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-victoriametrics-agents-overview.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-victoriametrics-agents-overview.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-victoriametrics-agents-overview.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17100,112 +17100,112 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="victoriametrics-agents-overview">VictoriaMetrics Agents Overview<a class="headerlink" href="#victoriametrics-agents-overview" title="Permanent link">&para;</a></h1>
+<h1 id="victoriametrics-agents-overview">VictoriaMetrics Agents Overview<a data-markdown-ignore class="headerlink" href="#victoriametrics-agents-overview" title="Permanent link">&para;</a></h1>
 <p>The VictoriaMetrics Agents Overview dashboard monitors the health and performance of VMAgent instances running on your monitored nodes. Use it to track scraping activity, remote write throughput, data ingestion, and resource usage across all agents in your environment.</p>
 <p>This dashboard requires VMAgent v1.40.0 or higher.</p>
 <p><img alt="VictoriaMetrics Agents Overview" src="../../images/PMM_VictoriaMetrics_Agents_Overview.jpg" /></p>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>The Overview section gives you a snapshot of agent activity across all monitored nodes.</p>
-<h3 id="current-uptime">Current Uptime<a class="headerlink" href="#current-uptime" title="Permanent link">&para;</a></h3>
+<h3 id="current-uptime">Current Uptime<a data-markdown-ignore class="headerlink" href="#current-uptime" title="Permanent link">&para;</a></h3>
 <p>Shows how long each VMAgent instance has been running, with one row per node, shortest uptime first. Click the <strong>Uptime</strong> column header to reverse the order. Red means under 1 hour, orange means 1 to 24 hours, and green means over 24 hours.</p>
 <p>An agent restarts when a new service is added for monitoring, so a low value right after adding a service is expected. An unexpected low value at other times warrants investigation.</p>
-<h3 id="scraped-targets-up">Scraped Targets UP<a class="headerlink" href="#scraped-targets-up" title="Permanent link">&para;</a></h3>
+<h3 id="scraped-targets-up">Scraped Targets UP<a data-markdown-ignore class="headerlink" href="#scraped-targets-up" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of scrape targets currently in an &ldquo;up&rdquo; state across pull and push modes.</p>
 <p>Use this to confirm all configured targets are reachable. A drop here means agents are failing to reach one or more targets.</p>
-<h3 id="scraped-samples">Scraped Samples<a class="headerlink" href="#scraped-samples" title="Permanent link">&para;</a></h3>
+<h3 id="scraped-samples">Scraped Samples<a data-markdown-ignore class="headerlink" href="#scraped-samples" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of samples collected over the selected time range, combining both scraped and pushed data.</p>
 <p>Use this to confirm scraping is active and to spot sudden drops in data volume.</p>
-<h3 id="dropped-samples">Dropped Samples<a class="headerlink" href="#dropped-samples" title="Permanent link">&para;</a></h3>
+<h3 id="dropped-samples">Dropped Samples<a data-markdown-ignore class="headerlink" href="#dropped-samples" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of samples discarded over the selected time range, across persistent queue drops and relabeling drops. Turns yellow at 1 drop and dark red at 1,000.</p>
 <p>A non-zero value warrants investigation. Check <strong>Dropped Samples (Persistent Queue)</strong> and <strong>Dropped Samples (Relabeling)</strong> in the graphs below to identify the source.</p>
-<h3 id="logged-errors">Logged Errors<a class="headerlink" href="#logged-errors" title="Permanent link">&para;</a></h3>
+<h3 id="logged-errors">Logged Errors<a data-markdown-ignore class="headerlink" href="#logged-errors" title="Permanent link">&para;</a></h3>
 <p>Shows the number of error-level log messages generated by VMAgent over the selected time range. Turns yellow at 1 error and dark red at 10.</p>
 <p>A non-zero value may indicate connectivity issues or a misconfiguration. Expand the <strong>Logged Errors/Warnings Details</strong> section for a per-node breakdown.</p>
-<h3 id="uptime">Uptime<a class="headerlink" href="#uptime" title="Permanent link">&para;</a></h3>
+<h3 id="uptime">Uptime<a data-markdown-ignore class="headerlink" href="#uptime" title="Permanent link">&para;</a></h3>
 <p>Shows the up/down state of each VMAgent instance per node as a timeline. Green means the agent is up, red means it is down.</p>
 <p>The panel shows 8 nodes per page. When you select more nodes than that, page controls appear at the bottom of the panel. Nodes that are down are listed first, so problem nodes stay on the first page.</p>
 <p>Use this to spot agents that are down or that have restarted recently.</p>
-<h3 id="scraped-samples_1">Scraped Samples<a class="headerlink" href="#scraped-samples_1" title="Permanent link">&para;</a></h3>
+<h3 id="scraped-samples_1">Scraped Samples<a data-markdown-ignore class="headerlink" href="#scraped-samples_1" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node rate of samples collected via scraping, including both pull and push modes.</p>
 <p>The rate shown here may differ from <strong>Remotely Written Samples</strong> because replication or additional time series added per scrape target can increase the outgoing rate.</p>
-<h3 id="remotely-written-samples">Remotely Written Samples<a class="headerlink" href="#remotely-written-samples" title="Permanent link">&para;</a></h3>
+<h3 id="remotely-written-samples">Remotely Written Samples<a data-markdown-ignore class="headerlink" href="#remotely-written-samples" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node rate of samples sent to remote storage.</p>
 <p>Compare this with <strong>Scraped Samples</strong> to identify replication-related differences between the incoming and outgoing sample rates.</p>
-<h3 id="dropped-samples-persistent-queue">Dropped Samples (Persistent Queue)<a class="headerlink" href="#dropped-samples-persistent-queue" title="Permanent link">&para;</a></h3>
+<h3 id="dropped-samples-persistent-queue">Dropped Samples (Persistent Queue)<a data-markdown-ignore class="headerlink" href="#dropped-samples-persistent-queue" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node amount of data, in bytes, dropped from the persistent queue during each interval. VMAgent drops samples when both in-memory and on-disk queues are full and it cannot reach remote storage.</p>
 <p>A non-zero value means data is being lost. The maximum on-disk queue size is controlled by the <code>-remoteWrite.maxDiskUsagePerURL</code> flag.</p>
-<h3 id="persistent-queue-size">Persistent Queue Size<a class="headerlink" href="#persistent-queue-size" title="Permanent link">&para;</a></h3>
+<h3 id="persistent-queue-size">Persistent Queue Size<a data-markdown-ignore class="headerlink" href="#persistent-queue-size" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node size in bytes of samples waiting to be flushed to remote storage.</p>
 <p>A growing queue usually indicates connectivity problems. VMAgent buffers data to disk and retries once the connection is restored. Remote write URLs are hidden by default and can be revealed with the <code>-remoteWrite.showURL</code> flag.</p>
-<h3 id="dropped-samples-relabeling">Dropped Samples (Relabeling)<a class="headerlink" href="#dropped-samples-relabeling" title="Permanent link">&para;</a></h3>
+<h3 id="dropped-samples-relabeling">Dropped Samples (Relabeling)<a data-markdown-ignore class="headerlink" href="#dropped-samples-relabeling" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of samples dropped by relabeling rules, as one overall series and one series per remote write URL. This panel tracks only drops from <code>-remoteWrite.relabelConfig</code>.</p>
 <p>Use this to verify that relabeling rules are not discarding more data than expected.</p>
-<h3 id="http-requests">HTTP Requests<a class="headerlink" href="#http-requests" title="Permanent link">&para;</a></h3>
+<h3 id="http-requests">HTTP Requests<a data-markdown-ignore class="headerlink" href="#http-requests" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node rate of requests served by the VMAgent HTTP server.</p>
 <p>Use this to understand overall request load on each agent. Expand the <strong>HTTP Requests/Errors Details</strong> section for a per-endpoint and per-node breakdown.</p>
-<h2 id="scraping">Scraping<a class="headerlink" href="#scraping" title="Permanent link">&para;</a></h2>
+<h2 id="scraping">Scraping<a data-markdown-ignore class="headerlink" href="#scraping" title="Permanent link">&para;</a></h2>
 <p>The Scraping section shows how agents are collecting data from their configured targets.</p>
-<h3 id="scrapes">Scrapes<a class="headerlink" href="#scrapes" title="Permanent link">&para;</a></h3>
+<h3 id="scrapes">Scrapes<a data-markdown-ignore class="headerlink" href="#scrapes" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node rate of scrape requests made by VMAgent.</p>
-<h3 id="samples">Samples<a class="headerlink" href="#samples" title="Permanent link">&para;</a></h3>
+<h3 id="samples">Samples<a data-markdown-ignore class="headerlink" href="#samples" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node rate of samples collected by scraping.</p>
-<h3 id="scrapes-p095-response-size">Scrapes p0.95 Response Size<a class="headerlink" href="#scrapes-p095-response-size" title="Permanent link">&para;</a></h3>
+<h3 id="scrapes-p095-response-size">Scrapes p0.95 Response Size<a data-markdown-ignore class="headerlink" href="#scrapes-p095-response-size" title="Permanent link">&para;</a></h3>
 <p>Shows the 95<sup>th</sup> percentile response size in bytes for scrape requests, per node.</p>
 <p>Large values may increase memory usage or slow down scraping. Compare with <strong>Scrapes p0.5 Response Size</strong> to understand the spread.</p>
-<h3 id="scrapes-p05-response-size">Scrapes p0.5 Response Size<a class="headerlink" href="#scrapes-p05-response-size" title="Permanent link">&para;</a></h3>
+<h3 id="scrapes-p05-response-size">Scrapes p0.5 Response Size<a data-markdown-ignore class="headerlink" href="#scrapes-p05-response-size" title="Permanent link">&para;</a></h3>
 <p>Shows the median response size in bytes for scrape requests, per node.</p>
-<h3 id="timeout-scrapes">Timeout Scrapes<a class="headerlink" href="#timeout-scrapes" title="Permanent link">&para;</a></h3>
+<h3 id="timeout-scrapes">Timeout Scrapes<a data-markdown-ignore class="headerlink" href="#timeout-scrapes" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node rate of scrapes that timed out.</p>
 <p>A rising value points to slow or unresponsive targets. Check network connectivity and target response times.</p>
-<h3 id="failed-scrapes">Failed Scrapes<a class="headerlink" href="#failed-scrapes" title="Permanent link">&para;</a></h3>
+<h3 id="failed-scrapes">Failed Scrapes<a data-markdown-ignore class="headerlink" href="#failed-scrapes" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node rate of scrapes that failed for any reason other than a timeout.</p>
 <p>A non-zero value means some targets are unreachable or returning errors.</p>
-<h3 id="dial-errors">Dial Errors<a class="headerlink" href="#dial-errors" title="Permanent link">&para;</a></h3>
+<h3 id="dial-errors">Dial Errors<a data-markdown-ignore class="headerlink" href="#dial-errors" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node rate of connection errors when VMAgent attempts to reach a scrape target.</p>
 <p>Use this to identify targets that are completely unreachable at the network level.</p>
-<h3 id="gunzip-failed-scrapes">Gunzip Failed Scrapes<a class="headerlink" href="#gunzip-failed-scrapes" title="Permanent link">&para;</a></h3>
+<h3 id="gunzip-failed-scrapes">Gunzip Failed Scrapes<a data-markdown-ignore class="headerlink" href="#gunzip-failed-scrapes" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node rate of scrapes that failed during gzip decompression.</p>
 <p>A non-zero value typically means the target is returning malformed compressed responses.</p>
-<h2 id="ingestion">Ingestion<a class="headerlink" href="#ingestion" title="Permanent link">&para;</a></h2>
+<h2 id="ingestion">Ingestion<a data-markdown-ignore class="headerlink" href="#ingestion" title="Permanent link">&para;</a></h2>
 <p>The Ingestion section covers data written directly to VMAgent via push-based protocols.</p>
-<h3 id="write-requests">Write Requests<a class="headerlink" href="#write-requests" title="Permanent link">&para;</a></h3>
+<h3 id="write-requests">Write Requests<a data-markdown-ignore class="headerlink" href="#write-requests" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of write requests received by VMAgent ingest endpoints, broken down by protocol (UDP, TCP, HTTP).</p>
-<h3 id="write-errors">Write Errors<a class="headerlink" href="#write-errors" title="Permanent link">&para;</a></h3>
+<h3 id="write-errors">Write Errors<a data-markdown-ignore class="headerlink" href="#write-errors" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of write errors across ingest endpoints, broken down by protocol.</p>
 <p>A non-zero value means some incoming data is being rejected. Check logs for error details.</p>
-<h3 id="parsed-rows">Parsed Rows<a class="headerlink" href="#parsed-rows" title="Permanent link">&para;</a></h3>
+<h3 id="parsed-rows">Parsed Rows<a data-markdown-ignore class="headerlink" href="#parsed-rows" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of rows successfully parsed from write requests and scrape responses, broken down by data format type.</p>
-<h3 id="dropped-invalid-rows">Dropped Invalid Rows<a class="headerlink" href="#dropped-invalid-rows" title="Permanent link">&para;</a></h3>
+<h3 id="dropped-invalid-rows">Dropped Invalid Rows<a data-markdown-ignore class="headerlink" href="#dropped-invalid-rows" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of rows dropped because they could not be parsed, broken down by data format type.</p>
 <p>A non-zero value means incoming data is malformed. Check VMAgent logs for the specific error messages.</p>
-<h2 id="remote-write">Remote Write<a class="headerlink" href="#remote-write" title="Permanent link">&para;</a></h2>
+<h2 id="remote-write">Remote Write<a data-markdown-ignore class="headerlink" href="#remote-write" title="Permanent link">&para;</a></h2>
 <p>The Remote Write section tracks how VMAgent is forwarding data to remote storage.</p>
-<h3 id="remote-write-requests">Remote Write Requests<a class="headerlink" href="#remote-write-requests" title="Permanent link">&para;</a></h3>
+<h3 id="remote-write-requests">Remote Write Requests<a data-markdown-ignore class="headerlink" href="#remote-write-requests" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of requests sent to each configured remote write endpoint, broken down by URL and HTTP status code.</p>
 <p>Use this to identify endpoints returning errors. Remote write URLs are hidden by default and can be revealed with the <code>-remoteWrite.showURL</code> flag.</p>
-<h3 id="remote-write-size">Remote Write Size<a class="headerlink" href="#remote-write-size" title="Permanent link">&para;</a></h3>
+<h3 id="remote-write-size">Remote Write Size<a data-markdown-ignore class="headerlink" href="#remote-write-size" title="Permanent link">&para;</a></h3>
 <p>Shows the per-node rate of bytes written to remote storage.</p>
-<h3 id="block-size-rows">Block Size Rows<a class="headerlink" href="#block-size-rows" title="Permanent link">&para;</a></h3>
+<h3 id="block-size-rows">Block Size Rows<a data-markdown-ignore class="headerlink" href="#block-size-rows" title="Permanent link">&para;</a></h3>
 <p>Shows the distribution of remote write request block sizes in rows as a heatmap.</p>
-<h3 id="block-size-in-bytes">Block Size in Bytes<a class="headerlink" href="#block-size-in-bytes" title="Permanent link">&para;</a></h3>
+<h3 id="block-size-in-bytes">Block Size in Bytes<a data-markdown-ignore class="headerlink" href="#block-size-in-bytes" title="Permanent link">&para;</a></h3>
 <p>Shows the distribution of remote write request block sizes in bytes as a heatmap.</p>
-<h3 id="requests-retry-rate">Requests Retry Rate<a class="headerlink" href="#requests-retry-rate" title="Permanent link">&para;</a></h3>
+<h3 id="requests-retry-rate">Requests Retry Rate<a data-markdown-ignore class="headerlink" href="#requests-retry-rate" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of retry attempts to each remote write endpoint. Retries are unlimited but use delays of up to 1 minute between attempts.</p>
 <p>A sustained retry rate means the remote storage endpoint is unavailable or rejecting requests. Remote write URLs are hidden by default and can be revealed with the <code>-remoteWrite.showURL</code> flag.</p>
-<h3 id="established-connections">Established Connections<a class="headerlink" href="#established-connections" title="Permanent link">&para;</a></h3>
+<h3 id="established-connections">Established Connections<a data-markdown-ignore class="headerlink" href="#established-connections" title="Permanent link">&para;</a></h3>
 <p>Shows the current number of open connections to remote write endpoints, per node.</p>
 <p>A drop to zero means VMAgent has lost connectivity to remote storage.</p>
-<h2 id="resource-usage">Resource usage<a class="headerlink" href="#resource-usage" title="Permanent link">&para;</a></h2>
+<h2 id="resource-usage">Resource usage<a data-markdown-ignore class="headerlink" href="#resource-usage" title="Permanent link">&para;</a></h2>
 <p>The Resource usage section shows the system resources consumed by each VMAgent instance.</p>
-<h3 id="cpu-usage">CPU Usage<a class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h3>
+<h3 id="cpu-usage">CPU Usage<a data-markdown-ignore class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h3>
 <p>Shows CPU utilization per VMAgent instance.</p>
 <p>Unexpectedly high usage may indicate a large number of targets, complex relabeling rules, or high cardinality data.</p>
-<h3 id="memory-usage">Memory Usage<a class="headerlink" href="#memory-usage" title="Permanent link">&para;</a></h3>
+<h3 id="memory-usage">Memory Usage<a data-markdown-ignore class="headerlink" href="#memory-usage" title="Permanent link">&para;</a></h3>
 <p>Shows resident memory usage in bytes per VMAgent instance.</p>
 <p>If usage seems abnormal, collect a memory profile for analysis.</p>
-<h3 id="threads">Threads<a class="headerlink" href="#threads" title="Permanent link">&para;</a></h3>
+<h3 id="threads">Threads<a data-markdown-ignore class="headerlink" href="#threads" title="Permanent link">&para;</a></h3>
 <p>Shows the number of OS threads used by each VMAgent instance.</p>
-<h3 id="network-usage">Network Usage<a class="headerlink" href="#network-usage" title="Permanent link">&para;</a></h3>
+<h3 id="network-usage">Network Usage<a data-markdown-ignore class="headerlink" href="#network-usage" title="Permanent link">&para;</a></h3>
 <p>Shows inbound and outbound byte rates for each VMAgent instance. Inbound traffic combines TCP listener reads and scrape connection reads. Outbound traffic reflects remote write bytes sent.</p>
 <p>Differences between inbound and outbound rates are expected because scraping and remote write use different protocols.</p>
 

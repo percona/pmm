@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/admin/security/grafana_cookies.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/admin/security/grafana_cookies.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/admin/security/grafana_cookies.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16135,12 +16135,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="grafana-https-secure-cookies">Grafana HTTPS secure cookies<a class="headerlink" href="#grafana-https-secure-cookies" title="Permanent link">&para;</a></h1>
+<h1 id="grafana-https-secure-cookies">Grafana HTTPS secure cookies<a data-markdown-ignore class="headerlink" href="#grafana-https-secure-cookies" title="Permanent link">&para;</a></h1>
 <p class="power-number">To enable:</p>
 <ol>
 <li>
 <p>Start a shell within the Docker container.</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span>bash
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span>bash
 </code></pre></div>
 </li>
 <li>
@@ -16151,7 +16151,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Restart Grafana.</p>
-<div class="highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>restart<span class="w"> </span>grafana
+<div class="language-sh highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>restart<span class="w"> </span>grafana
 </code></pre></div>
 </li>
 </ol>

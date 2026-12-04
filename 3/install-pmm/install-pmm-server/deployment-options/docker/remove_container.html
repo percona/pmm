@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/remove_container.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/remove_container.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/remove_container.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16252,7 +16252,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="remove-pmm-server-docker-container">Remove PMM Server Docker container<a class="headerlink" href="#remove-pmm-server-docker-container" title="Permanent link">&para;</a></h1>
+<h1 id="remove-pmm-server-docker-container">Remove PMM Server Docker container<a data-markdown-ignore class="headerlink" href="#remove-pmm-server-docker-container" title="Permanent link">&para;</a></h1>
 <p>Completely remove PMM Server from your Docker environment when you want to uninstall PMM Server, free up resources, or prepare for a clean installation.</p>
 <div class="admonition danger">
 <p class="admonition-title">Warning: Data loss</p>
@@ -16263,28 +16263,28 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>Stop the running PMM Server container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Remove the container (preserving data volume):</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Remove the data volume containing all metrics and configuration:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>pmm-data
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>pmm-data
 </code></pre></div>
 </li>
 <li>
 <p>Remove the PMM Server Docker image:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rmi<span class="w"> </span><span class="k">$(</span>docker<span class="w"> </span>images<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">&quot;percona/pmm-server&quot;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">&#39;{print $3}&#39;</span><span class="k">)</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rmi<span class="w"> </span><span class="k">$(</span>docker<span class="w"> </span>images<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">&quot;percona/pmm-server&quot;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">&#39;{print $3}&#39;</span><span class="k">)</span>
 </code></pre></div>
 </li>
 </ol>
-<h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
+<h2 id="verification">Verification<a data-markdown-ignore class="headerlink" href="#verification" title="Permanent link">&para;</a></h2>
 <p>Verify that all PMM Server components have been removed. If you successfully removed everything, these commands should return no results:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check if the container is gone</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check if the container is gone</span>
 docker<span class="w"> </span>ps<span class="w"> </span>-a<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>pmm-server
 
 <span class="c1"># Verify the volume is removed</span>
@@ -16293,19 +16293,19 @@ docker<span class="w"> </span>volume<span class="w"> </span>ls<span class="w"> <
 <span class="c1"># Confirm the image is removed</span>
 docker<span class="w"> </span>images<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>percona/pmm-server
 </code></pre></div>
-<h2 id="selective-removal-options">Selective removal options<a class="headerlink" href="#selective-removal-options" title="Permanent link">&para;</a></h2>
+<h2 id="selective-removal-options">Selective removal options<a data-markdown-ignore class="headerlink" href="#selective-removal-options" title="Permanent link">&para;</a></h2>
 <p>If you need to remove only specific components:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Remove container but keep data</label><label for="__tabbed_1_2">Remove container and image but keep data</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Remove container but keep data</label><label for="__tabbed_1_2">Remove container and image but keep data</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>This allows for future reinstallation without losing historical data:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 <span class="c1"># Do NOT remove the volume</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 docker<span class="w"> </span>rmi<span class="w"> </span><span class="k">$(</span>docker<span class="w"> </span>images<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">&quot;percona/pmm-server&quot;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="s1">&#39;{print $3}&#39;</span><span class="k">)</span>
 <span class="c1"># Do NOT remove the volume</span>
@@ -16313,7 +16313,7 @@ docker<span class="w"> </span>rmi<span class="w"> </span><span class="k">$(</spa
 </div>
 </div>
 </div>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="backup_container.html">Backup PMM Server</a> to create a backup before removal</li>
 <li><a href="remove_container.html">Restore PMM Server</a> to restore from a backup if needed later</li>

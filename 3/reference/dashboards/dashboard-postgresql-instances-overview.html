@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-instances-overview.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-instances-overview.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-instances-overview.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16314,23 +16314,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="postgresql-instances-overview">PostgreSQL Instances Overview<a class="headerlink" href="#postgresql-instances-overview" title="Permanent link">&para;</a></h1>
+<h1 id="postgresql-instances-overview">PostgreSQL Instances Overview<a data-markdown-ignore class="headerlink" href="#postgresql-instances-overview" title="Permanent link">&para;</a></h1>
 <p>This dashboard shows a high-level overview of all your PostgreSQL instances to help you quickly identify performance trends across your entire database infrastructure.</p>
 <p>Start here when you need to compare performance across all your databases, identify slow queries affecting multiple services, or get a bird&rsquo;s-eye view of your PostgreSQL infrastructure health.</p>
 <p><img alt="!image" src="../../images/PMM_PostgreSQL_Instances_Overview.jpg" /></p>
-<h2 id="databases-monitored">Databases Monitored<a class="headerlink" href="#databases-monitored" title="Permanent link">&para;</a></h2>
+<h2 id="databases-monitored">Databases Monitored<a data-markdown-ignore class="headerlink" href="#databases-monitored" title="Permanent link">&para;</a></h2>
 <p>Shows a summary of your PostgreSQL monitoring coverage including the number of clusters, total nodes, and nodes without cluster configuration. The <strong>Databases monitored</strong> link takes you to the full inventory of monitored services for detailed management.</p>
-<h2 id="executed-queries">Executed Queries<a class="headerlink" href="#executed-queries" title="Permanent link">&para;</a></h2>
+<h2 id="executed-queries">Executed Queries<a data-markdown-ignore class="headerlink" href="#executed-queries" title="Permanent link">&para;</a></h2>
 <p>Shows query execution trends for your top 5 busiest PostgreSQL services over time. Sudden spikes may indicate performance issues or unexpected workload changes that need investigation.</p>
-<h2 id="slow-queries">Slow Queries<a class="headerlink" href="#slow-queries" title="Permanent link">&para;</a></h2>
+<h2 id="slow-queries">Slow Queries<a data-markdown-ignore class="headerlink" href="#slow-queries" title="Permanent link">&para;</a></h2>
 <p>Shows the total count of queries that exceeded your configured slow query threshold across all monitored services over the selected time range. </p>
 <p>Focus on reducing this number across your infrastructure. High slow query counts indicate widespread performance problems that need systematic optimization.</p>
-<h2 id="transactions-per-second">Transactions per Second<a class="headerlink" href="#transactions-per-second" title="Permanent link">&para;</a></h2>
+<h2 id="transactions-per-second">Transactions per Second<a data-markdown-ignore class="headerlink" href="#transactions-per-second" title="Permanent link">&para;</a></h2>
 <p>Shows the current transaction rate across all your PostgreSQL services combined. Use this as a high-level health indicator. Dramatic changes in TPS may indicate infrastructure issues, application problems, or significant workload shifts.</p>
-<h2 id="execution-time">Execution Time<a class="headerlink" href="#execution-time" title="Permanent link">&para;</a></h2>
+<h2 id="execution-time">Execution Time<a data-markdown-ignore class="headerlink" href="#execution-time" title="Permanent link">&para;</a></h2>
 <p>Shows average query execution time trends for your PostgreSQL services over time. </p>
 <p>Watch for services with increasing execution times. Rising trends indicate performance degradation that needs investigation and optimization.</p>
-<h2 id="top-slow-queries">Top slow queries<a class="headerlink" href="#top-slow-queries" title="Permanent link">&para;</a></h2>
+<h2 id="top-slow-queries">Top slow queries<a data-markdown-ignore class="headerlink" href="#top-slow-queries" title="Permanent link">&para;</a></h2>
 <p>Shows the slowest-performing queries across all your PostgreSQL services, ranked by average execution time. Each row represents a single query aggregated over the selected time range rather than one row per collection interval, so the table stays short enough to scan.</p>
 <p>Use this to identify queries that need optimization. Focus on queries with the highest execution times, then use <strong>Calls</strong> to prioritize by actual workload impact, since a query with a high average but a single call is usually less urgent than one running thousands of times.</p>
 <p>For each query, you can see:</p>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/proxysql.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/proxysql.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/proxysql.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16362,9 +16362,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="connect-proxysql-databases-to-pmm">Connect ProxySQL databases to PMM<a class="headerlink" href="#connect-proxysql-databases-to-pmm" title="Permanent link">&para;</a></h1>
+<h1 id="connect-proxysql-databases-to-pmm">Connect ProxySQL databases to PMM<a data-markdown-ignore class="headerlink" href="#connect-proxysql-databases-to-pmm" title="Permanent link">&para;</a></h1>
 <p>Monitor your ProxySQL instances with Percona Monitoring and Management (PMM) to track performance metrics and gain insights into query routing behavior.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>Before adding a ProxySQL instance to PMM:</p>
 <ul>
 <li>ensure PMM Server is running and accessible</li>
@@ -16372,10 +16372,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>configure a dedicated read-only user in ProxySQL for monitoring purposes</li>
 </ul>
 <p>Use the <code>proxysql</code> alias to enable ProxySQL performance metrics monitoring.</p>
-<h2 id="add-proxysql-service">Add ProxySQL service<a class="headerlink" href="#add-proxysql-service" title="Permanent link">&para;</a></h2>
+<h2 id="add-proxysql-service">Add ProxySQL service<a data-markdown-ignore class="headerlink" href="#add-proxysql-service" title="Permanent link">&para;</a></h2>
 <p>Add your ProxySQL instance to PMM using the proxysql service type:</p>
-<h3 id="basic-usage">Basic usage<a class="headerlink" href="#basic-usage" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>proxysql<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pmm
+<h3 id="basic-usage">Basic usage<a data-markdown-ignore class="headerlink" href="#basic-usage" title="Permanent link">&para;</a></h3>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>proxysql<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pmm
 </code></pre></div>
 <p>Replace <code>pmm</code> with the credentials for your ProxySQL administration interface. For security, configure a dedicated read-only monitoring account using the <a href="https://proxysql.com/documentation/global-variables/admin-variables/#admin-stats_credentials"><code>admin-stats_credentials</code></a> variable in ProxySQL.</p>
 <div class="admonition warning">
@@ -16383,24 +16383,24 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>The monitoring user needs admin read-only permissions in ProxySQL to collect runtime server metrics. Without these permissions, PMM will skip runtime server metrics collection.</p>
 </div>
 <p>You can append two optional positional arguments: a service name and a service address. If omitted, PMM uses <code>&lt;node&gt;-proxysql</code> and <code>127.0.0.1:6032</code> as defaults.</p>
-<h2 id="example-output">Example output<a class="headerlink" href="#example-output" title="Permanent link">&para;</a></h2>
+<h2 id="example-output">Example output<a data-markdown-ignore class="headerlink" href="#example-output" title="Permanent link">&para;</a></h2>
 <p>The output of this command may look as follows:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>proxysql<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pmm
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>proxysql<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pmm
 </code></pre></div>
-<div class="highlight"><pre><span></span><code>ProxySQL Service added.
+<div class="language-text highlight"><pre><span></span><code>ProxySQL Service added.
 Service ID  : f69df379-6584-4db5-a896-f35ae8c97573
 Service name: ubuntu-proxysql
 </code></pre></div>
-<h2 id="configuration-options">Configuration options<a class="headerlink" href="#configuration-options" title="Permanent link">&para;</a></h2>
+<h2 id="configuration-options">Configuration options<a data-markdown-ignore class="headerlink" href="#configuration-options" title="Permanent link">&para;</a></h2>
 <p>You can customize the ProxySQL service configuration using command-line flags. These flags provide more control than positional arguments and take higher priority when both are specified.</p>
-<h3 id="service-identification-flags">Service identification flags<a class="headerlink" href="#service-identification-flags" title="Permanent link">&para;</a></h3>
+<h3 id="service-identification-flags">Service identification flags<a data-markdown-ignore class="headerlink" href="#service-identification-flags" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>--service-name</code>: Custom name for the ProxySQL service in PMM</li>
 <li><code>--host</code>: Hostname or IP address of the ProxySQL instance  </li>
 <li><code>--port</code>: Port number for ProxySQL admin interface</li>
 <li><code>--socket</code>: UNIX socket path (alternative to host/port)</li>
 </ul>
-<h3 id="connection-examples">Connection examples<a class="headerlink" href="#connection-examples" title="Permanent link">&para;</a></h3>
+<h3 id="connection-examples">Connection examples<a data-markdown-ignore class="headerlink" href="#connection-examples" title="Permanent link">&para;</a></h3>
 <p><strong>TCP connection with custom service name:</strong>
 ```sh
 pmm-admin add proxysql \

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-test-database.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-test-database.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-test-database.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,19 +16250,19 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mysql-test-database">MySQL test database<a class="headerlink" href="#mysql-test-database" title="Permanent link">&para;</a></h1>
+<h1 id="mysql-test-database">MySQL test database<a data-markdown-ignore class="headerlink" href="#mysql-test-database" title="Permanent link">&para;</a></h1>
 <p>The <code>mysql_test_database</code> check reports test databases on a MySQL server.</p>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>Some MySQL installations include a <code>test</code> database that, by default, all users can access, even anonymous users. They can also include privileges that enable anyone to access databases whose names start with <code>test_</code>. A test database that remains on a production server can expose data or let any user store data on the server.</p>
 <p>The check runs <code>SHOW DATABASES</code> and lists the databases named <code>test</code>, or whose names match the <code>test_%</code> pattern. In this pattern, <code>_</code> matches any single character, so names such as <code>tests</code> match as well. The check returns its finding with the <strong>Info</strong> severity.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p class="power-number">If you don&rsquo;t use the reported databases, remove them:</p>
 <ol>
 <li>Back up any data that you want to keep.</li>
 <li>Run <code>mysql_secure_installation</code> and answer <code>y</code> when it asks whether to remove the test database and access to it. Alternatively, drop each database with <code>DROP DATABASE</code>, for example: <code>DROP DATABASE test;</code></li>
 </ol>
 <p>To remove other insecure defaults at the same time, such as anonymous users, review the other options of <a href="https://dev.mysql.com/doc/refman/8.4/en/mysql-secure-installation.html">mysql_secure_installation</a>.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

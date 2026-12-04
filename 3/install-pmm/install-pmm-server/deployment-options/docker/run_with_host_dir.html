@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/run_with_host_dir.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/run_with_host_dir.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/run_with_host_dir.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16296,13 +16296,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="run-docker-with-the-host-directory">Run Docker with the host directory<a class="headerlink" href="#run-docker-with-the-host-directory" title="Permanent link">&para;</a></h1>
+<h1 id="run-docker-with-the-host-directory">Run Docker with the host directory<a data-markdown-ignore class="headerlink" href="#run-docker-with-the-host-directory" title="Permanent link">&para;</a></h1>
 <div class="admonition danger alert alert-danger">
 <p class="admonition-title">Not recommended for production environments</p>
 <p>Using a host directory for PMM data persistence is not recommended for production environments. This approach may lead to permission issues, inconsistent backup behavior, and potential data corruption during upgrades. </p>
 <p>For production deployments, we strongly recommend using <a href="run_with_vol.html">Docker volumes</a> instead, which provide better isolation, portability, and compatibility with Docker&rsquo;s ecosystem.</p>
 </div>
-<h2 id="when-to-use-host-directories">When to use host directories<a class="headerlink" href="#when-to-use-host-directories" title="Permanent link">&para;</a></h2>
+<h2 id="when-to-use-host-directories">When to use host directories<a data-markdown-ignore class="headerlink" href="#when-to-use-host-directories" title="Permanent link">&para;</a></h2>
 <p>Host directory mounting can be useful in specific scenarios:</p>
 <ul>
 <li>development and testing environments</li>
@@ -16310,12 +16310,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>integration with existing host-based backup solutions</li>
 <li>migration from other deployment methods</li>
 </ul>
-<h2 id="installation-steps">Installation steps<a class="headerlink" href="#installation-steps" title="Permanent link">&para;</a></h2>
+<h2 id="installation-steps">Installation steps<a data-markdown-ignore class="headerlink" href="#installation-steps" title="Permanent link">&para;</a></h2>
 <p class="power-number">To deploy PMM Server using a host directory: </p>
 <ol>
 <li>
 <p>Pull the latest PMM Server image:
-   <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
+   <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
 </code></pre></div></p>
 </li>
 <li>
@@ -16323,7 +16323,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Run PMM Server with the host directory mounted:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--detach<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--detach<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 --publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
 --volume<span class="w"> </span>/home/user/srv:/srv<span class="w"> </span><span class="se">\</span>
 --network<span class="o">=</span>pmm-network<span class="w"> </span><span class="se">\</span>
@@ -16333,7 +16333,7 @@ percona/pmm-server:3
 </li>
 <li>
 <p>Set a secure password for the default <code>admin</code> user, replacing <code>your_secure_password</code> with a unique password that meets the <a href="../../../../admin/manage-users/add_users.html#password-requirements">password requirements</a>:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-server<span class="w"> </span>change-admin-password<span class="w"> </span><span class="s1">&#39;your_secure_password&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-server<span class="w"> </span>change-admin-password<span class="w"> </span><span class="s1">&#39;your_secure_password&#39;</span>
 </code></pre></div>
 <p>Keep the single quotes so that your shell doesn&rsquo;t interpret the symbols in the password. If the password contains a single quote, write it as <code>'\''</code>.</p>
 </li>
@@ -16341,26 +16341,26 @@ percona/pmm-server:3
 <p>Access the PMM web interface at <code>https://localhost:443</code> in a web browser. If you&rsquo;re connecting from a different machine, replace <code>localhost</code> with your server&rsquo;s IP address or hostname.</p>
 </li>
 </ol>
-<h2 id="migrate-from-data-container-to-host-directory">Migrate from data container to host directory<a class="headerlink" href="#migrate-from-data-container-to-host-directory" title="Permanent link">&para;</a></h2>
+<h2 id="migrate-from-data-container-to-host-directory">Migrate from data container to host directory<a data-markdown-ignore class="headerlink" href="#migrate-from-data-container-to-host-directory" title="Permanent link">&para;</a></h2>
 <p>To migrate data from a Docker volume to a host directory:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>cp<span class="w"> </span>&lt;container-id&gt;:/srv<span class="w"> </span>/target/host/directory
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>cp<span class="w"> </span>&lt;container-id&gt;:/srv<span class="w"> </span>/target/host/directory
 </code></pre></div>
-<h2 id="migrate-from-host-directory-to-docker-volume">Migrate from host directory to Docker volume<a class="headerlink" href="#migrate-from-host-directory-to-docker-volume" title="Permanent link">&para;</a></h2>
+<h2 id="migrate-from-host-directory-to-docker-volume">Migrate from host directory to Docker volume<a data-markdown-ignore class="headerlink" href="#migrate-from-host-directory-to-docker-volume" title="Permanent link">&para;</a></h2>
 <p class="power-number">To migrate from a host directory to a Docker volume (recommended for production):</p>
 <ol>
 <li>Create a new Docker volume:
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>create<span class="w"> </span>pmm-data
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>create<span class="w"> </span>pmm-data
 </code></pre></div></li>
 <li>
 <p>Copy data from host directory to the volume:
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>/path/on/host:/source<span class="w"> </span>-v<span class="w"> </span>pmm-data:/target<span class="w"> </span>alpine<span class="w"> </span>cp<span class="w"> </span>-a<span class="w"> </span>/source/.<span class="w"> </span>/target/
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>/path/on/host:/source<span class="w"> </span>-v<span class="w"> </span>pmm-data:/target<span class="w"> </span>alpine<span class="w"> </span>cp<span class="w"> </span>-a<span class="w"> </span>/source/.<span class="w"> </span>/target/
 </code></pre></div></p>
 </li>
 <li>
 <p>Update your container to use the volume instead of the host directory. </p>
 </li>
 </ol>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../../install-pmm-client/index.html">Install PMM Client</a> to start monitoring your database instances</li>
 <li><a href="run_with_vol.html">Consider migrating to Docker volumes</a> for production environments</li>

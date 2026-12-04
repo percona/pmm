@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/inventory.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/inventory.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/inventory.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17160,10 +17160,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="manage-inventory-with-pmm-admin-inventory">Manage inventory with pmm-admin inventory<a class="headerlink" href="#manage-inventory-with-pmm-admin-inventory" title="Permanent link">&para;</a></h1>
+<h1 id="manage-inventory-with-pmm-admin-inventory">Manage inventory with pmm-admin inventory<a data-markdown-ignore class="headerlink" href="#manage-inventory-with-pmm-admin-inventory" title="Permanent link">&para;</a></h1>
 <p>Use <code>pmm-admin inventory</code> from the command line to list registered services and agents, add or remove individual agents, and modify agent configurations without removing and re-adding services.</p>
 <p>To manage inventory in the UI, go to <a href="../../dashboard-inventory.html"><strong>Inventory</strong></a>. For programmatic access, see the <a href="../../../api/index.html">PMM API</a>.</p>
-<h2 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
+<h2 id="commands">Commands<a data-markdown-ignore class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <dl>
@@ -17190,36 +17190,36 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </dl>
 </li>
 </ul>
-<h2 id="pmm-admin-inventory-list">pmm-admin inventory list<a class="headerlink" href="#pmm-admin-inventory-list" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-admin-inventory-list">pmm-admin inventory list<a data-markdown-ignore class="headerlink" href="#pmm-admin-inventory-list" title="Permanent link">&para;</a></h2>
 <p>View agents, nodes, or services registered with PMM Server. You must specify which type to list:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents
 pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>nodes
 pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services
 </code></pre></div>
-<h3 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h3>
+<h3 id="examples">Examples<a data-markdown-ignore class="headerlink" href="#examples" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>List all agents:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents
 </code></pre></div>
 </li>
 <li>
 <p>List all nodes:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>nodes
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>nodes
 </code></pre></div>
 </li>
 <li>
 <p>List all services:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services
 </code></pre></div>
 </li>
 </ul>
-<h2 id="pmm-admin-inventory-add-agent-rta-mongodb-agent">pmm-admin inventory add agent rta-mongodb-agent<a class="headerlink" href="#pmm-admin-inventory-add-agent-rta-mongodb-agent" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-admin-inventory-add-agent-rta-mongodb-agent">pmm-admin inventory add agent rta-mongodb-agent<a data-markdown-ignore class="headerlink" href="#pmm-admin-inventory-add-agent-rta-mongodb-agent" title="Permanent link">&para;</a></h2>
 <p>Starts Real-Time Analytics (RTA) on a MongoDB service. Live operations appear in <strong>Query Analytics &gt; Real-time</strong> as they execute. Make sure to register the service with PMM first using <a href="add.html#add-mongodb"><code>pmm-admin add mongodb</code></a>.</p>
-<h3 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span>&lt;pmm-agent-id&gt;<span class="w"> </span>&lt;service-id&gt;<span class="w"> </span><span class="o">[</span>&lt;username&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>flags<span class="o">]</span>
+<h3 id="syntax">Syntax<a data-markdown-ignore class="headerlink" href="#syntax" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span>&lt;pmm-agent-id&gt;<span class="w"> </span>&lt;service-id&gt;<span class="w"> </span><span class="o">[</span>&lt;username&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>flags<span class="o">]</span>
 </code></pre></div>
-<h3 id="arguments">Arguments<a class="headerlink" href="#arguments" title="Permanent link">&para;</a></h3>
+<h3 id="arguments">Arguments<a data-markdown-ignore class="headerlink" href="#arguments" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -17242,8 +17242,8 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span clas
 </tr>
 </tbody>
 </table>
-<h3 id="flags">Flags<a class="headerlink" href="#flags" title="Permanent link">&para;</a></h3>
-<h4 id="connection-and-authentication">Connection and authentication<a class="headerlink" href="#connection-and-authentication" title="Permanent link">&para;</a></h4>
+<h3 id="flags">Flags<a data-markdown-ignore class="headerlink" href="#flags" title="Permanent link">&para;</a></h3>
+<h4 id="connection-and-authentication">Connection and authentication<a data-markdown-ignore class="headerlink" href="#connection-and-authentication" title="Permanent link">&para;</a></h4>
 <ul>
 <li>
 <dl>
@@ -17294,7 +17294,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span clas
 </dl>
 </li>
 </ul>
-<h4 id="collection">Collection<a class="headerlink" href="#collection" title="Permanent link">&para;</a></h4>
+<h4 id="collection">Collection<a data-markdown-ignore class="headerlink" href="#collection" title="Permanent link">&para;</a></h4>
 <ul>
 <li>
 <dl>
@@ -17303,7 +17303,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span clas
 </dl>
 </li>
 </ul>
-<h4 id="agent-management">Agent management<a class="headerlink" href="#agent-management" title="Permanent link">&para;</a></h4>
+<h4 id="agent-management">Agent management<a data-markdown-ignore class="headerlink" href="#agent-management" title="Permanent link">&para;</a></h4>
 <ul>
 <li>
 <dl>
@@ -17318,11 +17318,11 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span clas
 </dl>
 </li>
 </ul>
-<h3 id="examples_1">Examples<a class="headerlink" href="#examples_1" title="Permanent link">&para;</a></h3>
+<h3 id="examples_1">Examples<a data-markdown-ignore class="headerlink" href="#examples_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Start RTA using existing MongoDB exporter credentials:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># 1. Get the PMM Agent ID from the monitored host</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># 1. Get the PMM Agent ID from the monitored host</span>
 pmm-admin<span class="w"> </span>status
 
 <span class="c1"># 2. Get the MongoDB service ID</span>
@@ -17336,7 +17336,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class
 </li>
 <li>
 <p>Start RTA with explicit credentials:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>&lt;pmm-agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>&lt;service-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>pmm_user<span class="w"> </span><span class="se">\</span>
@@ -17345,7 +17345,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class
 </li>
 <li>
 <p>Start RTA with a custom poll interval:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>&lt;pmm-agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>&lt;service-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--collect-interval<span class="o">=</span>5s
@@ -17353,7 +17353,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class
 </li>
 <li>
 <p>Start RTA with TLS:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>&lt;pmm-agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>&lt;service-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>pmm_user<span class="w"> </span><span class="se">\</span>
@@ -17364,7 +17364,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class
 </li>
 </ul>
 <p>The command prints the agent ID. Note it down as you will need it to stop RTA later:</p>
-<div class="highlight"><pre><span></span><code>Real-Time Analytics MongoDB agent added.
+<div class="language-text highlight"><pre><span></span><code>Real-Time Analytics MongoDB agent added.
 Agent ID              : /agent_id/abc123...
 PMM-Agent ID          : /agent_id/xyz456...
 Service ID            : /service_id/def789...
@@ -17376,13 +17376,13 @@ Custom labels         : {}
 Collect interval      : 2s
 Log level             : fatal
 </code></pre></div>
-<h2 id="pmm-admin-inventory-remove-agent">pmm-admin inventory remove agent<a class="headerlink" href="#pmm-admin-inventory-remove-agent" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-admin-inventory-remove-agent">pmm-admin inventory remove agent<a data-markdown-ignore class="headerlink" href="#pmm-admin-inventory-remove-agent" title="Permanent link">&para;</a></h2>
 <p>Removes an agent from PMM inventory. To stop RTA on a MongoDB service, remove its <code>rta-mongodb-agent</code>. This stops RTA for that service but does not affect the MongoDB exporter or stored QAN metrics.</p>
 <p>To start RTA again, use <code>pmm-admin inventory add agent rta-mongodb-agent</code>.</p>
-<h3 id="syntax_1">Syntax<a class="headerlink" href="#syntax_1" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span class="w"> </span>agent<span class="w"> </span><span class="o">[</span>&lt;agent-id&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>flags<span class="o">]</span>
+<h3 id="syntax_1">Syntax<a data-markdown-ignore class="headerlink" href="#syntax_1" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span class="w"> </span>agent<span class="w"> </span><span class="o">[</span>&lt;agent-id&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>flags<span class="o">]</span>
 </code></pre></div>
-<h3 id="arguments_1">Arguments<a class="headerlink" href="#arguments_1" title="Permanent link">&para;</a></h3>
+<h3 id="arguments_1">Arguments<a data-markdown-ignore class="headerlink" href="#arguments_1" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -17397,7 +17397,7 @@ Log level             : fatal
 </tr>
 </tbody>
 </table>
-<h3 id="flags_1">Flags<a class="headerlink" href="#flags_1" title="Permanent link">&para;</a></h3>
+<h3 id="flags_1">Flags<a data-markdown-ignore class="headerlink" href="#flags_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <dl>
@@ -17406,11 +17406,11 @@ Log level             : fatal
 </dl>
 </li>
 </ul>
-<h3 id="examples_2">Examples<a class="headerlink" href="#examples_2" title="Permanent link">&para;</a></h3>
+<h3 id="examples_2">Examples<a data-markdown-ignore class="headerlink" href="#examples_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Stop RTA by removing the RTA agent:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># 1. Find the RTA agent ID</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># 1. Find the RTA agent ID</span>
 pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents
 
 <span class="c1"># 2. Remove it</span>
@@ -17419,15 +17419,15 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 </li>
 <li>
 <p>Force-remove an agent with all dependencies:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span class="w"> </span>agent<span class="w"> </span>/agent_id/abc123...<span class="w"> </span>--force
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span class="w"> </span>agent<span class="w"> </span>/agent_id/abc123...<span class="w"> </span>--force
 </code></pre></div>
 </li>
 </ul>
-<h2 id="pmm-admin-inventory-change-agent">pmm-admin inventory change agent<a class="headerlink" href="#pmm-admin-inventory-change-agent" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-admin-inventory-change-agent">pmm-admin inventory change agent<a data-markdown-ignore class="headerlink" href="#pmm-admin-inventory-change-agent" title="Permanent link">&para;</a></h2>
 <p>Starting with PMM 3.7.0, you can change how an agent is configured without removing and adding the service again. Use this to rotate credentials, update TLS files and labels, turn collectors on or off, or change collection limits, while the service keeps its ID and history.</p>
 <p>To change a service and all its agents at once, use <a href="update.html"><code>pmm-admin update</code></a>. Find the service by its name and pass the same flags as <code>pmm-admin add</code>.</p>
-<h3 id="syntax_2">Syntax<a class="headerlink" href="#syntax_2" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>&lt;AGENT_TYPE&gt;<span class="w"> </span>&lt;AGENT_ID&gt;<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<h3 id="syntax_2">Syntax<a data-markdown-ignore class="headerlink" href="#syntax_2" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>&lt;AGENT_TYPE&gt;<span class="w"> </span>&lt;AGENT_ID&gt;<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
 <p>To change <code>pmm-agent</code> itself, for example its PMM Server address, use <a href="config.html"><code>pmm-admin config</code></a> instead. For every other agent, replace <code>&lt;AGENT_TYPE&gt;</code> with one of the following agent types:</p>
 <ul>
@@ -17441,10 +17441,10 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 <li>Microsoft Azure: <code>azure-database-exporter</code></li>
 <li>External exporters: <code>external-exporter</code></li>
 </ul>
-<h3 id="when-you-change-an-agent">When you change an agent<a class="headerlink" href="#when-you-change-an-agent" title="Permanent link">&para;</a></h3>
+<h3 id="when-you-change-an-agent">When you change an agent<a data-markdown-ignore class="headerlink" href="#when-you-change-an-agent" title="Permanent link">&para;</a></h3>
 <p>Only the flags you pass are changed. Every other setting keeps its current value. If you change connection settings, such as credentials or TLS files, PMM first checks that the agent can connect with them, and saves nothing if it can&rsquo;t. </p>
 <p><code>pmm-agent</code> then restarts the agent with the new settings, so expect a short gap in the data it collects.</p>
-<h3 id="decide-whether-to-change-or-re-add-an-agent">Decide whether to change or re-add an agent<a class="headerlink" href="#decide-whether-to-change-or-re-add-an-agent" title="Permanent link">&para;</a></h3>
+<h3 id="decide-whether-to-change-or-re-add-an-agent">Decide whether to change or re-add an agent<a data-markdown-ignore class="headerlink" href="#decide-whether-to-change-or-re-add-an-agent" title="Permanent link">&para;</a></h3>
 <p>Whether you can change an agent in place or have to remove and add its service again depends on what you want to change:</p>
 <table>
 <thead>
@@ -17482,16 +17482,16 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 </tr>
 </tbody>
 </table>
-<h3 id="find-the-agent-id">Find the agent ID<a class="headerlink" href="#find-the-agent-id" title="Permanent link">&para;</a></h3>
+<h3 id="find-the-agent-id">Find the agent ID<a data-markdown-ignore class="headerlink" href="#find-the-agent-id" title="Permanent link">&para;</a></h3>
 <p>Get the agent ID from the inventory list:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents
 </code></pre></div>
 <p>Look for the agent ID in the output:</p>
-<div class="highlight"><pre><span></span><code>Agent type                  Status      Metrics Mode      Agent ID                              Service ID
+<div class="language-text highlight"><pre><span></span><code>Agent type                  Status      Metrics Mode      Agent ID                              Service ID
 mongodb_exporter            Running     push             12345-67890                 abc123
 </code></pre></div>
 <p>You can also use <code>pmm-admin list</code> to see agents alongside their services.</p>
-<h3 id="turn-an-agent-on-or-off-relabel-it-or-set-its-log-level">Turn an agent on or off, relabel it, or set its log level<a class="headerlink" href="#turn-an-agent-on-or-off-relabel-it-or-set-its-log-level" title="Permanent link">&para;</a></h3>
+<h3 id="turn-an-agent-on-or-off-relabel-it-or-set-its-log-level">Turn an agent on or off, relabel it, or set its log level<a data-markdown-ignore class="headerlink" href="#turn-an-agent-on-or-off-relabel-it-or-set-its-log-level" title="Permanent link">&para;</a></h3>
 <p>Use the following flags to turn an agent on or off, replace its labels, change its log level, or save changes without a connection check. The <strong>Available for</strong> column shows which agent types accept each flag:</p>
 <table>
 <thead>
@@ -17524,9 +17524,9 @@ mongodb_exporter            Running     push             12345-67890            
 </tr>
 </tbody>
 </table>
-<h3 id="change-connection-and-collection-settings">Change connection and collection settings<a class="headerlink" href="#change-connection-and-collection-settings" title="Permanent link">&para;</a></h3>
+<h3 id="change-connection-and-collection-settings">Change connection and collection settings<a data-markdown-ignore class="headerlink" href="#change-connection-and-collection-settings" title="Permanent link">&para;</a></h3>
 <p>Use the following flags to change how an agent connects to the database and what it collects. These flags differ by technology, so select the tab for yours. In each tab, the <strong>Agent types</strong> column shows which agents accept each flag.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:9"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><input id="__tabbed_1_5" name="__tabbed_1" type="radio" /><input id="__tabbed_1_6" name="__tabbed_1" type="radio" /><input id="__tabbed_1_7" name="__tabbed_1" type="radio" /><input id="__tabbed_1_8" name="__tabbed_1" type="radio" /><input id="__tabbed_1_9" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">MongoDB</label><label for="__tabbed_1_2">MySQL</label><label for="__tabbed_1_3">PostgreSQL</label><label for="__tabbed_1_4">ProxySQL</label><label for="__tabbed_1_5">Valkey and Redis</label><label for="__tabbed_1_6">Node</label><label for="__tabbed_1_7">Amazon RDS</label><label for="__tabbed_1_8">Microsoft Azure</label><label for="__tabbed_1_9">External exporters</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:9"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><input id="__tabbed_1_5" name="__tabbed_1" type="radio" /><input id="__tabbed_1_6" name="__tabbed_1" type="radio" /><input id="__tabbed_1_7" name="__tabbed_1" type="radio" /><input id="__tabbed_1_8" name="__tabbed_1" type="radio" /><input id="__tabbed_1_9" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">MongoDB</label><label for="__tabbed_1_2">MySQL</label><label for="__tabbed_1_3">PostgreSQL</label><label for="__tabbed_1_4">ProxySQL</label><label for="__tabbed_1_5">Valkey and Redis</label><label for="__tabbed_1_6">Node</label><label for="__tabbed_1_7">Amazon RDS</label><label for="__tabbed_1_8">Microsoft Azure</label><label for="__tabbed_1_9">External exporters</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <table>
@@ -18117,7 +18117,7 @@ mongodb_exporter            Running     push             12345-67890            
 </div>
 </div>
 </div>
-<h3 id="save-changes-without-a-connection-check">Save changes without a connection check<a class="headerlink" href="#save-changes-without-a-connection-check" title="Permanent link">&para;</a></h3>
+<h3 id="save-changes-without-a-connection-check">Save changes without a connection check<a data-markdown-ignore class="headerlink" href="#save-changes-without-a-connection-check" title="Permanent link">&para;</a></h3>
 <p>By default, PMM checks new connection settings against the database before it saves them. Skip this check with <code>--skip-connection-check</code> when the agent can&rsquo;t reach the database at the moment you make the change, for example:</p>
 <ul>
 <li>The database is down or in a maintenance window.</li>
@@ -18125,109 +18125,109 @@ mongodb_exporter            Running     push             12345-67890            
 <li>The database is temporarily unreachable for another reason.</li>
 </ul>
 <p>PMM then saves the new settings as they are. If a value is wrong, the agent stops collecting data until you correct it.</p>
-<h3 id="disable-collectors-for-node-exporter">Disable collectors for node-exporter<a class="headerlink" href="#disable-collectors-for-node-exporter" title="Permanent link">&para;</a></h3>
+<h3 id="disable-collectors-for-node-exporter">Disable collectors for node-exporter<a data-markdown-ignore class="headerlink" href="#disable-collectors-for-node-exporter" title="Permanent link">&para;</a></h3>
 <p>If <code>node_exporter</code> is collecting metrics you don&rsquo;t need, disabling specific collectors reduces the load on the node and cuts the number of series PMM stores. You can do this at any time without removing the node from monitoring.</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>node-exporter<span class="w"> </span>&lt;AGENT_ID&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>node-exporter<span class="w"> </span>&lt;AGENT_ID&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--disable-collectors<span class="o">=</span>diskstats,meminfo
 </code></pre></div>
 <p>To find the agent ID, run <code>pmm-admin inventory list agents --agent-type=node-exporter</code>. Each name maps to one <code>node_exporter</code> collector, such as <code>cpu</code>, <code>diskstats</code> or <code>processes</code>.</p>
-<h4 id="how-the-list-works">How the list works<a class="headerlink" href="#how-the-list-works" title="Permanent link">&para;</a></h4>
+<h4 id="how-the-list-works">How the list works<a data-markdown-ignore class="headerlink" href="#how-the-list-works" title="Permanent link">&para;</a></h4>
 <p>Each time you pass <code>--disable-collectors</code>, the new list replaces the stored one:</p>
 <ul>
 <li>Collectors you leave out return to the PMM default.</li>
 <li>If you omit the flag entirely, the stored list doesn&rsquo;t change.</li>
 <li>To reset all collectors to the PMM default, pass an empty value: <code>--disable-collectors=</code>.</li>
 </ul>
-<h4 id="stopping-built-in-collectors">Stopping built-in collectors<a class="headerlink" href="#stopping-built-in-collectors" title="Permanent link">&para;</a></h4>
+<h4 id="stopping-built-in-collectors">Stopping built-in collectors<a data-markdown-ignore class="headerlink" href="#stopping-built-in-collectors" title="Permanent link">&para;</a></h4>
 <p>Starting with PMM 3.10.0, disabling a collector also stops collectors that <code>node_exporter</code> runs by default. The same applies to collectors you disabled at registration with <code>pmm-admin config --disable-collectors</code>.</p>
 <p>Collectors enabled by default on Linux:</p>
 <p><code>arp</code>, <code>bcache</code>, <code>bonding</code>, <code>btrfs</code>, <code>conntrack</code>, <code>cpu</code>, <code>cpufreq</code>, <code>diskstats</code>, <code>dmi</code>, <code>edac</code>, <code>entropy</code>, <code>fibrechannel</code>, <code>filefd</code>, <code>filesystem</code>, <code>hwmon</code>, <code>infiniband</code>, <code>ipvs</code>, <code>loadavg</code>, <code>mdadm</code>, <code>meminfo</code>, <code>netclass</code>, <code>netdev</code>, <code>netstat</code>, <code>nfs</code>, <code>nfsd</code>, <code>nvme</code>, <code>os</code>, <code>powersupplyclass</code>, <code>pressure</code>, <code>rapl</code>, <code>schedstat</code>, <code>selinux</code>, <code>sockstat</code>, <code>softnet</code>, <code>stat</code>, <code>tapestats</code>, <code>textfile</code>, <code>thermal_zone</code>, <code>time</code>, <code>timex</code>, <code>udp_queues</code>, <code>uname</code>, <code>vmstat</code>, <code>watchdog</code>, <code>xfs</code>, <code>zfs</code></p>
 <p>The change takes effect without interrupting other metrics from the node. This works only on Linux nodes with PMM Client 3.0.0 or later. On PMM Client 2.x, default collectors keep running regardless.</p>
-<h4 id="textfile-collector">Textfile collector<a class="headerlink" href="#textfile-collector" title="Permanent link">&para;</a></h4>
+<h4 id="textfile-collector">Textfile collector<a data-markdown-ignore class="headerlink" href="#textfile-collector" title="Permanent link">&para;</a></h4>
 <p>To stop custom metrics from the <a href="../../metrics/extend_metrics.html">textfile collector</a>, use the resolution-specific names: <code>textfile.hr</code>, <code>textfile.mr</code>, or <code>textfile.lr</code>. Disabling <code>textfile</code> alone has no effect.</p>
-<h3 id="examples_3">Examples<a class="headerlink" href="#examples_3" title="Permanent link">&para;</a></h3>
-<h4 id="update-credentials-and-tls-settings">Update credentials and TLS settings<a class="headerlink" href="#update-credentials-and-tls-settings" title="Permanent link">&para;</a></h4>
+<h3 id="examples_3">Examples<a data-markdown-ignore class="headerlink" href="#examples_3" title="Permanent link">&para;</a></h3>
+<h4 id="update-credentials-and-tls-settings">Update credentials and TLS settings<a data-markdown-ignore class="headerlink" href="#update-credentials-and-tls-settings" title="Permanent link">&para;</a></h4>
 <p>To rotate the password of a MongoDB exporter:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>&lt;new-password&gt;
 </code></pre></div>
 <p>To rotate the password while the database is unreachable, skip the connection check:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>&lt;new-password&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--skip-connection-check
 </code></pre></div>
 <p>To rotate a MySQL password, change both the exporter and its QAN agent:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mysqld-exporter<span class="w"> </span>&lt;exporter-agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mysqld-exporter<span class="w"> </span>&lt;exporter-agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>&lt;new-password&gt;
 pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>qan-mysql-perfschema-agent<span class="w"> </span>&lt;qan-agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>&lt;new-password&gt;
 </code></pre></div>
 <p>To replace the TLS files of a PostgreSQL exporter:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>postgres-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>postgres-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--tls-ca-file<span class="o">=</span>/path/to/ca.pem<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--tls-cert-file<span class="o">=</span>/path/to/client-cert.pem<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--tls-key-file<span class="o">=</span>/path/to/client-key.pem
 </code></pre></div>
-<h4 id="change-labels-and-collection-settings">Change labels and collection settings<a class="headerlink" href="#change-labels-and-collection-settings" title="Permanent link">&para;</a></h4>
+<h4 id="change-labels-and-collection-settings">Change labels and collection settings<a data-markdown-ignore class="headerlink" href="#change-labels-and-collection-settings" title="Permanent link">&para;</a></h4>
 <p>To replace the custom labels of an agent:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--custom-labels<span class="o">=</span><span class="nv">env</span><span class="o">=</span>production,team<span class="o">=</span>backend
 </code></pre></div>
 <p>To turn off a collector:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--disable-collectors<span class="o">=</span>topmetrics
 </code></pre></div>
 <p>To change the collection limit:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--collections-limit<span class="o">=</span><span class="m">500</span>
 </code></pre></div>
 <p>To collect statistics only for specific databases and collections:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--stats-collections<span class="o">=</span>db1,db2.collection1
 </code></pre></div>
 <p>To allow longer queries in Query Analytics:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>qan-postgresql-pgstatmonitor-agent<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>qan-postgresql-pgstatmonitor-agent<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--max-query-length<span class="o">=</span><span class="m">4096</span>
 </code></pre></div>
-<h4 id="turn-an-agent-on-or-off">Turn an agent on or off<a class="headerlink" href="#turn-an-agent-on-or-off" title="Permanent link">&para;</a></h4>
+<h4 id="turn-an-agent-on-or-off">Turn an agent on or off<a data-markdown-ignore class="headerlink" href="#turn-an-agent-on-or-off" title="Permanent link">&para;</a></h4>
 <p>To stop an agent from collecting data without removing it:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--enable<span class="o">=</span><span class="nb">false</span>
 </code></pre></div>
 <p>To turn the agent back on:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--enable
 </code></pre></div>
-<h4 id="pass-environment-variables-to-the-mongodb-exporter">Pass environment variables to the MongoDB exporter<a class="headerlink" href="#pass-environment-variables-to-the-mongodb-exporter" title="Permanent link">&para;</a></h4>
+<h4 id="pass-environment-variables-to-the-mongodb-exporter">Pass environment variables to the MongoDB exporter<a data-markdown-ignore class="headerlink" href="#pass-environment-variables-to-the-mongodb-exporter" title="Permanent link">&para;</a></h4>
 <p>To pass Kerberos environment variables to the exporter:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--agent-env-vars<span class="o">=</span>KRB5_KTNAME,KRB5_CONFIG
 </code></pre></div>
 <p>To remove all environment variables from the exporter:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>mongodb-exporter<span class="w"> </span>&lt;agent-id&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--agent-env-vars<span class="o">=</span><span class="s2">&quot;&quot;</span>
 </code></pre></div>
-<h3 id="pass-environment-variables-to-the-exporter">Pass environment variables to the exporter<a class="headerlink" href="#pass-environment-variables-to-the-exporter" title="Permanent link">&para;</a></h3>
+<h3 id="pass-environment-variables-to-the-exporter">Pass environment variables to the exporter<a data-markdown-ignore class="headerlink" href="#pass-environment-variables-to-the-exporter" title="Permanent link">&para;</a></h3>
 <p>Some authentication methods, such as Kerberos, require environment variables that PMM does not set itself. Use <code>--agent-env-vars</code> to pass those variable names to the MongoDB exporter. PMM stores only the names and keeps the values in the <code>pmm-agent</code> environment on your PMM Client host. This flag works only with <code>mongodb-exporter</code>, as the QAN and RTA agents already have direct access to the <code>pmm-agent</code> environment.</p>
 <p>Both pmm-admin and PMM Server must be 3.10.0 or later. An older PMM Server ignores the flag and does not save the variable names.</p>
-<h4 id="set-the-variable-in-the-pmm-agent-environment">Set the variable in the pmm-agent environment<a class="headerlink" href="#set-the-variable-in-the-pmm-agent-environment" title="Permanent link">&para;</a></h4>
+<h4 id="set-the-variable-in-the-pmm-agent-environment">Set the variable in the pmm-agent environment<a data-markdown-ignore class="headerlink" href="#set-the-variable-in-the-pmm-agent-environment" title="Permanent link">&para;</a></h4>
 <p>Before you can pass a variable name to the exporter, the value must already exist in the <code>pmm-agent</code> environment on your PMM Client host. How you set it depends on how PMM Client is deployed:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Docker</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Docker</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Add the variable to the <code>pmm-agent</code> service, then restart the service:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>edit<span class="w"> </span>pmm-agent
+<div class="language-bash highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>edit<span class="w"> </span>pmm-agent
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><span class="k">[Service]</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="k">[Service]</span>
 <span class="na">Environment</span><span class="o">=</span><span class="s">&quot;KRB5_KTNAME=/etc/krb5.keytab&quot;</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>pmm-agent
+<div class="language-bash highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>pmm-agent
 </code></pre></div>
 </div>
 <div class="tabbed-block">
 <p>Pass the variable to the PMM Client container with <code>-e</code>, then recreate the container. The container runs as the <code>pmm-agent</code> user (UID 1002), so that user must be able to read any files you mount.</p>
 <p>For Kerberos, pass the variables and mount the keytab and configuration files:</p>
-<div class="highlight"><pre><span></span><code>-e<span class="w"> </span><span class="nv">KRB5_KTNAME</span><span class="o">=</span>/etc/krb5.keytab<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>-e<span class="w"> </span><span class="nv">KRB5_KTNAME</span><span class="o">=</span>/etc/krb5.keytab<span class="w"> </span><span class="se">\</span>
 -e<span class="w"> </span><span class="nv">KRB5_CONFIG</span><span class="o">=</span>/etc/krb5.conf<span class="w"> </span><span class="se">\</span>
 -v<span class="w"> </span>/etc/krb5.keytab:/etc/krb5.keytab:ro<span class="w"> </span><span class="se">\</span>
 -v<span class="w"> </span>/etc/krb5.conf:/etc/krb5.conf:ro
@@ -18235,7 +18235,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span cl
 </div>
 </div>
 </div>
-<h4 id="how-the-list-works_1">How the list works<a class="headerlink" href="#how-the-list-works_1" title="Permanent link">&para;</a></h4>
+<h4 id="how-the-list-works_1">How the list works<a data-markdown-ignore class="headerlink" href="#how-the-list-works_1" title="Permanent link">&para;</a></h4>
 <p>Each time you pass <code>--agent-env-vars</code>, the new list replaces the stored one:</p>
 <ul>
 <li>A name you leave out is removed from the stored list.</li>
@@ -18243,7 +18243,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span cl
 <li>To remove all names, pass an empty value: <code>--agent-env-vars=""</code>.</li>
 <li>Surrounding whitespace is trimmed, and duplicate names are stored once.</li>
 </ul>
-<h4 id="naming-rules">Naming rules<a class="headerlink" href="#naming-rules" title="Permanent link">&para;</a></h4>
+<h4 id="naming-rules">Naming rules<a data-markdown-ignore class="headerlink" href="#naming-rules" title="Permanent link">&para;</a></h4>
 <p>Names you pass with <code>--agent-env-vars</code> must follow these rules:</p>
 <ul>
 <li>Use only letters, digits, and underscores. Names cannot start with a digit. Pass the name only, not the value — use <code>KRB5_KTNAME</code>, not <code>KRB5_KTNAME=/etc/krb5.keytab</code>.</li>
@@ -18255,10 +18255,10 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span cl
 <p class="admonition-title">Upgrading from before PMM Client 3.10.0</p>
 <p>Names stored in earlier versions may no longer pass the stricter validation introduced in 3.10.0. PMM Client skips any invalid name, logs a warning, and starts the exporter without it. To clean up, run the command with only the names you want to keep, or use <code>--agent-env-vars=""</code> to clear the list.</p>
 </div>
-<h4 id="what-happens-on-save">What happens on save<a class="headerlink" href="#what-happens-on-save" title="Permanent link">&para;</a></h4>
+<h4 id="what-happens-on-save">What happens on save<a data-markdown-ignore class="headerlink" href="#what-happens-on-save" title="Permanent link">&para;</a></h4>
 <p>PMM restarts the exporter. If a name is not set in the <code>pmm-agent</code> environment, <code>pmm-agent</code> skips it, logs &ldquo;Environment variable not found in pmm-agent environment&rdquo;, and starts the exporter without it.</p>
 <p>To check which names are currently stored, run <code>pmm-admin inventory change agent mongodb-exporter &lt;AGENT_ID&gt;</code> with no flags. The command changes nothing and prints the agent, including the <strong>Environment variables</strong> line.</p>
-<h3 id="troubleshoot-errors">Troubleshoot errors<a class="headerlink" href="#troubleshoot-errors" title="Permanent link">&para;</a></h3>
+<h3 id="troubleshoot-errors">Troubleshoot errors<a data-markdown-ignore class="headerlink" href="#troubleshoot-errors" title="Permanent link">&para;</a></h3>
 <p>The command returns a clear error message in these cases:</p>
 <ul>
 <li><strong>Non-existent agent ID</strong>: The specified agent ID does not exist in PMM inventory.</li>
@@ -18268,7 +18268,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span cl
 <li><strong>Invalid environment variable names</strong>: A name passed with <code>--agent-env-vars</code> breaks the <a href="#naming-rules">naming rules</a>. This covers a malformed name (such as <code>NAME=value</code>, or an empty element such as <code>A,,B</code>), a reserved name (<code>MONGODB_URI</code> or a <code>PMM_AGENT_</code> name), more than 32 names, and a name longer than 256 characters. No changes are saved. API requests with such names fail with <code>InvalidArgument</code>.</li>
 <li><strong>Connection check failure</strong>: PMM could not validate the new connection-affecting settings (credentials, TLS) against the database. No changes are saved. If the database is intentionally unreachable (down, in maintenance, or you are setting a password PMM does not yet have), re-run the command with <code>--skip-connection-check</code>.</li>
 </ul>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="add.html">pmm-admin add</a></li>
 <li><a href="config.html">Configuration commands</a></li>

@@ -116,7 +116,7 @@ PMM enables you to do all this with zero downtime and minimal performance impact
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/backup/index.md"></head>
   
   
     
@@ -126,7 +126,7 @@ PMM enables you to do all this with zero downtime and minimal performance impact
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/backup/index.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/backup/index.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16282,17 +16282,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="back-up-and-restore">Back up and restore<a class="headerlink" href="#back-up-and-restore" title="Permanent link">&para;</a></h1>
+<h1 id="back-up-and-restore">Back up and restore<a data-markdown-ignore class="headerlink" href="#back-up-and-restore" title="Permanent link">&para;</a></h1>
 <p>Losing your data can destroy your business. This is why backing up data is critical for all database operations.
 Even more important than backing up data, is the ability to restore it in the event of data loss.
 PMM enables you to do all this with zero downtime and minimal performance impact.</p>
-<h2 id="mysql-backups">MySQL backups<a class="headerlink" href="#mysql-backups" title="Permanent link">&para;</a></h2>
+<h2 id="mysql-backups">MySQL backups<a data-markdown-ignore class="headerlink" href="#mysql-backups" title="Permanent link">&para;</a></h2>
 <p>For MySQL, use <a href="../apps/mysql-backup.html">MySQL Backups</a> under <strong>Apps &gt; MySQL Backups</strong>. It supports XtraBackup, Mydumper, and Binlog backups, with local storage and upload to Amazon S3, GCS, or rsync. It is intended to replace the legacy MySQL backup feature.</p>
 <div class="admonition warning">
 <p class="admonition-title">Legacy MySQL backup feature</p>
 <p>The MySQL backup feature under <strong>Backups &gt; All backups</strong> is intended to be replaced by <a href="../apps/mysql-backup.html">MySQL Backups</a> when <a href="../apps/index.html">PMM Extensions</a> reaches GA. Both options are currently in Tech Preview. Backups created in one are not visible in the other.</p>
 </div>
-<h2 id="mongodb-backups">MongoDB backups<a class="headerlink" href="#mongodb-backups" title="Permanent link">&para;</a></h2>
+<h2 id="mongodb-backups">MongoDB backups<a data-markdown-ignore class="headerlink" href="#mongodb-backups" title="Permanent link">&para;</a></h2>
 <p>Enable the <strong>Backup Management</strong> option in PMM&rsquo;s Advanced Settings to activate the <strong>Backup</strong> page from where you can:</p>
 <ul>
 <li>Create and restore MongoDB backups</li>
@@ -16301,9 +16301,9 @@ PMM enables you to do all this with zero downtime and minimal performance impact
 <li>Monitor your backup and restore activity</li>
 </ul>
 <p>For MongoDB, you can create and restore physical, logical, and Point-in-Time-Recovery (PITR) backups, both on-demand and scheduled.</p>
-<h3 id="sharded-mongodb-cluster-configurations">Sharded MongoDB cluster configurations<a class="headerlink" href="#sharded-mongodb-cluster-configurations" title="Permanent link">&para;</a></h3>
+<h3 id="sharded-mongodb-cluster-configurations">Sharded MongoDB cluster configurations<a data-markdown-ignore class="headerlink" href="#sharded-mongodb-cluster-configurations" title="Permanent link">&para;</a></h3>
 <p>PMM 3 supports creating backups of sharded MongoDB clusters. However, the restoring process is not handled end-to-end, and requires you to manually restore the artifacts using the CLI in Percona Backup for MongoDB.</p>
-<h2 id="start-here">Start here<a class="headerlink" href="#start-here" title="Permanent link">&para;</a></h2>
+<h2 id="start-here">Start here<a data-markdown-ignore class="headerlink" href="#start-here" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="prepare_storage_location.html">Prepare a storage location</a></li>
 <li><img alt="!" src="../images/MongoDB_Logo.png" /> <a href="mongodb-backup/create_mongo_on_demand.html">MongoDB backups</a></li>

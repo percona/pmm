@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.6.0.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.6.0.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.6.0.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17124,7 +17124,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-360">Percona Monitoring and Management 3.6.0<a class="headerlink" href="#percona-monitoring-and-management-360" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-360">Percona Monitoring and Management 3.6.0<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-360" title="Permanent link">&para;</a></h1>
 <p><strong>Release date</strong>: 5 February 2026</p>
 <p>Percona Monitoring and Management (PMM) is an open source database monitoring, management, and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. PMM empowers you to: </p>
 <ul>
@@ -17133,11 +17133,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>diagnose and resolve issues faster with actionable insights</li>
 <li>manage databases across on-premises, cloud, and hybrid environments</li>
 </ul>
-<h2 id="release-summary">📋 Release summary<a class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
+<h2 id="release-summary">📋 Release summary<a data-markdown-ignore class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
 <p>PMM 3.6.0 delivers a redesigned interface with native PMM navigation, High Availability Cluster (Technical Preview) for zero-downtime failover, improved MongoDB dashboards, and expanded platform support for PostgreSQL 18 on RHEL 10 and Debian 13. </p>
 <p>This release also addresses a critical security vulnerability and includes numerous stability improvements.</p>
-<h2 id="release-highlights">✨ Release highlights<a class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
-<h3 id="new-native-pmm-navigation-and-revamped-user-interface">New native PMM navigation and revamped user interface<a class="headerlink" href="#new-native-pmm-navigation-and-revamped-user-interface" title="Permanent link">&para;</a></h3>
+<h2 id="release-highlights">✨ Release highlights<a data-markdown-ignore class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
+<h3 id="new-native-pmm-navigation-and-revamped-user-interface">New native PMM navigation and revamped user interface<a data-markdown-ignore class="headerlink" href="#new-native-pmm-navigation-and-revamped-user-interface" title="Permanent link">&para;</a></h3>
 <p>The first thing you&rsquo;ll notice with this update is the new look-and-feel of the PMM interface. We&rsquo;ve moved away from Grafana&rsquo;s built-in menus to PMM&rsquo;s own navigation, organized around PMM&rsquo;s workflows to make it easier for you to move through PMM and find what you need faster. </p>
 <p>This brings: </p>
 <ul>
@@ -17154,13 +17154,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><img alt="New Help Center" src="../images/help-center.png" /></p>
 </li>
 </ul>
-<h4 id="you-should-know-that">You should know that:<a class="headerlink" href="#you-should-know-that" title="Permanent link">&para;</a></h4>
+<h4 id="you-should-know-that">You should know that:<a data-markdown-ignore class="headerlink" href="#you-should-know-that" title="Permanent link">&para;</a></h4>
 <ul>
 <li>if you use a custom <code>grafana.ini</code> file, you&rsquo;ll need to add <a href="https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/#allow_embedding"><code>allow_embedding = true</code></a> to the <code>[security]</code> section so that the new interface can display dashboards correctly.</li>
 <li>the new navigation is enabled by default, and you will not be able to revert to the previous Grafana-based menus.</li>
 </ul>
 <p>For details on navigating the new interface, see <a href="../reference/ui/ui_components.html">Interface overview</a> and Help Center.</p>
-<h3 id="cluster-high-availability-with-zero-downtime-monitoring-technical-preview">Cluster High Availability with zero-downtime monitoring (Technical Preview)<a class="headerlink" href="#cluster-high-availability-with-zero-downtime-monitoring-technical-preview" title="Permanent link">&para;</a></h3>
+<h3 id="cluster-high-availability-with-zero-downtime-monitoring-technical-preview">Cluster High Availability with zero-downtime monitoring (Technical Preview)<a data-markdown-ignore class="headerlink" href="#cluster-high-availability-with-zero-downtime-monitoring-technical-preview" title="Permanent link">&para;</a></h3>
 <div class="admonition warning">
 <p class="admonition-title">Technical Preview status</p>
 <p>This feature is not production-ready. Use for testing and feedback only.</p>
@@ -17175,31 +17175,31 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Helm-based installation</li>
 <li>immediate failover maintaining continuous monitoring</li>
 </ul>
-<h4 id="ha-status-monitoring">HA status monitoring<a class="headerlink" href="#ha-status-monitoring" title="Permanent link">&para;</a></h4>
+<h4 id="ha-status-monitoring">HA status monitoring<a data-markdown-ignore class="headerlink" href="#ha-status-monitoring" title="Permanent link">&para;</a></h4>
 <p>Along with the new cluster architecture, PMM 3.6.0 enhances visibility into all HA deployments with improved monitoring capabilities. </p>
 <p>Whether you’re using Docker HA, Kubernetes single-instance HA, or testing the new HA Cluster architecture, you can now track cluster health and status through:</p>
-<h5 id="ha-badge">HA badge<a class="headerlink" href="#ha-badge" title="Permanent link">&para;</a></h5>
+<h5 id="ha-badge">HA badge<a data-markdown-ignore class="headerlink" href="#ha-badge" title="Permanent link">&para;</a></h5>
 <p>Check the current leader node and overall cluster health at a glance using the HA badge on the side menu:</p>
 <p><img alt="PMM HA Status badge" src="../images/HA-Status.png" /></p>
-<h5 id="inventory-integration">Inventory integration<a class="headerlink" href="#inventory-integration" title="Permanent link">&para;</a></h5>
+<h5 id="inventory-integration">Inventory integration<a data-markdown-ignore class="headerlink" href="#inventory-integration" title="Permanent link">&para;</a></h5>
 <p>View HA roles and health status for each node in your cluster under <strong>Inventory &gt; Nodes</strong>.
   <img alt="PMM HA Inventory Nodes" src="../images/HA-inventory-nodes.png" /></p>
-<h5 id="pmm-ha-health-overview-dashboard">PMM HA Health Overview dashboard<a class="headerlink" href="#pmm-ha-health-overview-dashboard" title="Permanent link">&para;</a></h5>
+<h5 id="pmm-ha-health-overview-dashboard">PMM HA Health Overview dashboard<a data-markdown-ignore class="headerlink" href="#pmm-ha-health-overview-dashboard" title="Permanent link">&para;</a></h5>
 <p>Monitor component health, resource usage, and pod status for HA Cluster deployments using the <a href="../reference/dashboards/dashboard-ha-health-overview.html">HA Health Overview</a> dashboard.</p>
 <p><img alt="PMM HA Health Overview Dashboard" src="../images/PMM_HA_Health_Overview.png" /></p>
-<h4 id="whats-still-in-development">What&rsquo;s still in development<a class="headerlink" href="#whats-still-in-development" title="Permanent link">&para;</a></h4>
+<h4 id="whats-still-in-development">What&rsquo;s still in development<a data-markdown-ignore class="headerlink" href="#whats-still-in-development" title="Permanent link">&para;</a></h4>
 <p>This Technical Preview release focuses on core clustering functionality and zero-downtime failover. Several enterprise features are still under development and will be added in future releases as we prepare HA Cluster for production deployments.</p>
 <ul>
 <li><strong>Production-ready stability</strong> for additional testing, performance optimization, and hardening for production workloads</li>
 </ul>
 <p>See <a href="../install-pmm/HA-clustered.html#known-issues-exporters-in-pull-mode-get-no-metrics">limitations and known issues</a> for current restrictions.</p>
-<h4 id="platform-support">Platform support<a class="headerlink" href="#platform-support" title="Permanent link">&para;</a></h4>
+<h4 id="platform-support">Platform support<a data-markdown-ignore class="headerlink" href="#platform-support" title="Permanent link">&para;</a></h4>
 <p>We&rsquo;ve tested PMM HA Cluster on Amazon EKS with Kubernetes 1.24 and later versions. While the architecture should work on other Kubernetes platforms (GKE, AKS, on-premise Kubernetes, OpenShift), we haven&rsquo;t validated these yet. VMware Tanzu is not supported.</p>
-<h4 id="provide-feedback">Provide feedback<a class="headerlink" href="#provide-feedback" title="Permanent link">&para;</a></h4>
+<h4 id="provide-feedback">Provide feedback<a data-markdown-ignore class="headerlink" href="#provide-feedback" title="Permanent link">&para;</a></h4>
 <p>Try out this feature and share your experience on the <a href="https://forums.percona.com/c/percona-monitoring-and-management-pmm/pmm-3/84">PMM forum</a> and <a href="https://perconadev.atlassian.net/jira/software/c/projects/PMM/issues/">JIRA Tracker</a>, regardless of your platform. </p>
 <p>Your feedback during this Technical Preview phase helps us prioritize improvements, expand our support matrix, and ensure the final release meets enterprise monitoring needs.</p>
 <p>To get started with PMM HA Cluster, see <a href="../install-pmm/HA-clustered.html">Install PMM with Kubernetes HA (Clustered)</a> and <a href="https://percona-pmm.readme.io/reference/release-notes-3-6-0">HA Cluster REST API endpoints</a>.</p>
-<h3 id="mongodb-dashboard-improvements">MongoDB dashboard improvements<a class="headerlink" href="#mongodb-dashboard-improvements" title="Permanent link">&para;</a></h3>
+<h3 id="mongodb-dashboard-improvements">MongoDB dashboard improvements<a data-markdown-ignore class="headerlink" href="#mongodb-dashboard-improvements" title="Permanent link">&para;</a></h3>
 <p>Based on community feedback, we&rsquo;ve simplified several MongoDB dashboards so you can check cluster health faster and focus on the metrics that matter:</p>
 <ul>
 <li><strong><a href="../reference/dashboards/dashboard-mongodb-instances-overview.html">Instances Overview</a></strong>: the <strong>Overview</strong> section now focuses on topology and health metrics instead of detailed resource metrics. Detailed metrics like <strong>Cursors</strong>, <strong>Latency</strong>, and <strong>Query Efficiency</strong> are now only available in <strong>Instance Summary</strong>, <strong>Replica Set Summary</strong>, and <strong>Sharded Cluster Summary</strong>.</li>
@@ -17209,29 +17209,29 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><img alt="Current Topology section" src="../images/current_topology.png" /></p>
 </li>
 </ul>
-<h3 id="redesigned-mongodb-backup-details-dashboard">Redesigned MongoDB Backup Details dashboard<a class="headerlink" href="#redesigned-mongodb-backup-details-dashboard" title="Permanent link">&para;</a></h3>
+<h3 id="redesigned-mongodb-backup-details-dashboard">Redesigned MongoDB Backup Details dashboard<a data-markdown-ignore class="headerlink" href="#redesigned-mongodb-backup-details-dashboard" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;ve redesigned the <strong>MongoDB PBM Details</strong> dashboard with new and enhanced panels that make it easier to monitor your backup agents and track operations across your environment. You&rsquo;ll find it under its new name, <strong>MongoDB Backup Details</strong>, which better reflects what the dashboard now offers.</p>
-<h4 id="new-panels">New panels<a class="headerlink" href="#new-panels" title="Permanent link">&para;</a></h4>
+<h4 id="new-panels">New panels<a data-markdown-ignore class="headerlink" href="#new-panels" title="Permanent link">&para;</a></h4>
 <ul>
 <li><strong>Backup Agents</strong> shows how many PBM agents are currently being monitored across your environment</li>
 <li><strong>Backup Agent Summary</strong> displays the overall health of your backup infrastructure with a donut chart showing agent status distribution</li>
 <li><strong>Backup Agent Status</strong> highlights problematic agents at a glance using a hexagon grid that identifies which specific hosts need attention</li>
 </ul>
-<h4 id="enhanced-panels">Enhanced panels<a class="headerlink" href="#enhanced-panels" title="Permanent link">&para;</a></h4>
+<h4 id="enhanced-panels">Enhanced panels<a data-markdown-ignore class="headerlink" href="#enhanced-panels" title="Permanent link">&para;</a></h4>
 <ul>
 <li><strong>Backup agent status over time</strong> shows how agent status has changed over your selected time range, helping you spot patterns and troubleshoot issues</li>
 <li><strong>Backup history</strong> now includes new columns for <strong>Environment</strong>, <strong>Cluster/Replica Set</strong>, <strong>Size</strong>, and <strong>Duration</strong> for a complete picture of backups across your MongoDB infrastructure</li>
 </ul>
 <p><img alt="MongoDB Backup Details dashboard" src="../images/BackupDetails_Dashboard.png" /></p>
 <p>To explore this dashboard, go to <strong>MongoDB &gt; MongoDB Backup Details</strong> in the sidebar.</p>
-<h3 id="added-support-and-deprecations">Added support and deprecations<a class="headerlink" href="#added-support-and-deprecations" title="Permanent link">&para;</a></h3>
-<h4 id="postgresql-18-support-on-rhel-10">PostgreSQL 18 support on RHEL 10<a class="headerlink" href="#postgresql-18-support-on-rhel-10" title="Permanent link">&para;</a></h4>
+<h3 id="added-support-and-deprecations">Added support and deprecations<a data-markdown-ignore class="headerlink" href="#added-support-and-deprecations" title="Permanent link">&para;</a></h3>
+<h4 id="postgresql-18-support-on-rhel-10">PostgreSQL 18 support on RHEL 10<a data-markdown-ignore class="headerlink" href="#postgresql-18-support-on-rhel-10" title="Permanent link">&para;</a></h4>
 <p>You can now monitor PostgreSQL 18 databases on Red Hat Enterprise Linux 10, extending the RHEL 10 support introduced in PMM 3.4.0. </p>
 <p>To get started, <a href="../install-pmm/install-pmm-client/package_manager.html">install PMM Client</a> on your AMD64 or ARM64 system.</p>
-<h4 id="debian-13-support-for-pmm-client">Debian 13 support for PMM Client<a class="headerlink" href="#debian-13-support-for-pmm-client" title="Permanent link">&para;</a></h4>
+<h4 id="debian-13-support-for-pmm-client">Debian 13 support for PMM Client<a data-markdown-ignore class="headerlink" href="#debian-13-support-for-pmm-client" title="Permanent link">&para;</a></h4>
 <p>PMM Client now supports Debian 13 (Trixie) so you can monitor databases on the latest Debian release (AMD64 and ARM64).</p>
 <p>For installation instructions, see <a href="../install-pmm/install-pmm-client/package_manager.html">Install PMM Client with Package Manager</a>.</p>
-<h4 id="vmware-support-removed">VMware support removed<a class="headerlink" href="#vmware-support-removed" title="Permanent link">&para;</a></h4>
+<h4 id="vmware-support-removed">VMware support removed<a data-markdown-ignore class="headerlink" href="#vmware-support-removed" title="Permanent link">&para;</a></h4>
 <p>VMware is no longer supported as a deployment platform for PMM Server. This completes the <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.4.0.html#vmware-support-removed">deprecation announced in PMM 3.4.0</a>.</p>
 <p>This means that PMM Server OVA images for VMware are no longer provided. If you&rsquo;re still running PMM on VMware, migrate to one of these supported platforms:</p>
 <ul>
@@ -17240,25 +17240,25 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>VirtualBox: familiar VM management with minimal learning curve</li>
 <li><a href="../install-pmm/install-pmm-server/deployment-options/helm/index.html">Kubernetes/OpenShift</a>: scalable container orchestration</li>
 </ul>
-<h3 id="mysql-tokudb-details-dashboard-removed">MySQL TokuDB Details dashboard removed<a class="headerlink" href="#mysql-tokudb-details-dashboard-removed" title="Permanent link">&para;</a></h3>
+<h3 id="mysql-tokudb-details-dashboard-removed">MySQL TokuDB Details dashboard removed<a data-markdown-ignore class="headerlink" href="#mysql-tokudb-details-dashboard-removed" title="Permanent link">&para;</a></h3>
 <p>The <strong>MySQL TokuDB Details</strong> dashboard has been removed as the TokuDB storage engine is no longer supported. If you were using TokuDB, consider migrating to MyRocks and use the <a href="../reference/dashboards/dashboard-mysql-myrocks-details.html">MySQL MyRocks Details</a> dashboard instead.</p>
-<h2 id="components-upgrade">📦 Components upgrade<a class="headerlink" href="#components-upgrade" title="Permanent link">&para;</a></h2>
-<h3 id="nomad">Nomad<a class="headerlink" href="#nomad" title="Permanent link">&para;</a></h3>
+<h2 id="components-upgrade">📦 Components upgrade<a data-markdown-ignore class="headerlink" href="#components-upgrade" title="Permanent link">&para;</a></h2>
+<h3 id="nomad">Nomad<a data-markdown-ignore class="headerlink" href="#nomad" title="Permanent link">&para;</a></h3>
 <p>Upgraded to v1.11.1 with security enhancements and new features including improved client identity management for RPC authentication, token-based client introduction, and system job deployment support. See the <a href="https://developer.hashicorp.com/nomad/docs/release-notes/nomad/v1-11-x">Nomad v1.11.1 release notes</a> for details.</p>
-<h3 id="percona-toolkit">Percona Toolkit<a class="headerlink" href="#percona-toolkit" title="Permanent link">&para;</a></h3>
+<h3 id="percona-toolkit">Percona Toolkit<a data-markdown-ignore class="headerlink" href="#percona-toolkit" title="Permanent link">&para;</a></h3>
 <p>Updated to version 3.7.1 with bug fixes for field handling in toolkit checks.</p>
-<h3 id="valkey-exporter">Valkey Exporter<a class="headerlink" href="#valkey-exporter" title="Permanent link">&para;</a></h3>
+<h3 id="valkey-exporter">Valkey Exporter<a data-markdown-ignore class="headerlink" href="#valkey-exporter" title="Permanent link">&para;</a></h3>
 <p>Upgraded to version 1.80.2 with various bug fixes and improvements to metric collection and stability.</p>
-<h2 id="security-updates">🔒 Security updates<a class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
-<h3 id="authenticated-remote-code-execution-vulnerability">Authenticated remote code execution vulnerability<a class="headerlink" href="#authenticated-remote-code-execution-vulnerability" title="Permanent link">&para;</a></h3>
+<h2 id="security-updates">🔒 Security updates<a data-markdown-ignore class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
+<h3 id="authenticated-remote-code-execution-vulnerability">Authenticated remote code execution vulnerability<a data-markdown-ignore class="headerlink" href="#authenticated-remote-code-execution-vulnerability" title="Permanent link">&para;</a></h3>
 <p>This release fixes a critical security issue that could allow an authenticated administrator to run operating system commands on the PMM Server in certain scenarios.</p>
 <p>The issue was caused by insecure access to internal services and has been fully addressed.</p>
 <p>We strongly recommend upgrading to PMM 3.6.0 to ensure your deployment remains secure.</p>
-<h2 id="residual-security-risk">Residual security risk<a class="headerlink" href="#residual-security-risk" title="Permanent link">&para;</a></h2>
+<h2 id="residual-security-risk">Residual security risk<a data-markdown-ignore class="headerlink" href="#residual-security-risk" title="Permanent link">&para;</a></h2>
 <p>As part of modern software development, complex systems commonly rely on third-party components, and some level of residual risk may remain at release time despite ongoing vulnerability management efforts. This is particularly the case when vulnerabilities in upstream dependencies are disclosed close to, or coincident with, a planned release.</p>
 <p>The following CVEs remain present in third-party dependencies included with PMM. After assessment, the residual risk to PMM deployments is considered low due to limited exploitability, existing architectural boundaries, and available mitigating controls.</p>
 <p>We will continue to monitor upstream disclosures and newly identified vulnerabilities, reassess their impact on PMM, and take appropriate remediation actions in future releases.</p>
-<h3 id="improper-certificate-validation-cve-2025-61729">Improper Certificate Validation – CVE-2025-61729<a class="headerlink" href="#improper-certificate-validation-cve-2025-61729" title="Permanent link">&para;</a></h3>
+<h3 id="improper-certificate-validation-cve-2025-61729">Improper Certificate Validation – CVE-2025-61729<a data-markdown-ignore class="headerlink" href="#improper-certificate-validation-cve-2025-61729" title="Permanent link">&para;</a></h3>
 <p><strong>Affected component</strong><br />
 Grafana ClickHouse Datasource plugin (third-party dependency).</p>
 <p><strong>Risk assessment</strong><br />
@@ -17270,7 +17270,7 @@ Exploitation requires pre-existing host-level access sufficient to install or ma
 - The vulnerability does not affect data confidentiality or integrity in standard PMM deployments.</p>
 <p><strong>Risk decision</strong><br />
 Residual risk accepted for PMM 3.6.0. This issue will be addressed through upstream dependency updates in a future release.</p>
-<h3 id="excessive-memory-and-cpu-consumption-cve-2025-61726-cve-2025-61728">Excessive memory and CPU consumption – CVE-2025-61726 &amp; CVE-2025-61728<a class="headerlink" href="#excessive-memory-and-cpu-consumption-cve-2025-61726-cve-2025-61728" title="Permanent link">&para;</a></h3>
+<h3 id="excessive-memory-and-cpu-consumption-cve-2025-61726-cve-2025-61728">Excessive memory and CPU consumption – CVE-2025-61726 &amp; CVE-2025-61728<a data-markdown-ignore class="headerlink" href="#excessive-memory-and-cpu-consumption-cve-2025-61726-cve-2025-61728" title="Permanent link">&para;</a></h3>
 <p><strong>Affected components</strong><br />
 Underlying third-party libraries used by several PMM components.</p>
 <p><strong>Risk assessment</strong><br />
@@ -17284,12 +17284,12 @@ These vulnerabilities can lead to resource exhaustion (denial of service) when a
 </ul>
 <p><strong>Risk decision</strong><br />
 Residual risk accepted for PMM 3.6.0. The potential impact is limited to service availability under abusive conditions. Dependency updates are planned for a future release.</p>
-<h3 id="customer-guidance">Customer guidance<a class="headerlink" href="#customer-guidance" title="Permanent link">&para;</a></h3>
+<h3 id="customer-guidance">Customer guidance<a data-markdown-ignore class="headerlink" href="#customer-guidance" title="Permanent link">&para;</a></h3>
 <p>To further reduce exposure, Percona recommends:
 - Restricting network access to PMM Server to trusted networks and users
 - Minimising the number of PMM administrators and enforcing strong authentication
 - Applying resource limits to PMM Server containers where supported</p>
-<h2 id="improvements">📈 Improvements<a class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
+<h2 id="improvements">📈 Improvements<a data-markdown-ignore class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-14434">PMM-14434</a>: Removed the <strong>MySQL TokuDB Details</strong> dashboard, as TokuDB storage engine is no longer supported. Use the <a href="../reference/dashboards/dashboard-mysql-myrocks-details.html">MySQL MyRocks Details</a> dashboard instead.</p>
@@ -17328,7 +17328,7 @@ Residual risk accepted for PMM 3.6.0. The potential impact is limited to service
 <p><a href="https://perconadev.atlassian.net/browse/PMM-14514">PMM-14514</a>: Improved Valkey dashboard panel titles and tooltips for better usability.</p>
 </li>
 </ul>
-<h2 id="fixed-issues">✅ Fixed issues<a class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
+<h2 id="fixed-issues">✅ Fixed issues<a data-markdown-ignore class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-14378">PMM-14378</a>: Fixed <code>waitid: no child processes</code> error that could occasionally occur when registering PMM Client (Docker distribution) with PMM Server.</p>
@@ -17397,23 +17397,23 @@ Residual risk accepted for PMM 3.6.0. The potential impact is limited to service
 <p><a href="https://perconadev.atlassian.net/browse/PMM-14442">PMM-14442</a>: Fixed <code>pmm-agent</code> showing incorrect <em>Disconnected</em> status after temporary network issues.</p>
 </li>
 </ul>
-<h2 id="known-issues">🔶 Known issues<a class="headerlink" href="#known-issues" title="Permanent link">&para;</a></h2>
-<h3 id="changing-admin-user-password-may-fail-due-to-a-database-lock">Changing admin user password may fail due to a database lock<a class="headerlink" href="#changing-admin-user-password-may-fail-due-to-a-database-lock" title="Permanent link">&para;</a></h3>
+<h2 id="known-issues">🔶 Known issues<a data-markdown-ignore class="headerlink" href="#known-issues" title="Permanent link">&para;</a></h2>
+<h3 id="changing-admin-user-password-may-fail-due-to-a-database-lock">Changing admin user password may fail due to a database lock<a data-markdown-ignore class="headerlink" href="#changing-admin-user-password-may-fail-due-to-a-database-lock" title="Permanent link">&para;</a></h3>
 <p>In rare cases, running the following command to change the admin user password:</p>
-<p><div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>change-admin-password<span class="w"> </span><span class="s1">&#39;admin1&#39;</span>
+<p><div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>change-admin-password<span class="w"> </span><span class="s1">&#39;admin1&#39;</span>
 </code></pre></div>
 may result in a database lock error, for example:</p>
-<div class="highlight"><pre><span></span><code><span class="o">[</span><span class="m">2026</span>-01-14T09:37:03.591Z<span class="o">]</span><span class="w"> </span><span class="nv">logger</span><span class="o">=</span>sqlstore<span class="w"> </span><span class="nv">t</span><span class="o">=</span><span class="m">2026</span>-01-14T09:37:03.412196312Z<span class="w"> </span><span class="nv">level</span><span class="o">=</span>info<span class="w"> </span><span class="nv">msg</span><span class="o">=</span><span class="s2">&quot;Connecting to DB&quot;</span><span class="w"> </span><span class="nv">dbtype</span><span class="o">=</span>postgres
+<div class="language-sh highlight"><pre><span></span><code><span class="o">[</span><span class="m">2026</span>-01-14T09:37:03.591Z<span class="o">]</span><span class="w"> </span><span class="nv">logger</span><span class="o">=</span>sqlstore<span class="w"> </span><span class="nv">t</span><span class="o">=</span><span class="m">2026</span>-01-14T09:37:03.412196312Z<span class="w"> </span><span class="nv">level</span><span class="o">=</span>info<span class="w"> </span><span class="nv">msg</span><span class="o">=</span><span class="s2">&quot;Connecting to DB&quot;</span><span class="w"> </span><span class="nv">dbtype</span><span class="o">=</span>postgres
 <span class="o">[</span><span class="m">2026</span>-01-14T09:37:03.591Z<span class="o">]</span><span class="w"> </span><span class="nv">logger</span><span class="o">=</span>migrator<span class="w"> </span><span class="nv">t</span><span class="o">=</span><span class="m">2026</span>-01-14T09:37:03.419564945Z<span class="w"> </span><span class="nv">level</span><span class="o">=</span>info<span class="w"> </span><span class="nv">msg</span><span class="o">=</span><span class="s2">&quot;Locking database&quot;</span>
 <span class="o">[</span><span class="m">2026</span>-01-14T09:37:03.591Z<span class="o">]</span><span class="w"> </span><span class="nv">logger</span><span class="o">=</span>migrator<span class="w"> </span><span class="nv">t</span><span class="o">=</span><span class="m">2026</span>-01-14T09:37:03.420259904Z<span class="w"> </span><span class="nv">level</span><span class="o">=</span>error<span class="w"> </span><span class="nv">msg</span><span class="o">=</span><span class="s2">&quot;Failed to lock database&quot;</span><span class="w"> </span><span class="nv">error</span><span class="o">=</span><span class="s2">&quot;failed to obtain lock&quot;</span>
 <span class="o">[</span><span class="m">2026</span>-01-14T09:37:03.591Z<span class="o">]</span><span class="w"> </span>Error:<span class="w"> </span>✗<span class="w"> </span>failed<span class="w"> </span>to<span class="w"> </span>initialize<span class="w"> </span>runner:<span class="w"> </span>failed<span class="w"> </span>to<span class="w"> </span>initialize<span class="w"> </span>runner:<span class="w"> </span>failed<span class="w"> </span>to<span class="w"> </span>obtain<span class="w"> </span>lock
 </code></pre></div>
-<h4 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h4>
+<h4 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h4>
 <p class="power-number">To fix this issue:</p>
 <ol>
 <li>
 <p>Restart PostgreSQL inside the PMM Server container to release the lock:</p>
-<div class="highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>restart<span class="w"> </span>postgresql
+<div class="language-sh highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>restart<span class="w"> </span>postgresql
 </code></pre></div>
 </li>
 <li>
@@ -17423,7 +17423,7 @@ may result in a database lock error, for example:</p>
 <p>If the problem still persists, rerun the PMM server completely.</p>
 </li>
 </ol>
-<h2 id="ready-to-upgrade-to-pmm-360">🚀 Ready to upgrade to PMM 3.6.0?<a class="headerlink" href="#ready-to-upgrade-to-pmm-360" title="Permanent link">&para;</a></h2>
+<h2 id="ready-to-upgrade-to-pmm-360">🚀 Ready to upgrade to PMM 3.6.0?<a data-markdown-ignore class="headerlink" href="#ready-to-upgrade-to-pmm-360" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../quickstart/quickstart.html">New installation</a></li>
 <li><a href="../pmm-upgrade/index.html">Upgrading from PMM 3</a></li>

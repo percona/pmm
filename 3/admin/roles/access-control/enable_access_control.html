@@ -115,7 +115,7 @@ Choose your preferred method to enable this feature:">
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/access-control/enable_access_control.md"></head>
   
   
     
@@ -125,7 +125,7 @@ Choose your preferred method to enable this feature:">
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/access-control/enable_access_control.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/access-control/enable_access_control.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16205,14 +16205,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="enable-access-control">Enable access control<a class="headerlink" href="#enable-access-control" title="Permanent link">&para;</a></h1>
+<h1 id="enable-access-control">Enable access control<a data-markdown-ignore class="headerlink" href="#enable-access-control" title="Permanent link">&para;</a></h1>
 <p>Access control in PMM lets you restrict user access to specific metrics and Query Analytics data based on their roles. 
 Choose your preferred method to enable this feature:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Via Docker</label><label for="__tabbed_1_2">Via Docker Compose</label><label for="__tabbed_1_3">Via user interface</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Via Docker</label><label for="__tabbed_1_2">Via Docker Compose</label><label for="__tabbed_1_3">Via user interface</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>When deploying PMM Server with Docker, enable access control by passing an environment variable:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">PMM_ENABLE_ACCESS_CONTROL</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
@@ -16221,7 +16221,7 @@ Choose your preferred method to enable this feature:</p>
 </div>
 <div class="tabbed-block">
 <p>For Docker Compose deployments, add the environment variable to your <code>docker-compose.yml</code> file:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">pmm-server</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">percona/pmm-server:latest</span>
 <span class="w">    </span><span class="nt">ports</span><span class="p">:</span>
@@ -16243,7 +16243,7 @@ Choose your preferred method to enable this feature:</p>
 </div>
 </div>
 </div>
-<h2 id="after-enabling-access-control">After enabling access control<a class="headerlink" href="#after-enabling-access-control" title="Permanent link">&para;</a></h2>
+<h2 id="after-enabling-access-control">After enabling access control<a data-markdown-ignore class="headerlink" href="#after-enabling-access-control" title="Permanent link">&para;</a></h2>
 <p>Once access control is enabled:</p>
 <ul>
 <li>All existing users will have full access until you assign specific roles.</li>

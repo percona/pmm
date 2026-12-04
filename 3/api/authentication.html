@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/api/authentication.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/api/authentication.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/api/authentication.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16314,7 +16314,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="service-accounts-authentication">Service accounts authentication<a class="headerlink" href="#service-accounts-authentication" title="Permanent link">&para;</a></h1>
+<h1 id="service-accounts-authentication">Service accounts authentication<a data-markdown-ignore class="headerlink" href="#service-accounts-authentication" title="Permanent link">&para;</a></h1>
 <p>Service accounts in PMM provide a secure and efficient way to manage access to the PMM Server and its resources. They serve as a replacement for the basic authentication and API keys used in previous versions of PMM (v.2 and earlier).</p>
 <p>With service accounts, you can:</p>
 <ul>
@@ -16328,17 +16328,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>when a token becomes compromised and needs to be replaced. Instead of revoking the entire service account, you can rotate or replace the affected token without disrupting other applications using the same service account.</li>
 <li>when you want to implement token lifecycle management. You can set expiration dates for individual tokens, ensuring that they are regularly rotated and reducing the risk of unauthorized access.</li>
 </ul>
-<h2 id="migrate-from-api-keys">Migrate from API keys<a class="headerlink" href="#migrate-from-api-keys" title="Permanent link">&para;</a></h2>
+<h2 id="migrate-from-api-keys">Migrate from API keys<a data-markdown-ignore class="headerlink" href="#migrate-from-api-keys" title="Permanent link">&para;</a></h2>
 <p>Starting with PMM 3, Grafana service accounts replace API keys for controlling access to PMM Server. Service accounts have limited scopes, so each one gets only the permissions that it needs. </p>
 <p>When you upgrade from PMM 2, PMM converts your existing API keys to service accounts with matching service tokens. </p>
 <p>To prepare the rest of the upgrade, follow <a href="../pmm-upgrade/migrating_from_pmm_2.html">Migrate PMM 2 to PMM 3</a>.</p>
-<h2 id="service-account-name-management">Service Account name management<a class="headerlink" href="#service-account-name-management" title="Permanent link">&para;</a></h2>
+<h2 id="service-account-name-management">Service Account name management<a data-markdown-ignore class="headerlink" href="#service-account-name-management" title="Permanent link">&para;</a></h2>
 <p>To prevent node registration failures, PMM automatically manages service account names that exceed 200 characters using a <code>{prefix}_{hash}</code> pattern. For example, a very long service account name will be automatically shortened while maintaining uniqueness:</p>
 <ul>
 <li><strong>original</strong>: <code>very_long_mysql_database_server_in_production_environment_with_specific_location_details...</code></li>
 <li><strong>shortened</strong>: <code>very_long_mysql_database_server_in_prod_4a7b3f9d</code></li>
 </ul>
-<h2 id="generate-a-service-account-and-token">Generate a service account and token<a class="headerlink" href="#generate-a-service-account-and-token" title="Permanent link">&para;</a></h2>
+<h2 id="generate-a-service-account-and-token">Generate a service account and token<a data-markdown-ignore class="headerlink" href="#generate-a-service-account-and-token" title="Permanent link">&para;</a></h2>
 <p>PMM uses Grafana service account tokens for authentication. These tokens are randomly generated strings that serve as alternatives to API keys or basic authentication passwords. </p>
 <p>If <a href="../admin/roles/access-control/intro.html">access control</a> is enabled, though, a token can&rsquo;t read Query Analytics or metrics data, because it has no access roles to filter the data by. </p>
 <p>For these API calls, authenticate with a user account that has the matching access role instead.</p>
@@ -16354,23 +16354,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Click <strong>Copy your service token to the clipboard</strong> and store it securely.
 Now you can use your new service token for authentication in PMM API calls or in your <a href="../use/commands/pmm-agent.html">pmm-agent configuration</a>.</li>
 </ol>
-<h2 id="authenticate">Authenticate<a class="headerlink" href="#authenticate" title="Permanent link">&para;</a></h2>
+<h2 id="authenticate">Authenticate<a data-markdown-ignore class="headerlink" href="#authenticate" title="Permanent link">&para;</a></h2>
 <p>You can authenticate your request using the HTTPS header.</p>
 <div class="admonition caution alert alert-warning">
 <p class="admonition-title">Important</p>
 <p>Use the <code>-k</code> or <code>--insecure</code> parameter to force cURL to ignore invalid and self-signed SSL certificate errors. The option will skip the SSL verification process, and you can bypass any SSL errors while still having SSL-encrypted communication. However, using the <code>--insecure</code>  parameter is not recommended. Although the data transfer is encrypted, it is not entirely secure. For enhanced security of your PMM installation, you need valid SSL certificates. For information on validating SSL certificates, see <a href="../admin/security/ssl_encryption.html">SSL certificates</a>.</p>
 </div>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-H<span class="w"> </span><span class="s2">&quot;Authorization: Bearer &lt;SERVICE_TOKEN&gt;&quot;</span><span class="w"> </span>https://127.0.0.1/v1/version
+<div class="language-sh highlight"><pre><span></span><code>curl<span class="w"> </span>-H<span class="w"> </span><span class="s2">&quot;Authorization: Bearer &lt;SERVICE_TOKEN&gt;&quot;</span><span class="w"> </span>https://127.0.0.1/v1/version
 </code></pre></div>
-<h2 id="use-a-service-token-in-basic-authentication">Use a service token in basic authentication<a class="headerlink" href="#use-a-service-token-in-basic-authentication" title="Permanent link">&para;</a></h2>
+<h2 id="use-a-service-token-in-basic-authentication">Use a service token in basic authentication<a data-markdown-ignore class="headerlink" href="#use-a-service-token-in-basic-authentication" title="Permanent link">&para;</a></h2>
 <p>You can include the service token as a query parameter in a REST API call using the following format. Replace SERVICE_TOKEN with the actual service token you obtained in step 9.</p>
 <p><strong>Example</strong>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span>https://service_token:SERVICE_TOKEN@127.0.0.1/v1/version
+<div class="language-sh highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span>https://service_token:SERVICE_TOKEN@127.0.0.1/v1/version
 </code></pre></div></p>
-<h2 id="use-a-service-token-in-bearer-authentication-http-header">Use a service token in Bearer authentication (HTTP header)<a class="headerlink" href="#use-a-service-token-in-bearer-authentication-http-header" title="Permanent link">&para;</a></h2>
+<h2 id="use-a-service-token-in-bearer-authentication-http-header">Use a service token in Bearer authentication (HTTP header)<a data-markdown-ignore class="headerlink" href="#use-a-service-token-in-bearer-authentication-http-header" title="Permanent link">&para;</a></h2>
 <p>You can also include the service token in the header of an HTTP request for authentication. To do this, replace <code>SERVICE_TOKEN</code> with the actual service token you obtained in step 9.</p>
 <p><strong>Example</strong>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span>-H<span class="w"> </span><span class="s1">&#39;Authorization: Bearer &lt;SERVICE_TOKEN&gt;&#39;</span><span class="w"> </span>-H<span class="w"> </span><span class="s1">&#39;Content-Type: application/json&#39;</span><span class="w"> </span>https://127.0.0.1/v1/version
+<div class="language-shell highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span>-H<span class="w"> </span><span class="s1">&#39;Authorization: Bearer &lt;SERVICE_TOKEN&gt;&#39;</span><span class="w"> </span>-H<span class="w"> </span><span class="s1">&#39;Content-Type: application/json&#39;</span><span class="w"> </span>https://127.0.0.1/v1/version
 </code></pre></div></p>
 
 

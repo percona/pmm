@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-version.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-version.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-version.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16328,9 +16328,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-versions">MongoDB versions<a class="headerlink" href="#mongodb-versions" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-versions">MongoDB versions<a data-markdown-ignore class="headerlink" href="#mongodb-versions" title="Permanent link">&para;</a></h1>
 <p>The <code>mongodb_version</code> check reports when the release series of MongoDB or Percona Server for MongoDB (PSMDB) has reached its end of life (EOL) or reaches it within six months, and otherwise when a newer minor or major version is available.</p>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>The check reads the server version with the <code>buildInfo</code> command and returns at most one finding per service. The finding depends on the release series that you run, where <code>&lt;product&gt;</code> is <strong>Percona Server for MongoDB</strong> or <strong>MongoDB</strong>:</p>
 <table>
 <thead>
@@ -16360,7 +16360,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </table>
 <p>The check tells the two products apart by the <code>psmdbVersion</code> field, which only PSMDB returns in <code>buildInfo</code>. It compares each product with its own releases and links to that product&rsquo;s release notes and lifecycle policy.</p>
 <p>A release series past its EOL gets only the EOL error. A newer minor version of that series doesn&rsquo;t fix the problem, so the check doesn&rsquo;t suggest one.</p>
-<h3 id="end-of-life-dates">End-of-life dates<a class="headerlink" href="#end-of-life-dates" title="Permanent link">&para;</a></h3>
+<h3 id="end-of-life-dates">End-of-life dates<a data-markdown-ignore class="headerlink" href="#end-of-life-dates" title="Permanent link">&para;</a></h3>
 <p>EOL versions no longer receive bug or security fixes from the vendor. PSMDB follows the same EOL timeline as the MongoDB release series that it&rsquo;s based on.</p>
 <p>The check uses these EOL dates from the <strong>MongoDB Server</strong> table of the <a href="https://www.mongodb.com/legal/support-policy/lifecycles">MongoDB lifecycle schedules</a>, which the <a href="https://www.percona.com/release-lifecycle-percona-software-for-mongodb/">Percona Server for MongoDB lifecycle</a> follows:</p>
 <table>
@@ -16432,21 +16432,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>The check doesn&rsquo;t report EOL for a release series that isn&rsquo;t in this table, such as a newer one that PMM doesn&rsquo;t know yet. A release series is added to the table once MongoDB publishes its EOL date. </p>
 <p>To check how long Percona supports your version, look it up in the <a href="https://www.percona.com/services/policies/percona-software-support-lifecycle">Percona software support lifecycle</a>.</p>
 <p>The EOL finding&rsquo;s labels show the running version (<code>current</code>), its release series (<code>series</code>) and the EOL date (<code>eol_date</code>).</p>
-<h3 id="newer-versions">Newer versions<a class="headerlink" href="#newer-versions" title="Permanent link">&para;</a></h3>
+<h3 id="newer-versions">Newer versions<a data-markdown-ignore class="headerlink" href="#newer-versions" title="Permanent link">&para;</a></h3>
 <p>For a supported release series, the check compares the version with the latest minor version of the same series, and with the latest major version, of the same product:</p>
 <ul>
 <li>PSMDB is compared with the releases in the <a href="https://docs.percona.com/percona-server-for-mongodb/8.0/release_notes/index.html">Percona Server for MongoDB release notes</a>. A MongoDB major version that has no PSMDB release yet isn&rsquo;t suggested to PSMDB users.</li>
 <li>MongoDB is compared with the releases in the <a href="https://www.mongodb.com/docs/manual/release-notes/">MongoDB release notes</a>.</li>
 </ul>
 <p>The finding links to the release notes of the version it suggests. Its labels show the running version (<code>current</code>) and the suggested version (<code>latest</code>). If a newer release series is more than one major version ahead, the finding reminds you to upgrade one major version at a time. If a newer minor version of your series exists, the finding also links to the <a href="https://www.mongodb.com/resources/products/alerts">MongoDB security alerts</a>, where you can check which vulnerabilities affect your current version.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>If your release series has reached EOL, or reaches it soon, upgrade to a supported release series. Upgrade one major version at a time, as the following upgrade path shows: for example, from 4.2 to 4.4, then to 5.0.</p>
 <p class="power-number">If you are running PSMDB/MongoDB version lower than the latest minor/major patch, then we recommend upgrading to the latest version gradually. Make sure not to skip a major version release when upgrading:</p>
 <ol>
 <li>Upgrade to the latest minor patch of the current version. This will fix all the bugs/changes in that specific version.</li>
 <li>Plan the gradual upgrade to the major version. We recommend upgrading to the latest major patch once it becomes stable.</li>
 </ol>
-<h2 id="recommended-upgrade-process">Recommended upgrade process<a class="headerlink" href="#recommended-upgrade-process" title="Permanent link">&para;</a></h2>
+<h2 id="recommended-upgrade-process">Recommended upgrade process<a data-markdown-ignore class="headerlink" href="#recommended-upgrade-process" title="Permanent link">&para;</a></h2>
 <p>We recommend following an upgrade path similar to the one below: 
 - Current minor version: 7.0.40
 - Desired version: 9.0.8
@@ -16460,7 +16460,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </blockquote>
 <p>If you are running <strong>Percona Server for MongoDB (PSMDB)</strong>, see the <a href="https://www.percona.com/blog/upgrade-process-of-percona-server-for-mongodb-replica-set-and-shard-cluster/">Upgrade Procedure for PSMDB</a> for minor/major upgrades of a ReplicaSet or Sharded cluster.</p>
 <p>If you are running <strong>MongoDB</strong>, see the <a href="https://www.mongodb.com/docs/manual/tutorial/upgrade-revision/">Upgrade Procedure for MongoDB</a> for minor/major upgrades of a ReplicaSet or Sharded cluster.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

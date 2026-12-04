@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/kubernetes.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/kubernetes.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/kubernetes.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16426,7 +16426,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="run-pmm-client-as-a-kubernetes-pod">Run PMM Client as a Kubernetes pod<a class="headerlink" href="#run-pmm-client-as-a-kubernetes-pod" title="Permanent link">&para;</a></h1>
+<h1 id="run-pmm-client-as-a-kubernetes-pod">Run PMM Client as a Kubernetes pod<a data-markdown-ignore class="headerlink" href="#run-pmm-client-as-a-kubernetes-pod" title="Permanent link">&para;</a></h1>
 <p>Run PMM Client as a Kubernetes pod to monitor your databases without installing software on your hosts.</p>
 <p>This deployment approach provides:</p>
 <ul>
@@ -16435,7 +16435,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>simplified setup and configuration</li>
 <li><a href="../install-pmm-server/deployment-options/docker/env_var.html#configure-vmagent-variables">centralized configuration management</a> via PMM Server</li>
 </ul>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p class="power-number">Before deploying PMM Client:</p>
 <ol>
 <li>
@@ -16457,10 +16457,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Use PMM Client 3.10.0 or later, otherwise you&rsquo;ll lose registered Services on every restart regardless of storage. This is because earlier versions re-register the Node on each container start, and PMM Server responds by removing the Node together with every Service on it.</p>
 </li>
 </ol>
-<h2 id="installation-and-setup">Installation and setup<a class="headerlink" href="#installation-and-setup" title="Permanent link">&para;</a></h2>
-<h3 id="configure-the-pmm-server-address">Configure the PMM Server address<a class="headerlink" href="#configure-the-pmm-server-address" title="Permanent link">&para;</a></h3>
+<h2 id="installation-and-setup">Installation and setup<a data-markdown-ignore class="headerlink" href="#installation-and-setup" title="Permanent link">&para;</a></h2>
+<h3 id="configure-the-pmm-server-address">Configure the PMM Server address<a data-markdown-ignore class="headerlink" href="#configure-the-pmm-server-address" title="Permanent link">&para;</a></h3>
 <p>Find the address of your PMM Server to set as <code>PMM_AGENT_SERVER_ADDRESS</code> when you deploy PMM Client in the next section. Without a working address, the Client can&rsquo;t register with PMM Server or send it data. How you find it depends on where PMM Server runs:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">PMM Server outside the cluster</label><label for="__tabbed_1_2">PMM Server in the same cluster</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">PMM Server outside the cluster</label><label for="__tabbed_1_2">PMM Server in the same cluster</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Use its hostname or IP address and port, for example <code>pmm.example.com:443</code>.</p>
@@ -16470,7 +16470,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>Find PMM Server&rsquo;s Service:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;
 </code></pre></div>
 <ul>
 <li>The standard PMM Server Helm chart names this Service <code>monitoring-service</code> by default.</li>
@@ -16479,7 +16479,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Qualify the Service name with its namespace. A Service name on its own resolves only from inside its own namespace, so a Client deployed to a different namespace needs the full form:</p>
-<div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PMM_AGENT_SERVER_ADDRESS</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PMM_AGENT_SERVER_ADDRESS</span>
 <span class="w">  </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">monitoring-service.pmm.svc.cluster.local:443</span>
 </code></pre></div>
 <p>An unqualified name fails before the Client even attempts a connection: it can&rsquo;t look up the address at all, and the pod log names the lookup rather than the connection, which reads like the wrong problem. See <a href="#failed-to-register-pmm-agent-on-pmm-server-the-address-does-not-resolve">the address does not resolve</a> if you hit this.</p>
@@ -16488,13 +16488,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 </div>
 </div>
-<h3 id="deploy-pmm-client">Deploy PMM Client<a class="headerlink" href="#deploy-pmm-client" title="Permanent link">&para;</a></h3>
+<h3 id="deploy-pmm-client">Deploy PMM Client<a data-markdown-ignore class="headerlink" href="#deploy-pmm-client" title="Permanent link">&para;</a></h3>
 <p>Choose your deployment approach:</p>
 <ul>
 <li><strong>Standalone</strong>: Deploy PMM Client as a dedicated pod to monitor external databases</li>
 <li><strong>Sidecar</strong>: Deploy PMM Client alongside a database in the same pod </li>
 </ul>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Deploy PMM Client as a Standalone container</label><label for="__tabbed_2_2">Deploy PMM Client as a Sidecar container</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Deploy PMM Client as a Standalone container</label><label for="__tabbed_2_2">Deploy PMM Client as a Sidecar container</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Deploy PMM Client as a StatefulSet so the pod keeps its name when it restarts. The volume preserves the identity PMM Server issued to the agent, so your monitored services survive restarts and image upgrades.</p>
@@ -16502,20 +16502,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>(Optional) Create a namespace for the deployment and set it as the default namespace:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm-client-test
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm-client-test
 kubectl<span class="w"> </span>config<span class="w"> </span>set-context<span class="w"> </span>--current<span class="w"> </span>--namespace<span class="o">=</span>pmm-client-test
 </code></pre></div>
 </li>
 <li>
 <p>Create a Secret to store PMM Server credentials. Replace <code>admin</code> password if you changed it during PMM Server setup:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-secret<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-secret<span class="w"> </span><span class="se">\</span>
 --from-literal<span class="o">=</span><span class="nv">PMM_AGENT_SERVER_USERNAME</span><span class="o">=</span>admin<span class="w"> </span><span class="se">\</span>
 --from-literal<span class="o">=</span><span class="nv">PMM_AGENT_SERVER_PASSWORD</span><span class="o">=</span>admin
 </code></pre></div>
 </li>
 <li>
 <p>Create <code>pmm-client.yaml</code> to define the StatefulSet and its volume. Replace <code>X.X.X.X:443</code> with <a href="#configure-the-pmm-server-address">the address of your PMM Server</a>:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">apps/v1</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">apps/v1</span>
 <span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">StatefulSet</span>
 <span class="nt">metadata</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pmm-client</span>
@@ -16597,19 +16597,19 @@ unreachable.</p>
 <li>The <code>PMM_AGENT_SERVER_INSECURE_TLS=1</code> setting disables TLS certificate verification. For production environments, configure proper TLS certificates and remove this setting.</li>
 <li>If disk metrics appear missing or incorrect, your container may not expose <code>/proc/mounts</code> at the default path. Add <code>PMM_AGENT_SETUP_PROC_MOUNTS_PATH</code> to the <code>env</code> section to point PMM Client to the correct location:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PMM_AGENT_SETUP_PROC_MOUNTS_PATH</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PMM_AGENT_SETUP_PROC_MOUNTS_PATH</span>
 <span class="w">  </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/path/to/proc/mounts</span>
 </code></pre></div>
 </div>
 </li>
 <li>
 <p>Deploy PMM Client and configure the <a href="../../use/commands/pmm-agent.html">pmm-agent</a> in Setup mode to connect to PMM Server:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>pmm-client.yaml
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>pmm-client.yaml
 </code></pre></div>
 </li>
 <li>
 <p>Check that the Node registered, and that a restart keeps it:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>logs<span class="w"> </span>pmm-client-0
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>logs<span class="w"> </span>pmm-client-0
 kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>pmm-client-0
 kubectl<span class="w"> </span>logs<span class="w"> </span>pmm-client-0
 </code></pre></div>
@@ -16634,7 +16634,7 @@ with every Service on it, so remove the variable again afterwards.</p>
 <ol>
 <li>
 <p>(Optional) Create a namespace named <code>pmm-client-test</code> for the deployment and set it as the default namespace:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm-client-test
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm-client-test
 kubectl<span class="w"> </span>config<span class="w"> </span>set-context<span class="w"> </span>--current<span class="w"> </span>--namespace<span class="o">=</span>pmm-client-test
 </code></pre></div>
 </li>
@@ -16643,7 +16643,7 @@ kubectl<span class="w"> </span>config<span class="w"> </span>set-context<span cl
 <p>The PMM Client sidecar deliberately gets no volume of its own. It keeps its configuration in
 the container, registers with <code>PMM_AGENT_SETUP_FORCE=1</code> and re-adds the database service from
 <code>PMM_AGENT_PRERUN_SCRIPT</code> on every start, so it rebuilds its state instead of persisting it.</p>
-<div class="highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
 <span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PersistentVolume</span>
 <span class="nt">metadata</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mysql-pv-volume</span>
@@ -16673,25 +16673,25 @@ the container, registers with <code>PMM_AGENT_SETUP_FORCE=1</code> and re-adds t
 </li>
 <li>
 <p>Create the resources defined in <code>mysql-pmm-client-volume.yaml</code></p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>mysql-pmm-client-volume.yaml
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>mysql-pmm-client-volume.yaml
 </code></pre></div>
 </li>
 <li>
 <p>Create a Secret to store the credentials for PMM Server authentication. Update <code>PMM_AGENT_SERVER_PASSWORD</code> value if you changed the default <code>admin</code> password during setup:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-secret<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-secret<span class="w"> </span><span class="se">\</span>
 <span class="w"> </span>--from-literal<span class="o">=</span><span class="nv">PMM_AGENT_SERVER_USERNAME</span><span class="o">=</span>admin<span class="w"> </span><span class="se">\</span>
 <span class="w"> </span>--from-literal<span class="o">=</span><span class="nv">PMM_AGENT_SERVER_PASSWORD</span><span class="o">=</span>admin
 </code></pre></div>
 </li>
 <li>
 <p>Create a Secret to store the MySQL root password:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>mysql-secret<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>mysql-secret<span class="w"> </span><span class="se">\</span>
 <span class="w"> </span>--from-literal<span class="o">=</span><span class="nv">MYSQL_ROOT_PASSWORD</span><span class="o">=</span>very_secure_password
 </code></pre></div>
 </li>
 <li>
 <p>Create <code>mysql-pmm-client-pod.yaml</code> to define a Pod running MySQL 9.0 with PMM Client as a sidecar. Replace <code>X.X.X.X:443</code> with <a href="#configure-the-pmm-server-address">the address of your PMM Server</a>:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">apps/v1</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">apps/v1</span>
 <span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Deployment</span>
 <span class="nt">metadata</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mysql</span>
@@ -16766,14 +16766,14 @@ the container, registers with <code>PMM_AGENT_SETUP_FORCE=1</code> and re-adds t
 </li>
 <li>
 <p>Deploy MySQL and PMM Client pod:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>mysql-pmm-client-pod.yaml
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>mysql-pmm-client-pod.yaml
 </code></pre></div>
 </li>
 </ol>
 </div>
 </div>
 </div>
-<h2 id="view-your-monitored-node">View your monitored node<a class="headerlink" href="#view-your-monitored-node" title="Permanent link">&para;</a></h2>
+<h2 id="view-your-monitored-node">View your monitored node<a data-markdown-ignore class="headerlink" href="#view-your-monitored-node" title="Permanent link">&para;</a></h2>
 <p class="power-number">To confirm your node is being monitored:</p>
 <ol>
 <li>
@@ -16790,31 +16790,31 @@ the container, registers with <code>PMM_AGENT_SETUP_FORCE=1</code> and re-adds t
 <p class="admonition-title">Danger</p>
 <p><code>pmm-agent.yaml</code> contains sensitive credentials and should not be shared.</p>
 </div>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
-<h3 id="failed-to-register-pmm-agent-on-pmm-server-connection-refused">Failed to register pmm-agent on PMM Server: connection refused<a class="headerlink" href="#failed-to-register-pmm-agent-on-pmm-server-connection-refused" title="Permanent link">&para;</a></h3>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h3 id="failed-to-register-pmm-agent-on-pmm-server-connection-refused">Failed to register pmm-agent on PMM Server: connection refused<a data-markdown-ignore class="headerlink" href="#failed-to-register-pmm-agent-on-pmm-server-connection-refused" title="Permanent link">&para;</a></h3>
 <p>If you get <code>Failed to register pmm-agent on PMM Server: connection refused</code>, this typically means that the IP address is incorrect or the PMM Server is unreachable. Verify:</p>
 <ul>
 <li>The <code>PMM_AGENT_SERVER_ADDRESS</code> value is correct</li>
 <li>PMM Server is running and accessible</li>
 <li>Firewall rules allow traffic on port <code>443</code></li>
 </ul>
-<h3 id="failed-to-register-pmm-agent-on-pmm-server-the-address-does-not-resolve">Failed to register pmm-agent on PMM Server: the address does not resolve<a class="headerlink" href="#failed-to-register-pmm-agent-on-pmm-server-the-address-does-not-resolve" title="Permanent link">&para;</a></h3>
+<h3 id="failed-to-register-pmm-agent-on-pmm-server-the-address-does-not-resolve">Failed to register pmm-agent on PMM Server: the address does not resolve<a data-markdown-ignore class="headerlink" href="#failed-to-register-pmm-agent-on-pmm-server-the-address-does-not-resolve" title="Permanent link">&para;</a></h3>
 <p>This error means the pod cannot resolve the name set in <code>PMM_AGENT_SERVER_ADDRESS</code>:</p>
-<div class="highlight"><pre><span></span><code>Failed to register pmm-agent on PMM Server: Post &quot;https://monitoring-service:443/v1/management/nodes&quot;: dial tcp: lookup monitoring-service on 172.20.0.10:53: server misbehaving.
+<div class="language-text highlight"><pre><span></span><code>Failed to register pmm-agent on PMM Server: Post &quot;https://monitoring-service:443/v1/management/nodes&quot;: dial tcp: lookup monitoring-service on 172.20.0.10:53: server misbehaving.
 </code></pre></div>
 <p>The message ending varies (<code>no such host</code> is as common as <code>server misbehaving</code>), but <code>lookup</code> is what identifies name resolution as the cause. The usual cause is an unqualified Kubernetes Service name, which resolves only within its own namespace. Qualify the name as <code>&lt;service&gt;.&lt;namespace&gt;.svc.cluster.local</code> as described in <a href="#configure-the-pmm-server-address">Configure the PMM Server address</a>, then verify connectivity:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-client-0<span class="w"> </span>--<span class="w"> </span>curl<span class="w"> </span>-sk<span class="w"> </span>-o<span class="w"> </span>/dev/null<span class="w"> </span>-w<span class="w"> </span><span class="s1">&#39;%{http_code}\n&#39;</span><span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-client-0<span class="w"> </span>--<span class="w"> </span>curl<span class="w"> </span>-sk<span class="w"> </span>-o<span class="w"> </span>/dev/null<span class="w"> </span>-w<span class="w"> </span><span class="s1">&#39;%{http_code}\n&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>https://&lt;service&gt;.&lt;namespace&gt;.svc.cluster.local:443/v1/server/readyz
 </code></pre></div>
 <p>A <code>200</code> response means PMM Server is reachable at that address. The endpoint needs no credentials, so any other response points to an address problem, not the credentials in your Secret.</p>
-<h3 id="pod-stuck-in-pending-state">Pod stuck in Pending state<a class="headerlink" href="#pod-stuck-in-pending-state" title="Permanent link">&para;</a></h3>
+<h3 id="pod-stuck-in-pending-state">Pod stuck in Pending state<a data-markdown-ignore class="headerlink" href="#pod-stuck-in-pending-state" title="Permanent link">&para;</a></h3>
 <p>Check that the volume was bound. The standalone StatefulSet claims it through its volume claim template, which names the claim after the template and the pod:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pvc
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pvc
 kubectl<span class="w"> </span>describe<span class="w"> </span>pvc<span class="w"> </span>pmm-agent-pmm-client-0
 </code></pre></div>
 <p>A claim left <code>Pending</code> usually means the cluster has no default StorageClass. List the available classes with <code>kubectl get storageclass</code> and set <code>storageClassName</code> in the claim template.</p>
-<h3 id="view-pmm-client-logs">View PMM Client logs<a class="headerlink" href="#view-pmm-client-logs" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><span class="c1"># Standalone deployment</span>
+<h3 id="view-pmm-client-logs">View PMM Client logs<a data-markdown-ignore class="headerlink" href="#view-pmm-client-logs" title="Permanent link">&para;</a></h3>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Standalone deployment</span>
 kubectl<span class="w"> </span>logs<span class="w"> </span>-l<span class="w"> </span><span class="nv">app</span><span class="o">=</span>pmm-client
 
 <span class="c1"># Sidecar deployment</span>

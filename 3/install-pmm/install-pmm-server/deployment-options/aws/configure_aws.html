@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/aws/configure_aws.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/aws/configure_aws.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/aws/configure_aws.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16596,9 +16596,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="configure-pmm-server-on-aws">Configure PMM Server on AWS<a class="headerlink" href="#configure-pmm-server-on-aws" title="Permanent link">&para;</a></h1>
+<h1 id="configure-pmm-server-on-aws">Configure PMM Server on AWS<a data-markdown-ignore class="headerlink" href="#configure-pmm-server-on-aws" title="Permanent link">&para;</a></h1>
 <p>Complete the essential security configuration, user management, and ongoing maintenance for your PMM Server deployment on AWS.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>Before configuring your PMM Server, ensure you have:</p>
 <ul>
 <li>completed <a href="plan_aws.html">planning your PMM Server deployment</a> including instance sizing, storage, and network requirements</li>
@@ -16606,17 +16606,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>completed the <a href="deploy_aws.html#initial-pmm-server-access">initial login and changed default credentials</a></li>
 <li>your PMM Server instance running and accessible via HTTPS</li>
 </ul>
-<h2 id="secure-your-deployment">Secure your deployment<a class="headerlink" href="#secure-your-deployment" title="Permanent link">&para;</a></h2>
-<h3 id="configure-ssltls">Configure SSL/TLS<a class="headerlink" href="#configure-ssltls" title="Permanent link">&para;</a></h3>
+<h2 id="secure-your-deployment">Secure your deployment<a data-markdown-ignore class="headerlink" href="#secure-your-deployment" title="Permanent link">&para;</a></h2>
+<h3 id="configure-ssltls">Configure SSL/TLS<a data-markdown-ignore class="headerlink" href="#configure-ssltls" title="Permanent link">&para;</a></h3>
 <p>Replace the self-signed certificate with a proper SSL certificate for production.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Let&rsquo;s Encrypt certificate</label><label for="__tabbed_1_2">Commercial certificate</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Let&rsquo;s Encrypt certificate</label><label for="__tabbed_1_2">Commercial certificate</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">If you want to use a free Let&rsquo;s Encrypt certificate:</p>
 <ol>
 <li>Make sure that the domain name is pointing to your PMM Server&rsquo;s IP address.</li>
 <li>Install and configure:
-<div class="highlight"><pre><span></span><code><span class="c1"># Install certbot</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Install certbot</span>
 sudo<span class="w"> </span>apt<span class="w"> </span>update
 sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>certbot
 
@@ -16642,13 +16642,13 @@ systemctl<span class="w"> </span>--user<span class="w"> </span>start<span class=
 <ol>
 <li>
 <p>Upload certificate files:
-   <div class="highlight"><pre><span></span><code>scp<span class="w"> </span>-i<span class="w"> </span>/path/to/your-key.pem<span class="w"> </span>certificate.crt<span class="w"> </span>admin@&lt;instance-ip&gt;:/tmp/
+   <div class="language-bash highlight"><pre><span></span><code>scp<span class="w"> </span>-i<span class="w"> </span>/path/to/your-key.pem<span class="w"> </span>certificate.crt<span class="w"> </span>admin@&lt;instance-ip&gt;:/tmp/
 scp<span class="w"> </span>-i<span class="w"> </span>/path/to/your-key.pem<span class="w"> </span>private.key<span class="w"> </span>admin@&lt;instance-ip&gt;:/tmp/
 </code></pre></div></p>
 </li>
 <li>
 <p>Install certificates:
-   <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>mv<span class="w"> </span>/tmp/certificate.crt<span class="w"> </span>/home/admin/volume/srv/nginx/
+   <div class="language-bash highlight"><pre><span></span><code>sudo<span class="w"> </span>mv<span class="w"> </span>/tmp/certificate.crt<span class="w"> </span>/home/admin/volume/srv/nginx/
 sudo<span class="w"> </span>mv<span class="w"> </span>/tmp/private.key<span class="w"> </span>/home/admin/volume/srv/nginx/certificate.key
 sudo<span class="w"> </span>chown<span class="w"> </span>admin:admin<span class="w"> </span>/home/admin/volume/srv/nginx/certificate.*
 sudo<span class="w"> </span>chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/home/admin/volume/srv/nginx/certificate.*
@@ -16659,9 +16659,9 @@ systemctl<span class="w"> </span>--user<span class="w"> </span>restart<span clas
 </div>
 </div>
 </div>
-<h3 id="harden-network-access">Harden network access<a class="headerlink" href="#harden-network-access" title="Permanent link">&para;</a></h3>
+<h3 id="harden-network-access">Harden network access<a data-markdown-ignore class="headerlink" href="#harden-network-access" title="Permanent link">&para;</a></h3>
 <p>Configure the operating system-level firewall on your PMM Server instance to further restrict access to required ports. This adds an additional layer of security beyond AWS Security Groups.</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># SSH to PMM Server</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># SSH to PMM Server</span>
 ssh<span class="w"> </span>-i<span class="w"> </span>/path/to/your-key.pem<span class="w"> </span>admin@&lt;your-instance-ip&gt;
 
 <span class="c1"># Configure firewall rules</span>
@@ -16669,7 +16669,7 @@ sudo<span class="w"> </span>ufw<span class="w"> </span>allow<span class="w"> </s
 sudo<span class="w"> </span>ufw<span class="w"> </span>allow<span class="w"> </span><span class="m">443</span>/tcp<span class="w">   </span><span class="c1"># HTTPS PMM interface</span>
 sudo<span class="w"> </span>ufw<span class="w"> </span>--force<span class="w"> </span><span class="nb">enable</span>
 </code></pre></div>
-<h2 id="manage-users-and-access">Manage users and access<a class="headerlink" href="#manage-users-and-access" title="Permanent link">&para;</a></h2>
+<h2 id="manage-users-and-access">Manage users and access<a data-markdown-ignore class="headerlink" href="#manage-users-and-access" title="Permanent link">&para;</a></h2>
 <p class="power-number">After the initial setup, create additional user accounts in PMM for your team members. Follow the principle of least privilege when assigning user roles.</p>
 <ol>
 <li>Go to <strong>Users and access &gt; Users</strong>.</li>
@@ -16685,9 +16685,9 @@ sudo<span class="w"> </span>ufw<span class="w"> </span>--force<span class="w"> <
 <p>Limit access based on job responsibilities and use viewer accounts for stakeholders who only need to see metrics.</p>
 </li>
 </ol>
-<h2 id="configure-network-and-ip">Configure network and IP<a class="headerlink" href="#configure-network-and-ip" title="Permanent link">&para;</a></h2>
+<h2 id="configure-network-and-ip">Configure network and IP<a data-markdown-ignore class="headerlink" href="#configure-network-and-ip" title="Permanent link">&para;</a></h2>
 <p>By default, your EC2 instance will have a private IP for internal VPC network access. You can configure your PMM Server to use only a private IP or a static Elastic IP.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Use private IP only</label><label for="__tabbed_2_2">Use Elastic IP</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Use private IP only</label><label for="__tabbed_2_2">Use Elastic IP</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number"><strong>During EC2 instance creation:</strong></p>
@@ -16723,8 +16723,8 @@ sudo<span class="w"> </span>ufw<span class="w"> </span>--force<span class="w"> <
 </div>
 </div>
 <p>For detailed information on EC2 instance IP addressing, see the <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-instance-addressing.html">AWS documentation on using instance addressing</a>.</p>
-<h2 id="expand-storage-capacity">Expand storage capacity<a class="headerlink" href="#expand-storage-capacity" title="Permanent link">&para;</a></h2>
-<h3 id="resize-pmm-data-volume">Resize PMM data volume<a class="headerlink" href="#resize-pmm-data-volume" title="Permanent link">&para;</a></h3>
+<h2 id="expand-storage-capacity">Expand storage capacity<a data-markdown-ignore class="headerlink" href="#expand-storage-capacity" title="Permanent link">&para;</a></h2>
+<h3 id="resize-pmm-data-volume">Resize PMM data volume<a data-markdown-ignore class="headerlink" href="#resize-pmm-data-volume" title="Permanent link">&para;</a></h3>
 <p class="power-number">When monitoring more hosts or extending data retention, you may need additional storage space:</p>
 <ol>
 <li>
@@ -16732,7 +16732,7 @@ sudo<span class="w"> </span>ufw<span class="w"> </span>--force<span class="w"> <
 </li>
 <li>
 <p>Expand the file system to use the additional space:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># SSH to your PMM instance</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># SSH to your PMM instance</span>
 ssh<span class="w"> </span>-i<span class="w"> </span>/path/to/your-key.pem<span class="w"> </span>admin@&lt;pmm-server-ip&gt;
 
 <span class="c1"># Verify the volume size increase was detected</span>
@@ -16758,7 +16758,7 @@ df<span class="w"> </span>-h<span class="w"> </span>/home/admin/volume
 <p>PMM automatically detects the storage increase within ~5 minutes and adjusts its configuration.</p>
 </li>
 </ol>
-<h3 id="resize-root-volume">Resize root volume<a class="headerlink" href="#resize-root-volume" title="Permanent link">&para;</a></h3>
+<h3 id="resize-root-volume">Resize root volume<a data-markdown-ignore class="headerlink" href="#resize-root-volume" title="Permanent link">&para;</a></h3>
 <p class="power-number">If the root filesystem runs low on space:</p>
 <ol>
 <li>Increase the root EBS volume in the AWS Console.</li>
@@ -16767,13 +16767,13 @@ df<span class="w"> </span>-h<span class="w"> </span>/home/admin/volume
 <ul>
 <li>
 <p>Log in to the PMM EC2 instance and verify that the disk capacity has increased. For example, if you have expanded disk from 8G to 10G, <code>dmesg</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># dmesg | grep &quot;capacity change&quot;</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># dmesg | grep &quot;capacity change&quot;</span>
 <span class="o">[</span><span class="m">63175</span>.044762<span class="o">]</span><span class="w"> </span>nvme0n1:<span class="w"> </span>detected<span class="w"> </span>capacity<span class="w"> </span>change<span class="w"> </span>from<span class="w"> </span><span class="m">8589934592</span><span class="w"> </span>to<span class="w"> </span><span class="m">10737418240</span>
 </code></pre></div>
 </li>
 <li>
 <p>Use the <code>lsblk</code> command to see that our disk size has been identified by the kernel correctly, but LVM2 is not yet aware of the new size:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># lsblk</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># lsblk</span>
 NAME<span class="w">                      </span>MAJ:MIN<span class="w"> </span>RM<span class="w">   </span>SIZE<span class="w"> </span>RO<span class="w"> </span>TYPE<span class="w"> </span>MOUNTPOINT
 nvme0n1<span class="w">                   </span><span class="m">259</span>:1<span class="w">    </span><span class="m">0</span><span class="w">    </span>10G<span class="w">  </span><span class="m">0</span><span class="w"> </span>disk
 └─nvme0n1p1<span class="w">               </span><span class="m">259</span>:2<span class="w">    </span><span class="m">0</span><span class="w">     </span>8G<span class="w">  </span><span class="m">0</span><span class="w"> </span>part<span class="w"> </span>/
@@ -16782,13 +16782,13 @@ nvme0n1<span class="w">                   </span><span class="m">259</span>:1<sp
 </li>
 <li>
 <p>For volumes that have a partition, such as the root volume shown in the previous step, use the <code>growpart</code> command to extend the partition:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># growpart /dev/nvme0n1 1</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># growpart /dev/nvme0n1 1</span>
 CHANGED:<span class="w"> </span><span class="nv">partition</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">start</span><span class="o">=</span><span class="m">2048</span><span class="w"> </span>old:<span class="w"> </span><span class="nv">size</span><span class="o">=</span><span class="m">16775168</span><span class="w"> </span><span class="nv">end</span><span class="o">=</span><span class="m">16777216</span><span class="w"> </span>new:<span class="w"> </span><span class="nv">size</span><span class="o">=</span><span class="m">20969439</span><span class="w"> </span><span class="nv">end</span><span class="o">=</span><span class="m">20971487</span>
 </code></pre></div>
 </li>
 <li>
 <p>Verify that the partition reflects the increased volume size, use the <code>lsblk</code> command again:</p>
-<div class="highlight"><pre><span></span><code># lsblk
+<div class="language-text highlight"><pre><span></span><code># lsblk
 NAME                      MAJ:MIN RM   SIZE RO TYPE MOUNTPOINT
 nvme0n1                   259:1    0    10G  0 disk
 └─nvme0n1p1               259:2    0    10G  0 part /
@@ -16797,7 +16797,7 @@ nvme0n1                   259:1    0    10G  0 disk
 </li>
 <li>
 <p>Extend the XFS file system on the root volume by <code>xfs_growfs</code> command:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># xfs_growfs -d /</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># xfs_growfs -d /</span>
 meta-data<span class="o">=</span>/dev/nvme0n1p1<span class="w">         </span><span class="nv">isize</span><span class="o">=</span><span class="m">512</span><span class="w">    </span><span class="nv">agcount</span><span class="o">=</span><span class="m">4</span>,<span class="w"> </span><span class="nv">agsize</span><span class="o">=</span><span class="m">524224</span><span class="w"> </span><span class="nv">blks</span>
 <span class="w">        </span><span class="o">=</span><span class="w">                       </span><span class="nv">sectsz</span><span class="o">=</span><span class="m">512</span><span class="w">   </span><span class="nv">attr</span><span class="o">=</span><span class="m">2</span>,<span class="w"> </span><span class="nv">projid32bit</span><span class="o">=</span><span class="nv">1</span>
 <span class="w">        </span><span class="o">=</span><span class="w">                       </span><span class="nv">crc</span><span class="o">=</span><span class="m">1</span><span class="w">        </span><span class="nv">finobt</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="nv">spinodes</span><span class="o">=</span><span class="m">0</span>
@@ -16812,7 +16812,7 @@ data<span class="w"> </span>blocks<span class="w"> </span>changed<span class="w"
 </li>
 <li>
 <p>Verify that file system reflects the increased volume size:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># df -hT /</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># df -hT /</span>
 Filesystem<span class="w">     </span>Type<span class="w">  </span>Size<span class="w">  </span>Used<span class="w"> </span>Avail<span class="w"> </span>Use%<span class="w"> </span>Mounted<span class="w"> </span>on
 /dev/nvme0n1p1<span class="w"> </span>xfs<span class="w">    </span>10G<span class="w">  </span><span class="m">5</span>,6G<span class="w">  </span><span class="m">4</span>,5G<span class="w">  </span><span class="m">56</span>%<span class="w"> </span>/
 </code></pre></div>
@@ -16820,7 +16820,7 @@ Filesystem<span class="w">     </span>Type<span class="w">  </span>Size<span cla
 </ul>
 </li>
 </ol>
-<h3 id="upgrade-ec2-instance-class">Upgrade EC2 instance class<a class="headerlink" href="#upgrade-ec2-instance-class" title="Permanent link">&para;</a></h3>
+<h3 id="upgrade-ec2-instance-class">Upgrade EC2 instance class<a data-markdown-ignore class="headerlink" href="#upgrade-ec2-instance-class" title="Permanent link">&para;</a></h3>
 <p>Scale your PMM Server by upgrading to a larger instance when CPU or memory usage becomes a bottleneck. </p>
 <p>PMM fully supports resizing EC2 instances, as long as you follow the steps outlined in the <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-resize.html">AWS EC2 resizing guide</a>.</p>
 <div class="admonition note">
@@ -16846,29 +16846,29 @@ Filesystem<span class="w">     </span>Type<span class="w">  </span>Size<span cla
 <p>Choose <strong>Apply</strong> to accept the new settings and start the stopped instance.</p>
 </li>
 </ol>
-<h2 id="configure-pmm-clients">Configure PMM Clients<a class="headerlink" href="#configure-pmm-clients" title="Permanent link">&para;</a></h2>
-<h3 id="set-server-url">Set server URL<a class="headerlink" href="#set-server-url" title="Permanent link">&para;</a></h3>
+<h2 id="configure-pmm-clients">Configure PMM Clients<a data-markdown-ignore class="headerlink" href="#configure-pmm-clients" title="Permanent link">&para;</a></h2>
+<h3 id="set-server-url">Set server URL<a data-markdown-ignore class="headerlink" href="#set-server-url" title="Permanent link">&para;</a></h3>
 <p>Configure the PMM Server URL for client connections:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Public deployment</label><label for="__tabbed_3_2">Private deployment</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">Public deployment</label><label for="__tabbed_3_2">Private deployment</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><span class="nv">PMM_SERVER_URL</span><span class="o">=</span><span class="s2">&quot;https://&lt;elastic-ip-or-domain&gt;:443&quot;</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="nv">PMM_SERVER_URL</span><span class="o">=</span><span class="s2">&quot;https://&lt;elastic-ip-or-domain&gt;:443&quot;</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><span class="nv">PMM_SERVER_URL</span><span class="o">=</span><span class="s2">&quot;https://&lt;private-ip&gt;:443&quot;</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="nv">PMM_SERVER_URL</span><span class="o">=</span><span class="s2">&quot;https://&lt;private-ip&gt;:443&quot;</span>
 </code></pre></div>
 </div>
 </div>
 </div>
-<h3 id="configure-authentication">Configure authentication<a class="headerlink" href="#configure-authentication" title="Permanent link">&para;</a></h3>
+<h3 id="configure-authentication">Configure authentication<a data-markdown-ignore class="headerlink" href="#configure-authentication" title="Permanent link">&para;</a></h3>
 <p>PMM Client authentication uses the same credentials you set for the web interface:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Example PMM Client configuration command</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Example PMM Client configuration command</span>
 pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span>--server-url<span class="o">=</span>https://admin:your-password@&lt;pmm-server-ip&gt;:443
 </code></pre></div>
-<h3 id="test-connection">Test connection<a class="headerlink" href="#test-connection" title="Permanent link">&para;</a></h3>
+<h3 id="test-connection">Test connection<a data-markdown-ignore class="headerlink" href="#test-connection" title="Permanent link">&para;</a></h3>
 <p>Test PMM Client connectivity:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Test PMM Server connectivity</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Test PMM Server connectivity</span>
 curl<span class="w"> </span>-k<span class="w"> </span>https://&lt;pmm-server-ip&gt;:443/ping
 <span class="c1"># Expected response: &quot;OK&quot;</span>
 
@@ -16876,7 +16876,7 @@ curl<span class="w"> </span>-k<span class="w"> </span>https://&lt;pmm-server-ip&
 curl<span class="w"> </span>-k<span class="w"> </span>-u<span class="w"> </span>admin:your-password<span class="w"> </span>https://&lt;pmm-server-ip&gt;:443/v1/readyz
 <span class="c1"># Expected response: {&quot;status&quot;:&quot;ok&quot;}</span>
 </code></pre></div>
-<h2 id="back-up-and-restore">Back up and restore<a class="headerlink" href="#back-up-and-restore" title="Permanent link">&para;</a></h2>
+<h2 id="back-up-and-restore">Back up and restore<a data-markdown-ignore class="headerlink" href="#back-up-and-restore" title="Permanent link">&para;</a></h2>
 <p class="power-number">To restore PMM Server from a backup:</p>
 <ol>
 <li>
@@ -16899,13 +16899,13 @@ curl<span class="w"> </span>-k<span class="w"> </span>-u<span class="w"> </span>
 The restore process typically takes 5-15 minutes depending on volume size and AWS region performance.</p>
 </li>
 </ol>
-<h2 id="remove-pmm-server-from-aws">Remove PMM Server from AWS<a class="headerlink" href="#remove-pmm-server-from-aws" title="Permanent link">&para;</a></h2>
+<h2 id="remove-pmm-server-from-aws">Remove PMM Server from AWS<a data-markdown-ignore class="headerlink" href="#remove-pmm-server-from-aws" title="Permanent link">&para;</a></h2>
 <div class="admonition danger">
 <p class="admonition-title">Data loss warning</p>
 <p>Instance termination permanently deletes all data. Ensure you have completed all backup procedures before terminating an instance.</p>
 </div>
 <p>To permanently delete your PMM Server instance and clean up resources:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">From the AWS console (UI)</label><label for="__tabbed_4_2">From AWS CLI</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_4_1">From the AWS console (UI)</label><label for="__tabbed_4_2">From AWS CLI</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Use the AWS console for a visual, step-by-step termination process:</p>
@@ -16931,33 +16931,33 @@ The restore process typically takes 5-15 minutes depending on volume size and AW
 <ol>
 <li>
 <p>Create a final backup:
-   <div class="highlight"><pre><span></span><code>aws<span class="w"> </span>ec2<span class="w"> </span>create-snapshot<span class="w"> </span>--volume-id<span class="w"> </span><span class="nv">$DATA_VOLUME_ID</span><span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Final backup before termination&quot;</span>
+   <div class="language-bash highlight"><pre><span></span><code>aws<span class="w"> </span>ec2<span class="w"> </span>create-snapshot<span class="w"> </span>--volume-id<span class="w"> </span><span class="nv">$DATA_VOLUME_ID</span><span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Final backup before termination&quot;</span>
 </code></pre></div></p>
 </li>
 <li>
 <p>Disconnect all PMM clients:
-   <div class="highlight"><pre><span></span><code><span class="c1"># On each monitored server</span>
+   <div class="language-bash highlight"><pre><span></span><code><span class="c1"># On each monitored server</span>
 pmm-admin<span class="w"> </span>remove<span class="w"> </span>--all
 </code></pre></div></p>
 </li>
 <li>
 <p>Export configuration:
-   <div class="highlight"><pre><span></span><code>podman<span class="w">  </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>pmm-admin<span class="w"> </span>summary<span class="w"> </span>&gt;<span class="w"> </span>pmm-final-config.txt
+   <div class="language-bash highlight"><pre><span></span><code>podman<span class="w">  </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>pmm-admin<span class="w"> </span>summary<span class="w"> </span>&gt;<span class="w"> </span>pmm-final-config.txt
 </code></pre></div></p>
 </li>
 <li>
 <p>Stop PMM services:
-   <div class="highlight"><pre><span></span><code>podman<span class="w"> </span>stop<span class="w"> </span>pmm-server
+   <div class="language-bash highlight"><pre><span></span><code>podman<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Terminate the instance:
-   <div class="highlight"><pre><span></span><code>aws<span class="w"> </span>ec2<span class="w"> </span>terminate-instances<span class="w"> </span>--instance-ids<span class="w"> </span>i-1234567890abcdef0
+   <div class="language-bash highlight"><pre><span></span><code>aws<span class="w"> </span>ec2<span class="w"> </span>terminate-instances<span class="w"> </span>--instance-ids<span class="w"> </span>i-1234567890abcdef0
 </code></pre></div></p>
 </li>
 <li>
 <p>Clean up AWS resources (optional):
-   <div class="highlight"><pre><span></span><code><span class="c1"># Release Elastic IP if allocated</span>
+   <div class="language-bash highlight"><pre><span></span><code><span class="c1"># Release Elastic IP if allocated</span>
 aws<span class="w"> </span>ec2<span class="w"> </span>release-address<span class="w"> </span>--allocation-id<span class="w"> </span>eipalloc-12345678
 </code></pre></div></p>
 </li>
@@ -16965,7 +16965,7 @@ aws<span class="w"> </span>ec2<span class="w"> </span>release-address<span class
 </div>
 </div>
 </div>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <p>With your PMM Server fully configured and secured:</p>
 <ul>
 <li><a href="../../../install-pmm-client/index.html">Configure PMM clients</a> to start monitoring your infrastructure</li>

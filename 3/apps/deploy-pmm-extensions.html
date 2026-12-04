@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/apps/deploy-pmm-extensions.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/apps/deploy-pmm-extensions.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/apps/deploy-pmm-extensions.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16312,13 +16312,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="set-up-apps-deploy-pmm-extensions-with-docker">Set up Apps: Deploy PMM Extensions with Docker<a class="headerlink" href="#set-up-apps-deploy-pmm-extensions-with-docker" title="Permanent link">&para;</a></h1>
+<h1 id="set-up-apps-deploy-pmm-extensions-with-docker">Set up Apps: Deploy PMM Extensions with Docker<a data-markdown-ignore class="headerlink" href="#set-up-apps-deploy-pmm-extensions-with-docker" title="Permanent link">&para;</a></h1>
 <div class="admonition warning">
 <p class="admonition-title">This feature is in Tech Preview</p>
 <p>This feature is not yet production-ready. Use it only for testing and feedback.</p>
 </div>
 <p>Deploy PMM Extensions to enable <a href="index.html">database management apps</a> in PMM. These apps enable you to run operations on your database hosts directly from PMM, without SSH access.</p>
-<h2 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
+<h2 id="limitations">Limitations<a data-markdown-ignore class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
 <p>You cannot deploy PMM Extensions on:</p>
 <ul>
 <li>AMI deployments, because PMM Extensions is only available as a Docker container.</li>
@@ -16326,21 +16326,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>arm64 or other non-amd64 architectures.</li>
 <li><a href="../install-pmm/HA.html">PMM HA</a> or external PostgreSQL deployments.</li>
 </ul>
-<h2 id="check-versions-before-deploying">Check versions before deploying<a class="headerlink" href="#check-versions-before-deploying" title="Permanent link">&para;</a></h2>
+<h2 id="check-versions-before-deploying">Check versions before deploying<a data-markdown-ignore class="headerlink" href="#check-versions-before-deploying" title="Permanent link">&para;</a></h2>
 <p>PMM Server and PMM Extensions must run on the same version. If they don&rsquo;t match, the app pages show a warning with both versions.</p>
 <p>Both containers use a single version tag, <code>PMM_IMAGE_TAG</code>. The default is <code>3</code>, which pulls the latest 3.x release. To run a specific version, set it in <code>.env</code> before starting the containers:</p>
-<div class="highlight"><pre><span></span><code><span class="na">PMM_IMAGE_TAG</span><span class="o">=</span><span class="s">3.10.0</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="na">PMM_IMAGE_TAG</span><span class="o">=</span><span class="s">3.10.0</span>
 </code></pre></div>
 <p>If your environment pulls images from a registry other than Docker Hub, change the two <code>image:</code> lines in the <code>docker-compose.yml</code> file on this page to point to your registry. Use the same version for both images.</p>
-<h2 id="deploy-pmm-extensions">Deploy PMM Extensions<a class="headerlink" href="#deploy-pmm-extensions" title="Permanent link">&para;</a></h2>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Existing PMM install</label><label for="__tabbed_1_2">New PMM install</label></div>
+<h2 id="deploy-pmm-extensions">Deploy PMM Extensions<a data-markdown-ignore class="headerlink" href="#deploy-pmm-extensions" title="Permanent link">&para;</a></h2>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Existing PMM install</label><label for="__tabbed_1_2">New PMM install</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">You can&rsquo;t add PMM Extensions to a running PMM container, because PMM applies its configuration at startup. Instead, recreate the <code>pmm-server</code> container with the new settings. Your existing data volume stays as it is, and the only downtime is a single PMM restart:</p>
 <ol>
 <li>
 <p>Add these environment variables to your <code>pmm-server</code> container:</p>
-<div class="highlight"><pre><span></span><code><span class="na">PMM_ENABLE_EXTENSIONS</span><span class="o">=</span><span class="s">1</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="na">PMM_ENABLE_EXTENSIONS</span><span class="o">=</span><span class="s">1</span>
 <span class="na">PMM_ENABLE_NOMAD</span><span class="o">=</span><span class="s">1</span>
 <span class="na">PMM_PUBLIC_ADDRESS</span><span class="o">=</span><span class="s">&lt;address PMM Clients use to reach this server&gt;</span>
 </code></pre></div>
@@ -16353,19 +16353,19 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Recreate the <code>pmm-server</code> container with these settings and start PMM Extensions. Your data in the <code>pmm-data</code> volume stays intact:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Docker Compose</label><label for="__tabbed_2_2">docker run</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Docker Compose</label><label for="__tabbed_2_2">docker run</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Remove the existing <code>pmm-server</code> container and let Compose take over. Compose manages its own <code>pmm-server</code> and will conflict with an existing one on container name and port.</p>
 <ol>
 <li>
 <p>Stop and remove the existing container. Your data in <code>pmm-data</code> is preserved:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Create a <code>docker-compose.yml</code> file with both services, then set <code>PMM_PUBLIC_ADDRESS</code> in <code>.env</code> and run <code>docker compose up -d</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">pmm-server</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">percona/pmm-server:${PMM_IMAGE_TAG:-3}</span>
 <span class="w">    </span><span class="nt">container_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pmm-server</span>
@@ -16415,10 +16415,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>Check which networks <code>pmm-server</code> is on:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>inspect<span class="w"> </span>pmm-server<span class="w"> </span>--format<span class="w"> </span><span class="s1">&#39;{{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{end}}&#39;</span>
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>inspect<span class="w"> </span>pmm-server<span class="w"> </span>--format<span class="w"> </span><span class="s1">&#39;{{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{end}}&#39;</span>
 </code></pre></div>
 <p>If the output lists a network other than <code>bridge</code>, such as <code>pmm-net</code> (created by the Easy-install script) or <code>pmm-network</code>, use that network in the following steps. Otherwise, create one:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>network<span class="w"> </span>create<span class="w"> </span>pmm-net
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>network<span class="w"> </span>create<span class="w"> </span>pmm-net
 </code></pre></div>
 </li>
 <li>
@@ -16426,12 +16426,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Stop and remove the existing container. Your data in <code>pmm-data</code> is preserved:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Start <code>pmm-server</code> with your existing options, the settings from steps 1 to 3, and the network from step 1. For example, for a default installation (replace <code>pmm-net</code> if your network has a different name):</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--network<span class="w"> </span>pmm-net<span class="w"> </span><span class="se">\</span>
@@ -16447,7 +16447,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Start the PMM Extensions container on the same network as <code>pmm-server</code>, using exactly <code>--name pmm-extensions</code>:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--name<span class="w"> </span>pmm-extensions<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--network<span class="w"> </span>pmm-net<span class="w"> </span><span class="se">\</span>
@@ -16476,14 +16476,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>Create an <code>.env</code> file with your settings. <code>PMM_PUBLIC_ADDRESS</code> is required. If you skip it, PMM Extensions starts but can&rsquo;t run tasks and won&rsquo;t show an error:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># To pin a specific version (default pulls the latest 3.x release):</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="c1"># To pin a specific version (default pulls the latest 3.x release):</span>
 <span class="c1"># PMM_IMAGE_TAG=3.10.0</span>
 <span class="na">PMM_PUBLIC_ADDRESS</span><span class="o">=</span><span class="s">&lt;address PMM Clients use to reach this server&gt;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Create a <code>docker-compose.yml</code> file with the following content:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">pmm-server</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">percona/pmm-server:${PMM_IMAGE_TAG:-3}</span>
 <span class="w">    </span><span class="nt">container_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pmm-server</span>
@@ -16527,33 +16527,33 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Start PMM Server and PMM Extensions together:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div>
 </li>
 </ol>
 </div>
 </div>
 </div>
-<h2 id="verify-the-deployment">Verify the deployment<a class="headerlink" href="#verify-the-deployment" title="Permanent link">&para;</a></h2>
+<h2 id="verify-the-deployment">Verify the deployment<a data-markdown-ignore class="headerlink" href="#verify-the-deployment" title="Permanent link">&para;</a></h2>
 <p class="power-number">After the containers start, confirm that PMM Extensions is running and integrated with PMM:</p>
 <ol>
 <li>
 <p>Check that both containers are running and healthy:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>ps
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>ps
 </code></pre></div>
 </li>
 <li>
 <p>Check that PMM Extensions responds. A <code>200</code> response means it is running:</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-sk<span class="w"> </span>-o<span class="w"> </span>/dev/null<span class="w"> </span>-w<span class="w"> </span><span class="s2">&quot;%{http_code}\n&quot;</span><span class="w"> </span>https://&lt;PMM_SERVER_ADDRESS&gt;/extensions/health
+<div class="language-bash highlight"><pre><span></span><code>curl<span class="w"> </span>-sk<span class="w"> </span>-o<span class="w"> </span>/dev/null<span class="w"> </span>-w<span class="w"> </span><span class="s2">&quot;%{http_code}\n&quot;</span><span class="w"> </span>https://&lt;PMM_SERVER_ADDRESS&gt;/extensions/health
 </code></pre></div>
 </li>
 <li>
 <p>Open PMM and check that the <strong>Apps</strong> menu appears in the sidebar, with <strong>MySQL Backups</strong> and <strong>Support diagnostics</strong> listed under it.</p>
 </li>
 </ol>
-<h2 id="back-up-the-pmm-extensions-state-volume">Back up the PMM Extensions state volume<a class="headerlink" href="#back-up-the-pmm-extensions-state-volume" title="Permanent link">&para;</a></h2>
+<h2 id="back-up-the-pmm-extensions-state-volume">Back up the PMM Extensions state volume<a data-markdown-ignore class="headerlink" href="#back-up-the-pmm-extensions-state-volume" title="Permanent link">&para;</a></h2>
 <p>The <code>pmm-extensions-state</code> volume holds the encryption key for PMM Extensions settings stored in <code>pmm-data</code>. Without it, a <code>pmm-data</code> backup is unusable, so back up both volumes together whenever you <a href="../install-pmm/install-pmm-server/deployment-options/docker/backup_container.html">back up the PMM Server container</a>.</p>
-<h2 id="disable-pmm-extensions">Disable PMM Extensions<a class="headerlink" href="#disable-pmm-extensions" title="Permanent link">&para;</a></h2>
+<h2 id="disable-pmm-extensions">Disable PMM Extensions<a data-markdown-ignore class="headerlink" href="#disable-pmm-extensions" title="Permanent link">&para;</a></h2>
 <p>Disabling PMM Extensions doesn&rsquo;t delete its data. PMM keeps the <code>pmm_extensions</code> database and its role on purpose, so you can turn PMM Extensions back on later without losing data.</p>
 <p class="power-number">To disable PMM Extensions:</p>
 <ol>

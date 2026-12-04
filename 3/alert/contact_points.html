@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/alert/contact_points.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/alert/contact_points.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/alert/contact_points.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16402,7 +16402,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="contact-points">Contact points<a class="headerlink" href="#contact-points" title="Permanent link">&para;</a></h1>
+<h1 id="contact-points">Contact points<a data-markdown-ignore class="headerlink" href="#contact-points" title="Permanent link">&para;</a></h1>
 <p>Contact points specify where Percona Alerting should deliver notifications for alerts. PMM can be configured via a Notification policy to send a notification to specified contact points whenever an alert is fired.</p>
 <p>Depending on the severity of an alert, you might want to send different alert notifications to different channels. For example, you can deliver common notifications via a Slack channel, but send an email notification for potentially critical issues.  </p>
 <p>Percona Alerting uses email as the default contact point but you can choose from a variety of other contact points, including Slack, Webhooks, PagerDuty, and more.</p>
@@ -16412,12 +16412,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Configure a contact point to define the email delivery options</li>
 </ol>
 <p>Contact points with invalid settings show a <strong>No Attempts</strong> status under <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 21h4c0 1.1-.9 2-2 2s-2-.9-2-2m11-2v1H3v-1l2-2v-6c0-3.1 2-5.8 5-6.7V4c0-1.1.9-2 2-2s2 .9 2 2v.3c3 .9 5 3.6 5 6.7v6zm-4-8c0-2.8-2.2-5-5-5s-5 2.2-5 5v7h10z"/></svg></span> <strong>Alerting &gt; Contact points</strong>.</p>
-<h2 id="configure-email-smtp-server-settings">Configure Email (SMTP) server settings<a class="headerlink" href="#configure-email-smtp-server-settings" title="Permanent link">&para;</a></h2>
+<h2 id="configure-email-smtp-server-settings">Configure Email (SMTP) server settings<a data-markdown-ignore class="headerlink" href="#configure-email-smtp-server-settings" title="Permanent link">&para;</a></h2>
 <p class="power-number">To use SMTP with a PMM Docker installation:</p>
 <ol>
 <li>
 <p>Create an <code>.env</code> file and populate it with your SMTP credentials (and other environment variables) as follows:</p>
-<p><div class="highlight"><pre><span></span><code>GF_SMTP_ENABLED=true
+<p><div class="language-text highlight"><pre><span></span><code>GF_SMTP_ENABLED=true
 GF_SMTP_HOST=smtp.gmail.com:587
 GF_SMTP_USER=email@domain.com
 GF_SMTP_PASSWORD=&lt;YOUR_SMTP_PASSWORD&gt;
@@ -16439,14 +16439,14 @@ Below is a summary of each environment variable above: </p>
 </li>
 <li>
 <p>Pass in the <code>.env</code> file to Docker run using the <code>--env-file</code> flag:
-    <div class="highlight"><pre><span></span><code>docker run --env-file=.env -p 443:8443 percona/pmm-server:3
+    <div class="language-text highlight"><pre><span></span><code>docker run --env-file=.env -p 443:8443 percona/pmm-server:3
 </code></pre></div>
     This command starts a docker container and will keep running as long as the container is also running. Stopping the command (e.g with Ctrl+C) will stop the container hence, subsequent commands should be run in a new terminal.</p>
 </li>
 </ol>
-<h2 id="restore-smtp-settings-following-an-upgrade">Restore SMTP settings following an upgrade<a class="headerlink" href="#restore-smtp-settings-following-an-upgrade" title="Permanent link">&para;</a></h2>
+<h2 id="restore-smtp-settings-following-an-upgrade">Restore SMTP settings following an upgrade<a data-markdown-ignore class="headerlink" href="#restore-smtp-settings-following-an-upgrade" title="Permanent link">&para;</a></h2>
 <p>If you configured PMM to use SMTP settings via environment variables, you do not need to do anything after an upgrade as your settings will be transferred.</p>
-<h2 id="configure-an-email-contact-point">Configure an Email contact point<a class="headerlink" href="#configure-an-email-contact-point" title="Permanent link">&para;</a></h2>
+<h2 id="configure-an-email-contact-point">Configure an Email contact point<a data-markdown-ignore class="headerlink" href="#configure-an-email-contact-point" title="Permanent link">&para;</a></h2>
 <p class="power-number">After configuring the SMTP settings, specify email delivery options for an Email contact point:</p>
 <ol>
 <li>Go to <strong>Alerts &gt; Contact points</strong>.</li>
@@ -16469,18 +16469,18 @@ Below is a summary of each environment variable above: </p>
     <img alt="!" src="../images/alerting-test-contact-point.png" /></li>
 <li>Click the <strong>Save contact point</strong> button at the bottom of the page. The contact point is now listed under <strong>Alerting &gt; Contact points</strong>.</li>
 </ol>
-<h3 id="create-additional-contact-points">Create additional contact points<a class="headerlink" href="#create-additional-contact-points" title="Permanent link">&para;</a></h3>
+<h3 id="create-additional-contact-points">Create additional contact points<a data-markdown-ignore class="headerlink" href="#create-additional-contact-points" title="Permanent link">&para;</a></h3>
 <p>In addition to Email contact points, you can add a variety of other contact points, including Slack, email, webhooks, PagerDuty, and more.</p>
 <p>Follow the steps above to create additional contact points. Different contact points require different configuration information. For example, for Slack, PMM requires the recipient information, the API token and the webhook URL, which you can get from your Slack administrator.</p>
-<h2 id="notification-policies">Notification policies<a class="headerlink" href="#notification-policies" title="Permanent link">&para;</a></h2>
+<h2 id="notification-policies">Notification policies<a data-markdown-ignore class="headerlink" href="#notification-policies" title="Permanent link">&para;</a></h2>
 <p>Notification policies determine how notifications (triggered by alerts) are routed to contact points by defining where, when, and how to send notifications.</p>
 <p>For example, you might specify a limit for the number of times a notification is sent during a certain period. This helps ensure that you don&rsquo;t spam your Slack channel with too many notifications about the same issue.</p>
-<h3 id="root-notification-policy">Root notification policy<a class="headerlink" href="#root-notification-policy" title="Permanent link">&para;</a></h3>
+<h3 id="root-notification-policy">Root notification policy<a data-markdown-ignore class="headerlink" href="#root-notification-policy" title="Permanent link">&para;</a></h3>
 <p>Percona Alerting comes pre-configured with a Notification Root Policy, which is the default notification policy. It uses the <strong>grafana-default-email</strong> contact point and is applied to all alerts that don’t have a custom notification policy assigned to them.</p>
-<h3 id="how-matching-works">How matching works<a class="headerlink" href="#how-matching-works" title="Permanent link">&para;</a></h3>
+<h3 id="how-matching-works">How matching works<a data-markdown-ignore class="headerlink" href="#how-matching-works" title="Permanent link">&para;</a></h3>
 <p>Policies can have one or more child policies. An alert matches if the alert’s labels match all the <strong>Matching Labels</strong> specified on the policy. For a list of available labels, see <a href="../reference/labels-reference.html">Labels reference</a>.</p>
 <p>Alerts that don&rsquo;t match any specific policies are handled by the root policy. The root policy also handles any alert rules for which the assigned custom notification policy has been deleted, to ensure notifications for existing alerts continue to be delivered.</p>
-<h3 id="edit-the-root-notification-policy">Edit the root notification policy<a class="headerlink" href="#edit-the-root-notification-policy" title="Permanent link">&para;</a></h3>
+<h3 id="edit-the-root-notification-policy">Edit the root notification policy<a data-markdown-ignore class="headerlink" href="#edit-the-root-notification-policy" title="Permanent link">&para;</a></h3>
 <p class="power-number">To edit the root notification policy:</p>
 <ol>
 <li>Go to <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 21h4c0 1.1-.9 2-2 2s-2-.9-2-2m11-2v1H3v-1l2-2v-6c0-3.1 2-5.8 5-6.7V4c0-1.1.9-2 2-2s2 .9 2 2v.3c3 .9 5 3.6 5 6.7v6zm-4-8c0-2.8-2.2-5-5-5s-5 2.2-5 5v7h10z"/></svg></span> <strong>Alerts &gt; Notification policies</strong> tab.</li>
@@ -16495,7 +16495,7 @@ Below is a summary of each environment variable above: </p>
 </li>
 <li>Click <strong>Save</strong> to save your changes.</li>
 </ol>
-<h3 id="create-a-new-notification-policy">Create a new notification policy<a class="headerlink" href="#create-a-new-notification-policy" title="Permanent link">&para;</a></h3>
+<h3 id="create-a-new-notification-policy">Create a new notification policy<a data-markdown-ignore class="headerlink" href="#create-a-new-notification-policy" title="Permanent link">&para;</a></h3>
 <p class="power-number">To create a new notification policy:</p>
 <ol>
 <li>

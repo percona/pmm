@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/index.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/index.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/index.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16294,9 +16294,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="install-pmm-server-with-podman">Install PMM Server with Podman<a class="headerlink" href="#install-pmm-server-with-podman" title="Permanent link">&para;</a></h1>
+<h1 id="install-pmm-server-with-podman">Install PMM Server with Podman<a data-markdown-ignore class="headerlink" href="#install-pmm-server-with-podman" title="Permanent link">&para;</a></h1>
 <p>Run PMM Server with Podman based on our <a href="https://hub.docker.com/r/percona/pmm-server">Docker image</a> when you need enhanced security, rootless container execution, or are working in environments where Docker daemon is not preferred. Podman provides improved security isolation while maintaining compatibility with Docker commands and workflows.</p>
-<h2 id="about-podman">About Podman<a class="headerlink" href="#about-podman" title="Permanent link">&para;</a></h2>
+<h2 id="about-podman">About Podman<a data-markdown-ignore class="headerlink" href="#about-podman" title="Permanent link">&para;</a></h2>
 <p>Podman is an open-source, daemonless container engine for developing, managing, and running Open Container Initiative (OCI) containers and container images on Linux systems. It is widely supported across Linux distributions and hosted on <a href="https://github.com/containers/podman">GitHub</a>.</p>
 <p>One of Podman&rsquo;s main benefits is that non-privileged users can run containers without elevated permissions. Podman is largely compatible with Docker commands. If needed, you can set an alias (<code>alias docker=podman</code>) and use familiar Docker workflows. </p>
 <p>Most Docker-based PMM steps work with Podman, but follow the Podman-specific update and systemd instructions in this topic.</p>
@@ -16311,29 +16311,29 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Recommended setup for best performance</p>
 <p>Percona recommends running PMM with Podman as a non-privileged user and as part of the provided systemd service. Systemd helps ensure that the service is actively running and offers logging and management functions, such as start, stop, and restart.</p>
 </div>
-<h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
+<h2 id="before-you-start">Before you start<a data-markdown-ignore class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
 <p class="power-number">Before installing PMM Server with Podman, ensure you have:</p>
 <ol>
 <li>Install <a href="https://podman.io/getting-started/installation">Podman</a>.</li>
 <li>Configure <a href="https://github.com/containers/podman/blob/main/docs/tutorials/rootless_tutorial.md">rootless</a> Podman.</li>
 <li>Create the Podman volume for PMM:
-  <div class="highlight"><pre><span></span><code>podman<span class="w"> </span>volume<span class="w"> </span>create<span class="w"> </span>pmm-data
+  <div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span>volume<span class="w"> </span>create<span class="w"> </span>pmm-data
 </code></pre></div></li>
 <li>Create the Podman network for PMM:
-  <div class="highlight"><pre><span></span><code>podman<span class="w"> </span>network<span class="w"> </span>create<span class="w"> </span>pmm_default
+  <div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span>network<span class="w"> </span>create<span class="w"> </span>pmm_default
 </code></pre></div></li>
 <li>Set up required system configurations:
-    <div class="highlight"><pre><span></span><code><span class="c1"># Allow non-root users to bind to privileged ports (required for port 443)        </span>
+    <div class="language-sh highlight"><pre><span></span><code><span class="c1"># Allow non-root users to bind to privileged ports (required for port 443)        </span>
 <span class="c1"># Make the setting persistent</span>
 <span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;net.ipv4.ip_unprivileged_port_start=443&quot;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>tee<span class="w"> </span>/etc/sysctl.d/99-pmm.conf
 sudo<span class="w"> </span>sysctl<span class="w"> </span>-p<span class="w"> </span>/etc/sysctl.d/99-pmm.conf
 </code></pre></div></li>
 </ol>
-<h2 id="log-driver-compatibility">Log driver compatibility<a class="headerlink" href="#log-driver-compatibility" title="Permanent link">&para;</a></h2>
+<h2 id="log-driver-compatibility">Log driver compatibility<a data-markdown-ignore class="headerlink" href="#log-driver-compatibility" title="Permanent link">&para;</a></h2>
 <p>When you run PMM Server as a systemd service with Podman, the default log driver is <code>journald</code>. This makes container logs persistent and queryable via <code>journalctl</code>.</p>
 <p>Avoid <code>--log-driver passthrough</code>. Podman&rsquo;s passthrough driver passes the host&rsquo;s stdio file descriptors directly into the container, which makes <code>/dev/stdin</code>, <code>/dev/stdout</code>, and <code>/dev/stderr</code> unavailable inside the container. </p>
 <p>PMM Server references <code>/dev/stderr</code> in its nginx configuration, so the startup check fails with:</p>
-<div class="highlight"><pre><span></span><code>[emerg] open() &quot;/dev/stderr&quot; failed (6: No such device or address)
+<div class="language-text highlight"><pre><span></span><code>[emerg] open() &quot;/dev/stderr&quot; failed (6: No such device or address)
 nginx: configuration file /etc/nginx/nginx.conf test failed
 </code></pre></div>
 <p>Use one of these log drivers instead:</p>
@@ -16341,17 +16341,17 @@ nginx: configuration file /etc/nginx/nginx.conf test failed
 <li><code>journald</code>: persistent logs, queryable with <code>journalctl -u pmm-server</code> (recommended)</li>
 <li><code>none</code>: disables logging</li>
 </ul>
-<h2 id="install-pmm-server-as-a-systemd-service">Install PMM Server as a systemd service<a class="headerlink" href="#install-pmm-server-as-a-systemd-service" title="Permanent link">&para;</a></h2>
+<h2 id="install-pmm-server-as-a-systemd-service">Install PMM Server as a systemd service<a data-markdown-ignore class="headerlink" href="#install-pmm-server-as-a-systemd-service" title="Permanent link">&para;</a></h2>
 <p class="power-number">To upgrade PMM Server, you manually update the <code>PMM_IMAGE</code> in the environment file and restart the PMM Server service. Systemd then automatically manages the container replacement.</p>
 <ol>
 <li>
 <p>Create directories for configuration files if they don&rsquo;t exist:</p>
-<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/.config/systemd/user/
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>~/.config/systemd/user/
 </code></pre></div>
 </li>
 <li>
 <p>Create PMM Server service file at <code>~/.config/systemd/user/pmm-server.service</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="o">[</span>Unit<span class="o">]</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="o">[</span>Unit<span class="o">]</span>
 <span class="nv">Description</span><span class="o">=</span>pmm-server
 <span class="nv">Wants</span><span class="o">=</span>network-online.target
 <span class="nv">After</span><span class="o">=</span>network-online.target
@@ -16378,12 +16378,12 @@ nginx: configuration file /etc/nginx/nginx.conf test failed
 </li>
 <li>
 <p>Create the environment file at <code>~/.config/systemd/user/pmm-server.env</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="nv">PMM_IMAGE</span><span class="o">=</span>docker.io/percona/pmm-server:3
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">PMM_IMAGE</span><span class="o">=</span>docker.io/percona/pmm-server:3
 </code></pre></div>
 </li>
 <li>
 <p>Enable and start the PMM Server service:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
@@ -16391,7 +16391,7 @@ nginx: configuration file /etc/nginx/nginx.conf test failed
 </li>
 </ol>
 <p>For information on manually upgrading, see <a href="../../../../pmm-upgrade/upgrade_podman.html">Upgrade PMM Server using Podman</a>.</p>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../docker/index.html">Docker installation alternative</a> </li>
 <li><a href="https://hub.docker.com/r/percona/pmm-server/tags">Available image tags</a></li>
@@ -16402,7 +16402,7 @@ nginx: configuration file /etc/nginx/nginx.conf test failed
 <li><a href="../../../install-pmm-client/index.html">Install PMM Client</a> </li>
 </ul>
 <div hidden>
-<div class="highlight"><pre><span></span><code><span class="c1"># first pull can take time</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># first pull can take time</span>
 timeout<span class="w"> </span><span class="m">60</span><span class="w"> </span>podman<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--condition<span class="o">=</span>running<span class="w"> </span>pmm-server
 </code></pre></div>
 </div>

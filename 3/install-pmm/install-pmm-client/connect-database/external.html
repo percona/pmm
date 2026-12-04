@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/external.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/external.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/external.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16428,19 +16428,19 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="connect-an-external-instance-to-pmm">Connect an external instance to PMM<a class="headerlink" href="#connect-an-external-instance-to-pmm" title="Permanent link">&para;</a></h1>
-<h2 id="add-general-external-services">Add general external services<a class="headerlink" href="#add-general-external-services" title="Permanent link">&para;</a></h2>
+<h1 id="connect-an-external-instance-to-pmm">Connect an external instance to PMM<a data-markdown-ignore class="headerlink" href="#connect-an-external-instance-to-pmm" title="Permanent link">&para;</a></h1>
+<h2 id="add-general-external-services">Add general external services<a data-markdown-ignore class="headerlink" href="#add-general-external-services" title="Permanent link">&para;</a></h2>
 <p>You can collect metrics from an external (custom) exporter on a node when:</p>
 <ul>
 <li>there is already a pmm-agent instance running and,</li>
 <li>this node has been <a href="../index.html">configured</a> using the <code>pmm-admin config</code> command.</li>
 </ul>
-<h3 id="usage">Usage<a class="headerlink" href="#usage" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span>--service-name<span class="o">=</span>&lt;service-name&gt;<span class="w"> </span>--listen-port<span class="o">=</span>&lt;listen-port&gt;<span class="w"> </span>--metrics-path<span class="o">=</span>&lt;metrics-path&gt;<span class="w"> </span>--scheme<span class="o">=</span>&lt;scheme&gt;
+<h3 id="usage">Usage<a data-markdown-ignore class="headerlink" href="#usage" title="Permanent link">&para;</a></h3>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span>--service-name<span class="o">=</span>&lt;service-name&gt;<span class="w"> </span>--listen-port<span class="o">=</span>&lt;listen-port&gt;<span class="w"> </span>--metrics-path<span class="o">=</span>&lt;metrics-path&gt;<span class="w"> </span>--scheme<span class="o">=</span>&lt;scheme&gt;
 </code></pre></div>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external-serverless<span class="w"> </span>--external-name<span class="o">=</span>&lt;external-service-name&gt;<span class="w"> </span>--host<span class="o">=</span>&lt;hostname&gt;<span class="w"> </span>--listen-port<span class="o">=</span>&lt;listen-port&gt;<span class="w"> </span>--metrics-path<span class="o">=</span>&lt;metrics-path&gt;<span class="w"> </span>--scheme<span class="o">=</span>&lt;scheme&gt;
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external-serverless<span class="w"> </span>--external-name<span class="o">=</span>&lt;external-service-name&gt;<span class="w"> </span>--host<span class="o">=</span>&lt;hostname&gt;<span class="w"> </span>--listen-port<span class="o">=</span>&lt;listen-port&gt;<span class="w"> </span>--metrics-path<span class="o">=</span>&lt;metrics-path&gt;<span class="w"> </span>--scheme<span class="o">=</span>&lt;scheme&gt;
 </code></pre></div>
-<h2 id="tls-certificate-verification">TLS certificate verification<a class="headerlink" href="#tls-certificate-verification" title="Permanent link">&para;</a></h2>
+<h2 id="tls-certificate-verification">TLS certificate verification<a data-markdown-ignore class="headerlink" href="#tls-certificate-verification" title="Permanent link">&para;</a></h2>
 <p>When connecting to external services over HTTPS, PMM performs TLS certificate validation by default to ensure secure connections. However, in some scenarios you may need to skip this validation. Use the <code>--tls-skip-verify</code> flag when monitoring services with:</p>
 <ul>
 <li>self-signed certificates</li>
@@ -16453,8 +16453,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Security warning</p>
 <p>Using <code>--skip-tls-verify</code> disables TLS certificate validation and should only be used in development environments or when connecting to trusted services with certificate issues. This makes connections vulnerable to man-in-the-middle attacks.</p>
 </div>
-<h2 id="examples-with-tls-skip-verification">Examples with TLS skip verification<a class="headerlink" href="#examples-with-tls-skip-verification" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="c1"># 🆕 External service with TLS verification skipped</span>
+<h2 id="examples-with-tls-skip-verification">Examples with TLS skip verification<a data-markdown-ignore class="headerlink" href="#examples-with-tls-skip-verification" title="Permanent link">&para;</a></h2>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># 🆕 External service with TLS verification skipped</span>
 pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span>--listen-port<span class="o">=</span><span class="m">8008</span><span class="w"> </span>--scheme<span class="o">=</span>https<span class="w"> </span>--tls-skip-verify
 
 <span class="c1"># 🆕 External serverless with TLS verification skipped  </span>
@@ -16463,7 +16463,7 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>external-serverless<
 <span class="c1"># 🆕 HAProxy with TLS verification skipped (useful for PostgreSQL Operator deployments)</span>
 pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span>--listen-port<span class="o">=</span><span class="m">8404</span><span class="w"> </span>--scheme<span class="o">=</span>https<span class="w"> </span>--tls-skip-verify
 </code></pre></div>
-<h2 id="get-data-from-external-exporters">Get data from external exporters<a class="headerlink" href="#get-data-from-external-exporters" title="Permanent link">&para;</a></h2>
+<h2 id="get-data-from-external-exporters">Get data from external exporters<a data-markdown-ignore class="headerlink" href="#get-data-from-external-exporters" title="Permanent link">&para;</a></h2>
 <p>There two ways to get metrics from other exporters:</p>
 <ul>
 <li>
@@ -16478,20 +16478,20 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="
 <p><img alt="Connection schema of external exporter" src="../../../images/PMM_External_Exporter_Schema.jpg" /></p>
 <p>Connection schema of external serverless exporter:</p>
 <p><img alt="Connection schema of external serverless exporter" src="../../../images/PMM_External_Serverless_Exporter_Schema.jpg" /></p>
-<h2 id="add-a-service-not-supported-by-pmm">Add a service not supported by PMM<a class="headerlink" href="#add-a-service-not-supported-by-pmm" title="Permanent link">&para;</a></h2>
+<h2 id="add-a-service-not-supported-by-pmm">Add a service not supported by PMM<a data-markdown-ignore class="headerlink" href="#add-a-service-not-supported-by-pmm" title="Permanent link">&para;</a></h2>
 <p>PMM can collect any metrics in <a href="https://openmetrics.io">Open metrics</a> or <a href="https://prometheus.io/docs/instrumenting/exposition_formats/">Prometheus exposition</a> format. You must specify the host and port of these metrics using the <code>pmm-admin add external</code> or <code>pmm-admin add external-serverless</code> commands.</p>
 <p>From this point, PMM will collect and store available metrics.</p>
 <p>To browse and visualize collected metrics as a first step, we can look at the Advanced Data Exploration dashboard and select informative services and metrics.</p>
 <p><img alt="Advanced Data Exploration dashboard" src="../../../images/PMM_Advanced_Data_Exploration.jpg" /></p>
 <p>Another way is to create a <a href="https://grafana.com/docs/grafana/latest/best-practices/best-practices-for-creating-dashboards/">new Grafana Dashboard to PMM as needed</a>.</p>
 <p>One more way is to search for an already created dashboard at <a href="https://grafana.com/grafana/dashboards">https://grafana.com/grafana/dashboards</a> for the added exporter and import it into PMM.</p>
-<h3 id="third-party-exporters">Third-party exporters<a class="headerlink" href="#third-party-exporters" title="Permanent link">&para;</a></h3>
+<h3 id="third-party-exporters">Third-party exporters<a data-markdown-ignore class="headerlink" href="#third-party-exporters" title="Permanent link">&para;</a></h3>
 <p>You can find more exporters on the <a href="https://prometheus.io/docs/instrumenting/exporters/">official Prometheus page</a>.</p>
-<h3 id="custom-exporter">Custom exporter<a class="headerlink" href="#custom-exporter" title="Permanent link">&para;</a></h3>
+<h3 id="custom-exporter">Custom exporter<a data-markdown-ignore class="headerlink" href="#custom-exporter" title="Permanent link">&para;</a></h3>
 <p>You can create a custom external exporter or extend your application to expose metrics in <a href="https://prometheus.io/docs/instrumenting/exposition_formats/">Prometheus exposition format</a>. This gives you complete control over what metrics are collected and how they&rsquo;re exposed. To learn how to build your own exporter, see <a href="https://prometheus.io/docs/instrumenting/writing_exporters">Writing Exporter in the Prometheus Docs</a>.</p>
 <details class="info">
 <summary>Example: Add an HTTP exporter</summary>
-<div class="highlight"><pre><span></span><code>root@mysql1:~#<span class="w"> </span>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span>--group<span class="o">=</span>processes<span class="w">  </span>--listen-port<span class="o">=</span><span class="m">9256</span>
+<div class="language-sh highlight"><pre><span></span><code>root@mysql1:~#<span class="w"> </span>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span>--group<span class="o">=</span>processes<span class="w">  </span>--listen-port<span class="o">=</span><span class="m">9256</span>
 External<span class="w"> </span>Service<span class="w"> </span>added.
 Service<span class="w"> </span>ID<span class="w">  </span>:<span class="w"> </span>6485f4fd-745b-4dfb-8b72-328e300f8b50
 Service<span class="w"> </span>name:<span class="w"> </span>mysql1-processes
@@ -16504,7 +16504,7 @@ Group<span class="w">       </span>:<span class="w"> </span>processes
 </details>
 <details class="info">
 <summary>Example: Add an HTTPS exporter (Skip TLS verification)</summary>
-<div class="highlight"><pre><span></span><code>root@mysql1:~#<span class="w"> </span>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span>--group<span class="o">=</span>processes<span class="w"> </span>--listen-port<span class="o">=</span><span class="m">8008</span><span class="w"> </span>--scheme<span class="o">=</span>https<span class="w"> </span>--tls-skip-verify
+<div class="language-sh highlight"><pre><span></span><code>root@mysql1:~#<span class="w"> </span>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span>--group<span class="o">=</span>processes<span class="w"> </span>--listen-port<span class="o">=</span><span class="m">8008</span><span class="w"> </span>--scheme<span class="o">=</span>https<span class="w"> </span>--tls-skip-verify
 External<span class="w"> </span>Service<span class="w"> </span>added.
 Service<span class="w"> </span>ID<span class="w">  </span>:<span class="w"> </span>7b96c5fe-856c-4efc-9c83-439f411g9c61
 Service<span class="w"> </span>name:<span class="w"> </span>mysql1-processes
@@ -16517,7 +16517,7 @@ Group<span class="w">       </span>:<span class="w"> </span>processes
 <li>automatically generates the service name using the host and group names.</li>
 </ul>
 </details>
-<h2 id="monitor-percona-clustersync-for-mongodb">Monitor Percona ClusterSync for MongoDB<a class="headerlink" href="#monitor-percona-clustersync-for-mongodb" title="Permanent link">&para;</a></h2>
+<h2 id="monitor-percona-clustersync-for-mongodb">Monitor Percona ClusterSync for MongoDB<a data-markdown-ignore class="headerlink" href="#monitor-percona-clustersync-for-mongodb" title="Permanent link">&para;</a></h2>
 <p>Percona ClusterSync for MongoDB (PCSM) exposes Prometheus metrics at <code>/metrics</code> on its HTTP port (<code>2242</code> by default). Add each PCSM instance as an external service to see its data on the <a href="../../../reference/dashboards/dashboard-mongodb-clustersync-details.html">MongoDB ClusterSync Details</a> dashboard.</p>
 <p>PMM supports PCSM 1.0.0 and later.</p>
 <div class="admonition warning">
@@ -16529,7 +16529,7 @@ Group<span class="w">       </span>:<span class="w"> </span>processes
 <li>Install PMM Client on the host that runs PCSM, and register it with PMM Server, as described in <a href="../index.html">Install PMM Client</a>.</li>
 <li>
 <p>Add the PCSM instance as an external service:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span>--service-name<span class="o">=</span>pcsm-1<span class="w"> </span>--group<span class="o">=</span>pcsm<span class="w"> </span>--cluster<span class="o">=</span>pcsm-sync-1<span class="w"> </span>--listen-port<span class="o">=</span><span class="m">2242</span><span class="w"> </span>--metrics-path<span class="o">=</span>/metrics<span class="w"> </span>--scheme<span class="o">=</span>http<span class="w"> </span>--metrics-mode<span class="o">=</span>push
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span>--service-name<span class="o">=</span>pcsm-1<span class="w"> </span>--group<span class="o">=</span>pcsm<span class="w"> </span>--cluster<span class="o">=</span>pcsm-sync-1<span class="w"> </span>--listen-port<span class="o">=</span><span class="m">2242</span><span class="w"> </span>--metrics-path<span class="o">=</span>/metrics<span class="w"> </span>--scheme<span class="o">=</span>http<span class="w"> </span>--metrics-mode<span class="o">=</span>push
 </code></pre></div>
 <p>If PCSM runs with a custom <code>--port</code>, use that value for <code>--listen-port</code>. The <code>--metrics-mode=push</code> flag makes PMM Client collect the metrics locally, so PCSM can keep listening on <code>localhost</code>.</p>
 </li>
@@ -16539,7 +16539,7 @@ Group<span class="w">       </span>:<span class="w"> </span>processes
 <li>If PMM monitors at least one MongoDB service, open <strong>MongoDB &gt; ClusterSync</strong>. Otherwise, go to <strong>All dashboards &gt; Browse all dashboards</strong> and open <strong>MongoDB ClusterSync Details</strong> in the <strong>MongoDB</strong> folder. The <strong>Instances Up</strong> panel shows <strong>UP</strong> for each instance.</li>
 </ol>
 <p>If you set <code>--environment</code>, that value also appears in the environment filters of the <strong>Environments Overview</strong> and <strong>DB Cluster Summary</strong> dashboards.</p>
-<h2 id="add-an-external-service-via-ui">Add an external service via UI<a class="headerlink" href="#add-an-external-service-via-ui" title="Permanent link">&para;</a></h2>
+<h2 id="add-an-external-service-via-ui">Add an external service via UI<a data-markdown-ignore class="headerlink" href="#add-an-external-service-via-ui" title="Permanent link">&para;</a></h2>
 <p class="power-number">To add an external service via PMM UI:</p>
 <ol>
 <li>

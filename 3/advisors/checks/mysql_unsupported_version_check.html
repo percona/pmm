@@ -110,7 +110,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql_unsupported_version_check.md"></head>
   
   
     
@@ -120,7 +120,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql_unsupported_version_check.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql_unsupported_version_check.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16158,17 +16158,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="unsupported-mysql-version-replaced">Unsupported MySQL version (replaced)<a class="headerlink" href="#unsupported-mysql-version-replaced" title="Permanent link">&para;</a></h1>
+<h1 id="unsupported-mysql-version-replaced">Unsupported MySQL version (replaced)<a data-markdown-ignore class="headerlink" href="#unsupported-mysql-version-replaced" title="Permanent link">&para;</a></h1>
 <p>In PMM 3.10 and earlier, the <code>mysql_unsupported_version_check</code> check returned a warning for MySQL, Percona Server for MySQL or Percona XtraDB Cluster 5.6, and an error for older versions, because they had reached end of life (EOL).</p>
 <p>In PMM 3.11.0 and later, this check is replaced by the <a href="mysql-version.html">MySQL version check</a>. The older check covered only 5.6 and older, while the new check covers every series of MySQL, Percona Server for MySQL, Percona XtraDB Cluster, MariaDB and Amazon RDS for MySQL. The new check also warns you six months before your series reaches EOL, and gives you one finding for each database.</p>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>EOL versions no longer get regular bug or security fixes from their vendor. Some vendors offer fixes after EOL through extended support, such as the paid Amazon RDS Extended Support for Amazon RDS for MySQL versions past the end of standard support. </p>
 <p>To find out whether your distribution offers extended support, check its lifecycle policy. To find when your series reaches EOL, check the <a href="mysql-version.html#end-of-life-dates">MySQL end-of-life dates</a>.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>To keep getting bug and security fixes, upgrade to a supported release series. For Percona Server for MySQL, follow the <a href="https://docs.percona.com/percona-server/8.4/upgrade.html">upgrade instructions</a>. </p>
 <p>You can&rsquo;t upgrade from 5.6 directly to 8.x: upgrade to the latest 5.7 first, following the <a href="https://docs.percona.com/percona-server/5.7/upgrade.html">5.7 upgrade instructions</a>. From 5.7, upgrade to 8.0, following the <a href="https://docs.percona.com/percona-server/8.0/upgrade.html">8.0 upgrade instructions</a>, and then to 8.4.</p>
 <p>To find out how long Percona supports each version, check the <a href="https://www.percona.com/services/policies/percona-software-support-lifecycle">Percona software support lifecycle</a>.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

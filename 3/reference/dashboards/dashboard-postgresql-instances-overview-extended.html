@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-instances-overview-extended.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-instances-overview-extended.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-instances-overview-extended.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -18156,216 +18156,216 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="postgresql-instances-overview-extended">PostgreSQL Instances Overview Extended<a class="headerlink" href="#postgresql-instances-overview-extended" title="Permanent link">&para;</a></h1>
+<h1 id="postgresql-instances-overview-extended">PostgreSQL Instances Overview Extended<a data-markdown-ignore class="headerlink" href="#postgresql-instances-overview-extended" title="Permanent link">&para;</a></h1>
 <p>This dashboard shows an overview of all your PostgreSQL instances, compare performance across services, and identify which databases need attention. </p>
 <p>This is essential for database administrators managing multiple PostgreSQL services who need to quickly spot performance issues, resource bottlenecks, or configuration problems across their entire infrastructure. </p>
 <p>Start here when you need to compare performance across all your databases, identify your busiest services, find instances with connection or memory pressure, or get a high-level health check of your entire PostgreSQL environment.</p>
 <p><img alt="!image" src="../../images/PMM_PostgreSQL_Instances_Overview_Extended.png" /></p>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<h3 id="services">Services<a class="headerlink" href="#services" title="Permanent link">&para;</a></h3>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h3 id="services">Services<a data-markdown-ignore class="headerlink" href="#services" title="Permanent link">&para;</a></h3>
 <p>Shows how many PostgreSQL services you&rsquo;re currently monitoring with PMM. This gives you a quick count of all active database instances under management across your infrastructure.</p>
-<h3 id="max-active-connections">Max Active Connections<a class="headerlink" href="#max-active-connections" title="Permanent link">&para;</a></h3>
+<h3 id="max-active-connections">Max Active Connections<a data-markdown-ignore class="headerlink" href="#max-active-connections" title="Permanent link">&para;</a></h3>
 <p>Shows the highest number of active connections recorded across all your monitored PostgreSQL services. </p>
 <p>Active connections are currently executing queries or operations. Use this to identify peak connection usage and plan capacity.</p>
-<h3 id="total-disk-page-buffers-wal-buffers">Total Disk-Page Buffers (WAL Buffers)<a class="headerlink" href="#total-disk-page-buffers-wal-buffers" title="Permanent link">&para;</a></h3>
+<h3 id="total-disk-page-buffers-wal-buffers">Total Disk-Page Buffers (WAL Buffers)<a data-markdown-ignore class="headerlink" href="#total-disk-page-buffers-wal-buffers" title="Permanent link">&para;</a></h3>
 <p>Shows the total memory your PostgreSQL instances allocate for caching Write-Ahead Log entries before writing them to disk. </p>
 <p>The default auto-setting uses 1/32<sup>nd</sup> of your <code>shared_buffers</code> value. If you have heavy write workloads, consider manually tuning this setting higher than the default.</p>
-<h3 id="total-memory-size-for-each-sort-work-memory">Total Memory Size for each Sort (Work Memory)<a class="headerlink" href="#total-memory-size-for-each-sort-work-memory" title="Permanent link">&para;</a></h3>
+<h3 id="total-memory-size-for-each-sort-work-memory">Total Memory Size for each Sort (Work Memory)<a data-markdown-ignore class="headerlink" href="#total-memory-size-for-each-sort-work-memory" title="Permanent link">&para;</a></h3>
 <p>Shows the total memory your PostgreSQL instances allocate for internal sort operations and hash tables before spilling to temporary disk files. </p>
 <p>Each complex query operation can use this amount of memory. Monitor this closely—if set too high with many concurrent users, you could exhaust system memory.</p>
-<h3 id="total-shared-buffers">Total Shared Buffers<a class="headerlink" href="#total-shared-buffers" title="Permanent link">&para;</a></h3>
+<h3 id="total-shared-buffers">Total Shared Buffers<a data-markdown-ignore class="headerlink" href="#total-shared-buffers" title="Permanent link">&para;</a></h3>
 <p>Shows the total memory allocated across all your PostgreSQL instances for shared memory buffers. </p>
 <p>Set this to 25% of your system&rsquo;s RAM, but keep it under 40% to leave memory for other processes. This is your primary database cache for frequently accessed data pages.</p>
-<h3 id="services-autovacuum">Services Autovacuum<a class="headerlink" href="#services-autovacuum" title="Permanent link">&para;</a></h3>
+<h3 id="services-autovacuum">Services Autovacuum<a data-markdown-ignore class="headerlink" href="#services-autovacuum" title="Permanent link">&para;</a></h3>
 <p>Shows what percentage of your monitored PostgreSQL services have autovacuum enabled. Keep this at 100% (green) unless you have a specific maintenance strategy. The solution to vacuum problems is usually to vacuum more often, not less.</p>
-<h2 id="connection-details">Connection Details<a class="headerlink" href="#connection-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-postgresql-connections">Top 5 PostgreSQL Connections<a class="headerlink" href="#top-5-postgresql-connections" title="Permanent link">&para;</a></h3>
+<h2 id="connection-details">Connection Details<a data-markdown-ignore class="headerlink" href="#connection-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-postgresql-connections">Top 5 PostgreSQL Connections<a data-markdown-ignore class="headerlink" href="#top-5-postgresql-connections" title="Permanent link">&para;</a></h3>
 <p>Shows the five PostgreSQL services with the most total connections (both active and idle). Use this to identify which databases are experiencing the highest connection load and may need connection pooling.</p>
-<h3 id="idle-connections">Idle Connections<a class="headerlink" href="#idle-connections" title="Permanent link">&para;</a></h3>
+<h3 id="idle-connections">Idle Connections<a data-markdown-ignore class="headerlink" href="#idle-connections" title="Permanent link">&para;</a></h3>
 <p>Shows each service&rsquo;s ratio of idle connections to maximum connections. </p>
 <p>High idle connection ratios may indicate applications not properly closing connections or inefficient connection management.</p>
-<h3 id="top-5-active-connections">Top 5 Active Connections<a class="headerlink" href="#top-5-active-connections" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-active-connections">Top 5 Active Connections<a data-markdown-ignore class="headerlink" href="#top-5-active-connections" title="Permanent link">&para;</a></h3>
 <p>Focuses specifically on active connections (currently executing queries) across your top five busiest services.</p>
 <p>Compare this with the total connections chart to understand your active vs. idle connection ratio.</p>
-<h2 id="active-connections">Active Connections<a class="headerlink" href="#active-connections" title="Permanent link">&para;</a></h2>
+<h2 id="active-connections">Active Connections<a data-markdown-ignore class="headerlink" href="#active-connections" title="Permanent link">&para;</a></h2>
 <p>Shows each service as a hexagon displaying the ratio of active connections to maximum allowed connections. Active connections are currently executing queries or operations. </p>
 <p>Colors indicate connection pressure: green (healthy usage under 10%), yellow (moderate usage 50-90%), red (approaching limits over 90%). </p>
 <p>Click any hexagon to drill down to that service&rsquo;s detailed dashboard for further investigation.</p>
-<h2 id="autovacuum-details">Autovacuum Details<a class="headerlink" href="#autovacuum-details" title="Permanent link">&para;</a></h2>
-<h3 id="autovacuum-table">Autovacuum table<a class="headerlink" href="#autovacuum-table" title="Permanent link">&para;</a></h3>
+<h2 id="autovacuum-details">Autovacuum Details<a data-markdown-ignore class="headerlink" href="#autovacuum-details" title="Permanent link">&para;</a></h2>
+<h3 id="autovacuum-table">Autovacuum table<a data-markdown-ignore class="headerlink" href="#autovacuum-table" title="Permanent link">&para;</a></h3>
 <p>Lists all your PostgreSQL services and their autovacuum status in tabular format.</p>
 <p>Use this to quickly audit which services might have autovacuum disabled and need attention.</p>
-<h3 id="autovacuum-visual">Autovacuum visual<a class="headerlink" href="#autovacuum-visual" title="Permanent link">&para;</a></h3>
+<h3 id="autovacuum-visual">Autovacuum visual<a data-markdown-ignore class="headerlink" href="#autovacuum-visual" title="Permanent link">&para;</a></h3>
 <p>Shows each service&rsquo;s autovacuum status as colored hexagons.</p>
 <p>This provides a quick visual overview—any non-green hexagons indicate services that need autovacuum configuration review.</p>
-<h2 id="tuples">Tuples<a class="headerlink" href="#tuples" title="Permanent link">&para;</a></h2>
-<h3 id="total-tuples">Total Tuples<a class="headerlink" href="#total-tuples" title="Permanent link">&para;</a></h3>
+<h2 id="tuples">Tuples<a data-markdown-ignore class="headerlink" href="#tuples" title="Permanent link">&para;</a></h2>
+<h3 id="total-tuples">Total Tuples<a data-markdown-ignore class="headerlink" href="#total-tuples" title="Permanent link">&para;</a></h3>
 <p>Shows the combined rate of all tuple operations (fetched, returned, inserted, updated, deleted) across your services.</p>
 <p>This gives you an overall sense of your database activity level.</p>
-<h3 id="max-fetched-tuples">Max Fetched Tuples<a class="headerlink" href="#max-fetched-tuples" title="Permanent link">&para;</a></h3>
+<h3 id="max-fetched-tuples">Max Fetched Tuples<a data-markdown-ignore class="headerlink" href="#max-fetched-tuples" title="Permanent link">&para;</a></h3>
 <p>Shows the highest rate of tuples fetched from disk or cache across all services. </p>
 <p>High fetch rates may indicate queries scanning large amounts of data or missing indexes.</p>
-<h3 id="max-returned-tuples">Max Returned Tuples<a class="headerlink" href="#max-returned-tuples" title="Permanent link">&para;</a></h3>
+<h3 id="max-returned-tuples">Max Returned Tuples<a data-markdown-ignore class="headerlink" href="#max-returned-tuples" title="Permanent link">&para;</a></h3>
 <p>Shows the highest rate of tuples returned to clients.</p>
 <p>This reflects the volume of data your applications are actually receiving from queries.</p>
-<h3 id="max-inserted-tuples">Max Inserted Tuples<a class="headerlink" href="#max-inserted-tuples" title="Permanent link">&para;</a></h3>
+<h3 id="max-inserted-tuples">Max Inserted Tuples<a data-markdown-ignore class="headerlink" href="#max-inserted-tuples" title="Permanent link">&para;</a></h3>
 <p>Shows the peak rate of new tuples being inserted. Monitor this during bulk insert operations or high-volume transaction periods.</p>
-<h3 id="max-updated-tuples">Max Updated Tuples<a class="headerlink" href="#max-updated-tuples" title="Permanent link">&para;</a></h3>
+<h3 id="max-updated-tuples">Max Updated Tuples<a data-markdown-ignore class="headerlink" href="#max-updated-tuples" title="Permanent link">&para;</a></h3>
 <p>Shows the peak rate of existing tuples being modified.</p>
 <p>High update rates combined with low commit rates may indicate inefficient update patterns.</p>
-<h3 id="max-deleted-tuples">Max Deleted Tuples<a class="headerlink" href="#max-deleted-tuples" title="Permanent link">&para;</a></h3>
+<h3 id="max-deleted-tuples">Max Deleted Tuples<a data-markdown-ignore class="headerlink" href="#max-deleted-tuples" title="Permanent link">&para;</a></h3>
 <p>Shows the highest rate of tuples being removed. Consistently high delete rates may require more frequent vacuuming to reclaim space.</p>
-<h2 id="tuple-details">Tuple Details<a class="headerlink" href="#tuple-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-fetched-tuples-rate-and-fetched-tuples-rate">Top 5 Fetched Tuples Rate and  Fetched Tuples Rate<a class="headerlink" href="#top-5-fetched-tuples-rate-and-fetched-tuples-rate" title="Permanent link">&para;</a></h3>
+<h2 id="tuple-details">Tuple Details<a data-markdown-ignore class="headerlink" href="#tuple-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-fetched-tuples-rate-and-fetched-tuples-rate">Top 5 Fetched Tuples Rate and  Fetched Tuples Rate<a data-markdown-ignore class="headerlink" href="#top-5-fetched-tuples-rate-and-fetched-tuples-rate" title="Permanent link">&para;</a></h3>
 <p>Time series and hexagon views showing which services are fetching the most data from storage.</p>
 <p>Use these to identify services with heavy read workloads that might benefit from query optimization.</p>
-<h3 id="top-5-returned-tuples-rate-and-returned-tuples-rate">Top 5 Returned Tuples Rate and Returned Tuples Rate<a class="headerlink" href="#top-5-returned-tuples-rate-and-returned-tuples-rate" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-returned-tuples-rate-and-returned-tuples-rate">Top 5 Returned Tuples Rate and Returned Tuples Rate<a data-markdown-ignore class="headerlink" href="#top-5-returned-tuples-rate-and-returned-tuples-rate" title="Permanent link">&para;</a></h3>
 <p>Shows which services are returning the most data to applications. Large differences between fetched and returned tuples may indicate inefficient queries reading more data than needed.</p>
-<h3 id="top-5-insertedupdateddeleted-tuples-rate">Top 5 Inserted/Updated/Deleted Tuples Rate<a class="headerlink" href="#top-5-insertedupdateddeleted-tuples-rate" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-insertedupdateddeleted-tuples-rate">Top 5 Inserted/Updated/Deleted Tuples Rate<a data-markdown-ignore class="headerlink" href="#top-5-insertedupdateddeleted-tuples-rate" title="Permanent link">&para;</a></h3>
 <p>These paired charts show both trending data and current rates for write operations.</p>
 <p>Monitor these during maintenance windows, bulk operations, or to identify unexpectedly high write activity.</p>
-<h2 id="transactions">Transactions<a class="headerlink" href="#transactions" title="Permanent link">&para;</a></h2>
-<h3 id="total-transactions">Total Transactions<a class="headerlink" href="#total-transactions" title="Permanent link">&para;</a></h3>
+<h2 id="transactions">Transactions<a data-markdown-ignore class="headerlink" href="#transactions" title="Permanent link">&para;</a></h2>
+<h3 id="total-transactions">Total Transactions<a data-markdown-ignore class="headerlink" href="#total-transactions" title="Permanent link">&para;</a></h3>
 <p>Shows the combined rate of all transactions (both commits and rollbacks) across your services.</p>
 <p>This provides an overall view of your transaction throughput.</p>
-<h3 id="max-commits-transactions">Max Commits Transactions<a class="headerlink" href="#max-commits-transactions" title="Permanent link">&para;</a></h3>
+<h3 id="max-commits-transactions">Max Commits Transactions<a data-markdown-ignore class="headerlink" href="#max-commits-transactions" title="Permanent link">&para;</a></h3>
 <p>Shows the peak rate of successful transactions. This reflects your actual productive database work.</p>
-<h3 id="max-rollback-transactions">Max Rollback Transactions<a class="headerlink" href="#max-rollback-transactions" title="Permanent link">&para;</a></h3>
+<h3 id="max-rollback-transactions">Max Rollback Transactions<a data-markdown-ignore class="headerlink" href="#max-rollback-transactions" title="Permanent link">&para;</a></h3>
 <p>Shows the highest rate of failed transactions. High rollback rates may indicate application errors, deadlocks, or constraint violations that need investigation.</p>
-<h3 id="max-transaction-duration">Max Transaction Duration<a class="headerlink" href="#max-transaction-duration" title="Permanent link">&para;</a></h3>
+<h3 id="max-transaction-duration">Max Transaction Duration<a data-markdown-ignore class="headerlink" href="#max-transaction-duration" title="Permanent link">&para;</a></h3>
 <p>Shows the longest running transaction currently active across all services.Long-running transactions can block other operations and should be monitored closely.</p>
-<h3 id="max-number-of-temp-files-and-max-size-of-temp-files">Max Number of Temp Files and  Max Size of Temp Files<a class="headerlink" href="#max-number-of-temp-files-and-max-size-of-temp-files" title="Permanent link">&para;</a></h3>
+<h3 id="max-number-of-temp-files-and-max-size-of-temp-files">Max Number of Temp Files and  Max Size of Temp Files<a data-markdown-ignore class="headerlink" href="#max-number-of-temp-files-and-max-size-of-temp-files" title="Permanent link">&para;</a></h3>
 <p>Shows when PostgreSQL creates temporary files because operations exceed available memory. </p>
 <p>High temp file usage indicates you may need to increase <code>work_mem</code> or optimize queries to use less memory.</p>
-<h2 id="transaction-details">Transaction Details<a class="headerlink" href="#transaction-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-commit-transactions-and-top-5-rollbacks-transactions">Top 5 Commit Transactions and Top 5 Rollbacks Transactions<a class="headerlink" href="#top-5-commit-transactions-and-top-5-rollbacks-transactions" title="Permanent link">&para;</a></h3>
+<h2 id="transaction-details">Transaction Details<a data-markdown-ignore class="headerlink" href="#transaction-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-commit-transactions-and-top-5-rollbacks-transactions">Top 5 Commit Transactions and Top 5 Rollbacks Transactions<a data-markdown-ignore class="headerlink" href="#top-5-commit-transactions-and-top-5-rollbacks-transactions" title="Permanent link">&para;</a></h3>
 <p>Time series showing transaction success and failure patterns. </p>
 <p>Use these to identify services with transaction issues or unusually high failure rates.</p>
-<h3 id="top-5-duration-of-active-and-top-5-duration-of-other-transactions">Top 5 Duration of Active and Top 5 Duration of Other Transactions<a class="headerlink" href="#top-5-duration-of-active-and-top-5-duration-of-other-transactions" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-duration-of-active-and-top-5-duration-of-other-transactions">Top 5 Duration of Active and Top 5 Duration of Other Transactions<a data-markdown-ignore class="headerlink" href="#top-5-duration-of-active-and-top-5-duration-of-other-transactions" title="Permanent link">&para;</a></h3>
 <p>Shows which services have the longest-running transactions. </p>
 <p>Long-running transactions can impact performance and should be investigated, especially if they&rsquo;re blocking other operations.</p>
-<h2 id="temp-files-details">Temp Files Details<a class="headerlink" href="#temp-files-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-number-and-top-5-size-of-temp-files">Top 5 Number and Top 5 Size of Temp Files<a class="headerlink" href="#top-5-number-and-top-5-size-of-temp-files" title="Permanent link">&para;</a></h3>
+<h2 id="temp-files-details">Temp Files Details<a data-markdown-ignore class="headerlink" href="#temp-files-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-number-and-top-5-size-of-temp-files">Top 5 Number and Top 5 Size of Temp Files<a data-markdown-ignore class="headerlink" href="#top-5-number-and-top-5-size-of-temp-files" title="Permanent link">&para;</a></h3>
 <p>Shows which services are creating the most temporary files or using the most temporary storage.</p>
 <p>High temp file usage indicates memory pressure. Consider increasing <code>work_mem</code> for complex queries or adding more RAM.</p>
-<h2 id="conflicts-locks">Conflicts &amp; Locks<a class="headerlink" href="#conflicts-locks" title="Permanent link">&para;</a></h2>
-<h3 id="total-locks">Total Locks<a class="headerlink" href="#total-locks" title="Permanent link">&para;</a></h3>
+<h2 id="conflicts-locks">Conflicts &amp; Locks<a data-markdown-ignore class="headerlink" href="#conflicts-locks" title="Permanent link">&para;</a></h2>
+<h3 id="total-locks">Total Locks<a data-markdown-ignore class="headerlink" href="#total-locks" title="Permanent link">&para;</a></h3>
 <p>Shows the current number of locks held across all databases. </p>
 <p>Some locking is normal, but excessive locks may indicate lock contention issues or long-running transactions that need attention.</p>
-<h3 id="total-deadlocks">Total Deadlocks<a class="headerlink" href="#total-deadlocks" title="Permanent link">&para;</a></h3>
+<h3 id="total-deadlocks">Total Deadlocks<a data-markdown-ignore class="headerlink" href="#total-deadlocks" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of deadlocks occurring across your PostgreSQL services. </p>
 <p>Deadlocks happen when transactions block each other. Any deadlocks indicate application logic issues or transaction design problems that need fixing.</p>
-<h3 id="total-conflicts">Total Conflicts<a class="headerlink" href="#total-conflicts" title="Permanent link">&para;</a></h3>
+<h3 id="total-conflicts">Total Conflicts<a data-markdown-ignore class="headerlink" href="#total-conflicts" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of recovery conflicts across your services.</p>
 <p>Conflicts occur on standby servers when recovery processes interfere with queries. Frequent conflicts may indicate you need to tune recovery settings.</p>
-<h3 id="min-cache-hit-ratio-and-max-cache-hit-ratio">Min Cache Hit Ratio and Max Cache Hit Ratio<a class="headerlink" href="#min-cache-hit-ratio-and-max-cache-hit-ratio" title="Permanent link">&para;</a></h3>
+<h3 id="min-cache-hit-ratio-and-max-cache-hit-ratio">Min Cache Hit Ratio and Max Cache Hit Ratio<a data-markdown-ignore class="headerlink" href="#min-cache-hit-ratio-and-max-cache-hit-ratio" title="Permanent link">&para;</a></h3>
 <p>Shows the lowest and highest cache hit ratios across your services. </p>
 <p>Aim for 95%+ cache hit ratios—low ratios indicate insufficient <code>shared_buffers</code> or queries that scan too much data.</p>
-<h3 id="total-canceled-queries">Total Canceled Queries<a class="headerlink" href="#total-canceled-queries" title="Permanent link">&para;</a></h3>
+<h3 id="total-canceled-queries">Total Canceled Queries<a data-markdown-ignore class="headerlink" href="#total-canceled-queries" title="Permanent link">&para;</a></h3>
 <p>Shows the total rate of queries canceled due to various conflicts (buffer pins, deadlocks, locks, snapshots, tablespace issues).</p>
 <p>High cancellation rates indicate system stress or configuration problems that prevent queries from completing successfully.</p>
-<h2 id="conflicts-locks-details">Conflicts &amp; Locks Details<a class="headerlink" href="#conflicts-locks-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-locks">Top 5 Locks<a class="headerlink" href="#top-5-locks" title="Permanent link">&para;</a></h3>
+<h2 id="conflicts-locks-details">Conflicts &amp; Locks Details<a data-markdown-ignore class="headerlink" href="#conflicts-locks-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-locks">Top 5 Locks<a data-markdown-ignore class="headerlink" href="#top-5-locks" title="Permanent link">&para;</a></h3>
 <p>Shows which services currently hold the most database locks. Use this to identify services experiencing lock contention that might need query optimization or transaction restructuring.</p>
-<h3 id="locks-visual">Locks visual<a class="headerlink" href="#locks-visual" title="Permanent link">&para;</a></h3>
+<h3 id="locks-visual">Locks visual<a data-markdown-ignore class="headerlink" href="#locks-visual" title="Permanent link">&para;</a></h3>
 <p>Displays each service&rsquo;s current lock count as colored hexagons.</p>
 <p>This provides a quick visual overview of which services are experiencing the highest lock activity.</p>
-<h3 id="top-5-deadlocks">Top 5 Deadlocks<a class="headerlink" href="#top-5-deadlocks" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-deadlocks">Top 5 Deadlocks<a data-markdown-ignore class="headerlink" href="#top-5-deadlocks" title="Permanent link">&para;</a></h3>
 <p>Shows which services are experiencing the most deadlocks over time.</p>
 <p>Deadlocks always indicate application issues—focus optimization efforts on services appearing in this chart.</p>
-<h3 id="deadlocks-visual">Deadlocks visual<a class="headerlink" href="#deadlocks-visual" title="Permanent link">&para;</a></h3>
+<h3 id="deadlocks-visual">Deadlocks visual<a data-markdown-ignore class="headerlink" href="#deadlocks-visual" title="Permanent link">&para;</a></h3>
 <p>Shows each service&rsquo;s deadlock rate as colored hexagons with thresholds.</p>
 <ul>
 <li>Green: Low deadlocks (normal)</li>
 <li>Yellow: Moderate deadlocks (review database design and transaction logic)</li>
 <li>Red: High deadlocks (immediate investigation required for locking conflicts and query optimization)</li>
 </ul>
-<h3 id="top-5-conflicts">Top 5 Conflicts<a class="headerlink" href="#top-5-conflicts" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-conflicts">Top 5 Conflicts<a data-markdown-ignore class="headerlink" href="#top-5-conflicts" title="Permanent link">&para;</a></h3>
 <p>Shows which services experience the most recovery conflicts.</p>
 <p>This is primarily relevant for standby servers—high conflicts may indicate replica lag or recovery tuning needs.</p>
-<h3 id="conflicts-visual">Conflicts visual<a class="headerlink" href="#conflicts-visual" title="Permanent link">&para;</a></h3>
+<h3 id="conflicts-visual">Conflicts visual<a data-markdown-ignore class="headerlink" href="#conflicts-visual" title="Permanent link">&para;</a></h3>
 <p>Displays each service&rsquo;s conflict rate as colored hexagons. Monitor this especially for read replicas where recovery conflicts can impact query performance.</p>
-<h2 id="cache-hit-details">Cache Hit Details<a class="headerlink" href="#cache-hit-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-lowest-cache-hit-ratio">Top 5 Lowest Cache Hit Ratio<a class="headerlink" href="#top-5-lowest-cache-hit-ratio" title="Permanent link">&para;</a></h3>
+<h2 id="cache-hit-details">Cache Hit Details<a data-markdown-ignore class="headerlink" href="#cache-hit-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-lowest-cache-hit-ratio">Top 5 Lowest Cache Hit Ratio<a data-markdown-ignore class="headerlink" href="#top-5-lowest-cache-hit-ratio" title="Permanent link">&para;</a></h3>
 <p>Shows the five services with the worst cache hit ratios.</p>
 <p>Focus tuning efforts here, considering that low cache hit ratios indicate either insufficient memory allocation or inefficient queries that scan too much data.</p>
-<h3 id="cache-hit-ratio-visual">Cache Hit Ratio Visual<a class="headerlink" href="#cache-hit-ratio-visual" title="Permanent link">&para;</a></h3>
+<h3 id="cache-hit-ratio-visual">Cache Hit Ratio Visual<a data-markdown-ignore class="headerlink" href="#cache-hit-ratio-visual" title="Permanent link">&para;</a></h3>
 <p>Shows each service&rsquo;s cache hit ratio as colored hexagons with performance thresholds.</p>
 <p>Red indicates poor cache performance (below 50%), yellow shows moderate performance (50-80%), green shows good performance (above 80%). Target 95%+ for optimal performance.</p>
-<h2 id="canceled-queries-details">Canceled Queries Details<a class="headerlink" href="#canceled-queries-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-canceled-queries">Top 5 Canceled Queries<a class="headerlink" href="#top-5-canceled-queries" title="Permanent link">&para;</a></h3>
+<h2 id="canceled-queries-details">Canceled Queries Details<a data-markdown-ignore class="headerlink" href="#canceled-queries-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-canceled-queries">Top 5 Canceled Queries<a data-markdown-ignore class="headerlink" href="#top-5-canceled-queries" title="Permanent link">&para;</a></h3>
 <p>Shows which services have the highest rate of canceled queries due to various conflicts.This combines all conflict types (buffer pins, deadlocks, locks, snapshots, tablespace issues) to identify services under the most stress.</p>
-<h3 id="canceled-queries">Canceled Queries<a class="headerlink" href="#canceled-queries" title="Permanent link">&para;</a></h3>
+<h3 id="canceled-queries">Canceled Queries<a data-markdown-ignore class="headerlink" href="#canceled-queries" title="Permanent link">&para;</a></h3>
 <p>Shows query cancellation rates for each service using colored hexagons.</p>
 <ul>
 <li>Green: Low cancellations (normal)</li>
 <li>Yellow: Moderate cancellations (monitor for potential issues)</li>
 <li>Red: High cancellations (investigate immediately for resource constraints, timeouts, or application issues) </li>
 </ul>
-<h2 id="block-operations">Block Operations<a class="headerlink" href="#block-operations" title="Permanent link">&para;</a></h2>
-<h3 id="total-blocks-operations">Total Blocks Operations<a class="headerlink" href="#total-blocks-operations" title="Permanent link">&para;</a></h3>
+<h2 id="block-operations">Block Operations<a data-markdown-ignore class="headerlink" href="#block-operations" title="Permanent link">&para;</a></h2>
+<h3 id="total-blocks-operations">Total Blocks Operations<a data-markdown-ignore class="headerlink" href="#total-blocks-operations" title="Permanent link">&para;</a></h3>
 <p>Shows the combined rate of all block-level read and write operations across your PostgreSQL services.</p>
 <p>This gives you an overall sense of your storage I/O activity level.</p>
-<h3 id="max-blocks-writes">Max Blocks Writes<a class="headerlink" href="#max-blocks-writes" title="Permanent link">&para;</a></h3>
+<h3 id="max-blocks-writes">Max Blocks Writes<a data-markdown-ignore class="headerlink" href="#max-blocks-writes" title="Permanent link">&para;</a></h3>
 <p>Shows the peak rate of block write operations across all services.</p>
 <p>High write rates may indicate heavy INSERT/UPDATE activity or checkpoint pressure.</p>
-<h3 id="max-blocks-reads">Max Blocks Reads<a class="headerlink" href="#max-blocks-reads" title="Permanent link">&para;</a></h3>
+<h3 id="max-blocks-reads">Max Blocks Reads<a data-markdown-ignore class="headerlink" href="#max-blocks-reads" title="Permanent link">&para;</a></h3>
 <p>Shows the peak rate of block read operations across all services. </p>
 <p>High read rates may indicate queries scanning large amounts of data or cache misses.</p>
-<h3 id="max-allocated-buffers">Max Allocated Buffers<a class="headerlink" href="#max-allocated-buffers" title="Permanent link">&para;</a></h3>
+<h3 id="max-allocated-buffers">Max Allocated Buffers<a data-markdown-ignore class="headerlink" href="#max-allocated-buffers" title="Permanent link">&para;</a></h3>
 <p>Shows the highest rate of buffer allocation across all services.</p>
 <p>High allocation rates indicate memory pressure or heavy workloads requiring frequent buffer management.</p>
-<h3 id="total-written-files-to-disk-and-total-files-synchronization-to-disk">Total Written Files to Disk and Total Files Synchronization to Disk<a class="headerlink" href="#total-written-files-to-disk-and-total-files-synchronization-to-disk" title="Permanent link">&para;</a></h3>
+<h3 id="total-written-files-to-disk-and-total-files-synchronization-to-disk">Total Written Files to Disk and Total Files Synchronization to Disk<a data-markdown-ignore class="headerlink" href="#total-written-files-to-disk-and-total-files-synchronization-to-disk" title="Permanent link">&para;</a></h3>
 <p>Shows the time PostgreSQL spends writing files to disk and synchronizing them during checkpoints.High values indicate I/O system strain and may require storage optimization or checkpoint tuning.</p>
-<h2 id="block-operations-details">Block Operations Details<a class="headerlink" href="#block-operations-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-read-operations-with-blocks-and-top-5-write-operations-with-blocks">Top 5 Read Operations with Blocks and Top 5 Write Operations with Blocks<a class="headerlink" href="#top-5-read-operations-with-blocks-and-top-5-write-operations-with-blocks" title="Permanent link">&para;</a></h3>
+<h2 id="block-operations-details">Block Operations Details<a data-markdown-ignore class="headerlink" href="#block-operations-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-read-operations-with-blocks-and-top-5-write-operations-with-blocks">Top 5 Read Operations with Blocks and Top 5 Write Operations with Blocks<a data-markdown-ignore class="headerlink" href="#top-5-read-operations-with-blocks-and-top-5-write-operations-with-blocks" title="Permanent link">&para;</a></h3>
 <p>Shows which services are performing the most block-level read and write operations.</p>
 <p>Use these to identify services with heavy I/O workloads that might benefit from query optimization or storage improvements.</p>
-<h3 id="readwrite-operations-with-blocks-visuals">Read/Write Operations with Blocks visuals<a class="headerlink" href="#readwrite-operations-with-blocks-visuals" title="Permanent link">&para;</a></h3>
+<h3 id="readwrite-operations-with-blocks-visuals">Read/Write Operations with Blocks visuals<a data-markdown-ignore class="headerlink" href="#readwrite-operations-with-blocks-visuals" title="Permanent link">&para;</a></h3>
 <p>Displays each service&rsquo;s block I/O rates as colored hexagons.</p>
 <p>Monitor these for services experiencing unusually high I/O activity that could impact performance.</p>
-<h2 id="buffer-operations-details">Buffer Operations Details<a class="headerlink" href="#buffer-operations-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-allocated-buffers">Top 5 Allocated Buffers<a class="headerlink" href="#top-5-allocated-buffers" title="Permanent link">&para;</a></h3>
+<h2 id="buffer-operations-details">Buffer Operations Details<a data-markdown-ignore class="headerlink" href="#buffer-operations-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-allocated-buffers">Top 5 Allocated Buffers<a data-markdown-ignore class="headerlink" href="#top-5-allocated-buffers" title="Permanent link">&para;</a></h3>
 <p>Shows which services are allocating the most memory buffers.</p>
 <p>High buffer allocation indicates active workloads. Monitor this to understand memory usage patterns and identify services that might need more <code>shared_buffers</code>.</p>
-<h3 id="allocated-buffers">Allocated Buffers<a class="headerlink" href="#allocated-buffers" title="Permanent link">&para;</a></h3>
+<h3 id="allocated-buffers">Allocated Buffers<a data-markdown-ignore class="headerlink" href="#allocated-buffers" title="Permanent link">&para;</a></h3>
 <p>Displays each service&rsquo;s buffer allocation rate as hexagons.</p>
 <p>This helps you quickly identify which services are the most memory-intensive.</p>
-<h3 id="top-5-fsync-calls-by-a-backend">Top 5 Fsync Calls by a Backend<a class="headerlink" href="#top-5-fsync-calls-by-a-backend" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-fsync-calls-by-a-backend">Top 5 Fsync Calls by a Backend<a data-markdown-ignore class="headerlink" href="#top-5-fsync-calls-by-a-backend" title="Permanent link">&para;</a></h3>
 <p>Shows which services have backends making the most direct fsync calls.</p>
 <p>High values mean your backends are waiting for writes to finish. This suggests you need checkpoint or background writer tuning.</p>
-<h3 id="fsync-calls-by-a-backend">Fsync Calls by a Backend<a class="headerlink" href="#fsync-calls-by-a-backend" title="Permanent link">&para;</a></h3>
+<h3 id="fsync-calls-by-a-backend">Fsync Calls by a Backend<a data-markdown-ignore class="headerlink" href="#fsync-calls-by-a-backend" title="Permanent link">&para;</a></h3>
 <p>Shows each service&rsquo;s backend fsync rate as hexagons.</p>
 <p>Services with high fsync rates may be experiencing I/O bottlenecks or insufficient background writer activity.</p>
-<h3 id="top-5-written-directly-by-a-backend">Top 5 Written Directly by a Backend<a class="headerlink" href="#top-5-written-directly-by-a-backend" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-written-directly-by-a-backend">Top 5 Written Directly by a Backend<a data-markdown-ignore class="headerlink" href="#top-5-written-directly-by-a-backend" title="Permanent link">&para;</a></h3>
 <p>Shows which services have backends writing buffers directly instead of letting the background writer handle them.</p>
 <p>High backend writes indicate the background writer can&rsquo;t keep up—consider tuning <code>bgwriter</code> settings or increasing its aggressiveness.</p>
-<h3 id="written-directly-by-a-backend">Written Directly by a Backend<a class="headerlink" href="#written-directly-by-a-backend" title="Permanent link">&para;</a></h3>
+<h3 id="written-directly-by-a-backend">Written Directly by a Backend<a data-markdown-ignore class="headerlink" href="#written-directly-by-a-backend" title="Permanent link">&para;</a></h3>
 <p>Displays each service&rsquo;s direct backend write rate as hexagons.</p>
 <p>Services showing high values need background writer optimization to reduce the load on query-processing backends.</p>
-<h3 id="top-5-written-by-the-background-writer">Top 5 Written by the Background Writer<a class="headerlink" href="#top-5-written-by-the-background-writer" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-written-by-the-background-writer">Top 5 Written by the Background Writer<a data-markdown-ignore class="headerlink" href="#top-5-written-by-the-background-writer" title="Permanent link">&para;</a></h3>
 <p>Shows which services have the most active background writer activity.</p>
 <p>This is generally good, it means the background writer is proactively cleaning dirty buffers before checkpoints need to handle them.</p>
-<h3 id="written-by-the-background-writer">Written by the background writer<a class="headerlink" href="#written-by-the-background-writer" title="Permanent link">&para;</a></h3>
+<h3 id="written-by-the-background-writer">Written by the background writer<a data-markdown-ignore class="headerlink" href="#written-by-the-background-writer" title="Permanent link">&para;</a></h3>
 <p>Shows each service&rsquo;s background writer activity as hexagons. </p>
 <p>Higher values here (combined with lower backend writes) indicate healthy buffer management.</p>
-<h3 id="top-5-written-during-checkpoints">Top 5 Written During Checkpoints<a class="headerlink" href="#top-5-written-during-checkpoints" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-written-during-checkpoints">Top 5 Written During Checkpoints<a data-markdown-ignore class="headerlink" href="#top-5-written-during-checkpoints" title="Permanent link">&para;</a></h3>
 <p>Shows which services write the most buffers during checkpoint operations.</p>
 <p>High checkpoint writes combined with low background writer activity indicates the background writer isn&rsquo;t keeping up so consider tuning <code>bgwriter</code> settings.</p>
-<h3 id="written-during-checkpoints">Written During Checkpoints<a class="headerlink" href="#written-during-checkpoints" title="Permanent link">&para;</a></h3>
+<h3 id="written-during-checkpoints">Written During Checkpoints<a data-markdown-ignore class="headerlink" href="#written-during-checkpoints" title="Permanent link">&para;</a></h3>
 <p>Displays each service&rsquo;s checkpoint buffer write activity as hexagons.</p>
 <p>Services with consistently high checkpoint writes need background writer optimization to spread the I/O load more evenly.</p>
-<h2 id="checkpoint-stats-details">Checkpoint Stats Details<a class="headerlink" href="#checkpoint-stats-details" title="Permanent link">&para;</a></h2>
-<h3 id="top-5-files-synchronization-to-disk">Top 5 Files Synchronization to Disk<a class="headerlink" href="#top-5-files-synchronization-to-disk" title="Permanent link">&para;</a></h3>
+<h2 id="checkpoint-stats-details">Checkpoint Stats Details<a data-markdown-ignore class="headerlink" href="#checkpoint-stats-details" title="Permanent link">&para;</a></h2>
+<h3 id="top-5-files-synchronization-to-disk">Top 5 Files Synchronization to Disk<a data-markdown-ignore class="headerlink" href="#top-5-files-synchronization-to-disk" title="Permanent link">&para;</a></h3>
 <p>Shows which services spend the most time synchronizing files to disk during checkpoints. </p>
 <p>High sync times indicate storage system strain. Consider faster storage or checkpoint tuning to spread the load over longer periods.</p>
-<h3 id="files-synchronization-to-disk">Files Synchronization to Disk<a class="headerlink" href="#files-synchronization-to-disk" title="Permanent link">&para;</a></h3>
+<h3 id="files-synchronization-to-disk">Files Synchronization to Disk<a data-markdown-ignore class="headerlink" href="#files-synchronization-to-disk" title="Permanent link">&para;</a></h3>
 <p>Displays each service&rsquo;s file synchronization activity as hexagons. </p>
 <p>Services showing high sync times may need storage optimization or <code>checkpoint_completion_target</code> tuning.</p>
-<h3 id="top-5-written-files-to-disk">Top 5 Written Files to Disk<a class="headerlink" href="#top-5-written-files-to-disk" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-written-files-to-disk">Top 5 Written Files to Disk<a data-markdown-ignore class="headerlink" href="#top-5-written-files-to-disk" title="Permanent link">&para;</a></h3>
 <p>Shows which services spend the most time writing files during checkpoint operations. </p>
 <p>High write times indicate either storage bottlenecks or checkpoints that need to handle too much data at once.</p>
-<h3 id="written-files-to-disk-visual">Written Files to Disk Visual<a class="headerlink" href="#written-files-to-disk-visual" title="Permanent link">&para;</a></h3>
+<h3 id="written-files-to-disk-visual">Written Files to Disk Visual<a data-markdown-ignore class="headerlink" href="#written-files-to-disk-visual" title="Permanent link">&para;</a></h3>
 <p>Shows each service&rsquo;s checkpoint write time as hexagons. </p>
 <p>Services with high write times need either storage improvements or checkpoint configuration adjustments to reduce I/O pressure during checkpoint operations.</p>
 

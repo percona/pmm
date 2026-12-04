@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/config.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/config.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/config.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16672,10 +16672,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="configure-pmm-client-with-pmm-admin">Configure PMM Client with pmm-admin<a class="headerlink" href="#configure-pmm-client-with-pmm-admin" title="Permanent link">&para;</a></h1>
+<h1 id="configure-pmm-client-with-pmm-admin">Configure PMM Client with pmm-admin<a data-markdown-ignore class="headerlink" href="#configure-pmm-client-with-pmm-admin" title="Permanent link">&para;</a></h1>
 <p>Use these <code>pmm-admin</code> commands from the command line to configure PMM Client, register nodes with PMM Server, remove services from monitoring, and add event annotations.</p>
 <p><code>config</code> and <code>register</code> are CLI-only operations. To perform some of these tasks from the UI, go to <strong>PMM Inventory</strong> to add or remove services, or see <a href="../../dashboards-panels/annotate/annotate.html">Annotate dashboards</a> to add event markers. For programmatic access, see the <a href="../../../api/index.html">PMM API</a>.</p>
-<h2 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
+<h2 id="commands">Commands<a data-markdown-ignore class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
 <p>Use these commands to set up and maintain your PMM Client connection, control which services are monitored, and mark events on your dashboards:</p>
 <ul>
 <li>
@@ -16691,7 +16691,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><a href="#pmm-admin-annotate"><code>pmm-admin annotate</code></a>:   Add event markers to dashboards (deployments, maintenance, incidents)</p>
 </li>
 </ul>
-<h2 id="pmm-admin-config">pmm-admin config<a class="headerlink" href="#pmm-admin-config" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-admin-config">pmm-admin config<a data-markdown-ignore class="headerlink" href="#pmm-admin-config" title="Permanent link">&para;</a></h2>
 <p>Set the PMM Server URL and credentials that pmm-agent uses to communicate with the server.</p>
 <p>Run this after installing PMM Client or when changing server connection details.</p>
 <p>Running it again for a registered pmm-agent keeps its registration, along with the Node and every Service on it:</p>
@@ -16704,10 +16704,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>If PMM Server cannot be reached, or answers something pmm-agent cannot interpret, the registration is kept, a warning is written to standard error and the command still succeeds, so that a Client can be configured while PMM Server is unavailable.</li>
 <li>If the configuration file is encrypted, set <code>PMM_AGENT_CONFIG_FILE_KEY_FILE</code> in the environment. Without the key the command cannot tell whether the pmm-agent is registered, and stops instead of guessing. See <a href="../../../admin/security/client_config_encryption.html">Encrypt the PMM Client configuration file</a>.</li>
 </ul>
-<h3 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span><span class="o">[</span>&lt;node-address&gt;<span class="w"> </span><span class="o">[</span>&lt;node-type&gt;<span class="w"> </span><span class="o">[</span>&lt;node-name&gt;<span class="o">]]]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<h3 id="syntax">Syntax<a data-markdown-ignore class="headerlink" href="#syntax" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span><span class="o">[</span>&lt;node-address&gt;<span class="w"> </span><span class="o">[</span>&lt;node-type&gt;<span class="w"> </span><span class="o">[</span>&lt;node-name&gt;<span class="o">]]]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="flags">Flags<a class="headerlink" href="#flags" title="Permanent link">&para;</a></h3>
+<h3 id="flags">Flags<a data-markdown-ignore class="headerlink" href="#flags" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p><code>--server-url=URL</code>:   PMM Server URL in <code>https://username:password@pmm-server-host/</code> format. Wrap the URL in single quotes if it contains special characters.</p>
@@ -16743,27 +16743,27 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--force</code>:   Register the Node even if this pmm-agent is registered already, removing the Node with that name together with all dependent Services and Agents</p>
 </li>
 </ul>
-<h3 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h3>
+<h3 id="examples">Examples<a data-markdown-ignore class="headerlink" href="#examples" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Configure PMM Client to connect to PMM Server:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://admin:admin@192.168.1.100:443
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://admin:admin@192.168.1.100:443
 </code></pre></div>
 </li>
 <li>
 <p>Configure with self-signed certificate:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-url<span class="o">=</span>https://admin:admin@192.168.1.100:443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-insecure-tls
 </code></pre></div>
 </li>
 </ul>
-<h2 id="pmm-admin-register">pmm-admin register<a class="headerlink" href="#pmm-admin-register" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-admin-register">pmm-admin register<a data-markdown-ignore class="headerlink" href="#pmm-admin-register" title="Permanent link">&para;</a></h2>
 <p>Register this node with PMM Server. Use this when setting up PMM Client for the first time or re-registering after server changes.</p>
-<h3 id="syntax_1">Syntax<a class="headerlink" href="#syntax_1" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>register<span class="w"> </span><span class="o">[</span>&lt;node-address&gt;<span class="w"> </span><span class="o">[</span>&lt;node-type&gt;<span class="w"> </span><span class="o">[</span>&lt;node-name&gt;<span class="o">]]]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<h3 id="syntax_1">Syntax<a data-markdown-ignore class="headerlink" href="#syntax_1" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>register<span class="w"> </span><span class="o">[</span>&lt;node-address&gt;<span class="w"> </span><span class="o">[</span>&lt;node-type&gt;<span class="w"> </span><span class="o">[</span>&lt;node-name&gt;<span class="o">]]]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="flags_1">Flags<a class="headerlink" href="#flags_1" title="Permanent link">&para;</a></h3>
+<h3 id="flags_1">Flags<a data-markdown-ignore class="headerlink" href="#flags_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p><code>--server-url=URL</code>:   PMM Server URL in <code>https://username:password@pmm-server-host/</code> format. Wrap the URL in single quotes if it contains special characters.</p>
@@ -16796,44 +16796,44 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--agent-password=password</code>:   Custom agent password</p>
 </li>
 </ul>
-<h3 id="examples_1">Examples<a class="headerlink" href="#examples_1" title="Permanent link">&para;</a></h3>
+<h3 id="examples_1">Examples<a data-markdown-ignore class="headerlink" href="#examples_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Register node with PMM Server:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-url<span class="o">=</span>https://admin:admin@192.168.1.100:443
 </code></pre></div>
 </li>
 <li>
 <p>Register with a custom node name:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>db-server-01<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-url<span class="o">=</span>https://admin:admin@192.168.1.100:443
 </code></pre></div>
 </li>
 <li>
 <p>Register a container node:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-url<span class="o">=</span>https://admin:admin@192.168.1.100:443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--container-name<span class="o">=</span>mysql-prod
 </code></pre></div>
 </li>
 <li>
 <p>Register with environment labels:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>register<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-url<span class="o">=</span>https://admin:admin@192.168.1.100:443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--custom-labels<span class="o">=</span><span class="s2">&quot;env=production,team=backend&quot;</span>
 </code></pre></div>
 </li>
 </ul>
-<h2 id="pmm-admin-remove">pmm-admin remove<a class="headerlink" href="#pmm-admin-remove" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-admin-remove">pmm-admin remove<a data-markdown-ignore class="headerlink" href="#pmm-admin-remove" title="Permanent link">&para;</a></h2>
 <p>Stop monitoring a service and remove it from PMM. This removes the service and its agents from PMM Server but does not delete any collected data. </p>
 <p>Data remains on PMM Server for the configured <a href="../../../reference/faq.html#retention">retention period</a>.</p>
-<h3 id="syntax_2">Syntax<a class="headerlink" href="#syntax_2" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>&lt;SERVICE_TYPE&gt;<span class="w"> </span>&lt;SERVICE_NAME&gt;<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<h3 id="syntax_2">Syntax<a data-markdown-ignore class="headerlink" href="#syntax_2" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>&lt;SERVICE_TYPE&gt;<span class="w"> </span>&lt;SERVICE_NAME&gt;<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
 <p>Where <code>SERVICE_TYPE</code> is one of: <code>mysql</code>, <code>postgresql</code>, <code>mongodb</code>, <code>valkey</code>, <code>proxysql</code>, <code>haproxy</code>, <code>external</code>, <code>external-serverless</code>.</p>
-<h3 id="flags_2">Flags<a class="headerlink" href="#flags_2" title="Permanent link">&para;</a></h3>
+<h3 id="flags_2">Flags<a data-markdown-ignore class="headerlink" href="#flags_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p><code>--service-id=ID</code>: Remove by service ID instead of name</p>
@@ -16842,39 +16842,39 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--force</code>: Remove service with that name or ID and all dependent services and agents</p>
 </li>
 </ul>
-<h3 id="examples_2">Examples<a class="headerlink" href="#examples_2" title="Permanent link">&para;</a></h3>
+<h3 id="examples_2">Examples<a data-markdown-ignore class="headerlink" href="#examples_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Remove a MySQL service by name:</li>
 </ul>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>mysql<span class="w"> </span>mysql-prod
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>mysql<span class="w"> </span>mysql-prod
 </code></pre></div>
 <ul>
 <li>Remove a MongoDB service:</li>
 </ul>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod
 </code></pre></div>
 <ul>
 <li>Remove a service by ID:</li>
 </ul>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>mysql<span class="w"> </span>--service-id<span class="o">=</span>abc123
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>mysql<span class="w"> </span>--service-id<span class="o">=</span>abc123
 </code></pre></div>
 <ul>
 <li>Force removal when service is unreachable:</li>
 </ul>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--force
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--force
 </code></pre></div>
-<h3 id="verify-removal">Verify removal<a class="headerlink" href="#verify-removal" title="Permanent link">&para;</a></h3>
+<h3 id="verify-removal">Verify removal<a data-markdown-ignore class="headerlink" href="#verify-removal" title="Permanent link">&para;</a></h3>
 <p>After removing a service, verify it&rsquo;s gone:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list
 </code></pre></div>
-<h2 id="pmm-admin-annotate">pmm-admin annotate<a class="headerlink" href="#pmm-admin-annotate" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-admin-annotate">pmm-admin annotate<a data-markdown-ignore class="headerlink" href="#pmm-admin-annotate" title="Permanent link">&para;</a></h2>
 <p>Add event annotations to PMM dashboards. Use annotations to mark deployments, maintenance windows, incidents, or other events that might affect database performance.</p>
 <p>Annotations appear as vertical lines on Grafana dashboards, helping you correlate performance changes with events. </p>
 <p>For more details, see <a href="../../dashboards-panels/annotate/annotate.html">Annotate dashboards</a>.</p>
-<h3 id="syntax_3">Syntax<a class="headerlink" href="#syntax_3" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span>&lt;TEXT&gt;<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<h3 id="syntax_3">Syntax<a data-markdown-ignore class="headerlink" href="#syntax_3" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span>&lt;TEXT&gt;<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="flags_3">Flags<a class="headerlink" href="#flags_3" title="Permanent link">&para;</a></h3>
+<h3 id="flags_3">Flags<a data-markdown-ignore class="headerlink" href="#flags_3" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p><code>--tags=TAGS</code>: A quoted string of comma-separated tags (e.g., <code>"tag 1,tag 2"</code>)</p>
@@ -16892,7 +16892,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--service-name=NAME</code>: Apply to specific service</p>
 </li>
 </ul>
-<h3 id="combining-flags">Combining flags<a class="headerlink" href="#combining-flags" title="Permanent link">&para;</a></h3>
+<h3 id="combining-flags">Combining flags<a data-markdown-ignore class="headerlink" href="#combining-flags" title="Permanent link">&para;</a></h3>
 <p>You can combine <code>--node</code>, <code>--service</code>, <code>--node-name</code>, and <code>--service-name</code> to annotate multiple targets at once. </p>
 <p>If a node or service name is specified, it takes precedence over the auto-detected current node or service.</p>
 <ul>
@@ -16913,42 +16913,42 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ul>
 <p><code>--node-name=NAME --service-name=NAME</code>: Named node and named service</p>
-<h3 id="examples_3">Examples<a class="headerlink" href="#examples_3" title="Permanent link">&para;</a></h3>
+<h3 id="examples_3">Examples<a data-markdown-ignore class="headerlink" href="#examples_3" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Add a deployment annotation:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Deployed v2.1.0&quot;</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Deployed v2.1.0&quot;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Add an annotation with tags:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Database maintenance&quot;</span><span class="w"> </span>--tags<span class="o">=</span><span class="s2">&quot;maintenance,scheduled&quot;</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Database maintenance&quot;</span><span class="w"> </span>--tags<span class="o">=</span><span class="s2">&quot;maintenance,scheduled&quot;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Add an annotation for a specific service:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Schema migration completed&quot;</span><span class="w"> </span>--service-name<span class="o">=</span>mysql-prod
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Schema migration completed&quot;</span><span class="w"> </span>--service-name<span class="o">=</span>mysql-prod
 </code></pre></div>
 </li>
 <li>
 <p>Add an annotation for a specific node:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Kernel upgrade&quot;</span><span class="w"> </span>--node-name<span class="o">=</span>db-server-01
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Kernel upgrade&quot;</span><span class="w"> </span>--node-name<span class="o">=</span>db-server-01
 </code></pre></div>
 </li>
 <li>
 <p>Add an annotation for the current node only:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Memory upgrade to 64GB&quot;</span><span class="w"> </span>--node
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Memory upgrade to 64GB&quot;</span><span class="w"> </span>--node
 </code></pre></div>
 </li>
 <li>
 <p>Combine tags and service:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Deployed hotfix v2.1.1&quot;</span><span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>annotate<span class="w"> </span><span class="s2">&quot;Deployed hotfix v2.1.1&quot;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--tags<span class="o">=</span><span class="s2">&quot;deployment,hotfix&quot;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--service-name<span class="o">=</span>mysql-prod
 </code></pre></div>
 </li>
 </ul>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="pmm-admin.html"><code>pmm-admin</code> command overview</a></li>
 <li><a href="add.html">Add database services to monitoring</a></li>

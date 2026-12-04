@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-innodb-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-innodb-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-innodb-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -21810,84 +21810,84 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mysql-innodb-details">MySQL InnoDB Details<a class="headerlink" href="#mysql-innodb-details" title="Permanent link">&para;</a></h1>
+<h1 id="mysql-innodb-details">MySQL InnoDB Details<a data-markdown-ignore class="headerlink" href="#mysql-innodb-details" title="Permanent link">&para;</a></h1>
 <p>Provides a deep-dive view into InnoDB internals for a single MySQL service, covering buffer pool usage, redo logging, flushing, locking, undo space, and adaptive hash index activity. </p>
 <p>Use this dashboard when you need to investigate InnoDB-level performance issues beyond what the instance summary shows.</p>
 <p>Use the filters at the top to select the service and time range.</p>
 <p><img alt="!image" src="../../images/PMM_MySQL_InnoDB_Details.jpg" /></p>
-<h2 id="troubleshooting-empty-panels">Troubleshooting empty panels<a class="headerlink" href="#troubleshooting-empty-panels" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshooting-empty-panels">Troubleshooting empty panels<a data-markdown-ignore class="headerlink" href="#troubleshooting-empty-panels" title="Permanent link">&para;</a></h2>
 <p>If panels are missing data, try the following:</p>
 <ul>
 <li>Run <code>SET GLOBAL innodb_monitor_enable=all;</code> in the MySQL client to enable InnoDB metrics collection.</li>
 <li>Most panels on this dashboard read <code>INFORMATION_SCHEMA.INNODB_METRICS</code> rows that are disabled by default, which is what the setting above enables.</li>
 <li>Panels in the <strong>InnoDB Logging</strong> section read redo log status variables instead and do not need that setting. If they are empty, see <a href="#innodb-logging">InnoDB Logging</a>.</li>
 </ul>
-<h2 id="innodb-activity">InnoDB Activity<a class="headerlink" href="#innodb-activity" title="Permanent link">&para;</a></h2>
-<h3 id="writes-rows">Writes (Rows)<a class="headerlink" href="#writes-rows" title="Permanent link">&para;</a></h3>
-<h3 id="writes-transactions">Writes (Transactions)<a class="headerlink" href="#writes-transactions" title="Permanent link">&para;</a></h3>
-<h3 id="row-writes-per-trx">Row Writes per Trx<a class="headerlink" href="#row-writes-per-trx" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-activity">InnoDB Activity<a data-markdown-ignore class="headerlink" href="#innodb-activity" title="Permanent link">&para;</a></h2>
+<h3 id="writes-rows">Writes (Rows)<a data-markdown-ignore class="headerlink" href="#writes-rows" title="Permanent link">&para;</a></h3>
+<h3 id="writes-transactions">Writes (Transactions)<a data-markdown-ignore class="headerlink" href="#writes-transactions" title="Permanent link">&para;</a></h3>
+<h3 id="row-writes-per-trx">Row Writes per Trx<a data-markdown-ignore class="headerlink" href="#row-writes-per-trx" title="Permanent link">&para;</a></h3>
 <p>Rows Written Per Transactions which modify rows. This is better indicator of transaction write size than looking at all transactions which did not do any writes as well.</p>
-<h3 id="rows-read-per-trx">Rows Read Per Trx<a class="headerlink" href="#rows-read-per-trx" title="Permanent link">&para;</a></h3>
-<h3 id="log-space-per-trx">Log Space per Trx<a class="headerlink" href="#log-space-per-trx" title="Permanent link">&para;</a></h3>
-<h3 id="rollbacks">Rollbacks<a class="headerlink" href="#rollbacks" title="Permanent link">&para;</a></h3>
+<h3 id="rows-read-per-trx">Rows Read Per Trx<a data-markdown-ignore class="headerlink" href="#rows-read-per-trx" title="Permanent link">&para;</a></h3>
+<h3 id="log-space-per-trx">Log Space per Trx<a data-markdown-ignore class="headerlink" href="#log-space-per-trx" title="Permanent link">&para;</a></h3>
+<h3 id="rollbacks">Rollbacks<a data-markdown-ignore class="headerlink" href="#rollbacks" title="Permanent link">&para;</a></h3>
 <p>Percent of Transaction Rollbacks (as portion of read-write transactions).</p>
-<h3 id="bp-reqs-per-row">BP Reqs Per Row<a class="headerlink" href="#bp-reqs-per-row" title="Permanent link">&para;</a></h3>
+<h3 id="bp-reqs-per-row">BP Reqs Per Row<a data-markdown-ignore class="headerlink" href="#bp-reqs-per-row" title="Permanent link">&para;</a></h3>
 <p>Number of Buffer Pool requests per Row Access. High numbers here indicate going through long undo chains, deep trees and other inefficient data access.  It can be less than zero due to several rows being read from single page.</p>
-<h3 id="log-fsync-per-trx">Log Fsync Per Trx<a class="headerlink" href="#log-fsync-per-trx" title="Permanent link">&para;</a></h3>
+<h3 id="log-fsync-per-trx">Log Fsync Per Trx<a data-markdown-ignore class="headerlink" href="#log-fsync-per-trx" title="Permanent link">&para;</a></h3>
 <p>Log Fsync Per Transaction.</p>
-<h3 id="innodb-row-reads">InnoDB Row Reads<a class="headerlink" href="#innodb-row-reads" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-row-operations">InnoDB Row Operations<a class="headerlink" href="#innodb-row-operations" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-row-reads">InnoDB Row Reads<a data-markdown-ignore class="headerlink" href="#innodb-row-reads" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-row-operations">InnoDB Row Operations<a data-markdown-ignore class="headerlink" href="#innodb-row-operations" title="Permanent link">&para;</a></h3>
 <p>This graph allows you to see which operations occur and the number of rows affected per operation. A graph like Queries Per Second will give you an idea of queries, but one query could effect millions of rows.</p>
-<h3 id="innodb-row-writes">InnoDB Row Writes<a class="headerlink" href="#innodb-row-writes" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-row-operations_1">InnoDB Row Operations<a class="headerlink" href="#innodb-row-operations_1" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-row-writes">InnoDB Row Writes<a data-markdown-ignore class="headerlink" href="#innodb-row-writes" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-row-operations_1">InnoDB Row Operations<a data-markdown-ignore class="headerlink" href="#innodb-row-operations_1" title="Permanent link">&para;</a></h3>
 <p>This graph allows you to see which operations occur and the number of rows affected per operation. A graph like Queries Per Second will give you an idea of queries, but one query could effect millions of rows.</p>
-<h3 id="innodb-read-only-transactions">InnoDB Read-Only Transactions<a class="headerlink" href="#innodb-read-only-transactions" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-read-write-transactions">InnoDB Read-Write Transactions<a class="headerlink" href="#innodb-read-write-transactions" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-transactions-information-rw">InnoDB Transactions Information (RW)<a class="headerlink" href="#innodb-transactions-information-rw" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-read-only-transactions">InnoDB Read-Only Transactions<a data-markdown-ignore class="headerlink" href="#innodb-read-only-transactions" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-read-write-transactions">InnoDB Read-Write Transactions<a data-markdown-ignore class="headerlink" href="#innodb-read-write-transactions" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-transactions-information-rw">InnoDB Transactions Information (RW)<a data-markdown-ignore class="headerlink" href="#innodb-transactions-information-rw" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Transactions Information graph shows details about the recent transactions. Transaction IDs Assigned represents the total number of transactions initiated by InnoDB.  RW Transaction Commits are the number of transactions not read-only. Insert-Update Transactions Commits are transactions on the Undo entries.  Non Locking RO Transaction Commits are transactions commit from select statement in auto-commit mode or transactions explicitly started with &ldquo;start transaction read only&rdquo;.</p>
-<h3 id="misc-innodb-transactions-information">Misc InnoDB Transactions Information<a class="headerlink" href="#misc-innodb-transactions-information" title="Permanent link">&para;</a></h3>
+<h3 id="misc-innodb-transactions-information">Misc InnoDB Transactions Information<a data-markdown-ignore class="headerlink" href="#misc-innodb-transactions-information" title="Permanent link">&para;</a></h3>
 <p>Additional InnoDB Transaction Information</p>
-<h2 id="innodb-storage-summary">InnoDB Storage Summary<a class="headerlink" href="#innodb-storage-summary" title="Permanent link">&para;</a></h2>
-<h3 id="innodb-tables">InnoDB Tables<a class="headerlink" href="#innodb-tables" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-storage-summary">InnoDB Storage Summary<a data-markdown-ignore class="headerlink" href="#innodb-storage-summary" title="Permanent link">&para;</a></h2>
+<h3 id="innodb-tables">InnoDB Tables<a data-markdown-ignore class="headerlink" href="#innodb-tables" title="Permanent link">&para;</a></h3>
 <p>Current Number of InnoDB Tables in database</p>
-<h3 id="data-buffer-pool-fit">Data Buffer Pool Fit<a class="headerlink" href="#data-buffer-pool-fit" title="Permanent link">&para;</a></h3>
+<h3 id="data-buffer-pool-fit">Data Buffer Pool Fit<a data-markdown-ignore class="headerlink" href="#data-buffer-pool-fit" title="Permanent link">&para;</a></h3>
 <p>Buffer Pool Size as Portion of the Data</p>
-<h3 id="avg-row-size">Avg Row Size<a class="headerlink" href="#avg-row-size" title="Permanent link">&para;</a></h3>
+<h3 id="avg-row-size">Avg Row Size<a data-markdown-ignore class="headerlink" href="#avg-row-size" title="Permanent link">&para;</a></h3>
 <p>Amount of Data Per Row</p>
-<h3 id="index-size-per-row">Index Size Per Row<a class="headerlink" href="#index-size-per-row" title="Permanent link">&para;</a></h3>
+<h3 id="index-size-per-row">Index Size Per Row<a data-markdown-ignore class="headerlink" href="#index-size-per-row" title="Permanent link">&para;</a></h3>
 <p>Index Size Per Row shows how much space we&rsquo;re using for indexes on per row basics</p>
-<h3 id="innodb-data-summary">InnoDB Data Summary<a class="headerlink" href="#innodb-data-summary" title="Permanent link">&para;</a></h3>
-<h3 id="space-allocated">Space Allocated<a class="headerlink" href="#space-allocated" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-data-summary">InnoDB Data Summary<a data-markdown-ignore class="headerlink" href="#innodb-data-summary" title="Permanent link">&para;</a></h3>
+<h3 id="space-allocated">Space Allocated<a data-markdown-ignore class="headerlink" href="#space-allocated" title="Permanent link">&para;</a></h3>
 <p>Total Amount of Space Allocated. May not exactly match amount of space used on file system but provided great guidance.</p>
-<h3 id="space-used">Space Used<a class="headerlink" href="#space-used" title="Permanent link">&para;</a></h3>
+<h3 id="space-used">Space Used<a data-markdown-ignore class="headerlink" href="#space-used" title="Permanent link">&para;</a></h3>
 <p>Space used in All InnoDB Tables. Reported Allocated Space Less Free Space.</p>
-<h3 id="data-length">Data Length<a class="headerlink" href="#data-length" title="Permanent link">&para;</a></h3>
+<h3 id="data-length">Data Length<a data-markdown-ignore class="headerlink" href="#data-length" title="Permanent link">&para;</a></h3>
 <p>Space Used by Data (Including Primary Key).</p>
-<h3 id="index-length">Index Length<a class="headerlink" href="#index-length" title="Permanent link">&para;</a></h3>
+<h3 id="index-length">Index Length<a data-markdown-ignore class="headerlink" href="#index-length" title="Permanent link">&para;</a></h3>
 <p>Space Used by Secondary Indexes.</p>
-<h3 id="estimated-rows">Estimated Rows<a class="headerlink" href="#estimated-rows" title="Permanent link">&para;</a></h3>
+<h3 id="estimated-rows">Estimated Rows<a data-markdown-ignore class="headerlink" href="#estimated-rows" title="Permanent link">&para;</a></h3>
 <p>Estimated number of Rows in InnoDB Storage Engine. It is not exact value and it can change abruptly as information is updated.</p>
-<h3 id="indexing-overhead">Indexing Overhead<a class="headerlink" href="#indexing-overhead" title="Permanent link">&para;</a></h3>
+<h3 id="indexing-overhead">Indexing Overhead<a data-markdown-ignore class="headerlink" href="#indexing-overhead" title="Permanent link">&para;</a></h3>
 <p>How Much Indexes Take Compared to Data.</p>
-<h3 id="free-space-percent">Free Space Percent<a class="headerlink" href="#free-space-percent" title="Permanent link">&para;</a></h3>
+<h3 id="free-space-percent">Free Space Percent<a data-markdown-ignore class="headerlink" href="#free-space-percent" title="Permanent link">&para;</a></h3>
 <p>How Much Space is Free. Too high value wastes space on disk.</p>
-<h3 id="free">Free<a class="headerlink" href="#free" title="Permanent link">&para;</a></h3>
+<h3 id="free">Free<a data-markdown-ignore class="headerlink" href="#free" title="Permanent link">&para;</a></h3>
 <p>Allocated Space not currently used by Data or Indexes.</p>
-<h3 id="innodb-file-per-table">InnoDB File Per Table<a class="headerlink" href="#innodb-file-per-table" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-file-per-table">InnoDB File Per Table<a data-markdown-ignore class="headerlink" href="#innodb-file-per-table" title="Permanent link">&para;</a></h3>
 <p>If Enabled, By Default every Table will have its own Tablespace represented as its own <code>.idb</code> file  rather than all tables stored in single system tablespace.</p>
-<h2 id="innodb-disk-io">InnoDB Disk IO<a class="headerlink" href="#innodb-disk-io" title="Permanent link">&para;</a></h2>
-<h3 id="innodb-page-size">InnoDB Page Size<a class="headerlink" href="#innodb-page-size" title="Permanent link">&para;</a></h3>
-<h3 id="avg-data-read-rq-size">Avg Data Read Rq Size<a class="headerlink" href="#avg-data-read-rq-size" title="Permanent link">&para;</a></h3>
-<h3 id="avg-data-write-rq-size">Avg Data Write Rq Size<a class="headerlink" href="#avg-data-write-rq-size" title="Permanent link">&para;</a></h3>
-<h3 id="avg-log-write-rq-size">Avg Log Write Rq Size<a class="headerlink" href="#avg-log-write-rq-size" title="Permanent link">&para;</a></h3>
-<h3 id="data-written-per-fsync">Data Written Per Fsync<a class="headerlink" href="#data-written-per-fsync" title="Permanent link">&para;</a></h3>
-<h3 id="log-written-per-fsync">Log Written Per Fsync<a class="headerlink" href="#log-written-per-fsync" title="Permanent link">&para;</a></h3>
-<h3 id="data-read-per-row-read">Data Read Per Row Read<a class="headerlink" href="#data-read-per-row-read" title="Permanent link">&para;</a></h3>
-<h3 id="data-written-per-row-written">Data Written Per Row Written<a class="headerlink" href="#data-written-per-row-written" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-disk-io">InnoDB Disk IO<a data-markdown-ignore class="headerlink" href="#innodb-disk-io" title="Permanent link">&para;</a></h2>
+<h3 id="innodb-page-size">InnoDB Page Size<a data-markdown-ignore class="headerlink" href="#innodb-page-size" title="Permanent link">&para;</a></h3>
+<h3 id="avg-data-read-rq-size">Avg Data Read Rq Size<a data-markdown-ignore class="headerlink" href="#avg-data-read-rq-size" title="Permanent link">&para;</a></h3>
+<h3 id="avg-data-write-rq-size">Avg Data Write Rq Size<a data-markdown-ignore class="headerlink" href="#avg-data-write-rq-size" title="Permanent link">&para;</a></h3>
+<h3 id="avg-log-write-rq-size">Avg Log Write Rq Size<a data-markdown-ignore class="headerlink" href="#avg-log-write-rq-size" title="Permanent link">&para;</a></h3>
+<h3 id="data-written-per-fsync">Data Written Per Fsync<a data-markdown-ignore class="headerlink" href="#data-written-per-fsync" title="Permanent link">&para;</a></h3>
+<h3 id="log-written-per-fsync">Log Written Per Fsync<a data-markdown-ignore class="headerlink" href="#log-written-per-fsync" title="Permanent link">&para;</a></h3>
+<h3 id="data-read-per-row-read">Data Read Per Row Read<a data-markdown-ignore class="headerlink" href="#data-read-per-row-read" title="Permanent link">&para;</a></h3>
+<h3 id="data-written-per-row-written">Data Written Per Row Written<a data-markdown-ignore class="headerlink" href="#data-written-per-row-written" title="Permanent link">&para;</a></h3>
 <div class="admonition note alert alert-primary">
 <p>Due to difference in timing of Row Write and Data Write the value may be misleading on short intervals.</p>
 </div>
-<h3 id="innodb-data-io">InnoDB Data I/O<a class="headerlink" href="#innodb-data-io" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-data-io">InnoDB Data I/O<a data-markdown-ignore class="headerlink" href="#innodb-data-io" title="Permanent link">&para;</a></h3>
 <p><strong>InnoDB I/O</strong></p>
 <ul>
 <li>Data Writes - The total number of InnoDB data writes.</li>
@@ -21895,8 +21895,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Log Writes - The number of physical writes to the InnoDB redo log file.</li>
 <li>Data Fsyncs - The number of fsync() operations. The frequency of <code>fsync()</code> calls is influenced by the setting of the <code>innodb_flush_method</code> configuration option.</li>
 </ul>
-<h3 id="innodb-data-bandwidth">InnoDB Data Bandwidth<a class="headerlink" href="#innodb-data-bandwidth" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-log-io">InnoDB Log IO<a class="headerlink" href="#innodb-log-io" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-data-bandwidth">InnoDB Data Bandwidth<a data-markdown-ignore class="headerlink" href="#innodb-data-bandwidth" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-log-io">InnoDB Log IO<a data-markdown-ignore class="headerlink" href="#innodb-log-io" title="Permanent link">&para;</a></h3>
 <p><strong>InnoDB I/O</strong></p>
 <ul>
 <li>Data Writes - The total number of InnoDB data writes.</li>
@@ -21904,157 +21904,157 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Log Writes - The number of physical writes to the InnoDB redo log file.</li>
 <li>Data Fsyncs - The number of <code>fsync()</code> operations. The frequency of <code>fsync()</code> calls is influenced by the setting of the <code>innodb_flush_method</code> configuration option.</li>
 </ul>
-<h3 id="innodb-fsyncs">InnoDB FSyncs<a class="headerlink" href="#innodb-fsyncs" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-pending-io">InnoDB Pending IO<a class="headerlink" href="#innodb-pending-io" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-pending-fsyncs">InnoDB Pending Fsyncs<a class="headerlink" href="#innodb-pending-fsyncs" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-auto-extend-increment">InnoDB Auto Extend Increment<a class="headerlink" href="#innodb-auto-extend-increment" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-fsyncs">InnoDB FSyncs<a data-markdown-ignore class="headerlink" href="#innodb-fsyncs" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-pending-io">InnoDB Pending IO<a data-markdown-ignore class="headerlink" href="#innodb-pending-io" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-pending-fsyncs">InnoDB Pending Fsyncs<a data-markdown-ignore class="headerlink" href="#innodb-pending-fsyncs" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-auto-extend-increment">InnoDB Auto Extend Increment<a data-markdown-ignore class="headerlink" href="#innodb-auto-extend-increment" title="Permanent link">&para;</a></h3>
 <p>When Growing InnoDB System Tablespace extend it by this size at the time.</p>
-<h3 id="innodb-double-write">InnoDB Double Write<a class="headerlink" href="#innodb-double-write" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-double-write">InnoDB Double Write<a data-markdown-ignore class="headerlink" href="#innodb-double-write" title="Permanent link">&para;</a></h3>
 <p>Whether InnoDB Double Write Buffer is enabled. Doing so doubles amount of writes InnoDB has to do to storage but is required to avoid potential data corruption during the crash on most storage subsystems.</p>
-<h3 id="innodb-fast-shutdown">InnoDB Fast Shutdown<a class="headerlink" href="#innodb-fast-shutdown" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-fast-shutdown">InnoDB Fast Shutdown<a data-markdown-ignore class="headerlink" href="#innodb-fast-shutdown" title="Permanent link">&para;</a></h3>
 <p>Fast Shutdown means InnoDB will not perform complete Undo Space and Change Buffer cleanup on shutdown, which is faster but may interfere with certain major upgrade operations.</p>
-<h3 id="innodb-open-files">InnoDB Open Files<a class="headerlink" href="#innodb-open-files" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-open-files">InnoDB Open Files<a data-markdown-ignore class="headerlink" href="#innodb-open-files" title="Permanent link">&para;</a></h3>
 <p>Maximum Number of Files InnoDB is Allowed to use.</p>
-<h3 id="innodb-file-use">InnoDB File Use<a class="headerlink" href="#innodb-file-use" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-file-use">InnoDB File Use<a data-markdown-ignore class="headerlink" href="#innodb-file-use" title="Permanent link">&para;</a></h3>
 <p>Portion of Allowed InnoDB Open Files Use.</p>
-<h2 id="innodb-io-objects">InnoDB IO Objects<a class="headerlink" href="#innodb-io-objects" title="Permanent link">&para;</a></h2>
-<h3 id="innodb-io-targets-write-load">InnoDB IO Targets Write Load<a class="headerlink" href="#innodb-io-targets-write-load" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-io-objects">InnoDB IO Objects<a data-markdown-ignore class="headerlink" href="#innodb-io-objects" title="Permanent link">&para;</a></h2>
+<h3 id="innodb-io-targets-write-load">InnoDB IO Targets Write Load<a data-markdown-ignore class="headerlink" href="#innodb-io-targets-write-load" title="Permanent link">&para;</a></h3>
 <p>Write Load Includes both Write and fsync (referred as misc).</p>
-<h2 id="innodb-buffer-pool">InnoDB Buffer Pool<a class="headerlink" href="#innodb-buffer-pool" title="Permanent link">&para;</a></h2>
-<h3 id="buffer-pool-size">Buffer Pool Size<a class="headerlink" href="#buffer-pool-size" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-buffer-pool">InnoDB Buffer Pool<a data-markdown-ignore class="headerlink" href="#innodb-buffer-pool" title="Permanent link">&para;</a></h2>
+<h3 id="buffer-pool-size">Buffer Pool Size<a data-markdown-ignore class="headerlink" href="#buffer-pool-size" title="Permanent link">&para;</a></h3>
 <p><strong>InnoDB Buffer Pool Size</strong></p>
 <p>InnoDB maintains a storage area called the buffer pool for caching data and indexes in memory.  Knowing how the InnoDB buffer pool works, and taking advantage of it to keep frequently accessed data in memory, is one of the most important aspects of MySQL tuning. The goal is to keep the working set in memory. In most cases, this should be between 60%-90% of available memory on a dedicated database host, but depends on many factors.</p>
-<h3 id="buffer-pool-size-of-total-ram">Buffer Pool Size of Total RAM<a class="headerlink" href="#buffer-pool-size-of-total-ram" title="Permanent link">&para;</a></h3>
+<h3 id="buffer-pool-size-of-total-ram">Buffer Pool Size of Total RAM<a data-markdown-ignore class="headerlink" href="#buffer-pool-size-of-total-ram" title="Permanent link">&para;</a></h3>
 <p><strong>InnoDB Buffer Pool Size % of Total RAM</strong></p>
 <p>InnoDB maintains a storage area called the buffer pool for caching data and indexes in memory.  Knowing how the InnoDB buffer pool works, and taking advantage of it to keep frequently accessed data in memory, is one of the most important aspects of MySQL tuning. The goal is to keep the working set in memory. In most cases, this should be between 60%-90% of available memory on a dedicated database host, but depends on many factors.</p>
-<h3 id="numa-interleave">NUMA Interleave<a class="headerlink" href="#numa-interleave" title="Permanent link">&para;</a></h3>
+<h3 id="numa-interleave">NUMA Interleave<a data-markdown-ignore class="headerlink" href="#numa-interleave" title="Permanent link">&para;</a></h3>
 <p>Interleave Buffer Pool between NUMA zones to better support NUMA systems.</p>
-<h3 id="buffer-pool-activity">Buffer Pool Activity<a class="headerlink" href="#buffer-pool-activity" title="Permanent link">&para;</a></h3>
+<h3 id="buffer-pool-activity">Buffer Pool Activity<a data-markdown-ignore class="headerlink" href="#buffer-pool-activity" title="Permanent link">&para;</a></h3>
 <p>Combined value of Buffer Pool Read and Write requests.</p>
-<h3 id="bp-data">BP Data<a class="headerlink" href="#bp-data" title="Permanent link">&para;</a></h3>
+<h3 id="bp-data">BP Data<a data-markdown-ignore class="headerlink" href="#bp-data" title="Permanent link">&para;</a></h3>
 <p>Percent of Buffer Pool Occupied by Cached Data.</p>
-<h3 id="bp-data-dirty">BP Data Dirty<a class="headerlink" href="#bp-data-dirty" title="Permanent link">&para;</a></h3>
+<h3 id="bp-data-dirty">BP Data Dirty<a data-markdown-ignore class="headerlink" href="#bp-data-dirty" title="Permanent link">&para;</a></h3>
 <p>Percent of Data which is Dirty.</p>
-<h3 id="bp-miss-ratio">BP Miss Ratio<a class="headerlink" href="#bp-miss-ratio" title="Permanent link">&para;</a></h3>
+<h3 id="bp-miss-ratio">BP Miss Ratio<a data-markdown-ignore class="headerlink" href="#bp-miss-ratio" title="Permanent link">&para;</a></h3>
 <p>How often buffer pool read requests have to do read from the disk. Keep this percent low for good performance.</p>
-<h3 id="bp-write-buffering">BP Write Buffering<a class="headerlink" href="#bp-write-buffering" title="Permanent link">&para;</a></h3>
+<h3 id="bp-write-buffering">BP Write Buffering<a data-markdown-ignore class="headerlink" href="#bp-write-buffering" title="Permanent link">&para;</a></h3>
 <p>Number of Logical Writes to Buffer Pool Per logical Write.</p>
-<h3 id="innodb-buffer-pool-lru-sub-chain-churn">InnoDB Buffer Pool LRU Sub-Chain Churn<a class="headerlink" href="#innodb-buffer-pool-lru-sub-chain-churn" title="Permanent link">&para;</a></h3>
-<h3 id="buffer-pool-chunk-size">Buffer Pool Chunk Size<a class="headerlink" href="#buffer-pool-chunk-size" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-buffer-pool-lru-sub-chain-churn">InnoDB Buffer Pool LRU Sub-Chain Churn<a data-markdown-ignore class="headerlink" href="#innodb-buffer-pool-lru-sub-chain-churn" title="Permanent link">&para;</a></h3>
+<h3 id="buffer-pool-chunk-size">Buffer Pool Chunk Size<a data-markdown-ignore class="headerlink" href="#buffer-pool-chunk-size" title="Permanent link">&para;</a></h3>
 <p>Size of the &ldquo;Chunk&rdquo; for buffer pool allocation.  Allocation of buffer pool will be rounded by this number. It also affects the performance impact of online buffer pool resize.</p>
-<h3 id="buffer-pool-instances">Buffer Pool Instances<a class="headerlink" href="#buffer-pool-instances" title="Permanent link">&para;</a></h3>
+<h3 id="buffer-pool-instances">Buffer Pool Instances<a data-markdown-ignore class="headerlink" href="#buffer-pool-instances" title="Permanent link">&para;</a></h3>
 <p>Number of Buffer Pool Instances. Higher values allow to reduce contention but also increase overhead.</p>
-<h3 id="read-ahead-io-percent">Read Ahead IO Percent<a class="headerlink" href="#read-ahead-io-percent" title="Permanent link">&para;</a></h3>
+<h3 id="read-ahead-io-percent">Read Ahead IO Percent<a data-markdown-ignore class="headerlink" href="#read-ahead-io-percent" title="Permanent link">&para;</a></h3>
 <p>Percent of Reads Caused by InnoDB Read Ahead.</p>
-<h3 id="read-ahead-wasted">Read Ahead Wasted<a class="headerlink" href="#read-ahead-wasted" title="Permanent link">&para;</a></h3>
+<h3 id="read-ahead-wasted">Read Ahead Wasted<a data-markdown-ignore class="headerlink" href="#read-ahead-wasted" title="Permanent link">&para;</a></h3>
 <p>Percent of Pages Fetched by Read Ahead Evicted Without Access.</p>
-<h3 id="dump-buffer-pool-on-shutdown">Dump Buffer Pool on Shutdown<a class="headerlink" href="#dump-buffer-pool-on-shutdown" title="Permanent link">&para;</a></h3>
-<h3 id="load-buffer-pool-at-startup">Load Buffer Pool at Startup<a class="headerlink" href="#load-buffer-pool-at-startup" title="Permanent link">&para;</a></h3>
-<h3 id="portion-of-buffer-pool-to-dumpload">Portion of Buffer Pool To Dump/Load<a class="headerlink" href="#portion-of-buffer-pool-to-dumpload" title="Permanent link">&para;</a></h3>
+<h3 id="dump-buffer-pool-on-shutdown">Dump Buffer Pool on Shutdown<a data-markdown-ignore class="headerlink" href="#dump-buffer-pool-on-shutdown" title="Permanent link">&para;</a></h3>
+<h3 id="load-buffer-pool-at-startup">Load Buffer Pool at Startup<a data-markdown-ignore class="headerlink" href="#load-buffer-pool-at-startup" title="Permanent link">&para;</a></h3>
+<h3 id="portion-of-buffer-pool-to-dumpload">Portion of Buffer Pool To Dump/Load<a data-markdown-ignore class="headerlink" href="#portion-of-buffer-pool-to-dumpload" title="Permanent link">&para;</a></h3>
 <p>Larger Portion increases dump/load time but get more of original buffer pool content and hence may reduce warmup time.</p>
-<h3 id="include-buffer-pool-in-core-dump">Include Buffer Pool in Core Dump<a class="headerlink" href="#include-buffer-pool-in-core-dump" title="Permanent link">&para;</a></h3>
+<h3 id="include-buffer-pool-in-core-dump">Include Buffer Pool in Core Dump<a data-markdown-ignore class="headerlink" href="#include-buffer-pool-in-core-dump" title="Permanent link">&para;</a></h3>
 <p>Whenever to Include Buffer Pool in Crash Core Dumps.  Doing so may dramatically increase core dump file slow down restart.  Only makes a difference if core dumping on crash is enabled.</p>
-<h3 id="innodb-old-blocks">InnoDB Old Blocks<a class="headerlink" href="#innodb-old-blocks" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-old-blocks">InnoDB Old Blocks<a data-markdown-ignore class="headerlink" href="#innodb-old-blocks" title="Permanent link">&para;</a></h3>
 <p>Percent of The Buffer Pool To be Reserved for &ldquo;Old Blocks&rdquo; - which has been touched repeatedly over period of time.</p>
-<h3 id="innodb-old-blocks-time">InnoDB Old Blocks Time<a class="headerlink" href="#innodb-old-blocks-time" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-old-blocks-time">InnoDB Old Blocks Time<a data-markdown-ignore class="headerlink" href="#innodb-old-blocks-time" title="Permanent link">&para;</a></h3>
 <p>The Time which has to pass between multiple touches for the block for it to qualify as old block.</p>
-<h3 id="innodb-random-read-ahead">InnoDB Random Read Ahead<a class="headerlink" href="#innodb-random-read-ahead" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-random-read-ahead">InnoDB Random Read Ahead<a data-markdown-ignore class="headerlink" href="#innodb-random-read-ahead" title="Permanent link">&para;</a></h3>
 <p>Is InnoDB Random ReadAhead Enabled.</p>
-<h3 id="innodb-random-read-ahead_1">InnoDB Random Read Ahead<a class="headerlink" href="#innodb-random-read-ahead_1" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-random-read-ahead_1">InnoDB Random Read Ahead<a data-markdown-ignore class="headerlink" href="#innodb-random-read-ahead_1" title="Permanent link">&para;</a></h3>
 <p>The Threshold (in Pages) to trigger Linear Read Ahead.</p>
-<h3 id="innodb-read-io-threads">InnoDB Read IO Threads<a class="headerlink" href="#innodb-read-io-threads" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-read-io-threads">InnoDB Read IO Threads<a data-markdown-ignore class="headerlink" href="#innodb-read-io-threads" title="Permanent link">&para;</a></h3>
 <p>Number of Threads used to Schedule Reads.</p>
-<h3 id="innodb-write-io-threads">InnoDB Write IO Threads<a class="headerlink" href="#innodb-write-io-threads" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-write-io-threads">InnoDB Write IO Threads<a data-markdown-ignore class="headerlink" href="#innodb-write-io-threads" title="Permanent link">&para;</a></h3>
 <p>Number of Threads used to Schedule Writes.</p>
-<h3 id="innodb-native-aio-enabled">InnoDB Native AIO Enabled<a class="headerlink" href="#innodb-native-aio-enabled" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-native-aio-enabled">InnoDB Native AIO Enabled<a data-markdown-ignore class="headerlink" href="#innodb-native-aio-enabled" title="Permanent link">&para;</a></h3>
 <p>Whether Native Asynchronous IO is enabled.  Strongly recommended for optimal performance.</p>
-<h2 id="innodb-buffer-pool-replacement-management">InnoDB Buffer Pool - Replacement Management<a class="headerlink" href="#innodb-buffer-pool-replacement-management" title="Permanent link">&para;</a></h2>
-<h3 id="lru-scan-depth">LRU Scan Depth<a class="headerlink" href="#lru-scan-depth" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-buffer-pool-replacement-management">InnoDB Buffer Pool - Replacement Management<a data-markdown-ignore class="headerlink" href="#innodb-buffer-pool-replacement-management" title="Permanent link">&para;</a></h2>
+<h3 id="lru-scan-depth">LRU Scan Depth<a data-markdown-ignore class="headerlink" href="#lru-scan-depth" title="Permanent link">&para;</a></h3>
 <p><strong>InnoDB LRU Scan Depth</strong></p>
 <p>This variable defines InnoDB Free Page Target per buffer pool. When number of free pages falls below this number this number page cleaner will make required amount of pages free, flushing or evicting pages from the tail of LRU as needed.</p>
-<h3 id="lru-clean-page-searches">LRU Clean Page Searches<a class="headerlink" href="#lru-clean-page-searches" title="Permanent link">&para;</a></h3>
+<h3 id="lru-clean-page-searches">LRU Clean Page Searches<a data-markdown-ignore class="headerlink" href="#lru-clean-page-searches" title="Permanent link">&para;</a></h3>
 <p>When Page is being read (or created)  the Page need to be allocated in Buffer Pool.</p>
-<h3 id="free-list-miss-rate">Free List Miss Rate<a class="headerlink" href="#free-list-miss-rate" title="Permanent link">&para;</a></h3>
+<h3 id="free-list-miss-rate">Free List Miss Rate<a data-markdown-ignore class="headerlink" href="#free-list-miss-rate" title="Permanent link">&para;</a></h3>
 <p>The most efficient way to get a clean page is to grab one from free list.  However if no pages are available in Free List the LRU scan needs to be performed.</p>
-<h3 id="lru-get-free-loops">LRU Get Free Loops<a class="headerlink" href="#lru-get-free-loops" title="Permanent link">&para;</a></h3>
+<h3 id="lru-get-free-loops">LRU Get Free Loops<a data-markdown-ignore class="headerlink" href="#lru-get-free-loops" title="Permanent link">&para;</a></h3>
 <p>If Free List was empty LRU Get Free Loop will be performed.  It may perform LRU scan or may use some other heuristics and shortcuts to get free page.</p>
-<h3 id="lru-scans">LRU Scans<a class="headerlink" href="#lru-scans" title="Permanent link">&para;</a></h3>
+<h3 id="lru-scans">LRU Scans<a data-markdown-ignore class="headerlink" href="#lru-scans" title="Permanent link">&para;</a></h3>
 <p>If Page could not be find any Free list and other shortcuts did not work, free page will be searched by scanning LRU chain which is not efficient.</p>
-<h3 id="pages-scanned-in-lru-scans">Pages Scanned in LRU Scans<a class="headerlink" href="#pages-scanned-in-lru-scans" title="Permanent link">&para;</a></h3>
+<h3 id="pages-scanned-in-lru-scans">Pages Scanned in LRU Scans<a data-markdown-ignore class="headerlink" href="#pages-scanned-in-lru-scans" title="Permanent link">&para;</a></h3>
 <p>Pages Scanned Per Second while doing LRU scans.  If this value is large (thousands) it means a lot of resources are wasted.</p>
-<h3 id="pages-scanned-per-lru-scan">Pages scanned per LRU Scan<a class="headerlink" href="#pages-scanned-per-lru-scan" title="Permanent link">&para;</a></h3>
+<h3 id="pages-scanned-per-lru-scan">Pages scanned per LRU Scan<a data-markdown-ignore class="headerlink" href="#pages-scanned-per-lru-scan" title="Permanent link">&para;</a></h3>
 <p>Number of pages scanned per LRU scan in Average. Large number of scans can consume a lot of resources and also introduce significant addition latency to queries.</p>
-<h3 id="lru-get-free-waits">LRU Get Free Waits<a class="headerlink" href="#lru-get-free-waits" title="Permanent link">&para;</a></h3>
+<h3 id="lru-get-free-waits">LRU Get Free Waits<a data-markdown-ignore class="headerlink" href="#lru-get-free-waits" title="Permanent link">&para;</a></h3>
 <p>If InnoDB could not find a free page in LRU list and had to sleep. Should be zero.</p>
-<h2 id="innodb-checkpointing-and-flushing">InnoDB Checkpointing and Flushing<a class="headerlink" href="#innodb-checkpointing-and-flushing" title="Permanent link">&para;</a></h2>
-<h3 id="pages-flushed-from-flush-list">Pages Flushed from Flush List<a class="headerlink" href="#pages-flushed-from-flush-list" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-checkpointing-and-flushing">InnoDB Checkpointing and Flushing<a data-markdown-ignore class="headerlink" href="#innodb-checkpointing-and-flushing" title="Permanent link">&para;</a></h2>
+<h3 id="pages-flushed-from-flush-list">Pages Flushed from Flush List<a data-markdown-ignore class="headerlink" href="#pages-flushed-from-flush-list" title="Permanent link">&para;</a></h3>
 <p>Number of Pages Flushed from &ldquo;Flush List&rdquo;  This combines Pages Flushed through Adaptive Flush and Background Flush.</p>
-<h3 id="page-flush-batches-executed">Page Flush Batches Executed<a class="headerlink" href="#page-flush-batches-executed" title="Permanent link">&para;</a></h3>
+<h3 id="page-flush-batches-executed">Page Flush Batches Executed<a data-markdown-ignore class="headerlink" href="#page-flush-batches-executed" title="Permanent link">&para;</a></h3>
 <p>InnoDB Flush Cycle typically Runs on 1 second intervals.  If too far off from this number it can indicate an issue.</p>
-<h3 id="pages-flushed-per-batch">Pages Flushed Per Batch<a class="headerlink" href="#pages-flushed-per-batch" title="Permanent link">&para;</a></h3>
+<h3 id="pages-flushed-per-batch">Pages Flushed Per Batch<a data-markdown-ignore class="headerlink" href="#pages-flushed-per-batch" title="Permanent link">&para;</a></h3>
 <p>How many pages are flushed per Batch.  Large Batches can &ldquo;choke&rdquo; IO subsystem and starve other IO which needs to happen.</p>
-<h3 id="neighbor-flushing-enabled">Neighbor Flushing Enabled<a class="headerlink" href="#neighbor-flushing-enabled" title="Permanent link">&para;</a></h3>
+<h3 id="neighbor-flushing-enabled">Neighbor Flushing Enabled<a data-markdown-ignore class="headerlink" href="#neighbor-flushing-enabled" title="Permanent link">&para;</a></h3>
 <p>Neighbor Flushing is Optimized for Rotational Media  and unless you&rsquo;re Running spinning disks you should disable it.</p>
-<h3 id="innodb-checkpoint-age">InnoDB Checkpoint Age<a class="headerlink" href="#innodb-checkpoint-age" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-checkpoint-age">InnoDB Checkpoint Age<a data-markdown-ignore class="headerlink" href="#innodb-checkpoint-age" title="Permanent link">&para;</a></h3>
 <p>Shows how much redo log data InnoDB has written since the last checkpoint, plotted over time against a limit line. On MySQL 8.0.30 and newer, the limit comes from <code>innodb_redo_log_capacity</code>. On older servers, it falls back to <code>Innodb_checkpoint_max_age</code>, a lower sync-flush threshold.</p>
 <p>Watch how close the checkpoint age stays to the limit. A checkpoint age that consistently approaches the limit means the redo log is undersized for the write workload.</p>
-<h3 id="pages-flushed-adaptive">Pages Flushed (Adaptive)<a class="headerlink" href="#pages-flushed-adaptive" title="Permanent link">&para;</a></h3>
+<h3 id="pages-flushed-adaptive">Pages Flushed (Adaptive)<a data-markdown-ignore class="headerlink" href="#pages-flushed-adaptive" title="Permanent link">&para;</a></h3>
 <p>Adaptive Flush  Flushes pages from Flush List based on the need to advance Checkpoint (driven by Redo Generation Rate) and by maintaining number of dirty pages within set limit.</p>
-<h3 id="adaptive-flush-batches-executed">Adaptive Flush Batches Executed<a class="headerlink" href="#adaptive-flush-batches-executed" title="Permanent link">&para;</a></h3>
-<h3 id="pages-per-batch-adaptive">Pages Per Batch (Adaptive)<a class="headerlink" href="#pages-per-batch-adaptive" title="Permanent link">&para;</a></h3>
+<h3 id="adaptive-flush-batches-executed">Adaptive Flush Batches Executed<a data-markdown-ignore class="headerlink" href="#adaptive-flush-batches-executed" title="Permanent link">&para;</a></h3>
+<h3 id="pages-per-batch-adaptive">Pages Per Batch (Adaptive)<a data-markdown-ignore class="headerlink" href="#pages-per-batch-adaptive" title="Permanent link">&para;</a></h3>
 <p>Pages Flushed Per Adaptive Batch.</p>
-<h3 id="neighbor-flushing">Neighbor Flushing<a class="headerlink" href="#neighbor-flushing" title="Permanent link">&para;</a></h3>
+<h3 id="neighbor-flushing">Neighbor Flushing<a data-markdown-ignore class="headerlink" href="#neighbor-flushing" title="Permanent link">&para;</a></h3>
 <p>To optimize IO for rotational Media InnoDB may flush neighbor pages. It can cause significant wasted IO for flash storage. Generally, for flash you should run with <code>innodb_flush_neighbors=0</code> but otherwise this shows how much IO you&rsquo;re wasting.</p>
-<h3 id="pages-flushed-lru">Pages Flushed (LRU)<a class="headerlink" href="#pages-flushed-lru" title="Permanent link">&para;</a></h3>
+<h3 id="pages-flushed-lru">Pages Flushed (LRU)<a data-markdown-ignore class="headerlink" href="#pages-flushed-lru" title="Permanent link">&para;</a></h3>
 <p>Flushing from the tail of the LRU list is needed to keep readily available free pages for new data to be read when data does not fit in the buffer pool.</p>
-<h3 id="lru-flush-batches-executed">LRU Flush Batches Executed<a class="headerlink" href="#lru-flush-batches-executed" title="Permanent link">&para;</a></h3>
-<h3 id="pages-per-batch-lru">Pages Per Batch (LRU)<a class="headerlink" href="#pages-per-batch-lru" title="Permanent link">&para;</a></h3>
+<h3 id="lru-flush-batches-executed">LRU Flush Batches Executed<a data-markdown-ignore class="headerlink" href="#lru-flush-batches-executed" title="Permanent link">&para;</a></h3>
+<h3 id="pages-per-batch-lru">Pages Per Batch (LRU)<a data-markdown-ignore class="headerlink" href="#pages-per-batch-lru" title="Permanent link">&para;</a></h3>
 <p>Pages Flushed Per Neighbor.</p>
-<h3 id="lsn-age-flush-batch-target">LSN Age Flush Batch Target<a class="headerlink" href="#lsn-age-flush-batch-target" title="Permanent link">&para;</a></h3>
+<h3 id="lsn-age-flush-batch-target">LSN Age Flush Batch Target<a data-markdown-ignore class="headerlink" href="#lsn-age-flush-batch-target" title="Permanent link">&para;</a></h3>
 <p>Target for Pages to Flush due to LSN Age.</p>
-<h3 id="pages-flushed-neighbor">Pages Flushed (Neighbor)<a class="headerlink" href="#pages-flushed-neighbor" title="Permanent link">&para;</a></h3>
+<h3 id="pages-flushed-neighbor">Pages Flushed (Neighbor)<a data-markdown-ignore class="headerlink" href="#pages-flushed-neighbor" title="Permanent link">&para;</a></h3>
 <p>Number of Neighbor pages flushed (If neighbor flushing is enabled)  from Flush List and LRU List Combined.</p>
-<h3 id="neighbor-flush-batches-executed">Neighbor Flush Batches Executed<a class="headerlink" href="#neighbor-flush-batches-executed" title="Permanent link">&para;</a></h3>
-<h3 id="pages-per-batch-neighbor">Pages Per Batch (Neighbor)<a class="headerlink" href="#pages-per-batch-neighbor" title="Permanent link">&para;</a></h3>
+<h3 id="neighbor-flush-batches-executed">Neighbor Flush Batches Executed<a data-markdown-ignore class="headerlink" href="#neighbor-flush-batches-executed" title="Permanent link">&para;</a></h3>
+<h3 id="pages-per-batch-neighbor">Pages Per Batch (Neighbor)<a data-markdown-ignore class="headerlink" href="#pages-per-batch-neighbor" title="Permanent link">&para;</a></h3>
 <p>Pages Flushed Per Neighbor.</p>
-<h3 id="sync-flush-waits">Sync Flush Waits<a class="headerlink" href="#sync-flush-waits" title="Permanent link">&para;</a></h3>
+<h3 id="sync-flush-waits">Sync Flush Waits<a data-markdown-ignore class="headerlink" href="#sync-flush-waits" title="Permanent link">&para;</a></h3>
 <p>If InnoDB could not keep up with Checkpoint Flushing and had to trigger Sync flush.  This should never happen.</p>
-<h3 id="pages-flushed-background">Pages Flushed (Background)<a class="headerlink" href="#pages-flushed-background" title="Permanent link">&para;</a></h3>
+<h3 id="pages-flushed-background">Pages Flushed (Background)<a data-markdown-ignore class="headerlink" href="#pages-flushed-background" title="Permanent link">&para;</a></h3>
 <p>Pages Flushed by Background Flush which is activated when server is considered to be idle.</p>
-<h3 id="background-flush-batches-executed">Background Flush Batches Executed<a class="headerlink" href="#background-flush-batches-executed" title="Permanent link">&para;</a></h3>
-<h3 id="pages-per-batch-background">Pages Per Batch (Background)<a class="headerlink" href="#pages-per-batch-background" title="Permanent link">&para;</a></h3>
+<h3 id="background-flush-batches-executed">Background Flush Batches Executed<a data-markdown-ignore class="headerlink" href="#background-flush-batches-executed" title="Permanent link">&para;</a></h3>
+<h3 id="pages-per-batch-background">Pages Per Batch (Background)<a data-markdown-ignore class="headerlink" href="#pages-per-batch-background" title="Permanent link">&para;</a></h3>
 <p>Pages Flushed Per Background Batch.</p>
-<h3 id="redo-generation-rate">Redo Generation Rate<a class="headerlink" href="#redo-generation-rate" title="Permanent link">&para;</a></h3>
+<h3 id="redo-generation-rate">Redo Generation Rate<a data-markdown-ignore class="headerlink" href="#redo-generation-rate" title="Permanent link">&para;</a></h3>
 <p>Rate at which LSN (Redo) is Created. It may not match how much data is written to log files due to block size rounding.</p>
-<h3 id="innodb-flushing-by-type">InnoDB Flushing by Type<a class="headerlink" href="#innodb-flushing-by-type" title="Permanent link">&para;</a></h3>
-<h3 id="pages-evicted-lru">Pages Evicted (LRU)<a class="headerlink" href="#pages-evicted-lru" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-flushing-by-type">InnoDB Flushing by Type<a data-markdown-ignore class="headerlink" href="#innodb-flushing-by-type" title="Permanent link">&para;</a></h3>
+<h3 id="pages-evicted-lru">Pages Evicted (LRU)<a data-markdown-ignore class="headerlink" href="#pages-evicted-lru" title="Permanent link">&para;</a></h3>
 <p>This correspond to number of clean pages which were evicted (made free) from the tail of LRU buffer.</p>
-<h3 id="page-eviction-batches">Page Eviction Batches<a class="headerlink" href="#page-eviction-batches" title="Permanent link">&para;</a></h3>
-<h3 id="pages-evicted-per-batch">Pages Evicted per Batch<a class="headerlink" href="#pages-evicted-per-batch" title="Permanent link">&para;</a></h3>
-<h3 id="max-log-space-used">Max Log Space Used<a class="headerlink" href="#max-log-space-used" title="Permanent link">&para;</a></h3>
-<h3 id="single-page-flushes">Single Page Flushes<a class="headerlink" href="#single-page-flushes" title="Permanent link">&para;</a></h3>
+<h3 id="page-eviction-batches">Page Eviction Batches<a data-markdown-ignore class="headerlink" href="#page-eviction-batches" title="Permanent link">&para;</a></h3>
+<h3 id="pages-evicted-per-batch">Pages Evicted per Batch<a data-markdown-ignore class="headerlink" href="#pages-evicted-per-batch" title="Permanent link">&para;</a></h3>
+<h3 id="max-log-space-used">Max Log Space Used<a data-markdown-ignore class="headerlink" href="#max-log-space-used" title="Permanent link">&para;</a></h3>
+<h3 id="single-page-flushes">Single Page Flushes<a data-markdown-ignore class="headerlink" href="#single-page-flushes" title="Permanent link">&para;</a></h3>
 <p>Single Page flushes happen in rare case, then clean page could not be found in LRU list. It should be zero for most workloads.</p>
-<h3 id="single-page-flush-pages-scanned">Single Page Flush Pages Scanned<a class="headerlink" href="#single-page-flush-pages-scanned" title="Permanent link">&para;</a></h3>
-<h3 id="pages-scanned-per-single-page-flush">Pages Scanned Per Single Page Flush<a class="headerlink" href="#pages-scanned-per-single-page-flush" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-io-capacity">InnoDB IO Capacity<a class="headerlink" href="#innodb-io-capacity" title="Permanent link">&para;</a></h3>
+<h3 id="single-page-flush-pages-scanned">Single Page Flush Pages Scanned<a data-markdown-ignore class="headerlink" href="#single-page-flush-pages-scanned" title="Permanent link">&para;</a></h3>
+<h3 id="pages-scanned-per-single-page-flush">Pages Scanned Per Single Page Flush<a data-markdown-ignore class="headerlink" href="#pages-scanned-per-single-page-flush" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-io-capacity">InnoDB IO Capacity<a data-markdown-ignore class="headerlink" href="#innodb-io-capacity" title="Permanent link">&para;</a></h3>
 <p>Estimated number of IOPS storage system can provide.  Is used to scale background activities.
 Do not set it to actual storage capacity.</p>
-<h3 id="innodb-io-capacity-max">InnoDB IO Capacity Max<a class="headerlink" href="#innodb-io-capacity-max" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-io-capacity-max">InnoDB IO Capacity Max<a data-markdown-ignore class="headerlink" href="#innodb-io-capacity-max" title="Permanent link">&para;</a></h3>
 <p>InnoDB IO Capacity to use when falling behind and need to catch up with Flushing.</p>
-<h2 id="innodb-logging">InnoDB Logging<a class="headerlink" href="#innodb-logging" title="Permanent link">&para;</a></h2>
-<h3 id="version-compatibility">Version compatibility<a class="headerlink" href="#version-compatibility" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-logging">InnoDB Logging<a data-markdown-ignore class="headerlink" href="#innodb-logging" title="Permanent link">&para;</a></h2>
+<h3 id="version-compatibility">Version compatibility<a data-markdown-ignore class="headerlink" href="#version-compatibility" title="Permanent link">&para;</a></h3>
 <p>Panels in this section show data on MySQL 5.7 through 9.x, Percona Server, and MariaDB. On MySQL 8.0.30 and newer, they read <code>Innodb_redo_log_capacity_resized</code>, which reports the redo log capacity actually in use. On older servers, they use <code>innodb_log_file_size</code> and <code>innodb_log_files_in_group</code>. The exception is the <strong>Max Log Space Used</strong> line on <a href="#innodb-log-buffer-usage"><strong>InnoDB Log Buffer Usage</strong></a>, which isn&rsquo;t available on Oracle MySQL 8.0.29 and older or MariaDB 10.2 to 10.4.</p>
 <p>Before PMM 3.10.0, <strong>Total Log Space</strong>, <strong>InnoDB Logging Performance</strong>, <strong>InnoDB Log File Usage Hourly</strong>, <strong>InnoDB Log File Size</strong>, and <strong>InnoDB Log Files</strong> were always empty on MySQL 5.7, Percona Server 5.7, and MariaDB. Upgrading PMM to 3.10.0 or later fixes this with no exporter or server changes required.</p>
-<h3 id="total-redo-log-space">Total Redo Log Space<a class="headerlink" href="#total-redo-log-space" title="Permanent link">&para;</a></h3>
+<h3 id="total-redo-log-space">Total Redo Log Space<a data-markdown-ignore class="headerlink" href="#total-redo-log-space" title="Permanent link">&para;</a></h3>
 <p>Shows the total InnoDB redo log capacity as a single value. On MySQL 8.0.30 and newer, reads <code>Innodb_redo_log_capacity_resized</code>, which reports the capacity actually in use whether you set <code>innodb_redo_log_capacity</code> or the older <code>innodb_log_file_size</code> and <code>innodb_log_files_in_group</code>. On older servers, uses <code>innodb_log_file_size × innodb_log_files_in_group</code>, or <code>innodb_log_file_size</code> alone on MariaDB 10.5 and newer, which removed the file count variable.</p>
 <p>Compare this value against the <strong>InnoDB Log File Usage Hourly</strong> panel to verify the redo log can hold one hour of writes.</p>
-<h3 id="total-log-space">Total Log Space<a class="headerlink" href="#total-log-space" title="Permanent link">&para;</a></h3>
+<h3 id="total-log-space">Total Log Space<a data-markdown-ignore class="headerlink" href="#total-log-space" title="Permanent link">&para;</a></h3>
 <p>Shows the total InnoDB redo log capacity. On MySQL 8.0.30 and newer, reads <code>Innodb_redo_log_capacity_resized</code>, which reports the capacity actually in use whether you set <code>innodb_redo_log_capacity</code> or the older <code>innodb_log_file_size</code> and <code>innodb_log_files_in_group</code>. On older servers, uses <code>innodb_log_file_size × innodb_log_files_in_group</code>, or <code>innodb_log_file_size</code> alone on MariaDB 10.5 and newer, which removed the file count variable.</p>
 <p>Compare this value against the <strong>InnoDB Log File Usage Hourly</strong> panel to verify the redo log can hold one hour of writes.</p>
-<h3 id="log-buffer-size">Log Buffer Size<a class="headerlink" href="#log-buffer-size" title="Permanent link">&para;</a></h3>
+<h3 id="log-buffer-size">Log Buffer Size<a data-markdown-ignore class="headerlink" href="#log-buffer-size" title="Permanent link">&para;</a></h3>
 <p><strong>InnoDB Log Buffer Size</strong></p>
 <p>The size of buffer InnoDB uses for buffering writes to log files.</p>
-<h3 id="innodb-log-buffer-usage">InnoDB Log Buffer Usage<a class="headerlink" href="#innodb-log-buffer-usage" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-log-buffer-usage">InnoDB Log Buffer Usage<a data-markdown-ignore class="headerlink" href="#innodb-log-buffer-usage" title="Permanent link">&para;</a></h3>
 <p>Shows how much redo data InnoDB holds before flushing it to disk, compared with the size of the log buffer:</p>
 <ul>
 <li><strong>Log Buffer Size</strong>: the size of the log buffer, set by <code>innodb_log_buffer_size</code>.</li>
@@ -22078,192 +22078,192 @@ Do not set it to actual storage capacity.</p>
 <li>On Oracle MySQL 8.0.30 and newer, upgrade PMM Server and PMM Client to 3.10.0 or later. Older PMM Clients don&rsquo;t read <code>Innodb_redo_log_current_lsn</code> and <code>Innodb_redo_log_flushed_to_disk_lsn</code>, the status variables these servers use for redo log sequence numbers.</li>
 <li>On Oracle MySQL 8.0.29 and older, and MariaDB 10.2 to 10.4, <strong>Max Log Space Used</strong> isn&rsquo;t available, because these servers don&rsquo;t report redo log sequence numbers.</li>
 </ul>
-<h3 id="at-transaction-commit">At Transaction Commit<a class="headerlink" href="#at-transaction-commit" title="Permanent link">&para;</a></h3>
+<h3 id="at-transaction-commit">At Transaction Commit<a data-markdown-ignore class="headerlink" href="#at-transaction-commit" title="Permanent link">&para;</a></h3>
 <p>What to do with Log file At Transaction Commit. Do nothing and wait for timeout to  flush the data from Log Buffer,  Flush it to OS Cache but not FSYNC or Flush only.</p>
-<h3 id="flush-transaction-log-every">Flush Transaction Log Every<a class="headerlink" href="#flush-transaction-log-every" title="Permanent link">&para;</a></h3>
+<h3 id="flush-transaction-log-every">Flush Transaction Log Every<a data-markdown-ignore class="headerlink" href="#flush-transaction-log-every" title="Permanent link">&para;</a></h3>
 <p>Every Specified Number of Seconds Flush Transaction Log.</p>
-<h3 id="innodb-write-ahead-block-size">InnoDB Write Ahead Block Size<a class="headerlink" href="#innodb-write-ahead-block-size" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-write-ahead-block-size">InnoDB Write Ahead Block Size<a data-markdown-ignore class="headerlink" href="#innodb-write-ahead-block-size" title="Permanent link">&para;</a></h3>
 <p>This variable can be seen as minimum IO alignment InnoDB will use for Redo log file.  High Values cause waste, low values can make IO less efficient.</p>
-<h3 id="log-write-amplification">Log Write Amplification<a class="headerlink" href="#log-write-amplification" title="Permanent link">&para;</a></h3>
+<h3 id="log-write-amplification">Log Write Amplification<a data-markdown-ignore class="headerlink" href="#log-write-amplification" title="Permanent link">&para;</a></h3>
 <p>How much Writes to Log Are Amplified compared to how much Redo is Generated.</p>
-<h3 id="log-fsync-rate">Log Fsync Rate<a class="headerlink" href="#log-fsync-rate" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-logging-performance">InnoDB Logging Performance<a class="headerlink" href="#innodb-logging-performance" title="Permanent link">&para;</a></h3>
+<h3 id="log-fsync-rate">Log Fsync Rate<a data-markdown-ignore class="headerlink" href="#log-fsync-rate" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-logging-performance">InnoDB Logging Performance<a data-markdown-ignore class="headerlink" href="#innodb-logging-performance" title="Permanent link">&para;</a></h3>
 <p>Shows estimated time to fill the redo log and the log buffer at the current write rate, as two time-series lines.</p>
 <p>Use this alongside the <strong>InnoDB Log File Usage Hourly</strong> panel when sizing the redo log. The redo log line is the one to watch. If it drops to around one hour or below, InnoDB is cycling through the log too fast and checkpointing more frequently.</p>
-<h3 id="redo-generated-per-trx">Redo Generated per Trx<a class="headerlink" href="#redo-generated-per-trx" title="Permanent link">&para;</a></h3>
+<h3 id="redo-generated-per-trx">Redo Generated per Trx<a data-markdown-ignore class="headerlink" href="#redo-generated-per-trx" title="Permanent link">&para;</a></h3>
 <p>Amount of Redo Generated Per Write Transaction.  This is a good indicator of transaction size.</p>
-<h3 id="innodb-log-file-usage-hourly">InnoDB Log File Usage Hourly<a class="headerlink" href="#innodb-log-file-usage-hourly" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-log-file-usage-hourly">InnoDB Log File Usage Hourly<a data-markdown-ignore class="headerlink" href="#innodb-log-file-usage-hourly" title="Permanent link">&para;</a></h3>
 <p>Shows the amount of redo InnoDB writes each hour, alongside the total redo log capacity as a reference line.</p>
 <p>Use this to size the redo log. If the hourly bars approach or exceed the capacity line, the log is too small for the current workload. Ideally, the capacity line should sit well above the tallest bar.</p>
-<h3 id="log-padding-written">Log Padding Written<a class="headerlink" href="#log-padding-written" title="Permanent link">&para;</a></h3>
+<h3 id="log-padding-written">Log Padding Written<a data-markdown-ignore class="headerlink" href="#log-padding-written" title="Permanent link">&para;</a></h3>
 <p>Amount of Log Padding Written.</p>
-<h3 id="innodb-log-file-size">InnoDB Log File Size<a class="headerlink" href="#innodb-log-file-size" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-log-file-size">InnoDB Log File Size<a data-markdown-ignore class="headerlink" href="#innodb-log-file-size" title="Permanent link">&para;</a></h3>
 <p>Shows the size of each InnoDB redo log file as a single value. On MySQL 8.0.30 and later, this is <code>innodb_redo_log_capacity ÷ 32</code> because InnoDB always uses exactly 32 files. On older servers, it shows the value of <code>innodb_log_file_size</code>.</p>
 <p>Use the <strong>Total Log Space</strong> panel to check the combined capacity across all files.</p>
-<h3 id="innodb-log-files">InnoDB Log Files<a class="headerlink" href="#innodb-log-files" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-log-files">InnoDB Log Files<a data-markdown-ignore class="headerlink" href="#innodb-log-files" title="Permanent link">&para;</a></h3>
 <p>Shows the number of InnoDB redo log files as a single value. On MySQL 8.0.30 and later, the count is always 32 regardless of <code>innodb_log_files_in_group</code>. On older servers, it shows the value of <code>innodb_log_files_in_group</code>.</p>
 <p>Use this alongside the <strong>InnoDB Log File Size</strong> panel to understand the full redo log layout.</p>
-<h3 id="log-bandwidth">Log Bandwidth<a class="headerlink" href="#log-bandwidth" title="Permanent link">&para;</a></h3>
-<h3 id="redo-generation-rate_1">Redo Generation Rate<a class="headerlink" href="#redo-generation-rate_1" title="Permanent link">&para;</a></h3>
+<h3 id="log-bandwidth">Log Bandwidth<a data-markdown-ignore class="headerlink" href="#log-bandwidth" title="Permanent link">&para;</a></h3>
+<h3 id="redo-generation-rate_1">Redo Generation Rate<a data-markdown-ignore class="headerlink" href="#redo-generation-rate_1" title="Permanent link">&para;</a></h3>
 <p>Rate at which LSN (Redo)  is Created. It may not match how much data is written to log files due to block size rounding.</p>
-<h3 id="innodb-group-commit-batch-size">InnoDB Group Commit Batch Size<a class="headerlink" href="#innodb-group-commit-batch-size" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-group-commit-batch-size">InnoDB Group Commit Batch Size<a data-markdown-ignore class="headerlink" href="#innodb-group-commit-batch-size" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Group Commit Batch Size graph shows how many bytes were written to the InnoDB log files per attempt to write. If many threads are committing at the same time, one of them will write the log entries of all the waiting threads and flush the file. Such process reduces the number of disk operations needed and enlarge the batch size.</p>
-<h2 id="innodb-locking">InnoDB Locking<a class="headerlink" href="#innodb-locking" title="Permanent link">&para;</a></h2>
-<h3 id="lock-wait-timeout">Lock Wait Timeout<a class="headerlink" href="#lock-wait-timeout" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-locking">InnoDB Locking<a data-markdown-ignore class="headerlink" href="#innodb-locking" title="Permanent link">&para;</a></h2>
+<h3 id="lock-wait-timeout">Lock Wait Timeout<a data-markdown-ignore class="headerlink" href="#lock-wait-timeout" title="Permanent link">&para;</a></h3>
 <p><strong>InnoDB Lock Wait Timeout</strong></p>
 <p>How long to wait for row lock before timing out.</p>
-<h3 id="innodb-deadlock-detection">InnoDB Deadlock Detection<a class="headerlink" href="#innodb-deadlock-detection" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-deadlock-detection">InnoDB Deadlock Detection<a data-markdown-ignore class="headerlink" href="#innodb-deadlock-detection" title="Permanent link">&para;</a></h3>
 <p>If Disabled InnoDB Will not detect deadlocks but rely on timeouts.</p>
-<h3 id="innodb-auto-increment-lock-mode">InnoDB Auto Increment Lock Mode<a class="headerlink" href="#innodb-auto-increment-lock-mode" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-auto-increment-lock-mode">InnoDB Auto Increment Lock Mode<a data-markdown-ignore class="headerlink" href="#innodb-auto-increment-lock-mode" title="Permanent link">&para;</a></h3>
 <p>Will Define How much locking will come from working with Auto Increment Columns.</p>
-<h3 id="rollback-on-timeout">Rollback on Timeout<a class="headerlink" href="#rollback-on-timeout" title="Permanent link">&para;</a></h3>
+<h3 id="rollback-on-timeout">Rollback on Timeout<a data-markdown-ignore class="headerlink" href="#rollback-on-timeout" title="Permanent link">&para;</a></h3>
 <p>Whenever to rollback all transaction on timeout or just last statement.</p>
-<h3 id="row-lock-blocking">Row Lock Blocking<a class="headerlink" href="#row-lock-blocking" title="Permanent link">&para;</a></h3>
+<h3 id="row-lock-blocking">Row Lock Blocking<a data-markdown-ignore class="headerlink" href="#row-lock-blocking" title="Permanent link">&para;</a></h3>
 <p>Percent of Active Sections which are blocked due to waiting on InnoDB Row Locks.</p>
-<h3 id="row-writes-per-trx_1">Row Writes per Trx<a class="headerlink" href="#row-writes-per-trx_1" title="Permanent link">&para;</a></h3>
+<h3 id="row-writes-per-trx_1">Row Writes per Trx<a data-markdown-ignore class="headerlink" href="#row-writes-per-trx_1" title="Permanent link">&para;</a></h3>
 <p>Rows Written Per Transactions which modify rows. This is better indicator of transaction write size than looking at all transactions which did not do any writes as well.</p>
-<h3 id="rollbacks_1">Rollbacks<a class="headerlink" href="#rollbacks_1" title="Permanent link">&para;</a></h3>
+<h3 id="rollbacks_1">Rollbacks<a data-markdown-ignore class="headerlink" href="#rollbacks_1" title="Permanent link">&para;</a></h3>
 <p>Percent of Transaction Rollbacks (as portion of read-write transactions).</p>
-<h3 id="innodb-row-lock-wait-activity">InnoDB Row Lock Wait Activity<a class="headerlink" href="#innodb-row-lock-wait-activity" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-row-lock-wait-time">InnoDB Row Lock Wait Time<a class="headerlink" href="#innodb-row-lock-wait-time" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-row-lock-wait-load">InnoDB Row Lock Wait Load<a class="headerlink" href="#innodb-row-lock-wait-load" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-row-lock-wait-activity">InnoDB Row Lock Wait Activity<a data-markdown-ignore class="headerlink" href="#innodb-row-lock-wait-activity" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-row-lock-wait-time">InnoDB Row Lock Wait Time<a data-markdown-ignore class="headerlink" href="#innodb-row-lock-wait-time" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-row-lock-wait-load">InnoDB Row Lock Wait Load<a data-markdown-ignore class="headerlink" href="#innodb-row-lock-wait-load" title="Permanent link">&para;</a></h3>
 <p>Average Number of Sessions blocked from proceeding due to waiting on row level lock.</p>
-<h3 id="innodb-row-locks-activity">InnoDB Row Locks Activity<a class="headerlink" href="#innodb-row-locks-activity" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-table-lock-activity">InnoDB Table Lock Activity<a class="headerlink" href="#innodb-table-lock-activity" title="Permanent link">&para;</a></h3>
-<h3 id="current-locks">Current Locks<a class="headerlink" href="#current-locks" title="Permanent link">&para;</a></h3>
-<h2 id="innodb-undo-space-and-purging">InnoDB Undo Space and Purging<a class="headerlink" href="#innodb-undo-space-and-purging" title="Permanent link">&para;</a></h2>
-<h3 id="undo-tablespaces">Undo Tablespaces<a class="headerlink" href="#undo-tablespaces" title="Permanent link">&para;</a></h3>
-<h3 id="max-undo-log-size">Max Undo Log Size<a class="headerlink" href="#max-undo-log-size" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-undo-log-truncate">InnoDB Undo Log Truncate<a class="headerlink" href="#innodb-undo-log-truncate" title="Permanent link">&para;</a></h3>
-<h3 id="purge-threads">Purge Threads<a class="headerlink" href="#purge-threads" title="Permanent link">&para;</a></h3>
-<h3 id="max-purge-lag">Max Purge Lag<a class="headerlink" href="#max-purge-lag" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-row-locks-activity">InnoDB Row Locks Activity<a data-markdown-ignore class="headerlink" href="#innodb-row-locks-activity" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-table-lock-activity">InnoDB Table Lock Activity<a data-markdown-ignore class="headerlink" href="#innodb-table-lock-activity" title="Permanent link">&para;</a></h3>
+<h3 id="current-locks">Current Locks<a data-markdown-ignore class="headerlink" href="#current-locks" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-undo-space-and-purging">InnoDB Undo Space and Purging<a data-markdown-ignore class="headerlink" href="#innodb-undo-space-and-purging" title="Permanent link">&para;</a></h2>
+<h3 id="undo-tablespaces">Undo Tablespaces<a data-markdown-ignore class="headerlink" href="#undo-tablespaces" title="Permanent link">&para;</a></h3>
+<h3 id="max-undo-log-size">Max Undo Log Size<a data-markdown-ignore class="headerlink" href="#max-undo-log-size" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-undo-log-truncate">InnoDB Undo Log Truncate<a data-markdown-ignore class="headerlink" href="#innodb-undo-log-truncate" title="Permanent link">&para;</a></h3>
+<h3 id="purge-threads">Purge Threads<a data-markdown-ignore class="headerlink" href="#purge-threads" title="Permanent link">&para;</a></h3>
+<h3 id="max-purge-lag">Max Purge Lag<a data-markdown-ignore class="headerlink" href="#max-purge-lag" title="Permanent link">&para;</a></h3>
 <p>Maximum number of  Unpurged Transactions, if this number exceeded delay will be introduced to incoming DDL statements.</p>
-<h3 id="max-purge-lag-delay">Max Purge Lag Delay<a class="headerlink" href="#max-purge-lag-delay" title="Permanent link">&para;</a></h3>
-<h3 id="current-purge-delay">Current Purge Delay<a class="headerlink" href="#current-purge-delay" title="Permanent link">&para;</a></h3>
+<h3 id="max-purge-lag-delay">Max Purge Lag Delay<a data-markdown-ignore class="headerlink" href="#max-purge-lag-delay" title="Permanent link">&para;</a></h3>
+<h3 id="current-purge-delay">Current Purge Delay<a data-markdown-ignore class="headerlink" href="#current-purge-delay" title="Permanent link">&para;</a></h3>
 <p>The Delay Injected due to Purge Thread(s) unable to keep up with purge progress.</p>
-<h3 id="rollback-segments">Rollback Segments<a class="headerlink" href="#rollback-segments" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-purge-activity">InnoDB Purge Activity<a class="headerlink" href="#innodb-purge-activity" title="Permanent link">&para;</a></h3>
+<h3 id="rollback-segments">Rollback Segments<a data-markdown-ignore class="headerlink" href="#rollback-segments" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-purge-activity">InnoDB Purge Activity<a data-markdown-ignore class="headerlink" href="#innodb-purge-activity" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Purge Performance graph shows metrics about the page purging process.  The purge process removed the undo entries from the history list and cleanup the pages of the old versions of modified rows and effectively remove deleted rows.</p>
-<h3 id="transactions-and-undo-records">Transactions and Undo Records<a class="headerlink" href="#transactions-and-undo-records" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-undo-space-usage">InnoDB Undo Space Usage<a class="headerlink" href="#innodb-undo-space-usage" title="Permanent link">&para;</a></h3>
+<h3 id="transactions-and-undo-records">Transactions and Undo Records<a data-markdown-ignore class="headerlink" href="#transactions-and-undo-records" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-undo-space-usage">InnoDB Undo Space Usage<a data-markdown-ignore class="headerlink" href="#innodb-undo-space-usage" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Undo Space Usage graph shows the amount of space used by the Undo segment.  If the amount of space grows too much, look for long running transactions holding read views opened in the InnoDB status.</p>
-<h3 id="transaction-history">Transaction History<a class="headerlink" href="#transaction-history" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-purge-throttling">InnoDB Purge Throttling<a class="headerlink" href="#innodb-purge-throttling" title="Permanent link">&para;</a></h3>
-<h3 id="records-per-undo-log-page">Records Per Undo Log Page<a class="headerlink" href="#records-per-undo-log-page" title="Permanent link">&para;</a></h3>
+<h3 id="transaction-history">Transaction History<a data-markdown-ignore class="headerlink" href="#transaction-history" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-purge-throttling">InnoDB Purge Throttling<a data-markdown-ignore class="headerlink" href="#innodb-purge-throttling" title="Permanent link">&para;</a></h3>
+<h3 id="records-per-undo-log-page">Records Per Undo Log Page<a data-markdown-ignore class="headerlink" href="#records-per-undo-log-page" title="Permanent link">&para;</a></h3>
 <p>How Many Undo Operations Are Handled Per Each Undo Log Page.</p>
-<h3 id="purge-invoked">Purge Invoked<a class="headerlink" href="#purge-invoked" title="Permanent link">&para;</a></h3>
+<h3 id="purge-invoked">Purge Invoked<a data-markdown-ignore class="headerlink" href="#purge-invoked" title="Permanent link">&para;</a></h3>
 <p>How Frequently Purge Operation is Invoked.</p>
-<h3 id="ops-per-purge">Ops Per Purge<a class="headerlink" href="#ops-per-purge" title="Permanent link">&para;</a></h3>
+<h3 id="ops-per-purge">Ops Per Purge<a data-markdown-ignore class="headerlink" href="#ops-per-purge" title="Permanent link">&para;</a></h3>
 <p>Home Many Purge Actions are done Per invocation.</p>
-<h3 id="undo-slots-used">Undo Slots Used<a class="headerlink" href="#undo-slots-used" title="Permanent link">&para;</a></h3>
+<h3 id="undo-slots-used">Undo Slots Used<a data-markdown-ignore class="headerlink" href="#undo-slots-used" title="Permanent link">&para;</a></h3>
 <p>Number of Undo Slots Used.</p>
-<h3 id="max-transaction-history-length">Max Transaction History Length<a class="headerlink" href="#max-transaction-history-length" title="Permanent link">&para;</a></h3>
-<h3 id="purge-batch-size">Purge Batch Size<a class="headerlink" href="#purge-batch-size" title="Permanent link">&para;</a></h3>
-<h3 id="rseg-truncate-frequency">Rseg Truncate Frequency<a class="headerlink" href="#rseg-truncate-frequency" title="Permanent link">&para;</a></h3>
-<h2 id="innodb-page-operations">InnoDB Page Operations<a class="headerlink" href="#innodb-page-operations" title="Permanent link">&para;</a></h2>
-<h3 id="innodb-page-splits-and-merges">InnoDB Page Splits and Merges<a class="headerlink" href="#innodb-page-splits-and-merges" title="Permanent link">&para;</a></h3>
+<h3 id="max-transaction-history-length">Max Transaction History Length<a data-markdown-ignore class="headerlink" href="#max-transaction-history-length" title="Permanent link">&para;</a></h3>
+<h3 id="purge-batch-size">Purge Batch Size<a data-markdown-ignore class="headerlink" href="#purge-batch-size" title="Permanent link">&para;</a></h3>
+<h3 id="rseg-truncate-frequency">Rseg Truncate Frequency<a data-markdown-ignore class="headerlink" href="#rseg-truncate-frequency" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-page-operations">InnoDB Page Operations<a data-markdown-ignore class="headerlink" href="#innodb-page-operations" title="Permanent link">&para;</a></h2>
+<h3 id="innodb-page-splits-and-merges">InnoDB Page Splits and Merges<a data-markdown-ignore class="headerlink" href="#innodb-page-splits-and-merges" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Page Splits graph shows the InnoDB page maintenance activity related to splitting and merging pages.  When an InnoDB page, other than the top most leaf page, has too much data to accept a row update or a row insert, it has to be split in two.  Similarly, if an InnoDB page, after a row update or delete operation, ends up being less than half full, an attempt is made to merge the page with a neighbor page. If the resulting page size is larger than the InnoDB page size, the operation fails.  If your workload causes a large number of page splits, try lowering the <code>innodb_fill_factor</code> variable (5.7+).</p>
-<h3 id="page-merge-success-ratio">Page Merge Success Ratio<a class="headerlink" href="#page-merge-success-ratio" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-page-reorg-attempts">InnoDB Page Reorg Attempts<a class="headerlink" href="#innodb-page-reorg-attempts" title="Permanent link">&para;</a></h3>
+<h3 id="page-merge-success-ratio">Page Merge Success Ratio<a data-markdown-ignore class="headerlink" href="#page-merge-success-ratio" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-page-reorg-attempts">InnoDB Page Reorg Attempts<a data-markdown-ignore class="headerlink" href="#innodb-page-reorg-attempts" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Page Reorgs graph shows information about the page reorganization operations.  When a page receives an  update or an insert that affect the offset of other rows in the page, a reorganization is needed.  If the reorganization process finds out there is not enough room in the page, the page will be split. Page reorganization can only fail for compressed pages.</p>
-<h3 id="innodb-page-reorgs-failures">InnoDB Page Reorgs Failures<a class="headerlink" href="#innodb-page-reorgs-failures" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-page-reorgs-failures">InnoDB Page Reorgs Failures<a data-markdown-ignore class="headerlink" href="#innodb-page-reorgs-failures" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Page Reorgs graph shows information about the page reorganization operations.  When a page receives an  update or an insert that affect the offset of other rows in the page, a reorganization is needed.  If the reorganization process finds out there is not enough room in the page, the page will be split. Page reorganization can only fail for compressed pages.</p>
-<h3 id="innodb-fill-factor">InnoDB Fill Factor<a class="headerlink" href="#innodb-fill-factor" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-fill-factor">InnoDB Fill Factor<a data-markdown-ignore class="headerlink" href="#innodb-fill-factor" title="Permanent link">&para;</a></h3>
 <p>The portion of the page to fill then doing sorted Index Build.   Lowering this value will worsen space utilization but will reduce need to split pages when new data is inserted in the index.</p>
-<h2 id="innodb-adaptive-hash-index">InnoDB Adaptive Hash Index<a class="headerlink" href="#innodb-adaptive-hash-index" title="Permanent link">&para;</a></h2>
-<h3 id="adaptive-hash-index-enabled">Adaptive Hash Index Enabled<a class="headerlink" href="#adaptive-hash-index-enabled" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-adaptive-hash-index">InnoDB Adaptive Hash Index<a data-markdown-ignore class="headerlink" href="#innodb-adaptive-hash-index" title="Permanent link">&para;</a></h2>
+<h3 id="adaptive-hash-index-enabled">Adaptive Hash Index Enabled<a data-markdown-ignore class="headerlink" href="#adaptive-hash-index-enabled" title="Permanent link">&para;</a></h3>
 <p>Adaptive Hash Index helps to optimize index Look-ups but can be severe hotspot for some workloads.</p>
-<h3 id="adaptive-hash-index-partitions">Adaptive Hash Index Partitions<a class="headerlink" href="#adaptive-hash-index-partitions" title="Permanent link">&para;</a></h3>
+<h3 id="adaptive-hash-index-partitions">Adaptive Hash Index Partitions<a data-markdown-ignore class="headerlink" href="#adaptive-hash-index-partitions" title="Permanent link">&para;</a></h3>
 <p>How many Partitions Used for Adaptive Hash Index (to reduce contention).</p>
-<h3 id="percent-of-pages-hashed">Percent of Pages Hashed<a class="headerlink" href="#percent-of-pages-hashed" title="Permanent link">&para;</a></h3>
+<h3 id="percent-of-pages-hashed">Percent of Pages Hashed<a data-markdown-ignore class="headerlink" href="#percent-of-pages-hashed" title="Permanent link">&para;</a></h3>
 <p>Number of Pages Added to AHI vs Number of Pages Added to Buffer Pool.</p>
-<h3 id="ahi-miss-ratio">AHI Miss Ratio<a class="headerlink" href="#ahi-miss-ratio" title="Permanent link">&para;</a></h3>
+<h3 id="ahi-miss-ratio">AHI Miss Ratio<a data-markdown-ignore class="headerlink" href="#ahi-miss-ratio" title="Permanent link">&para;</a></h3>
 <p>Percent of Searches which could not be resolved through AHI.</p>
-<h3 id="rows-added-per-page">Rows Added Per Page<a class="headerlink" href="#rows-added-per-page" title="Permanent link">&para;</a></h3>
+<h3 id="rows-added-per-page">Rows Added Per Page<a data-markdown-ignore class="headerlink" href="#rows-added-per-page" title="Permanent link">&para;</a></h3>
 <p>Number of Rows &ldquo;Hashed&rdquo;  Per Each Page which needs to be added to AHI.</p>
-<h3 id="ahi-roi">AHI ROI<a class="headerlink" href="#ahi-roi" title="Permanent link">&para;</a></h3>
+<h3 id="ahi-roi">AHI ROI<a data-markdown-ignore class="headerlink" href="#ahi-roi" title="Permanent link">&para;</a></h3>
 <p>How Many Successful Searches using AHI are performed per each row maintenance operation.</p>
-<h3 id="innodb-ahi-usage">InnoDB AHI Usage<a class="headerlink" href="#innodb-ahi-usage" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-ahi-usage">InnoDB AHI Usage<a data-markdown-ignore class="headerlink" href="#innodb-ahi-usage" title="Permanent link">&para;</a></h3>
 <p>The InnoDB AHI Usage graph shows the search operations on the InnoDB adaptive hash index and its efficiency.  The adaptive hash index is a search hash designed to speed access to InnoDB pages in memory.  If the Hit Ratio is small, the working data set is larger than the buffer pool, the AHI should likely be disabled.</p>
-<h3 id="innodb-ahi-miss-ratio">InnoDB AHI Miss Ratio<a class="headerlink" href="#innodb-ahi-miss-ratio" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-ahi-churn-rows">InnoDB AHI Churn - Rows<a class="headerlink" href="#innodb-ahi-churn-rows" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-ahi-churn-pages">InnoDB AHI Churn - Pages<a class="headerlink" href="#innodb-ahi-churn-pages" title="Permanent link">&para;</a></h3>
-<h2 id="innodb-change-buffer">InnoDB Change Buffer<a class="headerlink" href="#innodb-change-buffer" title="Permanent link">&para;</a></h2>
-<h3 id="change-buffer-max-size">Change Buffer Max Size<a class="headerlink" href="#change-buffer-max-size" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-ahi-miss-ratio">InnoDB AHI Miss Ratio<a data-markdown-ignore class="headerlink" href="#innodb-ahi-miss-ratio" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-ahi-churn-rows">InnoDB AHI Churn - Rows<a data-markdown-ignore class="headerlink" href="#innodb-ahi-churn-rows" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-ahi-churn-pages">InnoDB AHI Churn - Pages<a data-markdown-ignore class="headerlink" href="#innodb-ahi-churn-pages" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-change-buffer">InnoDB Change Buffer<a data-markdown-ignore class="headerlink" href="#innodb-change-buffer" title="Permanent link">&para;</a></h2>
+<h3 id="change-buffer-max-size">Change Buffer Max Size<a data-markdown-ignore class="headerlink" href="#change-buffer-max-size" title="Permanent link">&para;</a></h3>
 <p>The Maximum Size of Change Buffer (as Percent of Buffer Pool Size).</p>
-<h3 id="change-buffer-max-size_1">Change Buffer Max Size<a class="headerlink" href="#change-buffer-max-size_1" title="Permanent link">&para;</a></h3>
+<h3 id="change-buffer-max-size_1">Change Buffer Max Size<a data-markdown-ignore class="headerlink" href="#change-buffer-max-size_1" title="Permanent link">&para;</a></h3>
 <p>The Maximum Size of Change Buffer (Bytes).</p>
-<h3 id="innodb-change-buffer-merge-load">InnoDB Change Buffer Merge Load<a class="headerlink" href="#innodb-change-buffer-merge-load" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-change-buffer-merge-load">InnoDB Change Buffer Merge Load<a data-markdown-ignore class="headerlink" href="#innodb-change-buffer-merge-load" title="Permanent link">&para;</a></h3>
 <p>Number of Average of Active Merge Buffer Operations in Process.</p>
-<h2 id="innodb-contention">InnoDB Contention<a class="headerlink" href="#innodb-contention" title="Permanent link">&para;</a></h2>
-<h3 id="innodb-thread-concurrency">InnoDB Thread Concurrency<a class="headerlink" href="#innodb-thread-concurrency" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-contention">InnoDB Contention<a data-markdown-ignore class="headerlink" href="#innodb-contention" title="Permanent link">&para;</a></h2>
+<h3 id="innodb-thread-concurrency">InnoDB Thread Concurrency<a data-markdown-ignore class="headerlink" href="#innodb-thread-concurrency" title="Permanent link">&para;</a></h3>
 <p>If Enabled limits number of Threads allowed inside InnoDB Kernel at the same time.</p>
-<h3 id="innodb-commit-concurrency">InnoDB Commit Concurrency<a class="headerlink" href="#innodb-commit-concurrency" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-commit-concurrency">InnoDB Commit Concurrency<a data-markdown-ignore class="headerlink" href="#innodb-commit-concurrency" title="Permanent link">&para;</a></h3>
 <p>If Enabled limits number of Threads allowed inside InnoDB Kernel at the same time during Commit Stage.</p>
-<h3 id="innodb-thread-sleep-delay">InnoDB Thread Sleep Delay<a class="headerlink" href="#innodb-thread-sleep-delay" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-thread-sleep-delay">InnoDB Thread Sleep Delay<a data-markdown-ignore class="headerlink" href="#innodb-thread-sleep-delay" title="Permanent link">&para;</a></h3>
 <p>The Time the thread will Sleep before Re-Entering InnoDB Kernel if high contention.</p>
-<h3 id="innodb-adaptive-max-sleep-delay">InnoDB Adaptive Max Sleep Delay<a class="headerlink" href="#innodb-adaptive-max-sleep-delay" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-adaptive-max-sleep-delay">InnoDB Adaptive Max Sleep Delay<a data-markdown-ignore class="headerlink" href="#innodb-adaptive-max-sleep-delay" title="Permanent link">&para;</a></h3>
 <p>If Set to Non-Zero Value InnoDB Thread Sleep Delay will be adjusted automatically depending on the load up to the value specified by this variable.</p>
-<h3 id="innodb-concurrency-tickets">InnoDB Concurrency Tickets<a class="headerlink" href="#innodb-concurrency-tickets" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-concurrency-tickets">InnoDB Concurrency Tickets<a data-markdown-ignore class="headerlink" href="#innodb-concurrency-tickets" title="Permanent link">&para;</a></h3>
 <p>Number of low level operations InnoDB can do after it entered InnoDB kernel before it is forced to exit and yield to another thread waiting.</p>
-<h3 id="innodb-spin-wait-delay">InnoDB Spin Wait Delay<a class="headerlink" href="#innodb-spin-wait-delay" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-spin-wait-pause-multiplier">InnoDB Spin Wait Pause Multiplier<a class="headerlink" href="#innodb-spin-wait-pause-multiplier" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-sync-spin-loops">InnoDB Sync Spin Loops<a class="headerlink" href="#innodb-sync-spin-loops" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-contention-os-waits">InnoDB Contention - OS Waits<a class="headerlink" href="#innodb-contention-os-waits" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-spin-wait-delay">InnoDB Spin Wait Delay<a data-markdown-ignore class="headerlink" href="#innodb-spin-wait-delay" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-spin-wait-pause-multiplier">InnoDB Spin Wait Pause Multiplier<a data-markdown-ignore class="headerlink" href="#innodb-spin-wait-pause-multiplier" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-sync-spin-loops">InnoDB Sync Spin Loops<a data-markdown-ignore class="headerlink" href="#innodb-sync-spin-loops" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-contention-os-waits">InnoDB Contention - OS Waits<a data-markdown-ignore class="headerlink" href="#innodb-contention-os-waits" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Contention - OS Waits graph shows the number of time an OS wait operation was required while waiting to get the lock.  This happens once the spin rounds are exhausted.</p>
-<h3 id="innodb-contention-spin-rounds">InnoDB Contention - Spin Rounds<a class="headerlink" href="#innodb-contention-spin-rounds" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-contention-spin-rounds">InnoDB Contention - Spin Rounds<a data-markdown-ignore class="headerlink" href="#innodb-contention-spin-rounds" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Contention - Spin Rounds graph shows the number of spin rounds executed to get a lock.  A spin round is a fast retry to get the lock in a loop.</p>
-<h2 id="innodb-misc">InnoDB Misc<a class="headerlink" href="#innodb-misc" title="Permanent link">&para;</a></h2>
-<h3 id="innodb-main-thread-utilization">InnoDB Main Thread Utilization<a class="headerlink" href="#innodb-main-thread-utilization" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-misc">InnoDB Misc<a data-markdown-ignore class="headerlink" href="#innodb-misc" title="Permanent link">&para;</a></h2>
+<h3 id="innodb-main-thread-utilization">InnoDB Main Thread Utilization<a data-markdown-ignore class="headerlink" href="#innodb-main-thread-utilization" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Main Thread Utilization graph shows the portion of time the InnoDB main thread spent at various task.</p>
-<h3 id="innodb-activity_1">InnoDB Activity<a class="headerlink" href="#innodb-activity_1" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-activity_1">InnoDB Activity<a data-markdown-ignore class="headerlink" href="#innodb-activity_1" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Activity graph shows a measure of the activity of the InnoDB threads.</p>
-<h3 id="innodb-dedicated-server">InnoDB Dedicated Server<a class="headerlink" href="#innodb-dedicated-server" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-dedicated-server">InnoDB Dedicated Server<a data-markdown-ignore class="headerlink" href="#innodb-dedicated-server" title="Permanent link">&para;</a></h3>
 <p>InnoDB automatically optimized for Dedicated Server Environment (auto scaling cache and some other variables).</p>
-<h3 id="innodb-sort-buffer-size">InnoDB Sort Buffer Size<a class="headerlink" href="#innodb-sort-buffer-size" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-sort-buffer-size">InnoDB Sort Buffer Size<a data-markdown-ignore class="headerlink" href="#innodb-sort-buffer-size" title="Permanent link">&para;</a></h3>
 <p>This Buffer is used for Building InnoDB Indexes using Sort algorithm.</p>
-<h3 id="innodb-stats-auto-recalc">InnoDB Stats Auto Recalc<a class="headerlink" href="#innodb-stats-auto-recalc" title="Permanent link">&para;</a></h3>
-<h3 id="update-stats-when-metadata-queried">Update Stats when Metadata Queried<a class="headerlink" href="#update-stats-when-metadata-queried" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-stats-auto-recalc">InnoDB Stats Auto Recalc<a data-markdown-ignore class="headerlink" href="#innodb-stats-auto-recalc" title="Permanent link">&para;</a></h3>
+<h3 id="update-stats-when-metadata-queried">Update Stats when Metadata Queried<a data-markdown-ignore class="headerlink" href="#update-stats-when-metadata-queried" title="Permanent link">&para;</a></h3>
 <p>Refresh InnoDB Statistics when meta-data queries by <code>SHOW TABLE STATUS</code> or <code>INFORMATION_SCHEMA</code> queries.  If Enabled can cause severe performance issues.</p>
-<h3 id="index-condition-pushdown-icp">Index Condition Pushdown (ICP)<a class="headerlink" href="#index-condition-pushdown-icp" title="Permanent link">&para;</a></h3>
+<h3 id="index-condition-pushdown-icp">Index Condition Pushdown (ICP)<a data-markdown-ignore class="headerlink" href="#index-condition-pushdown-icp" title="Permanent link">&para;</a></h3>
 <p>Index Condition Pushdown (ICP) is an optimization for the case where MySQL retrieves rows from a table using an index. Without ICP, the storage engine traverses the index to locate rows in the base table and returns them to the MySQL server which evaluates the WHERE condition for the rows. With ICP enabled, and if parts of the WHERE condition can be evaluated by using only columns from the index, the MySQL server pushes this part of the WHERE condition down to the storage engine. The storage engine then evaluates the pushed index condition by using the index entry and only if this is satisfied is the row read from the table. ICP can reduce the number of times the storage engine must access the base table and the number of times the MySQL server must access the storage engine.</p>
-<h3 id="innodb-persistent-statistics">InnoDB Persistent Statistics<a class="headerlink" href="#innodb-persistent-statistics" title="Permanent link">&para;</a></h3>
-<h3 id="innodb-persistent-sample-pages">InnoDB Persistent Sample Pages<a class="headerlink" href="#innodb-persistent-sample-pages" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-persistent-statistics">InnoDB Persistent Statistics<a data-markdown-ignore class="headerlink" href="#innodb-persistent-statistics" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-persistent-sample-pages">InnoDB Persistent Sample Pages<a data-markdown-ignore class="headerlink" href="#innodb-persistent-sample-pages" title="Permanent link">&para;</a></h3>
 <p>Number of Pages To Sample if Persistent Statistics are Enabled.</p>
-<h3 id="innodb-transient-sample-pages">InnoDB Transient Sample Pages<a class="headerlink" href="#innodb-transient-sample-pages" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-transient-sample-pages">InnoDB Transient Sample Pages<a data-markdown-ignore class="headerlink" href="#innodb-transient-sample-pages" title="Permanent link">&para;</a></h3>
 <p>Number of Pages To Sample if Persistent Statistics are Disabled.</p>
-<h2 id="innodb-online-operations-mariadb">InnoDB Online Operations (MariaDB)<a class="headerlink" href="#innodb-online-operations-mariadb" title="Permanent link">&para;</a></h2>
-<h3 id="innodb-defragmentation">InnoDB Defragmentation<a class="headerlink" href="#innodb-defragmentation" title="Permanent link">&para;</a></h3>
+<h2 id="innodb-online-operations-mariadb">InnoDB Online Operations (MariaDB)<a data-markdown-ignore class="headerlink" href="#innodb-online-operations-mariadb" title="Permanent link">&para;</a></h2>
+<h3 id="innodb-defragmentation">InnoDB Defragmentation<a data-markdown-ignore class="headerlink" href="#innodb-defragmentation" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Defragmentation graph shows the status information related to the InnoDB online defragmentation feature of MariaDB for the optimize table command.  To enable this feature, the variable <code>innodb-defragment</code> must be set to 1 in the configuration file.</p>
 <div class="admonition note alert alert-primary">
 <p>Currently available only on a MariaDB server.</p>
 </div>
-<h3 id="innodb-online-ddl">InnoDB Online DDL<a class="headerlink" href="#innodb-online-ddl" title="Permanent link">&para;</a></h3>
+<h3 id="innodb-online-ddl">InnoDB Online DDL<a data-markdown-ignore class="headerlink" href="#innodb-online-ddl" title="Permanent link">&para;</a></h3>
 <p>The InnoDB Online DDL graph shows the state of the online DDL (alter table) operations in InnoDB.  The progress metric is estimate of the percentage of the rows processed by the online DDL.</p>
 <div class="admonition note alert alert-primary">
 <p>Currently available only on a MariaDB server.</p>
 </div>
-<h2 id="mysql-summary">MySQL Summary<a class="headerlink" href="#mysql-summary" title="Permanent link">&para;</a></h2>
-<h3 id="mysql-uptime">MySQL Uptime<a class="headerlink" href="#mysql-uptime" title="Permanent link">&para;</a></h3>
+<h2 id="mysql-summary">MySQL Summary<a data-markdown-ignore class="headerlink" href="#mysql-summary" title="Permanent link">&para;</a></h2>
+<h3 id="mysql-uptime">MySQL Uptime<a data-markdown-ignore class="headerlink" href="#mysql-uptime" title="Permanent link">&para;</a></h3>
 <p><strong>MySQL Uptime</strong></p>
 <p>The amount of time since the last restart of the MySQL server process.</p>
-<h3 id="current-qps">Current QPS<a class="headerlink" href="#current-qps" title="Permanent link">&para;</a></h3>
+<h3 id="current-qps">Current QPS<a data-markdown-ignore class="headerlink" href="#current-qps" title="Permanent link">&para;</a></h3>
 <p><strong>Current QPS</strong></p>
 <p>Based on the queries reported by MySQL&rsquo;s <code>SHOW STATUS</code> command, it is the number of statements executed by the server within the last second. This variable includes statements executed within stored programs, unlike the Questions variable. It does not count <code>COM_PING</code> or <code>COM_STATISTICS</code> commands.</p>
-<h3 id="file-handlers-used">File Handlers Used<a class="headerlink" href="#file-handlers-used" title="Permanent link">&para;</a></h3>
-<h3 id="table-open-cache-miss-ratio">Table Open Cache Miss Ratio<a class="headerlink" href="#table-open-cache-miss-ratio" title="Permanent link">&para;</a></h3>
-<h3 id="table-open-cache-size">Table Open Cache Size<a class="headerlink" href="#table-open-cache-size" title="Permanent link">&para;</a></h3>
-<h3 id="table-definition-cache-size">Table Definition Cache Size<a class="headerlink" href="#table-definition-cache-size" title="Permanent link">&para;</a></h3>
-<h3 id="mysql-connections">MySQL Connections<a class="headerlink" href="#mysql-connections" title="Permanent link">&para;</a></h3>
+<h3 id="file-handlers-used">File Handlers Used<a data-markdown-ignore class="headerlink" href="#file-handlers-used" title="Permanent link">&para;</a></h3>
+<h3 id="table-open-cache-miss-ratio">Table Open Cache Miss Ratio<a data-markdown-ignore class="headerlink" href="#table-open-cache-miss-ratio" title="Permanent link">&para;</a></h3>
+<h3 id="table-open-cache-size">Table Open Cache Size<a data-markdown-ignore class="headerlink" href="#table-open-cache-size" title="Permanent link">&para;</a></h3>
+<h3 id="table-definition-cache-size">Table Definition Cache Size<a data-markdown-ignore class="headerlink" href="#table-definition-cache-size" title="Permanent link">&para;</a></h3>
+<h3 id="mysql-connections">MySQL Connections<a data-markdown-ignore class="headerlink" href="#mysql-connections" title="Permanent link">&para;</a></h3>
 <p><strong>Max Connections</strong></p>
 <p>Max Connections is the maximum permitted number of simultaneous client connections. By default, this is 151. Increasing this value increases the number of file descriptors that mysqld requires. If the required number of descriptors are not available, the server reduces the value of Max Connections.</p>
 <p>mysqld actually permits Max Connections + 1 clients to connect. The extra connection is reserved for use by accounts that have the SUPER privilege, such as root.</p>
 <p>Max Used Connections is the maximum number of connections that have been in use simultaneously since the server started.</p>
 <p>Connections is the number of connection attempts (successful or not) to the MySQL server.</p>
-<h3 id="mysql-client-thread-activity">MySQL Client Thread Activity<a class="headerlink" href="#mysql-client-thread-activity" title="Permanent link">&para;</a></h3>
+<h3 id="mysql-client-thread-activity">MySQL Client Thread Activity<a data-markdown-ignore class="headerlink" href="#mysql-client-thread-activity" title="Permanent link">&para;</a></h3>
 <p><strong>MySQL Active Threads</strong></p>
 <p>Threads Connected is the number of open connections, while Threads Running is the number of threads not sleeping.</p>
-<h3 id="mysql-handlers">MySQL Handlers<a class="headerlink" href="#mysql-handlers" title="Permanent link">&para;</a></h3>
+<h3 id="mysql-handlers">MySQL Handlers<a data-markdown-ignore class="headerlink" href="#mysql-handlers" title="Permanent link">&para;</a></h3>
 <p><strong>MySQL Handlers</strong></p>
 <p>Handler statistics are internal statistics on how MySQL is selecting, updating, inserting, and modifying rows, tables, and indexes.</p>
 <p>This is in fact the layer between the Storage Engine and MySQL.</p>
@@ -22272,41 +22272,41 @@ Do not set it to actual storage capacity.</p>
 <li><code>read_key</code> is incremented when a read is done with an index.</li>
 <li><code>read_next</code> is incremented when the storage engine is asked to &lsquo;read the next index entry&rsquo;. A high value means a lot of index scans are being done.</li>
 </ul>
-<h3 id="top-command-counters">Top Command Counters<a class="headerlink" href="#top-command-counters" title="Permanent link">&para;</a></h3>
+<h3 id="top-command-counters">Top Command Counters<a data-markdown-ignore class="headerlink" href="#top-command-counters" title="Permanent link">&para;</a></h3>
 <p><strong>Top Command Counters</strong></p>
 <p>The <code>Com_{{ xxx }}</code> statement counter variables indicate the number of times each <code>xxx</code> statement has been executed. There is one status variable for each type of statement. For example, <code>Com_delete</code> and <code>Com_update</code> count <a href="https://dev.mysql.com/doc/refman/5.7/en/delete.html"><code>DELETE</code></a> and <a href="https://dev.mysql.com/doc/refman/5.7/en/update.html"><code>UPDATE</code></a> statements, respectively. <code>Com_delete_multi</code> and <code>Com_update_multi</code> are similar but apply to <a href="https://dev.mysql.com/doc/refman/5.7/en/delete.html"><code>DELETE</code></a> and <a href="https://dev.mysql.com/doc/refman/5.7/en/update.html"><code>UPDATE</code></a> statements that use multiple-table syntax.</p>
-<h3 id="mysql-network-traffic">MySQL Network Traffic<a class="headerlink" href="#mysql-network-traffic" title="Permanent link">&para;</a></h3>
+<h3 id="mysql-network-traffic">MySQL Network Traffic<a data-markdown-ignore class="headerlink" href="#mysql-network-traffic" title="Permanent link">&para;</a></h3>
 <p><strong>MySQL Network Traffic</strong></p>
 <p>Here we can see how much network traffic is generated by MySQL. Outbound is network traffic sent from MySQL and Inbound is network traffic MySQL has received.</p>
-<h2 id="node-summary">Node Summary<a class="headerlink" href="#node-summary" title="Permanent link">&para;</a></h2>
-<h3 id="system-uptime">System Uptime<a class="headerlink" href="#system-uptime" title="Permanent link">&para;</a></h3>
+<h2 id="node-summary">Node Summary<a data-markdown-ignore class="headerlink" href="#node-summary" title="Permanent link">&para;</a></h2>
+<h3 id="system-uptime">System Uptime<a data-markdown-ignore class="headerlink" href="#system-uptime" title="Permanent link">&para;</a></h3>
 <p>The parameter shows how long a system has been up and running without a shut down or restart.</p>
-<h3 id="load-average">Load Average<a class="headerlink" href="#load-average" title="Permanent link">&para;</a></h3>
+<h3 id="load-average">Load Average<a data-markdown-ignore class="headerlink" href="#load-average" title="Permanent link">&para;</a></h3>
 <p>The system load is a measurement of the computational work the system is performing. Each running process either using or waiting for CPU resources adds 1 to the load.</p>
-<h3 id="ram">RAM<a class="headerlink" href="#ram" title="Permanent link">&para;</a></h3>
+<h3 id="ram">RAM<a data-markdown-ignore class="headerlink" href="#ram" title="Permanent link">&para;</a></h3>
 <p>RAM (Random Access Memory) is the hardware in a computing device where the operating system, application programs and data in current use are kept so they can be quickly reached by the device&rsquo;s processor.</p>
-<h3 id="memory-available">Memory Available<a class="headerlink" href="#memory-available" title="Permanent link">&para;</a></h3>
+<h3 id="memory-available">Memory Available<a data-markdown-ignore class="headerlink" href="#memory-available" title="Permanent link">&para;</a></h3>
 <p>Percent of Memory Available</p>
 <div class="admonition note alert alert-primary">
 <p>On Modern Linux Kernels amount of Memory Available for application is not the same as Free+Cached+Buffers.</p>
 </div>
-<h3 id="virtual-memory">Virtual Memory<a class="headerlink" href="#virtual-memory" title="Permanent link">&para;</a></h3>
+<h3 id="virtual-memory">Virtual Memory<a data-markdown-ignore class="headerlink" href="#virtual-memory" title="Permanent link">&para;</a></h3>
 <p>RAM + SWAP</p>
-<h3 id="disk-space">Disk Space<a class="headerlink" href="#disk-space" title="Permanent link">&para;</a></h3>
+<h3 id="disk-space">Disk Space<a data-markdown-ignore class="headerlink" href="#disk-space" title="Permanent link">&para;</a></h3>
 <p>Sum of disk space on all partitions.</p>
 <div class="admonition note alert alert-primary">
 <p>It can be significantly over-reported in some installations.</p>
 </div>
-<h3 id="min-space-available">Min Space Available<a class="headerlink" href="#min-space-available" title="Permanent link">&para;</a></h3>
+<h3 id="min-space-available">Min Space Available<a data-markdown-ignore class="headerlink" href="#min-space-available" title="Permanent link">&para;</a></h3>
 <p>Lowest percent of the disk space available.</p>
-<h3 id="cpu-usage">CPU Usage<a class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h3>
+<h3 id="cpu-usage">CPU Usage<a data-markdown-ignore class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h3>
 <p>The CPU time is measured in clock ticks or seconds. It is useful to measure CPU time as a percentage of the CPU&rsquo;s capacity, which is called the CPU usage.</p>
-<h3 id="cpu-saturation-and-max-core-usage">CPU Saturation and Max Core Usage<a class="headerlink" href="#cpu-saturation-and-max-core-usage" title="Permanent link">&para;</a></h3>
+<h3 id="cpu-saturation-and-max-core-usage">CPU Saturation and Max Core Usage<a data-markdown-ignore class="headerlink" href="#cpu-saturation-and-max-core-usage" title="Permanent link">&para;</a></h3>
 <p>When a system is running with maximum CPU utilization, the transmitting and receiving threads must all share the available CPU. This will cause data to be queued more frequently to cope with the lack of CPU. CPU Saturation may be measured as the length of a wait queue, or the time spent waiting on the queue.</p>
-<h3 id="disk-io-and-swap-activity">Disk I/O and Swap Activity<a class="headerlink" href="#disk-io-and-swap-activity" title="Permanent link">&para;</a></h3>
+<h3 id="disk-io-and-swap-activity">Disk I/O and Swap Activity<a data-markdown-ignore class="headerlink" href="#disk-io-and-swap-activity" title="Permanent link">&para;</a></h3>
 <p>Disk I/O includes read or write or input/output operations involving a physical disk. It is the speed with which the data transfer takes place between the hard disk drive and RAM.</p>
 <p>Swap Activity is memory management that involves swapping sections of memory to and from physical storage.</p>
-<h3 id="network-traffic">Network Traffic<a class="headerlink" href="#network-traffic" title="Permanent link">&para;</a></h3>
+<h3 id="network-traffic">Network Traffic<a data-markdown-ignore class="headerlink" href="#network-traffic" title="Permanent link">&para;</a></h3>
 <p>Network traffic refers to the amount of data moving across a network at a given point in time.</p>
 
 

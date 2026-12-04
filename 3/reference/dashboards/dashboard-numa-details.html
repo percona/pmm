@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-numa-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-numa-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-numa-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16446,15 +16446,15 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="numa-details">NUMA Details<a class="headerlink" href="#numa-details" title="Permanent link">&para;</a></h1>
+<h1 id="numa-details">NUMA Details<a data-markdown-ignore class="headerlink" href="#numa-details" title="Permanent link">&para;</a></h1>
 <p><img alt="!image" src="../../images/PMM_NUMA_Details.jpg" /></p>
 <p>For each node, this dashboard shows metrics related to Non-uniform memory
 access (NUMA).</p>
-<h2 id="memory-usage">Memory Usage<a class="headerlink" href="#memory-usage" title="Permanent link">&para;</a></h2>
+<h2 id="memory-usage">Memory Usage<a data-markdown-ignore class="headerlink" href="#memory-usage" title="Permanent link">&para;</a></h2>
 <p>Remotes over time the total, used, and free memory.</p>
-<h2 id="free-memory-percent">Free Memory Percent<a class="headerlink" href="#free-memory-percent" title="Permanent link">&para;</a></h2>
+<h2 id="free-memory-percent">Free Memory Percent<a data-markdown-ignore class="headerlink" href="#free-memory-percent" title="Permanent link">&para;</a></h2>
 <p>Shows the free memory as the ratio to the total available memory.</p>
-<h2 id="numa-memory-usage-types">NUMA Memory Usage Types<a class="headerlink" href="#numa-memory-usage-types" title="Permanent link">&para;</a></h2>
+<h2 id="numa-memory-usage-types">NUMA Memory Usage Types<a data-markdown-ignore class="headerlink" href="#numa-memory-usage-types" title="Permanent link">&para;</a></h2>
 <dl>
 <dt><code>Dirty</code></dt>
 <dd>Memory waiting to be written back to disk</dd>
@@ -16465,24 +16465,24 @@ access (NUMA).</p>
 <dt><code>KernelStack</code></dt>
 <dd>The memory the kernel stack uses. This is not reclaimable.</dd>
 </dl>
-<h2 id="numa-allocation-hits">NUMA Allocation Hits<a class="headerlink" href="#numa-allocation-hits" title="Permanent link">&para;</a></h2>
+<h2 id="numa-allocation-hits">NUMA Allocation Hits<a data-markdown-ignore class="headerlink" href="#numa-allocation-hits" title="Permanent link">&para;</a></h2>
 <p>Memory successfully allocated on this node as intended.</p>
-<h2 id="numa-allocation-missed">NUMA Allocation Missed<a class="headerlink" href="#numa-allocation-missed" title="Permanent link">&para;</a></h2>
+<h2 id="numa-allocation-missed">NUMA Allocation Missed<a data-markdown-ignore class="headerlink" href="#numa-allocation-missed" title="Permanent link">&para;</a></h2>
 <p>Memory missed is allocated on a node despite the process preferring some different node.</p>
 <p>Memory foreign is intended for a node, but actually allocated on some different node.</p>
-<h2 id="anonymous-memory">Anonymous Memory<a class="headerlink" href="#anonymous-memory" title="Permanent link">&para;</a></h2>
+<h2 id="anonymous-memory">Anonymous Memory<a data-markdown-ignore class="headerlink" href="#anonymous-memory" title="Permanent link">&para;</a></h2>
 <dl>
 <dt>Active</dt>
 <dd>Anonymous memory that has been used more recently and usually not swapped out.</dd>
 <dt>Inactive</dt>
 <dd>Anonymous memory that has not been used recently and can be swapped out.</dd>
 </dl>
-<h2 id="numa-file-pagecache">NUMA File (PageCache)<a class="headerlink" href="#numa-file-pagecache" title="Permanent link">&para;</a></h2>
+<h2 id="numa-file-pagecache">NUMA File (PageCache)<a data-markdown-ignore class="headerlink" href="#numa-file-pagecache" title="Permanent link">&para;</a></h2>
 <p>Active(file) Pagecache memory that has been used more recently and usually not reclaimed until needed.</p>
 <p>Inactive(file) Pagecache memory that can be reclaimed without huge performance impact.</p>
-<h2 id="shared-memory">Shared Memory<a class="headerlink" href="#shared-memory" title="Permanent link">&para;</a></h2>
+<h2 id="shared-memory">Shared Memory<a data-markdown-ignore class="headerlink" href="#shared-memory" title="Permanent link">&para;</a></h2>
 <p>Shmem Total used shared memory (shared between several processes, thus including RAM disks, SYS-V-IPC and BSD like SHMEM).</p>
-<h2 id="hugepages-statistics">HugePages Statistics<a class="headerlink" href="#hugepages-statistics" title="Permanent link">&para;</a></h2>
+<h2 id="hugepages-statistics">HugePages Statistics<a data-markdown-ignore class="headerlink" href="#hugepages-statistics" title="Permanent link">&para;</a></h2>
 <dl>
 <dt>Total</dt>
 <dd>Number of hugepages being allocated by the kernel (Defined with <code>vm.nr_hugepages</code>).</dd>
@@ -16491,11 +16491,11 @@ access (NUMA).</p>
 <dt><code>Surp</code></dt>
 <dd>The number of hugepages in the pool above the value in <code>vm.nr_hugepages</code>. The maximum number of surplus hugepages is controlled by <code>vm.nr_overcommit_hugepages</code>.</dd>
 </dl>
-<h2 id="local-processes">Local Processes<a class="headerlink" href="#local-processes" title="Permanent link">&para;</a></h2>
+<h2 id="local-processes">Local Processes<a data-markdown-ignore class="headerlink" href="#local-processes" title="Permanent link">&para;</a></h2>
 <p>Memory allocated on a node while a process was running on it.</p>
-<h2 id="remote-processes">Remote Processes<a class="headerlink" href="#remote-processes" title="Permanent link">&para;</a></h2>
+<h2 id="remote-processes">Remote Processes<a data-markdown-ignore class="headerlink" href="#remote-processes" title="Permanent link">&para;</a></h2>
 <p>Memory allocated on a node while a process was running on some other node.</p>
-<h2 id="slab-memory">Slab Memory<a class="headerlink" href="#slab-memory" title="Permanent link">&para;</a></h2>
+<h2 id="slab-memory">Slab Memory<a data-markdown-ignore class="headerlink" href="#slab-memory" title="Permanent link">&para;</a></h2>
 <dl>
 <dt><code>Slab</code></dt>
 <dd>Allocation is a memory management mechanism intended for the efficient memory allocation of kernel objects.</dd>

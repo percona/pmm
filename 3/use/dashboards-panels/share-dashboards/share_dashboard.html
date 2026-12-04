@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/dashboards-panels/share-dashboards/share_dashboard.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/dashboards-panels/share-dashboards/share_dashboard.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/dashboards-panels/share-dashboards/share_dashboard.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16260,9 +16260,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="share-dashboards-and-panels">Share dashboards and panels<a class="headerlink" href="#share-dashboards-and-panels" title="Permanent link">&para;</a></h1>
+<h1 id="share-dashboards-and-panels">Share dashboards and panels<a data-markdown-ignore class="headerlink" href="#share-dashboards-and-panels" title="Permanent link">&para;</a></h1>
 <p>When you need to share a dashboard with your team members, you can either send them a direct link to the dashboard, or render and send each panel as a .PNG image.</p>
-<h2 id="share-panel-via-direct-link">Share panel via direct link<a class="headerlink" href="#share-panel-via-direct-link" title="Permanent link">&para;</a></h2>
+<h2 id="share-panel-via-direct-link">Share panel via direct link<a data-markdown-ignore class="headerlink" href="#share-panel-via-direct-link" title="Permanent link">&para;</a></h2>
 <p class="power-number">To share a panel via direct link:</p>
 <ol>
 <li>Go to the dashboard with the panel that you want to share.</li>
@@ -16282,12 +16282,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Tip</p>
 <p>If your current domain is different than the one specified in the Grafana .INI configuration file, PMM will ask you to correct this mismatch before you can generate a short URL.</p>
 </div>
-<h2 id="share-a-panel-as-a-png-file">Share a panel as a PNG file<a class="headerlink" href="#share-a-panel-as-a-png-file" title="Permanent link">&para;</a></h2>
+<h2 id="share-a-panel-as-a-png-file">Share a panel as a PNG file<a data-markdown-ignore class="headerlink" href="#share-a-panel-as-a-png-file" title="Permanent link">&para;</a></h2>
 <p class="power-number">To enable image rendering:</p>
 <ol>
 <li>
 <p>Deploy the Grafana Image Renderer container alongside PMM Server:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 --name<span class="w"> </span>renderer<span class="w"> </span><span class="se">\</span>
 --network<span class="o">=</span>pmm-network<span class="w"> </span><span class="se">\</span>
 -e<span class="w"> </span><span class="nv">IGNORE_HTTPS_ERRORS</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="se">\</span>
@@ -16296,13 +16296,13 @@ grafana/grafana-image-renderer:latest
 </li>
 <li>
 <p>Stop your existing PMM Server container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Start a new PMM Server container with the required environment variables:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 --name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 --network<span class="o">=</span>pmm-network<span class="w"> </span><span class="se">\</span>
 -p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -16312,7 +16312,7 @@ percona/pmm-server:3
 </code></pre></div>
 </li>
 </ol>
-<h3 id="render-panel-image">Render panel image<a class="headerlink" href="#render-panel-image" title="Permanent link">&para;</a></h3>
+<h3 id="render-panel-image">Render panel image<a data-markdown-ignore class="headerlink" href="#render-panel-image" title="Permanent link">&para;</a></h3>
 <p class="power-number">To Render a panel image:</p>
 <ol>
 <li>Go to the dashboard with the panel that you want to share.</li>

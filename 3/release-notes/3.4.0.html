@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.4.0.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.4.0.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.4.0.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16510,7 +16510,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-350">Percona Monitoring and Management 3.5.0<a class="headerlink" href="#percona-monitoring-and-management-350" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-350">Percona Monitoring and Management 3.5.0<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-350" title="Permanent link">&para;</a></h1>
 <p><strong>Release date</strong>:  November 15<sup>th</sup> 2025</p>
 <p>Percona Monitoring and Management (PMM) is an open source database monitoring, management, and observability solution for MySQL, PostgreSQL, and MongoDB. PMM empowers you to: </p>
 <ul>
@@ -16519,56 +16519,56 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>diagnose and resolve issues faster with actionable insights</li>
 <li>manage databases across on-premises, cloud, and hybrid environments</li>
 </ul>
-<h2 id="release-summary">Release summary<a class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
+<h2 id="release-summary">Release summary<a data-markdown-ignore class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
 <p>This release improves enterprise deployments and monitoring reliability, including better OpenShift support and centralized <code>vmagent</code> management. It also enhances RDS tracking, adds RHEL 10 compatibility, and delivers key dashboard updates and bug fixes.</p>
-<h2 id="release-highlights">Release highlights<a class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
-<h3 id="openshift-support-for-pmm-server">OpenShift support for PMM Server<a class="headerlink" href="#openshift-support-for-pmm-server" title="Permanent link">&para;</a></h3>
+<h2 id="release-highlights">Release highlights<a data-markdown-ignore class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
+<h3 id="openshift-support-for-pmm-server">OpenShift support for PMM Server<a data-markdown-ignore class="headerlink" href="#openshift-support-for-pmm-server" title="Permanent link">&para;</a></h3>
 <p>Building on the existing OpenShift compatibility available for PMM Client, PMM 3.4.0 now extends full support to PMM Server as well. This means that you can seamlessly deploy both PMM Client and PMM Server in OpenShift environments.</p>
 <p>While OpenShift 4.16 is fully tested and supported, other versions will likely work but not guaranteed. </p>
 <p>To deploy PMM Server on OpenShift using the standard Percona Helm charts with platform-specific parameters, see the <a href="../install-pmm/install-pmm-server/deployment-options/helm/index.html">Install PMM Server on your Kubernetes cluster/OpenShift clusters</a>.</p>
-<h3 id="centralized-vmagent-settings-for-all-clients">Centralized <code>vmagent</code> settings for all clients<a class="headerlink" href="#centralized-vmagent-settings-for-all-clients" title="Permanent link">&para;</a></h3>
+<h3 id="centralized-vmagent-settings-for-all-clients">Centralized <code>vmagent</code> settings for all clients<a data-markdown-ignore class="headerlink" href="#centralized-vmagent-settings-for-all-clients" title="Permanent link">&para;</a></h3>
 <p>You can now centrally configure <code>vmagent</code> settings for all connected PMM Clients using environment variables.</p>
 <p>Instead of configuring each client individually, set <code>VMAGENT_*</code> variables on the PMM Server to automatically apply <code>vmagent</code> settings across your entire monitoring infrastructure. </p>
 <p>This is particularly useful for Kubernetes environments where the default 1GB disk usage per client can overwhelm shared storage. For example, setting <code>VMAGENT_remoteWrite_maxDiskUsagePerURL=52428800</code> reduces disk usage to 50MB per client and applies to all connected clients without restarts.</p>
 <p>For configuration options and examples, see <a href="../install-pmm/install-pmm-server/deployment-options/docker/env_var.html#configure-vmagent-on-pmm-client">Configure environment variables for PMM Server</a>.</p>
-<h3 id="support-for-mysql-cleartext-authentication">Support for MySQL Cleartext authentication<a class="headerlink" href="#support-for-mysql-cleartext-authentication" title="Permanent link">&para;</a></h3>
+<h3 id="support-for-mysql-cleartext-authentication">Support for MySQL Cleartext authentication<a data-markdown-ignore class="headerlink" href="#support-for-mysql-cleartext-authentication" title="Permanent link">&para;</a></h3>
 <p>PMM now supports monitoring MySQL instances that require cleartext authentication, including those using PAM authentication plugins (<code>auth_pam_compat</code>) or other external authentication methods.</p>
 <p>When adding MySQL instances that use PAM or external authentication plugins, include the <code>allowCleartextPasswords=1</code> parameter in the DNS. For details, see <a href="../install-pmm/install-pmm-client/connect-database/mysql/mysql.html#add-service-to-pmm#__tabbed_8_5">Connect MySQL databases to PMM</a>.</p>
 <div class="admonition caution">
 <p class="admonition-title">Security warning</p>
 <p>Cleartext authentication transmits passwords without encryption. Only use this option when the connection is secured with SSL/TLS or over a trusted network. This is typically required for authentication plugins like <code>auth_pam_compat</code> that need access to the actual password for external authentication.</p>
 </div>
-<h3 id="enhanced-management-of-rds-instances">Enhanced management of RDS instances<a class="headerlink" href="#enhanced-management-of-rds-instances" title="Permanent link">&para;</a></h3>
+<h3 id="enhanced-management-of-rds-instances">Enhanced management of RDS instances<a data-markdown-ignore class="headerlink" href="#enhanced-management-of-rds-instances" title="Permanent link">&para;</a></h3>
 <p>PMM now supports tracking RDS Instance IDs when adding Amazon RDS databases to monitoring, making it easier to correlate instances between PMM and the AWS console.</p>
 <p>When adding RDS instances via <strong>Inventory &gt; Add Service</strong>, the instance ID that you specify will now be persisted. This optional field helps you manage large RDS deployments by providing a clear reference between monitored instances in PMM and their corresponding resources in AWS. </p>
 <p>Behind the scenes, we&rsquo;ve added an <code>instance_id</code> column to the database and enhanced the <code>/v1/management/services</code> API endpoint to accept and return this information. Everything is backward compatible so existing RDS instances continue working normally. </p>
 <p>For technical details about API enhancements, see the <a href="https://percona-pmm.readme.io/v3/reference/release-notes-3-4-0">API Release Notes</a>.</p>
 <p><img alt="!New Instance ID field" src="../images/instance_ID.png" /></p>
-<h3 id="rhel-10-support-for-pmm-client">RHEL 10 support for PMM Client<a class="headerlink" href="#rhel-10-support-for-pmm-client" title="Permanent link">&para;</a></h3>
+<h3 id="rhel-10-support-for-pmm-client">RHEL 10 support for PMM Client<a data-markdown-ignore class="headerlink" href="#rhel-10-support-for-pmm-client" title="Permanent link">&para;</a></h3>
 <p>PMM Client now supports Red Hat Enterprise Linux 10 (RHEL 10), allowing you to monitor databases and systems on the latest RHEL release. You can install native PMM Client packages for RHEL 10 on both AMD64 and ARM64 architectures. For detailed installation instructions, see <a href="../install-pmm/install-pmm-client/package_manager.html">Install PMM Client with Package Manager</a>.</p>
 <p>For configuration options and examples, see <a href="../install-pmm/install-pmm-server/deployment-options/docker/env_var.html#configure-vmagent-on-pmm-client">Configure environment variables for PMM Server</a>.</p>
-<h3 id="support-for-mysql-cleartext-authentication_1">Support for MySQL Cleartext authentication<a class="headerlink" href="#support-for-mysql-cleartext-authentication_1" title="Permanent link">&para;</a></h3>
+<h3 id="support-for-mysql-cleartext-authentication_1">Support for MySQL Cleartext authentication<a data-markdown-ignore class="headerlink" href="#support-for-mysql-cleartext-authentication_1" title="Permanent link">&para;</a></h3>
 <p>PMM now supports monitoring MySQL instances that require cleartext authentication, including those using PAM authentication plugins (<code>auth_pam_compat</code>) or other external authentication methods.</p>
 <p>When adding MySQL instances that use PAM or external authentication plugins, include the <code>allowCleartextPasswords=1</code> parameter in the DSN. For details, see <a href="../install-pmm/install-pmm-client/connect-database/mysql/mysql.html#add-service-to-pmm#__tabbed_8_5">Connect MySQL databases to PMM</a>.</p>
 <div class="admonition caution">
 <p class="admonition-title">Security warning</p>
 <p>Cleartext authentication transmits passwords without encryption. Only use this option when the connection is secured with SSL/TLS or over a trusted network. This is typically required for authentication plugins like <code>auth_pam_compat</code> that need access to the actual password for external authentication.</p>
 </div>
-<h3 id="vmware-support-removed">VMware support removed<a class="headerlink" href="#vmware-support-removed" title="Permanent link">&para;</a></h3>
+<h3 id="vmware-support-removed">VMware support removed<a data-markdown-ignore class="headerlink" href="#vmware-support-removed" title="Permanent link">&para;</a></h3>
 <p>With this release, support for VMware-based PMM Server deployments is deprecated and will be <strong>fully removed in PMM 3.6.0 (expected January 2026).</strong>  </p>
 <p>PMM 3 is built on a fully containerized architecture across all platforms for stronger security, simplified upgrades, and tighter alignment with modern DevOps practices. VMware’s proprietary model and recent licensing changes no longer fit this direction, so we are focusing on open, container-native platforms instead.  </p>
-<h4 id="recommended-alternatives">Recommended alternatives<a class="headerlink" href="#recommended-alternatives" title="Permanent link">&para;</a></h4>
+<h4 id="recommended-alternatives">Recommended alternatives<a data-markdown-ignore class="headerlink" href="#recommended-alternatives" title="Permanent link">&para;</a></h4>
 <p>For a smoother migration and long-term support, we recommend moving to one of the following supported platforms:  </p>
 <ul>
 <li><strong>Docker/Podman</strong>: lightweight, container-native deployments designed for PMM 3  </li>
 <li><strong>Kubernetes/OpenShift</strong>: full cloud-native orchestration at scale  </li>
 <li><strong>Oracle VirtualBox</strong>: still supported for VM-style deployments, running the same containerized PMM architecture  </li>
 </ul>
-<h2 id="components-upgrade">Components upgrade<a class="headerlink" href="#components-upgrade" title="Permanent link">&para;</a></h2>
+<h2 id="components-upgrade">Components upgrade<a data-markdown-ignore class="headerlink" href="#components-upgrade" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-14015">PMM-14015</a>: PMM now ships with Grafana 11.6.3 for enhanced security and improved performance.</li>
 </ul>
-<h2 id="improvements">Improvements<a class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
+<h2 id="improvements">Improvements<a data-markdown-ignore class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-14194">PMM-14194</a>: Custom filter groups in Query Analytics (QAN) now correctly distinguish between intentional comments and quoted strings containing comment-like characters. Previously, queries with values like <code>street = '123 Main St # app=something'</code> would incorrectly generate unwanted custom filters. Now, only genuine SQL comments such as <code>-- app='web', team='backend'</code> create filter options in the <strong>PMM Query Analytics</strong> dashboard sidebar. This means that you get cleaner query categorization when <a href="../use/qan/panels/filters.html#custom-filter-groups">comment parsing</a> is enabled.</p>
@@ -16586,7 +16586,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><a href="https://perconadev.atlassian.net/browse/PMM-14208">PMM-14208</a>: Added support for PMM Client on Red Hat Enterprise Linux 10 (RHEL 10) for both AMD64 and ARM64 architectures.</p>
 </li>
 </ul>
-<h2 id="fixed-issues">Fixed issues<a class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
+<h2 id="fixed-issues">Fixed issues<a data-markdown-ignore class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-14141">PMM-14141</a>: Fixed a critical issue where the MongoDB exporter would sometimes ignore connection timeouts. This prevented <strong>MongoDB Down</strong> alerts from triggering when MongoDB was unavailable. We&rsquo;ve also improved the MongoDB down alert rule to work more reliably in timeout scenarios.</p>
@@ -16628,7 +16628,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><a href="https://perconadev.atlassian.net/browse/PMM-13828">PMM-13828</a>: Fixed an issue where the <strong>MongoDB Sharded Cluster Summary</strong> dashboard would incorrectly display replica set information when monitoring non-sharded MongoDB clusters. The dashboard now shows empty panels for replica set environments to prevent confusion between cluster types.</p>
 </li>
 </ul>
-<h2 id="ready-to-upgrade-to-pmm-340">🚀 Ready to upgrade to PMM 3.4.0?<a class="headerlink" href="#ready-to-upgrade-to-pmm-340" title="Permanent link">&para;</a></h2>
+<h2 id="ready-to-upgrade-to-pmm-340">🚀 Ready to upgrade to PMM 3.4.0?<a data-markdown-ignore class="headerlink" href="#ready-to-upgrade-to-pmm-340" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><strong>New installation:</strong> <a href="../quickstart/quickstart.html">Install PMM with our quickstart guide</a></p>

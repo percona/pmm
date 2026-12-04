@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/HA-clustered.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/HA-clustered.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/HA-clustered.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16526,12 +16526,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="understand-pmm-high-availability-cluster">Understand PMM High Availability Cluster<a class="headerlink" href="#understand-pmm-high-availability-cluster" title="Permanent link">&para;</a></h1>
+<h1 id="understand-pmm-high-availability-cluster">Understand PMM High Availability Cluster<a data-markdown-ignore class="headerlink" href="#understand-pmm-high-availability-cluster" title="Permanent link">&para;</a></h1>
 <p>Standard PMM monitoring goes offline for minutes during server failures. PMM HA Cluster keeps monitoring running by immediately switching to secondary servers when failures occur.</p>
 <p>PMM HA Cluster keeps your database monitoring running continuously, even when servers fail or during maintenance windows.</p>
 <p>Unlike a <a href="kubernetes-single-instance.html">Kubernetes single instance</a>, where a server failure means minutes of monitoring downtime, PMM HA Cluster immediately fails over to secondary servers, keeping your monitoring online.</p>
 <p>Whether a server crashes, you&rsquo;re upgrading software, or scaling your infrastructure, your monitoring stays active with no blind spots or missed incidents.</p>
-<h3 id="key-benefits">Key benefits<a class="headerlink" href="#key-benefits" title="Permanent link">&para;</a></h3>
+<h3 id="key-benefits">Key benefits<a data-markdown-ignore class="headerlink" href="#key-benefits" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Continuous monitoring</strong>: Three PMM server replicas ensure monitoring never stops, even during failures</li>
 <li><strong>Fast automatic failover</strong>: Traffic immediately switches to healthy servers with no data loss</li>
@@ -16539,7 +16539,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Resilient data storage</strong>: Distributed databases (ClickHouse, VictoriaMetrics, PostgreSQL) eliminate single points of failure</li>
 <li><strong>Scales with your needs</strong>: Add more capacity as your database infrastructure grows</li>
 </ul>
-<h3 id="choose-your-kubernetes-deployment-type">Choose your Kubernetes deployment type<a class="headerlink" href="#choose-your-kubernetes-deployment-type" title="Permanent link">&para;</a></h3>
+<h3 id="choose-your-kubernetes-deployment-type">Choose your Kubernetes deployment type<a data-markdown-ignore class="headerlink" href="#choose-your-kubernetes-deployment-type" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16596,8 +16596,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="before-you-begin">Before you begin<a class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
-<h3 id="check-prerequisites">Check prerequisites<a class="headerlink" href="#check-prerequisites" title="Permanent link">&para;</a></h3>
+<h2 id="before-you-begin">Before you begin<a data-markdown-ignore class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
+<h3 id="check-prerequisites">Check prerequisites<a data-markdown-ignore class="headerlink" href="#check-prerequisites" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Kubernetes</strong>: 1.32 or higher, because the Helm chart doesn&rsquo;t install on earlier versions. The <a href="#check-if-your-platform-is-supported">supported versions</a> depend on your platform.</li>
 <li><strong>Helm</strong>: 3.17.0 or higher</li>
@@ -16605,7 +16605,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Persistent Volume Provisioner</strong>: available in your cluster</li>
 </ul>
 <p><a id="check-if-your-platform-is-supported"></a></p>
-<h3 id="check-supported-platforms">Check supported platforms<a class="headerlink" href="#check-supported-platforms" title="Permanent link">&para;</a></h3>
+<h3 id="check-supported-platforms">Check supported platforms<a data-markdown-ignore class="headerlink" href="#check-supported-platforms" title="Permanent link">&para;</a></h3>
 <p>PMM HA Cluster runs on Amazon EKS and Red Hat OpenShift, including ROSA with hosted control planes. Supported versions depend on the <code>pmm-ha</code> chart version, because each chart ships its own database operators.</p>
 <p>Find your chart version (<code>helm list -n &lt;namespace&gt;</code> for an existing installation) and check it against the table:</p>
 <table>
@@ -16643,14 +16643,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </table>
 <p>If your platform version isn&rsquo;t listed, upgrade the cluster or use a chart version that supports it.</p>
 <p>Other platforms such as GKE, AKS, and on-premises Kubernetes may work but aren&rsquo;t tested. VMware Tanzu isn&rsquo;t supported.</p>
-<h3 id="check-if-your-metrics-workflows-are-supported">Check if your metrics workflows are supported<a class="headerlink" href="#check-if-your-metrics-workflows-are-supported" title="Permanent link">&para;</a></h3>
+<h3 id="check-if-your-metrics-workflows-are-supported">Check if your metrics workflows are supported<a data-markdown-ignore class="headerlink" href="#check-if-your-metrics-workflows-are-supported" title="Permanent link">&para;</a></h3>
 <p>PMM HA Cluster doesn&rsquo;t support the following VictoriaMetrics Enterprise features:</p>
 <ul>
 <li><strong>Prometheus data imports</strong>: you can&rsquo;t import existing Prometheus data files.</li>
 <li><strong>Metrics downsampling</strong>: PMM doesn&rsquo;t automatically reduce the resolution of older metrics.</li>
 </ul>
 <p>If you rely on either feature, plan for it before you deploy PMM HA Cluster.</p>
-<h2 id="plan-your-resources">Plan your resources<a class="headerlink" href="#plan-your-resources" title="Permanent link">&para;</a></h2>
+<h2 id="plan-your-resources">Plan your resources<a data-markdown-ignore class="headerlink" href="#plan-your-resources" title="Permanent link">&para;</a></h2>
 <p>Choose the size of your Kubernetes cluster based on how many nodes you plan to monitor. Count each host that runs one database service with Query Analytics turned on as one node.</p>
 <p>If you run three Kubernetes worker nodes and keep data for the default 30 days, use the following sizes. These are recommended sizes, not minimum requirements. Each size handles the number of monitored nodes in its row:</p>
 <table>
@@ -16685,7 +16685,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </table>
 <p>If you monitor fewer than 100 nodes, plan for the 100-node size anyway. The chart&rsquo;s default values request about 17 CPUs, 40 GB of memory and 465 GB of storage, whatever the number of nodes.</p>
 <p>For more than 100 nodes, install with the matching values file from the <a href="https://github.com/percona/percona-helm-charts/tree/main/charts/pmm-ha"><code>pmm-ha</code> chart</a>. The values files ship inside the chart, so download the chart first, then pass the file to <code>helm install</code>. For example, for up to 500 nodes:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>update<span class="w"> </span>percona
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>update<span class="w"> </span>percona
 helm<span class="w"> </span>pull<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--untar
 helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"> </span>./pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>pmm-ha/examples/values-500-nodes.yaml
 </code></pre></div>
@@ -16695,7 +16695,7 @@ helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"
 <li>you monitor MySQL with per-table statistics, or MongoDB with many collections. These produce two to three times more metrics per node. To reduce them, <a href="install-pmm-client/connect-database/mysql/improve_perf.html#disable-table-statistics">turn off table statistics</a>.</li>
 <li>you keep data for longer than 30 days. Storage grows with retention, for example 90 days needs about three times the metrics storage.</li>
 </ul>
-<h3 id="understand-where-the-resources-go">Understand where the resources go<a class="headerlink" href="#understand-where-the-resources-go" title="Permanent link">&para;</a></h3>
+<h3 id="understand-where-the-resources-go">Understand where the resources go<a data-markdown-ignore class="headerlink" href="#understand-where-the-resources-go" title="Permanent link">&para;</a></h3>
 <p>To see which component to watch as you add nodes or keep data longer, check what each one does, what it requests with the chart&rsquo;s default values and what makes it grow:</p>
 <table>
 <thead>
@@ -16740,7 +16740,7 @@ helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"
 </tbody>
 </table>
 <p>The <code>values-500-nodes.yaml</code> and <code>values-1000-nodes.yaml</code> files raise these values for larger deployments.</p>
-<h2 id="learn-the-architecture">Learn the architecture<a class="headerlink" href="#learn-the-architecture" title="Permanent link">&para;</a></h2>
+<h2 id="learn-the-architecture">Learn the architecture<a data-markdown-ignore class="headerlink" href="#learn-the-architecture" title="Permanent link">&para;</a></h2>
 <p>The PMM HA architecture diagram below shows how components interact and communicate. </p>
 <p>The architecture consists of:</p>
 <ul>
@@ -16749,7 +16749,7 @@ helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"
 <li>operator-managed database clusters (ClickHouse, VictoriaMetrics, and PostgreSQL) for resilient data storage</li>
 </ul>
 <p><a href="../images/HA-diagram.jpg"><img alt="HA Clustered diagram" src="../images/HA-diagram.jpg" /></a></p>
-<h3 id="how-operators-manage-databases">How operators manage databases<a class="headerlink" href="#how-operators-manage-databases" title="Permanent link">&para;</a></h3>
+<h3 id="how-operators-manage-databases">How operators manage databases<a data-markdown-ignore class="headerlink" href="#how-operators-manage-databases" title="Permanent link">&para;</a></h3>
 <p>PMM HA requires three Kubernetes operators to manage distributed databases:</p>
 <ul>
 <li>VictoriaMetrics Operator: Manages metrics storage</li>
@@ -16759,7 +16759,7 @@ helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"
 <p>These operators handle scaling, failover, and replication automatically. </p>
 <p>When you deploy PMM HA, the operators keep the databases healthy and available, which is how PMM survives node failures and recovers immediately.</p>
 <p>You&rsquo;ll need to install these operators before deploying PMM HA.</p>
-<h3 id="learn-high-availability-mechanisms">Learn high availability mechanisms<a class="headerlink" href="#learn-high-availability-mechanisms" title="Permanent link">&para;</a></h3>
+<h3 id="learn-high-availability-mechanisms">Learn high availability mechanisms<a data-markdown-ignore class="headerlink" href="#learn-high-availability-mechanisms" title="Permanent link">&para;</a></h3>
 <p>PMM HA uses several mechanisms to ensure continuous operation:</p>
 <ul>
 <li><strong>Leader election</strong>: PMM servers use Raft consensus protocol for leader election (ports 9096, 9097)</li>
@@ -16768,13 +16768,13 @@ helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"
 <li><strong>Health checks</strong>: Comprehensive readiness and liveness probes on all components</li>
 <li><strong>Rolling updates</strong>: Upgrades restart each pod sequentially. Expect a brief interruption (around 5-10 seconds) when the active leader pod restarts and a new leader is elected.</li>
 </ul>
-<h2 id="known-issues-exporters-in-pull-mode-get-no-metrics">Known issues: Exporters in pull mode get no metrics<a class="headerlink" href="#known-issues-exporters-in-pull-mode-get-no-metrics" title="Permanent link">&para;</a></h2>
+<h2 id="known-issues-exporters-in-pull-mode-get-no-metrics">Known issues: Exporters in pull mode get no metrics<a data-markdown-ignore class="headerlink" href="#known-issues-exporters-in-pull-mode-get-no-metrics" title="Permanent link">&para;</a></h2>
 <p>Exporters on PMM Client nodes use push mode by default, so this affects only those set to pull mode, for example with <code>--metrics-mode=pull</code>. To switch an exporter to push mode, run <code>pmm-admin inventory change agent &lt;AGENT_TYPE&gt; &lt;AGENT_ID&gt; --push-metrics</code> (see <a href="../use/commands/pmm-admin/inventory.html#pmm-admin-inventory-change-agent"><code>pmm-admin inventory change agent</code></a>).</p>
-<h2 id="ready-to-deploy">Ready to deploy?<a class="headerlink" href="#ready-to-deploy" title="Permanent link">&para;</a></h2>
+<h2 id="ready-to-deploy">Ready to deploy?<a data-markdown-ignore class="headerlink" href="#ready-to-deploy" title="Permanent link">&para;</a></h2>
 <p>Now that you understand how PMM HA Cluster works, you can deploy it on your Kubernetes cluster. </p>
 <p>The installation process uses Helm to set up all three replicas, configure HAProxy load balancing, and deploy the distributed databases automatically.</p>
 <p><a class="md-button" href="install-HA-clustered.html">Install PMM HA Cluster →</a></p>
-<h2 id="need-to-upgrade">Need to upgrade?<a class="headerlink" href="#need-to-upgrade" title="Permanent link">&para;</a></h2>
+<h2 id="need-to-upgrade">Need to upgrade?<a data-markdown-ignore class="headerlink" href="#need-to-upgrade" title="Permanent link">&para;</a></h2>
 <p>When a new PMM release is available, <a href="../pmm-upgrade/upgrade_helm_ha.html">upgrade PMM HA Cluster using Helm</a> for the step-by-step procedure.</p>
 
 

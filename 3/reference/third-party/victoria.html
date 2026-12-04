@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/third-party/victoria.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/third-party/victoria.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/third-party/victoria.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16348,13 +16348,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="victoriametrics">VictoriaMetrics<a class="headerlink" href="#victoriametrics" title="Permanent link">&para;</a></h1>
+<h1 id="victoriametrics">VictoriaMetrics<a data-markdown-ignore class="headerlink" href="#victoriametrics" title="Permanent link">&para;</a></h1>
 <p><a href="https://victoriametrics.github.io/">VictoriaMetrics</a> is a third-party monitoring solution and time-series database.</p>
-<h2 id="pushpull-modes">Push/Pull modes<a class="headerlink" href="#pushpull-modes" title="Permanent link">&para;</a></h2>
+<h2 id="pushpull-modes">Push/Pull modes<a data-markdown-ignore class="headerlink" href="#pushpull-modes" title="Permanent link">&para;</a></h2>
 <p>VictoriaMetrics metrics data can be both &lsquo;pushed&rsquo; to the server and &lsquo;pulled&rsquo; by the server. When setting up services, you can decide which mode to use.</p>
 <p>The mode (push/pull) is controlled by the <code>--metrics-mode</code> flag for the <code>pmm-admin config</code> and <code>pmm-admin add</code> commands.</p>
 <p>To change the metrics mode of an existing exporter, run <code>pmm-admin inventory change agent &lt;AGENT_TYPE&gt; &lt;AGENT_ID&gt; --push-metrics</code> for push mode, or <code>--push-metrics=false</code> for pull mode. See <a href="../../use/commands/pmm-admin/inventory.html#pmm-admin-inventory-change-agent"><code>pmm-admin inventory change agent</code></a>.</p>
-<h2 id="remapped-targets-for-direct-prometheus-paths">Remapped targets for direct Prometheus paths<a class="headerlink" href="#remapped-targets-for-direct-prometheus-paths" title="Permanent link">&para;</a></h2>
+<h2 id="remapped-targets-for-direct-prometheus-paths">Remapped targets for direct Prometheus paths<a data-markdown-ignore class="headerlink" href="#remapped-targets-for-direct-prometheus-paths" title="Permanent link">&para;</a></h2>
 <p>Direct Prometheus paths return structured information directly from Prometheus, bypassing the PMM application.</p>
 <p>They are accessed by requesting a URL of the form <code>&lt;PMM SERVER URL&gt;/prometheus/&lt;PATH&gt;</code>.</p>
 <p>As a result of the move to VictoriaMetrics some direct Prometheus paths are no longer available.</p>
@@ -16400,15 +16400,15 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>
+<h2 id="environment-variables">Environment variables<a data-markdown-ignore class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>
 <p>PMM predefines certain flags that allow users to set all other <a href="https://docs.victoriametrics.com/#list-of-command-line-flags">VictoriaMetrics parameters</a> as environment variables:</p>
 <p>The environment variable must be prepended with <code>VM_</code>.</p>
-<h3 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h3>
+<h3 id="example">Example<a data-markdown-ignore class="headerlink" href="#example" title="Permanent link">&para;</a></h3>
 <p>To set downsampling, use the <code>downsampling.period</code> parameter as follows:</p>
-<div class="highlight"><pre><span></span><code>-e VM_downsampling_period=20d:10m,120d:2h
+<div class="language-text highlight"><pre><span></span><code>-e VM_downsampling_period=20d:10m,120d:2h
 </code></pre></div>
 <p>This instructs VictoriaMetrics to <a href="https://docs.victoriametrics.com/#deduplication">deduplicate</a> samples older than 20 days with 10 minute intervals and samples older than 120 days with two hour intervals.</p>
-<h3 id="prepare-for-the-end-of-downsampling">Prepare for the end of downsampling<a class="headerlink" href="#prepare-for-the-end-of-downsampling" title="Permanent link">&para;</a></h3>
+<h3 id="prepare-for-the-end-of-downsampling">Prepare for the end of downsampling<a data-markdown-ignore class="headerlink" href="#prepare-for-the-end-of-downsampling" title="Permanent link">&para;</a></h3>
 <p>PMM 3.11.0 deprecates downsampling, which you configure with <code>VM_downsampling_period</code>. It keeps working in PMM 3.11.0, but PMM 3.12.0 will remove it, because PMM 3.12.0 will switch to the official open source release of VictoriaMetrics, which doesn&rsquo;t include downsampling.</p>
 <p>Once PMM 3.12.0 is out and you upgrade to it, PMM ignores the variable and logs a warning at startup. New metrics stay at full resolution, so they need more disk space, and data that is already downsampled stays downsampled.</p>
 <p>Downsampling saves disk space by keeping fewer samples of older data. To keep disk use under control without it, choose one of these options before you upgrade to PMM 3.12.0:</p>
@@ -16418,17 +16418,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>shorten the retention period or add disk space.</li>
 <li>send metrics to an <a href="#using-victoriametrics-external-database-instance">external VictoriaMetrics Enterprise database</a>, which is a Technical Preview feature.</li>
 </ul>
-<h2 id="using-victoriametrics-external-database-instance">Using VictoriaMetrics external database instance<a class="headerlink" href="#using-victoriametrics-external-database-instance" title="Permanent link">&para;</a></h2>
+<h2 id="using-victoriametrics-external-database-instance">Using VictoriaMetrics external database instance<a data-markdown-ignore class="headerlink" href="#using-victoriametrics-external-database-instance" title="Permanent link">&para;</a></h2>
 <div class="admonition caution alert alert-warning">
 <p class="admonition-title">Important/Caution</p>
 <p>This feature is still in <a href="../glossary.html#technical-preview">Technical Preview</a> and is subject to change. We recommend that early adopters use this feature for evaluation purposes only.</p>
 </div>
 <p>You can use an external VictoriaMetrics database for monitoring in PMM.</p>
 <p>The environment variable <code>PMM_VM_URL</code> has been added, which should point to the external VictoriaMetrics database and should have the following format:</p>
-<div class="highlight"><pre><span></span><code>http<span class="o">(</span>s<span class="o">)</span>://hostname:port/path.
+<div class="language-sh highlight"><pre><span></span><code>http<span class="o">(</span>s<span class="o">)</span>://hostname:port/path.
 </code></pre></div>
 <p>If the external VictoriaMetrics database requires basic authentication, the following environment variables should be used. </p>
-<div class="highlight"><pre><span></span><code><span class="nv">VMAGENT_remoteWrite_basicAuth_username</span><span class="o">={</span>username<span class="o">}</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">VMAGENT_remoteWrite_basicAuth_username</span><span class="o">={</span>username<span class="o">}</span>
 <span class="nv">VMAGENT_remoteWrite_basicAuth_password</span><span class="o">={</span>password<span class="o">}</span>
 </code></pre></div>
 <p>These credentials can be <a href="../../install-pmm/install-pmm-server/deployment-options/docker/env_var.html#configure-vmagent-variables">set on PMM Server</a> and will automatically apply to all connected PMM Clients.</p>
@@ -16439,7 +16439,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>VM Agents run by PMM Clients push data directly to external VictoriaMetrics. </p>
 <p>Ensure that they can connect to external VictoriaMetrics.</p>
 </div>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <p>To troubleshoot issues, see the VictoriaMetrics <a href="https://victoriametrics.github.io/#troubleshooting">troubleshooting documentation</a>.</p>
 <p>You can also contact the VictoriaMetrics team via:</p>
 <ul>

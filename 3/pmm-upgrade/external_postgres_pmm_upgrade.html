@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/external_postgres_pmm_upgrade.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/external_postgres_pmm_upgrade.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/external_postgres_pmm_upgrade.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16402,40 +16402,40 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="migrate-external-postgresql-configuration-for-pmm-320-upgrades">Migrate external PostgreSQL configuration for PMM 3.2.0+ upgrades<a class="headerlink" href="#migrate-external-postgresql-configuration-for-pmm-320-upgrades" title="Permanent link">&para;</a></h1>
+<h1 id="migrate-external-postgresql-configuration-for-pmm-320-upgrades">Migrate external PostgreSQL configuration for PMM 3.2.0+ upgrades<a data-markdown-ignore class="headerlink" href="#migrate-external-postgresql-configuration-for-pmm-320-upgrades" title="Permanent link">&para;</a></h1>
 <p>If you&rsquo;re using an external PostgreSQL database with PMM, you will need to update your configuration before upgrading to PMM 3.2.0. This is due to a <a href="https://github.com/grafana/grafana/issues/102337">regression issue in Grafana</a>, where the single <code>GF_DATABASE_URL</code> environment variable is no longer sufficient for configuring the database.</p>
 <p>To upgrade to PMM 3.2.0 successfully, convert your configuration to use individual environment variables instead of <code>GF_DATABASE_URL</code>: </p>
-<h2 id="before-you-begin">Before you begin<a class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
+<h2 id="before-you-begin">Before you begin<a data-markdown-ignore class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Verify you&rsquo;re using an external PostgreSQL database with PMM</li>
 <li>Ensure you have the connection details for your PostgreSQL database</li>
 <li>Back up your PMM data before starting the migration</li>
 </ul>
-<h2 id="migration-procedure">Migration procedure<a class="headerlink" href="#migration-procedure" title="Permanent link">&para;</a></h2>
-<h3 id="1-determine-your-current-database-url-format">1. Determine your current database URL format<a class="headerlink" href="#1-determine-your-current-database-url-format" title="Permanent link">&para;</a></h3>
+<h2 id="migration-procedure">Migration procedure<a data-markdown-ignore class="headerlink" href="#migration-procedure" title="Permanent link">&para;</a></h2>
+<h3 id="1-determine-your-current-database-url-format">1. Determine your current database URL format<a data-markdown-ignore class="headerlink" href="#1-determine-your-current-database-url-format" title="Permanent link">&para;</a></h3>
 <p>Your external PostgreSQL is likely configured with a connection string like: <code>GF_DATABASE_URL=postgres://USER:PASSWORD@HOST:PORT/DATABASE_NAME</code>. </p>
 <p>Extract these components for the new configuration format.</p>
-<h3 id="2-stop-your-pmm-server">2. Stop your PMM Server<a class="headerlink" href="#2-stop-your-pmm-server" title="Permanent link">&para;</a></h3>
+<h3 id="2-stop-your-pmm-server">2. Stop your PMM Server<a data-markdown-ignore class="headerlink" href="#2-stop-your-pmm-server" title="Permanent link">&para;</a></h3>
 <p>Use the appropriate command for your deployment method to stop and remove the PMM Server:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Docker</label><label for="__tabbed_1_2">Podman</label><label for="__tabbed_1_3">Docker Compose</label><label for="__tabbed_1_4">Kubernetes/Helm</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Docker</label><label for="__tabbed_1_2">Podman</label><label for="__tabbed_1_3">Docker Compose</label><label for="__tabbed_1_4">Kubernetes/Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-bash highlight"><pre><span></span><code>podman<span class="w"> </span>stop<span class="w"> </span>pmm-server
 podman<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>docker-compose<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-bash highlight"><pre><span></span><code>docker-compose<span class="w"> </span>stop<span class="w"> </span>pmm-server
 docker-compose<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><span class="c1"># Scale down the PMM deployment</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Scale down the PMM deployment</span>
 kubectl<span class="w"> </span>scale<span class="w"> </span>deployment<span class="w"> </span>pmm-server<span class="w"> </span>--replicas<span class="o">=</span><span class="m">0</span><span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;
 <span class="c1"># Wait for the pod to terminate</span>
 kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span>delete<span class="w"> </span>pod<span class="w"> </span>-l<span class="w"> </span><span class="nv">app</span><span class="o">=</span>pmm-server<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;
@@ -16443,7 +16443,7 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </div>
 </div>
 </div>
-<h3 id="3-replace-the-database-url-with-individual-parameters">3. Replace the database URL with individual parameters<a class="headerlink" href="#3-replace-the-database-url-with-individual-parameters" title="Permanent link">&para;</a></h3>
+<h3 id="3-replace-the-database-url-with-individual-parameters">3. Replace the database URL with individual parameters<a data-markdown-ignore class="headerlink" href="#3-replace-the-database-url-with-individual-parameters" title="Permanent link">&para;</a></h3>
 <p>To configure your external PostgreSQL database for PMM 3.2.0 and later, replace the <code>GF_DATABASE_URL</code> with individual environment variables:</p>
 <table>
 <thead>
@@ -16459,21 +16459,21 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </tr>
 </tbody>
 </table>
-<h4 id="port-and-type-defaults">Port and type defaults<a class="headerlink" href="#port-and-type-defaults" title="Permanent link">&para;</a></h4>
+<h4 id="port-and-type-defaults">Port and type defaults<a data-markdown-ignore class="headerlink" href="#port-and-type-defaults" title="Permanent link">&para;</a></h4>
 <ul>
 <li>If your database URL doesn&rsquo;t specify a port, the default PostgreSQL port <code>5432</code> will be used.</li>
 <li>PMM automatically uses PostgreSQL for external database connections, so you don&rsquo;t need to specify <code>GF_DATABASE_TYPE</code>.</li>
 </ul>
-<h3 id="4-upgrade-to-pmm-320-and-restart-pmm-server-with-the-new-configuration">4. Upgrade to PMM 3.2.0 and restart PMM Server with the new configuration<a class="headerlink" href="#4-upgrade-to-pmm-320-and-restart-pmm-server-with-the-new-configuration" title="Permanent link">&para;</a></h3>
+<h3 id="4-upgrade-to-pmm-320-and-restart-pmm-server-with-the-new-configuration">4. Upgrade to PMM 3.2.0 and restart PMM Server with the new configuration<a data-markdown-ignore class="headerlink" href="#4-upgrade-to-pmm-320-and-restart-pmm-server-with-the-new-configuration" title="Permanent link">&para;</a></h3>
 <p>Modify your startup command or configuration file to use the new parameters:</p>
 <div class="admonition note">
 <p class="admonition-title">Version Upgrade</p>
 <p>This step will upgrade your PMM instance to version 3.2.0 and apply the new database configuration. </p>
 </div>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:4"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><input id="__tabbed_2_4" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Docker</label><label for="__tabbed_2_2">Podman</label><label for="__tabbed_2_3">Docker Compose</label><label for="__tabbed_2_4">Kubernetes/Helm</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:4"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><input id="__tabbed_2_4" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Docker</label><label for="__tabbed_2_2">Podman</label><label for="__tabbed_2_3">Docker Compose</label><label for="__tabbed_2_4">Kubernetes/Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">GF_DATABASE_USER</span><span class="o">=</span>your_user<span class="w"> </span><span class="se">\</span>
@@ -16486,7 +16486,7 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>podman<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">GF_DATABASE_USER</span><span class="o">=</span>your_user<span class="w"> </span><span class="se">\</span>
@@ -16500,7 +16500,7 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </div>
 <div class="tabbed-block">
 <p>Update your <code>docker-compose.yml</code> file to include both PMM and Grafana database configuration variables. <code>PMM_POSTGRES_*</code> is required for PMM&rsquo;s internal components and <code>GF_DATABASE_*</code> for Grafana. For details, see the <a href="../reference/third-party/postgresql.html#environment-variables">Configure PMM with external PostgreSQL</a> topic.</p>
-<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">pmm-server</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">percona/pmm-server:3.2.0</span>
 <span class="w">    </span><span class="nt">ports</span><span class="p">:</span>
@@ -16526,12 +16526,12 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 <span class="w">  </span><span class="nt">pmm-data</span><span class="p">:</span>
 </code></pre></div>
 <p>Then restart:
-<div class="highlight"><pre><span></span><code>docker-compose<span class="w"> </span>up<span class="w"> </span>-d
+<div class="language-bash highlight"><pre><span></span><code>docker-compose<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div></p>
 </div>
 <div class="tabbed-block">
 <p>Update your values file to include the new parameters:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">env</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">env</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">GF_DATABASE_USER</span>
 <span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">your_user</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">GF_DATABASE_PASSWORD</span>
@@ -16544,14 +16544,14 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 <span class="w">    </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;1&quot;</span>
 </code></pre></div>
 <p>Then upgrade or restart:
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm-server<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-f<span class="w"> </span>values.yaml
+<div class="language-bash highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm-server<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-f<span class="w"> </span>values.yaml
 <span class="c1"># Or scale back up if you scaled down earlier</span>
 kubectl<span class="w"> </span>scale<span class="w"> </span>deployment<span class="w"> </span>pmm-server<span class="w"> </span>--replicas<span class="o">=</span><span class="m">1</span><span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;
 </code></pre></div></p>
 </div>
 </div>
 </div>
-<h3 id="5-verify-the-upgrade">5. Verify the upgrade<a class="headerlink" href="#5-verify-the-upgrade" title="Permanent link">&para;</a></h3>
+<h3 id="5-verify-the-upgrade">5. Verify the upgrade<a data-markdown-ignore class="headerlink" href="#5-verify-the-upgrade" title="Permanent link">&para;</a></h3>
 <p class="power-number">After completing the upgrade, check that PMM Server is functioning correctly and your external PostgreSQL database is properly connected:</p>
 <ol>
 <li>Wait for PMM Server to start. </li>
@@ -16559,7 +16559,7 @@ kubectl<span class="w"> </span>scale<span class="w"> </span>deployment<span clas
 <li>Check that dashboards and metrics are loading correctly. </li>
 <li>Verify that no database connection errors appear in the PMM Server logs. </li>
 </ol>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <p>If PMM fails to connect to your PostgreSQL database, verify that:</p>
 <ul>
 <li>Database credentials are correct</li>

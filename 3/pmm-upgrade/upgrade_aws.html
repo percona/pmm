@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_aws.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_aws.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_aws.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16290,20 +16290,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="upgrade-pmm-server-on-aws">Upgrade PMM Server on AWS<a class="headerlink" href="#upgrade-pmm-server-on-aws" title="Permanent link">&para;</a></h1>
+<h1 id="upgrade-pmm-server-on-aws">Upgrade PMM Server on AWS<a data-markdown-ignore class="headerlink" href="#upgrade-pmm-server-on-aws" title="Permanent link">&para;</a></h1>
 <p>Keep your PMM Server up to date with the latest features, security patches, and performance improvements.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>Before upgrading your PMM Server, ensure you have:</p>
 <ul>
 <li>a current backup of your PMM data volume</li>
 <li>scheduled maintenance window for potential downtime</li>
 </ul>
-<h2 id="upgrade-process">Upgrade process<a class="headerlink" href="#upgrade-process" title="Permanent link">&para;</a></h2>
+<h2 id="upgrade-process">Upgrade process<a data-markdown-ignore class="headerlink" href="#upgrade-process" title="Permanent link">&para;</a></h2>
 <p class="power-number">To upgrade PMM Server on AWS: </p>
 <ol>
 <li>
 <p>Create a backup snapshot of your PMM data volume:</p>
-<div class="highlight"><pre><span></span><code>aws<span class="w"> </span>ec2<span class="w"> </span>create-snapshot<span class="w"> </span>--volume-id<span class="w"> </span>vol-xxxxxxxxx<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Pre-upgrade backup </span><span class="k">$(</span>date<span class="k">)</span><span class="s2">&quot;</span>
+<div class="language-sh highlight"><pre><span></span><code>aws<span class="w"> </span>ec2<span class="w"> </span>create-snapshot<span class="w"> </span>--volume-id<span class="w"> </span>vol-xxxxxxxxx<span class="w"> </span>--description<span class="w"> </span><span class="s2">&quot;Pre-upgrade backup </span><span class="k">$(</span>date<span class="k">)</span><span class="s2">&quot;</span>
 </code></pre></div>
 </li>
 <li>
@@ -16314,18 +16314,18 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Update the PMM Server image in the environment file. Replace <code>X.Y.Z</code> with your target version:</p>
-<div class="highlight"><pre><span></span><code>sed<span class="w"> </span>-i<span class="w"> </span><span class="s2">&quot;s|PMM_IMAGE=.*|PMM_IMAGE=docker.io/percona/pmm-server:X.Y.Z|g&quot;</span><span class="w"> </span>~/.config/systemd/user/pmm-server.env
+<div class="language-sh highlight"><pre><span></span><code>sed<span class="w"> </span>-i<span class="w"> </span><span class="s2">&quot;s|PMM_IMAGE=.*|PMM_IMAGE=docker.io/percona/pmm-server:X.Y.Z|g&quot;</span><span class="w"> </span>~/.config/systemd/user/pmm-server.env
 </code></pre></div>
 </li>
 <li>
 <p>Pull the new image, then restart PMM Server. The <code>&amp;&amp;</code> operators stop the commands if the pull fails, so PMM Server keeps running the current version:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>~/.config/systemd/user/pmm-server.env<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>~/.config/systemd/user/pmm-server.env<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="se">\</span>
 podman<span class="w"> </span>pull<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">PMM_IMAGE</span><span class="si">}</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="se">\</span>
 systemctl<span class="w"> </span>--user<span class="w"> </span>restart<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 </ol>
-<h2 id="post-upgrade-tasks">Post-upgrade tasks<a class="headerlink" href="#post-upgrade-tasks" title="Permanent link">&para;</a></h2>
+<h2 id="post-upgrade-tasks">Post-upgrade tasks<a data-markdown-ignore class="headerlink" href="#post-upgrade-tasks" title="Permanent link">&para;</a></h2>
 <p class="power-number">After upgrading PMM Server:</p>
 <ol>
 <li>
@@ -16338,21 +16338,21 @@ systemctl<span class="w"> </span>--user<span class="w"> </span>restart<span clas
 <p>Test monitoring functionality to ensure data collection continues normally.</p>
 </li>
 </ol>
-<h2 id="rollback-procedure">Rollback procedure<a class="headerlink" href="#rollback-procedure" title="Permanent link">&para;</a></h2>
+<h2 id="rollback-procedure">Rollback procedure<a data-markdown-ignore class="headerlink" href="#rollback-procedure" title="Permanent link">&para;</a></h2>
 <p class="power-number">If issues occur after upgrade:</p>
 <ol>
 <li>
 <p>Stop the new PMM container:
-   <div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
+   <div class="language-bash highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Restore using your pre-upgrade snapshot. Create a volume from the snapshot, attach it to the instance, and start the previous PMM version.</p>
 </li>
 </ol>
-<h2 id="troubleshooting-upgrades">Troubleshooting upgrades<a class="headerlink" href="#troubleshooting-upgrades" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshooting-upgrades">Troubleshooting upgrades<a data-markdown-ignore class="headerlink" href="#troubleshooting-upgrades" title="Permanent link">&para;</a></h2>
 <p>If the container won&rsquo;t start after the upgrade:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check container logs</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Check container logs</span>
 podman<span class="w"> </span>logs<span class="w"> </span>pmm-server
 
 <span class="c1"># Check systemd service logs</span>

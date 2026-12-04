@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/config_issues.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/config_issues.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/config_issues.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16446,9 +16446,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="configuration-issues">Configuration issues<a class="headerlink" href="#configuration-issues" title="Permanent link">&para;</a></h1>
+<h1 id="configuration-issues">Configuration issues<a data-markdown-ignore class="headerlink" href="#configuration-issues" title="Permanent link">&para;</a></h1>
 <p>This section focuses on configuration issues, such as PMM-agent connection, adding and removing services for monitoring, and so on.</p>
-<h2 id="client-server-connections">Client-Server connections<a class="headerlink" href="#client-server-connections" title="Permanent link">&para;</a></h2>
+<h2 id="client-server-connections">Client-Server connections<a data-markdown-ignore class="headerlink" href="#client-server-connections" title="Permanent link">&para;</a></h2>
 <p>There are many causes of broken network connectivity.</p>
 <p>The container is constrained by the host-level routing and firewall rules when using <a href="../install-pmm/install-pmm-server/index.html">using Docker</a>. For example, your hosting provider might have default <code>iptables</code> rules on their hosts that block communication between PMM Server and PMM Client, resulting in <em>DOWN</em> targets in VictoriaMetrics. If this happens, check the firewall and routing settings on the Docker host.</p>
 <p>PMM can also generate diagnostics data that can be examined and/or shared with our support team to help solve an issue. You can get collected logs from PMM Client using the pmm-admin summary command.</p>
@@ -16473,11 +16473,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Save the downloaded file to share with our support team if needed.</p>
 </li>
 </ol>
-<h3 id="monitoring-stops-while-pmm-agent-is-running">Monitoring stops while pmm-agent is running<a class="headerlink" href="#monitoring-stops-while-pmm-agent-is-running" title="Permanent link">&para;</a></h3>
+<h3 id="monitoring-stops-while-pmm-agent-is-running">Monitoring stops while pmm-agent is running<a data-markdown-ignore class="headerlink" href="#monitoring-stops-while-pmm-agent-is-running" title="Permanent link">&para;</a></h3>
 <p>A PMM Client node may stop sending metrics and Query Analytics data even though <code>pmm-agent</code> and its exporters are still running. Inventory operations for services on the affected node fail with the following error:</p>
-<div class="highlight"><pre><span></span><code>pmm-agent with ID &lt;AGENT_ID&gt; is not currently connected
+<div class="language-text highlight"><pre><span></span><code>pmm-agent with ID &lt;AGENT_ID&gt; is not currently connected
 </code></pre></div>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">PMM Client 3.10.0 and later</label><label for="__tabbed_1_2">PMM Client 3.9 and earlier</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">PMM Client 3.10.0 and later</label><label for="__tabbed_1_2">PMM Client 3.9 and earlier</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p><code>pmm-agent</code> can automatically recover from this state without requiring a restart:</p>
@@ -16519,7 +16519,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>Collect a goroutine dump on the PMM Client host:</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;http://127.0.0.1:7777/debug/pprof/goroutine?debug=2&quot;</span><span class="w"> </span>&gt;<span class="w"> </span>pmm-agent-goroutines.txt
+<div class="language-bash highlight"><pre><span></span><code>curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">&quot;http://127.0.0.1:7777/debug/pprof/goroutine?debug=2&quot;</span><span class="w"> </span>&gt;<span class="w"> </span>pmm-agent-goroutines.txt
 </code></pre></div>
 <p>If you changed the <code>pmm-agent</code> listen port, replace <code>7777</code> with that port.</p>
 </li>
@@ -16530,56 +16530,56 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Share both files with Percona Support, then restart <code>pmm-agent</code>.</p>
 </li>
 </ol>
-<h2 id="connection-difficulties">Connection difficulties<a class="headerlink" href="#connection-difficulties" title="Permanent link">&para;</a></h2>
-<h3 id="passwords">Passwords<a class="headerlink" href="#passwords" title="Permanent link">&para;</a></h3>
+<h2 id="connection-difficulties">Connection difficulties<a data-markdown-ignore class="headerlink" href="#connection-difficulties" title="Permanent link">&para;</a></h2>
+<h3 id="passwords">Passwords<a data-markdown-ignore class="headerlink" href="#passwords" title="Permanent link">&para;</a></h3>
 <p>When adding a service, the host might not be detected if the password contains special symbols (e.g., <code>@</code>, <code>%</code>, etc.).</p>
 <p>In such cases, you should convert any password, replacing special characters with their escape sequence equivalents.</p>
 <p>One way to do this is to use the <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/encodeURIComponent"><code>encodeURIComponent</code></a> JavaScript function in your browser&rsquo;s web console (commonly found under a <em>Development Tools</em> menu). Run the function with your password as the parameter. For example:</p>
-<div class="highlight"><pre><span></span><code><span class="o">&gt;</span><span class="w"> </span><span class="nb">encodeURIComponent</span><span class="p">(</span><span class="s2">&quot;s3cR#tpa$$worD&quot;</span><span class="p">)</span>
+<div class="language-js highlight"><pre><span></span><code><span class="o">&gt;</span><span class="w"> </span><span class="nb">encodeURIComponent</span><span class="p">(</span><span class="s2">&quot;s3cR#tpa$$worD&quot;</span><span class="p">)</span>
 </code></pre></div>
 <p>will give:</p>
-<div class="highlight"><pre><span></span><code>&quot;s3cR%23tpa%24%24worD&quot;
+<div class="language-text highlight"><pre><span></span><code>&quot;s3cR%23tpa%24%24worD&quot;
 </code></pre></div>
-<h3 id="password-change">Password change<a class="headerlink" href="#password-change" title="Permanent link">&para;</a></h3>
+<h3 id="password-change">Password change<a data-markdown-ignore class="headerlink" href="#password-change" title="Permanent link">&para;</a></h3>
 <p>When adding clients to the PMM Server, you use the <code>admin</code> user. However, if you change the password for the admin user from the PMM UI, then the clients will not be able to access PMM due to authentication issues. Also, Grafana will lock out the admin user due to multiple unsuccessful login attempts.</p>
 <p>In such a scenario, use <a href="../api/authentication.html#service-accounts-authentication">Service Accounts</a> for authentication. You can use Service Accounts as a replacement for basic authentication and API keys.</p>
-<h3 id="server-startup-issues">Server startup issues<a class="headerlink" href="#server-startup-issues" title="Permanent link">&para;</a></h3>
-<h4 id="pmm-server-inaccessible-after-docker-restart-on-macos-sequoia">PMM Server inaccessible after Docker restart on macOS Sequoia<a class="headerlink" href="#pmm-server-inaccessible-after-docker-restart-on-macos-sequoia" title="Permanent link">&para;</a></h4>
+<h3 id="server-startup-issues">Server startup issues<a data-markdown-ignore class="headerlink" href="#server-startup-issues" title="Permanent link">&para;</a></h3>
+<h4 id="pmm-server-inaccessible-after-docker-restart-on-macos-sequoia">PMM Server inaccessible after Docker restart on macOS Sequoia<a data-markdown-ignore class="headerlink" href="#pmm-server-inaccessible-after-docker-restart-on-macos-sequoia" title="Permanent link">&para;</a></h4>
 <p>After restarting Docker, PMM dashboard returns <em>500 Internal Server Error</em>.</p>
-<h5 id="root-cause">Root cause<a class="headerlink" href="#root-cause" title="Permanent link">&para;</a></h5>
+<h5 id="root-cause">Root cause<a data-markdown-ignore class="headerlink" href="#root-cause" title="Permanent link">&para;</a></h5>
 <p>On macOS Sequoia 15.7.1 with Docker Desktop 4.49.0, PostgreSQL and Grafana may fail to start or not be able to be gracefully stopped, therefore transitioning to a FATAL state.</p>
 <p>To verify, run the following command that checks service status. If both <code>postgresql</code> and <code>grafana</code> display their status as <code>BACKOFF</code> or <code>FATAL</code>, this confirms the issue:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>status
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>status
 </code></pre></div>
-<h5 id="solution">Solution<a class="headerlink" href="#solution" title="Permanent link">&para;</a></h5>
+<h5 id="solution">Solution<a data-markdown-ignore class="headerlink" href="#solution" title="Permanent link">&para;</a></h5>
 <ul>
 <li>upgrade Docker Desktop to a newer version or downgrade it to v4.48.0 (test with your specific setup)</li>
 <li>consider using PMM Server on Linux or cloud environments for production</li>
 </ul>
-<h2 id="log-file-locations">Log file locations<a class="headerlink" href="#log-file-locations" title="Permanent link">&para;</a></h2>
+<h2 id="log-file-locations">Log file locations<a data-markdown-ignore class="headerlink" href="#log-file-locations" title="Permanent link">&para;</a></h2>
 <p>PMM Server stores all component logs in the <code>/srv/logs/</code> directory inside the container.</p>
 <p>To see which log files are available, run:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Docker</label><label for="__tabbed_2_2">Podman</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Docker</label><label for="__tabbed_2_2">Podman</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>ls<span class="w"> </span>/srv/logs/
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>ls<span class="w"> </span>/srv/logs/
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>ls<span class="w"> </span>/srv/logs/
+<div class="language-bash highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>ls<span class="w"> </span>/srv/logs/
 </code></pre></div>
 </div>
 </div>
 </div>
 <p>To follow a log file in real time, use <code>tail -f</code>. For example, to monitor QAN API logs:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Docker</label><label for="__tabbed_3_2">Podman</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">Docker</label><label for="__tabbed_3_2">Podman</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>tail<span class="w"> </span>-f<span class="w"> </span>/srv/logs/qan-api2.log
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>tail<span class="w"> </span>-f<span class="w"> </span>/srv/logs/qan-api2.log
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>tail<span class="w"> </span>-f<span class="w"> </span>/srv/logs/qan-api2.log
+<div class="language-bash highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>tail<span class="w"> </span>-f<span class="w"> </span>/srv/logs/qan-api2.log
 </code></pre></div>
 </div>
 </div>

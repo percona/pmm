@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.4.1.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.4.1.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.4.1.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16466,7 +16466,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-341">Percona Monitoring and Management 3.4.1<a class="headerlink" href="#percona-monitoring-and-management-341" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-341">Percona Monitoring and Management 3.4.1<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-341" title="Permanent link">&para;</a></h1>
 <p><strong>Release date</strong>: October 13, 2025</p>
 <p>Percona Monitoring and Management (PMM) is an open source database monitoring, management, and observability solution for MySQL, PostgreSQL, and MongoDB. PMM empowers you to:</p>
 <ul>
@@ -16475,45 +16475,45 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>diagnose and resolve issues faster with actionable insights</li>
 <li>manage databases across on-premises, cloud, and hybrid environments</li>
 </ul>
-<h2 id="release-summary">🆕 Release summary<a class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
+<h2 id="release-summary">🆕 Release summary<a data-markdown-ignore class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
 <p>PMM 3.4.1 is a maintenance release that addresses several security vulnerabilities and dependency upgrades to enhance stability and security.</p>
-<h2 id="security-updates">🔒 Security updates<a class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
-<h3 id="nomad-denial-of-service-dos-vulnerability-cve-2025-8959">Nomad Denial-of-Service (DOS) vulnerability (CVE-2025-8959)<a class="headerlink" href="#nomad-denial-of-service-dos-vulnerability-cve-2025-8959" title="Permanent link">&para;</a></h3>
+<h2 id="security-updates">🔒 Security updates<a data-markdown-ignore class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
+<h3 id="nomad-denial-of-service-dos-vulnerability-cve-2025-8959">Nomad Denial-of-Service (DOS) vulnerability (CVE-2025-8959)<a data-markdown-ignore class="headerlink" href="#nomad-denial-of-service-dos-vulnerability-cve-2025-8959" title="Permanent link">&para;</a></h3>
 <p>PMM includes Nomad, which is currently affected by a high-severity DoS vulnerability originating from Go crypto library. </p>
 <p>The risk is minimal for typical PMM deployments because Nomad is disabled by default.
 We strongly recommend keeping Nomad disabled to prevent exposure.</p>
 <p>We&rsquo;ve upgraded Nomad to v1.10.5 and continue monitoring the upstream project. Once a fully patched version becomes available, we will include the fix into an upcoming PMM release. </p>
-<h3 id="fixed-dos-vulnerability-in-grafana-plugins-cve-2023-37788">Fixed: DoS vulnerability in Grafana plugins (CVE-2023-37788)<a class="headerlink" href="#fixed-dos-vulnerability-in-grafana-plugins-cve-2023-37788" title="Permanent link">&para;</a></h3>
+<h3 id="fixed-dos-vulnerability-in-grafana-plugins-cve-2023-37788">Fixed: DoS vulnerability in Grafana plugins (CVE-2023-37788)<a data-markdown-ignore class="headerlink" href="#fixed-dos-vulnerability-in-grafana-plugins-cve-2023-37788" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;ve resolved a DoS vulnerability in the <code>github.com/elazarl/goproxy</code> dependency that could cause the  <code>grafana-clickhouse-datasource</code> plugin to crash.</p>
 <p>The affected plugin has been updated to include the patched <code>goproxy</code> library (version 1.2.0+) in <code>grafana-clickhouse-datasource</code> v4.10.2. </p>
 <p>For consistency, we&rsquo;ve also upgraded <code>grafana-polystat-panel</code> to v2.1.15, and removed the deprecated <code>jdbranham-diagram-panel</code> plugin that was no longer used in PMM.</p>
-<h3 id="fixed-dos-in-percona-toolkit-logrus">Fixed: DoS in Percona Toolkit (Logrus)<a class="headerlink" href="#fixed-dos-in-percona-toolkit-logrus" title="Permanent link">&para;</a></h3>
+<h3 id="fixed-dos-in-percona-toolkit-logrus">Fixed: DoS in Percona Toolkit (Logrus)<a data-markdown-ignore class="headerlink" href="#fixed-dos-in-percona-toolkit-logrus" title="Permanent link">&para;</a></h3>
 <p>Upgraded Percona Toolkit to v3.7.0-2 to resolve a high-severity DoS vulnerability in the <code>github.com/sirupsen/logrus</code> dependency. This flaw could previously crash Percona Toolkit commands, disrupting PMM data collection.</p>
-<h3 id="false-positive-reported-cves-pmm-not-affected">False-positive reported CVEs (PMM not affected)<a class="headerlink" href="#false-positive-reported-cves-pmm-not-affected" title="Permanent link">&para;</a></h3>
+<h3 id="false-positive-reported-cves-pmm-not-affected">False-positive reported CVEs (PMM not affected)<a data-markdown-ignore class="headerlink" href="#false-positive-reported-cves-pmm-not-affected" title="Permanent link">&para;</a></h3>
 <p>Security scanning tools may flag the following CVEs. After a thorough review, we have confirmed that PMM 3.4.1 is not affected by these vulnerabilities.</p>
-<h4 id="openssl-cipher-processing-cve-2023-5363">OpenSSL cipher processing (CVE-2023-5363)<a class="headerlink" href="#openssl-cipher-processing-cve-2023-5363" title="Permanent link">&para;</a></h4>
+<h4 id="openssl-cipher-processing-cve-2023-5363">OpenSSL cipher processing (CVE-2023-5363)<a data-markdown-ignore class="headerlink" href="#openssl-cipher-processing-cve-2023-5363" title="Permanent link">&para;</a></h4>
 <p>PMM is not affected by this vulnerability.</p>
 <p>The <code>openssl-libs</code> package included in PMM&rsquo;s Oracle Linux 9 base operating system already contains the necessary security fix for this OpenSSL cipher processing issue. You can verify this in <a href="https://linux.oracle.com/errata/ELSA-2024-0627.html">Oracle&rsquo;s official security advisory ELSA-2024-0627</a>.</p>
-<h4 id="remote-code-execution-in-python-setuptools-cve-2024-6345">Remote code execution in Python Setuptools (CVE-2024-6345)<a class="headerlink" href="#remote-code-execution-in-python-setuptools-cve-2024-6345" title="Permanent link">&para;</a></h4>
+<h4 id="remote-code-execution-in-python-setuptools-cve-2024-6345">Remote code execution in Python Setuptools (CVE-2024-6345)<a data-markdown-ignore class="headerlink" href="#remote-code-execution-in-python-setuptools-cve-2024-6345" title="Permanent link">&para;</a></h4>
 <p>PMM is not affected by this vulnerability. </p>
 <p>The PMM image&rsquo;s base OS, Oracle Linux 9, ships with <code>python3-setuptools</code> version 53.0.0-13.el9_6.1, which already includes the fix that addresses this vulnerability. You can confirm this though <a href="https://linux.oracle.com/errata/ELSA-2024-5534.html">Oracle&rsquo;s security advisory ELSA-2024-5534</a>.</p>
-<h4 id="clickhouse-vulnerabilities-related-to-outdated-go-runtime-cve-2024-24790">ClickHouse vulnerabilities related to outdated Go runtime (CVE-2024-24790)<a class="headerlink" href="#clickhouse-vulnerabilities-related-to-outdated-go-runtime-cve-2024-24790" title="Permanent link">&para;</a></h4>
+<h4 id="clickhouse-vulnerabilities-related-to-outdated-go-runtime-cve-2024-24790">ClickHouse vulnerabilities related to outdated Go runtime (CVE-2024-24790)<a data-markdown-ignore class="headerlink" href="#clickhouse-vulnerabilities-related-to-outdated-go-runtime-cve-2024-24790" title="Permanent link">&para;</a></h4>
 <p>PMM is not affected by this vulnerability. </p>
 <p>This vulnerability was discovered in ClickHouse version 23.8.2.7, the database engine that PMM uses for storing performance metrics. The vulnerability stems from an older version of Go (1.19.10) that was used to compile ClickHouse components.</p>
 <p>The vulnerability specifically affects the <code>clickhouse-diagnostics</code> utility, which is a diagnostic tool that PMM does not use in its operations. To completely eliminate any potential exposure, we have removed the <code>clickhouse-diagnostics</code> package entirely from PMM 3.4.1.</p>
 <p>We are planning a ClickHouse version upgrade for PMM 3.5.0, which will include an updated Go runtime and bring additional performance improvements and security enhancements.</p>
-<h3 id="accepted-risk-openssl-buffer-overflow-vulnerabilities-cve-2022-3786-and-cve-2022-3602">Accepted risk: OpenSSL buffer overflow vulnerabilities (CVE-2022-3786 and CVE-2022-3602)<a class="headerlink" href="#accepted-risk-openssl-buffer-overflow-vulnerabilities-cve-2022-3786-and-cve-2022-3602" title="Permanent link">&para;</a></h3>
+<h3 id="accepted-risk-openssl-buffer-overflow-vulnerabilities-cve-2022-3786-and-cve-2022-3602">Accepted risk: OpenSSL buffer overflow vulnerabilities (CVE-2022-3786 and CVE-2022-3602)<a data-markdown-ignore class="headerlink" href="#accepted-risk-openssl-buffer-overflow-vulnerabilities-cve-2022-3786-and-cve-2022-3602" title="Permanent link">&para;</a></h3>
 <p>These vulnerabilities affect the <code>openssl-libs</code> package that comes with PMM&rsquo;s Oracle Linux 9 base image.</p>
 <p>Oracle has released patches for these vulnerabilities, but they are distributed exclusively through Ksplice, Oracle&rsquo;s live patching service, available only to customers with Premier Support. </p>
 <p>Because PMM uses only publicly available repositories, we cannot include these Ksplice-only updates in the current release.</p>
 <p>We assess this risk as low, as PMM is usually deployed in controlled environments. We will apply the updates as soon as Oracle releases them publicly for Oracle Linux.</p>
-<h2 id="ready-to-upgrade-to-pmm-341">🚀 Ready to upgrade to PMM 3.4.1?<a class="headerlink" href="#ready-to-upgrade-to-pmm-341" title="Permanent link">&para;</a></h2>
+<h2 id="ready-to-upgrade-to-pmm-341">🚀 Ready to upgrade to PMM 3.4.1?<a data-markdown-ignore class="headerlink" href="#ready-to-upgrade-to-pmm-341" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>New installation:</strong> <a href="../quickstart/quickstart.html">Install PMM with our quickstart guide</a></li>
 <li><strong>Upgrading from PMM 2:</strong> <a href="../pmm-upgrade/migrating_from_pmm_2.html">Migrate from PMM 2 to PMM 3</a></li>
 <li><strong>Upgrading PMM 3:</strong> <a href="../pmm-upgrade/index.html">Upgrade your existing PMM 3 installation</a> </li>
 </ul>
-<h2 id="questions-or-issues">❓ Questions or issues?<a class="headerlink" href="#questions-or-issues" title="Permanent link">&para;</a></h2>
+<h2 id="questions-or-issues">❓ Questions or issues?<a data-markdown-ignore class="headerlink" href="#questions-or-issues" title="Permanent link">&para;</a></h2>
 <p>Visit our <a href="https://forums.percona.com/c/percona-monitoring-and-management-pmm/pmm-3/84">community forum</a> or <a href="https://github.com/percona/pmm/issues">open an issue</a> on GitHub.</p>
 
 

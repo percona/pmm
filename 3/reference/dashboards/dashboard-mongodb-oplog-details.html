@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-oplog-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-oplog-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-oplog-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16336,23 +16336,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-oplog-details">MongoDB Oplog Details<a class="headerlink" href="#mongodb-oplog-details" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-oplog-details">MongoDB Oplog Details<a data-markdown-ignore class="headerlink" href="#mongodb-oplog-details" title="Permanent link">&para;</a></h1>
 <p>This dashboard shows oplog activity for your MongoDB replica set members, including the recovery window, buffer usage, processing times, and write volume. </p>
 <p>Use it to monitor replication health and confirm that your oplog is large enough to support your backup and recovery strategy.</p>
 <p><img alt="!image" src="../../images/PMM_Mongodb_Collections_Oplog.png" /></p>
-<h2 id="oplog-recovery-window">Oplog Recovery Window<a class="headerlink" href="#oplog-recovery-window" title="Permanent link">&para;</a></h2>
+<h2 id="oplog-recovery-window">Oplog Recovery Window<a data-markdown-ignore class="headerlink" href="#oplog-recovery-window" title="Permanent link">&para;</a></h2>
 <p>Shows two time series per service: <strong>Oplog Range</strong> (the total time span covered by the oplog from oldest to newest entry) and <strong>Now to End</strong> (the time from the current moment back to the oldest oplog entry, which is the effective recovery window).</p>
 <p>The recovery window tells you how far back in time you can restore using oplog replay. If your backup takes longer than the recovery window, a secondary that falls behind may not be recoverable to a consistent point in time. </p>
 <p>A shrinking window means the oplog is rolling over faster than expected. Consider increasing the oplog size. Click a series to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h2 id="oplog-buffered-operations">Oplog Buffered Operations<a class="headerlink" href="#oplog-buffered-operations" title="Permanent link">&para;</a></h2>
+<h2 id="oplog-buffered-operations">Oplog Buffered Operations<a data-markdown-ignore class="headerlink" href="#oplog-buffered-operations" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of replication buffer operations applied per second.</p>
 <p>Secondaries buffer incoming oplog entries and apply them in batches. A sustained high rate means the secondary is actively catching up with the primary. </p>
 <p>A rate that drops to zero and stays there may indicate replication has stalled. Click a series to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h2 id="oplog-getmore-time">Oplog Getmore Time<a class="headerlink" href="#oplog-getmore-time" title="Permanent link">&para;</a></h2>
+<h2 id="oplog-getmore-time">Oplog Getmore Time<a data-markdown-ignore class="headerlink" href="#oplog-getmore-time" title="Permanent link">&para;</a></h2>
 <p>Shows the time in milliseconds spent on <code>getmore</code> commands against the oplog collection.</p>
 <p>Secondaries use <code>getmore</code> to continuously fetch new oplog entries from the primary. Rising <code>getmore</code> time means the secondary is spending more time fetching entries, which can delay how quickly it applies changes and increase replication lag. </p>
 <p>Click a series to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h2 id="oplog-processing-time">Oplog Processing Time<a class="headerlink" href="#oplog-processing-time" title="Permanent link">&para;</a></h2>
+<h2 id="oplog-processing-time">Oplog Processing Time<a data-markdown-ignore class="headerlink" href="#oplog-processing-time" title="Permanent link">&para;</a></h2>
 <p>Shows how much time (ms/s) a secondary spends in each oplog apply phase:</p>
 <ul>
 <li><strong>Document Preload</strong>: Preloads documents into memory before apply.</li>
@@ -16363,17 +16363,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>A consistently high <strong>Batch Apply</strong> time points to disk or CPU as the bottleneck. </p>
 <p>High <strong>Document Preload</strong> or <strong>Index Preload</strong> time suggests the working set is not fitting in memory. </p>
 <p>Click a series to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h2 id="oplog-buffer-capacity">Oplog Buffer Capacity<a class="headerlink" href="#oplog-buffer-capacity" title="Permanent link">&para;</a></h2>
+<h2 id="oplog-buffer-capacity">Oplog Buffer Capacity<a data-markdown-ignore class="headerlink" href="#oplog-buffer-capacity" title="Permanent link">&para;</a></h2>
 <p>Shows current buffer usage (<strong>Used</strong>) against the maximum buffer size (<strong>Max</strong>) in bytes.</p>
 <p>The replication buffer holds oplog entries that have been fetched but not yet applied.</p>
 <p>If <strong>Used</strong> approaches <strong>Max</strong>, the secondary is falling behind faster than it can apply entries and the buffer is filling up. </p>
 <p>This typically precedes a significant increase in replication lag. Click a series to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h2 id="oplog-operations">Oplog Operations<a class="headerlink" href="#oplog-operations" title="Permanent link">&para;</a></h2>
+<h2 id="oplog-operations">Oplog Operations<a data-markdown-ignore class="headerlink" href="#oplog-operations" title="Permanent link">&para;</a></h2>
 <p>Shows the rate of operations per second in each phase of oplog application: <strong>Document Preload</strong>, <strong>Index Preload</strong>, and <strong>Batch Apply</strong>.</p>
 <p>Use this alongside <strong>Oplog Processing Time</strong> to distinguish throughput from latency. </p>
 <p>High operation counts with high processing time means the secondary is applying many operations slowly. Low counts with high processing time means individual operations are expensive. </p>
 <p>Click a series to open the <strong>MongoDB Instance Summary</strong> for that service.</p>
-<h2 id="oplog-gbhour">Oplog GB/Hour<a class="headerlink" href="#oplog-gbhour" title="Permanent link">&para;</a></h2>
+<h2 id="oplog-gbhour">Oplog GB/Hour<a data-markdown-ignore class="headerlink" href="#oplog-gbhour" title="Permanent link">&para;</a></h2>
 <p>Shows the average gigabytes of oplog data generated by the primary per hour.</p>
 <p>Use this to validate your oplog sizing. If your oplog retention (shown in <strong>Oplog Recovery Window</strong>) is shorter than your backup window, increase the oplog size. </p>
 <p>A rising value means write activity on the primary is increasing.</p>

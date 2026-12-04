@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-scram-sha-256.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-scram-sha-256.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-scram-sha-256.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,22 +16250,22 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-not-using-the-default-scram-sha-256-authentication">MongoDB not using the default SCRAM-SHA-256 authentication<a class="headerlink" href="#mongodb-not-using-the-default-scram-sha-256-authentication" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="mongodb-not-using-the-default-scram-sha-256-authentication">MongoDB not using the default SCRAM-SHA-256 authentication<a data-markdown-ignore class="headerlink" href="#mongodb-not-using-the-default-scram-sha-256-authentication" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>This advisor warns if the default <code>SCRAM-SHA-256</code> authentication method is not used in MongoDB. <code>SCRAM-SHA-256</code> is a salted challenge-response authentication mechanism (SCRAM) that uses your username and password, encrypted with the SHA-256 algorithm, to authenticate your user.</p>
 <p>The goal of this check is to ensure security by confirming the identity of the user before connecting. </p>
 <p>For production systems, enable the authentication and specify the authentication method.</p>
 <p>In MongoDB versions (4.0 +), journaling is enabled by default and the &ldquo;authenticationMechanisms&rdquo; parameter is set to use &ldquo;SCRAM-SHA-256&rdquo; by default.
 MongoDB v3.0 changed the default authentication mechanism from <code>MONGODB-CR</code> to <code>SCRAM-SHA-1</code>.</p>
 <p>To learn more, see <a href="https://docs.mongodb.com/drivers/go/current/fundamentals/auth/">Authentication Mechanisms</a> in the MongoDB documentation.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p><code>SCRAM-SHA-256</code> authentication algorithm is the default one in MongoDB v4.0 and above. If you haven&rsquo;t explicitly configured a different method, no action is required. </p>
 <p class="power-number">To ensure <code>SCRAM-SHA-256</code> is used:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Create explicit SCRAM-SHA-256 credentials</label><label for="__tabbed_1_2">Specify authentication in connection string</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Create explicit SCRAM-SHA-256 credentials</label><label for="__tabbed_1_2">Specify authentication in connection string</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Use the <code>createScramSha256Credential</code> method in your application code:</p>
-<div class="highlight"><pre><span></span><code>String user;     // the user name 
+<div class="language-text highlight"><pre><span></span><code>String user;     // the user name 
 String source;   // the source where the user is defined 
 char[] password; // the password as a character array 
 // …
@@ -16274,13 +16274,13 @@ MongoCredential credential = MongoCredential.createScramSha256Credential(user, s
 </div>
 <div class="tabbed-block">
 <p>Include <code>authMechanism=SCRAM-SHA-256</code> in your connection string:</p>
-<div class="highlight"><pre><span></span><code>MongoClient mongoClient = MongoClients.create(&quot;mongodb://user1:pwd1@host1/?authSource=db1&amp;authMechanism=SCRAM-SHA-256&quot;);
+<div class="language-text highlight"><pre><span></span><code>MongoClient mongoClient = MongoClients.create(&quot;mongodb://user1:pwd1@host1/?authSource=db1&amp;authMechanism=SCRAM-SHA-256&quot;);
 </code></pre></div>
 <p>The example above uses the <a href="https://www.mongodb.com/docs/drivers/java/sync/current/fundamentals/auth/">Java MongoDB driver</a>. Always check the latest driver-specific commands and syntax for your programming language.</p>
 </div>
 </div>
 </div>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

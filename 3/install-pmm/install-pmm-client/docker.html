@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/docker.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/docker.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/docker.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16360,7 +16360,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="run-pmm-client-as-a-docker-container">Run PMM Client as a Docker container<a class="headerlink" href="#run-pmm-client-as-a-docker-container" title="Permanent link">&para;</a></h1>
+<h1 id="run-pmm-client-as-a-docker-container">Run PMM Client as a Docker container<a data-markdown-ignore class="headerlink" href="#run-pmm-client-as-a-docker-container" title="Permanent link">&para;</a></h1>
 <p>The <a href="https://hub.docker.com/r/percona/pmm-client/tags/">PMM Client Docker image</a> provides a convenient way to run PMM Client as a pre-configured container without installing software directly on your host system.</p>
 <p>Using the Docker container approach offers several advantages:</p>
 <ul>
@@ -16369,7 +16369,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>automatic architecture detection (x86_64/ARM64)</li>
 <li><a href="../install-pmm-server/deployment-options/docker/env_var.html#configure-vmagent-variables">centralized configuration management</a> through PMM Server environment variables</li>
 </ul>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p class="power-number">Complete these essential steps before installation:</p>
 <ol>
 <li>
@@ -16391,15 +16391,15 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Use <strong>PMM Client 3.10.0 or later</strong>. Earlier versions register the Node again on every container start, and PMM Server responds by removing the Node together with every service on it, so services are lost on restart regardless of the volume you give it.</p>
 </li>
 </ol>
-<h2 id="installation-and-setup">Installation and setup<a class="headerlink" href="#installation-and-setup" title="Permanent link">&para;</a></h2>
-<h3 id="deploy-and-register-pmm-client">Deploy and register PMM Client<a class="headerlink" href="#deploy-and-register-pmm-client" title="Permanent link">&para;</a></h3>
+<h2 id="installation-and-setup">Installation and setup<a data-markdown-ignore class="headerlink" href="#installation-and-setup" title="Permanent link">&para;</a></h2>
+<h3 id="deploy-and-register-pmm-client">Deploy and register PMM Client<a data-markdown-ignore class="headerlink" href="#deploy-and-register-pmm-client" title="Permanent link">&para;</a></h3>
 <p>Deploy PMM Client with a fixed node name and a mounted volume for its configuration file so PMM Server can identify it across restarts, container re-creations, and image upgrades. Without these, a re-created container loses its identity and its monitored services.</p>
 <p>PMM supports two authentication methods for registration: service account tokens (recommended) and username/password credentials.</p>
 <p class="power-number">To deploy and register PMM Client using Docker:</p>
 <ol>
 <li>
 <p>Pull the PMM Client Docker image:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-client:3
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-client:3
 </code></pre></div>
 </li>
 <li>
@@ -16408,7 +16408,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Important</p>
 <p>Do not use the <code>--detach</code> option with this command. The pmm-agent outputs logs directly to the console, and detaching would prevent you from seeing important setup information and potential errors.</p>
 </div>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Using Service accounts (Recommended)</label><label for="__tabbed_1_2">Standard authentication (Not recommended)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Using Service accounts (Recommended)</label><label for="__tabbed_1_2">Standard authentication (Not recommended)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p><a href="../../api/authentication.html">Service accounts</a> provide secure, token-based authentication for registering nodes with PMM Server. Unlike standard user credentials, service account tokens can be easily rotated, revoked, or scoped to specific permissions without affecting user access to PMM.</p>
@@ -16426,7 +16426,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Save your token immediately</strong>. It starts with <code>glsa_</code> and won&rsquo;t be shown again!</li>
 <li>
 <p>Run the container using the token:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 --name<span class="w"> </span>pmm-client<span class="w"> </span><span class="se">\</span>
 -e<span class="w"> </span><span class="nv">PMM_AGENT_SETUP_NODE_NAME</span><span class="o">=</span>my_node_name<span class="w"> </span><span class="se">\</span>
 -e<span class="w"> </span><span class="nv">PMM_AGENT_SETUP_NODE_TYPE</span><span class="o">=</span>container<span class="w"> </span><span class="se">\</span>
@@ -16455,7 +16455,7 @@ percona/pmm-client:3
 </div>
 <div class="tabbed-block">
 <p>This method exposes credentials in command history, process lists, and logs! Use only for testing or migration scenarios:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 --name<span class="w"> </span>pmm-client<span class="w"> </span><span class="se">\</span>
 -e<span class="w"> </span><span class="nv">PMM_AGENT_SETUP_NODE_NAME</span><span class="o">=</span>my_node_name<span class="w"> </span><span class="se">\</span>
 -e<span class="w"> </span><span class="nv">PMM_AGENT_SETUP_NODE_TYPE</span><span class="o">=</span>container<span class="w"> </span><span class="se">\</span>
@@ -16498,12 +16498,12 @@ percona/pmm-client:3
 <p class="admonition-title">Recovering a Node after losing the volume</p>
 <p>If the volume is deleted while the Node still exists in PMM, the Client cannot register that Node name again and the container exits. Add <code>-e PMM_AGENT_SETUP_FORCE=1</code> for one start to take the name over. PMM Server then removes the old Node together with every Service on it, so drop the variable again afterwards.</p>
 </div>
-<h2 id="verify-the-connection">Verify the connection<a class="headerlink" href="#verify-the-connection" title="Permanent link">&para;</a></h2>
+<h2 id="verify-the-connection">Verify the connection<a data-markdown-ignore class="headerlink" href="#verify-the-connection" title="Permanent link">&para;</a></h2>
 <p>Run the following command to check that PMM Client is properly connected and registered:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-client<span class="w"> </span>pmm-admin<span class="w"> </span>status
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-client<span class="w"> </span>pmm-admin<span class="w"> </span>status
 </code></pre></div>
 <p>If the connection is successful, you should also see an increased number of monitored nodes in the PMM user interface.</p>
-<h3 id="view-your-monitored-node">View your monitored node<a class="headerlink" href="#view-your-monitored-node" title="Permanent link">&para;</a></h3>
+<h3 id="view-your-monitored-node">View your monitored node<a data-markdown-ignore class="headerlink" href="#view-your-monitored-node" title="Permanent link">&para;</a></h3>
 <p class="power-number">To confirm your node is being monitored:</p>
 <ol>
 <li>
@@ -16516,13 +16516,13 @@ percona/pmm-client:3
 <p>Modify the time range to view the relevant data for your selected node.</p>
 </li>
 </ol>
-<h2 id="add-monitoring-services">Add monitoring services<a class="headerlink" href="#add-monitoring-services" title="Permanent link">&para;</a></h2>
+<h2 id="add-monitoring-services">Add monitoring services<a data-markdown-ignore class="headerlink" href="#add-monitoring-services" title="Permanent link">&para;</a></h2>
 <p>After you install PMM Client, add the databases you want to monitor with <a href="../../use/commands/pmm-admin/pmm-admin.html"><code>pmm-admin add</code></a>. You can add them once from inside the running container, or have the container add them every time it starts. Choose the option that fits how you manage the container:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Add services once</label><label for="__tabbed_2_2">Add services on every start</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Add services once</label><label for="__tabbed_2_2">Add services on every start</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Run <code>pmm-admin add</code> in the container. PMM keeps the services you add when the container restarts, so you only need to do this once:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-client<span class="w"> </span>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pass<span class="w"> </span>--query-source<span class="o">=</span>perfschema<span class="w"> </span>--host<span class="o">=</span>mysql-host
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-client<span class="w"> </span>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pass<span class="w"> </span>--query-source<span class="o">=</span>perfschema<span class="w"> </span>--host<span class="o">=</span>mysql-host
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -16530,18 +16530,18 @@ percona/pmm-client:3
 <ol>
 <li>
 <p>Create a script with your <code>pmm-admin add</code> commands. Because the script runs on every start, add <code>|| true</code> to each command so that a service added on an earlier start doesn&rsquo;t stop the container:</p>
-<div class="highlight"><pre><span></span><code><span class="ch">#!/bin/sh</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="ch">#!/bin/sh</span>
 pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pass<span class="w"> </span>--query-source<span class="o">=</span>perfschema<span class="w"> </span>--host<span class="o">=</span>mysql-host<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">true</span>
 </code></pre></div>
 </li>
 <li>
 <p>Make the script executable:</p>
-<div class="highlight"><pre><span></span><code>chmod<span class="w"> </span>+x<span class="w"> </span>pmm-prerun.sh
+<div class="language-bash highlight"><pre><span></span><code>chmod<span class="w"> </span>+x<span class="w"> </span>pmm-prerun.sh
 </code></pre></div>
 </li>
 <li>
 <p>Start the container with the script mounted and its path in <code>PMM_AGENT_PRERUN_FILE</code>:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 --name<span class="w"> </span>pmm-client<span class="w"> </span><span class="se">\</span>
 -e<span class="w"> </span><span class="nv">PMM_AGENT_SETUP_NODE_NAME</span><span class="o">=</span>my_node_name<span class="w"> </span><span class="se">\</span>
 -e<span class="w"> </span><span class="nv">PMM_AGENT_SETUP_NODE_TYPE</span><span class="o">=</span>container<span class="w"> </span><span class="se">\</span>
@@ -16563,7 +16563,7 @@ percona/pmm-client:3
 </div>
 </div>
 </div>
-<h2 id="tips-for-docker-configuration">Tips for Docker configuration<a class="headerlink" href="#tips-for-docker-configuration" title="Permanent link">&para;</a></h2>
+<h2 id="tips-for-docker-configuration">Tips for Docker configuration<a data-markdown-ignore class="headerlink" href="#tips-for-docker-configuration" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Ensure your host&rsquo;s firewall and routing rules are configured to allow Docker communications. This is crucial for Docker containers to communicate properly. For more details, see the <a href="../../troubleshoot/checklist.html">troubleshooting checklist</a>.</li>
 <li>To view available pmm-agent command-line options, run: <code>docker run --rm percona/pmm-client:3 --help</code></li>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/labels-reference.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/labels-reference.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/labels-reference.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16288,9 +16288,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="monitoring-labels">Monitoring labels<a class="headerlink" href="#monitoring-labels" title="Permanent link">&para;</a></h1>
+<h1 id="monitoring-labels">Monitoring labels<a data-markdown-ignore class="headerlink" href="#monitoring-labels" title="Permanent link">&para;</a></h1>
 <p>PMM uses labels (key/value pairs) to tag the monitoring data it collects. Labels appear in both Prometheus metrics and Query Analytics (QAN), so you can use them to filter, group, and create alert rules across your entire infrastructure.</p>
-<h2 id="where-labels-appear-in-pmm">Where labels appear in PMM<a class="headerlink" href="#where-labels-appear-in-pmm" title="Permanent link">&para;</a></h2>
+<h2 id="where-labels-appear-in-pmm">Where labels appear in PMM<a data-markdown-ignore class="headerlink" href="#where-labels-appear-in-pmm" title="Permanent link">&para;</a></h2>
 <p>Labels are available as filters in dashboards, Query Analytics, and the <strong>Explore</strong> section.</p>
 <p>On <strong>dashboards</strong>, labels appear as variable dropdowns at the top of the page. Use them to filter the metrics displayed, for example, to show only a specific environment, cluster, or service type.</p>
 <p>In <strong>Query Analytics</strong>, labels appear as filter groups in the Filters panel on the left. Use them to narrow query data by environment, cluster, service, node, and more.</p>
@@ -16299,9 +16299,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><img alt="PromQL builder showing Label filters" src="../images/metrics_labels.jpg" /></p>
 <p>If you prefer to browse metrics without writing queries, you can also enable the <strong>Explore metrics</strong> plugin. Once enabled, it appears under <strong>Explore</strong> in the left sidebar and supports the same label-based filtering. See <a href="ui/ui_components.html">Enable Explore metrics</a>.</p>
 <p><img alt="Explore metrics showing label filters" src="../images/PMM_Explore_metrics.png" /></p>
-<h2 id="label-types">Label types<a class="headerlink" href="#label-types" title="Permanent link">&para;</a></h2>
+<h2 id="label-types">Label types<a data-markdown-ignore class="headerlink" href="#label-types" title="Permanent link">&para;</a></h2>
 <p>PMM supports two types of labels:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Standard labels</label><label for="__tabbed_1_2">Custom labels</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Standard labels</label><label for="__tabbed_1_2">Custom labels</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Standard labels are automatically assigned by PMM based on detected characteristics of the monitored object. Required standard labels are created when you add a Node, Service, or Agent. </p>
@@ -16444,9 +16444,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Note</p>
 <p>When PMM writes metrics, it merges standard and custom labels. If a custom label has the same name as a standard label, the custom label takes precedence.</p>
 </div>
-<h2 id="set-labels">Set labels<a class="headerlink" href="#set-labels" title="Permanent link">&para;</a></h2>
+<h2 id="set-labels">Set labels<a data-markdown-ignore class="headerlink" href="#set-labels" title="Permanent link">&para;</a></h2>
 <p>Set labels when adding a service with <code>pmm-admin</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Set standard labels</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Set standard labels</span>
 pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--replication-set<span class="o">=</span>MySet1<span class="w"> </span>--environment<span class="o">=</span>production<span class="w"> </span>...
 
 <span class="c1"># Set custom labels</span>
@@ -16454,7 +16454,7 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 </code></pre></div>
 <p>You can also set labels through the PMM UI when adding a service under <strong>Inventory &gt; Add service</strong>, or via the <a href="https://percona-pmm.readme.io/reference/changeservice">PMM API</a>.</p>
 <p>To view labels on existing services, go to <strong>Inventory &gt; Services</strong> in the PMM UI and click <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.58 12 13.17l4.59-4.59L18 10l-6 6-6-6z"/></svg></span> next to the service. The <strong>Labels</strong> section lists the labels of the service.</p>
-<h2 id="modify-labels">Modify labels<a class="headerlink" href="#modify-labels" title="Permanent link">&para;</a></h2>
+<h2 id="modify-labels">Modify labels<a data-markdown-ignore class="headerlink" href="#modify-labels" title="Permanent link">&para;</a></h2>
 <p>You can update the following standard labels after a service is created, without removing and re-adding it:</p>
 <ul>
 <li><code>environment</code></li>
@@ -16462,7 +16462,7 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 <li><code>replication_set</code></li>
 </ul>
 <p>For all other standard labels, remove the service and re-add it with the correct values. Custom labels can be updated at any time via the <a href="../use/dashboard-inventory.html#edit-a-service">PMM UI</a> or the <a href="https://percona-pmm.readme.io/reference/changeservice">API</a>.</p>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../admin/roles/access-control/labels.html">Labels for access control</a></li>
 <li><a href="../use/commands/pmm-admin/add.html">pmm-admin add</a></li>

@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/upgrade_issues.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/upgrade_issues.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/upgrade_issues.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16244,24 +16244,24 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="troubleshoot-upgrade-issues">Troubleshoot upgrade issues<a class="headerlink" href="#troubleshoot-upgrade-issues" title="Permanent link">&para;</a></h1>
-<h2 id="pmm-server-not-updating-correctly">PMM Server not updating correctly<a class="headerlink" href="#pmm-server-not-updating-correctly" title="Permanent link">&para;</a></h2>
+<h1 id="troubleshoot-upgrade-issues">Troubleshoot upgrade issues<a data-markdown-ignore class="headerlink" href="#troubleshoot-upgrade-issues" title="Permanent link">&para;</a></h1>
+<h2 id="pmm-server-not-updating-correctly">PMM Server not updating correctly<a data-markdown-ignore class="headerlink" href="#pmm-server-not-updating-correctly" title="Permanent link">&para;</a></h2>
 <p>If PMM Server is not updating correctly, check the container logs for errors:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>logs<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>logs<span class="w"> </span>pmm-server
 </code></pre></div>
 <p>If the issue persists, restore from a backup and retry the upgrade. See <a href="../install-pmm/install-pmm-server/deployment-options/docker/restore_container.html">Restore PMM Server</a>.</p>
-<h2 id="corrupted-credentials-after-encryption-key-rotation">Corrupted credentials after encryption key rotation<a class="headerlink" href="#corrupted-credentials-after-encryption-key-rotation" title="Permanent link">&para;</a></h2>
+<h2 id="corrupted-credentials-after-encryption-key-rotation">Corrupted credentials after encryption key rotation<a data-markdown-ignore class="headerlink" href="#corrupted-credentials-after-encryption-key-rotation" title="Permanent link">&para;</a></h2>
 <p>If you ran <code>pmm-encryption-rotation</code> before upgrading to PMM 3.9.1, TLS/SSL certificates and keys or cloud credentials for some services may be corrupted. Remove and re-add the affected services to recreate them:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>&lt;service-type&gt;<span class="w"> </span>&lt;service-name&gt;
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>&lt;service-type&gt;<span class="w"> </span>&lt;service-name&gt;
 pmm-admin<span class="w"> </span>add<span class="w"> </span>&lt;service-type&gt;<span class="w"> </span>...<span class="w"> </span><span class="c1"># supply the original TLS/cloud credentials</span>
 </code></pre></div>
-<h2 id="pmm-ha-helm-upgrade-fails-with-field-is-immutable">PMM HA: helm upgrade fails with &ldquo;field is immutable&rdquo;<a class="headerlink" href="#pmm-ha-helm-upgrade-fails-with-field-is-immutable" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-ha-helm-upgrade-fails-with-field-is-immutable">PMM HA: helm upgrade fails with &ldquo;field is immutable&rdquo;<a data-markdown-ignore class="headerlink" href="#pmm-ha-helm-upgrade-fails-with-field-is-immutable" title="Permanent link">&para;</a></h2>
 <p>If <code>helm upgrade</code> on a <a href="../pmm-upgrade/upgrade_helm_ha.html">PMM HA</a> release fails with:</p>
-<div class="highlight"><pre><span></span><code>Error: UPGRADE FAILED: cannot patch &quot;&lt;release&gt;-pmm-token-init&quot; with kind Job:
+<div class="language-text highlight"><pre><span></span><code>Error: UPGRADE FAILED: cannot patch &quot;&lt;release&gt;-pmm-token-init&quot; with kind Job:
 Job.batch &quot;&lt;release&gt;-pmm-token-init&quot; is invalid: spec.template: Invalid value: ...: field is immutable
 </code></pre></div>
 <p>the upgrade changed a value that the chart&rsquo;s <code>pmm-token-init</code> Job&rsquo;s pod spec depends on (for example <code>secret.name</code>), and a Kubernetes Job&rsquo;s pod template can&rsquo;t be patched in place. Delete the stale Job so Helm can recreate it, then retry the upgrade:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>delete<span class="w"> </span>job<span class="w"> </span>&lt;release&gt;-pmm-token-init<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>delete<span class="w"> </span>job<span class="w"> </span>&lt;release&gt;-pmm-token-init<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;
 helm<span class="w"> </span>upgrade<span class="w"> </span>...<span class="w"> </span><span class="c1"># retry your original command</span>
 </code></pre></div>
 <p>This is intermittent because the Job self-deletes after 24 hours (<code>ttlSecondsAfterFinished</code>)—an upgrade attempted more than a day after install or the last upgrade won&rsquo;t hit it. Chart versions with this fix name the Job uniquely per pod-spec change instead, so the conflict can&rsquo;t occur.</p>

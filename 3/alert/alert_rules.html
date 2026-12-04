@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/alert/alert_rules.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/alert/alert_rules.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/alert/alert_rules.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16580,7 +16580,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="alert-rules-and-alert-templates">Alert rules and alert templates<a class="headerlink" href="#alert-rules-and-alert-templates" title="Permanent link">&para;</a></h1>
+<h1 id="alert-rules-and-alert-templates">Alert rules and alert templates<a data-markdown-ignore class="headerlink" href="#alert-rules-and-alert-templates" title="Permanent link">&para;</a></h1>
 <p>Alert rules tell PMM when to notify you about a problem. Each rule is based on an alert template, which defines what PMM checks and when it alerts, and applies it to the services or nodes that you choose. For example, you might configure an alert to fire and trigger a notification when MongoDB is down.</p>
 <p>Rules created from templates are called Percona templated alerts. They fall into two categories, based on what they watch:</p>
 <ul>
@@ -16589,16 +16589,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>You create alert rules the same way for both categories, from a built-in template or from a custom template that you write. The section for each category explains what is specific to it, including how to write your own template.</p>
 <p>If Percona templated alerts don&rsquo;t cover what you need, for example a condition that combines data from several data sources, <a href="#create-grafana-managed-alerts">use Grafana managed alerts</a> instead.</p>
-<h2 id="create-an-alert-rule">Create an alert rule<a class="headerlink" href="#create-an-alert-rule" title="Permanent link">&para;</a></h2>
+<h2 id="create-an-alert-rule">Create an alert rule<a data-markdown-ignore class="headerlink" href="#create-an-alert-rule" title="Permanent link">&para;</a></h2>
 <p>The steps are the same for both categories: you pick a built-in or custom template, adjust its values, such as the threshold, and choose which services or nodes the rule applies to.</p>
 <p>You can pick a built-in template, described in the <a href="templates_list.html">list of available alert templates</a>, or a custom template that you wrote. The <strong>Alerts &gt; Templates</strong> page lists both. To add a custom template, upload it on that page, or store the file in the <code>/srv/alerting/templates</code> directory, where PMM loads it at startup.</p>
-<h3 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h3>
+<h3 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h3>
 <p>Before you create alert rules, make sure that:</p>
 <ul>
 <li><strong>Percona Alerting</strong> is enabled in <strong>Configuration &gt; Settings &gt; Advanced settings</strong>. When it&rsquo;s disabled, the <strong>Alerting</strong> page shows only Grafana-managed alert rules, and you can&rsquo;t create alerts from PMM templates.</li>
 <li>You have a folder to store your alert rules in. To check your folders, go to <strong>All dashboards &gt; Browse all dashboards</strong>. To add one, click <strong>New &gt; New folder</strong>.</li>
 </ul>
-<h3 id="create-the-rule">Create the rule<a class="headerlink" href="#create-the-rule" title="Permanent link">&para;</a></h3>
+<h3 id="create-the-rule">Create the rule<a data-markdown-ignore class="headerlink" href="#create-the-rule" title="Permanent link">&para;</a></h3>
 <p class="power-number">To create an alert rule from a template:</p>
 <ol>
 <li>Go to <strong>Alerts &gt; Alert rules</strong>, and click <strong>New alert rule from template</strong>.</li>
@@ -16617,7 +16617,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ol>
 <p>If the template has a <strong>Dynamic</strong> badge, you can later <a href="alert-thresholds.html">change the threshold of the new alert rule for individual nodes</a>.</p>
-<h3 id="alert-rule-states">Alert rule states<a class="headerlink" href="#alert-rule-states" title="Permanent link">&para;</a></h3>
+<h3 id="alert-rule-states">Alert rule states<a data-markdown-ignore class="headerlink" href="#alert-rule-states" title="Permanent link">&para;</a></h3>
 <p>During evaluation, an alert rule moves through the following states:</p>
 <ul>
 <li><strong>Normal</strong>: Everything is working correctly, and the conditions specified in the rule have not been met. This is the default state for newly created rules.</li>
@@ -16626,9 +16626,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Recovering</strong>: The alert conditions are no longer met, but the alert remains active until the metric is stable below the threshold. This prevents alerts from repeatedly flipping between <strong>Firing</strong> and <strong>Normal</strong> when metrics briefly cross a threshold.</li>
 </ul>
 <p>It takes at least one evaluation cycle for an alert rule to transition from one state to another (for example, from <strong>Normal</strong> to <strong>Pending</strong>).</p>
-<h2 id="set-up-server-and-database-health-alerts">Set up server and database health alerts<a class="headerlink" href="#set-up-server-and-database-health-alerts" title="Permanent link">&para;</a></h2>
+<h2 id="set-up-server-and-database-health-alerts">Set up server and database health alerts<a data-markdown-ignore class="headerlink" href="#set-up-server-and-database-health-alerts" title="Permanent link">&para;</a></h2>
 <p>These alerts are based on metrics, the health data that PMM collects from your nodes and services, such as CPU load, memory, or connections. PMM includes built-in templates for operating systems, databases, and PMM itself, such as <strong>Node high CPU load</strong> or <strong>MySQL restarted</strong>. To use one, <a href="#create-an-alert-rule">create an alert rule</a> from it. If none fits, write your own.</p>
-<h3 id="write-a-server-and-database-health-template">Write a server and database health template<a class="headerlink" href="#write-a-server-and-database-health-template" title="Permanent link">&para;</a></h3>
+<h3 id="write-a-server-and-database-health-template">Write a server and database health template<a data-markdown-ignore class="headerlink" href="#write-a-server-and-database-health-template" title="Permanent link">&para;</a></h3>
 <p>Write your own template with a <a href="https://docs.victoriametrics.com/MetricsQL.html">MetricsQL</a> query, in <code>expr</code> or in <code>queries</code>, using the <a href="#define-a-custom-template">custom template fields</a>. Before you add the query to the template, test it in the <strong>Explore</strong> section of PMM, where you can also query any PMM internal database.</p>
 <p class="power-number">To test a MetricsQL query:</p>
 <ol>
@@ -16636,21 +16636,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Switch to <strong>Code</strong> mode, enter your expression in the <strong>Metrics</strong> field, and click <strong>Run query</strong>. MetricsQL is backward compatible with PromQL, so PromQL expressions work too.</li>
 </ol>
 <p>For example, to check the CPU usage, run this expression:
-<div class="highlight"><pre><span></span><code>(1 - avg by(node_name) (rate(node_cpu_seconds_total{mode=&quot;idle&quot;}[5m]))) * 100
+<div class="language-text highlight"><pre><span></span><code>(1 - avg by(node_name) (rate(node_cpu_seconds_total{mode=&quot;idle&quot;}[5m]))) * 100
 </code></pre></div>
 <img alt="CPU usage query in Explore" src="../images/alerting-sample-query.png" /></p>
 <p>When the template is ready, add it on the <strong>Alerts &gt; Templates</strong> page by clicking <strong>Add template</strong>, then <a href="#create-an-alert-rule">create an alert rule from it</a>.</p>
-<h2 id="set-up-query-performance-alerts">Set up query performance alerts<a class="headerlink" href="#set-up-query-performance-alerts" title="Permanent link">&para;</a></h2>
+<h2 id="set-up-query-performance-alerts">Set up query performance alerts<a data-markdown-ignore class="headerlink" href="#set-up-query-performance-alerts" title="Permanent link">&para;</a></h2>
 <p>These alerts are based on Query Analytics data, the query performance data that PMM collects from your services, such as query time. Starting with PMM 3.11.0, PMM includes the built-in <a href="templates_list.html#qan_alerts"><strong>QAN slow queries</strong></a> template. To use it, <a href="#create-an-alert-rule">create an alert rule</a> from it and set the threshold that fits your services. If it doesn&rsquo;t fit, write your own.</p>
 <p>Query performance alerts work like server and database health alerts, with a few differences in timing and filtering.</p>
-<h3 id="what-to-expect-from-query-performance-alerts">What to expect from query performance alerts<a class="headerlink" href="#what-to-expect-from-query-performance-alerts" title="Permanent link">&para;</a></h3>
+<h3 id="what-to-expect-from-query-performance-alerts">What to expect from query performance alerts<a data-markdown-ignore class="headerlink" href="#what-to-expect-from-query-performance-alerts" title="Permanent link">&para;</a></h3>
 <p>Query Analytics data reaches PMM later than metrics, which affects how these alerts behave:</p>
 <ul>
 <li>Each evaluation reads the last 5 minutes of Query Analytics data. The data arrives in one-minute buckets, about one to two minutes late, so these alerts fire and resolve a few minutes later than server and database health alerts.</li>
 <li>A single slow query keeps the alert active until the slow query leaves the 5-minute window.</li>
 <li>If ClickHouse is unavailable, rules based on Query Analytics data report a data source error in addition to the <strong>PMM ClickHouse is down</strong> alert.</li>
 </ul>
-<h3 id="filter-and-route-query-performance-alerts">Filter and route query performance alerts<a class="headerlink" href="#filter-and-route-query-performance-alerts" title="Permanent link">&para;</a></h3>
+<h3 id="filter-and-route-query-performance-alerts">Filter and route query performance alerts<a data-markdown-ignore class="headerlink" href="#filter-and-route-query-performance-alerts" title="Permanent link">&para;</a></h3>
 <p>When you create a rule from a query performance template, filters apply to the columns that the query returns:</p>
 <ul>
 <li>A label that the query doesn&rsquo;t return counts as empty, as with metrics. A match filter on that label keeps every row. A mismatch filter on that label keeps every row, unless its regular expression matches an empty value.</li>
@@ -16658,9 +16658,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Custom labels that you add to nodes and services aren&rsquo;t available to these queries, so a filter on a custom label doesn&rsquo;t narrow Query Analytics alerts.</li>
 </ul>
 <p>Each rule queries ClickHouse separately. To alert on many services, create one rule and route the alerts by the <code>service_name</code> label in your notification policies.</p>
-<h3 id="write-a-query-performance-template">Write a query performance template<a class="headerlink" href="#write-a-query-performance-template" title="Permanent link">&para;</a></h3>
+<h3 id="write-a-query-performance-template">Write a query performance template<a data-markdown-ignore class="headerlink" href="#write-a-query-performance-template" title="Permanent link">&para;</a></h3>
 <p>Write your own template with an SQL query on Query Analytics data, using the <a href="#define-a-custom-template">custom template fields</a>.</p>
-<h4 id="write-the-query">Write the query<a class="headerlink" href="#write-the-query" title="Permanent link">&para;</a></h4>
+<h4 id="write-the-query">Write the query<a data-markdown-ignore class="headerlink" href="#write-the-query" title="Permanent link">&para;</a></h4>
 <p>Query Analytics stores its data in the <code>pmm.metrics</code> table of the ClickHouse database. Write an SQL query on this table that:</p>
 <ul>
 <li>returns a <code>DateTime</code> time column and exactly one numeric value column</li>
@@ -16671,7 +16671,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>Every string column that the query returns becomes an alert label, and each combination of label values becomes a separate alert. To avoid an alert for every single query, don&rsquo;t return high-cardinality columns such as <code>queryid</code> or <code>fingerprint</code>.</p>
 <p>To cover every database type, don&rsquo;t rely on <code>m_query_time_max</code> alone, because only MySQL slow log and MongoDB report it. For PostgreSQL and MySQL Performance Schema, use the average query time, as the built-in <strong>QAN slow queries</strong> template does.</p>
-<h4 id="test-the-query">Test the query<a class="headerlink" href="#test-the-query" title="Permanent link">&para;</a></h4>
+<h4 id="test-the-query">Test the query<a data-markdown-ignore class="headerlink" href="#test-the-query" title="Permanent link">&para;</a></h4>
 <p class="power-number">Before you add the query to a template, check its results in <strong>Explore</strong>:</p>
 <ol>
 <li>In <strong>Explore</strong>, select the <strong>ClickHouse</strong> data source.</li>
@@ -16679,7 +16679,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Set the time range to <strong>Last 5 minutes</strong> to match what the alert rule reads.</li>
 <li>Enter the query and click <strong>Run query</strong>.</li>
 </ol>
-<h4 id="build-the-template">Build the template<a class="headerlink" href="#build-the-template" title="Permanent link">&para;</a></h4>
+<h4 id="build-the-template">Build the template<a data-markdown-ignore class="headerlink" href="#build-the-template" title="Permanent link">&para;</a></h4>
 <p>Alerts need one value for each series, so a template on Query Analytics data has three steps: the query, a <code>reduce</code> expression that turns its results into one value, and a <code>math</code> expression that compares that value with the threshold. In the template:</p>
 <ul>
 <li>set <code>datasource: clickhouse</code> on the query</li>
@@ -16689,7 +16689,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <details class="info">
 <summary>Example: alert on slow queries</summary>
-<div class="highlight"><pre><span></span><code><span class="nn">---</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nn">---</span>
 <span class="nt">templates</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom_qan_slow_queries</span>
 <span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
@@ -16726,7 +16726,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 </details>
 <p>When the template is ready, add it on the <strong>Alerts &gt; Templates</strong> page by clicking <strong>Add template</strong>, then <a href="#create-an-alert-rule">create an alert rule from it</a>.</p>
-<h2 id="define-a-custom-template">Define a custom template<a class="headerlink" href="#define-a-custom-template" title="Permanent link">&para;</a></h2>
+<h2 id="define-a-custom-template">Define a custom template<a data-markdown-ignore class="headerlink" href="#define-a-custom-template" title="Permanent link">&para;</a></h2>
 <p>Custom templates are YAML files that contain general template details and the queries that PMM runs to decide whether to alert. Templates for both categories use the fields below. You can base multiple alert rules on the same template. For example, one <code>pmm_node_high_cpu_load</code> template can be the source for separate rules for production and staging, or for warning and critical severities.</p>
 <ul>
 <li><strong>name</strong> (required): the template&rsquo;s unique name. Spaces and special characters are not allowed.</li>
@@ -16768,7 +16768,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <details class="info">
 <summary>Template example</summary>
-<div class="highlight"><pre><span></span><code><span class="nn">---</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nn">---</span>
 <span class="nt">templates</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pmm_node_high_cpu_load</span>
 <span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
@@ -16798,11 +16798,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <span class="w">        </span><span class="no">{{ $labels.node_name }} CPU load is more than [[ .threshold ]]%.</span>
 </code></pre></div>
 </details>
-<h2 id="create-grafana-managed-alerts">Create Grafana managed alerts<a class="headerlink" href="#create-grafana-managed-alerts" title="Permanent link">&para;</a></h2>
+<h2 id="create-grafana-managed-alerts">Create Grafana managed alerts<a data-markdown-ignore class="headerlink" href="#create-grafana-managed-alerts" title="Permanent link">&para;</a></h2>
 <p>Use Grafana managed alerts for conditions that a template can&rsquo;t express, such as a query across several data sources. </p>
 <p>Unlike Percona templated alerts, they don&rsquo;t start from a template: you define their queries and conditions yourself, and Grafana stores and runs them. </p>
 <p>To create one, follow the <a href="https://grafana.com/docs/grafana/latest/alerting/">Grafana alerting documentation</a>.</p>
-<h2 id="create-recording-rules">Create recording rules<a class="headerlink" href="#create-recording-rules" title="Permanent link">&para;</a></h2>
+<h2 id="create-recording-rules">Create recording rules<a data-markdown-ignore class="headerlink" href="#create-recording-rules" title="Permanent link">&para;</a></h2>
 <p>Use a recording rule to pre-compute a query on a schedule and store the result as a new metric, which you can then reference in alert rules. This is useful when the same query powers multiple alert rules, for example, average CPU load across all nodes or replication lag across a cluster.</p>
 <p>To create a recording rule, go to <strong>Alerts &gt; Alert rules</strong> and click <strong>New recording rule</strong>, then follow the <a href="https://grafana.com/docs/grafana/latest/alerting/alerting-rules/create-recording-rules/">Grafana instructions for recording rules</a>.</p>
 

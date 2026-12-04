@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/update.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/update.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/update.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16426,13 +16426,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="update-monitored-services-with-pmm-admin">Update monitored services with pmm-admin<a class="headerlink" href="#update-monitored-services-with-pmm-admin" title="Permanent link">&para;</a></h1>
+<h1 id="update-monitored-services-with-pmm-admin">Update monitored services with pmm-admin<a data-markdown-ignore class="headerlink" href="#update-monitored-services-with-pmm-admin" title="Permanent link">&para;</a></h1>
 <p>Use <code>pmm-admin update</code> to change the settings of a service that PMM already monitors, without removing the service and adding it again.</p>
 <p>The service keeps its ID, and so does every agent that the update doesn&rsquo;t add or remove, so metrics and Query Analytics history, alerts, scheduled backups, and backup artifacts stay with the service. The only exception is a <a href="#change-the-cluster-of-a-service">change of the cluster</a>, which removes the scheduled backups of the services in both clusters.</p>
 <p>Starting with PMM 3.11.0, <code>pmm-admin update</code> supports MySQL, PostgreSQL, MongoDB, Valkey, ProxySQL, HAProxy, and external services.</p>
-<h2 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h2>
+<h2 id="syntax">Syntax<a data-markdown-ignore class="headerlink" href="#syntax" title="Permanent link">&para;</a></h2>
 <p>Run the <code>update</code> command in this format, where <code>SERVICE_TYPE</code> is one of <code>mysql</code>, <code>postgresql</code>, <code>mongodb</code>, <code>valkey</code>, <code>proxysql</code>, <code>haproxy</code>, <code>external</code>, <code>external-serverless</code>:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>&lt;SERVICE_TYPE&gt;<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>&lt;SERVICE_TYPE&gt;<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
 <p>The arguments depend on the service type:</p>
 <ul>
@@ -16442,19 +16442,19 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p><code>pmm-admin update</code> takes the same flags as <a href="add.html"><code>pmm-admin add</code></a> for the same service type. To list them, run <code>pmm-admin update &lt;SERVICE_TYPE&gt; --help</code>.</p>
 <p>You can run the command on any node with a registered <code>pmm-agent</code>, not only on the node of the service. If you pass <code>--server-url</code>, use an Admin user or token. Files that you pass, such as TLS certificates and credentials files, are read from the machine where you run the command.</p>
-<h2 id="choose-the-service">Choose the service<a class="headerlink" href="#choose-the-service" title="Permanent link">&para;</a></h2>
+<h2 id="choose-the-service">Choose the service<a data-markdown-ignore class="headerlink" href="#choose-the-service" title="Permanent link">&para;</a></h2>
 <p>Before it changes anything, <code>pmm-admin update</code> needs to know which service to change. Tell it by name or by ID, or leave both out when the node has only one service of that type. External services work differently, so pick the tab for your case:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">By name</label><label for="__tabbed_1_2">By ID</label><label for="__tabbed_1_3">Only service of a type</label><label for="__tabbed_1_4">External service</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">By name</label><label for="__tabbed_1_2">By ID</label><label for="__tabbed_1_3">Only service of a type</label><label for="__tabbed_1_4">External service</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Pass the name as the <code>NAME</code> argument or with <code>--service-name</code>. HAProxy services have no <code>--service-name</code> flag, so pass their name as the <code>NAME</code> argument:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--log-level<span class="o">=</span>info
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--log-level<span class="o">=</span>info
 </code></pre></div>
 <p>Pass the service only once, because <code>pmm-admin update</code> rejects the <code>NAME</code> argument together with <code>--service-id</code> or <code>--service-name</code>.</p>
 </div>
 <div class="tabbed-block">
 <p>Pass the ID with <code>--service-id</code>:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>--service-id<span class="o">=</span>&lt;SERVICE_ID&gt;<span class="w"> </span>--log-level<span class="o">=</span>info
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>--service-id<span class="o">=</span>&lt;SERVICE_ID&gt;<span class="w"> </span>--log-level<span class="o">=</span>info
 </code></pre></div>
 <p>Pass the service only once, because <code>pmm-admin update</code> rejects the <code>NAME</code> argument together with <code>--service-id</code>.</p>
 </div>
@@ -16470,7 +16470,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 </div>
 </div>
-<h2 id="change-settings">Change settings<a class="headerlink" href="#change-settings" title="Permanent link">&para;</a></h2>
+<h2 id="change-settings">Change settings<a data-markdown-ignore class="headerlink" href="#change-settings" title="Permanent link">&para;</a></h2>
 <p>Change a setting when something about the database or how you monitor it changes, for example when you rotate a password, renew a certificate, or move the database to a new address. Pass only the flags of the settings that you want to change. Everything that you don&rsquo;t pass keeps its current value, and the defaults that <code>--help</code> shows apply to <code>pmm-admin add</code> only.</p>
 <p>To make a change, find it in this list and follow its bullet:</p>
 <ul>
@@ -16482,70 +16482,70 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="#change-the-cluster-of-a-service">move a service to another cluster</a>: pass <code>--cluster</code>.</li>
 </ul>
 <p>You don&rsquo;t need to change each agent of the service one by one. PMM applies a setting to every agent that uses it, for example a new password to the exporter and the Query Analytics agents, and agents whose settings you don&rsquo;t change keep running.</p>
-<h2 id="turn-options-off-and-clear-lists">Turn options off and clear lists<a class="headerlink" href="#turn-options-off-and-clear-lists" title="Permanent link">&para;</a></h2>
+<h2 id="turn-options-off-and-clear-lists">Turn options off and clear lists<a data-markdown-ignore class="headerlink" href="#turn-options-off-and-clear-lists" title="Permanent link">&para;</a></h2>
 <p>To turn an option off, put <code>no-</code> in front of its flag, or set the flag to <code>false</code>:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span>--no-enable-all-collectors
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span>--no-enable-all-collectors
 pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--tls<span class="o">=</span><span class="nb">false</span>
 </code></pre></div>
 <p>To clear a list or the labels, pass the flag with an empty value:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span>--disable-collectors<span class="o">=</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span>--disable-collectors<span class="o">=</span>
 pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--custom-labels<span class="o">=</span>
 </code></pre></div>
-<h2 id="preview-a-change">Preview a change<a class="headerlink" href="#preview-a-change" title="Permanent link">&para;</a></h2>
+<h2 id="preview-a-change">Preview a change<a data-markdown-ignore class="headerlink" href="#preview-a-change" title="Permanent link">&para;</a></h2>
 <p class="power-number">To see what a change would do before you apply it, preview it with <code>--dry-run</code>:</p>
 <ol>
 <li>
 <p>Add <code>--dry-run</code> to the command and run it. PMM validates the change, checks the connection to the database if the change affects it, and lists the settings that would change, so that you can check them:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span>--max-collections-limit<span class="o">=</span><span class="m">0</span><span class="w"> </span>--dry-run
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span>--max-collections-limit<span class="o">=</span><span class="m">0</span><span class="w"> </span>--dry-run
 </code></pre></div>
 </li>
 <li>
 <p>To apply the change, run the command again without <code>--dry-run</code>.</p>
 </li>
 </ol>
-<h2 id="common-changes">Common changes<a class="headerlink" href="#common-changes" title="Permanent link">&para;</a></h2>
+<h2 id="common-changes">Common changes<a data-markdown-ignore class="headerlink" href="#common-changes" title="Permanent link">&para;</a></h2>
 <p>To make a common change, find it in this list and run its command:</p>
 <ul>
 <li>
 <p>remove the limit on the number of monitored collections and turn off the <code>collstats</code> collector of a MongoDB service:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span>--max-collections-limit<span class="o">=</span><span class="m">0</span><span class="w"> </span>--disable-collectors<span class="o">=</span>collstats
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span>--max-collections-limit<span class="o">=</span><span class="m">0</span><span class="w"> </span>--disable-collectors<span class="o">=</span>collstats
 </code></pre></div>
 <p>Then <a href="#read-the-output">read the output</a> to check which settings changed.</p>
 </li>
 <li>
 <p>change the password of a PostgreSQL service:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>postgresql<span class="w"> </span>postgresql-prod<span class="w"> </span>--password<span class="o">=</span>new_secret_pass
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>postgresql<span class="w"> </span>postgresql-prod<span class="w"> </span>--password<span class="o">=</span>new_secret_pass
 </code></pre></div>
 </li>
 <li>
 <p>read new credentials from a file, which keeps the password out of the shell history:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span>--credentials-source<span class="o">=</span>/etc/pmm/mongodb-prod.json
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span>--credentials-source<span class="o">=</span>/etc/pmm/mongodb-prod.json
 </code></pre></div>
 </li>
 <li>
 <p>renew the TLS certificates of a MongoDB service:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--tls-certificate-key-file<span class="o">=</span>/etc/ssl/mongodb/client.pem<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--tls-ca-file<span class="o">=</span>/etc/ssl/mongodb/ca.pem
 </code></pre></div>
 </li>
 <li>
 <p>collect Query Analytics data from Performance Schema instead of the slow query log:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--query-source<span class="o">=</span>perfschema
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--query-source<span class="o">=</span>perfschema
 </code></pre></div>
 </li>
 <li>
 <p>monitor a MySQL server that moved to a new address:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span><span class="m">10</span>.0.0.12:3306
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span><span class="m">10</span>.0.0.12:3306
 </code></pre></div>
 </li>
 <li>
 <p>change the environment and the custom labels of a service:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--environment<span class="o">=</span>staging<span class="w"> </span>--custom-labels<span class="o">=</span><span class="nv">team</span><span class="o">=</span>db,tier<span class="o">=</span><span class="m">1</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--environment<span class="o">=</span>staging<span class="w"> </span>--custom-labels<span class="o">=</span><span class="nv">team</span><span class="o">=</span>db,tier<span class="o">=</span><span class="m">1</span>
 </code></pre></div>
 </li>
 </ul>
-<h2 id="read-the-output">Read the output<a class="headerlink" href="#read-the-output" title="Permanent link">&para;</a></h2>
+<h2 id="read-the-output">Read the output<a data-markdown-ignore class="headerlink" href="#read-the-output" title="Permanent link">&para;</a></h2>
 <p>After an update, check the output to confirm that PMM saved the settings that you meant to change. In the output:</p>
 <ul>
 <li>the <code>Changed settings</code> list shows each setting that changed, as the flag that sets it, with its previous value</li>
@@ -16554,7 +16554,7 @@ pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class=
 <li>a password or certificate file that you pass is always listed as <code>(new value)</code>, even if it equals the stored one, because the output can&rsquo;t compare secrets</li>
 </ul>
 <p>For example, the first common change gives this output, shortened:</p>
-<div class="highlight"><pre><span></span><code>MongoDB Service updated.
+<div class="language-text highlight"><pre><span></span><code>MongoDB Service updated.
 Service ID  : 857e9561-de7b-47c7-b519-38a957500937
 Service name: mongodb-prod
 
@@ -16576,7 +16576,7 @@ Current settings:
   --max-collections-limit=0
   ...
 </code></pre></div>
-<h2 id="change-the-cluster-of-a-service">Change the cluster of a service<a class="headerlink" href="#change-the-cluster-of-a-service" title="Permanent link">&para;</a></h2>
+<h2 id="change-the-cluster-of-a-service">Change the cluster of a service<a data-markdown-ignore class="headerlink" href="#change-the-cluster-of-a-service" title="Permanent link">&para;</a></h2>
 <p class="power-number">To move a service to another cluster, pass <code>--cluster</code>. Scheduled backups belong to the cluster of a service. When you change the cluster, PMM removes the scheduled backups of the service and of every other service in its current and its new cluster, and keeps the backup artifacts. To change the cluster:</p>
 <ol>
 <li>
@@ -16592,9 +16592,9 @@ Current settings:
 <p>Create the scheduled backups again with the settings that you noted.</p>
 </li>
 </ol>
-<h2 id="use-update-in-scripts">Use update in scripts<a class="headerlink" href="#use-update-in-scripts" title="Permanent link">&para;</a></h2>
+<h2 id="use-update-in-scripts">Use update in scripts<a data-markdown-ignore class="headerlink" href="#use-update-in-scripts" title="Permanent link">&para;</a></h2>
 <p>To check the result of an update in a script, add <code>--json</code>. <code>pmm-admin update</code> then prints the result as JSON:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--log-level<span class="o">=</span>info<span class="w"> </span>--json
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>update<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span>--log-level<span class="o">=</span>info<span class="w"> </span>--json
 </code></pre></div>
 <p>In the JSON:</p>
 <ul>
@@ -16603,7 +16603,7 @@ Current settings:
 <li><code>settings</code> holds the current value of every setting</li>
 </ul>
 <p>A password or certificate file that you pass always counts as a change, even if it equals the stored one. When a change of <code>--query-source</code> adds or removes a Query Analytics agent, <code>changes</code> lists only <code>--query-source</code>, not the settings that come or go with the agent, such as <code>--max-query-length</code>.</p>
-<h2 id="settings-that-update-cant-change">Settings that update can&rsquo;t change<a class="headerlink" href="#settings-that-update-cant-change" title="Permanent link">&para;</a></h2>
+<h2 id="settings-that-update-cant-change">Settings that update can&rsquo;t change<a data-markdown-ignore class="headerlink" href="#settings-that-update-cant-change" title="Permanent link">&para;</a></h2>
 <p><code>pmm-admin update</code> can&rsquo;t change:</p>
 <ul>
 <li>the name of the service</li>
@@ -16617,7 +16617,7 @@ Current settings:
 <li>For a service on an Amazon RDS or Azure node, <code>--query-source</code> accepts only <code>perfschema</code> for MySQL and <code>pgstatements</code> for PostgreSQL, or <code>none</code>.</li>
 <li><code>--disable-collectors</code> isn&rsquo;t supported for Valkey services.</li>
 </ul>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="add.html">Add databases with pmm-admin</a></li>
 <li><a href="inventory.html">Manage inventory</a></li>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-memory.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-memory.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-memory.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16382,35 +16382,35 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="valkeyredis-memory">Valkey/Redis Memory<a class="headerlink" href="#valkeyredis-memory" title="Permanent link">&para;</a></h1>
+<h1 id="valkeyredis-memory">Valkey/Redis Memory<a data-markdown-ignore class="headerlink" href="#valkeyredis-memory" title="Permanent link">&para;</a></h1>
 <p>This dashboard monitors memory usage, key distribution, and eviction patterns for Valkey/Redis instances. </p>
 <p>Use it to track memory consumption against configured limits, verify eviction policies, monitor key counts and TTL usage, and identify memory pressure through expiration and eviction rates.</p>
 <p><img alt="!Valkey/Redis Memory" src="../../images/valkey_memory.png" /></p>
-<h2 id="memory">Memory<a class="headerlink" href="#memory" title="Permanent link">&para;</a></h2>
-<h3 id="memory-usage">Memory Usage<a class="headerlink" href="#memory-usage" title="Permanent link">&para;</a></h3>
+<h2 id="memory">Memory<a data-markdown-ignore class="headerlink" href="#memory" title="Permanent link">&para;</a></h2>
+<h3 id="memory-usage">Memory Usage<a data-markdown-ignore class="headerlink" href="#memory-usage" title="Permanent link">&para;</a></h3>
 <p>Displays memory utilization as a percentage of the configured maximum memory limit for each service.</p>
 <p>Use this to monitor how close services are to their memory capacity and prevent out-of-memory conditions.</p>
 <p>When usage approaches 100%, Redis/Valkey begins evicting data according to the configured eviction policy. </p>
 <p>Orange indicates 80% usage, and red indicates 95% usage. The legend shows mean, max, and min usage percentages to help identify services consistently operating near capacity. </p>
 <p>Monitor this alongside eviction rates to optimize memory allocation.</p>
-<h3 id="eviction-policy">Eviction Policy<a class="headerlink" href="#eviction-policy" title="Permanent link">&para;</a></h3>
+<h3 id="eviction-policy">Eviction Policy<a data-markdown-ignore class="headerlink" href="#eviction-policy" title="Permanent link">&para;</a></h3>
 <p>Displays the configured eviction policy for each master/primary node in a table format.</p>
 <p>Use this to verify eviction policy settings across your deployment. The eviction policy determines which keys Redis/Valkey removes when memory reaches the limit. </p>
 <p>Common policies include <code>allkeys-lru</code> (remove least recently used), <code>volatile-lru</code> (remove LRU keys with TTL), <code>allkeys-lfu</code> (remove least frequently used), and <code>noeviction</code> (return errors when full). Verify all nodes use appropriate policies for your workload.</p>
-<h3 id="number-of-keys">Number of Keys<a class="headerlink" href="#number-of-keys" title="Permanent link">&para;</a></h3>
+<h3 id="number-of-keys">Number of Keys<a data-markdown-ignore class="headerlink" href="#number-of-keys" title="Permanent link">&para;</a></h3>
 <p>Displays the total number of keys stored in each service in a table format.</p>
 <p>Use this to monitor data volume and track key count growth over time. The table shows the minimum key count across all databases for each service, with color coding at 70% (orange) and 85% (red) thresholds. </p>
 <p>Rapidly growing key counts may indicate data accumulation requiring review of TTL policies or eviction settings. Compare key counts with memory usage to understand average key size and identify memory efficiency issues.</p>
-<h3 id="total-memory-usage">Total Memory Usage<a class="headerlink" href="#total-memory-usage" title="Permanent link">&para;</a></h3>
+<h3 id="total-memory-usage">Total Memory Usage<a data-markdown-ignore class="headerlink" href="#total-memory-usage" title="Permanent link">&para;</a></h3>
 <p>Displays memory usage in bytes, showing both currently used memory and the configured maximum memory limit for each service.</p>
 <p>Use this to monitor absolute memory consumption and how close services are to their capacity limits. The graph shows two lines per service: used memory and max memory (shown in red). When used memory approaches the max limit, eviction begins. </p>
 <p>The legend displays mean, max, and min values to track memory trends over time. Compare used versus max to determine if memory limits need adjustment.</p>
-<h2 id="expiry-and-eviction">Expiry and Eviction<a class="headerlink" href="#expiry-and-eviction" title="Permanent link">&para;</a></h2>
-<h3 id="expiredevicted-keys">Expired/Evicted Keys<a class="headerlink" href="#expiredevicted-keys" title="Permanent link">&para;</a></h3>
+<h2 id="expiry-and-eviction">Expiry and Eviction<a data-markdown-ignore class="headerlink" href="#expiry-and-eviction" title="Permanent link">&para;</a></h2>
+<h3 id="expiredevicted-keys">Expired/Evicted Keys<a data-markdown-ignore class="headerlink" href="#expiredevicted-keys" title="Permanent link">&para;</a></h3>
 <p>Displays the rate of expired and evicted keys per second for each service.</p>
 <p>Use this to monitor memory pressure and TTL effectiveness. Expired keys are removed automatically when their TTL expires (normal operation), while evicted keys are forcibly removed due to memory pressure when usage reaches the <code>maxmemory</code> limit. </p>
 <p>High eviction rates (shown in red) indicate insufficient memory and may impact cache hit rates as useful data is removed prematurely. High expiration rates suggest active TTL management. Monitor evictions alongside memory usage to determine if memory limits need adjustment.</p>
-<h3 id="expiring-vs-not-expiring-keys">Expiring vs Not-Expiring Keys<a class="headerlink" href="#expiring-vs-not-expiring-keys" title="Permanent link">&para;</a></h3>
+<h3 id="expiring-vs-not-expiring-keys">Expiring vs Not-Expiring Keys<a data-markdown-ignore class="headerlink" href="#expiring-vs-not-expiring-keys" title="Permanent link">&para;</a></h3>
 <p>Displays the count of keys with TTL (expiring) versus keys without TTL (not expiring) for each service in a stacked area chart.</p>
 <p>Use this to understand data retention patterns and identify potential memory management issues. Keys with TTL expire automatically, while keys without TTL persist indefinitely unless manually deleted or evicted. </p>
 <p>A high proportion of non-expiring keys may lead to memory growth over time, while appropriate TTL usage ensures automatic cleanup. The stacked view shows the total key count and the breakdown between the two types. Monitor this to verify TTL policies are applied where intended.</p>

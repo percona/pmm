@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/valkey-redis.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/valkey-redis.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/valkey-redis.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16506,12 +16506,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="connect-valkey-and-redis-databases-to-pmm">Connect Valkey and Redis databases to PMM<a class="headerlink" href="#connect-valkey-and-redis-databases-to-pmm" title="Permanent link">&para;</a></h1>
+<h1 id="connect-valkey-and-redis-databases-to-pmm">Connect Valkey and Redis databases to PMM<a data-markdown-ignore class="headerlink" href="#connect-valkey-and-redis-databases-to-pmm" title="Permanent link">&para;</a></h1>
 <p>Valkey is a high-performance open-source alternative to Redis. Because Valkey is a Redis fork that maintains full protocol compatibility, PMM monitors both databases using the same proven methods and dashboards.</p>
 <p>Connect your Valkey or Redis instances to PMM to track performance, analyze commands, and monitor cluster health. PMM&rsquo;s 10 dedicated <strong>Valkey/Redis</strong> dashboards help you spot memory issues, diagnose slow queries, and maintain healthy replication across your Valkey/Redis deployments.</p>
-<h3 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h3>
+<h3 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h3>
 <p>Before connecting Valkey or Redis to PMM, review the prerequisites for your monitoring setup:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 1h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1m0 8h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1m0 8h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1M9 5h1V3H9zm0 8h1v-2H9zm0 8h1v-2H9zM5 3v2h2V3zm0 8v2h2v-2zm0 8v2h2v-2z"/></svg></span> Local Valkey/Redis monitoring</label><label for="__tabbed_1_2"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6.5 20q-2.28 0-3.89-1.57Q1 16.85 1 14.58q0-1.95 1.17-3.48 1.18-1.53 3.08-1.95.63-2.3 2.5-3.72Q9.63 4 12 4q2.93 0 4.96 2.04Q19 8.07 19 11q1.73.2 2.86 1.5 1.14 1.28 1.14 3 0 1.88-1.31 3.19T18.5 20Z"/></svg></span> Remote Valkey/Redis monitoring</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 1h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1m0 8h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1m0 8h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1M9 5h1V3H9zm0 8h1v-2H9zm0 8h1v-2H9zM5 3v2h2V3zm0 8v2h2v-2zm0 8v2h2v-2z"/></svg></span> Local Valkey/Redis monitoring</label><label for="__tabbed_1_2"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6.5 20q-2.28 0-3.89-1.57Q1 16.85 1 14.58q0-1.95 1.17-3.48 1.18-1.53 3.08-1.95.63-2.3 2.5-3.72Q9.63 4 12 4q2.93 0 4.96 2.04Q19 8.07 19 11q1.73.2 2.86 1.5 1.14 1.28 1.14 3 0 1.88-1.31 3.19T18.5 20Z"/></svg></span> Remote Valkey/Redis monitoring</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <ul>
@@ -16529,23 +16529,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 </div>
 </div>
-<h3 id="security-setup">Security setup<a class="headerlink" href="#security-setup" title="Permanent link">&para;</a></h3>
+<h3 id="security-setup">Security setup<a data-markdown-ignore class="headerlink" href="#security-setup" title="Permanent link">&para;</a></h3>
 <p>Configure proper authentication for your Valkey or Redis instance using strong credentials and appropriate access controls.</p>
-<h4 id="password-security-best-practices">Password security best practices<a class="headerlink" href="#password-security-best-practices" title="Permanent link">&para;</a></h4>
+<h4 id="password-security-best-practices">Password security best practices<a data-markdown-ignore class="headerlink" href="#password-security-best-practices" title="Permanent link">&para;</a></h4>
 <ul>
 <li>Use strong, unique passwords (minimum 12 characters)</li>
 <li>Mix uppercase/lowercase letters, numbers, and special characters</li>
 <li>Never use default, test, or example passwords in production</li>
 </ul>
-<h4 id="acl-configuration-valkey-60">ACL configuration (Valkey 6.0+)<a class="headerlink" href="#acl-configuration-valkey-60" title="Permanent link">&para;</a></h4>
+<h4 id="acl-configuration-valkey-60">ACL configuration (Valkey 6.0+)<a data-markdown-ignore class="headerlink" href="#acl-configuration-valkey-60" title="Permanent link">&para;</a></h4>
 <p>For Valkey 6.0 and later, create a dedicated monitoring user with read-only permissions:</p>
-<div class="highlight"><pre><span></span><code>ACL<span class="w"> </span>SETUSER<span class="w"> </span>pmm<span class="w"> </span>on<span class="w"> </span>&gt;StrongPassword123!<span class="w"> </span>~*<span class="w"> </span>+@read<span class="w"> </span>+info<span class="w"> </span>+config<span class="p">|</span>get<span class="w"> </span>+slowlog<span class="w"> </span>+latency
+<div class="language-sh highlight"><pre><span></span><code>ACL<span class="w"> </span>SETUSER<span class="w"> </span>pmm<span class="w"> </span>on<span class="w"> </span>&gt;StrongPassword123!<span class="w"> </span>~*<span class="w"> </span>+@read<span class="w"> </span>+info<span class="w"> </span>+config<span class="p">|</span>get<span class="w"> </span>+slowlog<span class="w"> </span>+latency
 </code></pre></div>
-<h4 id="password-only-authentication">Password-only authentication<a class="headerlink" href="#password-only-authentication" title="Permanent link">&para;</a></h4>
+<h4 id="password-only-authentication">Password-only authentication<a data-markdown-ignore class="headerlink" href="#password-only-authentication" title="Permanent link">&para;</a></h4>
 <p>For Redis or Valkey without ACL, use basic password authentication when adding the service.</p>
-<h3 id="add-service-to-pmm">Add service to PMM<a class="headerlink" href="#add-service-to-pmm" title="Permanent link">&para;</a></h3>
+<h3 id="add-service-to-pmm">Add service to PMM<a data-markdown-ignore class="headerlink" href="#add-service-to-pmm" title="Permanent link">&para;</a></h3>
 <p>You can add your Valkey or Redis service to PMM either through the user interface or via the command line:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2m-5.15 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56M14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2M12 19.96c-.83-1.2-1.5-2.53-1.91-3.96h3.82c-.41 1.43-1.08 2.76-1.91 3.96M8 8H5.08A7.92 7.92 0 0 1 9.4 4.44C8.8 5.55 8.35 6.75 8 8m-2.92 8H8c.35 1.25.8 2.45 1.4 3.56A8 8 0 0 1 5.08 16m-.82-2C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2M12 4.03c.83 1.2 1.5 2.54 1.91 3.97h-3.82c.41-1.43 1.08-2.77 1.91-3.97M18.92 8h-2.95a15.7 15.7 0 0 0-1.38-3.56c1.84.63 3.37 1.9 4.33 3.56M12 2C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2"/></svg></span> Via UI</label><label for="__tabbed_2_2"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 19V7H4v12zm0-16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-7 14v-2h5v2zm-3.42-4L5.57 9H8.4l3.3 3.3c.39.39.39 1.03 0 1.42L8.42 17H5.59z"/></svg></span> Via command line</label><label for="__tabbed_2_3"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z"/></svg></span> Via inventory commands (Advanced)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2m-5.15 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56M14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2M12 19.96c-.83-1.2-1.5-2.53-1.91-3.96h3.82c-.41 1.43-1.08 2.76-1.91 3.96M8 8H5.08A7.92 7.92 0 0 1 9.4 4.44C8.8 5.55 8.35 6.75 8 8m-2.92 8H8c.35 1.25.8 2.45 1.4 3.56A8 8 0 0 1 5.08 16m-.82-2C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2M12 4.03c.83 1.2 1.5 2.54 1.91 3.97h-3.82c.41-1.43 1.08-2.77 1.91-3.97M18.92 8h-2.95a15.7 15.7 0 0 0-1.38-3.56c1.84.63 3.37 1.9 4.33 3.56M12 2C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2"/></svg></span> Via UI</label><label for="__tabbed_2_2"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 19V7H4v12zm0-16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-7 14v-2h5v2zm-3.42-4L5.57 9H8.4l3.3 3.3c.39.39.39 1.03 0 1.42L8.42 17H5.59z"/></svg></span> Via command line</label><label for="__tabbed_2_3"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z"/></svg></span> Via inventory commands (Advanced)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">To add the service from the user interface:</p>
@@ -16592,11 +16592,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ol>
 </div>
 <div class="tabbed-block">
-<div class="tabbed-set tabbed-alternate" data-tabs="3:6"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><input id="__tabbed_3_4" name="__tabbed_3" type="radio" /><input id="__tabbed_3_5" name="__tabbed_3" type="radio" /><input id="__tabbed_3_6" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Basic setup</label><label for="__tabbed_3_2">With authentication</label><label for="__tabbed_3_3">With remote monitoring</label><label for="__tabbed_3_4">With custom labels</label><label for="__tabbed_3_5">With TLS connection</label><label for="__tabbed_3_6">With mutual TLS</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:6"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><input id="__tabbed_3_4" name="__tabbed_3" type="radio" /><input id="__tabbed_3_5" name="__tabbed_3" type="radio" /><input id="__tabbed_3_6" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">Basic setup</label><label for="__tabbed_3_2">With authentication</label><label for="__tabbed_3_3">With remote monitoring</label><label for="__tabbed_3_4">With custom labels</label><label for="__tabbed_3_5">With TLS connection</label><label for="__tabbed_3_6">With mutual TLS</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Add a local Valkey instance with default settings:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>Valkey-Primary<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>localhost:6379<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--environment<span class="o">=</span>production
@@ -16604,7 +16604,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 <div class="tabbed-block">
 <p>Add a Valkey instance with authentication:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>Valkey-Secure<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>localhost:6379<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
@@ -16614,7 +16614,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 <div class="tabbed-block">
 <p>Add a remote Valkey instance:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>Remote-Valkey<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>valkey-server.example.com:6379<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
@@ -16624,7 +16624,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 <div class="tabbed-block">
 <p>Add an instance with environment and custom labels:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>Valkey-Primary<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>localhost:6379<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
@@ -16635,7 +16635,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 <div class="tabbed-block">
 <p>Add an instance with TLS security:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>Valkey-TLS<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>valkey-server.example.com:6379<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
@@ -16647,7 +16647,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 <div class="tabbed-block">
 <p>If your server requires a client certificate, use mutual TLS (mTLS). Pass your CA certificate, your client certificate, and its private key. Make sure to provide <code>--tls-cert</code> and <code>--tls-key</code> together, otherwise PMM rejects the command:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>Valkey-mTLS<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>valkey-server.example.com:6379<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
@@ -16664,10 +16664,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 <div class="tabbed-block">
 <p>PMM also provides inventory commands for more granular control:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 14h2v3h3v2h-3v3h-2v-3h-3v-2h3zM12 3c4.42 0 8 1.79 8 4s-3.58 4-8 4-8-1.79-8-4 3.58-4 8-4M4 9c0 2.21 3.58 4 8 4s8-1.79 8-4v3.08L19 12c-2.59 0-4.8 1.64-5.64 3.94L12 16c-4.42 0-8-1.79-8-4zm0 5c0 2.21 3.58 4 8 4h1c0 1.05.27 2.04.75 2.9L12 21c-4.42 0-8-1.79-8-4z"/></svg></span> Add Valkey service via inventory</label><label for="__tabbed_4_2"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7.5 13A2.5 2.5 0 0 0 5 15.5 2.5 2.5 0 0 0 7.5 18a2.5 2.5 0 0 0 2.5-2.5A2.5 2.5 0 0 0 7.5 13m9 0a2.5 2.5 0 0 0-2.5 2.5 2.5 2.5 0 0 0 2.5 2.5 2.5 2.5 0 0 0 2.5-2.5 2.5 2.5 0 0 0-2.5-2.5"/></svg></span> Add Valkey exporter agent</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_4_1"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 14h2v3h3v2h-3v3h-2v-3h-3v-2h3zM12 3c4.42 0 8 1.79 8 4s-3.58 4-8 4-8-1.79-8-4 3.58-4 8-4M4 9c0 2.21 3.58 4 8 4s8-1.79 8-4v3.08L19 12c-2.59 0-4.8 1.64-5.64 3.94L12 16c-4.42 0-8-1.79-8-4zm0 5c0 2.21 3.58 4 8 4h1c0 1.05.27 2.04.75 2.9L12 21c-4.42 0-8-1.79-8-4z"/></svg></span> Add Valkey service via inventory</label><label for="__tabbed_4_2"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7.5 13A2.5 2.5 0 0 0 5 15.5 2.5 2.5 0 0 0 7.5 18a2.5 2.5 0 0 0 2.5-2.5A2.5 2.5 0 0 0 7.5 13m9 0a2.5 2.5 0 0 0-2.5 2.5 2.5 2.5 0 0 0 2.5 2.5 2.5 2.5 0 0 0 2.5-2.5 2.5 2.5 0 0 0-2.5-2.5"/></svg></span> Add Valkey exporter agent</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>service<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>service<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
 Valkey-Service<span class="w"> </span><span class="se">\</span>
 &lt;node-id&gt;<span class="w"> </span><span class="se">\</span>
 localhost<span class="w"> </span><span class="se">\</span>
@@ -16675,7 +16675,7 @@ localhost<span class="w"> </span><span class="se">\</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>valkey-exporter<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>valkey-exporter<span class="w"> </span><span class="se">\</span>
 &lt;pmm-agent-id&gt;<span class="w"> </span><span class="se">\</span>
 &lt;service-id&gt;<span class="w"> </span><span class="se">\</span>
 pmm<span class="w"> </span><span class="se">\</span>
@@ -16687,42 +16687,42 @@ pmm<span class="w"> </span><span class="se">\</span>
 </div>
 </div>
 </div>
-<h4 id="confirmation-message">Confirmation message<a class="headerlink" href="#confirmation-message" title="Permanent link">&para;</a></h4>
+<h4 id="confirmation-message">Confirmation message<a data-markdown-ignore class="headerlink" href="#confirmation-message" title="Permanent link">&para;</a></h4>
 <p>If the service is added successfully, PMM displays:</p>
-<div class="highlight"><pre><span></span><code>Valkey<span class="w"> </span>Service<span class="w"> </span>added
+<div class="language-sh highlight"><pre><span></span><code>Valkey<span class="w"> </span>Service<span class="w"> </span>added
 Service<span class="w"> </span>ID<span class="w">  </span>:<span class="w"> </span>/service_id/abcd1234-5678-efgh-ijkl-mnopqrstuvwx
 Service<span class="w"> </span>name:<span class="w"> </span>Valkey-Primary
 </code></pre></div>
-<h4 id="tls-certificate-validation">TLS certificate validation<a class="headerlink" href="#tls-certificate-validation" title="Permanent link">&para;</a></h4>
+<h4 id="tls-certificate-validation">TLS certificate validation<a data-markdown-ignore class="headerlink" href="#tls-certificate-validation" title="Permanent link">&para;</a></h4>
 <p>If your server uses a self-signed certificate, pass it (or its CA) with <code>--tls-ca</code>. You don&rsquo;t need <code>--tls-skip-verify</code>.</p>
 <p>If your hostname doesn&rsquo;t match the certificate, connect using a hostname listed in the certificate.</p>
 <p>Use <code>--tls-skip-verify</code> only as a last resort, and never in production. It turns off server certificate verification, so you won&rsquo;t know if PMM connects to the wrong server.</p>
-<h2 id="verify-your-valkeyredis-service">Verify your Valkey/Redis service<a class="headerlink" href="#verify-your-valkeyredis-service" title="Permanent link">&para;</a></h2>
+<h2 id="verify-your-valkeyredis-service">Verify your Valkey/Redis service<a data-markdown-ignore class="headerlink" href="#verify-your-valkeyredis-service" title="Permanent link">&para;</a></h2>
 <p>After adding your Valkey or Redis service to PMM, verify that it&rsquo;s properly connected and collecting data.</p>
-<h3 id="check-service-status">Check service status<a class="headerlink" href="#check-service-status" title="Permanent link">&para;</a></h3>
-<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 19V7H4v12zm0-16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-7 14v-2h5v2zm-3.42-4L5.57 9H8.4l3.3 3.3c.39.39.39 1.03 0 1.42L8.42 17H5.59z"/></svg></span> Via command line</label><label for="__tabbed_5_2"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2m-5.15 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56M14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2M12 19.96c-.83-1.2-1.5-2.53-1.91-3.96h3.82c-.41 1.43-1.08 2.76-1.91 3.96M8 8H5.08A7.92 7.92 0 0 1 9.4 4.44C8.8 5.55 8.35 6.75 8 8m-2.92 8H8c.35 1.25.8 2.45 1.4 3.56A8 8 0 0 1 5.08 16m-.82-2C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2M12 4.03c.83 1.2 1.5 2.54 1.91 3.97h-3.82c.41-1.43 1.08-2.77 1.91-3.97M18.92 8h-2.95a15.7 15.7 0 0 0-1.38-3.56c1.84.63 3.37 1.9 4.33 3.56M12 2C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2"/></svg></span> Via UI</label></div>
+<h3 id="check-service-status">Check service status<a data-markdown-ignore class="headerlink" href="#check-service-status" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_5_1"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 19V7H4v12zm0-16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-7 14v-2h5v2zm-3.42-4L5.57 9H8.4l3.3 3.3c.39.39.39 1.03 0 1.42L8.42 17H5.59z"/></svg></span> Via command line</label><label for="__tabbed_5_2"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2m-5.15 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56M14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2M12 19.96c-.83-1.2-1.5-2.53-1.91-3.96h3.82c-.41 1.43-1.08 2.76-1.91 3.96M8 8H5.08A7.92 7.92 0 0 1 9.4 4.44C8.8 5.55 8.35 6.75 8 8m-2.92 8H8c.35 1.25.8 2.45 1.4 3.56A8 8 0 0 1 5.08 16m-.82-2C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2M12 4.03c.83 1.2 1.5 2.54 1.91 3.97h-3.82c.41-1.43 1.08-2.77 1.91-3.97M18.92 8h-2.95a15.7 15.7 0 0 0-1.38-3.56c1.84.63 3.37 1.9 4.33 3.56M12 2C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2"/></svg></span> Via UI</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Use these commands to manage and monitor your Valkey/Redis services:</p>
 <ol>
 <li>
 <p>List all Valkey/Redis services and their status:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services<span class="w"> </span>--service-type<span class="o">=</span>valkey
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services<span class="w"> </span>--service-type<span class="o">=</span>valkey
 </code></pre></div>
 </li>
 <li>
 <p>List all Valkey/Redis exporter agents:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents<span class="w"> </span>--agent-type<span class="o">=</span>valkey_exporter
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents<span class="w"> </span>--agent-type<span class="o">=</span>valkey_exporter
 </code></pre></div>
 </li>
 <li>
 <p>Check the overall PMM Client status:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
 </code></pre></div>
 </li>
 <li>
 <p>View all services in a simple list:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list
 </code></pre></div>
 </li>
 </ol>
@@ -16738,7 +16738,7 @@ Service<span class="w"> </span>name:<span class="w"> </span>Valkey-Primary
 </div>
 </div>
 </div>
-<h3 id="verify-data-collection">Verify data collection<a class="headerlink" href="#verify-data-collection" title="Permanent link">&para;</a></h3>
+<h3 id="verify-data-collection">Verify data collection<a data-markdown-ignore class="headerlink" href="#verify-data-collection" title="Permanent link">&para;</a></h3>
 <p class="power-number">Once the service is registered, check that its metrics are reaching PMM and showing up on the dashboards:</p>
 <ol>
 <li>
@@ -16769,16 +16769,16 @@ Service<span class="w"> </span>name:<span class="w"> </span>Valkey-Primary
 <p>Check that the graphs show recent data (within the last few minutes).</p>
 </li>
 </ol>
-<h2 id="remove-a-valkeyredis-service">Remove a Valkey/Redis service<a class="headerlink" href="#remove-a-valkeyredis-service" title="Permanent link">&para;</a></h2>
+<h2 id="remove-a-valkeyredis-service">Remove a Valkey/Redis service<a data-markdown-ignore class="headerlink" href="#remove-a-valkeyredis-service" title="Permanent link">&para;</a></h2>
 <p>If you need to remove a Valkey or Redis service from monitoring:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="6:2"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><div class="tabbed-labels"><label for="__tabbed_6_1"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 19V7H4v12zm0-16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-7 14v-2h5v2zm-3.42-4L5.57 9H8.4l3.3 3.3c.39.39.39 1.03 0 1.42L8.42 17H5.59z"/></svg></span> Via command line</label><label for="__tabbed_6_2"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2m-5.15 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56M14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2M12 19.96c-.83-1.2-1.5-2.53-1.91-3.96h3.82c-.41 1.43-1.08 2.76-1.91 3.96M8 8H5.08A7.92 7.92 0 0 1 9.4 4.44C8.8 5.55 8.35 6.75 8 8m-2.92 8H8c.35 1.25.8 2.45 1.4 3.56A8 8 0 0 1 5.08 16m-.82-2C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2M12 4.03c.83 1.2 1.5 2.54 1.91 3.97h-3.82c.41-1.43 1.08-2.77 1.91-3.97M18.92 8h-2.95a15.7 15.7 0 0 0-1.38-3.56c1.84.63 3.37 1.9 4.33 3.56M12 2C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2"/></svg></span> Via UI</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="6:2"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_6_1"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 19V7H4v12zm0-16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-7 14v-2h5v2zm-3.42-4L5.57 9H8.4l3.3 3.3c.39.39.39 1.03 0 1.42L8.42 17H5.59z"/></svg></span> Via command line</label><label for="__tabbed_6_2"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2m-5.15 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56M14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2M12 19.96c-.83-1.2-1.5-2.53-1.91-3.96h3.82c-.41 1.43-1.08 2.76-1.91 3.96M8 8H5.08A7.92 7.92 0 0 1 9.4 4.44C8.8 5.55 8.35 6.75 8 8m-2.92 8H8c.35 1.25.8 2.45 1.4 3.56A8 8 0 0 1 5.08 16m-.82-2C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2M12 4.03c.83 1.2 1.5 2.54 1.91 3.97h-3.82c.41-1.43 1.08-2.77 1.91-3.97M18.92 8h-2.95a15.7 15.7 0 0 0-1.38-3.56c1.84.63 3.37 1.9 4.33 3.56M12 2C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2"/></svg></span> Via UI</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Remove a Valkey or Redis service:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>valkey<span class="w"> </span>Valkey-Primary
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>remove<span class="w"> </span>valkey<span class="w"> </span>Valkey-Primary
 </code></pre></div></p>
 <p>Or use inventory commands:
-<div class="highlight"><pre><span></span><code><span class="c1"># Remove agent</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Remove agent</span>
 pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span class="w"> </span>agent<span class="w"> </span>&lt;agent-id&gt;
 
 <span class="c1"># Remove service</span>
@@ -16797,7 +16797,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 </div>
 </div>
 </div>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <p>After successfully connecting your Valkey or Redis instance to PMM:</p>
 <ul>
 <li>Access the <a href="../../../use/dashboards-panels/index.html#available-dashboards">10 Valkey/Redis dashboards</a> from the left menu to track performance, memory usage, replication, and slow queries.</li>

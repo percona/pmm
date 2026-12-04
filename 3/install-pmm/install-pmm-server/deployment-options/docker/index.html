@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/index.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/index.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/index.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16462,17 +16462,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="install-pmm-server-with-docker">Install PMM Server with Docker<a class="headerlink" href="#install-pmm-server-with-docker" title="Permanent link">&para;</a></h1>
+<h1 id="install-pmm-server-with-docker">Install PMM Server with Docker<a data-markdown-ignore class="headerlink" href="#install-pmm-server-with-docker" title="Permanent link">&para;</a></h1>
 <p>Deploy PMM Server as a Docker container for a fast, flexible and isolated setup.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>Before installation, ensure you have:</p>
 <ul>
 <li>Docker version 17.03 or higher</li>
 <li>CPU with <code>x86-64-v2</code> support</li>
 <li><a href="../../../plan-pmm-installation/hardware_and_system.html">Sufficient system resources</a> (recommended: 2+ CPU cores, 4+ GB RAM, 100+ GB disk space)</li>
 </ul>
-<h2 id="installation-options">Installation options<a class="headerlink" href="#installation-options" title="Permanent link">&para;</a></h2>
-<h3 id="container-setup-summary">Container setup summary<a class="headerlink" href="#container-setup-summary" title="Permanent link">&para;</a></h3>
+<h2 id="installation-options">Installation options<a data-markdown-ignore class="headerlink" href="#installation-options" title="Permanent link">&para;</a></h2>
+<h3 id="container-setup-summary">Container setup summary<a data-markdown-ignore class="headerlink" href="#container-setup-summary" title="Permanent link">&para;</a></h3>
 <details class="info">
 <summary>Container setup at a glance</summary>
 <ul>
@@ -16483,13 +16483,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Log in</strong>: Default credentials <code>admin</code> / <code>admin</code></li>
 </ul>
 </details>
-<h3 id="install-pmm-server">Install PMM Server<a class="headerlink" href="#install-pmm-server" title="Permanent link">&para;</a></h3>
+<h3 id="install-pmm-server">Install PMM Server<a data-markdown-ignore class="headerlink" href="#install-pmm-server" title="Permanent link">&para;</a></h3>
 <p>You can install PMM Server using one of two methods:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Easy-install script (Recommended for simplicity)</label><label for="__tabbed_1_2">Manual installation (For customization)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Easy-install script (Recommended for simplicity)</label><label for="__tabbed_1_2">Manual installation (For customization)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>The <a href="easy-install.html">Easy-install script</a> provides a one-step installation of PMM Server. Run the following command:</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://www.percona.com/get/pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>/bin/bash
+<div class="language-sh highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://www.percona.com/get/pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>/bin/bash
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -16501,8 +16501,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 </li>
 </ol>
-<h2 id="configuration-options">Configuration options<a class="headerlink" href="#configuration-options" title="Permanent link">&para;</a></h2>
-<h3 id="storage-configuration">Storage configuration<a class="headerlink" href="#storage-configuration" title="Permanent link">&para;</a></h3>
+<h2 id="configuration-options">Configuration options<a data-markdown-ignore class="headerlink" href="#configuration-options" title="Permanent link">&para;</a></h2>
+<h3 id="storage-configuration">Storage configuration<a data-markdown-ignore class="headerlink" href="#storage-configuration" title="Permanent link">&para;</a></h3>
 <p>You can choose either of two storage options offered by PMM Server:</p>
 <table>
 <thead>
@@ -16525,9 +16525,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h3>
+<h3 id="environment-variables">Environment variables<a data-markdown-ignore class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h3>
 <p>Configure PMM Server&rsquo;s behavior using environment variables:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--detach<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -16575,7 +16575,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 </div>
 </div>
-<h2 id="access-pmm-server">Access PMM Server<a class="headerlink" href="#access-pmm-server" title="Permanent link">&para;</a></h2>
+<h2 id="access-pmm-server">Access PMM Server<a data-markdown-ignore class="headerlink" href="#access-pmm-server" title="Permanent link">&para;</a></h2>
 <p class="power-number">After installation:</p>
 <ol>
 <li>
@@ -16588,9 +16588,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Change the default password on first login.</p>
 </li>
 </ol>
-<h2 id="advanced-configuration">Advanced configuration<a class="headerlink" href="#advanced-configuration" title="Permanent link">&para;</a></h2>
+<h2 id="advanced-configuration">Advanced configuration<a data-markdown-ignore class="headerlink" href="#advanced-configuration" title="Permanent link">&para;</a></h2>
 <p>After basic installation, you may want to customize your PMM Server setup:</p>
-<h3 id="security-options">Security options<a class="headerlink" href="#security-options" title="Permanent link">&para;</a></h3>
+<h3 id="security-options">Security options<a data-markdown-ignore class="headerlink" href="#security-options" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Configure a <a href="../../../../admin/security/ssl_encryption.html">trusted SSL certificate</a> to remove browser warnings.</li>
 <li>
@@ -16608,7 +16608,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Warning</p>
 <p>PMM Client requires a secure (TLS-encrypted) connection and will only communicate with PMM Server over HTTPS.</p>
 </div>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../../install-pmm-client/index.html">Install PMM Client on hosts you want to monitor</a></li>
 <li><a href="../../../install-pmm-client/connect-database/index.html">Connect databases for monitoring</a></li>

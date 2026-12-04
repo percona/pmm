@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/backup-restore-HA-clustered.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/backup-restore-HA-clustered.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/backup-restore-HA-clustered.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16426,9 +16426,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="back-up-and-restore-pmm-ha-cluster">Back up and restore PMM HA Cluster<a class="headerlink" href="#back-up-and-restore-pmm-ha-cluster" title="Permanent link">&para;</a></h1>
+<h1 id="back-up-and-restore-pmm-ha-cluster">Back up and restore PMM HA Cluster<a data-markdown-ignore class="headerlink" href="#back-up-and-restore-pmm-ha-cluster" title="Permanent link">&para;</a></h1>
 <p>Back up your PMM High Availability (HA) Cluster to S3-compatible storage or a shared volume, and restore it in place or into another namespace for disaster recovery. Backups are optional and turned off by default.</p>
-<h2 id="what-gets-backed-up">What gets backed up<a class="headerlink" href="#what-gets-backed-up" title="Permanent link">&para;</a></h2>
+<h2 id="what-gets-backed-up">What gets backed up<a data-markdown-ignore class="headerlink" href="#what-gets-backed-up" title="Permanent link">&para;</a></h2>
 <p>A backup counts as complete only when every selected component succeeds. If any component fails, the backup is marked <code>partial</code> and is never used as the latest backup.</p>
 <p>Each backup covers your whole HA installation. Every component is backed up with its own native tool:</p>
 <table>
@@ -16467,15 +16467,15 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="before-you-begin">Before you begin<a class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
+<h2 id="before-you-begin">Before you begin<a data-markdown-ignore class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
 <p>Before you turn on backups, make sure that:</p>
 <ul>
 <li>You have somewhere to store backups: an S3-compatible bucket (Amazon S3, MinIO, Ceph, and similar), or a <code>ReadWriteMany</code> volume such as EFS or NFS. <code>ReadWriteOnce</code> volumes such as EBS <code>gp3</code> can&rsquo;t be used for a shared volume.</li>
 <li>You can tolerate a short restart. Turning on backups adds backup containers to the ClickHouse, VictoriaMetrics, and PMM Server pods, so those pods restart during the <code>helm upgrade</code>.</li>
 </ul>
-<h2 id="turn-on-backups">Turn on backups<a class="headerlink" href="#turn-on-backups" title="Permanent link">&para;</a></h2>
+<h2 id="turn-on-backups">Turn on backups<a data-markdown-ignore class="headerlink" href="#turn-on-backups" title="Permanent link">&para;</a></h2>
 <p>Choose where to store your backups, then add the matching settings to your <code>values.yaml</code> file:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">S3-compatible storage</label><label for="__tabbed_1_2">Amazon S3 with IRSA (EKS)</label><label for="__tabbed_1_3">Shared volume</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">S3-compatible storage</label><label for="__tabbed_1_2">Amazon S3 with IRSA (EKS)</label><label for="__tabbed_1_3">Shared volume</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Use this option for any S3-compatible storage, including Amazon S3, MinIO, and Ceph:</p>
@@ -16485,14 +16485,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Store the access key in a Secret in the PMM HA namespace:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-s3-secret<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-s3-secret<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span>access-key<span class="o">=</span>&lt;ACCESS_KEY&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span>secret-key<span class="o">=</span>&lt;SECRET_KEY&gt;
 </code></pre></div>
 </li>
 <li>
 <p>Add the backup settings to your <code>values.yaml</code> file. ClickHouse and VictoriaMetrics inherit their S3 settings from <code>centralBackupStorage.s3</code>, so only <code>enabled: true</code> is needed for each:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">centralBackupStorage</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">centralBackupStorage</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">  </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">s3</span>
 <span class="w">  </span><span class="nt">s3</span><span class="p">:</span>
@@ -16514,12 +16514,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Apply the changes:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
 </code></pre></div>
 </li>
 <li>
 <p>Verify the backup deployment was created:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>deploy,cronjob<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>backup
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>deploy,cronjob<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>backup
 </code></pre></div>
 </li>
 </ol>
@@ -16535,7 +16535,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add the backup settings to your <code>values.yaml</code> file:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">centralBackupStorage</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">centralBackupStorage</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">  </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">s3</span>
 <span class="w">  </span><span class="nt">s3</span><span class="p">:</span>
@@ -16558,12 +16558,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Apply the changes:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
 </code></pre></div>
 </li>
 <li>
 <p>Verify the backup deployment was created:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>deploy,cronjob<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>backup
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>deploy,cronjob<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>backup
 </code></pre></div>
 </li>
 </ol>
@@ -16576,7 +16576,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add the backup settings to your <code>values.yaml</code> file:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">centralBackupStorage</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">centralBackupStorage</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">  </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">shared</span>
 <span class="w">  </span><span class="nt">existingClaim</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;pmm-backup-pvc&quot;</span>
@@ -16587,25 +16587,25 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Apply the changes:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
 </code></pre></div>
 </li>
 <li>
 <p>Verify the backup deployment was created:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>deploy,cronjob<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>backup
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>deploy,cronjob<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>backup
 </code></pre></div>
 </li>
 </ol>
 </div>
 </div>
 </div>
-<h2 id="back-up-pmm-ha-cluster">Back up PMM HA Cluster<a class="headerlink" href="#back-up-pmm-ha-cluster" title="Permanent link">&para;</a></h2>
+<h2 id="back-up-pmm-ha-cluster">Back up PMM HA Cluster<a data-markdown-ignore class="headerlink" href="#back-up-pmm-ha-cluster" title="Permanent link">&para;</a></h2>
 <p>The examples below use the default namespace <code>pmm</code> and release name <code>pmm-ha</code>. If you used different values, replace them in the commands. Resource names such as <code>pmm-ha-backup-tools</code> start with your release name.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">kubectl exec</label><label for="__tabbed_2_2">Kubernetes Job</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">kubectl exec</label><label for="__tabbed_2_2">Kubernetes Job</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>To back up all components immediately:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span>pmm-backup.sh<span class="w"> </span>backup
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span>pmm-backup.sh<span class="w"> </span>backup
 </code></pre></div>
 <p>The command prints a summary for each component and exits with an error if any component failed. To target specific components:</p>
 <ul>
@@ -16615,14 +16615,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 <div class="tabbed-block">
 <p>For large installations, run the backup as a Kubernetes Job instead. A Job keeps running if the node it runs on is replaced, while an interactive <code>kubectl exec</code> session doesn&rsquo;t:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>job<span class="w"> </span>--from<span class="o">=</span>cronjob/pmm-ha-backup<span class="w"> </span>manual-<span class="k">$(</span>date<span class="w"> </span>+%s<span class="k">)</span><span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>job<span class="w"> </span>--from<span class="o">=</span>cronjob/pmm-ha-backup<span class="w"> </span>manual-<span class="k">$(</span>date<span class="w"> </span>+%s<span class="k">)</span><span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
 </div>
 </div>
 </div>
-<h3 id="back-up-on-a-schedule">Back up on a schedule<a class="headerlink" href="#back-up-on-a-schedule" title="Permanent link">&para;</a></h3>
+<h3 id="back-up-on-a-schedule">Back up on a schedule<a data-markdown-ignore class="headerlink" href="#back-up-on-a-schedule" title="Permanent link">&para;</a></h3>
 <p>To back up on a schedule, add the schedule to your <code>values.yaml</code> file and run <code>helm upgrade</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">centralBackupStorage</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">centralBackupStorage</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">schedule</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">    </span><span class="nt">cron</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;0</span><span class="nv"> </span><span class="s">2</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">*&quot;</span><span class="w">    </span><span class="c1"># Daily at 02:00, in the cluster&#39;s time zone</span>
@@ -16630,37 +16630,37 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 <p>Backups older than <code>retentionDays</code> are deleted automatically after each backup.</p>
 <p>To check scheduled runs:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>cronjob<span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>cronjob<span class="w"> </span>-n<span class="w"> </span>pmm
 kubectl<span class="w"> </span>get<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
-<h3 id="list-backups">List backups<a class="headerlink" href="#list-backups" title="Permanent link">&para;</a></h3>
+<h3 id="list-backups">List backups<a data-markdown-ignore class="headerlink" href="#list-backups" title="Permanent link">&para;</a></h3>
 <p>To list all backups, with the latest one marked:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span>pmm-backup.sh<span class="w"> </span>list
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span>pmm-backup.sh<span class="w"> </span>list
 </code></pre></div>
 <p>To see every file in a specific backup, add its ID:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span>pmm-backup.sh<span class="w"> </span>list<span class="w"> </span>&lt;backup-id&gt;
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span>pmm-backup.sh<span class="w"> </span>list<span class="w"> </span>&lt;backup-id&gt;
 </code></pre></div>
-<h2 id="restore-pmm-ha-cluster">Restore PMM HA Cluster<a class="headerlink" href="#restore-pmm-ha-cluster" title="Permanent link">&para;</a></h2>
+<h2 id="restore-pmm-ha-cluster">Restore PMM HA Cluster<a data-markdown-ignore class="headerlink" href="#restore-pmm-ha-cluster" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">Restoring replaces your current data</p>
 <p>A restore scales PMM Server and VictoriaMetrics down, replaces the PostgreSQL, ClickHouse, VictoriaMetrics, and PMM Server data, and scales them back up. PMM is unavailable during the restore, which typically takes 8 to 10 minutes.</p>
 </div>
-<h3 id="check-a-restore-first">Check a restore first<a class="headerlink" href="#check-a-restore-first" title="Permanent link">&para;</a></h3>
+<h3 id="check-a-restore-first">Check a restore first<a data-markdown-ignore class="headerlink" href="#check-a-restore-first" title="Permanent link">&para;</a></h3>
 <p>Before a real restore, run a dry run. It checks that every component in the backup is present and readable, without changing anything:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>pmm-backup.sh<span class="w"> </span>restore<span class="w"> </span>--backup-id<span class="w"> </span>latest<span class="w"> </span>--dry-run<span class="w"> </span>--yes
 </code></pre></div>
 <p><a id="restore-in-place"></a>
 <a id="restore-into-another-namespace"></a></p>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Restore in place</label><label for="__tabbed_3_2">Restore into another namespace</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">Restore in place</label><label for="__tabbed_3_2">Restore into another namespace</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Restore the latest backup. To restore a specific backup, replace <code>latest</code> with a backup ID from <code>pmm-backup.sh list</code>. The <code>--yes</code> flag is required:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>pmm-backup.sh<span class="w"> </span>restore<span class="w"> </span>--backup-id<span class="w"> </span>latest<span class="w"> </span>--yes
 </code></pre></div>
 <p>If the <code>kubectl exec</code> session is interrupted, <code>kubectl</code> reports an error but the restore keeps running inside the cluster. Don&rsquo;t run the command again. Check the log instead. The restore is complete when it ends with a <code>PMM-HA Restore Summary</code> block:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;tail -20 $(ls -t /backups/logs/restore_*.log | head -1)&#39;</span>
 </code></pre></div>
 <p>For long restores where session interruption is a concern, run the restore as a Kubernetes Job instead. The chart includes an example Job definition in <code>examples/restore-job.yaml</code>.</p>
@@ -16670,7 +16670,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span><span class="nb">jobs<
 <ol>
 <li>
 <p>Copy the source installation&rsquo;s <code>pmm-secret</code> into the new namespace <strong>before</strong> you install PMM HA there. The PostgreSQL, ClickHouse, and VictoriaMetrics operators set their passwords from this Secret at installation time, so it must match the source. The command removes the metadata that ties the Secret to the source namespace, because Kubernetes rejects a new object that carries it:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm-dr
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm-dr
 kubectl<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>pmm-secret<span class="w"> </span>-o<span class="w"> </span>yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>-e<span class="w"> </span><span class="s1">&#39;/^[[:space:]]*resourceVersion:/d&#39;</span><span class="w"> </span><span class="se">\</span>
@@ -16685,7 +16685,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </s
 </li>
 <li>
 <p>Restore the source installation&rsquo;s backup. Run the command in the new namespace, and point <code>--s3-prefix</code> at the source installation, in the format <code>&lt;source-namespace&gt;/&lt;source-release&gt;</code>:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm-dr<span class="w"> </span>deploy/pmm-dr-backup-tools<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm-dr<span class="w"> </span>deploy/pmm-dr-backup-tools<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>pmm-backup.sh<span class="w"> </span>restore<span class="w"> </span>--backup-id<span class="w"> </span>latest<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--s3-prefix<span class="w"> </span>pmm/pmm-ha<span class="w"> </span>--yes
 </code></pre></div>
@@ -16693,7 +16693,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </s
 </li>
 <li>
 <p>Log in with the source installation&rsquo;s admin password. The restore replaces the Grafana database, so the admin password is now the source&rsquo;s. If the new namespace&rsquo;s <code>pmm-secret</code> holds a different admin password, update it to match, otherwise the PMM Client pods fail to register:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>pmm-dr<span class="w"> </span>patch<span class="w"> </span>secret<span class="w"> </span>pmm-secret<span class="w"> </span>--type<span class="o">=</span>merge<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>pmm-dr<span class="w"> </span>patch<span class="w"> </span>secret<span class="w"> </span>pmm-secret<span class="w"> </span>--type<span class="o">=</span>merge<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-p<span class="w"> </span><span class="s2">&quot;{\&quot;data\&quot;:{\&quot;PMM_ADMIN_PASSWORD\&quot;:\&quot;</span><span class="k">$(</span><span class="nb">printf</span><span class="w"> </span>%s<span class="w"> </span><span class="s1">&#39;&lt;source-password&gt;&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="k">)</span><span class="s2">\&quot;}}&quot;</span>
 </code></pre></div>
 </li>
@@ -16702,7 +16702,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </s
 </div>
 </div>
 </div>
-<h2 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
+<h2 id="limitations">Limitations<a data-markdown-ignore class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
 <p>Before you set up backups or run a restore, check these version, storage, and availability constraints:</p>
 <ul>
 <li>You can only restore a backup into a PMM HA installation running the same PMM version.</li>
@@ -16710,7 +16710,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </s
 <li>The shared volume option requires <code>ReadWriteMany</code> storage.</li>
 <li>If a restore is interrupted, PMM can stay unavailable. See <a href="../troubleshoot/ha_issues.html#a-restore-was-interrupted-and-pmm-stays-down">Troubleshoot backup and restore</a>.</li>
 </ul>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="install-HA-clustered.html">Install PMM HA Cluster</a></li>
 <li><a href="../pmm-upgrade/upgrade_helm_ha.html">Upgrade PMM HA Cluster using Helm</a></li>

@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/azure.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/azure.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/azure.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16462,12 +16462,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="connect-azure-instance-to-pmm">Connect Azure instance to PMM<a class="headerlink" href="#connect-azure-instance-to-pmm" title="Permanent link">&para;</a></h1>
+<h1 id="connect-azure-instance-to-pmm">Connect Azure instance to PMM<a data-markdown-ignore class="headerlink" href="#connect-azure-instance-to-pmm" title="Permanent link">&para;</a></h1>
 <div class="admonition caution alert alert-warning">
 <p class="admonition-title">Technical Preview</p>
 <p>Microsoft Azure functionality is currently in <a href="../../../reference/glossary.html#technical-preview">technical preview</a> and is subject to change.</p>
 </div>
-<h2 id="activate-microsoft-azure">Activate Microsoft Azure<a class="headerlink" href="#activate-microsoft-azure" title="Permanent link">&para;</a></h2>
+<h2 id="activate-microsoft-azure">Activate Microsoft Azure<a data-markdown-ignore class="headerlink" href="#activate-microsoft-azure" title="Permanent link">&para;</a></h2>
 <p class="power-number">The Microsoft Azure feature is turned off by default. To turn it on:</p>
 <ol>
 <li>
@@ -16477,7 +16477,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17 6H7c-3.31 0-6 2.69-6 6s2.69 6 6 6h10c3.31 0 6-2.69 6-6s-2.69-6-6-6m0 10H7c-2.21 0-4-1.79-4-4s1.79-4 4-4h10c2.21 0 4 1.79 4 4s-1.79 4-4 4M7 9c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3"/></svg></span> toggle in the <strong>Technical preview features</strong> section of the page.</p>
 </li>
 </ol>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>PMM can monitor <a href="https://azure.microsoft.com">Azure</a> database instances similar to other remote instances. In this case, the PMM Client is not installed on the host where the database server is deployed. </p>
 <p class="power-number">By using the PMM web interface, you connect to the Azure DB instance. Discovery is not yet implemented in PMM but it is possible to add known instances by providing the connection parameters.</p>
 <ol>
@@ -16485,33 +16485,33 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Configure firewall rules to allow PMM Server access to your Azure database:</li>
 </ol>
 <p><img alt="!image" src="../../../images/azure-firewall.png" /></p>
-<h2 id="setting-up-a-mysql-instance">Setting up a MySQL instance<a class="headerlink" href="#setting-up-a-mysql-instance" title="Permanent link">&para;</a></h2>
+<h2 id="setting-up-a-mysql-instance">Setting up a MySQL instance<a data-markdown-ignore class="headerlink" href="#setting-up-a-mysql-instance" title="Permanent link">&para;</a></h2>
 <p>Query Analytics requires you to configure <em>Performance Schema</em> as the query source, because the slow query log is stored on the Azure side, and QAN agent is not able to read it.  Enable the <code>performance_schema</code> option under <code>Parameter Groups</code> in Azure MySQL databases.</p>
 <p>When adding a monitoring instance for Azure, specify a unique name to distinguish it from the local MySQL instance.  If you do not specify a name, it will use the client’s host name.</p>
 <p>Create the <code>pmm</code> user with the following privileges on the Azure MySQL database instance that you want to monitor:</p>
-<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;%&#39;</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">&#39;pass&#39;</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;%&#39;</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">&#39;pass&#39;</span><span class="p">;</span>
 <span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="p">,</span><span class="w"> </span><span class="n">PROCESS</span><span class="p">,</span><span class="w"> </span><span class="n">REPLICATION</span><span class="w"> </span><span class="n">CLIENT</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="o">*</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;%&#39;</span><span class="p">;</span>
 <span class="k">ALTER</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;%&#39;</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="n">MAX_USER_CONNECTIONS</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
 </code></pre></div>
-<h2 id="adding-an-azure-instance">Adding an Azure instance<a class="headerlink" href="#adding-an-azure-instance" title="Permanent link">&para;</a></h2>
+<h2 id="adding-an-azure-instance">Adding an Azure instance<a data-markdown-ignore class="headerlink" href="#adding-an-azure-instance" title="Permanent link">&para;</a></h2>
 <p>Follow the instructions for remotes instances explained <a href="aws.html">here</a>, Azure MySQL databases are similar to AWS RDS databases.</p>
 <p>Example:</p>
 <p><img alt="!image" src="../../../images/azure-add-mysql-1.png" /></p>
 <p>and be sure to set <em>Performance Schema</em> as the query collection method for Query Analytics.</p>
 <p><img alt="!image" src="../../../images/azure-add-mysql-2.png" /></p>
-<h3 id="mariadb">MariaDB<a class="headerlink" href="#mariadb" title="Permanent link">&para;</a></h3>
+<h3 id="mariadb">MariaDB<a data-markdown-ignore class="headerlink" href="#mariadb" title="Permanent link">&para;</a></h3>
 <p>MariaDB up to version 10.2 works out of the box but starting with MariaDB 10.3 instrumentation is disabled by default and cannot be enabled since there
 is no SUPER role in Azure-MariaDB. So, it is not possible to run the required queries to enable instrumentation. Monitoring will work but Query Analytics
 won&rsquo;t receive any query data.</p>
-<h3 id="postgresql">PostgreSQL<a class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h3>
+<h3 id="postgresql">PostgreSQL<a data-markdown-ignore class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h3>
 <p>For PostgreSQL follow the same methods used for MySQL and MariaDB and enable <code>track_io_timing</code> in the instance configuration to enable Query Analytics.</p>
 <p><img alt="!image" src="../../../images/azure-postgresql-config.png" /></p>
 <p>For Query Analytics, set the server parameter:</p>
-<div class="highlight"><pre><span></span><code><span class="na">pg_stat_statements.track</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">all</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="na">pg_stat_statements.track</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">all</span>
 </code></pre></div>
-<h2 id="to-discover-databases-on-azure">To discover databases on Azure<a class="headerlink" href="#to-discover-databases-on-azure" title="Permanent link">&para;</a></h2>
+<h2 id="to-discover-databases-on-azure">To discover databases on Azure<a data-markdown-ignore class="headerlink" href="#to-discover-databases-on-azure" title="Permanent link">&para;</a></h2>
 <p>You need to get the Client ID, Client Secret, Tenant ID and Subscription ID.</p>
-<h3 id="get-the-subscription-id">Get the subscription ID<a class="headerlink" href="#get-the-subscription-id" title="Permanent link">&para;</a></h3>
+<h3 id="get-the-subscription-id">Get the subscription ID<a data-markdown-ignore class="headerlink" href="#get-the-subscription-id" title="Permanent link">&para;</a></h3>
 <p class="power-number">To get a subscription ID:</p>
 <ol>
 <li>
@@ -16523,7 +16523,7 @@ won&rsquo;t receive any query data.</p>
 </li>
 </ol>
 <p><img alt="!" src="../../../images/azure_subscription_id.png" /></p>
-<h3 id="create-a-new-application-to-get-the-tenant-id-client-id-and-the-client-secret">Create a new application to get the tenant ID, client ID and the client secret<a class="headerlink" href="#create-a-new-application-to-get-the-tenant-id-client-id-and-the-client-secret" title="Permanent link">&para;</a></h3>
+<h3 id="create-a-new-application-to-get-the-tenant-id-client-id-and-the-client-secret">Create a new application to get the tenant ID, client ID and the client secret<a data-markdown-ignore class="headerlink" href="#create-a-new-application-to-get-the-tenant-id-client-id-and-the-client-secret" title="Permanent link">&para;</a></h3>
 <p class="power-number">To get the tenant ID, client ID and the client secret:</p>
 <ol>
 <li>
@@ -16611,17 +16611,17 @@ won&rsquo;t receive any query data.</p>
 <p>pmm-agent to collect queries related metrics using <a href="postgresql.html#configure-monitoring-extension"><code>pg_stat_statements</code></a> for PostgreSQL or Performance Schema for MySQL (MariaDB)</p>
 </li>
 </ul>
-<h3 id="adding-an-azure-instance-on-pmm-client-side">Adding an Azure instance on PMM Client side<a class="headerlink" href="#adding-an-azure-instance-on-pmm-client-side" title="Permanent link">&para;</a></h3>
+<h3 id="adding-an-azure-instance-on-pmm-client-side">Adding an Azure instance on PMM Client side<a data-markdown-ignore class="headerlink" href="#adding-an-azure-instance-on-pmm-client-side" title="Permanent link">&para;</a></h3>
 <p>TLS/SSL is enforced on Azure MySQL servers by default. Download the CA certificate from the <strong>Networking</strong> tab of your Azure database instance. The certificate is typically named <code>DigiCertGlobalRootCA.crt.pem</code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Partial certificate support</p>
 <p>Azure MySQL Flexible Server requires only the CA certificate for TLS connections. Client certificates are optional and only needed if you&rsquo;ve configured client certificate authentication on your Azure database.</p>
 </div>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Without TLS/SSL (if disabled on server side)</label><label for="__tabbed_1_2">With TLS/SSL using CA certificate only (recommended for Azure)</label><label for="__tabbed_1_3">With TLS/SSL and client authentication (if required by your Azure configuration)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Without TLS/SSL (if disabled on server side)</label><label for="__tabbed_1_2">With TLS/SSL using CA certificate only (recommended for Azure)</label><label for="__tabbed_1_3">With TLS/SSL and client authentication (if required by your Azure configuration)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Use this option only if you&rsquo;ve explicitly disabled TLS/SSL on your Azure MySQL server:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>azureuser<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>secure<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--host<span class="o">=</span>azuremysql.mysql.database.azure.com<span class="w"> </span><span class="se">\</span>
@@ -16631,7 +16631,7 @@ won&rsquo;t receive any query data.</p>
 </div>
 <div class="tabbed-block">
 <p>This is the recommended approach for most Azure MySQL instances. Provide only the CA certificate to establish encrypted connections:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>azureuser<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>secure<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--host<span class="o">=</span>azuremysql.mysql.database.azure.com<span class="w"> </span><span class="se">\</span>
@@ -16643,7 +16643,7 @@ won&rsquo;t receive any query data.</p>
 </div>
 <div class="tabbed-block">
 <p>Use this option only if you&rsquo;ve configured client certificate authentication on your Azure database:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>azureuser<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>secure<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--host<span class="o">=</span>azuremysql.mysql.database.azure.com<span class="w"> </span><span class="se">\</span>
@@ -16657,7 +16657,7 @@ won&rsquo;t receive any query data.</p>
 </div>
 </div>
 </div>
-<h4 id="certificate-file-location">Certificate file location<a class="headerlink" href="#certificate-file-location" title="Permanent link">&para;</a></h4>
+<h4 id="certificate-file-location">Certificate file location<a data-markdown-ignore class="headerlink" href="#certificate-file-location" title="Permanent link">&para;</a></h4>
 <p>When using TLS certificates with Azure MySQL, make sure to:</p>
 <ul>
 <li>store the downloaded <code>DigiCertGlobalRootCA.crt.pem</code> file on the server where PMM Client is installed</li>

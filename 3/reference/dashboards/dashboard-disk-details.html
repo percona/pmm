@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-disk-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-disk-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-disk-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16380,31 +16380,31 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="disk-details">Disk Details<a class="headerlink" href="#disk-details" title="Permanent link">&para;</a></h1>
+<h1 id="disk-details">Disk Details<a data-markdown-ignore class="headerlink" href="#disk-details" title="Permanent link">&para;</a></h1>
 <p><img alt="!image" src="../../images/PMM_Disk_Details.jpg" /></p>
-<h2 id="mountpoint-usage">Mountpoint Usage<a class="headerlink" href="#mountpoint-usage" title="Permanent link">&para;</a></h2>
+<h2 id="mountpoint-usage">Mountpoint Usage<a data-markdown-ignore class="headerlink" href="#mountpoint-usage" title="Permanent link">&para;</a></h2>
 <p>Shows the percentage of disk space utilization for every mountpoint defined on the system. Having mountpoints close to 100% space utilization is not good because of the risk of a &ldquo;disk full&rdquo; error that can block services or cause a system crash.</p>
 <p>If a mountpoint is close to 100%, consider removing unused files or expanding the space allocated to the mountpoint.</p>
-<h2 id="mountpoint">Mountpoint<a class="headerlink" href="#mountpoint" title="Permanent link">&para;</a></h2>
+<h2 id="mountpoint">Mountpoint<a data-markdown-ignore class="headerlink" href="#mountpoint" title="Permanent link">&para;</a></h2>
 <p>Shows disk space usage for the specified mountpoint. Disk space is displayed in gigabytes (GB) for easier interpretation.</p>
 <p><strong>Used</strong> is the amount of space used.</p>
 <p><strong>Free</strong> is the amount of space not in use.</p>
 <p><strong>Total</strong> is the total disk space allocated to the mountpoint.</p>
 <p>Having <em>Free</em> close to zero is not good because of the risk of a &ldquo;disk full&rdquo; error that can block services or cause a system crash.</p>
 <p>If Free is close to zero, consider removing unused files or expanding the space allocated to the mountpoint.</p>
-<h2 id="disk-latency">Disk Latency<a class="headerlink" href="#disk-latency" title="Permanent link">&para;</a></h2>
+<h2 id="disk-latency">Disk Latency<a data-markdown-ignore class="headerlink" href="#disk-latency" title="Permanent link">&para;</a></h2>
 <p>Shows average latency for read and write IO operations. Higher than typical latency for highly loaded storage indicates saturation (overload) and is a frequent cause of performance problems. Higher than normal latency can also indicate internal storage problems.</p>
-<h2 id="disk-operations">Disk Operations<a class="headerlink" href="#disk-operations" title="Permanent link">&para;</a></h2>
+<h2 id="disk-operations">Disk Operations<a data-markdown-ignore class="headerlink" href="#disk-operations" title="Permanent link">&para;</a></h2>
 <p>Shows the number of physical IOs (reads and writes) different devices are serving. Spikes in the number of IOs served often correspond to performance problems due to IO subsystem overload.</p>
-<h2 id="disk-bandwidth">Disk Bandwidth<a class="headerlink" href="#disk-bandwidth" title="Permanent link">&para;</a></h2>
+<h2 id="disk-bandwidth">Disk Bandwidth<a data-markdown-ignore class="headerlink" href="#disk-bandwidth" title="Permanent link">&para;</a></h2>
 <p>Shows the volume of reads and writes the storage is handling. This can be a better measure of IO capacity usage for network-attached and SSD storage, as it is often bandwidth limited. The amount of data being written to disk can be used to estimate flash storage lifetime.</p>
-<h2 id="disk-load">Disk Load<a class="headerlink" href="#disk-load" title="Permanent link">&para;</a></h2>
+<h2 id="disk-load">Disk Load<a data-markdown-ignore class="headerlink" href="#disk-load" title="Permanent link">&para;</a></h2>
 <p>Shows how much disk was loaded for reads or writes as the average number of outstanding requests over different time periods. High disk load is a good measure of actual storage utilization. Different storage types handle load differently—some will show latency increases at low loads, while others can handle higher loads without problems.</p>
-<h2 id="disk-io-utilization">Disk IO Utilization<a class="headerlink" href="#disk-io-utilization" title="Permanent link">&para;</a></h2>
+<h2 id="disk-io-utilization">Disk IO Utilization<a data-markdown-ignore class="headerlink" href="#disk-io-utilization" title="Permanent link">&para;</a></h2>
 <p>Shows disk utilization as the percentage of time when there was at least one IO request in flight. It is designed to match utilization available in the iostat tool. It is not a very good measure of true IO capacity utilization. Consider looking at the <strong>Disk Latency</strong> and <strong>Disk Load</strong> panels instead.</p>
-<h2 id="avg-disks-operations-merge-ratio">Avg Disks Operations Merge Ratio<a class="headerlink" href="#avg-disks-operations-merge-ratio" title="Permanent link">&para;</a></h2>
+<h2 id="avg-disks-operations-merge-ratio">Avg Disks Operations Merge Ratio<a data-markdown-ignore class="headerlink" href="#avg-disks-operations-merge-ratio" title="Permanent link">&para;</a></h2>
 <p>Shows how effectively the operating system is able to merge logical IO requests into physical requests. This is a good measure of IO locality, which can be used for workload characterization.</p>
-<h2 id="disk-io-size">Disk IO Size<a class="headerlink" href="#disk-io-size" title="Permanent link">&para;</a></h2>
+<h2 id="disk-io-size">Disk IO Size<a data-markdown-ignore class="headerlink" href="#disk-io-size" title="Permanent link">&para;</a></h2>
 <p>Shows the average size of a single disk operation.</p>
 
 

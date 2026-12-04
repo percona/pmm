@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/alerting_issues.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/alerting_issues.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/alerting_issues.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16266,20 +16266,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-alerting-issues">Percona Alerting issues<a class="headerlink" href="#percona-alerting-issues" title="Permanent link">&para;</a></h1>
-<h2 id="no-alert-rule-templates-tab-on-the-alerting-page">No Alert rule templates tab on the Alerting page<a class="headerlink" href="#no-alert-rule-templates-tab-on-the-alerting-page" title="Permanent link">&para;</a></h2>
+<h1 id="percona-alerting-issues">Percona Alerting issues<a data-markdown-ignore class="headerlink" href="#percona-alerting-issues" title="Permanent link">&para;</a></h1>
+<h2 id="no-alert-rule-templates-tab-on-the-alerting-page">No Alert rule templates tab on the Alerting page<a data-markdown-ignore class="headerlink" href="#no-alert-rule-templates-tab-on-the-alerting-page" title="Permanent link">&para;</a></h2>
 <p class="power-number">Percona Alerting option isn&rsquo;t active.</p>
 <ol>
 <li>Go to <strong>Configuration &gt; Settings &gt; Advanced Settings</strong>.</li>
 <li>Enable <strong>Percona Alerting</strong>.</li>
 </ol>
-<h2 id="custom-alert-rule-templates-not-migrated-to-percona-alerting">Custom alert rule templates not migrated to Percona Alerting<a class="headerlink" href="#custom-alert-rule-templates-not-migrated-to-percona-alerting" title="Permanent link">&para;</a></h2>
+<h2 id="custom-alert-rule-templates-not-migrated-to-percona-alerting">Custom alert rule templates not migrated to Percona Alerting<a data-markdown-ignore class="headerlink" href="#custom-alert-rule-templates-not-migrated-to-percona-alerting" title="Permanent link">&para;</a></h2>
 <p>After upgrading from the latest PMM 2 version to PMM 3, you will find all your alert templates under <strong>Alerts &gt; Alert templates</strong>.</p>
 <p>If you have any templates available in the <code>/srv/ia/templates</code> folder, make sure to transfer them to <code>/srv/alerting/templates</code> as PMM 3 will look for custom templates in this location.</p>
-<h2 id="unreachable-external-ip-addresses">Unreachable external IP addresses<a class="headerlink" href="#unreachable-external-ip-addresses" title="Permanent link">&para;</a></h2>
+<h2 id="unreachable-external-ip-addresses">Unreachable external IP addresses<a data-markdown-ignore class="headerlink" href="#unreachable-external-ip-addresses" title="Permanent link">&para;</a></h2>
 <p>If you get an email or page from your system that the IP is not reachable from outside my organization, do the following:</p>
 <p>To configure your PMM Server’s Public Address, select  <strong>Configuration &gt; Settings &gt; Advanced Settings</strong>, and supply an address to use in your alert notifications.</p>
-<h2 id="alert-templates-are-disabled">Alert templates are disabled<a class="headerlink" href="#alert-templates-are-disabled" title="Permanent link">&para;</a></h2>
+<h2 id="alert-templates-are-disabled">Alert templates are disabled<a data-markdown-ignore class="headerlink" href="#alert-templates-are-disabled" title="Permanent link">&para;</a></h2>
 <p>Built-in alerts are not editable, but you can copy them and edit the copies. </p>
 <p>If you create a custom alert rule template, you will have access to edit.</p>
 

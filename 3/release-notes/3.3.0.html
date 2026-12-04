@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.3.0.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.3.0.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.3.0.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16590,7 +16590,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-330">Percona Monitoring and Management 3.3.0<a class="headerlink" href="#percona-monitoring-and-management-330" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-330">Percona Monitoring and Management 3.3.0<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-330" title="Permanent link">&para;</a></h1>
 <table>
 <thead>
 <tr>
@@ -16616,11 +16616,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>diagnose and resolve issues faster with actionable insights</li>
 <li>manage databases across on-premises, cloud, and hybrid environments</li>
 </ul>
-<h2 id="release-summary">Release summary<a class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
+<h2 id="release-summary">Release summary<a data-markdown-ignore class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
 <p>This release delivers advanced PostgreSQL monitoring with five new dashboards and replication support, resolves MongoDB connection pool issues with the new <code>mongolog</code> query source, and adds label-based access control to Query Analytics to meet enterprise security needs.</p>
 <p>It&rsquo;s also removing support for Ubuntu 20.04 LTS following its end-of-life, and includes numerous bug fixes and performance improvements to enhance overall stability.</p>
-<h2 id="release-highlights">Release highlights<a class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
-<h3 id="enhanced-postgresql-monitoring-with-replication-support">Enhanced PostgreSQL monitoring with replication support<a class="headerlink" href="#enhanced-postgresql-monitoring-with-replication-support" title="Permanent link">&para;</a></h3>
+<h2 id="release-highlights">Release highlights<a data-markdown-ignore class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
+<h3 id="enhanced-postgresql-monitoring-with-replication-support">Enhanced PostgreSQL monitoring with replication support<a data-markdown-ignore class="headerlink" href="#enhanced-postgresql-monitoring-with-replication-support" title="Permanent link">&para;</a></h3>
 <p>PMM 3.3.0 transforms PostgreSQL monitoring with enhanced existing dashboards, five new production-ready dashboards, replication monitoring and a redesigned menu structure for easier navigation.</p>
 <p>New PostgreSQL dashboards:</p>
 <ul>
@@ -16643,17 +16643,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>New organized left menu structure with dedicated <strong>High Availability</strong> (HA) section</li>
 </ul>
 <p><img alt="PMM PostgreSQL Menu" src="../images/PS_menu.jpg" /></p>
-<h3 id="label-based-access-control-for-query-analytics">Label-based access control for Query Analytics<a class="headerlink" href="#label-based-access-control-for-query-analytics" title="Permanent link">&para;</a></h3>
+<h3 id="label-based-access-control-for-query-analytics">Label-based access control for Query Analytics<a data-markdown-ignore class="headerlink" href="#label-based-access-control-for-query-analytics" title="Permanent link">&para;</a></h3>
 <p>Query Analytics (QAN) now supports label-based access control (LBAC).  This allows admins to associate label visibility with a role limiting visibility into query data. Users see only the databases and services permitted by their roles, with filter options automatically restricted based on assigned labels.</p>
 <p>This makes it easy to limit access by technology (e.g., MySQL-only), environment (e.g., production), or region, enhancing both security and clarity.</p>
 <p>To test it, set up a PMM Server, connect MySQL and PostgreSQL databases, enable access control, and define roles using <a href="../admin/roles/access-control/intro.html">LBAC selectors</a>.</p>
-<h3 id="mongodb-monitoring-at-scale-with-new-log-based-query-source">MongoDB monitoring at scale with new log-based query source<a class="headerlink" href="#mongodb-monitoring-at-scale-with-new-log-based-query-source" title="Permanent link">&para;</a></h3>
+<h3 id="mongodb-monitoring-at-scale-with-new-log-based-query-source">MongoDB monitoring at scale with new log-based query source<a data-markdown-ignore class="headerlink" href="#mongodb-monitoring-at-scale-with-new-log-based-query-source" title="Permanent link">&para;</a></h3>
 <p>PMM 3.3.0 introduces mongolog, a new way to collect MongoDB metrics. This feature helps prevent connection issues in large-scale environments by reading metrics directly from MongoDB log files instead of using database queries.</p>
 <p>Traditionally, monitoring many MongoDB databases (100+) can lead to timeouts as monitoring queries compete for limited connections. mongolog avoids this by using zero database connections, delivering the same query analytics data without impacting your database&rsquo;s performance.</p>
 <p>This log-based approach reads from existing MongoDB log files (similar to MySQL&rsquo;s slow query log monitoring) which may increase disk I/O. Use it as an alternative to the default profiler-based method.</p>
 <p>In addition, mongolog provides unlimited database scalability and support for restricted environments like <code>mongos</code> routers where <code>system.profile</code> access is unavailable.</p>
 <p>To enable mongolog, add <code>--query-source=mongolog</code> when registering MongoDB services. For setup instructions, see <a href="../install-pmm/install-pmm-client/connect-database/mongodb.html#connect-mongodb-databases-to-pmm">Connect MongoDB databases to PMM</a>.</p>
-<h3 id="pmm-330-available-on-aws-marketplace">PMM 3.3.0 available on AWS Marketplace<a class="headerlink" href="#pmm-330-available-on-aws-marketplace" title="Permanent link">&para;</a></h3>
+<h3 id="pmm-330-available-on-aws-marketplace">PMM 3.3.0 available on AWS Marketplace<a data-markdown-ignore class="headerlink" href="#pmm-330-available-on-aws-marketplace" title="Permanent link">&para;</a></h3>
 <p>PMM 3.3.0 is now available for deployment through the <a href="https://aws.amazon.com/marketplace/pp/prodview-uww55ejutsnom?sr=0-1&amp;ref_=beagle&amp;applicationId=AWSMPContessa">AWS Marketplace</a>, making it easier to deploy Percona Monitoring and Management in your AWS environment. With AWS Marketplace you get:</p>
 <ul>
 <li>preconfigured AMI with optimized settings</li>
@@ -16661,12 +16661,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>quick deployment with a few clicks directly from AWS Marketplace</li>
 </ul>
 <p>For instructions, see <a href="../install-pmm/install-pmm-server/deployment-options/aws/deploy_aws.html">Deploy PMM Server on AWS</a>.</p>
-<h2 id="platform-support-changes-and-deprecations">Platform support changes and deprecations<a class="headerlink" href="#platform-support-changes-and-deprecations" title="Permanent link">&para;</a></h2>
-<h3 id="removed-support-for-ubuntu-2004-lts-focal-fossa">Removed support for Ubuntu 20.04 LTS (Focal Fossa)<a class="headerlink" href="#removed-support-for-ubuntu-2004-lts-focal-fossa" title="Permanent link">&para;</a></h3>
+<h2 id="platform-support-changes-and-deprecations">Platform support changes and deprecations<a data-markdown-ignore class="headerlink" href="#platform-support-changes-and-deprecations" title="Permanent link">&para;</a></h2>
+<h3 id="removed-support-for-ubuntu-2004-lts-focal-fossa">Removed support for Ubuntu 20.04 LTS (Focal Fossa)<a data-markdown-ignore class="headerlink" href="#removed-support-for-ubuntu-2004-lts-focal-fossa" title="Permanent link">&para;</a></h3>
 <p>Ubuntu 20.04 LTS (Focal Fossa) reached its End of Life on May 31, 2025. Consequently, we no longer build PMM Client packages for this platform. </p>
 <p>If your PMM Client is running on Ubuntu 20.04, upgrade your operating system to Ubuntu 22.04 LTS or a later version, and then reinstall PMM Client using the package version for your new Ubuntu release. </p>
 <p>Existing installations on Ubuntu 20.04 will continue to work but we will not release further updates. Source packages (.sdeb) are now built on Ubuntu 22.04 instead of Ubuntu 20.04. </p>
-<h2 id="improvements">Improvements<a class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
+<h2 id="improvements">Improvements<a data-markdown-ignore class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-13970">PMM-13970</a> - Added <code>--tls-skip-verify</code> flag for <code>pmm-admin add external</code>, <code>pmm-admin add external-serverless</code>, and <code>pmm-admin add haproxy</code> commands. This flag skips TLS certificate validation, enabling you to monitor services with self-signed certificates or IP-based endpoints that lack proper certificate SANs, including PostgreSQL Operator deployments with HAProxy.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-14000">PMM-14000</a>, <a href="https://perconadev.atlassian.net/browse/PMM-13861">PMM-13861</a>, <a href="https://perconadev.atlassian.net/browse/PMM-13862">PMM-13862</a>, <a href="https://perconadev.atlassian.net/browse/PMM-13863">PMM-13863</a>, <a href="https://perconadev.atlassian.net/browse/PMM-13864">PMM-13864</a>, <a href="https://perconadev.atlassian.net/browse/PMM-13865">PMM-13865</a>, <a href="https://perconadev.atlassian.net/browse/PMM-13866">PMM-13866</a>, <a href="https://perconadev.atlassian.net/browse/PMM-13867">PMM-13867</a>, <a href="https://perconadev.atlassian.net/browse/PMM-13868">PMM-13868</a> - Enhanced PostgreSQL monitoring with five new dashboards, improved existing dashboards, custom query support for specialized metrics, and a redesigned menu structure for better navigation.</li>
@@ -16676,7 +16676,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="https://perconadev.atlassian.net/browse/PMM-13786">PMM-13786</a> - Upgraded PMM OVF specification to OVF 2.0 format for enhanced security (SHA256 hashing), better virtual hardware support, and improved cloud compatibility.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-13821">PMM-13821</a> - Upgraded Go runtime to version 1.24.x for enhanced performance. This update includes the latest CVE fixes and improvements to maintain PMM&rsquo;s security.</li>
 </ul>
-<h2 id="fixed-issues">Fixed issues<a class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
+<h2 id="fixed-issues">Fixed issues<a data-markdown-ignore class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-14070">PMM-14070</a> - The <strong>Top 5 Databases By Size</strong> chart was not displaying data due to an incorrect query configuration. The chart now correctly shows database size information.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-14066">PMM-14066</a> - Fixed an issue where MySQL services were not collecting metrics when database passwords contained special characters (such as <code>#</code>), which caused connection failures and prevented MySQL metrics from appearing in dashboards.</li>
@@ -16685,13 +16685,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="https://perconadev.atlassian.net/browse/PMM-13963">PMM-13963</a> - Clicking the <strong>Explain</strong> tab in the Query Analytics dashboard made the PMM unresponsive for Percona Server instances. This issue is now fixed.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-13881">PMM-13881</a> - The mongodb_exporter would displayed the wrong version number when queried with <code>--version</code>. This issue is now fixed.</li>
 </ul>
-<h2 id="known-issues">Known issues<a class="headerlink" href="#known-issues" title="Permanent link">&para;</a></h2>
-<h3 id="incorrect-execution-times-with-postgresql-pg_stat_monitor">Incorrect execution times with PostgreSQL <code>pg_stat_monitor</code><a class="headerlink" href="#incorrect-execution-times-with-postgresql-pg_stat_monitor" title="Permanent link">&para;</a></h3>
+<h2 id="known-issues">Known issues<a data-markdown-ignore class="headerlink" href="#known-issues" title="Permanent link">&para;</a></h2>
+<h3 id="incorrect-execution-times-with-postgresql-pg_stat_monitor">Incorrect execution times with PostgreSQL <code>pg_stat_monitor</code><a data-markdown-ignore class="headerlink" href="#incorrect-execution-times-with-postgresql-pg_stat_monitor" title="Permanent link">&para;</a></h3>
 <p>When using <code>pg_stat_monitor</code> extension with <code>pg_stat_monitor.pgsm_enable_query_plan</code> enabled, Query Analytics (QAN) displays incorrect execution times that can be off by 1000x or more. For example, simple SELECT queries that should complete in milliseconds may appear to take 50,000+ seconds.</p>
 <p>This is because enabling query plans causes <code>pg_stat_monitor</code> to create multiple records for each query, leading to incorrect timing calculations.</p>
-<h4 id="workaround">Workaround<a class="headerlink" href="#workaround" title="Permanent link">&para;</a></h4>
+<h4 id="workaround">Workaround<a data-markdown-ignore class="headerlink" href="#workaround" title="Permanent link">&para;</a></h4>
 <p>Disable query plan collection to restore accurate timing metrics:
-<div class="highlight"><pre><span></span><code><span class="c1">-- Check current setting</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="c1">-- Check current setting</span>
 <span class="k">SHOW</span><span class="w"> </span><span class="n">pg_stat_monitor</span><span class="p">.</span><span class="n">pgsm_enable_query_plan</span><span class="p">;</span>
 
 <span class="c1">-- Disable query plan collection</span>
@@ -16701,11 +16701,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <span class="c1">-- Verify the change</span>
 <span class="k">SHOW</span><span class="w"> </span><span class="n">pg_stat_monitor</span><span class="p">.</span><span class="n">pgsm_enable_query_plan</span><span class="p">;</span>
 </code></pre></div></p>
-<h3 id="missing-qan-examples-with-mysql-performance-schema">Missing QAN examples with MySQL Performance Schema<a class="headerlink" href="#missing-qan-examples-with-mysql-performance-schema" title="Permanent link">&para;</a></h3>
+<h3 id="missing-qan-examples-with-mysql-performance-schema">Missing QAN examples with MySQL Performance Schema<a data-markdown-ignore class="headerlink" href="#missing-qan-examples-with-mysql-performance-schema" title="Permanent link">&para;</a></h3>
 <p>When using MySQL Performance Schema as the query source, query examples may be missing in the QAN dashboard, showing the message <em>“Sorry, no examples found”</em>. This is caused by the limited size of MySQL’s in-memory history tables, which can be quickly overwritten under high query load.</p>
-<h4 id="workaround_1">Workaround<a class="headerlink" href="#workaround_1" title="Permanent link">&para;</a></h4>
+<h4 id="workaround_1">Workaround<a data-markdown-ignore class="headerlink" href="#workaround_1" title="Permanent link">&para;</a></h4>
 <p>Use the <code>slowlog</code> query source to capture and retain full query examples. For details, see the <a href="../use/qan/mysql.html#missing-query-examples-in-mysql-performance-schema">About query analytics (QAN)</a> topic.</p>
-<h3 id="incorrect-tls_skip_verify-values-in-api-responses">Incorrect <code>tls_skip_verify</code> values in API responses<a class="headerlink" href="#incorrect-tls_skip_verify-values-in-api-responses" title="Permanent link">&para;</a></h3>
+<h3 id="incorrect-tls_skip_verify-values-in-api-responses">Incorrect <code>tls_skip_verify</code> values in API responses<a data-markdown-ignore class="headerlink" href="#incorrect-tls_skip_verify-values-in-api-responses" title="Permanent link">&para;</a></h3>
 <p>The <code>/v1/inventory/agents/{agent_id}</code> API endpoint incorrectly returns <code>tls_skip_verify: false</code> for external exporters, external-serverless services, and HAProxy services, even when the <code>--tls-skip-verify</code> flag was used when adding the service.</p>
 <p>This is only a display issue. TLS skip verification still works correctly. To confirm, run <code>pmm-admin status</code> and check that the services are running and collecting metrics as expected.</p>
 

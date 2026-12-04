@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/helm/backup_container_helm.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/helm/backup_container_helm.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/helm/backup_container_helm.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16141,15 +16141,15 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="back-up-pmm-server-helm-deployment">Back up PMM Server Helm deployment<a class="headerlink" href="#back-up-pmm-server-helm-deployment" title="Permanent link">&para;</a></h1>
+<h1 id="back-up-pmm-server-helm-deployment">Back up PMM Server Helm deployment<a data-markdown-ignore class="headerlink" href="#back-up-pmm-server-helm-deployment" title="Permanent link">&para;</a></h1>
 <p>Create backups of your PMM Server Kubernetes deployment to protect your monitoring data and configuration.</p>
-<h1 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h1>
+<h1 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h1>
 <ul>
 <li>Running PMM Server deployed with Helm</li>
 <li>Storage class with snapshot support</li>
 <li>Appropriate permissions to create volume snapshots</li>
 </ul>
-<h2 id="understanding-kubernetes-storage-for-pmm-server">Understanding Kubernetes storage for PMM Server<a class="headerlink" href="#understanding-kubernetes-storage-for-pmm-server" title="Permanent link">&para;</a></h2>
+<h2 id="understanding-kubernetes-storage-for-pmm-server">Understanding Kubernetes storage for PMM Server<a data-markdown-ignore class="headerlink" href="#understanding-kubernetes-storage-for-pmm-server" title="Permanent link">&para;</a></h2>
 <p>PMM Server Helm chart uses <a href="https://kubernetes.io/docs/concepts/storage/persistent-volumes/">PersistentVolume and PersistentVolumeClaim</a> to allocate storage in the Kubernetes cluster.</p>
 <p>Volumes could be pre-provisioned and dynamic. PMM chart supports both and exposes it through <a href="https://github.com/percona/percona-helm-charts/tree/main/charts/pmm#pmm-storage-configuration">PMM storage configuration</a>.</p>
 <p>Backups for the PMM Server currently support only storage layer backups and thus require:</p>
@@ -16157,44 +16157,44 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>a <a href="https://kubernetes.io/docs/concepts/storage/storage-classes/">StorageClass</a> that supports volume snapshots</li>
 <li>a <a href="https://kubernetes.io/docs/concepts/storage/volume-snapshot-classes/">VolumeSnapshotClass</a> configured for your environment</li>
 </ul>
-<h2 id="verify-snapshot-support">Verify snapshot support<a class="headerlink" href="#verify-snapshot-support" title="Permanent link">&para;</a></h2>
+<h2 id="verify-snapshot-support">Verify snapshot support<a data-markdown-ignore class="headerlink" href="#verify-snapshot-support" title="Permanent link">&para;</a></h2>
 <p>Before attempting a backup, verify that your cluster supports volume snapshots:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check available storage classes</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check available storage classes</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>sc
 
 <span class="c1"># Check available volume snapshot classes</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>volumesnapshotclass
 </code></pre></div>
-<h3 id="storage-considerations">Storage considerations<a class="headerlink" href="#storage-considerations" title="Permanent link">&para;</a></h3>
+<h3 id="storage-considerations">Storage considerations<a data-markdown-ignore class="headerlink" href="#storage-considerations" title="Permanent link">&para;</a></h3>
 <p>Volume snapshot support varies by platform:</p>
 <ul>
 <li>Cloud providers: May incur additional costs for snapshot storage</li>
 <li>On-premises: Requires storage drivers with snapshot capabilities</li>
 <li>Storage capacity: Ensure sufficient space for snapshots</li>
 </ul>
-<h2 id="create-a-pmm-server-backup">Create a PMM Server backup<a class="headerlink" href="#create-a-pmm-server-backup" title="Permanent link">&para;</a></h2>
+<h2 id="create-a-pmm-server-backup">Create a PMM Server backup<a data-markdown-ignore class="headerlink" href="#create-a-pmm-server-backup" title="Permanent link">&para;</a></h2>
 <p class="power-number">To create a backup of your PMM Server:<br /></p>
 <ol>
 <li>
 <p>Identify the current PMM version (for restoration purposes):</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>deployment<span class="w"> </span>pmm<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.spec.template.spec.containers[0].image}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-d:<span class="w"> </span>-f2
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>deployment<span class="w"> </span>pmm<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.spec.template.spec.containers[0].image}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-d:<span class="w"> </span>-f2
 </code></pre></div>
 </li>
 <li>
 <p>Scale down PMM Server to ensure data consistency:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span class="w"> </span>pmm<span class="w"> </span>--replicas<span class="o">=</span><span class="m">0</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span class="w"> </span>pmm<span class="w"> </span>--replicas<span class="o">=</span><span class="m">0</span>
 kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.status.replicas}&#39;</span><span class="o">=</span><span class="m">0</span><span class="w"> </span>statefulset<span class="w"> </span>pmm
 </code></pre></div>
 <details class="example">
 <summary>Expected output</summary>
-<div class="highlight"><pre><span></span><code>statefulset.apps/pmm<span class="w"> </span>scaled
+<div class="language-sh highlight"><pre><span></span><code>statefulset.apps/pmm<span class="w"> </span>scaled
 statefulset.apps/pmm<span class="w"> </span>condition<span class="w"> </span>met
 </code></pre></div>
 </details>
 </li>
 <li>
 <p>Create a volume snapshot:</p>
-<div class="highlight"><pre><span></span><code>cat<span class="w"> </span><span class="s">&lt;&lt;EOF | kubectl create -f -</span>
+<div class="language-sh highlight"><pre><span></span><code>cat<span class="w"> </span><span class="s">&lt;&lt;EOF | kubectl create -f -</span>
 <span class="s">apiVersion: snapshot.storage.k8s.io/v1</span>
 <span class="s">kind: VolumeSnapshot</span>
 <span class="s">metadata:</span>
@@ -16209,29 +16209,29 @@ statefulset.apps/pmm<span class="w"> </span>condition<span class="w"> </span>met
 </code></pre></div>
 <details class="example">
 <summary>Expected output</summary>
-<div class="highlight"><pre><span></span><code>volumesnapshot.snapshot.storage.k8s.io/pmm-backup-20230615<span class="w"> </span>created
+<div class="language-sh highlight"><pre><span></span><code>volumesnapshot.snapshot.storage.k8s.io/pmm-backup-20230615<span class="w"> </span>created
 </code></pre></div>
 </details>
 </li>
 <li>
 <p>Wait for the snapshot to complete:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.status.readyToUse}&#39;</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>VolumeSnapshot/before-v2.34.0-upgrade
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.status.readyToUse}&#39;</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span>VolumeSnapshot/before-v2.34.0-upgrade
 kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span class="w"> </span>pmm<span class="w"> </span>--replicas<span class="o">=</span><span class="m">1</span>
 </code></pre></div>
 <details class="example">
 <summary>Expected output</summary>
-<div class="highlight"><pre><span></span><code>volumesnapshot.snapshot.storage.k8s.io/pmm-backup-20230615<span class="w"> </span>condition<span class="w"> </span>met
+<div class="language-sh highlight"><pre><span></span><code>volumesnapshot.snapshot.storage.k8s.io/pmm-backup-20230615<span class="w"> </span>condition<span class="w"> </span>met
 </code></pre></div>
 </details>
 </li>
 <li>
 <p>Restart PMM Server:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span class="w"> </span>pmm<span class="w"> </span>--replicas<span class="o">=</span><span class="m">1</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span class="w"> </span>pmm<span class="w"> </span>--replicas<span class="o">=</span><span class="m">1</span>
 </code></pre></div>
 </li>
 <li>
 <p>Verify that PMM Server is running again:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 </code></pre></div>
 <div class="admonition note">
 <p class="admonition-title">PMM scale</p>
@@ -16239,13 +16239,13 @@ kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span cla
 </div>
 </li>
 </ol>
-<h2 id="list-available-backups">List available backups<a class="headerlink" href="#list-available-backups" title="Permanent link">&para;</a></h2>
+<h2 id="list-available-backups">List available backups<a data-markdown-ignore class="headerlink" href="#list-available-backups" title="Permanent link">&para;</a></h2>
 <p>To view your available PMM Server backups:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>volumesnapshot<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>volumesnapshot<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 </code></pre></div>
-<h2 id="backup-rotation">Backup rotation<a class="headerlink" href="#backup-rotation" title="Permanent link">&para;</a></h2>
+<h2 id="backup-rotation">Backup rotation<a data-markdown-ignore class="headerlink" href="#backup-rotation" title="Permanent link">&para;</a></h2>
 <p>For production environments, implement a backup rotation policy:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># List backups older than 30 days</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># List backups older than 30 days</span>
 <span class="nv">OLD_BACKUPS</span><span class="o">=</span><span class="k">$(</span>kubectl<span class="w"> </span>get<span class="w"> </span>volumesnapshot<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{range .items[?(@.metadata.creationTimestamp &lt; &quot;&#39;</span><span class="k">$(</span>date<span class="w"> </span>-d<span class="w"> </span><span class="s2">&quot;30 days ago&quot;</span><span class="w"> </span>-Iseconds<span class="k">)</span><span class="s1">&#39;&quot;)]}{.metadata.name}{&quot;\n&quot;}{end}&#39;</span><span class="k">)</span>
 
 <span class="c1"># Delete old backups</span>
@@ -16253,7 +16253,7 @@ kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span cla
 <span class="w">  </span>kubectl<span class="w"> </span>delete<span class="w"> </span>volumesnapshot<span class="w"> </span><span class="nv">$backup</span>
 <span class="k">done</span>
 </code></pre></div>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="restore_container_helm.html">Restore PMM Server from backup</a></li>
 <li><a href="../../../../pmm-upgrade/upgrade_helm.html">Upgrade PMM Server on Kubernetes</a></li>

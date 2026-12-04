@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/admin/security/client_config_encryption.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/admin/security/client_config_encryption.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/admin/security/client_config_encryption.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16522,39 +16522,39 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="encrypt-the-pmm-client-configuration-file">Encrypt the PMM Client configuration file<a class="headerlink" href="#encrypt-the-pmm-client-configuration-file" title="Permanent link">&para;</a></h1>
+<h1 id="encrypt-the-pmm-client-configuration-file">Encrypt the PMM Client configuration file<a data-markdown-ignore class="headerlink" href="#encrypt-the-pmm-client-configuration-file" title="Permanent link">&para;</a></h1>
 <p>The PMM Client configuration file, <a href="../../use/commands/pmm-agent.html"><code>pmm-agent.yaml</code></a> contains sensitive information like PMM Server credentials and API tokens. By default, this file is stored in plain text, which means that users with read access to the filesystem can see these credentials.</p>
 <p>To protect this data, you can encrypt the configuration file so that its contents are unreadable on disk. </p>
 <p>This involves generating an RSA private key and passing it to PMM Client during setup. PMM then automatically encrypts the file whenever it saves configuration changes and decrypts it at startup.</p>
 <p>Encryption is optional. Without an encryption key, PMM Client continues to read and write the configuration file in plain text.</p>
-<h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
+<h2 id="before-you-start">Before you start<a data-markdown-ignore class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
 <p>To encrypt the PMM Client configuration file, you need:</p>
 <ul>
 <li><strong>PMM Client 3.7.0</strong> or later</li>
 <li><strong><a href="https://docs.openssl.org/master/man1/openssl-genpkey/">OpenSSL</a></strong> (or any compatible tool) to generate an RSA private key</li>
 </ul>
-<h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
+<h2 id="how-it-works">How it works<a data-markdown-ignore class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <p>PMM Client uses two layers of encryption to protect the configuration file:</p>
 <ul>
 <li><strong>AES-256-GCM</strong> encrypts the configuration data and guards against tampering.</li>
 <li><strong>RSA-OAEP</strong> wraps the AES key so that only your RSA private key can unlock it.</li>
 </ul>
 <p>For additional security, you can also protect the RSA private key with a password.</p>
-<h2 id="set-up-encryption">Set up encryption<a class="headerlink" href="#set-up-encryption" title="Permanent link">&para;</a></h2>
+<h2 id="set-up-encryption">Set up encryption<a data-markdown-ignore class="headerlink" href="#set-up-encryption" title="Permanent link">&para;</a></h2>
 <p class="power-number">To encrypt the PMM Client configuration file, generate an RSA private key and pass it to PMM Client during setup and at startup:</p>
 <ol>
 <li>
 <p>Generate an RSA private key:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Password-protected (recommended)</label><label for="__tabbed_1_2">Without password</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Password-protected (recommended)</label><label for="__tabbed_1_2">Without password</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>openssl<span class="w"> </span>genpkey<span class="w"> </span>-algorithm<span class="w"> </span>RSA<span class="w"> </span>-pkeyopt<span class="w"> </span>rsa_keygen_bits:4096<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>openssl<span class="w"> </span>genpkey<span class="w"> </span>-algorithm<span class="w"> </span>RSA<span class="w"> </span>-pkeyopt<span class="w"> </span>rsa_keygen_bits:4096<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-aes256<span class="w"> </span>-pass<span class="w"> </span>env:OPENSSL_PASSWORD<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-out<span class="w"> </span>/etc/pmm-agent-key.pem
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>openssl<span class="w"> </span>genpkey<span class="w"> </span>-algorithm<span class="w"> </span>RSA<span class="w"> </span>-pkeyopt<span class="w"> </span>rsa_keygen_bits:4096<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>openssl<span class="w"> </span>genpkey<span class="w"> </span>-algorithm<span class="w"> </span>RSA<span class="w"> </span>-pkeyopt<span class="w"> </span>rsa_keygen_bits:4096<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-out<span class="w"> </span>/etc/pmm-agent-key.pem
 </code></pre></div>
 </div>
@@ -16563,13 +16563,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Set permissions on the key file:</p>
-<div class="highlight"><pre><span></span><code>chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/etc/pmm-agent-key.pem
+<div class="language-bash highlight"><pre><span></span><code>chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/etc/pmm-agent-key.pem
 chown<span class="w"> </span>pmm-agent:pmm-agent<span class="w"> </span>/etc/pmm-agent-key.pem
 </code></pre></div>
 </li>
 <li>
 <p>Run <code>pmm-agent setup</code> with the encryption flags:</p>
-<div class="highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>setup<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>setup<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--config-file<span class="o">=</span>/usr/local/percona/pmm/config/pmm-agent.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-address<span class="o">=</span>pmm-server.example.com:443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
@@ -16582,13 +16582,13 @@ chown<span class="w"> </span>pmm-agent:pmm-agent<span class="w"> </span>/etc/pmm
 </li>
 <li>
 <p>Start PMM Client with the encryption flags:</p>
-<div class="highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>--config-file<span class="o">=</span>/usr/local/percona/pmm/config/pmm-agent.yaml<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>--config-file<span class="o">=</span>/usr/local/percona/pmm/config/pmm-agent.yaml<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--config-file-key-file<span class="o">=</span>/etc/pmm-agent-key.pem<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--config-file-key-password<span class="o">=</span><span class="s2">&quot;</span><span class="nv">$OPENSSL_PASSWORD</span><span class="s2">&quot;</span>
 </code></pre></div>
 </li>
 </ol>
-<h2 id="encryption-settings">Encryption settings<a class="headerlink" href="#encryption-settings" title="Permanent link">&para;</a></h2>
+<h2 id="encryption-settings">Encryption settings<a data-markdown-ignore class="headerlink" href="#encryption-settings" title="Permanent link">&para;</a></h2>
 <p>PMM Client accepts encryption settings as either command-line flags or environment variables. Use flags when running <code>pmm-agent</code> directly, and environment variables when configuring a service manager like systemd, Docker, or Kubernetes.</p>
 <table>
 <thead>
@@ -16611,12 +16611,12 @@ chown<span class="w"> </span>pmm-agent:pmm-agent<span class="w"> </span>/etc/pmm
 </tr>
 </tbody>
 </table>
-<h2 id="deployment-examples">Deployment examples<a class="headerlink" href="#deployment-examples" title="Permanent link">&para;</a></h2>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Docker/Podman</label><label for="__tabbed_2_3">Kubernetes</label></div>
+<h2 id="deployment-examples">Deployment examples<a data-markdown-ignore class="headerlink" href="#deployment-examples" title="Permanent link">&para;</a></h2>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Docker/Podman</label><label for="__tabbed_2_3">Kubernetes</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Create or modify <code>/etc/systemd/system/pmm-agent.service</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="k">[Unit]</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="k">[Unit]</span>
 <span class="na">Description</span><span class="o">=</span><span class="s">PMM Agent</span>
 <span class="na">After</span><span class="o">=</span><span class="s">network.target</span>
 
@@ -16644,7 +16644,7 @@ chown<span class="w"> </span>pmm-agent:pmm-agent<span class="w"> </span>/etc/pmm
 </div>
 <div class="tabbed-block">
 <p>Mount the encryption key as a read-only volume and pass the encryption settings as environment variables:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 --name<span class="w"> </span>pmm-agent<span class="w"> </span><span class="se">\</span>
 -v<span class="w"> </span>/usr/local/percona/pmm/config/pmm-agent.yaml:/usr/local/percona/pmm/config/pmm-agent.yaml<span class="w"> </span><span class="se">\</span>
 -v<span class="w"> </span>/etc/pmm-agent-key.pem:/etc/pmm-agent-key.pem:ro<span class="w"> </span><span class="se">\</span>
@@ -16656,7 +16656,7 @@ percona/pmm-client:3<span class="w"> </span><span class="se">\</span>
 </div>
 <div class="tabbed-block">
 <p>Store the encryption key and password in a Kubernetes secret, then reference them in your deployment:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
 <span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Secret</span>
 <span class="nt">metadata</span><span class="p">:</span>
 <span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pmm-agent-encryption-key</span>
@@ -16702,12 +16702,12 @@ percona/pmm-client:3<span class="w"> </span><span class="se">\</span>
 </div>
 </div>
 </div>
-<h2 id="migrate-from-an-unencrypted-configuration">Migrate from an unencrypted configuration<a class="headerlink" href="#migrate-from-an-unencrypted-configuration" title="Permanent link">&para;</a></h2>
+<h2 id="migrate-from-an-unencrypted-configuration">Migrate from an unencrypted configuration<a data-markdown-ignore class="headerlink" href="#migrate-from-an-unencrypted-configuration" title="Permanent link">&para;</a></h2>
 <p class="power-number">If PMM Client is already set up, you can enable encryption without re-registering the agent:</p>
 <ol>
 <li>
 <p>Generate an encryption key:</p>
-<div class="highlight"><pre><span></span><code>openssl<span class="w"> </span>genpkey<span class="w"> </span>-algorithm<span class="w"> </span>RSA<span class="w"> </span>-pkeyopt<span class="w"> </span>rsa_keygen_bits:4096<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>openssl<span class="w"> </span>genpkey<span class="w"> </span>-algorithm<span class="w"> </span>RSA<span class="w"> </span>-pkeyopt<span class="w"> </span>rsa_keygen_bits:4096<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-aes256<span class="w"> </span>-pass<span class="w"> </span>env:OPENSSL_PASSWORD<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-out<span class="w"> </span>/etc/pmm-agent-key.pem
 chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/etc/pmm-agent-key.pem
@@ -16715,7 +16715,7 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 </li>
 <li>
 <p>Stop PMM Client:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>stop<span class="w"> </span>pmm-agent
+<div class="language-bash highlight"><pre><span></span><code>systemctl<span class="w"> </span>stop<span class="w"> </span>pmm-agent
 </code></pre></div>
 </li>
 <li>
@@ -16723,27 +16723,27 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 </li>
 <li>
 <p>Restart PMM Client to apply the new encryption settings:
-    <div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>start<span class="w"> </span>pmm-agent
+    <div class="language-bash highlight"><pre><span></span><code>systemctl<span class="w"> </span>start<span class="w"> </span>pmm-agent
 </code></pre></div></p>
 </li>
 </ol>
 <p>PMM Client automatically encrypts the configuration file on the next save.</p>
-<h2 id="disable-encryption">Disable encryption<a class="headerlink" href="#disable-encryption" title="Permanent link">&para;</a></h2>
+<h2 id="disable-encryption">Disable encryption<a data-markdown-ignore class="headerlink" href="#disable-encryption" title="Permanent link">&para;</a></h2>
 <p class="power-number">To remove encryption and store the configuration file in plain text:</p>
 <ol>
 <li>Remove the encryption environment variables (<code>PMM_AGENT_CONFIG_FILE_KEY_FILE</code> and <code>PMM_AGENT_CONFIG_FILE_KEY_PASSWORD</code>) from your <a href="#deployment-examples">systemd, Docker, or Kubernetes configuration</a>.</li>
 <li>Restart PMM Client so it can decrypt the file and rewrite it in plain text while the key is still in memory. If you skip this step, the file remains encrypted and PMM Client won&rsquo;t be able to read it on future restarts.</li>
 </ol>
-<h2 id="verify-encryption-status">Verify encryption status<a class="headerlink" href="#verify-encryption-status" title="Permanent link">&para;</a></h2>
+<h2 id="verify-encryption-status">Verify encryption status<a data-markdown-ignore class="headerlink" href="#verify-encryption-status" title="Permanent link">&para;</a></h2>
 <p>Check whether a configuration file is encrypted by reading it directly:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Encrypted: shows binary content, not valid YAML</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Encrypted: shows binary content, not valid YAML</span>
 cat<span class="w"> </span>/usr/local/percona/pmm/config/pmm-agent.yaml
 
 <span class="c1"># You can also confirm with hexdump</span>
 head<span class="w"> </span>-c<span class="w"> </span><span class="m">100</span><span class="w"> </span>/usr/local/percona/pmm/config/pmm-agent.yaml<span class="w"> </span><span class="p">|</span><span class="w"> </span>hexdump<span class="w"> </span>-C
 </code></pre></div>
 <p>A plain-text file shows readable YAML. An encrypted file shows binary data.</p>
-<h2 id="key-management-best-practices">Key management best practices<a class="headerlink" href="#key-management-best-practices" title="Permanent link">&para;</a></h2>
+<h2 id="key-management-best-practices">Key management best practices<a data-markdown-ignore class="headerlink" href="#key-management-best-practices" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Back up keys</strong> separately from encrypted configuration files.</li>
 <li><strong>Use password protection</strong> for RSA private keys.</li>
@@ -16753,16 +16753,16 @@ head<span class="w"> </span>-c<span class="w"> </span><span class="m">100</span>
 <li><strong>Implement key rotation</strong> based on your compliance requirements.</li>
 <li><strong>Avoid embedding passwords</strong> in scripts or configuration files. Use environment files with restricted permissions or systemd credentials instead.</li>
 </ul>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
-<h3 id="unable-to-get-rsa-key-from-keyfile">&ldquo;unable to get RSA key from KeyFile&rdquo;<a class="headerlink" href="#unable-to-get-rsa-key-from-keyfile" title="Permanent link">&para;</a></h3>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h3 id="unable-to-get-rsa-key-from-keyfile">&ldquo;unable to get RSA key from KeyFile&rdquo;<a data-markdown-ignore class="headerlink" href="#unable-to-get-rsa-key-from-keyfile" title="Permanent link">&para;</a></h3>
 <p>Check that the key file path is correct and that the file is readable by the <code>pmm-agent</code> user. Make sure the file contains a valid RSA private key in PEM format.</p>
-<h3 id="pkcs8-incorrect-password">&ldquo;pkcs8: incorrect password&rdquo;<a class="headerlink" href="#pkcs8-incorrect-password" title="Permanent link">&para;</a></h3>
+<h3 id="pkcs8-incorrect-password">&ldquo;pkcs8: incorrect password&rdquo;<a data-markdown-ignore class="headerlink" href="#pkcs8-incorrect-password" title="Permanent link">&para;</a></h3>
 <p>Verify that the password is correct and that <code>PMM_AGENT_CONFIG_FILE_KEY_PASSWORD</code> (or <code>--config-file-key-password</code>) matches the password used to generate the key.</p>
-<h3 id="unable-to-rsa-unwrap-aes-key-cryptorsa-decryption-error">&ldquo;unable to RSA-unwrap AES key: crypto/rsa: decryption error&rdquo;<a class="headerlink" href="#unable-to-rsa-unwrap-aes-key-cryptorsa-decryption-error" title="Permanent link">&para;</a></h3>
+<h3 id="unable-to-rsa-unwrap-aes-key-cryptorsa-decryption-error">&ldquo;unable to RSA-unwrap AES key: crypto/rsa: decryption error&rdquo;<a data-markdown-ignore class="headerlink" href="#unable-to-rsa-unwrap-aes-key-cryptorsa-decryption-error" title="Permanent link">&para;</a></h3>
 <p>The configuration file was encrypted with a different key, or the file may be corrupted. Restore from a backup or regenerate the configuration.</p>
-<h3 id="no-valid-private-key-found-in-a-keyfile">&ldquo;no valid private key found in a KeyFile&rdquo;<a class="headerlink" href="#no-valid-private-key-found-in-a-keyfile" title="Permanent link">&para;</a></h3>
+<h3 id="no-valid-private-key-found-in-a-keyfile">&ldquo;no valid private key found in a KeyFile&rdquo;<a data-markdown-ignore class="headerlink" href="#no-valid-private-key-found-in-a-keyfile" title="Permanent link">&para;</a></h3>
 <p>The key file is not in the correct PEM format or may be corrupted. Regenerate the key file.</p>
-<h2 id="technical-specifications">Technical specifications<a class="headerlink" href="#technical-specifications" title="Permanent link">&para;</a></h2>
+<h2 id="technical-specifications">Technical specifications<a data-markdown-ignore class="headerlink" href="#technical-specifications" title="Permanent link">&para;</a></h2>
 <p>If you need cryptographic details for security audits or compliance reviews:</p>
 <ul>
 <li><strong>Encryption</strong>: AES-256-GCM (Galois/Counter Mode), 32-byte key, 12-byte nonce</li>

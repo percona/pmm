@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-version.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-version.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-version.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16406,9 +16406,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mysql-version">MySQL version<a class="headerlink" href="#mysql-version" title="Permanent link">&para;</a></h1>
+<h1 id="mysql-version">MySQL version<a data-markdown-ignore class="headerlink" href="#mysql-version" title="Permanent link">&para;</a></h1>
 <p>The <code>mysql_version</code> check reports when the release series of MySQL, Percona Server for MySQL, Percona XtraDB Cluster, MariaDB or Amazon RDS for MySQL has reached its end of life (EOL) or reaches it within six months, and otherwise when a newer release of the series is available.</p>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>The check works out the distribution and the running release series, such as 8.0, 8.4 or 10.11, and returns at most one finding per service:</p>
 <table>
 <thead>
@@ -16437,7 +16437,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p>A release series past its EOL gets only the EOL error. A newer release of that series doesn&rsquo;t fix the problem, so the check doesn&rsquo;t suggest one. For Amazon RDS for MySQL, the EOL findings say &ldquo;end of standard support&rdquo; instead of &ldquo;end of life&rdquo;.</p>
-<h3 id="distributions">Distributions<a class="headerlink" href="#distributions" title="Permanent link">&para;</a></h3>
+<h3 id="distributions">Distributions<a data-markdown-ignore class="headerlink" href="#distributions" title="Permanent link">&para;</a></h3>
 <p>The check reads the server variables with <code>SHOW VARIABLES</code> and identifies the distribution in this order:</p>
 <ol>
 <li><strong>MariaDB</strong>: <code>version</code> or <code>version_comment</code> contains <code>MariaDB</code>. A <code>5.5.5-</code> prefix on the version, which MariaDB adds for old replication clients, is ignored.</li>
@@ -16447,11 +16447,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Percona Server for MySQL</strong>: <code>version_comment</code> contains <code>Percona Server</code>.</li>
 <li><strong>MySQL</strong> (Oracle): anything else.</li>
 </ol>
-<h3 id="end-of-life-dates">End-of-life dates<a class="headerlink" href="#end-of-life-dates" title="Permanent link">&para;</a></h3>
+<h3 id="end-of-life-dates">End-of-life dates<a data-markdown-ignore class="headerlink" href="#end-of-life-dates" title="Permanent link">&para;</a></h3>
 <p>EOL versions no longer receive bug or security fixes from the vendor.</p>
 <p>The check doesn&rsquo;t report EOL for a series that isn&rsquo;t in its tables, such as a newer one that PMM doesn&rsquo;t know yet. Short-lived series, such as MySQL Innovation releases and MariaDB short-term releases, are added to the tables only once they have reached EOL.</p>
 <p>The EOL finding&rsquo;s labels show the running version (<code>current</code>), its series (<code>series</code>) and the EOL date (<code>eol_date</code>). The finding links to the lifecycle policy of its product: <a href="https://dev.mysql.com/doc/refman/8.4/en/mysql-releases.html">MySQL releases</a>, the <a href="https://www.percona.com/release-lifecycle-overview/">Percona release lifecycle</a> for Percona Server for MySQL and Percona XtraDB Cluster, the <a href="https://mariadb.org/about/#maintenance-policy">MariaDB maintenance policy</a>, or the <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html#MySQL.Concepts.VersionMgmt.ReleaseCalendar">Amazon RDS for MySQL release calendar</a>.</p>
-<h4 id="mysql-percona-server-for-mysql-and-percona-xtradb-cluster">MySQL, Percona Server for MySQL and Percona XtraDB Cluster<a class="headerlink" href="#mysql-percona-server-for-mysql-and-percona-xtradb-cluster" title="Permanent link">&para;</a></h4>
+<h4 id="mysql-percona-server-for-mysql-and-percona-xtradb-cluster">MySQL, Percona Server for MySQL and Percona XtraDB Cluster<a data-markdown-ignore class="headerlink" href="#mysql-percona-server-for-mysql-and-percona-xtradb-cluster" title="Permanent link">&para;</a></h4>
 <p>These dates come from the end of Extended Support in the <a href="https://www.oracle.com/us/support/library/lifetime-support-technology-069183.pdf">Oracle Lifetime Support Policy</a> for long-term series. An <a href="https://dev.mysql.com/doc/refman/8.4/en/mysql-releases.html">Innovation release</a> is supported until the next Innovation release ships.</p>
 <table>
 <thead>
@@ -16568,7 +16568,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h4 id="mariadb">MariaDB<a class="headerlink" href="#mariadb" title="Permanent link">&para;</a></h4>
+<h4 id="mariadb">MariaDB<a data-markdown-ignore class="headerlink" href="#mariadb" title="Permanent link">&para;</a></h4>
 <p>These dates come from the community end of life in the <a href="https://mariadb.org/about/#maintenance-policy">MariaDB maintenance policy</a>, and from <a href="https://endoflife.date/mariadb">endoflife.date</a> for short-term releases:</p>
 <table>
 <thead>
@@ -16696,7 +16696,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h4 id="amazon-rds-for-mysql">Amazon RDS for MySQL<a class="headerlink" href="#amazon-rds-for-mysql" title="Permanent link">&para;</a></h4>
+<h4 id="amazon-rds-for-mysql">Amazon RDS for MySQL<a data-markdown-ignore class="headerlink" href="#amazon-rds-for-mysql" title="Permanent link">&para;</a></h4>
 <p>For Amazon RDS for MySQL, the check uses the end of standard support from the <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html#MySQL.Concepts.VersionMgmt.ReleaseCalendar">RDS for MySQL release calendar</a>, and the finding says &ldquo;end of standard support&rdquo; instead of &ldquo;end of life&rdquo;. After that date, AWS runs the instance under <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/extended-support.html">Amazon RDS Extended Support</a>, which is charged, unless you turned Extended Support off for the instance. If you turn it off after that date, AWS upgrades the instance to the next supported major version. RDS for MariaDB uses the MariaDB dates.</p>
 <table>
 <thead>
@@ -16720,7 +16720,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="newer-releases">Newer releases<a class="headerlink" href="#newer-releases" title="Permanent link">&para;</a></h3>
+<h3 id="newer-releases">Newer releases<a data-markdown-ignore class="headerlink" href="#newer-releases" title="Permanent link">&para;</a></h3>
 <p>For a supported series, the check compares the version with the latest release of the same series that it knows of. The check never recommends a different series: a MySQL 8.4 server is compared only with the latest 8.4 release, and a MariaDB 10.11 server only with the latest 10.11 release. The finding shows the current version and the latest version (labels <code>current</code> and <code>latest</code>), and links to the release notes of that series for the product: MySQL, Percona Server for MySQL, Percona XtraDB Cluster or MariaDB. For Amazon RDS for MySQL, it links to the <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html">RDS for MySQL versions page</a>. It also notes that newer releases can include security fixes, and links to the vendor&rsquo;s security page, where you can check which vulnerabilities affect your current version: <a href="https://www.oracle.com/security-alerts/">Oracle security alerts</a> for MySQL, Percona Server for MySQL, Percona XtraDB Cluster and Amazon RDS for MySQL, and the <a href="https://mariadb.com/docs/server/security/cve/community-server">MariaDB Community Server CVE list</a> for MariaDB.</p>
 <p>The check knows the latest release of these series:</p>
 <table>
@@ -16754,7 +16754,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p>The check skips Amazon Aurora.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>If your series has reached its end of life, or reaches it soon, upgrade to a supported release series. For Percona Server for MySQL, follow the <a href="https://docs.percona.com/percona-server/8.4/upgrade.html">upgrade instructions</a>. You can&rsquo;t upgrade from 5.6 directly to 8.x: upgrade to the latest 5.7 first, following the <a href="https://docs.percona.com/percona-server/5.7/upgrade.html">5.7 upgrade instructions</a>. For more information, check out the <a href="https://www.percona.com/services/policies/percona-software-support-lifecycle">Percona software support lifecycle information</a>.</p>
 <p>Otherwise, upgrade to the latest release of your release series. To find out what changed in each release, read the release notes of your distribution:</p>
 <ul>
@@ -16764,7 +16764,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html">MySQL on Amazon RDS versions</a></li>
 <li><a href="https://mariadb.com/docs/release-notes">MariaDB release notes</a></li>
 </ul>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

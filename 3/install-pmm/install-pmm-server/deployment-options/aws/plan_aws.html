@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/aws/plan_aws.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/aws/plan_aws.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/aws/plan_aws.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16374,16 +16374,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="plan-pmm-server-deployment-from-aws">Plan PMM Server deployment from AWS<a class="headerlink" href="#plan-pmm-server-deployment-from-aws" title="Permanent link">&para;</a></h1>
+<h1 id="plan-pmm-server-deployment-from-aws">Plan PMM Server deployment from AWS<a data-markdown-ignore class="headerlink" href="#plan-pmm-server-deployment-from-aws" title="Permanent link">&para;</a></h1>
 <p>Deploy PMM Server with AWS Marketplace when you need a quick setup with pre-configured settings, integrated billing, and enterprise-grade security for your existing AWS infrastructure.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>Before you begin, ensure you have:</p>
 <ul>
 <li>an active AWS account with appropriate permissions</li>
 <li>IAM permissions to create and manage EC2 instances, storage, VPC and security groups</li>
 <li>understanding of AWS networking concepts (VPC, subnets, security group concepts)</li>
 </ul>
-<h2 id="choose-the-right-instance-size">Choose the right instance size<a class="headerlink" href="#choose-the-right-instance-size" title="Permanent link">&para;</a></h2>
+<h2 id="choose-the-right-instance-size">Choose the right instance size<a data-markdown-ignore class="headerlink" href="#choose-the-right-instance-size" title="Permanent link">&para;</a></h2>
 <p>Select an EC2 instance based on the number of hosts you plan to monitor. </p>
 <p>Start small and scale as your monitoring needs grow. EC2 instances can be resized with minimal downtime.</p>
 <table>
@@ -16427,7 +16427,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="plan-storage">Plan storage<a class="headerlink" href="#plan-storage" title="Permanent link">&para;</a></h3>
+<h3 id="plan-storage">Plan storage<a data-markdown-ignore class="headerlink" href="#plan-storage" title="Permanent link">&para;</a></h3>
 <p>PMM Server stores all monitoring data in the <code>/home/admin/volume</code> partition. Plan storage based on the:</p>
 <ul>
 <li>number of monitored hosts</li>
@@ -16436,27 +16436,27 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>As a reference, the <a href="https://pmmdemo.percona.com/">PMM Demo</a> site consumes approximately 230 MB per host per day, which totals around 6.9 GB per host over a 30-day retention period.</p>
 <p>For 50 hosts with 30-day retention: 50 × 6.9 GB = 345 GB minimum storage. </p>
-<h3 id="storage-recommendations">Storage recommendations<a class="headerlink" href="#storage-recommendations" title="Permanent link">&para;</a></h3>
+<h3 id="storage-recommendations">Storage recommendations<a data-markdown-ignore class="headerlink" href="#storage-recommendations" title="Permanent link">&para;</a></h3>
 <ul>
 <li>include 20-30% buffer for unexpected spikes and growth</li>
 <li>use GP3 volumes for better price/performance than GP2</li>
 <li>consider higher IOPS for deployments with 100+ hosts</li>
 </ul>
-<h2 id="network-and-security-planning">Network and security planning<a class="headerlink" href="#network-and-security-planning" title="Permanent link">&para;</a></h2>
+<h2 id="network-and-security-planning">Network and security planning<a data-markdown-ignore class="headerlink" href="#network-and-security-planning" title="Permanent link">&para;</a></h2>
 <p>Plan your network configuration before deployment:</p>
 <p>Required ports:</p>
 <ul>
 <li>port <code>22</code> (SSH): Administrative access to the instance</li>
 <li>port <code>443</code> (HTTPS): Secure PMM web interface access</li>
 </ul>
-<h2 id="estimate-costs">Estimate costs<a class="headerlink" href="#estimate-costs" title="Permanent link">&para;</a></h2>
+<h2 id="estimate-costs">Estimate costs<a data-markdown-ignore class="headerlink" href="#estimate-costs" title="Permanent link">&para;</a></h2>
 <p>PMM Server software is free, but plan for AWS infrastructure costs depending on your instance size and storage needs.</p>
 <p>Use the <a href="https://calculator.aws/#/">AWS pricing calculator</a> to estimate monthly costs based on your planned configuration.</p>
-<h2 id="plan-backups">Plan backups<a class="headerlink" href="#plan-backups" title="Permanent link">&para;</a></h2>
+<h2 id="plan-backups">Plan backups<a data-markdown-ignore class="headerlink" href="#plan-backups" title="Permanent link">&para;</a></h2>
 <p>PMM Server uses a simple backup architecture - all monitoring data is stored in the <code>/home/admin/volume</code> partition, which means you only need to back up one EBS volume to protect all your PMM data. This simplifies your backup strategy and reduces complexity.</p>
 <p>When planning your deployment, consider that you&rsquo;ll need to create point-in-time snapshots of the EBS volume containing the <code>/home/admin/volume</code> partition. Plan for snapshot storage costs and determine your backup frequency and retention requirements.</p>
 <p>Follow the AWS documentation for <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ebs-creating-snapshot.html">Create Amazon EBS snapshots</a> to understand the backup process you&rsquo;ll implement after deployment.</p>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <p>Once you&rsquo;ve completed your planning:</p>
 <ul>
 <li><a href="deploy_aws.html">Deploy PMM Server</a> </li>

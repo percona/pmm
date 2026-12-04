@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_helm.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_helm.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_helm.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16226,7 +16226,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="upgrade-pmm-server-on-a-kubernetes-single-instance">Upgrade PMM Server on a Kubernetes single instance<a class="headerlink" href="#upgrade-pmm-server-on-a-kubernetes-single-instance" title="Permanent link">&para;</a></h1>
+<h1 id="upgrade-pmm-server-on-a-kubernetes-single-instance">Upgrade PMM Server on a Kubernetes single instance<a data-markdown-ignore class="headerlink" href="#upgrade-pmm-server-on-a-kubernetes-single-instance" title="Permanent link">&para;</a></h1>
 <p>Upgrade a single PMM Server instance deployed on Kubernetes with the <a href="https://github.com/percona/percona-helm-charts/tree/main/charts/pmm"><code>percona/pmm</code></a> chart when you want to move to a new PMM release. </p>
 <p>Percona releases new chart versions to update containers when:</p>
 <ul>
@@ -16234,7 +16234,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Significant changes are made</li>
 <li>Critical vulnerabilities are addressed</li>
 </ul>
-<h2 id="before-you-begin">Before you begin<a class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
+<h2 id="before-you-begin">Before you begin<a data-markdown-ignore class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
 <p class="power-number">Before starting the upgrade, complete these preparation steps:</p>
 <ol>
 <li>
@@ -16244,27 +16244,27 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>If your current version is PMM 3.9.1 or earlier and you use the built-in database, this upgrade also migrates your PMM Server data from PostgreSQL 14 to PostgreSQL 18, so the first start takes longer than usual. <a href="prepare_postgresql_14_removal.html#check-whether-this-affects-you">Prepare for the PostgreSQL migration</a>.</p>
 </li>
 </ol>
-<h2 id="upgrade-pmm-server">Upgrade PMM Server<a class="headerlink" href="#upgrade-pmm-server" title="Permanent link">&para;</a></h2>
+<h2 id="upgrade-pmm-server">Upgrade PMM Server<a data-markdown-ignore class="headerlink" href="#upgrade-pmm-server" title="Permanent link">&para;</a></h2>
 <p class="power-number">Follow these steps to upgrade your PMM Server while preserving your monitoring data and settings. You can restore from your backup if needed.</p>
 <ol>
 <li>
 <p>Update the Helm repository:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>update<span class="w"> </span>percona
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>update<span class="w"> </span>percona
 </code></pre></div>
 </li>
 <li>
 <p>Upgrade PMM:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml<span class="w"> </span>--set<span class="w"> </span>podSecurityContext.runAsGroup<span class="o">=</span>null<span class="w"> </span>--set<span class="w"> </span>podSecurityContext.fsGroup<span class="o">=</span>null<span class="w"> </span>percona/pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml<span class="w"> </span>--set<span class="w"> </span>podSecurityContext.runAsGroup<span class="o">=</span>null<span class="w"> </span>--set<span class="w"> </span>podSecurityContext.fsGroup<span class="o">=</span>null<span class="w"> </span>percona/pmm
 </code></pre></div>
 </li>
 <li>
 <p>After the upgrade, verify that PMM Server is running correctly and all your data is accessible:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Check the logs for any errors:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>logs<span class="w"> </span>deployment/pmm-server
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>logs<span class="w"> </span>deployment/pmm-server
 </code></pre></div>
 </li>
 </ol>

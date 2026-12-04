@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/backup/mongodb-backup/restore_MongoDB_backups.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/backup/mongodb-backup/restore_MongoDB_backups.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/backup/mongodb-backup/restore_MongoDB_backups.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16238,7 +16238,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="restore-a-mongodb-backup">Restore a MongoDB backup<a class="headerlink" href="#restore-a-mongodb-backup" title="Permanent link">&para;</a></h1>
+<h1 id="restore-a-mongodb-backup">Restore a MongoDB backup<a data-markdown-ignore class="headerlink" href="#restore-a-mongodb-backup" title="Permanent link">&para;</a></h1>
 <p>MongoDB backups can only be restored to the same service they were created from. The target MongoDB version must match the version recorded in the backup artifact.</p>
 <p class="power-number">To restore a backup:</p>
 <ol>
@@ -16252,7 +16252,7 @@ This opens the <strong>Restore from backup</strong> dialog, with the <strong>Sam
 <p class="admonition-title">Important</p>
 <p>During restoring, PMM disables all the scheduled backup tasks for the current service. Remember to re-enable them manually after the restore.</p>
 </div>
-<h2 id="restore-to-a-new-cluster-manually">Restore to a new cluster manually<a class="headerlink" href="#restore-to-a-new-cluster-manually" title="Permanent link">&para;</a></h2>
+<h2 id="restore-to-a-new-cluster-manually">Restore to a new cluster manually<a data-markdown-ignore class="headerlink" href="#restore-to-a-new-cluster-manually" title="Permanent link">&para;</a></h2>
 <p class="power-number">To restore to a new cluster manually:</p>
 <ol>
 <li>Install MongoDB and Percona Backup for MongoDB 2.0.1 or later. Pay attention to the versions. To minimize potential incompatibility, use the same versions that were used for taking backups.
@@ -16279,11 +16279,11 @@ This opens the <strong>Restore from backup</strong> dialog, with the <strong>Sam
 <p>The easiest way to configure it is to create a config file, called, for example, <code>pbm_config.yaml</code>.</p>
 <p>For this, you can either copy the config from the source host or create a new one.</p>
 <p>To redirect the config output from the existing environment, use:
-<div class="highlight"><pre><span></span><code><span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">pbm config &gt;&gt; pbm_config.yaml</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">pbm config &gt;&gt; pbm_config.yaml</span>
 </code></pre></div>
 then copy the resulting file to the new environment.</p>
 <p>Here&rsquo;s an example of config file content for AWS S3-compatible storage:</p>
-<p><div class="highlight"><pre><span></span><code><span class="nt">storage</span><span class="p">:</span>
+<p><div class="language-yaml highlight"><pre><span></span><code><span class="nt">storage</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">s3</span>
 <span class="w">  </span><span class="nt">s3</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">us-west-2</span>
@@ -16296,7 +16296,7 @@ then copy the resulting file to the new environment.</p>
 The prefix name is the artifact name that appears in the <strong>Backup name</strong> column, under <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13.5 8H12v5l4.28 2.54.72-1.21-3.5-2.08zM13 3a9 9 0 0 0-9 9H1l3.96 4.03L9 12H6a7 7 0 0 1 7-7 7 7 0 0 1 7 7 7 7 0 0 1-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.9 8.9 0 0 0 13 21a9 9 0 0 0 9-9 9 9 0 0 0-9-9"/></svg></span> <strong>Backup &gt; All Backups</strong> page:</p>
 <p><img alt="!" src="../../images/backup_name.png" /> </p>
 <p>To implement the config, use the following command:
-    <div class="highlight"><pre><span></span><code><span class="l l-Scalar l-Scalar-Plain">pbm config --file pbm_config.yaml</span>
+    <div class="language-yaml highlight"><pre><span></span><code><span class="l l-Scalar l-Scalar-Plain">pbm config --file pbm_config.yaml</span>
 </code></pre></div></p>
 <p>For more information, see <strong>Restoring a backup into a new-environment</strong> in <a href="https://docs.percona.com/percona-backup-mongodb/latest/features/restore-new-env.html">the PBM documentation</a>.</p>
 </li>
@@ -16309,7 +16309,7 @@ The prefix name is the artifact name that appears in the <strong>Backup name</st
 <li>
 <p>For snapshot backups:</p>
 <p>a) run the following command:</p>
-<p><div class="highlight"><pre><span></span><code>pbm list
+<p><div class="language-text highlight"><pre><span></span><code>pbm list
   Backup snapshots: 2022-11-23T19:40:06Z [restore_to_time: 2021-01-13T15:53:40Z]
 </code></pre></div>
 b) provide the timestamp of the backup to the <code>pbm</code> command:</p>
@@ -16319,7 +16319,7 @@ b) provide the timestamp of the backup to the <code>pbm</code> command:</p>
 <li>
 <p>For PITR backups:</p>
 <p>a) run the following command:</p>
-<p><div class="highlight"><pre><span></span><code>  pbm list
+<p><div class="language-text highlight"><pre><span></span><code>  pbm list
   Backup snapshots:
     2022-11-23T19:40:06Z &lt;logical&gt; [restore_to_time: 2022-11-23T19:40:25Z]
     2022-11-23T19:45:07Z &lt;logical&gt; [restore_to_time: 2022-11-23T19:45:22Z]
@@ -16355,7 +16355,7 @@ b) provide the timestamp of the backup to the <code>pbm</code> command:</p>
 <p class="admonition-title">Important</p>
 <p>Make sure not to run pbm backup from the new environment while the Percona Backup for MongoDB config is pointing to the remote storage location of the original environment.</p>
 </div>
-<h3 id="restoring-from-a-sharded-cluster">Restoring from a sharded cluster<a class="headerlink" href="#restoring-from-a-sharded-cluster" title="Permanent link">&para;</a></h3>
+<h3 id="restoring-from-a-sharded-cluster">Restoring from a sharded cluster<a data-markdown-ignore class="headerlink" href="#restoring-from-a-sharded-cluster" title="Permanent link">&para;</a></h3>
 <p>Sharded cluster backups are supported and PMM handles the backup process end-to-end. However, restoring such artifacts is currently possible only via the CLI, using Percona Backup for MongoDB.</p>
 <p>For information on restoring sharded backups, check the <a href="https://docs.percona.com/percona-backup-mongodb/latest/usage/restore.html">PBM documentation</a></p>
 

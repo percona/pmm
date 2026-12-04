@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/develop-advisor-checks.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/develop-advisor-checks.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/develop-advisor-checks.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16578,21 +16578,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="develop-advisor-checks">Develop Advisor checks<a class="headerlink" href="#develop-advisor-checks" title="Permanent link">&para;</a></h1>
+<h1 id="develop-advisor-checks">Develop Advisor checks<a data-markdown-ignore class="headerlink" href="#develop-advisor-checks" title="Permanent link">&para;</a></h1>
 <p>When the built-in checks don&rsquo;t cover a rule that matters for your databases, for example an internal naming convention or a setting that your team requires, write your own check.</p>
 <p>You create custom checks in the PMM UI, and PMM runs them on your services together with the <a href="advisor-details.html">built-in checks</a>.</p>
 <p>A check queries your database, PMM metrics or Query Analytics, and turns the results into findings with a <a href="https://github.com/google/starlark-go">Starlark</a> script, which uses Python syntax.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p class="power-number">Before you create a check:</p>
 <ol>
 <li>Check that you have the <strong>Admin</strong> role. Only Admins can create, edit, clone, test and delete checks, because a check&rsquo;s queries run on your databases with the privileges of the PMM monitoring user. Editors can only view, run, enable and disable checks. Before you give other users access, review <a href="../admin/roles/index.html">the permissions of every role</a>.</li>
 <li>Check that the <strong>Advisors</strong> option is turned on under <strong>Configuration &gt; Settings &gt; Advisors</strong>.</li>
 <li>Check that PMM monitors at least one service of the technology that your check targets, so that you can test the check on it.</li>
 </ol>
-<h2 id="built-in-and-custom-checks">Built-in and custom checks<a class="headerlink" href="#built-in-and-custom-checks" title="Permanent link">&para;</a></h2>
+<h2 id="built-in-and-custom-checks">Built-in and custom checks<a data-markdown-ignore class="headerlink" href="#built-in-and-custom-checks" title="Permanent link">&para;</a></h2>
 <p>Before you write a check from scratch, look for a built-in check that already does most of what you need. In <strong>Advisors &gt; Catalog</strong>, the <strong>Source</strong> column shows <strong>Built-in</strong> for the checks that ship with PMM and <strong>Custom</strong> for the checks that you create.</p>
 <p>You can run, test and turn off checks of both kinds, and open, copy or clone their scripts. Only custom checks can be edited or deleted, so to adapt a built-in check, clone it and edit the copy. The scripts of the built-in checks are good examples to start from.</p>
-<h2 id="create-a-check">Create a check<a class="headerlink" href="#create-a-check" title="Permanent link">&para;</a></h2>
+<h2 id="create-a-check">Create a check<a data-markdown-ignore class="headerlink" href="#create-a-check" title="Permanent link">&para;</a></h2>
 <p>Create a check from scratch, or clone a built-in check that is close to what you need and adapt the copy.</p>
 <p class="power-number">To create a check:</p>
 <ol>
@@ -16623,7 +16623,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Click <strong>Save check</strong>. The check appears in the catalog as enabled, with <strong>Custom</strong> in the <strong>Source</strong> column.</p>
 </li>
 </ol>
-<h2 id="collect-the-data-that-the-check-needs">Collect the data that the check needs<a class="headerlink" href="#collect-the-data-that-the-check-needs" title="Permanent link">&para;</a></h2>
+<h2 id="collect-the-data-that-the-check-needs">Collect the data that the check needs<a data-markdown-ignore class="headerlink" href="#collect-the-data-that-the-check-needs" title="Permanent link">&para;</a></h2>
 <p>Decide which data your check needs, and add one query for each set of data. A query can read your database, through the PMM Client that monitors it, or the metrics and Query Analytics data that PMM Server stores.</p>
 <p class="power-number">To add a query to a check:</p>
 <ol>
@@ -16663,7 +16663,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ol>
 <p>The script receives the results in the order of the queries. To remove a query or a parameter, click its <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 3v1H4v2h1v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6h1V4h-5V3zM7 6h10v13H7zm2 2v9h2V8zm4 0v9h2V8z"/></svg></span> <strong>Remove query</strong> or <strong>Remove parameter</strong> icon.</p>
-<h2 id="write-the-check-script">Write the check script<a class="headerlink" href="#write-the-check-script" title="Permanent link">&para;</a></h2>
+<h2 id="write-the-check-script">Write the check script<a data-markdown-ignore class="headerlink" href="#write-the-check-script" title="Permanent link">&para;</a></h2>
 <p>Write the script that decides, from the query results, whether a service has an issue. Keep it fast: the script has 5 seconds to finish, and the whole check, including its queries, has 5 minutes.</p>
 <p>The script runs in a sandbox on PMM Server, so it can&rsquo;t read or write files or access the network.</p>
 <p>In the script, define a <code>check_context(docs, context)</code> function:</p>
@@ -16672,7 +16672,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><code>context</code> is a dictionary with <a href="#use-the-helper-functions">helper functions</a>.</li>
 </ul>
 <p>Indent the script with spaces, not tabs.</p>
-<h3 id="return-findings">Return findings<a class="headerlink" href="#return-findings" title="Permanent link">&para;</a></h3>
+<h3 id="return-findings">Return findings<a data-markdown-ignore class="headerlink" href="#return-findings" title="Permanent link">&para;</a></h3>
 <p>To tell PMM what the check found, return a list of findings, one for each issue. Each finding becomes a <strong>Failed</strong> insight.</p>
 <p>An empty list means that the check passed, and the service gets an <strong>OK</strong> insight. Learn <a href="advisors.html#understand-the-status-of-an-insight">what each insight status means</a>.</p>
 <p>Each finding is a dictionary with these keys:</p>
@@ -16685,7 +16685,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>PMM rejects any other severity, including the <code>emergency</code>, <code>alert</code>, <code>notice</code> and <code>debug</code> levels that earlier versions accepted, and the check gets the <strong>Error</strong> status.</p>
 <p>If the check can&rsquo;t evaluate the data, return a string or call <code>fail()</code> instead. The check then gets the <strong>Error</strong> status with your message.</p>
-<h3 id="report-one-finding-per-service">Report one finding per service<a class="headerlink" href="#report-one-finding-per-service" title="Permanent link">&para;</a></h3>
+<h3 id="report-one-finding-per-service">Report one finding per service<a data-markdown-ignore class="headerlink" href="#report-one-finding-per-service" title="Permanent link">&para;</a></h3>
 <p>To keep <strong>Advisors &gt; Insights</strong> easy to read, return one finding per service, or one per database for checks that examine per-database objects, rather than one finding per affected object.</p>
 <p>The list tells findings apart by their summary and labels, so per-object findings with the same summary fill the list with rows that look identical.</p>
 <p>To report several objects in one finding:</p>
@@ -16695,7 +16695,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>set labels such as <code>database</code> and <code>count</code></li>
 </ul>
 <p>If the check finds issues at different severity levels, return one finding per severity level.</p>
-<h3 id="use-the-helper-functions">Use the helper functions<a class="headerlink" href="#use-the-helper-functions" title="Permanent link">&para;</a></h3>
+<h3 id="use-the-helper-functions">Use the helper functions<a data-markdown-ignore class="headerlink" href="#use-the-helper-functions" title="Permanent link">&para;</a></h3>
 <p>Use the helper functions to debug your script and to handle versions and IP addresses without writing that logic yourself.</p>
 <p>To debug the script, call <code>print</code>: when you test the check, <strong>Script output</strong> shows what it wrote. To stop the check with an error, call <code>fail</code>.</p>
 <p>The <code>context</code> dictionary provides these functions:</p>
@@ -16707,7 +16707,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><code>ip_is_private(address)</code> returns <code>True</code> if the IP address is private, or if the network in CIDR notation, such as <code>10.0.0.0/8</code>, lies fully inside a private address block. It returns <code>False</code> if it isn&rsquo;t, and <code>None</code> if the argument isn&rsquo;t a valid address or network.</li>
 </ul>
 <p>Get a function from <code>context</code> before you call it, for example <code>parse_version = context.get("parse_version", fail)</code>.</p>
-<h3 id="try-an-example-check">Try an example check<a class="headerlink" href="#try-an-example-check" title="Permanent link">&para;</a></h3>
+<h3 id="try-an-example-check">Try an example check<a data-markdown-ignore class="headerlink" href="#try-an-example-check" title="Permanent link">&para;</a></h3>
 <p>To see how queries and a script work together, create a check that reports the MySQL version, the uptime and the recent load average of each MySQL service.</p>
 <p class="power-number">In the check form, set <strong>Technology</strong> to <strong>MySQL</strong>, then:</p>
 <ol>
@@ -16716,7 +16716,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Add a <code>METRICS_RANGE</code> query with the text <code>avg by (node_name) (avg_over_time(node_load1{node_name=~"{{.NodeName}}"}[5m]))</code>, and set its <code>range</code> parameter to <code>15m</code> and its <code>step</code> parameter to <code>5m</code>.</li>
 <li>
 <p>In <strong>Script</strong>, paste this script. It reads the results of the three queries from <code>docs[0]</code>, <code>docs[1]</code> and <code>docs[2]</code>, in the order that you added them. Each series of a <code>METRICS_RANGE</code> result holds its data points in <code>values</code>, as <code>[timestamp, value]</code> pairs:</p>
-<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">check_context</span><span class="p">(</span><span class="n">docs</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
+<div class="language-python highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">check_context</span><span class="p">(</span><span class="n">docs</span><span class="p">,</span> <span class="n">context</span><span class="p">):</span>
     <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
 
     <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">docs</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
@@ -16758,7 +16758,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Select a MySQL service in <strong>Test on service</strong> and click <strong>Test</strong>. <strong>Test results</strong> shows 3 findings: the version, the uptime and the load average.</p>
 </li>
 </ol>
-<h2 id="run-the-check-and-review-its-results">Run the check and review its results<a class="headerlink" href="#run-the-check-and-review-its-results" title="Permanent link">&para;</a></h2>
+<h2 id="run-the-check-and-review-its-results">Run the check and review its results<a data-markdown-ignore class="headerlink" href="#run-the-check-and-review-its-results" title="Permanent link">&para;</a></h2>
 <p class="power-number">Your check runs on every <a href="schedule-advisor-checks.html">schedule</a> set to <strong>All checks</strong>, together with the built-in checks. To see its results before the next scheduled run:</p>
 <ol>
 <li>Go to <strong>Advisors &gt; Catalog</strong>, find your check and click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M8.5 8.64 13.77 12 8.5 15.36zM6.5 5v14l11-7"/></svg></span> <strong>Run</strong> icon in its row.</li>
@@ -16766,7 +16766,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>To follow your check across all runs, click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2"/></svg></span> icon in one of its insights and select <strong>Filter by name</strong>.</li>
 </ol>
 <p>To make sure that the run reached all your services, check <a href="advisors.html#understand-the-coverage-numbers-of-a-run">the coverage numbers of the run</a> in <strong>Advisors &gt; Run history</strong>.</p>
-<h2 id="change-or-delete-a-check">Change or delete a check<a class="headerlink" href="#change-or-delete-a-check" title="Permanent link">&para;</a></h2>
+<h2 id="change-or-delete-a-check">Change or delete a check<a data-markdown-ignore class="headerlink" href="#change-or-delete-a-check" title="Permanent link">&para;</a></h2>
 <p>Change a custom check when your rules change, and delete it when you no longer need it.</p>
 <p>Built-in checks can&rsquo;t be changed or deleted: to adapt one, <a href="#create-a-check">clone it</a>, and turn off the original with its <strong>Status</strong> switch.</p>
 <p>In <strong>Advisors &gt; Catalog</strong>:</p>
@@ -16774,11 +16774,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.06 9 .94.94L5.92 19H5v-.92zm3.6-6c-.25 0-.51.1-.7.29l-1.83 1.83 3.75 3.75 1.83-1.83c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.2-.2-.45-.29-.71-.29m-3.6 3.19L3 17.25V21h3.75L17.81 9.94z"/></svg></span> <strong>Edit</strong> icon in a check&rsquo;s row, or <strong>Edit</strong> in its details pane, to change any field except <strong>Name</strong>. Test your changes before you click <strong>Save check</strong>.</li>
 <li>click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 3v1H4v2h1v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6h1V4h-5V3zM7 6h10v13H7zm2 2v9h2V8zm4 0v9h2V8z"/></svg></span> <strong>Delete</strong> icon in a check&rsquo;s row and confirm to delete the check. You can&rsquo;t undo the deletion.</li>
 </ul>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <p>Fix the most common problems with custom checks: no services to test on, tests that fail, and checks that you need to debug in the logs.</p>
-<h3 id="test-on-service-lists-no-services">Test on service lists no services<a class="headerlink" href="#test-on-service-lists-no-services" title="Permanent link">&para;</a></h3>
+<h3 id="test-on-service-lists-no-services">Test on service lists no services<a data-markdown-ignore class="headerlink" href="#test-on-service-lists-no-services" title="Permanent link">&para;</a></h3>
 <p>If <strong>Test on service</strong> lists no services, PMM doesn&rsquo;t monitor any service of the check&rsquo;s database type through a PMM Client. <a href="../install-pmm/install-pmm-client/connect-database/index.html">Add a service</a> of that type to PMM, or change the check&rsquo;s <strong>Technology</strong>. PMM Server&rsquo;s internal PostgreSQL database is never listed.</p>
-<h3 id="the-test-fails">The test fails<a class="headerlink" href="#the-test-fails" title="Permanent link">&para;</a></h3>
+<h3 id="the-test-fails">The test fails<a data-markdown-ignore class="headerlink" href="#the-test-fails" title="Permanent link">&para;</a></h3>
 <p class="power-number">If a test fails, find the cause:</p>
 <ol>
 <li>Read the error message. It shows the failed query or the script error, followed by the script&rsquo;s output.</li>
@@ -16786,26 +16786,26 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Check that the <strong>Advisors</strong> option is turned on under <strong>Configuration &gt; Settings &gt; Advisors</strong>.</li>
 <li>Check that the PMM Client of the service is connected. If it&rsquo;s too old for the check, <a href="../pmm-upgrade/upgrade_client.html">upgrade PMM Client</a> on that node, or test on another service.</li>
 </ol>
-<h3 id="find-the-check-logs">Find the check logs<a class="headerlink" href="#find-the-check-logs" title="Permanent link">&para;</a></h3>
+<h3 id="find-the-check-logs">Find the check logs<a data-markdown-ignore class="headerlink" href="#find-the-check-logs" title="Permanent link">&para;</a></h3>
 <p class="power-number">To find out why a check fails, read the <code>pmm-managed</code> logs on PMM Server. Every log line of the checks includes <code>component=checks</code>:</p>
 <ol>
 <li>
 <p>To follow the logs of a PMM Server that runs in Docker, run:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>tail<span class="w"> </span>-f<span class="w"> </span>pmm-managed
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>tail<span class="w"> </span>-f<span class="w"> </span>pmm-managed
 </code></pre></div>
 </li>
 <li>
 <p>To list only the check logs, filter the log file:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>grep<span class="w"> </span><span class="s2">&quot;component=checks&quot;</span><span class="w"> </span>/srv/logs/pmm-managed.log
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>grep<span class="w"> </span><span class="s2">&quot;component=checks&quot;</span><span class="w"> </span>/srv/logs/pmm-managed.log
 </code></pre></div>
 </li>
 <li>
 <p>If the logs don&rsquo;t show enough detail, set <code>PMM_DEBUG=1</code> on the PMM Server container to turn on verbose logging. Turn it off again when you&rsquo;re done, because verbose logs grow quickly and hide important messages.</p>
 </li>
 </ol>
-<h2 id="submit-feedback">Submit feedback<a class="headerlink" href="#submit-feedback" title="Permanent link">&para;</a></h2>
+<h2 id="submit-feedback">Submit feedback<a data-markdown-ignore class="headerlink" href="#submit-feedback" title="Permanent link">&para;</a></h2>
 <p>Tell us how we can improve developing and debugging checks: post your comments or questions on the <a href="https://forums.percona.com/c/percona-monitoring-and-management-pmm/pmm-3/84">Percona Forums</a>.</p>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="advisors.html">Run Advisor checks and review results</a></li>
 <li><a href="schedule-advisor-checks.html">Schedule Advisor checks</a></li>

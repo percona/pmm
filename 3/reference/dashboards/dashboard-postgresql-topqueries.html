@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-topqueries.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-topqueries.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-topqueries.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16424,13 +16424,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="postgresql-top-queries">PostgreSQL Top Queries<a class="headerlink" href="#postgresql-top-queries" title="Permanent link">&para;</a></h1>
+<h1 id="postgresql-top-queries">PostgreSQL Top Queries<a data-markdown-ignore class="headerlink" href="#postgresql-top-queries" title="Permanent link">&para;</a></h1>
 <p>This dashboard analyzes query performance across your PostgreSQL instances, helping you identify and optimize slow queries that impact database performance.</p>
 <p><img alt="PMM PostgreSQL Top Queries" src="../../images/PMM_PostgreSQL_Top_Queries.png" /></p>
-<h3 id="transactions-per-second">Transactions per Second<a class="headerlink" href="#transactions-per-second" title="Permanent link">&para;</a></h3>
+<h3 id="transactions-per-second">Transactions per Second<a data-markdown-ignore class="headerlink" href="#transactions-per-second" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of committed transactions for each PostgreSQL instance. The metric combines both regular and replicated transactions, displayed as operations per second with step interpolation for accurate counting between data points.</p>
 <p>Use this to monitor database activity levels and identify workload patterns across your instances. The table below the graph shows mean, max, and min values for each service.</p>
-<h3 id="top-10-slowest-queries">Top 10 Slowest Queries<a class="headerlink" href="#top-10-slowest-queries" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-slowest-queries">Top 10 Slowest Queries<a data-markdown-ignore class="headerlink" href="#top-10-slowest-queries" title="Permanent link">&para;</a></h3>
 <p>Displays queries with the highest average execution time across your PostgreSQL databases. Each row shows:</p>
 <ul>
 <li><strong>Service Name</strong>: PostgreSQL instance running the query</li>
@@ -16441,31 +16441,31 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>System queries and PostgreSQL internal operations (<code>pg_stat_*</code>, <code>pg_replication_slots</code>, etc.) are automatically filtered out to focus on application queries.</p>
 <p>The gauge visualization uses a gradient from green to red, making it easy to spot the worst-performing queries at a glance.</p>
 <p>Use this table to prioritize query optimization efforts for maximum performance impact.</p>
-<h3 id="top-10-time-spent">Top 10 time spent<a class="headerlink" href="#top-10-time-spent" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-time-spent">Top 10 time spent<a data-markdown-ignore class="headerlink" href="#top-10-time-spent" title="Permanent link">&para;</a></h3>
 <p>Shows queries that consumed the most total execution time across all your PostgreSQL services, ranked by cumulative time spent. </p>
 <p>Focus optimization efforts on the top queries in this list because reducing their execution time will have the biggest impact on overall system performance.</p>
-<h3 id="top-10-queries-executed-the-most">Top 10 Queries Executed the most<a class="headerlink" href="#top-10-queries-executed-the-most" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-queries-executed-the-most">Top 10 Queries Executed the most<a data-markdown-ignore class="headerlink" href="#top-10-queries-executed-the-most" title="Permanent link">&para;</a></h3>
 <p>Shows queries that ran most frequently across your PostgreSQL infrastructure, regardless of individual execution time. </p>
 <p>Monitor these for optimization opportunities because even small performance improvements to frequently-executed queries can significantly reduce overall system load.</p>
-<h3 id="top-10-queries-writing-the-most">Top 10 Queries writing the most<a class="headerlink" href="#top-10-queries-writing-the-most" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-queries-writing-the-most">Top 10 Queries writing the most<a data-markdown-ignore class="headerlink" href="#top-10-queries-writing-the-most" title="Permanent link">&para;</a></h3>
 <p>Shows queries that affected the most rows through write operations (INSERT, UPDATE, DELETE) across your services. </p>
 <p>Review these queries for efficiency because high row counts may indicate bulk operations that could benefit from batching or optimization to reduce lock contention.</p>
-<h3 id="top-10-queries-affected-the-most-rows">Top 10 Queries Affected the most rows<a class="headerlink" href="#top-10-queries-affected-the-most-rows" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-queries-affected-the-most-rows">Top 10 Queries Affected the most rows<a data-markdown-ignore class="headerlink" href="#top-10-queries-affected-the-most-rows" title="Permanent link">&para;</a></h3>
 <p>Shows queries that processed the largest number of rows (both read and write operations) across all your PostgreSQL services. </p>
 <p>Investigate these queries for potential optimization because they represent the highest data processing workload and may benefit from indexing or query restructuring.</p>
-<h3 id="top-10-user-executed-the-most-queries">Top 10 User Executed the most queries<a class="headerlink" href="#top-10-user-executed-the-most-queries" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-user-executed-the-most-queries">Top 10 User Executed the most queries<a data-markdown-ignore class="headerlink" href="#top-10-user-executed-the-most-queries" title="Permanent link">&para;</a></h3>
 <p>Shows which database users generated the most query activity across your PostgreSQL infrastructure. </p>
 <p>Use this to identify heavy database users and understand usage patterns that may require capacity planning or access optimization.</p>
-<h3 id="top-10-cpu-intensive-queries">Top 10 CPU Intensive Queries<a class="headerlink" href="#top-10-cpu-intensive-queries" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-cpu-intensive-queries">Top 10 CPU Intensive Queries<a data-markdown-ignore class="headerlink" href="#top-10-cpu-intensive-queries" title="Permanent link">&para;</a></h3>
 <p>Shows queries that consumed the most total CPU time (user + system) across your PostgreSQL services. Requires <code>pg_stat_monitor</code>.</p>
 <p>Use this to identify queries driving CPU pressure during high-load incidents. Focus optimization on the top entries, reducing CPU time for these queries will have the most direct impact on server headroom.</p>
-<h3 id="top-10-memory-intensive-queries">Top 10 Memory Intensive Queries<a class="headerlink" href="#top-10-memory-intensive-queries" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-memory-intensive-queries">Top 10 Memory Intensive Queries<a data-markdown-ignore class="headerlink" href="#top-10-memory-intensive-queries" title="Permanent link">&para;</a></h3>
 <p>Shows queries that wrote the most data to temporary blocks, indicating high memory spill to disk. High temp block usage means the query exceeded available <code>work_mem</code> and had to offload intermediate results to disk. Requires <code>pg_stat_statements</code> or <code>pg_stat_monitor</code>.</p>
 <p>Use this to find queries that would benefit from increased <code>work_mem</code> or query restructuring to reduce sort and hash operations.</p>
-<h3 id="top-10-queries-by-io-wait">Top 10 Queries by I/O Wait<a class="headerlink" href="#top-10-queries-by-io-wait" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-queries-by-io-wait">Top 10 Queries by I/O Wait<a data-markdown-ignore class="headerlink" href="#top-10-queries-by-io-wait" title="Permanent link">&para;</a></h3>
 <p>Shows queries that spent the most time waiting on disk reads and writes. High I/O wait time indicates queries that are bottlenecked on storage rather than CPU or memory. Requires <code>track_io_timing = on</code>.</p>
 <p>Use this to identify candidates for indexing, partition pruning, or caching improvements.</p>
-<h3 id="top-10-queries-by-shared-block-reads-sequential-scan-indicator">Top 10 Queries by Shared Block Reads (Sequential Scan Indicator)<a class="headerlink" href="#top-10-queries-by-shared-block-reads-sequential-scan-indicator" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-queries-by-shared-block-reads-sequential-scan-indicator">Top 10 Queries by Shared Block Reads (Sequential Scan Indicator)<a data-markdown-ignore class="headerlink" href="#top-10-queries-by-shared-block-reads-sequential-scan-indicator" title="Permanent link">&para;</a></h3>
 <p>Shows queries with the highest average shared block reads per execution, serving as a sequential scan indicator. A high value suggests the query is reading large portions of a table rather than using an index. Requires <code>pg_stat_statements</code> or <code>pg_stat_monitor</code>.</p>
 <p>Use this to find queries that are likely missing indexes or that would benefit from query restructuring to avoid full table scans.</p>
 

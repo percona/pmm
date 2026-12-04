@@ -115,7 +115,7 @@ Silences default to today’s current date and have a default duration of two ho
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/alert/silence_alerts.md"></head>
   
   
     
@@ -125,7 +125,7 @@ Silences default to today’s current date and have a default duration of two ho
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/alert/silence_alerts.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/alert/silence_alerts.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16337,13 +16337,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="silence-alerts">Silence alerts<a class="headerlink" href="#silence-alerts" title="Permanent link">&para;</a></h1>
+<h1 id="silence-alerts">Silence alerts<a data-markdown-ignore class="headerlink" href="#silence-alerts" title="Permanent link">&para;</a></h1>
 <p>Create a silence when you want to suppress/stop alerts and their associated notifications for a very specific amount of time. 
 Silences default to today’s current date and have a default duration of two hours.</p>
 <p>You can also schedule a silence for a future date and time. This is referred to as a <code>Pending</code> silence, which can be observed on the Silences page.</p>
 <p>During a silence, PMM continues to track metrics but does not trigger alerts or send notifications to any specified contact points. Once the silence expires alerts and notifications will resume.</p>
 <p>Silenced alerts are still recorded under <strong>Alerting &gt; Fired Alerts</strong> so that you can review them later. Silenced alerts show up as <strong>Suppressed</strong> and are disabled for as long as it&rsquo;s specified in the <strong>Silence Duration</strong>, or until you remove a silence.</p>
-<h2 id="using-silences">Using silences<a class="headerlink" href="#using-silences" title="Permanent link">&para;</a></h2>
+<h2 id="using-silences">Using silences<a data-markdown-ignore class="headerlink" href="#using-silences" title="Permanent link">&para;</a></h2>
 <p>You can silence an alert by creating a silence from the <strong>Alerts &gt; Silences</strong> page.  Here you define labels that match the alert that you want to silence.</p>
 <p class="power-number">To create a new silence:</p>
 <ol>
@@ -16356,22 +16356,22 @@ Silences default to today’s current date and have a default duration of two ho
 <li>Click <strong>Save silence</strong>.</li>
 </ol>
 <p>For more information on working with silences, see <a href="https://grafana.com/docs/grafana/latest/alerting/manage-notifications/create-silence/">About alerting silences</a> in the Grafana documentation.</p>
-<h2 id="alerting-compatibility">Alerting compatibility<a class="headerlink" href="#alerting-compatibility" title="Permanent link">&para;</a></h2>
-<h3 id="template-compatibility-with-pmm-2">Template compatibility with PMM 2<a class="headerlink" href="#template-compatibility-with-pmm-2" title="Permanent link">&para;</a></h3>
+<h2 id="alerting-compatibility">Alerting compatibility<a data-markdown-ignore class="headerlink" href="#alerting-compatibility" title="Permanent link">&para;</a></h2>
+<h3 id="template-compatibility-with-pmm-2">Template compatibility with PMM 2<a data-markdown-ignore class="headerlink" href="#template-compatibility-with-pmm-2" title="Permanent link">&para;</a></h3>
 <p>After upgrading from the latest PMM 2 version to PMM 3, you will find all your alert templates under <strong>Alerting &gt; Alert rule templates</strong>.</p>
 <p>If you have any templates available in the <code>/srv/ia/templates</code> folder, make sure to transfer them to <code>/srv/alerting/templates</code> as PMM 3 will look for custom templates in this location.</p>
-<h3 id="template-compatibility-with-other-alerting-tools">Template compatibility with other alerting tools<a class="headerlink" href="#template-compatibility-with-other-alerting-tools" title="Permanent link">&para;</a></h3>
+<h3 id="template-compatibility-with-other-alerting-tools">Template compatibility with other alerting tools<a data-markdown-ignore class="headerlink" href="#template-compatibility-with-other-alerting-tools" title="Permanent link">&para;</a></h3>
 <p class="power-number">If you have existing YAML alert templates that you want to leverage in Percona Alerting:</p>
 <ol>
 <li>Go to <strong>Alerts &gt; Alert templates</strong> tab and click <strong>Add template</strong> at the top right-hand side of the table.</li>
 <li>Upload a local .yaml file that contains the definition of one or more alert templates then click <strong>Add</strong>. Alert templates added in bulk will be displayed individually on <strong>Alert rule templates</strong> page.</li>
 </ol>
-<h4 id="script-commands">Script commands<a class="headerlink" href="#script-commands" title="Permanent link">&para;</a></h4>
+<h4 id="script-commands">Script commands<a data-markdown-ignore class="headerlink" href="#script-commands" title="Permanent link">&para;</a></h4>
 <p>The default command for migrating rules is:
-<div class="highlight"><pre><span></span><code><span class="l l-Scalar l-Scalar-Plain">python3 ia_migration.py -u admin -p admin</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="l l-Scalar l-Scalar-Plain">python3 ia_migration.py -u admin -p admin</span>
 </code></pre></div>
 To see all the available options, check the scrip help using <code>ia_migration.py -h</code></p>
-<h4 id="script-prerequisites">Script prerequisites<a class="headerlink" href="#script-prerequisites" title="Permanent link">&para;</a></h4>
+<h4 id="script-prerequisites">Script prerequisites<a data-markdown-ignore class="headerlink" href="#script-prerequisites" title="Permanent link">&para;</a></h4>
 <ul>
 <li>Python version 3.x, which you can download from <a href="https://www.python.org/downloads/">Python Downloads centre</a>.</li>
 <li><a href="https://requests.readthedocs.io/en/latest/user/install/#install">Requests library</a>, which you can install with the following command: <code>pip3 install requests</code>.</li>

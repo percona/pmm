@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_podman.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_podman.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_podman.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16226,8 +16226,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="manual-upgrade-upgrade-pmm-server-using-podman">Manual upgrade: Upgrade PMM Server using Podman<a class="headerlink" href="#manual-upgrade-upgrade-pmm-server-using-podman" title="Permanent link">&para;</a></h1>
-<h2 id="before-you-begin">Before you begin<a class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
+<h1 id="manual-upgrade-upgrade-pmm-server-using-podman">Manual upgrade: Upgrade PMM Server using Podman<a data-markdown-ignore class="headerlink" href="#manual-upgrade-upgrade-pmm-server-using-podman" title="Permanent link">&para;</a></h1>
+<h2 id="before-you-begin">Before you begin<a data-markdown-ignore class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
 <p class="power-number">Before starting the upgrade, complete these preparation steps to ensure you can recover your system if needed and confirm compatibility with the new version:</p>
 <ol>
 <li>
@@ -16235,7 +16235,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Verify your current PMM version: Check your current PMM version by navigating to <strong>Configuration &gt; Updates</strong> or by running the following command: </p>
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 curl<span class="w"> </span>-ku<span class="w"> </span>admin:admin<span class="w"> </span>https://localhost/v1/version
 </code></pre></div>
 </li>
@@ -16243,33 +16243,33 @@ curl<span class="w"> </span>-ku<span class="w"> </span>admin:admin<span class="w
 <p>If your current version is PMM 3.9.1 or earlier and you use the built-in database, this upgrade also migrates your PMM Server data from PostgreSQL 14 to PostgreSQL 18, so the first start takes longer than usual. <a href="prepare_postgresql_14_removal.html#check-whether-this-affects-you">Prepare for the PostgreSQL migration</a>.</p>
 </li>
 </ol>
-<h2 id="upgrade-steps">Upgrade steps<a class="headerlink" href="#upgrade-steps" title="Permanent link">&para;</a></h2>
+<h2 id="upgrade-steps">Upgrade steps<a data-markdown-ignore class="headerlink" href="#upgrade-steps" title="Permanent link">&para;</a></h2>
 <p class="power-number">Follow these steps to upgrade your PMM Server while preserving your monitoring data and settings. In case of any issues, you can restore your system using the backup created in the preparation steps.</p>
 <ol>
 <li>
 <p>Update PMM version by editing the PMM Server environment file. Replace 3.0.0 with your target version number:</p>
-<div class="highlight"><pre><span></span><code>sed<span class="w"> </span>-i<span class="w"> </span><span class="s2">&quot;s/PMM_IMAGE=.*/PMM_IMAGE=docker.io/percona/pmm-server:3.0.0/g&quot;</span><span class="w"> </span>~/.config/systemd/user/pmm-server.env
+<div class="language-sh highlight"><pre><span></span><code>sed<span class="w"> </span>-i<span class="w"> </span><span class="s2">&quot;s/PMM_IMAGE=.*/PMM_IMAGE=docker.io/percona/pmm-server:3.0.0/g&quot;</span><span class="w"> </span>~/.config/systemd/user/pmm-server.env
 </code></pre></div>
 </li>
 <li>
 <p>Pre-pull the new image to ensure a faster restart:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>~/.config/systemd/user/pmm-server.env
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>~/.config/systemd/user/pmm-server.env
 podman<span class="w"> </span>pull<span class="w"> </span><span class="si">${</span><span class="nv">PMM_IMAGE</span><span class="si">}</span>
 </code></pre></div>
 </li>
 <li>
 <p>Restart PMM Server:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>restart<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>restart<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>After the upgrade, verify that PMM Server is running correctly:</p>
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span>ps<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span>ps<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Check the logs for any errors:</p>
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span>logs<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span>logs<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 </ol>

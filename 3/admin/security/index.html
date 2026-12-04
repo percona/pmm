@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/admin/security/index.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/admin/security/index.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/admin/security/index.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16202,7 +16202,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="about-security-in-pmm">About security in PMM<a class="headerlink" href="#about-security-in-pmm" title="Permanent link">&para;</a></h1>
+<h1 id="about-security-in-pmm">About security in PMM<a data-markdown-ignore class="headerlink" href="#about-security-in-pmm" title="Permanent link">&para;</a></h1>
 <p>By default, PMM ships with a self-signed certificate to enable usage out of the box. While this does enable users to have encrypted connections between clients (database clients and web/API clients) and the PMM Server, it shouldn&rsquo;t be considered a properly secured connection.  </p>
 <p>Taking the following precautions will ensure that you are truly secure:</p>
 <ul>
@@ -16215,7 +16215,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="client_config_encryption.html">Encrypt the PMM Client configuration file</a> to protect stored credentials on client hosts</li>
 <li><a href="credentials_as_files.html">Provide PMM Server credentials in files</a> to keep PMM Server&rsquo;s passwords out of the container settings</li>
 </ul>
-<h2 id="manually-configure-the-postgresql-grafana-datasource">Manually configure the PostgreSQL Grafana datasource<a class="headerlink" href="#manually-configure-the-postgresql-grafana-datasource" title="Permanent link">&para;</a></h2>
+<h2 id="manually-configure-the-postgresql-grafana-datasource">Manually configure the PostgreSQL Grafana datasource<a data-markdown-ignore class="headerlink" href="#manually-configure-the-postgresql-grafana-datasource" title="Permanent link">&para;</a></h2>
 <p>Starting with PMM 3.9.0, PMM no longer provisions a PostgreSQL Grafana datasource by default. If you need to query PMM&rsquo;s internal PostgreSQL database directly, you can add the datasource manually.</p>
 <p>To prevent unauthorized data modification, configure the datasource with a database user that has <strong>SELECT</strong>-only permissions.</p>
 <p class="power-number">To add the PostgreSQL datasource:</p>

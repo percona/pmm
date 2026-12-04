@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-clustersync-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-clustersync-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-clustersync-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16458,11 +16458,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-clustersync-details">MongoDB ClusterSync Details<a class="headerlink" href="#mongodb-clustersync-details" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-clustersync-details">MongoDB ClusterSync Details<a data-markdown-ignore class="headerlink" href="#mongodb-clustersync-details" title="Permanent link">&para;</a></h1>
 <p>This dashboard follows a migration that Percona ClusterSync for MongoDB (PCSM) runs from a source MongoDB cluster to a target cluster, for example from MongoDB Atlas to Percona Server for MongoDB. It shows the source cluster, PCSM, and the target cluster side by side, so you can check the sync and its impact on both clusters in one place.</p>
 <p>Use it to confirm that the migration is healthy and doesn&rsquo;t overload the source or the target, to follow replication progress, and to find where a slow or stuck sync is losing time.</p>
 <p><img alt="MongoDB ClusterSync Details dashboard" src="../../images/PMM_MongoDB_ClusterSync_Details.png" /></p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>To populate every panel of this dashboard, make sure that:</p>
 <ul>
 <li>PCSM 1.0.0 or later is running. PMM does not support earlier PCSM versions.</li>
@@ -16472,7 +16472,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>The PMM monitoring user has the <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html#step-1-set-up-mongodb-monitoring-permissions">required privileges</a>, including the <code>read</code> role on the <code>local</code> database, which the oplog window panels need.</li>
 </ul>
 <p>If PMM monitors at least one MongoDB service, open the dashboard from <strong>MongoDB &gt; ClusterSync</strong>. Otherwise, go to <strong>All dashboards &gt; Browse all dashboards</strong> and open <strong>MongoDB ClusterSync Details</strong> in the <strong>MongoDB</strong> folder.</p>
-<h2 id="work-through-the-dashboard">Work through the dashboard<a class="headerlink" href="#work-through-the-dashboard" title="Permanent link">&para;</a></h2>
+<h2 id="work-through-the-dashboard">Work through the dashboard<a data-markdown-ignore class="headerlink" href="#work-through-the-dashboard" title="Permanent link">&para;</a></h2>
 <p>The dashboard is organized as four questions that you answer from top to bottom. Stop as soon as everything is green.</p>
 <p class="power-number">To check a migration:</p>
 <ol>
@@ -16490,7 +16490,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>The source oplog window stays far above the lag.</li>
 <li>Target disk usage stays below 80%.</li>
 </ul>
-<h2 id="filters">Filters<a class="headerlink" href="#filters" title="Permanent link">&para;</a></h2>
+<h2 id="filters">Filters<a data-markdown-ignore class="headerlink" href="#filters" title="Permanent link">&para;</a></h2>
 <p>Use the filters at the top of the dashboard to select what to show:</p>
 <ul>
 <li><strong>Source Cluster</strong>: The MongoDB cluster that PCSM replicates from.</li>
@@ -16498,11 +16498,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Target Cluster</strong>: The MongoDB cluster that PCSM replicates to.</li>
 </ul>
 <p>The <strong>Source Cluster</strong> and <strong>Target Cluster</strong> lists show the <code>cluster</code> label of the MongoDB services that PMM monitors. A cluster that is added without <code>--cluster</code> doesn&rsquo;t appear in these lists.</p>
-<h2 id="panels-that-show-only-the-active-instance">Panels that show only the active instance<a class="headerlink" href="#panels-that-show-only-the-active-instance" title="Permanent link">&para;</a></h2>
+<h2 id="panels-that-show-only-the-active-instance">Panels that show only the active instance<a data-markdown-ignore class="headerlink" href="#panels-that-show-only-the-active-instance" title="Permanent link">&para;</a></h2>
 <p>In a high availability (HA) group, only the ACTIVE PCSM instance replicates data. The lag, change replication, initial sync, and pipeline panels show the ACTIVE instance only. The <strong>4 · Are the ClusterSync instances healthy?</strong> row shows every instance.</p>
-<h2 id="migration-health">Migration health<a class="headerlink" href="#migration-health" title="Permanent link">&para;</a></h2>
+<h2 id="migration-health">Migration health<a data-markdown-ignore class="headerlink" href="#migration-health" title="Permanent link">&para;</a></h2>
 <p>The <strong>1 · Is the migration healthy?</strong> row has three columns: the source cluster on the left, PCSM in the middle, and the target cluster on the right. The header of each cluster column links to the <a href="dashboard-mongodb-replset-summary.html">MongoDB ReplSet Summary</a> and <a href="dashboard-mongodb-cluster-summary.html">MongoDB Sharded Cluster Summary</a> dashboards for that cluster.</p>
-<h3 id="source-cluster">Source cluster<a class="headerlink" href="#source-cluster" title="Permanent link">&para;</a></h3>
+<h3 id="source-cluster">Source cluster<a data-markdown-ignore class="headerlink" href="#source-cluster" title="Permanent link">&para;</a></h3>
 <p>The source column shows whether the source is healthy and how much load the sync puts on it:</p>
 <ul>
 <li><strong>Members Down</strong>: Shows the number of source members that PMM reports as down.</li>
@@ -16512,7 +16512,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Operations</strong>: Shows operations per second on the source. During the initial clone, this includes the PCSM reads. Source writes are the changes that PCSM must replicate.</li>
 <li><strong>Operation Latency</strong>: Shows the average latency of the slowest source member by operation type. A rise that starts with the sync means that PCSM affects production traffic on the source.</li>
 </ul>
-<h3 id="clustersync">ClusterSync<a class="headerlink" href="#clustersync" title="Permanent link">&para;</a></h3>
+<h3 id="clustersync">ClusterSync<a data-markdown-ignore class="headerlink" href="#clustersync" title="Permanent link">&para;</a></h3>
 <p>The middle column shows the state of the sync:</p>
 <ul>
 <li><strong>Instances Up</strong>: Shows whether PMM can collect metrics from each PCSM instance. <strong>DOWN</strong> means that PCSM is not running or its metrics endpoint is not reachable. <strong>unknown</strong> means that PMM has no data for the instance, for example because its host or PMM Client is down. Click a value to open the <a href="dashboard-node-summary.html">Node Summary</a> dashboard for that host.</li>
@@ -16522,7 +16522,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Lag Time</strong>: Shows the replication lag and the initial sync lag over time.</li>
 <li><strong>Change Events Rate</strong>: Shows change events read from the source and applied to the target per second. <strong>Read</strong> can stay above <strong>Applied</strong> without a backlog, because PCSM skips some events without counting them as applied, such as replayed events and events for excluded namespaces. A backlog shows as growing queues in the <strong>3 · Why is replication slow or stuck?</strong> row.</li>
 </ul>
-<h3 id="target-cluster">Target cluster<a class="headerlink" href="#target-cluster" title="Permanent link">&para;</a></h3>
+<h3 id="target-cluster">Target cluster<a data-markdown-ignore class="headerlink" href="#target-cluster" title="Permanent link">&para;</a></h3>
 <p>The target column shows whether the target keeps up with the PCSM writes:</p>
 <ul>
 <li><strong>Members Down</strong>: Shows the number of target members that PMM reports as down.</li>
@@ -16533,7 +16533,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Operation Latency</strong>: Shows the average latency of the slowest target member by operation type. High write latency is the most common reason that the lag grows.</li>
 </ul>
 <p><strong>Disk Space Used</strong> reads filesystem metrics from <code>node_exporter</code>. It doesn&rsquo;t know which mount holds the MongoDB data, so it reports the fullest filesystem on each host. For members without <code>node_exporter</code>, the panel falls back to the filesystem size that MongoDB reports. The fallback requires the service to be added with <a href="../../use/commands/pmm-admin/add.html#collector-flags"><code>--enable-all-collectors</code></a>.</p>
-<h2 id="replication-progress">Replication progress<a class="headerlink" href="#replication-progress" title="Permanent link">&para;</a></h2>
+<h2 id="replication-progress">Replication progress<a data-markdown-ignore class="headerlink" href="#replication-progress" title="Permanent link">&para;</a></h2>
 <p>The <strong>2 · Is replication progressing?</strong> row shows the progress of the initial clone of the source data, and the lag against the source oplog window:</p>
 <ul>
 <li><strong>Copy Progress</strong>: Shows the share of the estimated data size that PCSM has copied to the target.</li>
@@ -16544,7 +16544,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Lag vs Source Oplog Window</strong>: Shows the PCSM replication lag and initial sync lag against the smallest source oplog window, on a logarithmic scale. Keep the oplog window line far above both lag lines.</li>
 </ul>
 <p>The copy counters belong to each PCSM process, and PCSM resets them when it restarts or fails over. <strong>Copy Progress</strong> is accurate only for an uninterrupted clone. If an instance becomes ACTIVE after a restart or failover, the copy panels show <strong>No clone data in this process</strong> for it.</p>
-<h2 id="replication-bottlenecks">Replication bottlenecks<a class="headerlink" href="#replication-bottlenecks" title="Permanent link">&para;</a></h2>
+<h2 id="replication-bottlenecks">Replication bottlenecks<a data-markdown-ignore class="headerlink" href="#replication-bottlenecks" title="Permanent link">&para;</a></h2>
 <p>The collapsed <strong>3 · Why is replication slow or stuck?</strong> row shows where events wait inside the PCSM replication pipeline. Expand it when the lag grows or the sync stalls.</p>
 <p>PCSM reads change events from the source, and a dispatcher routes each event to a replication worker. Each worker groups events into bulk writes and flushes them to the target. By default, PCSM starts one worker per CPU core.</p>
 <p>The row shows the following panels for the ACTIVE instance:</p>
@@ -16558,7 +16558,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>The same row shows the event queue, events applied, and flush duration of individual workers, with the 10 busiest workers in each panel. One worker far above the others points to a hot collection or document.</p>
 <p>PCSM reports worker metrics only after it routes its first change event, so the worker panels show <code>0</code> during the initial clone and while the source has no writes. The flush panels show <strong>Waiting for first flush</strong> until PCSM writes its first bulk to the target.</p>
-<h2 id="clustersync-instance-health">ClusterSync instance health<a class="headerlink" href="#clustersync-instance-health" title="Permanent link">&para;</a></h2>
+<h2 id="clustersync-instance-health">ClusterSync instance health<a data-markdown-ignore class="headerlink" href="#clustersync-instance-health" title="Permanent link">&para;</a></h2>
 <p>The <strong>4 · Are the ClusterSync instances healthy?</strong> row shows every PCSM instance, whether it is ACTIVE or STANDBY.</p>
 <p>The following panels show availability and HA roles:</p>
 <ul>
@@ -16574,7 +16574,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>File Descriptors</strong>: Shows open and maximum file descriptors.</li>
 <li><strong>Goroutines and Threads</strong>, <strong>Go Heap</strong>, and <strong>GC Pause Duration</strong>: Show the Go runtime state of each process. Steady growth of goroutines or heap points to a leak.</li>
 </ul>
-<h2 id="panels-with-no-data">Panels with no data<a class="headerlink" href="#panels-with-no-data" title="Permanent link">&para;</a></h2>
+<h2 id="panels-with-no-data">Panels with no data<a data-markdown-ignore class="headerlink" href="#panels-with-no-data" title="Permanent link">&para;</a></h2>
 <p>Most empty panels come from the monitoring setup, not from the migration. The following table lists the messages that the panels show and how to fix them:</p>
 <table>
 <thead>

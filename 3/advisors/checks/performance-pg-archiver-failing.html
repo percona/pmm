@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/performance-pg-archiver-failing.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/performance-pg-archiver-failing.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/performance-pg-archiver-failing.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,24 +16250,24 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="postgresql-archiver-is-failing">PostgreSQL Archiver is failing<a class="headerlink" href="#postgresql-archiver-is-failing" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="postgresql-archiver-is-failing">PostgreSQL Archiver is failing<a data-markdown-ignore class="headerlink" href="#postgresql-archiver-is-failing" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>For a robust and fault-tolerant database solution the implementation of PTIR is a cornerstone of design. For a PostgreSQL database, this is covered by the WAL archive process, which will capture the contents of each WAL segment file once it is filled, and save that data somewhere before the segment file is recycled for reuse. </p>
 <p>From the official documentation:</p>
 <p>To enable WAL archiving, set the wal_level configuration parameter to replica or higher, archive_mode to on, and specify the shell command to use in the <code>archive_command</code> configuration parameter. In practice these settings will always be placed in the postgresql.conf file. In <code>archive_command</code>, <code>%p</code> is replaced by the path name of the file to archive, while <code>%f</code> is replaced by only the file name. (The path name is relative to the current working directory, i.e., the cluster&rsquo;s data directory.) Use <code>%%</code> if you need to embed an actual <code>%</code> character inthe command. The simplest useful command is something like:</p>
-<div class="highlight"><pre><span></span><code>archive_command = &#39;test ! -f /mnt/server/archivedir/%f &amp;&amp; cp %p /mnt/server/archivedir/%f&#39;  # Unix
+<div class="language-text highlight"><pre><span></span><code>archive_command = &#39;test ! -f /mnt/server/archivedir/%f &amp;&amp; cp %p /mnt/server/archivedir/%f&#39;  # Unix
 archive_command = &#39;copy &quot;%p&quot; &quot;C:\\server\\archivedir\\%f&quot;&#39;  # Windows
 </code></pre></div>
 <p>which will copy archivable WAL segments to the directory <code>/mnt/server/archivedir</code> in the above example.</p>
 <p>The archive command should return a zero (0) code so PostgreSQL will assume the WAL was successfully archived and will remove it or recycle it, in this manner the WAL directory size will be consistent with no big differences. In the case the command returns a no zero code PostgreSQL won’t remove or recycle the WAL file and will retry the archive until it success, in the meantime the number of WAL files in the WAL directory will increase and thus the occupied space, with the risk of run out of space.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>From the PostgreSQL log we should be able to get insight about the failure, we can even try the command manually to verify the result. </p>
 <p>Something to keep in mind is the archive command will be executed under the ownership of the same user that the PostgreSQL server is running as, so the paths, tools, scripts, etc., that are called or acceded from the archive command should be accessible for the user running the service (usually postgres).</p>
 <p>In some situations where is critical to release space and avoid the catastrophic failure of running out of free space, the archive command can be set to the dummy value <code>/bin/true</code>. In a Linux/Unix environment, this returns a zero code with no actual action.</p>
 <p>This is enough for PostgreSQL to consider the WAL segment archived and remove/recycle it. </p>
 <p>While it might help with urgent needs, it is very dangerous: <strong>be aware that doing this will break the continuity of the archive</strong>.</p>
 <p>Basically the PITR is no longer an option unless the initial issue is solved and a new physical backup (filesystem snapshot, pg_basebackup) is taken.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

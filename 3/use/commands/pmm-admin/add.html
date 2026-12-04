@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/add.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/add.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/add.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17316,16 +17316,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="add-databases-with-pmm-admin">Add databases with pmm-admin<a class="headerlink" href="#add-databases-with-pmm-admin" title="Permanent link">&para;</a></h1>
+<h1 id="add-databases-with-pmm-admin">Add databases with pmm-admin<a data-markdown-ignore class="headerlink" href="#add-databases-with-pmm-admin" title="Permanent link">&para;</a></h1>
 <p>Use <code>pmm-admin add</code> to add database services to PMM monitoring from the command line. This command supports MySQL, PostgreSQL, MongoDB, Valkey, ProxySQL, and HAProxy.</p>
 <p>To add services through the web interface instead, see <a href="../../../install-pmm/install-pmm-client/connect-database/index.html">Connect databases in the PMM UI</a>. For programmatic access, see the <a href="../../../api/index.html">PMM API</a></p>
-<h2 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h2>
+<h2 id="syntax">Syntax<a data-markdown-ignore class="headerlink" href="#syntax" title="Permanent link">&para;</a></h2>
 <p>Run the <code>add</code> command in the format below. Keep in mind that <code>SERVICE_TYPE</code> is one of: <code>mysql</code>, <code>postgresql</code>, <code>mongodb</code>, <code>valkey</code>, <code>proxysql</code>, <code>haproxy</code>, <code>external</code>, <code>external-serverless</code>:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>&lt;SERVICE_TYPE&gt;<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>&lt;SERVICE_TYPE&gt;<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h2 id="flag-reference">Flag reference<a class="headerlink" href="#flag-reference" title="Permanent link">&para;</a></h2>
+<h2 id="flag-reference">Flag reference<a data-markdown-ignore class="headerlink" href="#flag-reference" title="Permanent link">&para;</a></h2>
 <p>Control connection settings, TLS, query collection, metric collectors, and service organization using the flags available for each database type:</p>
-<h3 id="connection-flags">Connection flags<a class="headerlink" href="#connection-flags" title="Permanent link">&para;</a></h3>
+<h3 id="connection-flags">Connection flags<a data-markdown-ignore class="headerlink" href="#connection-flags" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -17440,7 +17440,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="tls-flags">TLS flags<a class="headerlink" href="#tls-flags" title="Permanent link">&para;</a></h3>
+<h3 id="tls-flags">TLS flags<a data-markdown-ignore class="headerlink" href="#tls-flags" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -17528,7 +17528,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="query-analytics-qan-flags">Query Analytics (QAN) flags<a class="headerlink" href="#query-analytics-qan-flags" title="Permanent link">&para;</a></h3>
+<h3 id="query-analytics-qan-flags">Query Analytics (QAN) flags<a data-markdown-ignore class="headerlink" href="#query-analytics-qan-flags" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -17589,7 +17589,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="collector-flags">Collector flags<a class="headerlink" href="#collector-flags" title="Permanent link">&para;</a></h3>
+<h3 id="collector-flags">Collector flags<a data-markdown-ignore class="headerlink" href="#collector-flags" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -17659,7 +17659,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="service-organization-flags">Service organization flags<a class="headerlink" href="#service-organization-flags" title="Permanent link">&para;</a></h3>
+<h3 id="service-organization-flags">Service organization flags<a data-markdown-ignore class="headerlink" href="#service-organization-flags" title="Permanent link">&para;</a></h3>
 <p>For a complete list of standard and custom labels, see <a href="../../../reference/labels-reference.html">Labels reference</a>.</p>
 <table>
 <thead>
@@ -17712,7 +17712,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="agent-flags">Agent flags<a class="headerlink" href="#agent-flags" title="Permanent link">&para;</a></h3>
+<h3 id="agent-flags">Agent flags<a data-markdown-ignore class="headerlink" href="#agent-flags" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -17791,11 +17791,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="add-mysql">Add MySQL<a class="headerlink" href="#add-mysql" title="Permanent link">&para;</a></h2>
+<h2 id="add-mysql">Add MySQL<a data-markdown-ignore class="headerlink" href="#add-mysql" title="Permanent link">&para;</a></h2>
 <p>Add a MySQL instance to monitoring:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="connection-options">Connection options<a class="headerlink" href="#connection-options" title="Permanent link">&para;</a></h3>
+<h3 id="connection-options">Connection options<a data-markdown-ignore class="headerlink" href="#connection-options" title="Permanent link">&para;</a></h3>
 <p>Connect to MySQL using TCP or socket:</p>
 <table>
 <thead>
@@ -17844,16 +17844,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p>Find the socket path:</p>
-<div class="highlight"><pre><span></span><code>mysql<span class="w"> </span>-u<span class="w"> </span>root<span class="w"> </span>-p<span class="w"> </span>-e<span class="w"> </span><span class="s2">&quot;select @@socket&quot;</span>
+<div class="language-bash highlight"><pre><span></span><code>mysql<span class="w"> </span>-u<span class="w"> </span>root<span class="w"> </span>-p<span class="w"> </span>-e<span class="w"> </span><span class="s2">&quot;select @@socket&quot;</span>
 </code></pre></div>
 <p>Enable cleartext authentication for PAM or external auth:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--extra-dsn<span class="o">=</span><span class="s2">&quot;allowCleartextPasswords=1&quot;</span><span class="w"> </span>...
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--extra-dsn<span class="o">=</span><span class="s2">&quot;allowCleartextPasswords=1&quot;</span><span class="w"> </span>...
 </code></pre></div>
 <div class="admonition caution">
 <p class="admonition-title">Security warning</p>
 <p>Cleartext authentication transmits passwords without encryption. Use only with TLS or on trusted networks.</p>
 </div>
-<h3 id="tls-options">TLS options<a class="headerlink" href="#tls-options" title="Permanent link">&para;</a></h3>
+<h3 id="tls-options">TLS options<a data-markdown-ignore class="headerlink" href="#tls-options" title="Permanent link">&para;</a></h3>
 <p>Secure the connection with TLS:</p>
 <ul>
 <li>
@@ -17872,7 +17872,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--tls-key</code>: Path to client key.</p>
 </li>
 </ul>
-<h3 id="query-analytics-options">Query Analytics options<a class="headerlink" href="#query-analytics-options" title="Permanent link">&para;</a></h3>
+<h3 id="query-analytics-options">Query Analytics options<a data-markdown-ignore class="headerlink" href="#query-analytics-options" title="Permanent link">&para;</a></h3>
 <p>Control how PMM collects query data for Query Analytics (QAN):</p>
 <ul>
 <li>
@@ -17891,7 +17891,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--comments-parsing</code>: Enable or disable parsing comments from queries into QAN filter groups: <code>on</code> or <code>off</code> (default).</p>
 </li>
 </ul>
-<h3 id="table-statistics-options">Table statistics options<a class="headerlink" href="#table-statistics-options" title="Permanent link">&para;</a></h3>
+<h3 id="table-statistics-options">Table statistics options<a data-markdown-ignore class="headerlink" href="#table-statistics-options" title="Permanent link">&para;</a></h3>
 <p>Control table statistics collection:</p>
 <ul>
 <li>
@@ -17901,11 +17901,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--disable-tablestats-limit</code>: Disable table statistics collection if there are more than the specified number of tables. Set to <code>0</code> for no limit. Negative values disable collection entirely.</p>
 </li>
 </ul>
-<h3 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h3>
+<h3 id="examples">Examples<a data-markdown-ignore class="headerlink" href="#examples" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Add MySQL with slow query log:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mysql-prod<span class="w"> </span><span class="m">192</span>.168.1.10:3306<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -17914,7 +17914,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add MySQL with Performance Schema:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mysql-prod<span class="w"> </span><span class="m">192</span>.168.1.10:3306<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -17923,7 +17923,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add MySQL with TLS:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mysql-prod<span class="w"> </span><span class="m">192</span>.168.1.10:3306<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -17935,7 +17935,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add MySQL without query examples (for sensitive data):</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mysql-prod<span class="w"> </span><span class="m">192</span>.168.1.10:3306<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -17944,7 +17944,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add MySQL via socket:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mysql-local<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -17952,23 +17952,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 </li>
 </ul>
-<h3 id="disable-collectors">Disable collectors<a class="headerlink" href="#disable-collectors" title="Permanent link">&para;</a></h3>
+<h3 id="disable-collectors">Disable collectors<a data-markdown-ignore class="headerlink" href="#disable-collectors" title="Permanent link">&para;</a></h3>
 <p>Exclude specific collectors from monitoring:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mysql-prod<span class="w"> </span><span class="m">192</span>.168.1.10:3306<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--disable-collectors<span class="o">=</span><span class="s1">&#39;heartbeat,global_status,info_schema.innodb_cmp&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass
 </code></pre></div>
 <p>For available collectors, see the <a href="https://github.com/percona/mysqld_exporter">mysqld_exporter repository</a>.</p>
-<h2 id="add-postgresql">Add PostgreSQL<a class="headerlink" href="#add-postgresql" title="Permanent link">&para;</a></h2>
+<h2 id="add-postgresql">Add PostgreSQL<a data-markdown-ignore class="headerlink" href="#add-postgresql" title="Permanent link">&para;</a></h2>
 <p>Add a PostgreSQL instance to monitoring:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="connection-options_1">Connection options<a class="headerlink" href="#connection-options_1" title="Permanent link">&para;</a></h3>
+<h3 id="connection-options_1">Connection options<a data-markdown-ignore class="headerlink" href="#connection-options_1" title="Permanent link">&para;</a></h3>
 <p>Connect using <code>--host</code>, <code>--port</code>, <code>--username</code>, and <code>--password</code>. The <code>--database</code> flag specifies which database to connect to (defaults to <code>postgres</code>).</p>
 <p>Use <code>--connection-timeout</code> to set how long PMM waits before giving up on a connection attempt (e.g. <code>2s</code>, <code>5s</code>). The default is <code>2s</code>. Increase this for remote or high-latency databases.</p>
-<h3 id="tls-options_1">TLS options<a class="headerlink" href="#tls-options_1" title="Permanent link">&para;</a></h3>
+<h3 id="tls-options_1">TLS options<a data-markdown-ignore class="headerlink" href="#tls-options_1" title="Permanent link">&para;</a></h3>
 <p>Secure the connection between PMM and your PostgreSQL instance with TLS:</p>
 <ul>
 <li>
@@ -17987,7 +17987,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--tls-key-file</code>: Path to the client key file.</p>
 </li>
 </ul>
-<h3 id="query-analytics-options_1">Query Analytics options<a class="headerlink" href="#query-analytics-options_1" title="Permanent link">&para;</a></h3>
+<h3 id="query-analytics-options_1">Query Analytics options<a data-markdown-ignore class="headerlink" href="#query-analytics-options_1" title="Permanent link">&para;</a></h3>
 <p>Control how PMM collects query data for Query Analytics (QAN):</p>
 <ul>
 <li>
@@ -18003,11 +18003,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--comments-parsing</code>: Enable or disable parsing comments from queries into QAN filter groups: <code>on</code> or <code>off</code> (default).</p>
 </li>
 </ul>
-<h3 id="examples_1">Examples<a class="headerlink" href="#examples_1" title="Permanent link">&para;</a></h3>
+<h3 id="examples_1">Examples<a data-markdown-ignore class="headerlink" href="#examples_1" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Add PostgreSQL with <code>pg_stat_statements</code>:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>postgres-prod<span class="w"> </span><span class="m">192</span>.168.1.30:5432<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18016,7 +18016,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add PostgreSQL with <code>pg_stat_monitor</code>:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>postgres-prod<span class="w"> </span><span class="m">192</span>.168.1.30:5432<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18025,7 +18025,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add PostgreSQL without query examples:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>postgres-prod<span class="w"> </span><span class="m">192</span>.168.1.30:5432<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18035,7 +18035,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add PostgreSQL with TLS:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>postgres-prod<span class="w"> </span><span class="m">192</span>.168.1.30:5432<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18044,14 +18044,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 </li>
 </ul>
-<h2 id="add-mongodb">Add MongoDB<a class="headerlink" href="#add-mongodb" title="Permanent link">&para;</a></h2>
+<h2 id="add-mongodb">Add MongoDB<a data-markdown-ignore class="headerlink" href="#add-mongodb" title="Permanent link">&para;</a></h2>
 <p>Add a MongoDB instance to monitoring:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="connection-options_2">Connection options<a class="headerlink" href="#connection-options_2" title="Permanent link">&para;</a></h3>
+<h3 id="connection-options_2">Connection options<a data-markdown-ignore class="headerlink" href="#connection-options_2" title="Permanent link">&para;</a></h3>
 <p>Connect using <code>--host</code>, <code>--port</code>, <code>--username</code>, and <code>--password</code>.</p>
 <p>Use <code>--connection-timeout</code> to set how long PMM waits before giving up on a connection attempt (e.g. <code>2s</code>, <code>5s</code>). The default is <code>2s</code>. Increase this for remote or high-latency databases.</p>
-<h3 id="tls-options_2">TLS options<a class="headerlink" href="#tls-options_2" title="Permanent link">&para;</a></h3>
+<h3 id="tls-options_2">TLS options<a data-markdown-ignore class="headerlink" href="#tls-options_2" title="Permanent link">&para;</a></h3>
 <p>Secure the connection between PMM and your MongoDB instance with TLS:</p>
 <ul>
 <li>
@@ -18070,7 +18070,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--tls-certificate-key-file-password</code>: Password for the certificate/key file.</p>
 </li>
 </ul>
-<h3 id="query-analytics-options_2">Query Analytics options<a class="headerlink" href="#query-analytics-options_2" title="Permanent link">&para;</a></h3>
+<h3 id="query-analytics-options_2">Query Analytics options<a data-markdown-ignore class="headerlink" href="#query-analytics-options_2" title="Permanent link">&para;</a></h3>
 <p>Control how PMM collects query data for Query Analytics (QAN):</p>
 <ul>
 <li>
@@ -18080,7 +18080,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--max-query-length</code>: Maximum query length in QAN. Set to <code>-1</code> for unlimited, <code>0</code> for the default (4096 characters), or a specific number to truncate after that many characters. Do not set to 1, 2, or 3 as these values will cause the PMM agent to terminate.</p>
 </li>
 </ul>
-<h3 id="collector-options">Collector options<a class="headerlink" href="#collector-options" title="Permanent link">&para;</a></h3>
+<h3 id="collector-options">Collector options<a data-markdown-ignore class="headerlink" href="#collector-options" title="Permanent link">&para;</a></h3>
 <p>Control which metrics PMM collects:</p>
 <ul>
 <li>
@@ -18103,7 +18103,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><code>--stats-collections</code>: Limit stats collection to specific databases or collections, in the format <code>db1,db2.collection1</code>. Use this to reduce the scope of monitored collections.</p>
 </li>
 </ul>
-<h3 id="collector-resolution">Collector resolution<a class="headerlink" href="#collector-resolution" title="Permanent link">&para;</a></h3>
+<h3 id="collector-resolution">Collector resolution<a data-markdown-ignore class="headerlink" href="#collector-resolution" title="Permanent link">&para;</a></h3>
 <p>PMM collects metrics at different intervals based on collector performance:</p>
 <p><strong>High resolution</strong> (fast collectors):</p>
 <ul>
@@ -18117,19 +18117,19 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><code>indexstats</code></li>
 <li><code>collstats</code></li>
 </ul>
-<h3 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h3>
+<h3 id="environment-variables">Environment variables<a data-markdown-ignore class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h3>
 <p>Use <code>--agent-env-vars</code> to pass environment variable names to the MongoDB exporter. PMM stores only the names, so your values stay on the PMM Client host. To learn about naming rules or update the list later without re-adding the service, see <a href="inventory.html#pass-environment-variables-to-the-exporter">Pass environment variables to the exporter</a>. For example:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mongodb-prod<span class="w"> </span><span class="m">192</span>.168.1.20:27017<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--agent-env-vars<span class="o">=</span><span class="s2">&quot;KRB5_KTNAME,KRB5_CONFIG&quot;</span>
 </code></pre></div>
-<h3 id="examples_2">Examples<a class="headerlink" href="#examples_2" title="Permanent link">&para;</a></h3>
+<h3 id="examples_2">Examples<a data-markdown-ignore class="headerlink" href="#examples_2" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Add MongoDB with default collectors:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mongodb-prod<span class="w"> </span><span class="m">192</span>.168.1.20:27017<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass
@@ -18137,7 +18137,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add MongoDB with all collectors:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mongodb-prod<span class="w"> </span><span class="m">192</span>.168.1.20:27017<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18146,7 +18146,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add MongoDB with all collectors except topmetrics:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mongodb-prod<span class="w"> </span><span class="m">192</span>.168.1.20:27017<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18156,7 +18156,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add MongoDB with collection limit:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mongodb-prod<span class="w"> </span><span class="m">192</span>.168.1.20:27017<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18166,7 +18166,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add MongoDB with stats for specific databases:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mongodb-prod<span class="w"> </span><span class="m">192</span>.168.1.20:27017<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18177,7 +18177,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add MongoDB with cluster name:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mongodb-prod<span class="w"> </span><span class="m">192</span>.168.1.20:27017<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18186,7 +18186,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add MongoDB with unlimited collections:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mongodb-prod<span class="w"> </span><span class="m">192</span>.168.1.20:27017<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18195,18 +18195,18 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 </li>
 </ul>
-<h2 id="add-valkeyredis">Add Valkey/Redis<a class="headerlink" href="#add-valkeyredis" title="Permanent link">&para;</a></h2>
+<h2 id="add-valkeyredis">Add Valkey/Redis<a data-markdown-ignore class="headerlink" href="#add-valkeyredis" title="Permanent link">&para;</a></h2>
 <p>Add a Valkey or Redis instance to monitoring:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="connection-options_3">Connection options<a class="headerlink" href="#connection-options_3" title="Permanent link">&para;</a></h3>
+<h3 id="connection-options_3">Connection options<a data-markdown-ignore class="headerlink" href="#connection-options_3" title="Permanent link">&para;</a></h3>
 <p>Connect using <code>--host</code>, <code>--port</code>, <code>--username</code>, and <code>--password</code>. Use <code>--tls</code> and <code>--tls-skip-verify</code> to secure the connection with TLS.</p>
 <p>Use <code>--connection-timeout</code> to set how long PMM waits before giving up on a connection attempt (e.g. <code>2s</code>, <code>5s</code>). The default is <code>3s</code>. Increase this for remote or high-latency instances.</p>
-<h3 id="examples_3">Examples<a class="headerlink" href="#examples_3" title="Permanent link">&para;</a></h3>
+<h3 id="examples_3">Examples<a data-markdown-ignore class="headerlink" href="#examples_3" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Add Valkey:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>valkey-prod<span class="w"> </span><span class="m">192</span>.168.1.40:6379<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass
@@ -18214,7 +18214,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add Valkey with TLS:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>valkey-prod<span class="w"> </span><span class="m">192</span>.168.1.40:6379<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18224,7 +18224,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add Valkey with environment labels:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>valkey<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>valkey-prod<span class="w"> </span><span class="m">192</span>.168.1.40:6379<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18233,19 +18233,19 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 </li>
 </ul>
-<h2 id="add-proxysql">Add ProxySQL<a class="headerlink" href="#add-proxysql" title="Permanent link">&para;</a></h2>
+<h2 id="add-proxysql">Add ProxySQL<a data-markdown-ignore class="headerlink" href="#add-proxysql" title="Permanent link">&para;</a></h2>
 <p>Add a ProxySQL instance to monitoring:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>proxysql<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>proxysql<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="connection-options_4">Connection options<a class="headerlink" href="#connection-options_4" title="Permanent link">&para;</a></h3>
+<h3 id="connection-options_4">Connection options<a data-markdown-ignore class="headerlink" href="#connection-options_4" title="Permanent link">&para;</a></h3>
 <p>Connect using <code>--host</code>, <code>--port</code>, <code>--username</code>, and <code>--password</code> for the ProxySQL admin interface. Use <code>--tls</code> and <code>--tls-skip-verify</code> to secure the connection.</p>
 <p>Use <code>--connection-timeout</code> to set how long PMM waits before giving up on a connection attempt (e.g. <code>2s</code>, <code>5s</code>). The default is <code>2s</code>. Increase this for remote or high-latency instances.</p>
 <p>Use <code>--disable-collectors</code> with a comma-separated list to exclude specific collectors from monitoring.</p>
-<h3 id="examples_4">Examples<a class="headerlink" href="#examples_4" title="Permanent link">&para;</a></h3>
+<h3 id="examples_4">Examples<a data-markdown-ignore class="headerlink" href="#examples_4" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Add ProxySQL:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>proxysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>proxysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>proxysql-prod<span class="w"> </span><span class="m">192</span>.168.1.50:6032<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>admin<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>admin
@@ -18253,7 +18253,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add ProxySQL with TLS:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>proxysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>proxysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>proxysql-prod<span class="w"> </span><span class="m">192</span>.168.1.50:6032<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>admin<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>admin<span class="w"> </span><span class="se">\</span>
@@ -18261,11 +18261,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 </li>
 </ul>
-<h2 id="add-haproxy">Add HAProxy<a class="headerlink" href="#add-haproxy" title="Permanent link">&para;</a></h2>
+<h2 id="add-haproxy">Add HAProxy<a data-markdown-ignore class="headerlink" href="#add-haproxy" title="Permanent link">&para;</a></h2>
 <p>Add an HAProxy instance to monitoring. Unlike other services, HAProxy requires <code>--listen-port</code> to specify where metrics are exposed:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="connection-options_5">Connection options<a class="headerlink" href="#connection-options_5" title="Permanent link">&para;</a></h3>
+<h3 id="connection-options_5">Connection options<a data-markdown-ignore class="headerlink" href="#connection-options_5" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p><code>--listen-port</code> <em>(required)</em>: Port where HAProxy exposes metrics.</p>
@@ -18278,18 +18278,18 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ul>
 <p>Optionally use <code>--username</code> and <code>--password</code> if your HAProxy metrics endpoint requires authentication.</p>
-<h3 id="examples_5">Examples<a class="headerlink" href="#examples_5" title="Permanent link">&para;</a></h3>
+<h3 id="examples_5">Examples<a data-markdown-ignore class="headerlink" href="#examples_5" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p>Add HAProxy:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>haproxy-prod<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--listen-port<span class="o">=</span><span class="m">8404</span>
 </code></pre></div>
 </li>
 <li>
 <p>Add HAProxy with HTTPS:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>haproxy-prod<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--listen-port<span class="o">=</span><span class="m">8404</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--scheme<span class="o">=</span>https<span class="w"> </span><span class="se">\</span>
@@ -18298,7 +18298,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Add HAProxy with authentication:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>haproxy<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>haproxy-prod<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--listen-port<span class="o">=</span><span class="m">8404</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>admin<span class="w"> </span><span class="se">\</span>
@@ -18306,34 +18306,34 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 </li>
 </ul>
-<h2 id="add-external-services">Add external services<a class="headerlink" href="#add-external-services" title="Permanent link">&para;</a></h2>
+<h2 id="add-external-services">Add external services<a data-markdown-ignore class="headerlink" href="#add-external-services" title="Permanent link">&para;</a></h2>
 <p>Add custom Prometheus exporters to PMM.</p>
-<h3 id="external-service">External service<a class="headerlink" href="#external-service" title="Permanent link">&para;</a></h3>
+<h3 id="external-service">External service<a data-markdown-ignore class="headerlink" href="#external-service" title="Permanent link">&para;</a></h3>
 <p>Add an external Prometheus exporter running on a known port:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
 <p>For example:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>custom-exporter<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--listen-port<span class="o">=</span><span class="m">9104</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--scheme<span class="o">=</span>https<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--tls-skip-verify
 </code></pre></div>
-<h3 id="external-serverless">External serverless<a class="headerlink" href="#external-serverless" title="Permanent link">&para;</a></h3>
+<h3 id="external-serverless">External serverless<a data-markdown-ignore class="headerlink" href="#external-serverless" title="Permanent link">&para;</a></h3>
 <p>Add an external serverless service with a full URL:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external-serverless<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external-serverless<span class="w"> </span><span class="o">[</span>NAME<span class="o">]</span><span class="w"> </span><span class="o">[</span>ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
 <p>For example:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external-serverless<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>external-serverless<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>serverless-exporter<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--url<span class="o">=</span>https://host.docker.internal:9218<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--tls-skip-verify
 </code></pre></div>
-<h2 id="common-patterns">Common patterns<a class="headerlink" href="#common-patterns" title="Permanent link">&para;</a></h2>
+<h2 id="common-patterns">Common patterns<a data-markdown-ignore class="headerlink" href="#common-patterns" title="Permanent link">&para;</a></h2>
 <p>Use these flags with any database type to organize services, control authentication, and configure agent behavior.</p>
-<h3 id="organize-services-with-labels">Organize services with labels<a class="headerlink" href="#organize-services-with-labels" title="Permanent link">&para;</a></h3>
+<h3 id="organize-services-with-labels">Organize services with labels<a data-markdown-ignore class="headerlink" href="#organize-services-with-labels" title="Permanent link">&para;</a></h3>
 <p>Group services by environment, cluster, and team:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mysql-prod<span class="w"> </span><span class="m">192</span>.168.1.10:3306<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18342,9 +18342,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <span class="w">  </span>--replication-set<span class="o">=</span>replica-set-1<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--custom-labels<span class="o">=</span><span class="s2">&quot;team=backend,app=orders&quot;</span>
 </code></pre></div>
-<h3 id="override-the-agent-password">Override the agent password<a class="headerlink" href="#override-the-agent-password" title="Permanent link">&para;</a></h3>
+<h3 id="override-the-agent-password">Override the agent password<a data-markdown-ignore class="headerlink" href="#override-the-agent-password" title="Permanent link">&para;</a></h3>
 <p>Set a custom password for the metrics endpoint:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mysql-prod<span class="w"> </span><span class="m">192</span>.168.1.10:3306<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
@@ -18354,21 +18354,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Note</p>
 <p>Avoid special characters like <code>\</code>, <code>;</code>, and <code>$</code> in the agent password.</p>
 </div>
-<h3 id="control-metrics-flow">Control metrics flow<a class="headerlink" href="#control-metrics-flow" title="Permanent link">&para;</a></h3>
+<h3 id="control-metrics-flow">Control metrics flow<a data-markdown-ignore class="headerlink" href="#control-metrics-flow" title="Permanent link">&para;</a></h3>
 <p>Choose how metrics travel between agent and server:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>mysql-prod<span class="w"> </span><span class="m">192</span>.168.1.10:3306<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>pass<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--metrics-mode<span class="o">=</span>push
 </code></pre></div>
-<h4 id="available-modes">Available modes<a class="headerlink" href="#available-modes" title="Permanent link">&para;</a></h4>
+<h4 id="available-modes">Available modes<a data-markdown-ignore class="headerlink" href="#available-modes" title="Permanent link">&para;</a></h4>
 <ul>
 <li><code>auto</code>: Server chooses (default)</li>
 <li><code>push</code>: Agent pushes metrics to server</li>
 <li><code>pull</code>: Server scrapes metrics from agent</li>
 </ul>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="inventory.html">Manage inventory to modify agent configurations</a></li>
 <li><a href="../../remove-services.html">Remove services from monitoring</a></li>

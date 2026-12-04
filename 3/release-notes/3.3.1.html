@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.3.1.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.3.1.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.3.1.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16334,7 +16334,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-331">Percona Monitoring and Management 3.3.1<a class="headerlink" href="#percona-monitoring-and-management-331" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-331">Percona Monitoring and Management 3.3.1<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-331" title="Permanent link">&para;</a></h1>
 <table>
 <thead>
 <tr>
@@ -16360,9 +16360,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>diagnose and resolve issues faster with actionable insights</li>
 <li>manage databases across on-premises, cloud, and hybrid environments</li>
 </ul>
-<h2 id="rce-vulnerability-in-pmm-immediate-action-required">RCE vulnerability in PMM - Immediate action required<a class="headerlink" href="#rce-vulnerability-in-pmm-immediate-action-required" title="Permanent link">&para;</a></h2>
+<h2 id="rce-vulnerability-in-pmm-immediate-action-required">RCE vulnerability in PMM - Immediate action required<a data-markdown-ignore class="headerlink" href="#rce-vulnerability-in-pmm-immediate-action-required" title="Permanent link">&para;</a></h2>
 <p>We have identified a critical Remote Command Execution (RCE) vulnerability affecting all PMM 2.x and PMM 3.x up to 3.3.0 installations. This vulnerability allows users with CLI access to PMM Client nodes or those with admin-level privileges to exploit the API and execute unauthorized commands on registered nodes.</p>
-<h3 id="affected-installations">Affected installations<a class="headerlink" href="#affected-installations" title="Permanent link">&para;</a></h3>
+<h3 id="affected-installations">Affected installations<a data-markdown-ignore class="headerlink" href="#affected-installations" title="Permanent link">&para;</a></h3>
 <p>This vulnerability affects all PMM 2.x and 3.x up to 3.3.0 deployments where PMM Client nodes are connected to the PMM Server. The security flaw originates from the <code>pt-mysql-summary</code> tool, a component of the Percona Toolkit that automatically collects MySQL system information and diagnostics from PMM Client installations.</p>
 <table>
 <thead>
@@ -16380,8 +16380,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="remediation-options">Remediation options<a class="headerlink" href="#remediation-options" title="Permanent link">&para;</a></h3>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">RECOMMENDED: Upgrade to PMM 3.3.1</label><label for="__tabbed_1_2">TEMPORARY WORKAROUND: If you cannot upgrade immediately</label></div>
+<h3 id="remediation-options">Remediation options<a data-markdown-ignore class="headerlink" href="#remediation-options" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">RECOMMENDED: Upgrade to PMM 3.3.1</label><label for="__tabbed_1_2">TEMPORARY WORKAROUND: If you cannot upgrade immediately</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">This release directly fixes the vulnerability and enhances overall security in all PMM deployments. To upgrade:</p>
@@ -16398,7 +16398,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>Verify your PMM installation path:</p>
-<div class="highlight"><pre><span></span><code>find<span class="w"> </span>/usr/local/percona<span class="w"> </span>-name<span class="w"> </span><span class="s2">&quot;pt-mysql-summary&quot;</span><span class="w"> </span><span class="m">2</span>&gt;/dev/null
+<div class="language-sh highlight"><pre><span></span><code>find<span class="w"> </span>/usr/local/percona<span class="w"> </span>-name<span class="w"> </span><span class="s2">&quot;pt-mysql-summary&quot;</span><span class="w"> </span><span class="m">2</span>&gt;/dev/null
 </code></pre></div>
 <details class="example">
 <summary>Expected paths</summary>
@@ -16414,12 +16414,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ul>
 <li>Make <code>pt-mysql-summary</code> script non-executable to keep the system information tool on disk but prevent it from being executed via the vulnerable path:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><span class="w">   </span>sudo<span class="w"> </span>chmod<span class="w"> </span>-x<span class="w"> </span>/&lt;path<span class="w"> </span>to<span class="w"> </span>your<span class="w"> </span>PMM<span class="w"> </span>installation&gt;/pt-mysql-summary
+<div class="language-sh highlight"><pre><span></span><code><span class="w">   </span>sudo<span class="w"> </span>chmod<span class="w"> </span>-x<span class="w"> </span>/&lt;path<span class="w"> </span>to<span class="w"> </span>your<span class="w"> </span>PMM<span class="w"> </span>installation&gt;/pt-mysql-summary
 </code></pre></div>
 <ul>
 <li>Delete <code>pt-mysql-summary</code> to permanently remove the vulnerable tool from your system:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><span class="w">   </span>sudo<span class="w"> </span>rm<span class="w"> </span>-f<span class="w"> </span>/&lt;path<span class="w"> </span>to<span class="w"> </span>your<span class="w"> </span>PMM<span class="w"> </span>installation&gt;/pt-mysql-summary
+<div class="language-sh highlight"><pre><span></span><code><span class="w">   </span>sudo<span class="w"> </span>rm<span class="w"> </span>-f<span class="w"> </span>/&lt;path<span class="w"> </span>to<span class="w"> </span>your<span class="w"> </span>PMM<span class="w"> </span>installation&gt;/pt-mysql-summary
 </code></pre></div>
 </li>
 <li>
@@ -16427,14 +16427,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>Thoroughly check access logs for any potential unauthorized access attempts or suspicious activity.</li>
 </ol>
-<h4 id="dashboard-impact">Dashboard impact<a class="headerlink" href="#dashboard-impact" title="Permanent link">&para;</a></h4>
+<h4 id="dashboard-impact">Dashboard impact<a data-markdown-ignore class="headerlink" href="#dashboard-impact" title="Permanent link">&para;</a></h4>
 <p>Both temporary options impact the <strong>MySQL Instance Summary</strong> dashboard. Since <code>pt-mysql-summary</code> collects system information, disabling or removing this tool will remove CPU, memory, disk, and OS version information from the dashboard. Other performance metrics continue to be collected normally.</p>
-<h4 id="upgrade-behavior">Upgrade behavior<a class="headerlink" href="#upgrade-behavior" title="Permanent link">&para;</a></h4>
+<h4 id="upgrade-behavior">Upgrade behavior<a data-markdown-ignore class="headerlink" href="#upgrade-behavior" title="Permanent link">&para;</a></h4>
 <p>When upgrading to PMM 3.3.1 (which includes a security fix), the <code>pt-mysql-summary</code> tool will automatically be restored with executable permissions, even if it was previously removed or disabled. This is intentional and expected, as PMM 3.3.1 ships with the patched and secure version of the tool.</p>
 </div>
 </div>
 </div>
-<h3 id="support-additional-resources">Support &amp; additional resources<a class="headerlink" href="#support-additional-resources" title="Permanent link">&para;</a></h3>
+<h3 id="support-additional-resources">Support &amp; additional resources<a data-markdown-ignore class="headerlink" href="#support-additional-resources" title="Permanent link">&para;</a></h3>
 <p>We are available to assist you 24/7 if you need further clarification or assistance: </p>
 <ul>
 <li><a href="https://percona.service-now.com/percona?id=percona_login">Technical support portal for customers</a></li>

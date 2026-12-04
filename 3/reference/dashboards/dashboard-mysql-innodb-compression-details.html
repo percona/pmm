@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-innodb-compression-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-innodb-compression-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-innodb-compression-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16270,10 +16270,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mysql-innodb-compression-details">MySQL InnoDB Compression Details<a class="headerlink" href="#mysql-innodb-compression-details" title="Permanent link">&para;</a></h1>
+<h1 id="mysql-innodb-compression-details">MySQL InnoDB Compression Details<a data-markdown-ignore class="headerlink" href="#mysql-innodb-compression-details" title="Permanent link">&para;</a></h1>
 <p><img alt="!image" src="../../images/PMM_MySQL_InnoDB_Compression_Details.jpg" /></p>
 <p>This dashboard helps you analyze the efficiency of InnoDB compression.</p>
-<h2 id="compression-level-and-failure-rate-threshold">Compression level and failure rate threshold<a class="headerlink" href="#compression-level-and-failure-rate-threshold" title="Permanent link">&para;</a></h2>
+<h2 id="compression-level-and-failure-rate-threshold">Compression level and failure rate threshold<a data-markdown-ignore class="headerlink" href="#compression-level-and-failure-rate-threshold" title="Permanent link">&para;</a></h2>
 <dl>
 <dt>InnoDB Compression Level</dt>
 <dd>The level of zlib compression to use for InnoDB compressed tables and indexes.</dd>
@@ -16284,21 +16284,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <dt>Write Pages to the Redo Log</dt>
 <dd>Specifies whether images of re-compressed pages are written to the redo log. Re-compression may occur when changes are made to compressed data.</dd>
 </dl>
-<h2 id="statistic-of-compression-operations">Statistic of compression operations<a class="headerlink" href="#statistic-of-compression-operations" title="Permanent link">&para;</a></h2>
+<h2 id="statistic-of-compression-operations">Statistic of compression operations<a data-markdown-ignore class="headerlink" href="#statistic-of-compression-operations" title="Permanent link">&para;</a></h2>
 <dl>
 <dt>Compress Attempts</dt>
 <dd>Number of compression operations attempted. Pages are compressed whenever an empty page is created or the space for the uncompressed modification log runs out.</dd>
 <dt>Uncompressed Attempts</dt>
 <dd>Number of uncompression operations performed. Compressed InnoDB pages are uncompressed whenever compression fails, or the first time a compressed page is accessed in the buffer pool and the uncompressed page does not exist.</dd>
 </dl>
-<h2 id="cpu-core-usage">CPU Core Usage<a class="headerlink" href="#cpu-core-usage" title="Permanent link">&para;</a></h2>
+<h2 id="cpu-core-usage">CPU Core Usage<a data-markdown-ignore class="headerlink" href="#cpu-core-usage" title="Permanent link">&para;</a></h2>
 <dl>
 <dt>CPU Core Usage for Compression</dt>
 <dd>Shows the time in seconds spent by InnoDB Compression operations.</dd>
 <dt>CPU Core Usage for Uncompression</dt>
 <dd>Shows the time in seconds spent by InnoDB Uncompression operations.</dd>
 </dl>
-<h2 id="buffer-pool-total">Buffer Pool Total<a class="headerlink" href="#buffer-pool-total" title="Permanent link">&para;</a></h2>
+<h2 id="buffer-pool-total">Buffer Pool Total<a data-markdown-ignore class="headerlink" href="#buffer-pool-total" title="Permanent link">&para;</a></h2>
 <dl>
 <dt>Total Used Pages</dt>
 <dd>Shows the total amount of used compressed pages into the InnoDB Buffer Pool split by page size.</dd>

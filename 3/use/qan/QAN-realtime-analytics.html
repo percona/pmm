@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16968,7 +16968,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="real-time-query-analytics-for-mongodb">Real-time Query Analytics for MongoDB<a class="headerlink" href="#real-time-query-analytics-for-mongodb" title="Permanent link">&para;</a></h1>
+<h1 id="real-time-query-analytics-for-mongodb">Real-time Query Analytics for MongoDB<a data-markdown-ignore class="headerlink" href="#real-time-query-analytics-for-mongodb" title="Permanent link">&para;</a></h1>
 <div class="admonition warning">
 <p class="admonition-title">MongoDB only</p>
 <p>Real-time Query Analytics (RTA) currently supports <strong>MongoDB only</strong>. Support for <strong>MySQL</strong> and <strong>PostgreSQL</strong> is planned for future releases.</p>
@@ -16976,16 +16976,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>While <a href="QAN-stored-metrics.html">Query Analytics (QAN) Stored metrics</a> capture queries after they complete so you can analyze and optimize past performance, Real-time Query Analytics (RTA) displays queries as they execute. This allows you to identify problematic operations immediately and take action before they affect users.</p>
 <p>RTA displays live query data, updated every 1-5 seconds. Data is held in memory only and refreshes with each update. </p>
 <p>Use the <strong>Pause</strong> button to freeze the view for investigation or to export a snapshot of the current data.</p>
-<h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
-<h3 id="service-requirements">Service requirements<a class="headerlink" href="#service-requirements" title="Permanent link">&para;</a></h3>
+<h2 id="before-you-start">Before you start<a data-markdown-ignore class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
+<h3 id="service-requirements">Service requirements<a data-markdown-ignore class="headerlink" href="#service-requirements" title="Permanent link">&para;</a></h3>
 <p>RTA requires at least one MongoDB service monitored by PMM. If you haven&rsquo;t set this up yet, see <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html">Connect MongoDB to PMM</a>.</p>
 <p>RTA reuses your existing MongoDB exporter credentials, so you don&rsquo;t need to configure anything else.</p>
-<h3 id="role-requirements">Role requirements<a class="headerlink" href="#role-requirements" title="Permanent link">&para;</a></h3>
+<h3 id="role-requirements">Role requirements<a data-markdown-ignore class="headerlink" href="#role-requirements" title="Permanent link">&para;</a></h3>
 <p>Starting and stopping RTA sessions requires the <strong>Admin</strong> role. Users with other roles have View-only access to sessions that an Admin has already started.
 For details on PMM roles, see <a href="../../admin/roles/index.html">Standard role permissions</a>.</p>
-<h2 id="start-an-rta-session">Start an RTA session<a class="headerlink" href="#start-an-rta-session" title="Permanent link">&para;</a></h2>
+<h2 id="start-an-rta-session">Start an RTA session<a data-markdown-ignore class="headerlink" href="#start-an-rta-session" title="Permanent link">&para;</a></h2>
 <p>You can start RTA from the PMM UI or from the command line.</p>
-<h3 id="from-the-ui">From the UI<a class="headerlink" href="#from-the-ui" title="Permanent link">&para;</a></h3>
+<h3 id="from-the-ui">From the UI<a data-markdown-ignore class="headerlink" href="#from-the-ui" title="Permanent link">&para;</a></h3>
 <p class="power-number">To start monitoring a MongoDB service:</p>
 <ol>
 <li>Go to <strong>Query Analytics</strong> in the sidebar.</li>
@@ -16994,16 +16994,16 @@ For details on PMM roles, see <a href="../../admin/roles/index.html">Standard ro
 </ol>
 <p>The live operations table appears and begins updating automatically:</p>
 <p><img alt="RTA live table" src="../../images/RTA_live.png" /></p>
-<h3 id="from-the-command-line">From the command line<a class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h3>
+<h3 id="from-the-command-line">From the command line<a data-markdown-ignore class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h3>
 <p>Use <code>pmm-admin inventory add agent rta-mongodb-agent</code> to start RTA on a specific MongoDB service:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Unlike the UI, this command does not reuse exporter connection settings.</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Unlike the UI, this command does not reuse exporter connection settings.</span>
 <span class="c1"># For username/password authentication:</span>
 pmm-admin<span class="w"> </span>inventory<span class="w"> </span>add<span class="w"> </span>agent<span class="w"> </span>rta-mongodb-agent<span class="w"> </span>&lt;pmm-agent-id&gt;<span class="w"> </span>&lt;service-id&gt;<span class="w"> </span>&lt;mongodb-user&gt;<span class="w"> </span>--password<span class="o">=</span><span class="s1">&#39;&lt;mongodb-password&gt;&#39;</span>
 <span class="c1"># If TLS is required, also supply --tls and the necessary certificate options,</span>
 <span class="c1"># such as --tls-ca-file and --tls-certificate-key-file.</span>
 </code></pre></div>
 <p>Get the required IDs with:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Get your PMM Agent ID</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Get your PMM Agent ID</span>
 pmm-admin<span class="w"> </span>status
 
 <span class="c1"># Get the MongoDB service ID</span>
@@ -17011,12 +17011,12 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span clas
 </code></pre></div>
 <p>Make sure to <a href="../commands/pmm-admin/add.html#add-mongodb">add the MongoDB service</a> first if you haven&rsquo;t already. </p>
 <p>The output includes the RTA agent ID. Save it, as you will need it to stop RTA later. For the full flag reference, see <a href="../commands/pmm-admin/inventory.html#pmm-admin-inventory-add-agent-rta-mongodb-agent">pmm-admin inventory add agent rta-mongodb-agent</a>.</p>
-<h2 id="stop-an-rta-session">Stop an RTA session<a class="headerlink" href="#stop-an-rta-session" title="Permanent link">&para;</a></h2>
-<h3 id="from-the-ui_1">From the UI<a class="headerlink" href="#from-the-ui_1" title="Permanent link">&para;</a></h3>
+<h2 id="stop-an-rta-session">Stop an RTA session<a data-markdown-ignore class="headerlink" href="#stop-an-rta-session" title="Permanent link">&para;</a></h2>
+<h3 id="from-the-ui_1">From the UI<a data-markdown-ignore class="headerlink" href="#from-the-ui_1" title="Permanent link">&para;</a></h3>
 <p>To stop an RTA session, click <strong>All sessions</strong> in the <strong>Real-time</strong> view and click <strong>Stop</strong> next to the session, or click <strong>Stop all sessions</strong> to stop all at once.</p>
-<h3 id="from-the-command-line_1">From the command line<a class="headerlink" href="#from-the-command-line_1" title="Permanent link">&para;</a></h3>
+<h3 id="from-the-command-line_1">From the command line<a data-markdown-ignore class="headerlink" href="#from-the-command-line_1" title="Permanent link">&para;</a></h3>
 <p>Remove the RTA agent to stop Real-Time Analytics for that service:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># 1. Find the RTA agent ID</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># 1. Find the RTA agent ID</span>
 pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>agents
 
 <span class="c1"># 2. Remove it</span>
@@ -17024,17 +17024,17 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 </code></pre></div>
 <p>For the full flag reference, see <a href="../commands/pmm-admin/inventory.html#pmm-admin-inventory-remove-agent">pmm-admin inventory remove agent</a>.</p>
 <p>This stops Real-Time Analytics for that service but does not affect the MongoDB exporter or stored QAN metrics. To restart RTA, use <code>pmm-admin inventory add agent rta-mongodb-agent</code>.</p>
-<h2 id="explore-the-real-time-view">Explore the Real-time view<a class="headerlink" href="#explore-the-real-time-view" title="Permanent link">&para;</a></h2>
-<h3 id="filter-by-service">Filter by service<a class="headerlink" href="#filter-by-service" title="Permanent link">&para;</a></h3>
+<h2 id="explore-the-real-time-view">Explore the Real-time view<a data-markdown-ignore class="headerlink" href="#explore-the-real-time-view" title="Permanent link">&para;</a></h2>
+<h3 id="filter-by-service">Filter by service<a data-markdown-ignore class="headerlink" href="#filter-by-service" title="Permanent link">&para;</a></h3>
 <p>If you have multiple MongoDB services registered, click <strong>+ New session</strong> to run sessions simultaneously. This lets you monitor multiple replica set members at once or track several services during an incident.</p>
 <p>Use the <strong>Cluster/Service</strong> drop-down to focus on specific MongoDB services. You can select multiple services to monitor activity across replica set members.</p>
-<h3 id="control-the-refresh-rate">Control the refresh rate<a class="headerlink" href="#control-the-refresh-rate" title="Permanent link">&para;</a></h3>
+<h3 id="control-the-refresh-rate">Control the refresh rate<a data-markdown-ignore class="headerlink" href="#control-the-refresh-rate" title="Permanent link">&para;</a></h3>
 <p>Use the <strong>Auto-refresh</strong> drop-down to adjust how often the view updates. By default, RTA updates every 2 seconds, but you can set it anywhere from 1 to 5 seconds. Faster updates show more activity but add a small load to your database.</p>
-<h3 id="pause-the-stream">Pause the stream<a class="headerlink" href="#pause-the-stream" title="Permanent link">&para;</a></h3>
+<h3 id="pause-the-stream">Pause the stream<a data-markdown-ignore class="headerlink" href="#pause-the-stream" title="Permanent link">&para;</a></h3>
 <p>Click <strong>Pause</strong> to freeze the current view. This lets you investigate a specific operation without it disappearing when the next refresh happens.</p>
 <p>While paused, the display stops updating but the RTA agent continues collecting data in the background. Click <strong>Resume</strong> or use <strong>Auto-refresh</strong> for a one-time update while staying paused.</p>
 <p>Pausing also makes the <strong>Export</strong> button available, so you can export data as a snapshot of the current operations to CSV.</p>
-<h3 id="export-rta-data">Export RTA data<a class="headerlink" href="#export-rta-data" title="Permanent link">&para;</a></h3>
+<h3 id="export-rta-data">Export RTA data<a data-markdown-ignore class="headerlink" href="#export-rta-data" title="Permanent link">&para;</a></h3>
 <p>You can export a snapshot of the current RTA view to a CSV file. This is useful for capturing query data that is still in progress and may never appear in QAN. </p>
 <p>For example, a long-running query that is killed before it completes will never appear in QAN, because QAN only records queries that finish. Exporting the RTA view captures its data at the moment of the snapshot, before it disappears.</p>
 <p>The <strong>Export</strong> button is hidden while auto-refresh is active and only appears once you pause.</p>
@@ -17046,7 +17046,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 <li>Click <strong>Export</strong> to download the file.</li>
 </ol>
 <p>The export includes all records across all pages, respects active filters and sort order, and is saved as <code>mongodb_rta_export_{timestamp}.csv</code>.</p>
-<h4 id="exported-fields">Exported fields<a class="headerlink" href="#exported-fields" title="Permanent link">&para;</a></h4>
+<h4 id="exported-fields">Exported fields<a data-markdown-ignore class="headerlink" href="#exported-fields" title="Permanent link">&para;</a></h4>
 <p>The columns are generated from the query data that PMM returns, so the exact set depends on your PMM version. Most column names match the API field names; a few keep shorter established names (<code>operation_id</code>, <code>elapsed_exec_time_sec</code>, <code>service</code>, <code>user_name</code>, <code>data_capture_time</code> and <code>raw_query</code>).</p>
 <p>When a PMM version returns additional query data, the new columns are appended after the ones listed below. If you process the file automatically, match columns by header name rather than by position or column count.</p>
 <p>A MongoDB export currently contains:</p>
@@ -17073,14 +17073,14 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 <li><code>service_id</code>: identifier of the PMM service</li>
 <li><code>query_text</code>: query as shown in the <strong>Query</strong> column</li>
 </ul>
-<h3 id="share-your-view">Share your view<a class="headerlink" href="#share-your-view" title="Permanent link">&para;</a></h3>
+<h3 id="share-your-view">Share your view<a data-markdown-ignore class="headerlink" href="#share-your-view" title="Permanent link">&para;</a></h3>
 <p>Click the <strong>Share</strong> icon to copy a link to your clipboard. The link preserves your selected cluster or service filter, query text filter, and page size.</p>
 <p>When someone opens your link, they see live data with your filters applied, not the exact operations you were viewing, since RTA data updates continuously.</p>
-<h3 id="view-all-sessions">View all sessions<a class="headerlink" href="#view-all-sessions" title="Permanent link">&para;</a></h3>
+<h3 id="view-all-sessions">View all sessions<a data-markdown-ignore class="headerlink" href="#view-all-sessions" title="Permanent link">&para;</a></h3>
 <p>Click <strong>All sessions</strong> to see and manage all running RTA sessions. From here you can stop individual sessions or stop all sessions at once:</p>
 <p><img alt="Stop RTA session" src="../../images/stop_RTA_session.png" /></p>
-<h2 id="monitor-and-investigate-operations">Monitor and investigate operations<a class="headerlink" href="#monitor-and-investigate-operations" title="Permanent link">&para;</a></h2>
-<h3 id="find-slow-operations">Find slow operations<a class="headerlink" href="#find-slow-operations" title="Permanent link">&para;</a></h3>
+<h2 id="monitor-and-investigate-operations">Monitor and investigate operations<a data-markdown-ignore class="headerlink" href="#monitor-and-investigate-operations" title="Permanent link">&para;</a></h2>
+<h3 id="find-slow-operations">Find slow operations<a data-markdown-ignore class="headerlink" href="#find-slow-operations" title="Permanent link">&para;</a></h3>
 <p class="power-number">To identify operations that are taking too long:</p>
 <ol>
 <li>Click the <strong>Elapsed time</strong> column header to sort by duration, longest first.</li>
@@ -17090,7 +17090,7 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 </li>
 </ol>
 <p>Repeated slow queries on the same collection often indicate it needs better indexing.</p>
-<h3 id="trace-an-operation-to-its-source">Trace an operation to its source<a class="headerlink" href="#trace-an-operation-to-its-source" title="Permanent link">&para;</a></h3>
+<h3 id="trace-an-operation-to-its-source">Trace an operation to its source<a data-markdown-ignore class="headerlink" href="#trace-an-operation-to-its-source" title="Permanent link">&para;</a></h3>
 <p class="power-number">When you spot a problematic operation:</p>
 <ol>
 <li>Click the row to open the <strong>Details</strong> tab. </li>
@@ -17100,10 +17100,10 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 <p>If the same collection appears repeatedly in slow operations, it may be a hotspot that needs optimization.</p>
 </li>
 </ol>
-<h3 id="understand-workload-patterns">Understand workload patterns<a class="headerlink" href="#understand-workload-patterns" title="Permanent link">&para;</a></h3>
+<h3 id="understand-workload-patterns">Understand workload patterns<a data-markdown-ignore class="headerlink" href="#understand-workload-patterns" title="Permanent link">&para;</a></h3>
 <p>In the <strong>Details</strong> tab, check the <strong>Operation</strong> field to see what type of action the database is performing: query, insert, update, or command. </p>
 <p>This helps you understand whether slow performance is caused by heavy writes, complex reads, or unexpected administrative commands.</p>
-<h3 id="check-for-lock-contention">Check for lock contention<a class="headerlink" href="#check-for-lock-contention" title="Permanent link">&para;</a></h3>
+<h3 id="check-for-lock-contention">Check for lock contention<a data-markdown-ignore class="headerlink" href="#check-for-lock-contention" title="Permanent link">&para;</a></h3>
 <p>If operations seem stuck, open the <strong>Raw data</strong> tab and look for:</p>
 <ul>
 <li><code>waitingForLock: true</code>: the operation is blocked waiting for a lock</li>
@@ -17111,14 +17111,14 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 </ul>
 <p><img alt="RTA Raw Data tab" src="../../images/Raw_data_RTA.png" /></p>
 <p>Operations waiting for locks may indicate write contention or long-running operations blocking others.</p>
-<h3 id="correlate-with-other-events">Correlate with other events<a class="headerlink" href="#correlate-with-other-events" title="Permanent link">&para;</a></h3>
+<h3 id="correlate-with-other-events">Correlate with other events<a data-markdown-ignore class="headerlink" href="#correlate-with-other-events" title="Permanent link">&para;</a></h3>
 <p>Use the timestamps in the <strong>Details</strong> tab to connect slow operations with other events:</p>
 <ul>
 <li><strong>Operation start time</strong>: when the database started executing this operation</li>
 <li><strong>Data capture time</strong>: when PMM captured this snapshot</li>
 </ul>
 <p>Compare these with deployment times, traffic spikes, or alerts to understand what triggered the problem.</p>
-<h3 id="stop-a-problematic-operation">Stop a problematic operation<a class="headerlink" href="#stop-a-problematic-operation" title="Permanent link">&para;</a></h3>
+<h3 id="stop-a-problematic-operation">Stop a problematic operation<a data-markdown-ignore class="headerlink" href="#stop-a-problematic-operation" title="Permanent link">&para;</a></h3>
 <div class="admonition caution">
 <p class="admonition-title">Caution</p>
 <p>Killing operations can leave data in an inconsistent state. Use carefully, especially for Write operations.</p>
@@ -17128,14 +17128,14 @@ pmm-admin<span class="w"> </span>inventory<span class="w"> </span>remove<span cl
 <li>Click the operation to open the <strong>Details</strong> tab.</li>
 <li>Copy the <strong>Operation ID</strong> value.</li>
 <li>Connect to your MongoDB instance and run:
-<div class="highlight"><pre><span></span><code><span class="nx">db</span><span class="p">.</span><span class="nx">killOp</span><span class="p">(</span><span class="o">&lt;</span><span class="nx">operation_id</span><span class="o">&gt;</span><span class="p">)</span>
+<div class="language-javascript highlight"><pre><span></span><code><span class="nx">db</span><span class="p">.</span><span class="nx">killOp</span><span class="p">(</span><span class="o">&lt;</span><span class="nx">operation_id</span><span class="o">&gt;</span><span class="p">)</span>
 </code></pre></div></li>
 </ol>
-<h3 id="view-raw-data">View raw data<a class="headerlink" href="#view-raw-data" title="Permanent link">&para;</a></h3>
+<h3 id="view-raw-data">View raw data<a data-markdown-ignore class="headerlink" href="#view-raw-data" title="Permanent link">&para;</a></h3>
 <p>The <strong>Details</strong> tab shows a reconstructed version of the query, which may differ slightly from what you originally sent. </p>
 <p>For the complete diagnostic information from MongoDB&rsquo;s currentOp command, click the <strong>Raw data</strong> tab.
 The raw data also includes additional information not shown in the <strong>Details</strong> tab, such as driver version, platform details, and the full command structure. This can help identify issues caused by outdated drivers or specific client configurations.</p>
-<h2 id="privacy-considerations">Privacy considerations<a class="headerlink" href="#privacy-considerations" title="Permanent link">&para;</a></h2>
+<h2 id="privacy-considerations">Privacy considerations<a data-markdown-ignore class="headerlink" href="#privacy-considerations" title="Permanent link">&para;</a></h2>
 <div class="admonition caution">
 <p class="admonition-title">Sensitive data may be visible</p>
 <p>RTA displays raw query data from MongoDB, which may include:</p>
@@ -17147,22 +17147,22 @@ The raw data also includes additional information not shown in the <strong>Detai
 <p>This data is visible to any PMM user who can access the QAN Real-time page. Consider your security requirements before enabling RTA in production environments.</p>
 </div>
 <p>RTA displays exactly what MongoDB returns and does not expose any additional information beyond what <code>db.currentOp()</code> provides.</p>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
-<h3 id="no-data-appears">No data appears<a class="headerlink" href="#no-data-appears" title="Permanent link">&para;</a></h3>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h3 id="no-data-appears">No data appears<a data-markdown-ignore class="headerlink" href="#no-data-appears" title="Permanent link">&para;</a></h3>
 <p>Start a session, then in <strong>Inventory &gt; Services</strong>, click the <strong>Monitoring</strong> status of your MongoDB service and verify that the <strong>Real-Time Analytics MongoDB agent</strong> shows <strong>Running</strong>. When no session runs, it shows <strong>Done</strong>. Make sure your database has active queries since RTA won&rsquo;t display operations that finish between collection intervals.</p>
-<h3 id="some-fields-show-unavailable">Some fields show &ldquo;Unavailable&rdquo;<a class="headerlink" href="#some-fields-show-unavailable" title="Permanent link">&para;</a></h3>
+<h3 id="some-fields-show-unavailable">Some fields show &ldquo;Unavailable&rdquo;<a data-markdown-ignore class="headerlink" href="#some-fields-show-unavailable" title="Permanent link">&para;</a></h3>
 <p>Not all operations have all fields. For example, a <code>hello</code> command (like a ping) won&rsquo;t have a <strong>Collection</strong>, <strong>User name</strong>, or <strong>Plan summary</strong>.</p>
-<h3 id="the-query-text-looks-different-from-what-i-sent">The query text looks different from what I sent<a class="headerlink" href="#the-query-text-looks-different-from-what-i-sent" title="Permanent link">&para;</a></h3>
+<h3 id="the-query-text-looks-different-from-what-i-sent">The query text looks different from what I sent<a data-markdown-ignore class="headerlink" href="#the-query-text-looks-different-from-what-i-sent" title="Permanent link">&para;</a></h3>
 <p>MongoDB&rsquo;s <code>currentOp()</code> doesn&rsquo;t return the original query text. RTA reconstructs it from the command structure, which may look different from your original query. </p>
 <p>Check the <strong>Raw data</strong> tab to see exactly what MongoDB returned.</p>
-<h3 id="session-wont-start">Session won&rsquo;t start<a class="headerlink" href="#session-wont-start" title="Permanent link">&para;</a></h3>
+<h3 id="session-wont-start">Session won&rsquo;t start<a data-markdown-ignore class="headerlink" href="#session-wont-start" title="Permanent link">&para;</a></h3>
 <p>Check the following requirements:</p>
 <ul>
 <li><strong>PMM Client version</strong>: 3.7.0 or later. Run <code>pmm-admin status</code> on the monitored host to check.</li>
 <li><strong>MongoDB exporter</strong>: Must be configured and running. Go to <strong>Inventory &gt; Services</strong>, click the <strong>Monitoring</strong> status of your MongoDB service, and check that the <strong>MongoDB exporter</strong> shows <strong>Running</strong>.</li>
 <li><strong>Admin role</strong>: Only users with the <strong>Admin</strong> <a href="../../admin/roles/index.html">role</a> can start or stop sessions. Users with other roles can view live data from running sessions.</li>
 </ul>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="index.html">Query Analytics overview</a></li>
 <li><a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html">Connect MongoDB to PMM</a></li>

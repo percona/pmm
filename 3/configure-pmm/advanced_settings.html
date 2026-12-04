@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/configure-pmm/advanced_settings.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/configure-pmm/advanced_settings.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/configure-pmm/advanced_settings.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16432,14 +16432,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="advanced-pmm-settings">Advanced PMM settings<a class="headerlink" href="#advanced-pmm-settings" title="Permanent link">&para;</a></h1>
+<h1 id="advanced-pmm-settings">Advanced PMM settings<a data-markdown-ignore class="headerlink" href="#advanced-pmm-settings" title="Permanent link">&para;</a></h1>
 <p><img alt="!" src="../images/PMM_Settings_Advanced_Settings.jpg" /></p>
-<h2 id="data-retention">Data retention<a class="headerlink" href="#data-retention" title="Permanent link">&para;</a></h2>
+<h2 id="data-retention">Data retention<a data-markdown-ignore class="headerlink" href="#data-retention" title="Permanent link">&para;</a></h2>
 <p><strong>Data retention</strong> specifies how long data is stored by PMM Server. By default, time-series data is stored for 30 days. You can adjust the data retention time to balance your system&rsquo;s available disk space with your metrics history requirements.</p>
-<h3 id="set-data-retention-via-the-api">Set data retention via the API<a class="headerlink" href="#set-data-retention-via-the-api" title="Permanent link">&para;</a></h3>
+<h3 id="set-data-retention-via-the-api">Set data retention via the API<a data-markdown-ignore class="headerlink" href="#set-data-retention-via-the-api" title="Permanent link">&para;</a></h3>
 <p>If you configure data retention using the <a href="https://percona-pmm.readme.io/reference/changesettings">Change Settings API</a> (<code>PUT /v1/server/settings</code>), express the value in seconds. Hours and minutes formats are not supported and will return an error.</p>
 <p>For example, to set 30-day retention: <code>"data_retention": "2592000s"</code></p>
-<h2 id="telemetry">Telemetry<a class="headerlink" href="#telemetry" title="Permanent link">&para;</a></h2>
+<h2 id="telemetry">Telemetry<a data-markdown-ignore class="headerlink" href="#telemetry" title="Permanent link">&para;</a></h2>
 <p>The <strong>Telemetry</strong> switch enables gathering and sending basic <strong>anonymous</strong> data to Percona, which helps us to determine where to focus the development and what is the uptake for each release of PMM. 
 Specifically, gathering this information helps determine if we need to release patches to legacy versions beyond support, determine when supporting a particular version is no longer necessary, and understand the best frequency of releases.</p>
 <p>PMM Telemetry is based on data collected by various PMM components and stored inside PMM Server </p>
@@ -16462,13 +16462,13 @@ Specifically, gathering this information helps determine if we need to release p
 <p>Grafana’s <a href="https://grafana.com/docs/grafana/latest/administration/configuration/#reporting-enabled">anonymous usage statistics</a> is not managed by PMM. To activate it, you must change the PMM Server container configuration after each update.</p>
 <p>You can also disable telemetry with the <code>-e DISABLE_TELEMETRY=1</code> option in your docker run statement for the PMM Server.</p>
 <p>For information on the various config parameters for telemetry, see the <a href="https://github.com/percona/pmm/blob/main/managed/services/telemetry/config.default.yml">config file</a>.</p>
-<h2 id="check-for-updates">Check for updates<a class="headerlink" href="#check-for-updates" title="Permanent link">&para;</a></h2>
+<h2 id="check-for-updates">Check for updates<a data-markdown-ignore class="headerlink" href="#check-for-updates" title="Permanent link">&para;</a></h2>
 <p>When active, PMM will automatically check for updates and put a notification in the home page <strong>Updates</strong> dashboard if any are available.</p>
-<h2 id="advisors">Advisors<a class="headerlink" href="#advisors" title="Permanent link">&para;</a></h2>
+<h2 id="advisors">Advisors<a data-markdown-ignore class="headerlink" href="#advisors" title="Permanent link">&para;</a></h2>
 <p>Advisor settings have their own tab, <strong>Configuration &gt; Settings &gt; Advisors</strong>. On that tab, you can enable or disable Advisors, set <strong>Advisor history retention</strong>, and configure <strong>Advisor notifications</strong>, including the <strong>Default recipients</strong> and <strong>Default severities</strong>. PMM reports the findings on the <strong>Advisors &gt; Insights</strong> page. You can also <a href="../advisors/schedule-advisor-checks.html">choose when the checks run</a>.</p>
-<h2 id="percona-alerting">Percona Alerting<a class="headerlink" href="#percona-alerting" title="Permanent link">&para;</a></h2>
+<h2 id="percona-alerting">Percona Alerting<a data-markdown-ignore class="headerlink" href="#percona-alerting" title="Permanent link">&para;</a></h2>
 <p>Enables <a href="../alert/index.html">Percona Alerting</a> and reveals the <strong>Percona templated alerts</strong> option on the <strong>Alerting</strong> page.</p>
-<h2 id="qan-for-pmm-server">QAN for PMM Server<a class="headerlink" href="#qan-for-pmm-server" title="Permanent link">&para;</a></h2>
+<h2 id="qan-for-pmm-server">QAN for PMM Server<a data-markdown-ignore class="headerlink" href="#qan-for-pmm-server" title="Permanent link">&para;</a></h2>
 <p>By default, Query Analytics (QAN) does not display queries from PMM Server&rsquo;s internal PostgreSQL database, keeping your dashboards focused on monitored databases rather than PMM&rsquo;s operational activity.</p>
 <p>Enable this setting to troubleshoot PMM Server performance issues, monitor resource usage in <a href="../install-pmm/HA.html">High Availability (HA) deployments</a>, or verify that applications aren&rsquo;t misusing the default <code>postgres</code> database.</p>
 <p>When enabled, open <strong>Query Analytics (QAN)</strong> from the main menu, then filter by the <code>pmm-server-postgresql</code> service to view PMM Server queries. </p>
@@ -16477,7 +16477,7 @@ Specifically, gathering this information helps determine if we need to release p
 <p class="admonition-title">Warning</p>
 <p>The default <code>postgres</code> database should only be used by PMM&rsquo;s internal operations. Applications should always use dedicated databases.</p>
 </div>
-<h2 id="backup-management">Backup Management<a class="headerlink" href="#backup-management" title="Permanent link">&para;</a></h2>
+<h2 id="backup-management">Backup Management<a data-markdown-ignore class="headerlink" href="#backup-management" title="Permanent link">&para;</a></h2>
 <p>Enables <a href="../backup/index.html">Backup Management</a> option and reveals the <strong>Backup</strong> page from where you can:</p>
 <ul>
 <li>create and restore MongoDB and MySQL backups</li>
@@ -16485,15 +16485,15 @@ Specifically, gathering this information helps determine if we need to release p
 <li>set retention policies</li>
 <li>monitor your backup and restore activity</li>
 </ul>
-<h2 id="public-address">Public Address<a class="headerlink" href="#public-address" title="Permanent link">&para;</a></h2>
+<h2 id="public-address">Public Address<a data-markdown-ignore class="headerlink" href="#public-address" title="Permanent link">&para;</a></h2>
 <p>The address or hostname PMM Server will be accessible at. Click <strong>Get from browser</strong> to have your browser detect and populate this field automatically.</p>
-<h2 id="microsoft-azure-monitoring">Microsoft Azure monitoring<a class="headerlink" href="#microsoft-azure-monitoring" title="Permanent link">&para;</a></h2>
+<h2 id="microsoft-azure-monitoring">Microsoft Azure monitoring<a data-markdown-ignore class="headerlink" href="#microsoft-azure-monitoring" title="Permanent link">&para;</a></h2>
 <div class="admonition caution alert alert-warning">
 <p class="admonition-title">Caution</p>
 <p>This is a technical preview feature.</p>
 </div>
 <p>Activates Microsoft Azure monitoring.</p>
-<h2 id="operations-for-mongodb">Operations for MongoDB<a class="headerlink" href="#operations-for-mongodb" title="Permanent link">&para;</a></h2>
+<h2 id="operations-for-mongodb">Operations for MongoDB<a data-markdown-ignore class="headerlink" href="#operations-for-mongodb" title="Permanent link">&para;</a></h2>
 <div class="admonition caution alert alert-warning">
 <p class="admonition-title">Caution</p>
 <p>This is a Developer Preview feature.</p>

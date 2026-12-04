@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.2.0.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.2.0.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.2.0.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16476,7 +16476,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-320">Percona Monitoring and Management 3.2.0<a class="headerlink" href="#percona-monitoring-and-management-320" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-320">Percona Monitoring and Management 3.2.0<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-320" title="Permanent link">&para;</a></h1>
 <table>
 <thead>
 <tr>
@@ -16502,17 +16502,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>diagnose and resolve issues faster with actionable insights</li>
 <li>manage databases across on-premises, cloud, and hybrid environments</li>
 </ul>
-<h2 id="release-summary">Release summary<a class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
+<h2 id="release-summary">Release summary<a data-markdown-ignore class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
 <p>PMM 3.2.0 comes with better support for Amazon Linux 2023 and MySQL 8.4 replication, an upgrade to Grafana 11.6, secure ClickHouse connections, a new backup dashboard for MongoDB and faster filtering for QAN. This is in addition to many bug fixes and performance improvements!</p>
-<h2 id="release-highlights">Release highlights<a class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
-<h3 id="native-pmm-client-support-for-amazon-linux-2023">Native PMM Client support for Amazon Linux 2023<a class="headerlink" href="#native-pmm-client-support-for-amazon-linux-2023" title="Permanent link">&para;</a></h3>
+<h2 id="release-highlights">Release highlights<a data-markdown-ignore class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
+<h3 id="native-pmm-client-support-for-amazon-linux-2023">Native PMM Client support for Amazon Linux 2023<a data-markdown-ignore class="headerlink" href="#native-pmm-client-support-for-amazon-linux-2023" title="Permanent link">&para;</a></h3>
 <p>PMM 3.2.0 introduces official RPM package support for installing the PMM Client on Amazon Linux 2023. If you’ve been deploying PMM Client on AL2023 and relying on tarball-based installation workarounds, you no longer need to — you can now install the Client through native RPM packages.</p>
 <p>The RPM support streamlines setup with AL2023, and gets you monitoring databases faster.</p>
-<h3 id="enhanced-mysql-84-support">Enhanced MySQL 8.4 support<a class="headerlink" href="#enhanced-mysql-84-support" title="Permanent link">&para;</a></h3>
+<h3 id="enhanced-mysql-84-support">Enhanced MySQL 8.4 support<a data-markdown-ignore class="headerlink" href="#enhanced-mysql-84-support" title="Permanent link">&para;</a></h3>
 <p>PMM 3.2.0 now offers complete support for MySQL 8.4. While PMM 3.0.0 included partial compatibility with Query Analytics (QAN) and basic dashboards, it couldn&rsquo;t track replication metrics. This was because MySQL 8.4 changed how it exposes replication metrics, shifting from traditional status variables to <code>performance_schema</code> tables.</p>
 <p>With this release, we&rsquo;ve upgraded the MySQL Exporter to version 0.17.2, to enable it to collect replication metrics from both legacy status variables and the new <code>performance_schema</code> tables. We&rsquo;ve also reconfigured the <strong>MySQL Replication Summary</strong> dashboard to display these metrics properly regardless of their source.</p>
 <p>This means that PMM can now provide complete replication monitoring across all supported MySQL versions (5.7, 8.0, and 8.4), including critical metrics like <strong>IO Thread status</strong>, <strong>SQL Thread status</strong>, and <strong>Replication Lag</strong>.</p>
-<h3 id="grafana-116-update-and-upgrade-path-for-external-postgresql-users">Grafana 11.6 update and upgrade path for external PostgreSQL users<a class="headerlink" href="#grafana-116-update-and-upgrade-path-for-external-postgresql-users" title="Permanent link">&para;</a></h3>
+<h3 id="grafana-116-update-and-upgrade-path-for-external-postgresql-users">Grafana 11.6 update and upgrade path for external PostgreSQL users<a data-markdown-ignore class="headerlink" href="#grafana-116-update-and-upgrade-path-for-external-postgresql-users" title="Permanent link">&para;</a></h3>
 <p>PMM now ships with <a href="https://grafana.com/docs/grafana/latest/whatsnew/whats-new-in-v11-6/">Grafana 11.6</a>, which delivers enhanced visualization capabilities, a more efficient alerting workflow, and a wide range of improvements:</p>
 <ul>
 <li><a href="https://grafana.com/docs/grafana/latest/alerting/monitor-status/view-alert-state-history/">Alert state history</a> for reviewing historical changes in alert statuses over time. Full functionality requires <a href="https://grafana.com/oss/loki/">Grafana Loki</a> for log aggregation and <a href="https://grafana.com/docs/grafana/latest/alerting/monitor-status/view-alert-state-history/">specific Grafana configuration</a> to enable centralized tracking and storage.</li>
@@ -16531,29 +16531,29 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Upgrading to PMM 3.2.0 with an external PostgreSQL database</p>
 <p>If you&rsquo;re using an external PostgreSQL database, make sure to update your PMM Server configuration before upgrading to PMM 3.2.0. This is because Grafana 11.6 has a <a href="https://github.com/grafana/grafana/issues/102337">regression issue</a> where the <code>GF_DATABASE_URL</code> environment variable is no longer sufficient for database configuration.  See <a href="../pmm-upgrade/external_postgres_pmm_upgrade.html">Migrate External PostgreSQL Configuration for PMM 3.2.0+</a> for step-by-step instructions.</p>
 </div>
-<h3 id="secure-external-clickhouse-connections">Secure external ClickHouse connections<a class="headerlink" href="#secure-external-clickhouse-connections" title="Permanent link">&para;</a></h3>
+<h3 id="secure-external-clickhouse-connections">Secure external ClickHouse connections<a data-markdown-ignore class="headerlink" href="#secure-external-clickhouse-connections" title="Permanent link">&para;</a></h3>
 <p>PMM now supports connecting to external ClickHouse servers using authenticated credentials. </p>
 <p>You can now set the <code>PMM_CLICKHOUSE_USER</code> and <code>PMM_CLICKHOUSE_PASSWORD</code> environment variables when deploying PMM Server to enable access to password-protected ClickHouse instances, such as those managed by Altinity’s operator. </p>
 <p>This means that previous authentication errors are resolved, you no longer need to embed credentials in connection strings, which makes your setup more secure.</p>
-<h3 id="feature-compatibility-version-fcv-panel-in-mongodb-dashboards">Feature Compatibility Version (FCV) panel in MongoDB dashboards<a class="headerlink" href="#feature-compatibility-version-fcv-panel-in-mongodb-dashboards" title="Permanent link">&para;</a></h3>
+<h3 id="feature-compatibility-version-fcv-panel-in-mongodb-dashboards">Feature Compatibility Version (FCV) panel in MongoDB dashboards<a data-markdown-ignore class="headerlink" href="#feature-compatibility-version-fcv-panel-in-mongodb-dashboards" title="Permanent link">&para;</a></h3>
 <p>PMM now shows the current MongoDB Feature Compatibility Version (FCV) in the  <strong>MongoDB Replica Set</strong> and <strong>MongoDB Sharded Cluster Summary</strong> dashboards. </p>
 <p>This panel helps you quickly see if your cluster is running the expected FCV—especially after upgrades, when the FCV might not match the MongoDB version yet.</p>
 <p><img alt="FCV panels" src="../images/FCV_panel.png" /></p>
-<h3 id="new-pbm-details-dashboard-for-mongodb-backups">New PBM Details dashboard for MongoDB backups<a class="headerlink" href="#new-pbm-details-dashboard-for-mongodb-backups" title="Permanent link">&para;</a></h3>
+<h3 id="new-pbm-details-dashboard-for-mongodb-backups">New PBM Details dashboard for MongoDB backups<a data-markdown-ignore class="headerlink" href="#new-pbm-details-dashboard-for-mongodb-backups" title="Permanent link">&para;</a></h3>
 <p>PMM now includes a new <strong>MongoDB PBM Details</strong> dashboard that enables you to monitor MongoDB backups directly from PMM. This new dashboard is powered by the PBM collector and offers a unified, real-time view of all your backup activity across replica sets and sharded clusters. </p>
 <p>It displays key information such as backup status, configuration, size, duration, PITR status, and details of the most recent successful backup—all in one place.
 If you&rsquo;re already using Percona Backup for MongoDB (PBM) with PMM, this integration lets you track backup operations without switching between tools.</p>
 <p>To get started, open the <a href="../reference/dashboards/dashboard-mongodb-backup-details.html">PBM Details dashboard</a> and see how it works with your MongoDB environments.</p>
 <p><img alt="PBM dashboard" src="../images/PBM_Dashboard.png" /></p>
 <p>Future releases will improve the <strong>Backup history</strong> panel to better display certain error states and special conditions (like <em>stuck</em> or <em>incompatible</em> backups) that are currently only visible when using <code>PBM's pbm status</code> command directly.</p>
-<h3 id="improved-query-analytics-filter-performance">Improved Query Analytics filter performance<a class="headerlink" href="#improved-query-analytics-filter-performance" title="Permanent link">&para;</a></h3>
+<h3 id="improved-query-analytics-filter-performance">Improved Query Analytics filter performance<a data-markdown-ignore class="headerlink" href="#improved-query-analytics-filter-performance" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;ve optimized QAN filter loading performance to reduce the number of processed rows by up to 95% in large environments. This means that the filters on the <strong>PMM Query Analytics</strong> page now load faster, which makes the interface more responsive. </p>
 <p><img alt="QAN filters" src="../images/QAN_filters.png" /></p>
-<h3 id="nomad-integration-for-future-extensibility">Nomad integration for future extensibility<a class="headerlink" href="#nomad-integration-for-future-extensibility" title="Permanent link">&para;</a></h3>
+<h3 id="nomad-integration-for-future-extensibility">Nomad integration for future extensibility<a data-markdown-ignore class="headerlink" href="#nomad-integration-for-future-extensibility" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;ve integrated <a href="https://developer.hashicorp.com/nomad">HashiCorp Nomad</a> into PMM to lay the groundwork for future feature development. This workload orchestrator will initially manage monitoring agents to improve service delivery for Percona customers.</p>
 <p>If you are an advanced user, you can access the Nomad API (internal port <code>4646</code>) through the standard PMM HTTPS port by appending <code>/nomad</code> to your PMM Server URL. The full API path is <code>https://&lt;pmm-server&gt;/nomad/v1/</code>. You must have Administrator rights to access this endpoint.</p>
 <p>Nomad is disabled by default. Even though it increases the overall Docker image size, it has no performance impact when not enabled. For more information, see <a href="../reference/nomad.html">Nomad configuration</a>. </p>
-<h2 id="improvements">Improvements<a class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
+<h2 id="improvements">Improvements<a data-markdown-ignore class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-13453">PMM-13453</a> - Improved how PMM checks for updates. Automatic checks now use cached information to reduce system load, while clicking <strong>Check for updates</strong> on the <strong>Updates</strong> page performs a thorough check for the latest versions.</p>
@@ -16588,7 +16588,7 @@ If you&rsquo;re already using Percona Backup for MongoDB (PBM) with PMM, this in
 <p><a href="https://perconadev.atlassian.net/browse/PMM-13832">PMM-13832</a> - We&rsquo;ve revised the <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/index.html">PMM installation documentation</a> to enhance technical accuracy, clarity, and usability. As we continue to refine the topics in this chapter, we welcome your feedback to help us make the documentation even better.</p>
 </li>
 </ul>
-<h2 id="components-upgrade">Components upgrade<a class="headerlink" href="#components-upgrade" title="Permanent link">&para;</a></h2>
+<h2 id="components-upgrade">Components upgrade<a data-markdown-ignore class="headerlink" href="#components-upgrade" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-13463">PMM-13463</a> - PMM now ships with Grafana 11.6, bringing a suite of enhancements to visualization, alerting, and dashboard interactivity. </p>
@@ -16600,7 +16600,7 @@ If you&rsquo;re already using Percona Backup for MongoDB (PBM) with PMM, this in
 <p><a href="https://perconadev.atlassian.net/browse/PMM-12153">PMM-12153</a> -  We&rsquo;ve upgraded <code>mysqld_exporter</code> to the latest stable version (v0.17.2), bringing you the newest features and critical fixes for enhanced MySQL metric collection and also ensuring compatibility with the latest upstream advancements.</p>
 </li>
 </ul>
-<h2 id="fixed-issues">Fixed issues<a class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
+<h2 id="fixed-issues">Fixed issues<a data-markdown-ignore class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-13139">PMM-13139</a> - Fixed an issue in the <a href="../reference/dashboards/dashboard-proxysql-instance-summary.html">ProxySQL Instance Summary dashboard</a> where panels were not correctly filtered by the selected ProxySQL instance. Panels like <strong>Executed queries</strong>, <strong>Queries execution time</strong>, and <strong>Queries Latency</strong> now accurately display data specific to the chosen ProxySQL instance. We&rsquo;ve also added a <strong>Hostgroup</strong> filter for a more granular analysis.</p>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/backup/mongodb-backup/backup_mongo.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/backup/mongodb-backup/backup_mongo.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/backup/mongodb-backup/backup_mongo.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16226,13 +16226,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="supported-setups-for-mongodb-backups">Supported setups for MongoDB backups<a class="headerlink" href="#supported-setups-for-mongodb-backups" title="Permanent link">&para;</a></h1>
+<h1 id="supported-setups-for-mongodb-backups">Supported setups for MongoDB backups<a data-markdown-ignore class="headerlink" href="#supported-setups-for-mongodb-backups" title="Permanent link">&para;</a></h1>
 <p>PMM supports the following actions for MongoDB backups: </p>
 <div class="admonition note alert alert-primary">
 <p class="admonition-title">Docker limitations</p>
 <p>MongoDB instances running in Docker containers are not supported for backup operations.</p>
 </div>
-<h2 id="replica-set-setups">Replica set setups<a class="headerlink" href="#replica-set-setups" title="Permanent link">&para;</a></h2>
+<h2 id="replica-set-setups">Replica set setups<a data-markdown-ignore class="headerlink" href="#replica-set-setups" title="Permanent link">&para;</a></h2>
 <p>The following backup operations are supported for replica sets:</p>
 <ul>
 <li>Storing backups on Amazon S3-compatible object storage, and on mounted filesystem</li>
@@ -16240,7 +16240,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Creating and restoring Physical snapshot backups for Percona Server for MongoDB</li>
 <li>You can create logical PITR backups both locally and on S3-compatible object storage. To restore a PITR backup, you must use S3-compatible object storage. PMM does not support PITR restores from local storage.</li>
 </ul>
-<h2 id="sharded-clusters">Sharded clusters<a class="headerlink" href="#sharded-clusters" title="Permanent link">&para;</a></h2>
+<h2 id="sharded-clusters">Sharded clusters<a data-markdown-ignore class="headerlink" href="#sharded-clusters" title="Permanent link">&para;</a></h2>
 <p>PMM 3 supports backing up sharded clusters. However, restoring for sharded cluster configurations is only supported from the CLI, and is handled via <a href="https://docs.percona.com/percona-backup-mongodb/latest/usage/restore.html">Percona Backup for MongoDB</a>.</p>
 <ul>
 <li>Storing backups on Amazon S3-compatible object storage, and on mounted filesystem</li>

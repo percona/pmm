@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/faq.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/faq.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/faq.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16618,13 +16618,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="faq">FAQ<a class="headerlink" href="#faq" title="Permanent link">&para;</a></h1>
-<h2 id="how-can-i-contact-the-developers">How can I contact the developers?<a class="headerlink" href="#how-can-i-contact-the-developers" title="Permanent link">&para;</a></h2>
+<h1 id="faq">FAQ<a data-markdown-ignore class="headerlink" href="#faq" title="Permanent link">&para;</a></h1>
+<h2 id="how-can-i-contact-the-developers">How can I contact the developers?<a data-markdown-ignore class="headerlink" href="#how-can-i-contact-the-developers" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://www.percona.com/forums/questions-discussions/percona-monitoring-and-management">Community forum</a>.</li>
 <li><a href="https://jira.percona.com/projects/PMM">PMM project in JIRA</a>.</li>
 </ul>
-<h2 id="what-are-the-minimum-system-requirements">What are the minimum system requirements?<a class="headerlink" href="#what-are-the-minimum-system-requirements" title="Permanent link">&para;</a></h2>
+<h2 id="what-are-the-minimum-system-requirements">What are the minimum system requirements?<a data-markdown-ignore class="headerlink" href="#what-are-the-minimum-system-requirements" title="Permanent link">&para;</a></h2>
 <p>See our detailed guides:</p>
 <ul>
 <li><a href="../install-pmm/plan-pmm-installation/hardware_and_system.html">PMM hardware and system requirements</a> for complete specifications</li>
@@ -16654,49 +16654,49 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Note</p>
 <p>For larger deployments (200+ nodes) or longer retention periods, see our <a href="../install-pmm/plan-pmm-installation/hardware_and_system.html">Hardware and system requirements</a> for detailed sizing recommendations.</p>
 </div>
-<h2 id="how-can-i-upgrade-from-version-2">How can I upgrade from version 2?<a class="headerlink" href="#how-can-i-upgrade-from-version-2" title="Permanent link">&para;</a></h2>
+<h2 id="how-can-i-upgrade-from-version-2">How can I upgrade from version 2?<a data-markdown-ignore class="headerlink" href="#how-can-i-upgrade-from-version-2" title="Permanent link">&para;</a></h2>
 <p>PMM 3 introduces significant architectural changes that require gradual transition from PMM 2. For detailed instructions, see <a href="../pmm-upgrade/migrating_from_pmm_2.html">Upgrade from PMM2</a>.</p>
-<h2 id="why-does-the-pmm-installation-script-fail-during-docker-installation">Why does the PMM installation script fail during Docker installation?<a class="headerlink" href="#why-does-the-pmm-installation-script-fail-during-docker-installation" title="Permanent link">&para;</a></h2>
+<h2 id="why-does-the-pmm-installation-script-fail-during-docker-installation">Why does the PMM installation script fail during Docker installation?<a data-markdown-ignore class="headerlink" href="#why-does-the-pmm-installation-script-fail-during-docker-installation" title="Permanent link">&para;</a></h2>
 <p class="power-number">If you encounter errors such as <code>ERROR: Unsupported distribution</code> when running the, follow these steps:</p>
 <ol>
 <li><a href="https://docs.docker.com/engine/install/">Install Docker manually</a>.</li>
 <li>Run the <a href="../install-pmm/install-pmm-server/deployment-options/docker/easy-install.html">PMM Easy-install script</a> again.</li>
 </ol>
-<h2 id="retention">Retention<a class="headerlink" href="#retention" title="Permanent link">&para;</a></h2>
+<h2 id="retention">Retention<a data-markdown-ignore class="headerlink" href="#retention" title="Permanent link">&para;</a></h2>
 <p>To control data retention, go to <strong>Configuration &gt; Settings &gt; Advanced settings &gt; Data retention</strong> to adjust the value in days.</p>
 <div class="admonition seealso alert alert-info">
 <p class="admonition-title">See also</p>
 <p><a href="../configure-pmm/advanced_settings.html#data-retention">Configure data retention</a></p>
 </div>
-<h2 id="how-are-pmm-server-logs-rotated">How are PMM Server logs rotated?<a class="headerlink" href="#how-are-pmm-server-logs-rotated" title="Permanent link">&para;</a></h2>
+<h2 id="how-are-pmm-server-logs-rotated">How are PMM Server logs rotated?<a data-markdown-ignore class="headerlink" href="#how-are-pmm-server-logs-rotated" title="Permanent link">&para;</a></h2>
 <p>PMM Server embeds multiple components, like Victoria Metrics, Query Analytics, Grafana, <code>managed</code>, PostgreSQL, ClickHouse, etc. (components). All PMM Server component logs are rotated by <code>supervisord</code>. The components&rsquo; log rotation settings are stored in <code>*.ini</code> files within the <code>/etc/supervisord.d</code> directory. Those settings define both the maximum size of a log file and the number of log files to keep. The log rotation takes place once the log file reaches its maximum size.</p>
-<h2 id="what-privileges-are-required-to-monitor-a-mysql-instance">What privileges are required to monitor a MySQL instance?<a class="headerlink" href="#what-privileges-are-required-to-monitor-a-mysql-instance" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="k">SELECT</span><span class="p">,</span><span class="w"> </span><span class="n">PROCESS</span><span class="p">,</span><span class="w"> </span><span class="n">SUPER</span><span class="p">,</span><span class="w"> </span><span class="n">REPLICATION</span><span class="w"> </span><span class="n">CLIENT</span><span class="p">,</span><span class="w"> </span><span class="n">RELOAD</span>
+<h2 id="what-privileges-are-required-to-monitor-a-mysql-instance">What privileges are required to monitor a MySQL instance?<a data-markdown-ignore class="headerlink" href="#what-privileges-are-required-to-monitor-a-mysql-instance" title="Permanent link">&para;</a></h2>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">SELECT</span><span class="p">,</span><span class="w"> </span><span class="n">PROCESS</span><span class="p">,</span><span class="w"> </span><span class="n">SUPER</span><span class="p">,</span><span class="w"> </span><span class="n">REPLICATION</span><span class="w"> </span><span class="n">CLIENT</span><span class="p">,</span><span class="w"> </span><span class="n">RELOAD</span>
 </code></pre></div>
 <div class="admonition seealso alert alert-info">
 <p class="admonition-title">See also</p>
 <p><a href="../install-pmm/install-pmm-client/connect-database/mysql/mysql.html#create-a-database-account-for-pmm">Setting Up/Client/MySQL</a>.</p>
 </div>
-<h2 id="can-i-monitor-multiple-service-instances">Can I monitor multiple service instances?<a class="headerlink" href="#can-i-monitor-multiple-service-instances" title="Permanent link">&para;</a></h2>
+<h2 id="can-i-monitor-multiple-service-instances">Can I monitor multiple service instances?<a data-markdown-ignore class="headerlink" href="#can-i-monitor-multiple-service-instances" title="Permanent link">&para;</a></h2>
 <p>Yes.</p>
 <p>You can add multiple instances of MySQL or any other service to be monitored from the same PMM Client.</p>
 <p>To do this, you provide a unique port and IP address, or a socket for each instance, and specify a unique name for each. (If a name is not provided, PMM uses the name of the PMM Client host.)</p>
 <p>For example, to add MySQL monitoring for two local MySQL servers:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--username<span class="w"> </span>root<span class="w"> </span>--password<span class="w"> </span>root<span class="w"> </span>instance-01<span class="w"> </span><span class="m">127</span>.0.0.1:3001
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--username<span class="w"> </span>root<span class="w"> </span>--password<span class="w"> </span>root<span class="w"> </span>instance-01<span class="w"> </span><span class="m">127</span>.0.0.1:3001
 pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--username<span class="w"> </span>root<span class="w"> </span>--password<span class="w"> </span>root<span class="w"> </span>instance-02<span class="w"> </span><span class="m">127</span>.0.0.1:3002
 </code></pre></div>
 <div class="admonition seealso alert alert-info">
 <p class="admonition-title">See also</p>
 <p><a href="../use/commands/pmm-admin/add.html"><code>pmm-admin add mysql</code></a></p>
 </div>
-<h2 id="can-i-rename-instances">Can I rename instances?<a class="headerlink" href="#can-i-rename-instances" title="Permanent link">&para;</a></h2>
+<h2 id="can-i-rename-instances">Can I rename instances?<a data-markdown-ignore class="headerlink" href="#can-i-rename-instances" title="Permanent link">&para;</a></h2>
 <p>Yes, by removing and re-adding with a different name.</p>
 <p>When you remove a monitoring service, previously collected data remains available in Grafana.  However, the metrics are tied to the instance name.  So if you add the same instance back with a different name, it will be considered a new instance with a new set of metrics.  So if you are re-adding an instance and want to keep its previous data, add it with the same name.</p>
-<h2 id="can-i-add-an-aws-rds-mysql-or-aurora-mysql-instance-from-a-non-default-aws-partition">Can I add an AWS RDS MySQL or Aurora MySQL instance from a non-default AWS partition?<a class="headerlink" href="#can-i-add-an-aws-rds-mysql-or-aurora-mysql-instance-from-a-non-default-aws-partition" title="Permanent link">&para;</a></h2>
+<h2 id="can-i-add-an-aws-rds-mysql-or-aurora-mysql-instance-from-a-non-default-aws-partition">Can I add an AWS RDS MySQL or Aurora MySQL instance from a non-default AWS partition?<a data-markdown-ignore class="headerlink" href="#can-i-add-an-aws-rds-mysql-or-aurora-mysql-instance-from-a-non-default-aws-partition" title="Permanent link">&para;</a></h2>
 <p>By default, the RDS discovery works with the default <code>aws</code> partition. But you can switch to special regions, like the <a href="https://aws.amazon.com/govcloud-us/">GovCloud</a> one, with the alternative <a href="https://docs.aws.amazon.com/sdk-for-go/api/aws/endpoints/#pkg-constants">AWS partitions</a> (e.g. <code>aws-us-gov</code>) adding them to the <em>Settings</em> via the PMM Server <a href="../api/index.html">API</a>.</p>
 <p><img alt="!image" src="../images/aws-partitions-in-api.png" /></p>
 <p>To specify other than the default value, or to use several, use the JSON Array syntax: <code>["aws", "aws-cn"]</code>.</p>
-<h2 id="what-resolution-is-used-for-metrics">What resolution is used for metrics?<a class="headerlink" href="#what-resolution-is-used-for-metrics" title="Permanent link">&para;</a></h2>
+<h2 id="what-resolution-is-used-for-metrics">What resolution is used for metrics?<a data-markdown-ignore class="headerlink" href="#what-resolution-is-used-for-metrics" title="Permanent link">&para;</a></h2>
 <p>The default values (in seconds):</p>
 <table>
 <thead>
@@ -16738,7 +16738,7 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 <p class="admonition-title">See also</p>
 <p><a href="../configure-pmm/metrics_res.html">Metrics resolution</a></p>
 </div>
-<h2 id="how-do-i-set-up-alerting">How do I set up Alerting?<a class="headerlink" href="#how-do-i-set-up-alerting" title="Permanent link">&para;</a></h2>
+<h2 id="how-do-i-set-up-alerting">How do I set up Alerting?<a data-markdown-ignore class="headerlink" href="#how-do-i-set-up-alerting" title="Permanent link">&para;</a></h2>
 <p>When a monitored service metric reaches a defined threshold, PMM Server can trigger alerts for it using embedded Grafana Alerting functionality.</p>
 <p>For this, you must configure alerting rules that define conditions under which an alert should be triggered, and the contact points used to send the alert (e.g. email).</p>
 <p>Percona templated alerts enable you to create alerts based on built-in or custom templates to simplify the alert setup process. Grafana managed alerts allows attaching rules to your dashboard panel and enables you to create more sophisticated alerting rules. In addition, it can be easier to manage installations with a large number of hosts. This additional flexibility comes at the expense of simplicity.</p>
@@ -16746,7 +16746,7 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 <p class="admonition-title">See also</p>
 <p><a href="https://grafana.com/docs/grafana/latest/alerting/">Grafana Alerting</a></p>
 </div>
-<h2 id="how-do-i-use-a-custom-prometheus-configuration-file">How do I use a custom Prometheus configuration file?<a class="headerlink" href="#how-do-i-use-a-custom-prometheus-configuration-file" title="Permanent link">&para;</a></h2>
+<h2 id="how-do-i-use-a-custom-prometheus-configuration-file">How do I use a custom Prometheus configuration file?<a data-markdown-ignore class="headerlink" href="#how-do-i-use-a-custom-prometheus-configuration-file" title="Permanent link">&para;</a></h2>
 <p>Normally, PMM Server fully manages the <a href="https://prometheus.io/docs/prometheus/latest/configuration/configuration/">Prometheus configuration file</a>.</p>
 <p>However, some users may want to change the generated configuration to add additional scrape jobs, configure remote storage, etc.</p>
 <p>From version 2.4.0, when <code>pmm-managed</code> starts the Prometheus file generation process, it tries to load the <code>/srv/prometheus/prometheus.base.yml</code> file first, to use it as a base for the <code>prometheus.yml</code> file.</p>
@@ -16758,9 +16758,9 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 <li><a href="https://www.percona.com/blog/extending-pmm-prometheus-configuration/">Percona blog: Extending PMM&rsquo;s Prometheus Configuration</a></li>
 </ul>
 </div>
-<h2 id="how-to-troubleshoot-an-upgrade">How to troubleshoot an upgrade?<a class="headerlink" href="#how-to-troubleshoot-an-upgrade" title="Permanent link">&para;</a></h2>
+<h2 id="how-to-troubleshoot-an-upgrade">How to troubleshoot an upgrade?<a data-markdown-ignore class="headerlink" href="#how-to-troubleshoot-an-upgrade" title="Permanent link">&para;</a></h2>
 <p>See <a href="../troubleshoot/upgrade_issues.html">Troubleshoot update</a>.</p>
-<h2 id="what-are-my-login-credentials-when-i-try-to-connect-to-a-prometheus-exporter">What are my login credentials when I try to connect to a Prometheus Exporter?<a class="headerlink" href="#what-are-my-login-credentials-when-i-try-to-connect-to-a-prometheus-exporter" title="Permanent link">&para;</a></h2>
+<h2 id="what-are-my-login-credentials-when-i-try-to-connect-to-a-prometheus-exporter">What are my login credentials when I try to connect to a Prometheus Exporter?<a data-markdown-ignore class="headerlink" href="#what-are-my-login-credentials-when-i-try-to-connect-to-a-prometheus-exporter" title="Permanent link">&para;</a></h2>
 <ul>
 <li>User name: <code>pmm</code></li>
 <li>Password: Agent ID</li>
@@ -16770,10 +16770,10 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 <p class="admonition-title">See also</p>
 <p><a href="../use/commands/pmm-admin/status.html#pmm-admin-list"><code>pmm-admin list</code></a></p>
 </div>
-<h2 id="how-to-provision-pmm-server-with-non-default-admin-password">How to provision PMM Server with non-default admin password?<a class="headerlink" href="#how-to-provision-pmm-server-with-non-default-admin-password" title="Permanent link">&para;</a></h2>
+<h2 id="how-to-provision-pmm-server-with-non-default-admin-password">How to provision PMM Server with non-default admin password?<a data-markdown-ignore class="headerlink" href="#how-to-provision-pmm-server-with-non-default-admin-password" title="Permanent link">&para;</a></h2>
 <p>You can set the password for the default <code>admin</code> user on first startup with the <code>GF_SECURITY_ADMIN_PASSWORD</code> environment variable, and optionally set a custom admin username with <code>GF_SECURITY_ADMIN_USER</code>.</p>
 <p>These variables are applied only during initial PMM data initialization. They are ignored on subsequent starts and container restarts. Use a password that meets the <a href="../admin/manage-users/add_users.html#password-requirements">password requirements</a>, and keep it in single quotes so that your shell doesn&rsquo;t interpret the symbols in it. If the password contains a single quote, write it as <code>'\''</code>.</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">GF_SECURITY_ADMIN_USER</span><span class="o">=</span><span class="s2">&quot;your_username&quot;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">GF_SECURITY_ADMIN_PASSWORD</span><span class="o">=</span><span class="s1">&#39;your_secure_password&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -16781,35 +16781,35 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 <span class="w">  </span>percona/pmm-server:latest
 </code></pre></div>
 <p>Grafana replaces <code>${...}</code> in the startup password, even inside single quotes. If your password contains <code>${</code>, set it after startup with <code>change-admin-password</code> instead.</p>
-<h2 id="how-to-change-the-pmm-password-for-the-default-admin-user">How to change the PMM password for the default admin user?<a class="headerlink" href="#how-to-change-the-pmm-password-for-the-default-admin-user" title="Permanent link">&para;</a></h2>
+<h2 id="how-to-change-the-pmm-password-for-the-default-admin-user">How to change the PMM password for the default admin user?<a data-markdown-ignore class="headerlink" href="#how-to-change-the-pmm-password-for-the-default-admin-user" title="Permanent link">&para;</a></h2>
 <p>Once PMM has started, you can use either of the following to change the password  (assuming your container is named <code>pmm-server</code>):</p>
 <ul>
 <li>a helper script <code>change-admin-password</code>:</li>
 </ul>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-server<span class="w"> </span>change-admin-password<span class="w"> </span><span class="s1">&#39;your_secure_password&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-server<span class="w"> </span>change-admin-password<span class="w"> </span><span class="s1">&#39;your_secure_password&#39;</span>
 </code></pre></div>
 <ul>
 <li>or a code snippet:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><span class="nv">PMM_PASSWORD</span><span class="o">=</span><span class="s1">&#39;your_secure_password&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">PMM_PASSWORD</span><span class="o">=</span><span class="s1">&#39;your_secure_password&#39;</span>
 <span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;Waiting for PMM to initialize to set password...&quot;</span>
 <span class="k">until</span><span class="w"> </span><span class="o">[</span><span class="w"> </span><span class="k">$(</span>docker<span class="w"> </span>inspect<span class="w"> </span>-f<span class="w"> </span><span class="s1">&#39;{{.State.Health.Status}}&#39;</span><span class="w"> </span>pmm-server<span class="k">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;healthy&quot;</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sleep<span class="w"> </span><span class="m">1</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
 <span class="nb">printf</span><span class="w"> </span>%s<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PMM_PASSWORD</span><span class="s2">&quot;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-i<span class="w"> </span>pmm-server<span class="w"> </span>grafana<span class="w"> </span>cli<span class="w"> </span>--homepath<span class="w"> </span>/usr/share/grafana<span class="w"> </span>--config<span class="o">=</span>/etc/grafana/grafana.ini<span class="w"> </span>admin<span class="w"> </span>reset-admin-password<span class="w"> </span>--password-from-stdin
 </code></pre></div>
 <p>If the new password doesn&rsquo;t meet the <a href="../admin/manage-users/add_users.html#password-requirements">password requirements</a>, both commands fail with <code>the new password doesn't meet the password policy criteria</code>. Keep the password in single quotes so that your shell doesn&rsquo;t interpret the symbols in it. If the password contains a single quote, write it as <code>'\''</code>.</p>
-<h2 id="how-to-use-a-non-default-listen-port-for-pmm-admin">How to use a non-default listen-port for pmm-admin?<a class="headerlink" href="#how-to-use-a-non-default-listen-port-for-pmm-admin" title="Permanent link">&para;</a></h2>
+<h2 id="how-to-use-a-non-default-listen-port-for-pmm-admin">How to use a non-default listen-port for pmm-admin?<a data-markdown-ignore class="headerlink" href="#how-to-use-a-non-default-listen-port-for-pmm-admin" title="Permanent link">&para;</a></h2>
 <p>If you configure the PMM agent to use a non-default listen-port, for pmm-admin to communicate with the agent, use the global flag <code>--pmm-agent-listen-port=LISTEN_PORT</code>.</p>
-<div class="highlight"><pre><span></span><code>--pmm-agent-listen-port<span class="o">=</span>LISTEN_PORT
+<div class="language-sh highlight"><pre><span></span><code>--pmm-agent-listen-port<span class="o">=</span>LISTEN_PORT
 </code></pre></div>
 <p>Example: To use the listen-port 8000</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>--pmm-agent-listen-port<span class="o">=</span><span class="m">8000</span><span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span>--username<span class="o">=</span>pmm-agent<span class="w"> </span>--password<span class="o">=</span>pmm-agent-password<span class="w"> </span>--query-source<span class="o">=</span>pgstatmonitor<span class="w"> </span>nameofpostgres
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>--pmm-agent-listen-port<span class="o">=</span><span class="m">8000</span><span class="w"> </span>add<span class="w"> </span>postgresql<span class="w"> </span>--username<span class="o">=</span>pmm-agent<span class="w"> </span>--password<span class="o">=</span>pmm-agent-password<span class="w"> </span>--query-source<span class="o">=</span>pgstatmonitor<span class="w"> </span>nameofpostgres
 </code></pre></div>
 <p>If you are using AMI, you can change the default password through SSH with the following command, using a password that meets the <a href="../admin/manage-users/add_users.html#password-requirements">password requirements</a>:</p>
-<div class="highlight"><pre><span></span><code>change-admin-password<span class="w"> </span><span class="s1">&#39;&lt;new_password&gt;&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code>change-admin-password<span class="w"> </span><span class="s1">&#39;&lt;new_password&gt;&#39;</span>
 </code></pre></div>
-<h2 id="how-does-pmm-handle-personal-and-confidential-data">How does PMM handle personal and confidential data?<a class="headerlink" href="#how-does-pmm-handle-personal-and-confidential-data" title="Permanent link">&para;</a></h2>
+<h2 id="how-does-pmm-handle-personal-and-confidential-data">How does PMM handle personal and confidential data?<a data-markdown-ignore class="headerlink" href="#how-does-pmm-handle-personal-and-confidential-data" title="Permanent link">&para;</a></h2>
 <p>Read our <a href="https://www.percona.com/privacy-policy">Privacy Policy</a> to learn how PMM manages personal and confidential data. More technical details can be found in <a href="personal_data_handling.html">Data handling in PMM</a>.</p>
-<h2 id="why-am-i-getting-a-user-already-exists-error-when-logging-back-into-pmm">Why am I getting a &ldquo;User already exists&rdquo; error when logging back into PMM?<a class="headerlink" href="#why-am-i-getting-a-user-already-exists-error-when-logging-back-into-pmm" title="Permanent link">&para;</a></h2>
+<h2 id="why-am-i-getting-a-user-already-exists-error-when-logging-back-into-pmm">Why am I getting a &ldquo;User already exists&rdquo; error when logging back into PMM?<a data-markdown-ignore class="headerlink" href="#why-am-i-getting-a-user-already-exists-error-when-logging-back-into-pmm" title="Permanent link">&para;</a></h2>
 <p>Following <a href="https://grafana.com/blog/2023/06/22/grafana-security-release-for-cve-2023-3128/">CVE fix 2023-3128</a> in the 2.38 release, PMM increases security by only allowing authentications based on the unique user ID provided by the identity provider.</p>
 <p>If you are trying to log into PMM via a third-party authentication provider which doesn&rsquo;t support a unique ID field, PMM will show this error on second and subsequent authentications.</p>
 <p><strong>Solution</strong>: we recommend logging into PMM using a Percona Account, as this is a highly secure authentication method.

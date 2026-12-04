@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_helm_ha.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_helm_ha.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_helm_ha.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16392,28 +16392,28 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="upgrade-pmm-server-ha-cluster-on-kubernetes">Upgrade PMM Server HA Cluster on Kubernetes<a class="headerlink" href="#upgrade-pmm-server-ha-cluster-on-kubernetes" title="Permanent link">&para;</a></h1>
+<h1 id="upgrade-pmm-server-ha-cluster-on-kubernetes">Upgrade PMM Server HA Cluster on Kubernetes<a data-markdown-ignore class="headerlink" href="#upgrade-pmm-server-ha-cluster-on-kubernetes" title="Permanent link">&para;</a></h1>
 <p>Upgrade a <a href="../install-pmm/HA-clustered.html">PMM Server High Availability (HA) Cluster</a> deployed with the <a href="https://github.com/percona/percona-helm-charts/tree/main/charts/pmm-ha"><code>percona/pmm-ha</code> chart</a> when you want to move to a new PMM release.</p>
 <div class="admonition caution">
 <p class="admonition-title">Requires PMM 3.10.0 and <code>percona/pmm-ha</code> chart 1.8.0 or later</p>
 <p>In-place Helm upgrades for HA clusters are not supported on earlier versions. If you&rsquo;re running an earlier version, you cannot use this procedure.</p>
 </div>
-<h2 id="how-pmm-ha-helm-upgrades-work">How PMM HA Helm upgrades work<a class="headerlink" href="#how-pmm-ha-helm-upgrades-work" title="Permanent link">&para;</a></h2>
+<h2 id="how-pmm-ha-helm-upgrades-work">How PMM HA Helm upgrades work<a data-markdown-ignore class="headerlink" href="#how-pmm-ha-helm-upgrades-work" title="Permanent link">&para;</a></h2>
 <p>The upgrade restarts each of the three PMM Server pods one at a time, waiting for each to become ready before restarting the next. HAProxy, PostgreSQL, VictoriaMetrics, ClickHouse, and the operators keep running, unless the new chart version changes their image or configuration. In that case, those pods restart too.
 If this PMM release updated operator versions, make sure to first <a href="#upgrade-the-operators">upgrade the operators</a>. </p>
 <p>Traffic flows only to the active leader pod. When that pod restarts, your PMM dashboards, alerts, and metric collection are briefly unavailable until a new leader takes over. This typically takes around 5-10 seconds per pod and resolves on its own.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p class="power-number">To avoid losing data or a long outage, follow these steps before you upgrade:</p>
 <ol>
 <li>
 <p>Check that your cluster runs Kubernetes 1.32 or later and that you use Helm 3.17.0 or later. The PMM 3.10.0 chart doesn&rsquo;t install on earlier versions:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>version
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>version
 helm<span class="w"> </span>version
 </code></pre></div>
 </li>
 <li>
 <p>Check that all three PMM Server pods are running and ready. The upgrade restarts the pods one at a time, so if one is already down, PMM becomes unreachable while the next one restarts:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>pmm-server
 </code></pre></div>
 </li>
 <li>
@@ -16426,23 +16426,23 @@ helm<span class="w"> </span>version
 <p>Keep all custom settings in your <code>values.yaml</code> file. Settings applied with <code>kubectl patch</code> are silently reset on every upgrade.</p>
 </li>
 </ol>
-<h2 id="upgrade-the-operators">Upgrade the operators<a class="headerlink" href="#upgrade-the-operators" title="Permanent link">&para;</a></h2>
+<h2 id="upgrade-the-operators">Upgrade the operators<a data-markdown-ignore class="headerlink" href="#upgrade-the-operators" title="Permanent link">&para;</a></h2>
 <p>Each PMM HA database (VictoriaMetrics, ClickHouse, and PostgreSQL) is managed by a Kubernetes operator that handles its lifecycle: scaling, failover, and version upgrades. These operators run as a separate Helm release (<code>pmm-operators</code>) installed from the <code>pmm-ha-dependencies</code> chart — <code>helm upgrade pmm-ha</code> does not touch them. Run these steps only if the operator versions in the <a href="../install-pmm/HA-clustered.html#check-if-your-platform-is-supported">supported platforms table</a> differ between your current and target chart versions.</p>
 <p class="power-number">To upgrade the operators:</p>
 <ol>
 <li>
 <p>Find the release name of your operators installation, usually <code>pmm-operators</code>:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>list<span class="w"> </span>--namespace<span class="w"> </span>&lt;namespace&gt;
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>list<span class="w"> </span>--namespace<span class="w"> </span>&lt;namespace&gt;
 </code></pre></div>
 </li>
 <li>
 <p>Upgrade it:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-operators<span class="w"> </span>percona/pmm-ha-dependencies<span class="w"> </span>--namespace<span class="w"> </span>&lt;namespace&gt;
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-operators<span class="w"> </span>percona/pmm-ha-dependencies<span class="w"> </span>--namespace<span class="w"> </span>&lt;namespace&gt;
 </code></pre></div>
 </li>
 <li>
 <p>Wait for the new operator pods to roll out:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pg-operator<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>--timeout<span class="o">=</span>300s
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pg-operator<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>--timeout<span class="o">=</span>300s
 kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>altinity-clickhouse-operator<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>--timeout<span class="o">=</span>300s
 kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>victoria-metrics-operator<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>--timeout<span class="o">=</span>300s
 </code></pre></div>
@@ -16453,22 +16453,22 @@ kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class=
 <p class="admonition-title">PostgreSQL operator major version upgrades</p>
 <p>If the <code>pmm-ha-dependencies</code> chart bumps the Percona Operator for PostgreSQL to a new major version (for example, 2.x to 3.0.0), review the <a href="https://docs.percona.com/percona-operator-for-postgresql/latest/update.html">operator upgrade notes</a> before upgrading. Major operator versions can include CRD changes that require manual steps.</p>
 </div>
-<h2 id="upgrade-pmm-ha-cluster">Upgrade PMM HA Cluster<a class="headerlink" href="#upgrade-pmm-ha-cluster" title="Permanent link">&para;</a></h2>
+<h2 id="upgrade-pmm-ha-cluster">Upgrade PMM HA Cluster<a data-markdown-ignore class="headerlink" href="#upgrade-pmm-ha-cluster" title="Permanent link">&para;</a></h2>
 <p class="power-number">Once you&rsquo;ve completed the steps in <a href="#prerequisites">Prerequisites</a>, run the upgrade:</p>
 <ol>
 <li>
 <p>Update the Helm repository:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>update<span class="w"> </span>percona
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>update<span class="w"> </span>percona
 </code></pre></div>
 </li>
 <li>
 <p>Find the chart version that ships the target PMM version. The <strong>APP VERSION</strong> column shows the PMM version:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>search<span class="w"> </span>repo<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--versions
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>search<span class="w"> </span>repo<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--versions
 </code></pre></div>
 </li>
 <li>
 <p>Run the upgrade, replacing <code>&lt;chart-version&gt;</code> with the chart version from the previous step and <code>&lt;version&gt;</code> with the target PMM version. Without <code>--version</code>, Helm installs the newest chart in the repository. Use <code>--reset-then-reuse-values</code> to keep your existing configuration and pick up the new chart&rsquo;s defaults, or <code>-f values.yaml</code> if you manage settings in a values file:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--version<span class="w"> </span>&lt;chart-version&gt;<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--reset-then-reuse-values<span class="w"> </span><span class="se">\</span>
@@ -16478,31 +16478,31 @@ kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class=
 </li>
 <li>
 <p>Track the rollout progress. Expect a brief interruption when the leader pod restarts:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
 </li>
 <li>
 <p>Confirm all three pods are running the new version:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{range .items[*]}{.metadata.name}{&quot;\t&quot;}{.status.containerStatuses[0].image}{&quot;\n&quot;}{end}&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{range .items[*]}{.metadata.name}{&quot;\t&quot;}{.status.containerStatuses[0].image}{&quot;\n&quot;}{end}&#39;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Confirm PMM Server is reachable and returning the new version:</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-k<span class="w"> </span>https://&lt;pmm-ha-haproxy-endpoint&gt;/v1/server/version
+<div class="language-sh highlight"><pre><span></span><code>curl<span class="w"> </span>-k<span class="w"> </span>https://&lt;pmm-ha-haproxy-endpoint&gt;/v1/server/version
 </code></pre></div>
 </li>
 <li>
 <p>Check the PMM Server logs on each pod for errors. PMM Server writes them to files under <code>/srv/logs/</code>, so <code>kubectl logs</code> doesn&rsquo;t show them:</p>
-<div class="highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span>pmm-ha-0<span class="w"> </span>pmm-ha-1<span class="w"> </span>pmm-ha-2<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span>pmm-ha-0<span class="w"> </span>pmm-ha-1<span class="w"> </span>pmm-ha-2<span class="p">;</span><span class="w"> </span><span class="k">do</span>
 <span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;--- </span><span class="nv">$p</span><span class="s2">&quot;</span>
 <span class="w">  </span>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$p</span><span class="s2">&quot;</span><span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>tail<span class="w"> </span>-50<span class="w"> </span>/srv/logs/pmm-managed.log
 <span class="k">done</span>
 </code></pre></div>
 </li>
 </ol>
-<h3 id="built-in-alert-rules-during-the-upgrade">Built-in alert rules during the upgrade<a class="headerlink" href="#built-in-alert-rules-during-the-upgrade" title="Permanent link">&para;</a></h3>
+<h3 id="built-in-alert-rules-during-the-upgrade">Built-in alert rules during the upgrade<a data-markdown-ignore class="headerlink" href="#built-in-alert-rules-during-the-upgrade" title="Permanent link">&para;</a></h3>
 <p>The nodes are upgraded one at a time, so for a short while they run different PMM versions. If the new version changes a <a href="../alert/built_in_alerts.html">built-in alert rule</a>, the rule switches back and forth between its old and new settings until every node runs the new version. You don&rsquo;t need to do anything. The switching stops on its own.</p>
-<h2 id="confirm-the-cluster-is-healthy">Confirm the cluster is healthy<a class="headerlink" href="#confirm-the-cluster-is-healthy" title="Permanent link">&para;</a></h2>
+<h2 id="confirm-the-cluster-is-healthy">Confirm the cluster is healthy<a data-markdown-ignore class="headerlink" href="#confirm-the-cluster-is-healthy" title="Permanent link">&para;</a></h2>
 <p class="power-number">After the upgrade, verify that the cluster is healthy and that a leader is active:</p>
 <ol>
 <li>
@@ -16517,7 +16517,7 @@ kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class=
 </li>
 </ol>
 <p>If you cannot log in after upgrading, see <a href="../troubleshoot/ha_issues.html#cannot-log-in-with-the-admin-password">Cannot log in with the admin password</a>.</p>
-<h2 id="upgrade-the-underlying-databases">Upgrade the underlying databases<a class="headerlink" href="#upgrade-the-underlying-databases" title="Permanent link">&para;</a></h2>
+<h2 id="upgrade-the-underlying-databases">Upgrade the underlying databases<a data-markdown-ignore class="headerlink" href="#upgrade-the-underlying-databases" title="Permanent link">&para;</a></h2>
 <p>Upgrading the operators does not change the database versions. Only upgrade a database when you have a specific reason, such as a version deadline or a required feature.</p>
 <p>If you need to upgrade one:</p>
 <table>
@@ -16550,23 +16550,23 @@ kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class=
 </tr>
 </tbody>
 </table>
-<h2 id="roll-back-to-a-previous-version">Roll back to a previous version<a class="headerlink" href="#roll-back-to-a-previous-version" title="Permanent link">&para;</a></h2>
+<h2 id="roll-back-to-a-previous-version">Roll back to a previous version<a data-markdown-ignore class="headerlink" href="#roll-back-to-a-previous-version" title="Permanent link">&para;</a></h2>
 <p>If the upgrade causes issues, you can restore your previous Helm configuration. Keep in mind that this only restores the PMM Server configuration, not any database changes PMM made during the upgrade. </p>
 <p>To fully return to the pre-upgrade state, roll back the Helm release first, then <a href="../install-pmm/backup-restore-HA-clustered.html#restore-pmm-ha-cluster">restore the backup</a> you took in <a href="#prerequisites">Prerequisites</a>. A backup can only be restored into the same PMM version it was taken from.</p>
 <p class="power-number">To roll back the Helm release to the previous version:</p>
 <ol>
 <li>
 <p>List available revisions:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span><span class="nb">history</span><span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span><span class="nb">history</span><span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
 </li>
 <li>
 <p>Roll back to the revision before the upgrade:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>rollback<span class="w"> </span>pmm-ha<span class="w"> </span>&lt;revision-number&gt;<span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>rollback<span class="w"> </span>pmm-ha<span class="w"> </span>&lt;revision-number&gt;<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
 </li>
 </ol>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../install-pmm/HA-clustered.html">Understand PMM High Availability Cluster</a></li>
 <li><a href="../install-pmm/install-HA-clustered.html">Install PMM HA Cluster</a></li>

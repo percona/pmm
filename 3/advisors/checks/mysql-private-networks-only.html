@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-private-networks-only.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-private-networks-only.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-private-networks-only.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,9 +16250,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mysql-accounts-accessible-from-public-networks">MySQL accounts accessible from public networks<a class="headerlink" href="#mysql-accounts-accessible-from-public-networks" title="Permanent link">&para;</a></h1>
+<h1 id="mysql-accounts-accessible-from-public-networks">MySQL accounts accessible from public networks<a data-markdown-ignore class="headerlink" href="#mysql-accounts-accessible-from-public-networks" title="Permanent link">&para;</a></h1>
 <p>The <code>mysql_private_networks_only</code> check warns about MySQL accounts that can connect from public networks.</p>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>The host part of a MySQL account name defines the hosts from which the account can connect. An account that accepts connections from public IP addresses is exposed to password-guessing attacks from the internet.</p>
 <p>The check reads the <code>mysql.user</code> table and lists every account that can connect from a public address. An account passes the check if its host part is <code>localhost</code>, or if every address that the host part matches lies in one of these private ranges:</p>
 <ul>
@@ -16267,14 +16267,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>An IPv4 pattern whose last octet is the <code>%</code> wildcard, such as <code>192.168.%</code></li>
 </ul>
 <p>A network or a pattern passes only if it lies fully inside one private range, so the check reports a host part such as <code>0.0.0.0/0</code>. The check also reports host names and other wildcard patterns, such as <code>%</code>, because it can&rsquo;t verify that they match only private addresses.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>Restrict each reported account to the hosts that need access:</p>
 <ul>
 <li>To change the host part of an account, use <code>RENAME USER</code>, for example: <code>RENAME USER 'app'@'%' TO 'app'@'10.0.1.15';</code></li>
 <li>If an account isn&rsquo;t needed any more, remove it with <code>DROP USER</code>.</li>
 </ul>
 <p>To pick the narrowest host part for each account, check the forms that the <a href="https://dev.mysql.com/doc/refman/8.4/en/account-names.html">host part of a MySQL account name</a> can take.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

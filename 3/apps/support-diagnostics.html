@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/apps/support-diagnostics.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/apps/support-diagnostics.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/apps/support-diagnostics.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16324,25 +16324,25 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="collect-and-share-database-diagnostics">Collect and share database diagnostics<a class="headerlink" href="#collect-and-share-database-diagnostics" title="Permanent link">&para;</a></h1>
+<h1 id="collect-and-share-database-diagnostics">Collect and share database diagnostics<a data-markdown-ignore class="headerlink" href="#collect-and-share-database-diagnostics" title="Permanent link">&para;</a></h1>
 <div class="admonition warning">
 <p class="admonition-title">Tech Preview</p>
 <p>This feature is not production-ready. Use it for testing and feedback only.</p>
 </div>
 <p>Support diagnostics runs targeted diagnostic scripts on your database hosts and sends the results directly to your Percona support case in ServiceNow, without SSH access or manual file uploads.</p>
 <p>It is available under <strong>Apps &gt; Support diagnostics</strong> in the sidebar, part of PMM&rsquo;s growing set of <a href="index.html">database management apps</a>.</p>
-<h2 id="when-to-use-support-diagnostics-vs-pmm-dump">When to use Support diagnostics vs PMM Dump<a class="headerlink" href="#when-to-use-support-diagnostics-vs-pmm-dump" title="Permanent link">&para;</a></h2>
+<h2 id="when-to-use-support-diagnostics-vs-pmm-dump">When to use Support diagnostics vs PMM Dump<a data-markdown-ignore class="headerlink" href="#when-to-use-support-diagnostics-vs-pmm-dump" title="Permanent link">&para;</a></h2>
 <p>Use <strong>Support diagnostics</strong> when Percona Support asks you to run diagnostics on your databases. It runs specific scripts on the host and ships the output to your case.</p>
 <p>Use <strong><a href="../troubleshoot/pmm_dump.html">PMM Dump</a></strong> when Percona Support asks for monitoring data from PMM itself, such as metrics or dashboards.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>Before you start, make sure that:</p>
 <ul>
 <li>PMM Client 3.10.0 or later is installed on the monitored host.</li>
 <li>You have an open support case in Percona&rsquo;s ServiceNow.</li>
 </ul>
-<h2 id="connect-pmm-to-servicenow">Connect PMM to ServiceNow<a class="headerlink" href="#connect-pmm-to-servicenow" title="Permanent link">&para;</a></h2>
+<h2 id="connect-pmm-to-servicenow">Connect PMM to ServiceNow<a data-markdown-ignore class="headerlink" href="#connect-pmm-to-servicenow" title="Permanent link">&para;</a></h2>
 <p>Support diagnostics uploads results to your support case through Percona&rsquo;s ServiceNow. PMM needs two credentials for this connection: a client token and a REST API key. You connect once per PMM instance, and PMM administrators can then send diagnostics to your organization&rsquo;s support cases.</p>
-<h3 id="generate-the-credentials">Generate the credentials<a class="headerlink" href="#generate-the-credentials" title="Permanent link">&para;</a></h3>
+<h3 id="generate-the-credentials">Generate the credentials<a data-markdown-ignore class="headerlink" href="#generate-the-credentials" title="Permanent link">&para;</a></h3>
 <p class="power-number">Generate both credentials on the <strong>Percona Token Management</strong> page of the Percona Support portal:</p>
 <ol>
 <li>Sign in to the Percona Support portal and open <strong>Percona Token Management</strong>.</li>
@@ -16354,7 +16354,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">No access to the Percona Support portal?</p>
 <p><a href="https://per.co.na/support">Open a Percona Support ticket</a> to request the credentials. Percona Support generates them for you and sends them over a secure channel. Anyone in your organization with portal access can also generate them and pass them to the PMM administrator.</p>
 </div>
-<h3 id="enter-the-credentials-in-pmm">Enter the credentials in PMM<a class="headerlink" href="#enter-the-credentials-in-pmm" title="Permanent link">&para;</a></h3>
+<h3 id="enter-the-credentials-in-pmm">Enter the credentials in PMM<a data-markdown-ignore class="headerlink" href="#enter-the-credentials-in-pmm" title="Permanent link">&para;</a></h3>
 <p class="power-number">You must be a PMM administrator to connect PMM to ServiceNow. To enter the credentials:</p>
 <ol>
 <li>Go to <strong>Configuration &gt; Settings</strong> and open the <strong>ServiceNow connection</strong> tab.</li>
@@ -16364,7 +16364,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Click <strong>Verify and connect</strong>. The tab shows <strong>ServiceNow connected</strong>.</li>
 </ol>
 <p>To confirm that PMM can reach ServiceNow with the saved credentials, click <strong>Test connection</strong>. If the credentials have expired or were revoked, generate new ones and click <strong>Renew credentials</strong> to replace them.</p>
-<h2 id="run-a-diagnostic-collection">Run a diagnostic collection<a class="headerlink" href="#run-a-diagnostic-collection" title="Permanent link">&para;</a></h2>
+<h2 id="run-a-diagnostic-collection">Run a diagnostic collection<a data-markdown-ignore class="headerlink" href="#run-a-diagnostic-collection" title="Permanent link">&para;</a></h2>
 <p class="power-number">To collect and send diagnostics to your support case:</p>
 <ol>
 <li>Go to <strong>Apps &gt; Support diagnostics</strong> in the sidebar.</li>

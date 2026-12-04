@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.5.0.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.5.0.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.5.0.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16854,7 +16854,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-350">Percona Monitoring and Management 3.5.0<a class="headerlink" href="#percona-monitoring-and-management-350" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-350">Percona Monitoring and Management 3.5.0<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-350" title="Permanent link">&para;</a></h1>
 <p><strong>Release date</strong>: 19 November 2025</p>
 <p>Percona Monitoring and Management (PMM) is an open source database monitoring, management, and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. PMM empowers you to: </p>
 <ul>
@@ -16863,11 +16863,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>diagnose and resolve issues faster with actionable insights</li>
 <li>manage databases across on-premises, cloud, and hybrid environments</li>
 </ul>
-<h2 id="release-summary">📋 Release summary<a class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
+<h2 id="release-summary">📋 Release summary<a data-markdown-ignore class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
 <p>This release introduces full Redis and Valkey monitoring, PostgreSQL 18 support, new built-in advisors and alert templates, and major MongoDB dashboard improvements. </p>
 <p>It also delivers enhanced TLS flexibility, improved Nomad GC configuration, and multiple performance fixes.</p>
-<h2 id="release-highlights">✨ Release highlights<a class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
-<h3 id="free-built-in-advisors-and-alert-templates-replace-percona-platform">Free built-in advisors and alert templates replace Percona Platform<a class="headerlink" href="#free-built-in-advisors-and-alert-templates-replace-percona-platform" title="Permanent link">&para;</a></h3>
+<h2 id="release-highlights">✨ Release highlights<a data-markdown-ignore class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
+<h3 id="free-built-in-advisors-and-alert-templates-replace-percona-platform">Free built-in advisors and alert templates replace Percona Platform<a data-markdown-ignore class="headerlink" href="#free-built-in-advisors-and-alert-templates-replace-percona-platform" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;re making Percona Monitoring and Management (PMM) more powerful and self-sufficient. </p>
 <p>As we prepare for the discontinuation of Percona Platform services in March 2026, we&rsquo;ve migrated all database advisors, checks, and alert templates directly into PMM. They are now included by default, work completely offline, and require no subscription. </p>
 <p>This transition delivers a simpler PMM that runs all checks and alerts locally, without relying on internet access or external dependencies. Here’s what to expect from this change:</p>
@@ -16885,7 +16885,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><strong>Percona Account authentication:</strong> With the Platform&rsquo;s discontinuation, the ability to sign into PMM using Percona Account credentials will no longer be available. <a href="../reference/ui/log_in.html">Migrate to a supported authentication method</a> before then to maintain access. PMM supports all authentication methods available in Grafana, including basic auth, LDAP, OAuth and SAML.</p>
 </li>
 </ul>
-<h3 id="valkey-and-redis-monitoring-support">Valkey and Redis monitoring support<a class="headerlink" href="#valkey-and-redis-monitoring-support" title="Permanent link">&para;</a></h3>
+<h3 id="valkey-and-redis-monitoring-support">Valkey and Redis monitoring support<a data-markdown-ignore class="headerlink" href="#valkey-and-redis-monitoring-support" title="Permanent link">&para;</a></h3>
 <p>PMM now provides native support for monitoring Valkey and Redis databases. Valkey is a high-performance open-source alternative to Redis that maintains full protocol compatibility, enabling PMM to monitor both databases using the same proven infrastructure.</p>
 <p>For this, PMM includes ten dedicated Valkey/Redis dashboards that help you monitor performance, detect latency spikes, identify replication issues, and troubleshoot bottlenecks across your deployments:</p>
 <ul>
@@ -16902,11 +16902,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>To get started, see <a href="../install-pmm/install-pmm-client/connect-database/valkey-redis.html">Connect Valkey and Redis databases to PMM</a>.</p>
 <p><img alt="Valkey Overview Dashboard" src="../images/Valkey_Overview_Dashboard.png" /></p>
-<h3 id="postgresql-18-community-support">PostgreSQL 18 Community support<a class="headerlink" href="#postgresql-18-community-support" title="Permanent link">&para;</a></h3>
+<h3 id="postgresql-18-community-support">PostgreSQL 18 Community support<a data-markdown-ignore class="headerlink" href="#postgresql-18-community-support" title="Permanent link">&para;</a></h3>
 <p>PMM now supports PostgreSQL 18 Community Edition, with full compatibility for dashboards and Query Analytics. 
 Full support for all PostgreSQL 18 variants, along with enhanced metrics collection, is planned for PMM 3.6.0.</p>
 <p>To connect your PostgreSQL 18 database to PMM, see <a href="../install-pmm/install-pmm-client/connect-database/postgresql.html">Connect PostgreSQL databases to PMM</a>.</p>
-<h3 id="mongodb-dashboard-improvements">MongoDB dashboard improvements<a class="headerlink" href="#mongodb-dashboard-improvements" title="Permanent link">&para;</a></h3>
+<h3 id="mongodb-dashboard-improvements">MongoDB dashboard improvements<a data-markdown-ignore class="headerlink" href="#mongodb-dashboard-improvements" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;ve made several enhancements to improve MongoDB monitoring:</p>
 <ul>
 <li>Renamed <strong>Query Execution Times</strong> panel to <strong>Operation Latencies</strong> in <strong>Router Summary</strong>, <strong>Sharded Cluster Summary</strong>, and <strong>Replica Set Summary</strong> dashboards for clarity</li>
@@ -16914,12 +16914,12 @@ Full support for all PostgreSQL 18 variants, along with enhanced metrics collect
 <li>Added idle connections metric to the <strong>Connections</strong> panel in <strong>Cluster Summary</strong> and <strong>Replica Set Summary</strong> dashboards to help identify performance issues:</li>
 </ul>
 <p><img alt="Connections panel" src="../images/Idle_connections_panel.png" /></p>
-<h3 id="query-analytics-shows-only-your-monitored-databases">Query Analytics shows only your monitored databases<a class="headerlink" href="#query-analytics-shows-only-your-monitored-databases" title="Permanent link">&para;</a></h3>
+<h3 id="query-analytics-shows-only-your-monitored-databases">Query Analytics shows only your monitored databases<a data-markdown-ignore class="headerlink" href="#query-analytics-shows-only-your-monitored-databases" title="Permanent link">&para;</a></h3>
 <p>Query Analytics (QAN) now provides a cleaner view by excluding PMM Server&rsquo;s internal PostgreSQL queries from the default display.</p>
 <p>This helps you focus on your database performance without the distraction of PMM&rsquo;s operational activity. If you need to monitor PMM Server queries for troubleshooting or High Availability scenarios, re-enable the option in <strong>PMM Configuration &gt; Settings &gt; Advanced Settings</strong>.</p>
 <p>For details, see <a href="../use/qan/QAN-stored-metrics.html">QAN for PMM Server</a></p>
 <p><img alt="QAN for PMM Server" src="../images/QAN-options.png" /></p>
-<h3 id="support-for-partial-certificates-for-remote-mysql-monitoring">Support for partial certificates for remote MySQL monitoring<a class="headerlink" href="#support-for-partial-certificates-for-remote-mysql-monitoring" title="Permanent link">&para;</a></h3>
+<h3 id="support-for-partial-certificates-for-remote-mysql-monitoring">Support for partial certificates for remote MySQL monitoring<a data-markdown-ignore class="headerlink" href="#support-for-partial-certificates-for-remote-mysql-monitoring" title="Permanent link">&para;</a></h3>
 <p>PMM now supports adding remote MySQL instances using partial TLS configurations. You can configure TLS connections using only the CA certificate, without requiring client certificate and key files. </p>
 <p>This enables you to:</p>
 <ul>
@@ -16932,50 +16932,50 @@ Full support for all PostgreSQL 18 variants, along with enhanced metrics collect
 </ul>
 <p>For instructions, see <a href="../install-pmm/install-pmm-client/connect-database/mysql/mysql.html">Connect MySQL databases to PMM</a>.</p>
 <p>Similar support for PostgreSQL will be available in a future release.</p>
-<h3 id="improved-data-privacy-disable-query-examples-in-the-ui">Improved data privacy: Disable query examples in the UI<a class="headerlink" href="#improved-data-privacy-disable-query-examples-in-the-ui" title="Permanent link">&para;</a></h3>
+<h3 id="improved-data-privacy-disable-query-examples-in-the-ui">Improved data privacy: Disable query examples in the UI<a data-markdown-ignore class="headerlink" href="#improved-data-privacy-disable-query-examples-in-the-ui" title="Permanent link">&para;</a></h3>
 <p>You can now enhance data privacy in PMM by disabling the collection and display of sensitive SQL queries when adding MySQL or PostgreSQL services.</p>
 <p>The new <strong>Disable query examples</strong> option prevents PMM from collecting full SQL queries containing real data in QAN.</p>
 <p>When this option is enabled, the agent stops collecting query examples entirely, so the <strong>Examples</strong> tab in QAN will not display any query examples, helping protect sensitive information while still providing valuable performance insights.</p>
 <p>To enable, go to <strong>PMM Configuration &gt; PMM Inventory &gt; MySQL/PostgreSQL &gt; Add Service &gt; Additional Options</strong> and select <strong>Disable query examples</strong>: </p>
 <p><img alt="Disable Query Examples option" src="../images/Disable_query_examples.png" /></p>
 <p>See <a href="../reference/personal_data_handling.html">Data handling in PMM</a> for more details on privacy options.</p>
-<h3 id="configurable-nomad-garbage-collection">Configurable Nomad Garbage Collection<a class="headerlink" href="#configurable-nomad-garbage-collection" title="Permanent link">&para;</a></h3>
+<h3 id="configurable-nomad-garbage-collection">Configurable Nomad Garbage Collection<a data-markdown-ignore class="headerlink" href="#configurable-nomad-garbage-collection" title="Permanent link">&para;</a></h3>
 <p>PMM now supports configuring Nomad client-side garbage collection (GC) through environment variables.</p>
 <p>You can tune cleanup intervals, disk and inode thresholds, and allocation limits to reduce resource buildup and keep Nomad running efficiently over time.</p>
 <p>For setup instructions, see <a href="../install-pmm/install-pmm-server/deployment-options/docker/env_var.html#nomad-garbage-collection-gc-settings">Configure Nomad GC settings</a>.</p>
-<h3 id="new-stale-pbm-backup-alert-template">New “Stale PBM Backup” alert template<a class="headerlink" href="#new-stale-pbm-backup-alert-template" title="Permanent link">&para;</a></h3>
+<h3 id="new-stale-pbm-backup-alert-template">New “Stale PBM Backup” alert template<a data-markdown-ignore class="headerlink" href="#new-stale-pbm-backup-alert-template" title="Permanent link">&para;</a></h3>
 <p>Added a new alert template <strong>Stale PBM Backup</strong>, which triggers when no successful backup has occurred within your configured time window. </p>
 <p>This helps you ensure MongoDB backups run on schedule.</p>
 <p>For details, see <a href="../alert/templates_list.html#pbm-percona-backup-for-mongodb-templates">Percona Backup for MongoDB templates</a>.</p>
-<h2 id="components-upgrade">📦 Components upgrade<a class="headerlink" href="#components-upgrade" title="Permanent link">&para;</a></h2>
-<h3 id="clickhouse-253656">ClickHouse 25.3.6.56<a class="headerlink" href="#clickhouse-253656" title="Permanent link">&para;</a></h3>
+<h2 id="components-upgrade">📦 Components upgrade<a data-markdown-ignore class="headerlink" href="#components-upgrade" title="Permanent link">&para;</a></h2>
+<h3 id="clickhouse-253656">ClickHouse 25.3.6.56<a data-markdown-ignore class="headerlink" href="#clickhouse-253656" title="Permanent link">&para;</a></h3>
 <p>Upgraded from 23.8.2.7 to fix <strong>CVE-2024-24790</strong>. The new build uses Go 1.24.9, removes the vulnerable <code>clickhouse-diagnostics</code> tool, and includes performance, storage, and security improvements.</p>
-<h3 id="go-runtime-1249">Go runtime 1.24.9<a class="headerlink" href="#go-runtime-1249" title="Permanent link">&para;</a></h3>
+<h3 id="go-runtime-1249">Go runtime 1.24.9<a data-markdown-ignore class="headerlink" href="#go-runtime-1249" title="Permanent link">&para;</a></h3>
 <p>All PMM components now use Go 1.24.9, resolving the following vulnerabilities in Go 1.24.7 (CVE-2025-47912, CVE-2025-58183, CVE-2025-58186, CVE-2025-58187, CVE-2025-58188, CVE-2025-61724). This update also provides general performance improvements.</p>
-<h3 id="watchtower">Watchtower<a class="headerlink" href="#watchtower" title="Permanent link">&para;</a></h3>
+<h3 id="watchtower">Watchtower<a data-markdown-ignore class="headerlink" href="#watchtower" title="Permanent link">&para;</a></h3>
 <p>Upgraded to support Docker API 1.44+, resolving compatibility issues with modern Docker installations for reliable automatic PMM Server container updates.</p>
-<h2 id="security-updates">🔒 Security updates<a class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
-<h3 id="nomad-denial-of-service-vulnerability-cve-2025-8959-cve-2025-47913-cve-2025-31133-cve-2025-52565-cve-2025-52881">Nomad Denial-of-Service vulnerability (CVE-2025-8959, CVE-2025-47913, CVE-2025-31133, CVE-2025-52565, CVE-2025-52881)<a class="headerlink" href="#nomad-denial-of-service-vulnerability-cve-2025-8959-cve-2025-47913-cve-2025-31133-cve-2025-52565-cve-2025-52881" title="Permanent link">&para;</a></h3>
+<h2 id="security-updates">🔒 Security updates<a data-markdown-ignore class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
+<h3 id="nomad-denial-of-service-vulnerability-cve-2025-8959-cve-2025-47913-cve-2025-31133-cve-2025-52565-cve-2025-52881">Nomad Denial-of-Service vulnerability (CVE-2025-8959, CVE-2025-47913, CVE-2025-31133, CVE-2025-52565, CVE-2025-52881)<a data-markdown-ignore class="headerlink" href="#nomad-denial-of-service-vulnerability-cve-2025-8959-cve-2025-47913-cve-2025-31133-cve-2025-52565-cve-2025-52881" title="Permanent link">&para;</a></h3>
 <p>PMM 3.5.0 ships with Nomad v1.10.5, which is affected by a vulnerability in Go&rsquo;s crypto library. At the time of this release, Nomad v1.11.0 which contains the fix was not yet available.</p>
 <p>For most PMM environments, the risk remains low because Nomad is disabled by default. We strongly recommend keeping Nomad disabled to avoid any potential exposure.</p>
 <p>PMM 3.6.0 will include Nomad v1.11, which resolves this vulnerability.</p>
-<h3 id="false-positive-reported-cves-pmm-not-affected">False-positive reported CVEs (PMM not affected)<a class="headerlink" href="#false-positive-reported-cves-pmm-not-affected" title="Permanent link">&para;</a></h3>
+<h3 id="false-positive-reported-cves-pmm-not-affected">False-positive reported CVEs (PMM not affected)<a data-markdown-ignore class="headerlink" href="#false-positive-reported-cves-pmm-not-affected" title="Permanent link">&para;</a></h3>
 <p>Security scanning tools may flag the following CVEs. After a thorough review, we have confirmed that PMM 3.5.0 is not affected by these vulnerabilities.</p>
-<h4 id="openssl-cipher-processing-cve-2023-5363">OpenSSL cipher processing (CVE-2023-5363)<a class="headerlink" href="#openssl-cipher-processing-cve-2023-5363" title="Permanent link">&para;</a></h4>
+<h4 id="openssl-cipher-processing-cve-2023-5363">OpenSSL cipher processing (CVE-2023-5363)<a data-markdown-ignore class="headerlink" href="#openssl-cipher-processing-cve-2023-5363" title="Permanent link">&para;</a></h4>
 <p>PMM is not affected by this vulnerability.</p>
 <p>The <code>openssl-libs</code> package included in PMM&rsquo;s Oracle Linux 9 base operating system already contains the necessary security fix for this OpenSSL cipher processing issue. You can verify this in <a href="https://linux.oracle.com/errata/ELSA-2024-0627.html">Oracle&rsquo;s official security advisory ELSA-2024-0627</a>.</p>
-<h4 id="remote-code-execution-in-python-setuptools-cve-2024-6345">Remote code execution in Python Setuptools (CVE-2024-6345)<a class="headerlink" href="#remote-code-execution-in-python-setuptools-cve-2024-6345" title="Permanent link">&para;</a></h4>
+<h4 id="remote-code-execution-in-python-setuptools-cve-2024-6345">Remote code execution in Python Setuptools (CVE-2024-6345)<a data-markdown-ignore class="headerlink" href="#remote-code-execution-in-python-setuptools-cve-2024-6345" title="Permanent link">&para;</a></h4>
 <p>PMM is not affected by this vulnerability.</p>
 <p>The PMM image&rsquo;s base OS, Oracle Linux 9, ships with <code>python3-setuptools</code> version 53.0.0-13.el9_6.1, which already includes the fix that addresses this vulnerability. You can confirm this through <a href="https://linux.oracle.com/errata/ELSA-2024-5534.html">Oracle&rsquo;s security advisory ELSA-2024-5534</a>.</p>
-<h4 id="container-runtime-race-conditions-in-node-exporter-cve-2025-31133-cve-2025-52565-cve-2025-52881">Container runtime race conditions in Node Exporter (CVE-2025-31133, CVE-2025-52565, CVE-2025-52881)<a class="headerlink" href="#container-runtime-race-conditions-in-node-exporter-cve-2025-31133-cve-2025-52565-cve-2025-52881" title="Permanent link">&para;</a></h4>
+<h4 id="container-runtime-race-conditions-in-node-exporter-cve-2025-31133-cve-2025-52565-cve-2025-52881">Container runtime race conditions in Node Exporter (CVE-2025-31133, CVE-2025-52565, CVE-2025-52881)<a data-markdown-ignore class="headerlink" href="#container-runtime-race-conditions-in-node-exporter-cve-2025-31133-cve-2025-52565-cve-2025-52881" title="Permanent link">&para;</a></h4>
 <p>PMM is not affected by these vulnerabilities.</p>
 <p>Security scanning tools may flag race condition vulnerabilities in the <code>opencontainers/selinux</code>, which were fixed in this version.</p>
-<h3 id="accepted-risk-openssl-buffer-overflow-vulnerabilities-cve-2022-3786-and-cve-2022-3602">Accepted risk: OpenSSL buffer overflow vulnerabilities (CVE-2022-3786 and CVE-2022-3602)<a class="headerlink" href="#accepted-risk-openssl-buffer-overflow-vulnerabilities-cve-2022-3786-and-cve-2022-3602" title="Permanent link">&para;</a></h3>
+<h3 id="accepted-risk-openssl-buffer-overflow-vulnerabilities-cve-2022-3786-and-cve-2022-3602">Accepted risk: OpenSSL buffer overflow vulnerabilities (CVE-2022-3786 and CVE-2022-3602)<a data-markdown-ignore class="headerlink" href="#accepted-risk-openssl-buffer-overflow-vulnerabilities-cve-2022-3786-and-cve-2022-3602" title="Permanent link">&para;</a></h3>
 <p>These vulnerabilities affect the <code>openssl-libs</code> package that comes with PMM&rsquo;s Oracle Linux 9 base image.</p>
 <p>Oracle has released patches for these vulnerabilities, but they are distributed exclusively through Ksplice, Oracle&rsquo;s live patching service, available only to customers with Premier Support.</p>
 <p>Because PMM uses only publicly available repositories, we cannot include these Ksplice-only updates in the current release.</p>
 <p>We assess this risk as low, as PMM is usually deployed in controlled environments. We will apply the updates as soon as Oracle releases them publicly for Oracle Linux.</p>
-<h2 id="improvements">📈 Improvements<a class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
+<h2 id="improvements">📈 Improvements<a data-markdown-ignore class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-14348">PMM-14348</a>: Added <strong>Enable QAN for PMM Server</strong> toggle in <strong>PMM Configuration &gt; Settings &gt; Advanced Settings</strong> to easily enable or disable Query Analytics for PMM Server&rsquo;s internal PostgreSQL database. Previously, this required API calls. The setting can also be controlled via the <code>PMM_ENABLE_INTERNAL_PG_QAN</code> environment variable.</p>
@@ -17029,7 +17029,7 @@ Each datasource now has a fixed UID defined in datasources.yml. This prevents Gr
 <p><a href="https://perconadev.atlassian.net/browse/PMM-13103">PMM-13103</a>: PMM now allows adding remote MySQL instances using only a CA certificate, without requiring client certificate and key files. This simplifies TLS setup and enables monitoring for services like Azure MySQL Flexible Server and Google Cloud SQL (MySQL) using a single certificate.</p>
 </li>
 </ul>
-<h2 id="fixed-issues">✅ Fixed issues<a class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
+<h2 id="fixed-issues">✅ Fixed issues<a data-markdown-ignore class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-14305">PMM-14305</a>: Fixed QAN service failures during PMM Server upgrades caused by interrupted database schema migrations. When the ClickHouse schema migration was interrupted, QAN would fail to start with &ldquo;Dirty database version x&rdquo; errors. PMM now automatically detects and completes the interrupted migration, allowing QAN dashboards to load normally.</p>
@@ -17080,17 +17080,17 @@ Each datasource now has a fixed UID defined in datasources.yml. This prevents Gr
 <p><a href="https://perconadev.atlassian.net/browse/PMM-11406">PMM-11406</a>: The <strong>Service Summary</strong> panel in the <strong>MongoDB Instance Summary</strong> dashboard now loads correctly for MongoDB 6.x and newer versions.</p>
 </li>
 </ul>
-<h2 id="known-issues">🔶 Known issues<a class="headerlink" href="#known-issues" title="Permanent link">&para;</a></h2>
-<h3 id="docker-v2900-compatibility">Docker v29.0.0 compatibility<a class="headerlink" href="#docker-v2900-compatibility" title="Permanent link">&para;</a></h3>
+<h2 id="known-issues">🔶 Known issues<a data-markdown-ignore class="headerlink" href="#known-issues" title="Permanent link">&para;</a></h2>
+<h3 id="docker-v2900-compatibility">Docker v29.0.0 compatibility<a data-markdown-ignore class="headerlink" href="#docker-v2900-compatibility" title="Permanent link">&para;</a></h3>
 <p>PMM 3.5.0 has limited Watchtower support for Docker v29.0.0 due to API version incompatibility. If you&rsquo;re using Docker v29.0.0, work around this issue by setting the following environment variable when running PMM:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span><span class="nv">DOCKER_API_VERSION</span><span class="o">=</span><span class="m">1</span>.45<span class="w"> </span>...
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span><span class="nv">DOCKER_API_VERSION</span><span class="o">=</span><span class="m">1</span>.45<span class="w"> </span>...
 </code></pre></div>
 <p>A full Docker v29.0.0 update to Watchtower is planned for PMM 3.6.0.</p>
-<h3 id="pmm-server-restart-issues-on-macos-sequoia-with-docker-desktop-4490">PMM Server restart issues on macOS Sequoia with Docker Desktop 4.49.0<a class="headerlink" href="#pmm-server-restart-issues-on-macos-sequoia-with-docker-desktop-4490" title="Permanent link">&para;</a></h3>
+<h3 id="pmm-server-restart-issues-on-macos-sequoia-with-docker-desktop-4490">PMM Server restart issues on macOS Sequoia with Docker Desktop 4.49.0<a data-markdown-ignore class="headerlink" href="#pmm-server-restart-issues-on-macos-sequoia-with-docker-desktop-4490" title="Permanent link">&para;</a></h3>
 <ul>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-14438">PMM-14438</a>: PostgreSQL and Grafana may fail to start on macOS Sequoia 15.7.1 (M2) with Docker Desktop 4.49.0. See <a href="../troubleshoot/config_issues.html#pmm-server-inaccessible-after-docker-restart-on-macos-sequoia">Troubleshooting</a> for diagnostic steps.</li>
 </ul>
-<h2 id="ready-to-upgrade-to-pmm-350">🚀 Ready to upgrade to PMM 3.5.0?<a class="headerlink" href="#ready-to-upgrade-to-pmm-350" title="Permanent link">&para;</a></h2>
+<h2 id="ready-to-upgrade-to-pmm-350">🚀 Ready to upgrade to PMM 3.5.0?<a data-markdown-ignore class="headerlink" href="#ready-to-upgrade-to-pmm-350" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>New installation:</strong> <a href="../quickstart/quickstart.html">Install PMM with our quickstart guide</a></li>
 <li><strong>Upgrading PMM 3:</strong> <a href="../pmm-upgrade/index.html">Upgrade your existing PMM 3 installation</a></li>

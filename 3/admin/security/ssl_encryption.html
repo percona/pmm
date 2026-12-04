@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/admin/security/ssl_encryption.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/admin/security/ssl_encryption.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/admin/security/ssl_encryption.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16558,7 +16558,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="ssl-encryption">SSL encryption<a class="headerlink" href="#ssl-encryption" title="Permanent link">&para;</a></h1>
+<h1 id="ssl-encryption">SSL encryption<a data-markdown-ignore class="headerlink" href="#ssl-encryption" title="Permanent link">&para;</a></h1>
 <p>Securing your PMM deployment with SSL/TLS encryption protects sensitive database metrics and authentication credentials in transit. This guide walks you through configuring SSL certificates for both PMM Server and PMM Clients.</p>
 <p>You have several certificate options:</p>
 <ul>
@@ -16566,7 +16566,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Internal CA certificates</strong> from your organization&rsquo;s certificate authority  </li>
 <li><strong>Self-signed certificates</strong> for testing and development environments</li>
 </ul>
-<h2 id="configure-ssl-encryption">Configure SSL encryption<a class="headerlink" href="#configure-ssl-encryption" title="Permanent link">&para;</a></h2>
+<h2 id="configure-ssl-encryption">Configure SSL encryption<a data-markdown-ignore class="headerlink" href="#configure-ssl-encryption" title="Permanent link">&para;</a></h2>
 <p class="power-number">Configure both the Server and Client to implement SSL/TLS encryption in your PMM environment. The Server needs proper certificates installed, while Clients must be able to verify those certificates:</p>
 <ol>
 <li><strong>Prepare your certificates</strong>: Choose one method to provide certificates to PMM Server:<ul>
@@ -16581,14 +16581,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 </li>
 </ol>
-<h3 id="certificate-storage-location">Certificate storage location<a class="headerlink" href="#certificate-storage-location" title="Permanent link">&para;</a></h3>
+<h3 id="certificate-storage-location">Certificate storage location<a data-markdown-ignore class="headerlink" href="#certificate-storage-location" title="Permanent link">&para;</a></h3>
 <p>PMM Server stores certificates, including the default self-signed ones, in these locations:</p>
 <ul>
 <li><strong>Docker</strong>: <code>/srv/nginx</code> inside the PMM Server container.</li>
 <li><strong>AMI</strong>: <code>/home/admin/volume/srv/nginx</code> on the host.</li>
 </ul>
-<h2 id="configure-server-side-certificates">Configure server-side certificates<a class="headerlink" href="#configure-server-side-certificates" title="Permanent link">&para;</a></h2>
-<h3 id="required-certificate-files">Required certificate files<a class="headerlink" href="#required-certificate-files" title="Permanent link">&para;</a></h3>
+<h2 id="configure-server-side-certificates">Configure server-side certificates<a data-markdown-ignore class="headerlink" href="#configure-server-side-certificates" title="Permanent link">&para;</a></h2>
+<h3 id="required-certificate-files">Required certificate files<a data-markdown-ignore class="headerlink" href="#required-certificate-files" title="Permanent link">&para;</a></h3>
 <p>PMM Server requires these certificate files in <code>/srv/nginx</code>:</p>
 <table>
 <thead>
@@ -16616,9 +16616,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="mount-certificates">Mount certificates<a class="headerlink" href="#mount-certificates" title="Permanent link">&para;</a></h3>
+<h3 id="mount-certificates">Mount certificates<a data-markdown-ignore class="headerlink" href="#mount-certificates" title="Permanent link">&para;</a></h3>
 <p>For container-based installation, mount your certificate directory to <code>/srv/nginx</code>:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span>--volume<span class="w"> </span>pmm-data:/srv<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span>--volume<span class="w"> </span>pmm-data:/srv<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--name<span class="w"> </span>pmm-server<span class="w"> </span>-v<span class="w"> </span>/etc/pmm-certs:/srv/nginx<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--restart<span class="w"> </span>always<span class="w"> </span>percona/pmm-server:3
 </code></pre></div>
@@ -16632,9 +16632,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Use port <code>443</code> for SSL encryption instead of port <code>80</code></li>
 </ul>
 </div>
-<h3 id="copy-certificates">Copy certificates<a class="headerlink" href="#copy-certificates" title="Permanent link">&para;</a></h3>
+<h3 id="copy-certificates">Copy certificates<a data-markdown-ignore class="headerlink" href="#copy-certificates" title="Permanent link">&para;</a></h3>
 <p>If PMM Server is already running, copy certificates directly into the container:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Copy certificate files</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Copy certificate files</span>
 docker<span class="w"> </span>cp<span class="w"> </span>certificate.crt<span class="w"> </span>pmm-server:/srv/nginx/certificate.crt
 docker<span class="w"> </span>cp<span class="w"> </span>certificate.key<span class="w"> </span>pmm-server:/srv/nginx/certificate.key
 docker<span class="w"> </span>cp<span class="w"> </span>ca-certs.pem<span class="w"> </span>pmm-server:/srv/nginx/ca-certs.pem
@@ -16645,23 +16645,23 @@ docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </spa
 docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>--user<span class="w"> </span>root<span class="w"> </span>pmm-server<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;chmod 644 /srv/nginx/*.crt /srv/nginx/*.pem&#39;</span>
 docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>--user<span class="w"> </span>root<span class="w"> </span>pmm-server<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;chmod 600 /srv/nginx/*.key&#39;</span>
 </code></pre></div>
-<h3 id="apply-certificate-changes">Apply certificate changes<a class="headerlink" href="#apply-certificate-changes" title="Permanent link">&para;</a></h3>
+<h3 id="apply-certificate-changes">Apply certificate changes<a data-markdown-ignore class="headerlink" href="#apply-certificate-changes" title="Permanent link">&para;</a></h3>
 <p>Restart PMM Server to load the new certificates:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Full container restart (recommended)</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Full container restart (recommended)</span>
 docker<span class="w"> </span>restart<span class="w"> </span>pmm-server
 
 <span class="c1"># Or restart only nginx (advanced users)</span>
 docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>restart<span class="w"> </span>nginx
 </code></pre></div>
 <p>Verify the certificates are working:
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-I<span class="w"> </span>https://&lt;server-hostname&gt;:443
+<div class="language-sh highlight"><pre><span></span><code>curl<span class="w"> </span>-I<span class="w"> </span>https://&lt;server-hostname&gt;:443
 </code></pre></div></p>
-<h2 id="client-side-certificate-configuration">Client-side certificate configuration<a class="headerlink" href="#client-side-certificate-configuration" title="Permanent link">&para;</a></h2>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Basic client connection</label><label for="__tabbed_1_2">System-wide certificate trust</label></div>
+<h2 id="client-side-certificate-configuration">Client-side certificate configuration<a data-markdown-ignore class="headerlink" href="#client-side-certificate-configuration" title="Permanent link">&para;</a></h2>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Basic client connection</label><label for="__tabbed_1_2">System-wide certificate trust</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Register PMM Clients using the HTTPS URL:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://&lt;user&gt;:&lt;password&gt;@&lt;server-hostname&gt;
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://&lt;user&gt;:&lt;password&gt;@&lt;server-hostname&gt;
 </code></pre></div>
 <div class="admonition tip">
 <p class="admonition-title">For successful connection</p>
@@ -16674,10 +16674,10 @@ docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </spa
 </div>
 <div class="tabbed-block">
 <p>For production environments, install CA certificates in the system trust store:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Ubuntu/Debian</label><label for="__tabbed_2_2">Red Hat/CentOS/Fedora</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Ubuntu/Debian</label><label for="__tabbed_2_2">Red Hat/CentOS/Fedora</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><span class="c1"># Install CA certificate</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Install CA certificate</span>
 sudo<span class="w"> </span>cp<span class="w"> </span>custom-ca.pem<span class="w"> </span>/usr/local/share/ca-certificates/custom-ca.crt
 sudo<span class="w"> </span>update-ca-certificates
 
@@ -16686,7 +16686,7 @@ sudo<span class="w"> </span>update-ca-certificates<span class="w"> </span>--verb
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><span class="c1"># Install CA certificate  </span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Install CA certificate  </span>
 sudo<span class="w"> </span>cp<span class="w"> </span>custom-ca.pem<span class="w"> </span>/etc/pki/ca-trust/source/anchors/custom-ca.pem
 sudo<span class="w"> </span>update-ca-trust
 
@@ -16699,7 +16699,7 @@ sudo<span class="w"> </span>update-ca-trust<span class="w"> </span>check
 </div>
 </div>
 </div>
-<h2 id="use-custom-ca-certificates-with-pmm-client">Use custom CA certificates with PMM Client<a class="headerlink" href="#use-custom-ca-certificates-with-pmm-client" title="Permanent link">&para;</a></h2>
+<h2 id="use-custom-ca-certificates-with-pmm-client">Use custom CA certificates with PMM Client<a data-markdown-ignore class="headerlink" href="#use-custom-ca-certificates-with-pmm-client" title="Permanent link">&para;</a></h2>
 <p>The <code>SSL_CERT_FILE</code> environment variable specifies the path to a custom certificate chain file that pmm-agent uses for <strong>all</strong> SSL/TLS connections. This approach is ideal when:</p>
 <ul>
 <li>PMM Server uses certificates signed by an internal/custom certificate authority</li>
@@ -16707,27 +16707,27 @@ sudo<span class="w"> </span>update-ca-trust<span class="w"> </span>check
 <li>Running in containerized or restricted environments</li>
 <li>Testing with different CA configurations</li>
 </ul>
-<h3 id="set-ssl_cert_file-for-pmm-admin-commands">Set SSL_CERT_FILE for pmm-admin commands<a class="headerlink" href="#set-ssl_cert_file-for-pmm-admin-commands" title="Permanent link">&para;</a></h3>
+<h3 id="set-ssl_cert_file-for-pmm-admin-commands">Set SSL_CERT_FILE for pmm-admin commands<a data-markdown-ignore class="headerlink" href="#set-ssl_cert_file-for-pmm-admin-commands" title="Permanent link">&para;</a></h3>
 <p>Export the <code>SSL_CERT_FILE</code> environment variable before running <code>pmm-admin</code> commands:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">SSL_CERT_FILE</span><span class="o">=</span>/path/to/custom-ca-bundle.pem
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">SSL_CERT_FILE</span><span class="o">=</span>/path/to/custom-ca-bundle.pem
 pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://&lt;user&gt;:&lt;password&gt;@&lt;server-hostname&gt;
 </code></pre></div>
 <div class="admonition tip">
 <p class="admonition-title">Testing first</p>
 <p>Before configuring pmm-admin, test the connection with curl: <code>curl -v https://&lt;server-hostname&gt;/ping</code></p>
 </div>
-<h3 id="persistent-configuration">Persistent configuration<a class="headerlink" href="#persistent-configuration" title="Permanent link">&para;</a></h3>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Shell profile</label><label for="__tabbed_3_2">Systemd service</label><label for="__tabbed_3_3">Docker container</label></div>
+<h3 id="persistent-configuration">Persistent configuration<a data-markdown-ignore class="headerlink" href="#persistent-configuration" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">Shell profile</label><label for="__tabbed_3_2">Systemd service</label><label for="__tabbed_3_3">Docker container</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Add to your shell profile (.bashrc, .zshrc, etc.):
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">SSL_CERT_FILE</span><span class="o">=</span>/etc/ssl/certs/custom-ca-bundle.pem
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">SSL_CERT_FILE</span><span class="o">=</span>/etc/ssl/certs/custom-ca-bundle.pem
 </code></pre></div>
 Then reload: <code>source ~/.bashrc</code></p>
 </div>
 <div class="tabbed-block">
 <p>For pmm-agent running as a systemd service:
-<div class="highlight"><pre><span></span><code><span class="k">[Unit]</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="k">[Unit]</span>
 <span class="na">Description</span><span class="o">=</span><span class="s">PMM Agent</span>
 <span class="na">After</span><span class="o">=</span><span class="s">network.target</span>
 
@@ -16744,7 +16744,7 @@ Then reload: <code>source ~/.bashrc</code></p>
 </div>
 <div class="tabbed-block">
 <p>When running pmm-client in a container:
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--rm<span class="w"> </span>--name<span class="w"> </span>pmm-client<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>-e<span class="w"> </span><span class="nv">PMM_AGENT_SERVER_ADDRESS</span><span class="o">=</span>&lt;server-hostname&gt;:443<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>-e<span class="w"> </span><span class="nv">PMM_AGENT_SERVER_USERNAME</span><span class="o">=</span>admin<span class="w"> </span><span class="se">\</span>
@@ -16757,13 +16757,13 @@ Then reload: <code>source ~/.bashrc</code></p>
 </div>
 </div>
 </div>
-<h3 id="create-ca-bundle-files">Create CA bundle files<a class="headerlink" href="#create-ca-bundle-files" title="Permanent link">&para;</a></h3>
+<h3 id="create-ca-bundle-files">Create CA bundle files<a data-markdown-ignore class="headerlink" href="#create-ca-bundle-files" title="Permanent link">&para;</a></h3>
 <div class="admonition note">
 <p class="admonition-title">File permissions</p>
 <p>Ensure the CA bundle file is readable by the user running pmm-agent.</p>
 </div>
 <p>The CA bundle file should contain one or more PEM-encoded certificate authority certificates:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Single CA certificate</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Single CA certificate</span>
 cp<span class="w"> </span>/path/to/your-ca.pem<span class="w"> </span>/etc/ssl/certs/custom-ca-bundle.pem
 
 <span class="c1"># Multiple CA certificates</span>
@@ -16777,9 +16777,9 @@ cat<span class="w"> </span>/etc/ssl/certs/ca-certificates.crt<span class="w"> </
 <span class="c1"># Set proper file permissions</span>
 chmod<span class="w"> </span><span class="m">644</span><span class="w"> </span>/etc/ssl/certs/custom-ca-bundle.pem
 </code></pre></div>
-<h3 id="verify-ca-bundle">Verify CA bundle<a class="headerlink" href="#verify-ca-bundle" title="Permanent link">&para;</a></h3>
+<h3 id="verify-ca-bundle">Verify CA bundle<a data-markdown-ignore class="headerlink" href="#verify-ca-bundle" title="Permanent link">&para;</a></h3>
 <p>To test your SSL configuration:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Test certificate validation</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Test certificate validation</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">SSL_CERT_FILE</span><span class="o">=</span>/etc/ssl/certs/custom-ca-bundle.pem
 openssl<span class="w"> </span>s_client<span class="w"> </span>-connect<span class="w"> </span>&lt;server-hostname&gt;:443<span class="w"> </span>-CAfile<span class="w"> </span>/etc/ssl/certs/custom-ca-bundle.pem<span class="w"> </span>-verify_return_error
 
@@ -16789,11 +16789,11 @@ curl<span class="w"> </span>-v<span class="w"> </span>https://&lt;server-hostnam
 <span class="c1"># Test pmm-admin connection</span>
 pmm-admin<span class="w"> </span>status
 </code></pre></div>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <p>This section covers problems with certificates that you provide.</p>
-<h3 id="if-pmm-server-doesnt-start-after-you-add-your-own-certificates">If PMM Server doesn&rsquo;t start after you add your own certificates<a class="headerlink" href="#if-pmm-server-doesnt-start-after-you-add-your-own-certificates" title="Permanent link">&para;</a></h3>
+<h3 id="if-pmm-server-doesnt-start-after-you-add-your-own-certificates">If PMM Server doesn&rsquo;t start after you add your own certificates<a data-markdown-ignore class="headerlink" href="#if-pmm-server-doesnt-start-after-you-add-your-own-certificates" title="Permanent link">&para;</a></h3>
 <p>In PMM 3.8.0 to 3.10.0, PMM Server doesn&rsquo;t start when it can&rsquo;t write to the directory that holds your certificates. The container log shows <code>mkdir: cannot create directory '/srv/nginx/tmp'</code>.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Docker</label><label for="__tabbed_4_2">Helm</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_4_1">Docker</label><label for="__tabbed_4_2">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Make the certificate directory owned by 1000:0 with <code>chown 1000:0 /etc/pmm-certs</code>, and mount it without <code>:ro</code>.</p>

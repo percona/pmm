@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/index.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/index.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/index.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16436,18 +16436,18 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="pmm-architecture">PMM architecture<a class="headerlink" href="#pmm-architecture" title="Permanent link">&para;</a></h1>
+<h1 id="pmm-architecture">PMM architecture<a data-markdown-ignore class="headerlink" href="#pmm-architecture" title="Permanent link">&para;</a></h1>
 <p>Percona Monitoring and Management (PMM) is a client/server application. PMM Client collects metrics and query data from the systems that you monitor and sends them to PMM Server. PMM Server stores the data and presents it in its web interface.</p>
 <p><img alt="PMM Client collects metrics and query data from monitored systems and sends them to PMM Server" class="only-light" src="../images/arch/C_S_Architecture-light.png" />
 <img alt="PMM Client collects metrics and query data from monitored systems and sends them to PMM Server" class="only-dark" src="../images/arch/C_S_Architecture-dark.png" /></p>
 <p>You can also monitor remote databases and cloud services, such as <a href="../install-pmm/install-pmm-client/connect-database/aws.html">Amazon RDS</a> and <a href="../install-pmm/install-pmm-client/connect-database/azure.html">Azure</a>, without installing PMM Client on their hosts. In that case, the <code>pmm-agent</code> built into PMM Server, or a PMM Client on another host, collects the data. For details, see <a href="../install-pmm/install-pmm-client/connect-database/remote.html">Connect remote instance to PMM</a>.</p>
-<h2 id="pmm-server">PMM Server<a class="headerlink" href="#pmm-server" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-server">PMM Server<a data-markdown-ignore class="headerlink" href="#pmm-server" title="Permanent link">&para;</a></h2>
 <p>PMM Server receives data from PMM Clients, stores it, and presents it in <a href="../use/dashboards-panels/index.html">dashboards</a> and other views of the <a href="ui/ui_components.html">web interface</a>. In a standard deployment, PMM Server runs as a single container that holds all of the components in this section.</p>
 <p><img alt="PMM Server components: the web interface, Nginx, pmm-managed, QAN API, VictoriaMetrics, vmproxy, vmalert, Grafana and the data stores" class="only-light" src="../images/arch/PMM-Server-Component-Based-View-light.png" />
 <img alt="PMM Server components: the web interface, Nginx, pmm-managed, QAN API, VictoriaMetrics, vmproxy, vmalert, Grafana and the data stores" class="only-dark" src="../images/arch/PMM-Server-Component-Based-View-dark.png" /></p>
-<h3 id="web-interface">Web interface<a class="headerlink" href="#web-interface" title="Permanent link">&para;</a></h3>
+<h3 id="web-interface">Web interface<a data-markdown-ignore class="headerlink" href="#web-interface" title="Permanent link">&para;</a></h3>
 <p>The web interface, also called the PMM UI, is a web application that embeds Grafana. It brings together <a href="../use/dashboards-panels/index.html">Metrics Dashboards</a>, <a href="../use/qan/index.html">Query Analytics (QAN)</a>, <a href="../use/qan/QAN-realtime-analytics.html">Real-Time Query Analytics (RTA)</a> for MongoDB, <a href="../advisors/advisors.html">Advisors</a>, <a href="../alert/index.html">Alerting</a>, <a href="../use/dashboard-inventory.html">Inventory</a>, <a href="../pmm-upgrade/index.html">Updates</a> &amp; <a href="../configure-pmm/configure.html">Settings</a>, and <a href="../troubleshoot/pmm_dump.html">PMM Dump</a>.</p>
-<h3 id="server-components">Server components<a class="headerlink" href="#server-components" title="Permanent link">&para;</a></h3>
+<h3 id="server-components">Server components<a data-markdown-ignore class="headerlink" href="#server-components" title="Permanent link">&para;</a></h3>
 <p>PMM Server runs the following services:</p>
 <ul>
 <li><strong>Nginx</strong> receives every request, on port 8443 (HTTPS) or 8080 (HTTP) inside the container. You usually publish port 8443 as 443. It asks <code>pmm-managed</code> to authorize requests, then routes them to the other services.</li>
@@ -16464,7 +16464,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong><code>pmm-agent</code></strong> monitors PMM Server itself, and collects data from remote databases and cloud services in pull mode.</li>
 <li><strong><a href="nomad.html">Nomad server</a></strong> runs the Nomad workload orchestrator for future PMM extensions. It&rsquo;s disabled by default.</li>
 </ul>
-<h3 id="persistence-layer">Persistence layer<a class="headerlink" href="#persistence-layer" title="Permanent link">&para;</a></h3>
+<h3 id="persistence-layer">Persistence layer<a data-markdown-ignore class="headerlink" href="#persistence-layer" title="Permanent link">&para;</a></h3>
 <p>PMM Server keeps its data in the following stores:</p>
 <ul>
 <li><strong><a href="third-party/clickhouse.html">ClickHouse</a></strong> stores Query Analytics data. <code>pmm-managed</code> and Grafana also read from it.</li>
@@ -16473,7 +16473,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>State files</strong> under <code>/srv</code> hold configuration, logs and, when you use the built-in databases, all stored data.</li>
 </ul>
 <p>You can run PostgreSQL, ClickHouse and VictoriaMetrics outside PMM Server. For details, see <a href="third-party/postgresql.html">external PostgreSQL</a>, <a href="third-party/clickhouse.html">external ClickHouse</a> and <a href="third-party/victoria.html#using-victoriametrics-external-database-instance">external VictoriaMetrics</a>, which is in Technical Preview. To run more than one PMM Server instance, see <a href="../install-pmm/HA.html">Install PMM in High Availability (HA) mode</a>.</p>
-<h2 id="pmm-client">PMM Client<a class="headerlink" href="#pmm-client" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-client">PMM Client<a data-markdown-ignore class="headerlink" href="#pmm-client" title="Permanent link">&para;</a></h2>
 <p>PMM Client is a set of programs that runs on, or next to, each system that you monitor. It collects metrics and query data, and sends them to PMM Server. To install it, see <a href="../install-pmm/install-pmm-client/index.html">PMM Client installation overview</a>.</p>
 <p><img alt="PMM Client components: pmm-admin, pmm-agent with its built-in agents, the exporters, vmagent, and the systems they monitor" class="only-light" src="../images/arch/PMM-Client-Component-Based-View-light.png" />
 <img alt="PMM Client components: pmm-admin, pmm-agent with its built-in agents, the exporters, vmagent, and the systems they monitor" class="only-dark" src="../images/arch/PMM-Client-Component-Based-View-dark.png" /></p>
@@ -16486,7 +16486,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Built-in agents</strong> run inside the <code>pmm-agent</code> process, and collect query data or run on-demand tasks.</li>
 <li><strong><code>nomad-agent</code></strong> connects to the Nomad server when you <a href="nomad.html">enable Nomad</a>.</li>
 </ul>
-<h3 id="exporters">Exporters<a class="headerlink" href="#exporters" title="Permanent link">&para;</a></h3>
+<h3 id="exporters">Exporters<a data-markdown-ignore class="headerlink" href="#exporters" title="Permanent link">&para;</a></h3>
 <p>PMM Client includes an exporter for each supported service type:</p>
 <table>
 <thead>
@@ -16531,14 +16531,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p>You can also add an <a href="../install-pmm/install-pmm-client/connect-database/external.html">external exporter</a> that you run yourself. PMM scrapes it like any other exporter.</p>
-<h3 id="built-in-agents">Built-in agents<a class="headerlink" href="#built-in-agents" title="Permanent link">&para;</a></h3>
+<h3 id="built-in-agents">Built-in agents<a data-markdown-ignore class="headerlink" href="#built-in-agents" title="Permanent link">&para;</a></h3>
 <p><code>pmm-agent</code> runs the following agents in its own process:</p>
 <ul>
 <li><strong>QAN agents</strong> collect query data from MySQL (Performance Schema, slow query log), PostgreSQL (<code>pg_stat_statements</code>, <code>pg_stat_monitor</code>) and MongoDB (profiler, log file).</li>
 <li><strong>The RTA agent</strong> streams the queries that are running on MongoDB right now.</li>
 <li><strong>Actions</strong> run on-demand tasks, such as <code>EXPLAIN</code>, <code>SHOW CREATE TABLE</code> and <code>pt-summary</code>.</li>
 </ul>
-<h2 id="how-pmm-client-and-pmm-server-interact">How PMM Client and PMM Server interact<a class="headerlink" href="#how-pmm-client-and-pmm-server-interact" title="Permanent link">&para;</a></h2>
+<h2 id="how-pmm-client-and-pmm-server-interact">How PMM Client and PMM Server interact<a data-markdown-ignore class="headerlink" href="#how-pmm-client-and-pmm-server-interact" title="Permanent link">&para;</a></h2>
 <p>The following diagram shows the connections between the PMM Client and PMM Server components.</p>
 <p><img alt="PMM Client and PMM Server interactions: the gRPC streams between pmm-agent and pmm-managed, the metrics push from vmagent, and the read paths of the web interface" class="only-light" src="../images/arch/C_S_Interactions-light.png" />
 <img alt="PMM Client and PMM Server interactions: the gRPC streams between pmm-agent and pmm-managed, the metrics push from vmagent, and the read paths of the web interface" class="only-dark" src="../images/arch/C_S_Interactions-dark.png" /></p>
@@ -16550,11 +16550,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Commands</strong>: <code>pmm-admin</code> calls the local <code>pmm-agent</code> on port 7777 and the PMM Server API.</li>
 </ul>
 <p>Inside PMM Server, the web interface reads metrics from VictoriaMetrics through vmproxy, and query data from QAN API. It reads RTA data from <code>pmm-managed</code>, which keeps that data in memory only.</p>
-<h3 id="connection-security">Connection security<a class="headerlink" href="#connection-security" title="Permanent link">&para;</a></h3>
+<h3 id="connection-security">Connection security<a data-markdown-ignore class="headerlink" href="#connection-security" title="Permanent link">&para;</a></h3>
 <p>By default, <code>pmm-agent</code> and <code>vmagent</code> connect to PMM Server over HTTPS, on port 443 or 8443. Nomad RPC doesn&rsquo;t use HTTPS, but it&rsquo;s encrypted with TLS, using certificates that PMM Server generates. <code>pmm-admin</code> uses HTTP if you give it an <code>http://</code> server URL. If you expose port 8080, Nginx serves API routes over HTTP without redirecting to HTTPS, so use HTTPS for authenticated requests. For development and testing only, the <code>without-tls</code> setting makes <code>pmm-agent</code> and <code>vmagent</code> send data and credentials unencrypted. To use your own certificates, see <a href="../admin/security/ssl_encryption.html">SSL encryption</a>.</p>
 <p><code>node_exporter</code>, <code>mysqld_exporter</code>, <code>postgres_exporter</code>, <code>mongodb_exporter</code> and <code>proxysql_exporter</code> require HTTP basic authentication, each with its own password by default. <code>valkey_exporter</code>, <code>rds_exporter</code> and <code>azure_database_exporter</code> don&rsquo;t require authentication. In pull mode, VictoriaMetrics connects to the exporters directly, on ports 42000–51999 by default, so PMM Server must be able to reach those ports. When you enable Nomad, <code>nomad-agent</code> also connects to PMM Server directly, on port 4647.</p>
 <p>Exporters and QAN agents can use TLS to connect to the databases that they monitor.</p>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <p>To install PMM and plan its network access, continue with these pages:</p>
 <ul>
 <li><a href="../install-pmm/install-pmm-server/index.html">PMM Server installation overview</a></li>

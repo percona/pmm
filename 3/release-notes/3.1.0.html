@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.1.0.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.1.0.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.1.0.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16578,7 +16578,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-310">Percona Monitoring and Management 3.1.0<a class="headerlink" href="#percona-monitoring-and-management-310" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-310">Percona Monitoring and Management 3.1.0<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-310" title="Permanent link">&para;</a></h1>
 <table>
 <thead>
 <tr>
@@ -16605,16 +16605,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>troubleshoot issues effectively</li>
 <li>execute database management tasks seamlessly, whether your databases are on-premises or in the cloud</li>
 </ul>
-<h2 id="release-summary">Release summary<a class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
+<h2 id="release-summary">Release summary<a data-markdown-ignore class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
 <p>PMM 3.1.0 enhances MongoDB monitoring with improved query analytics, better visualization, and streamlined troubleshooting. This release also refines role-based access for advisors and alerts, along with various usability improvements and bug fixes.</p>
-<h2 id="release-highlights">Release highlights<a class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
-<h3 id="enhanced-mongodb-monitoring">Enhanced MongoDB monitoring<a class="headerlink" href="#enhanced-mongodb-monitoring" title="Permanent link">&para;</a></h3>
+<h2 id="release-highlights">Release highlights<a data-markdown-ignore class="headerlink" href="#release-highlights" title="Permanent link">&para;</a></h2>
+<h3 id="enhanced-mongodb-monitoring">Enhanced MongoDB monitoring<a data-markdown-ignore class="headerlink" href="#enhanced-mongodb-monitoring" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;ve improved MongoDB monitoring with detailed query metrics, better dashboard visualization, and new capabilities to quickly identify performance bottlenecks.</p>
-<h4 id="extended-metrics-and-labels-for-mongodb-query-analytics-qan">Extended metrics and labels for MongoDB Query Analytics (QAN)<a class="headerlink" href="#extended-metrics-and-labels-for-mongodb-query-analytics-qan" title="Permanent link">&para;</a></h4>
+<h4 id="extended-metrics-and-labels-for-mongodb-query-analytics-qan">Extended metrics and labels for MongoDB Query Analytics (QAN)<a data-markdown-ignore class="headerlink" href="#extended-metrics-and-labels-for-mongodb-query-analytics-qan" title="Permanent link">&para;</a></h4>
 <p>The <a href="../use/qan/index.html">QAN dashboard</a> includes new metrics and filters that highlight inefficient execution paths and offer detailed lock and storage metrics. With the improved filters, you can quickly pinpoint problematic queries based on application, client, user, or plan summary:</p>
-<h5 id="new-metrics">New metrics<a class="headerlink" href="#new-metrics" title="Permanent link">&para;</a></h5>
+<h5 id="new-metrics">New metrics<a data-markdown-ignore class="headerlink" href="#new-metrics" title="Permanent link">&para;</a></h5>
 <p>In the <strong>Query Details</strong> section of the QAN dashboard you&rsquo;ll now find these additional metrics:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Query execution metrics</label><label for="__tabbed_1_2">Response metric</label><label for="__tabbed_1_3">Lock statistics metrics</label><label for="__tabbed_1_4">Storage metrics</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Query execution metrics</label><label for="__tabbed_1_2">Response metric</label><label for="__tabbed_1_3">Lock statistics metrics</label><label for="__tabbed_1_4">Storage metrics</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>New metrics for identifying inefficient query patterns:</p>
@@ -16648,7 +16648,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 </div>
 </div>
-<h5 id="new-filters">New filters<a class="headerlink" href="#new-filters" title="Permanent link">&para;</a></h5>
+<h5 id="new-filters">New filters<a data-markdown-ignore class="headerlink" href="#new-filters" title="Permanent link">&para;</a></h5>
 <p>The QAN dashboard now includes several additional MongoDB-specific filter options:</p>
 <ul>
 <li><strong>Plan Summary</strong>: filters queries by execution plan type (COLLSCAN, IXSCAN, etc.) to easily identify inefficient full collection scans. </li>
@@ -16659,18 +16659,18 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><img alt="New Mongo filters" src="../images/MongoFiltersQAN.png" /> </p>
 </li>
 </ul>
-<h4 id="improved-query-fingerprint-visualization">Improved query fingerprint visualization<a class="headerlink" href="#improved-query-fingerprint-visualization" title="Permanent link">&para;</a></h4>
+<h4 id="improved-query-fingerprint-visualization">Improved query fingerprint visualization<a data-markdown-ignore class="headerlink" href="#improved-query-fingerprint-visualization" title="Permanent link">&para;</a></h4>
 <p>MongoDB query fingerprints in QAN now display the actual query structure, including operators and field names, similar to the format used in a MongoDB shell. </p>
 <p>The previous display only showed operation type and collection name, which provided limited context for troubleshooting. </p>
 <p>The new fingerprint format makes query patterns immediately recognizable while still anonymizing sensitive data. </p>
 <p><img alt="New Mongo query fingerprint" src="../images/Mongo_fingerprint.png" /></p>
-<h4 id="enhanced-query-examples-visualization">Enhanced query examples visualization<a class="headerlink" href="#enhanced-query-examples-visualization" title="Permanent link">&para;</a></h4>
+<h4 id="enhanced-query-examples-visualization">Enhanced query examples visualization<a data-markdown-ignore class="headerlink" href="#enhanced-query-examples-visualization" title="Permanent link">&para;</a></h4>
 <p>We&rsquo;ve refined the query examples interface in Mongo QAN by removing unnecessary enumeration labels (&ldquo;1 item&rdquo;, &ldquo;2 item&rdquo;, etc.) and upgrading the JSON viewer component. </p>
-<h4 id="improved-mongodb-cluster-topology-visualization">Improved MongoDB cluster topology visualization<a class="headerlink" href="#improved-mongodb-cluster-topology-visualization" title="Permanent link">&para;</a></h4>
+<h4 id="improved-mongodb-cluster-topology-visualization">Improved MongoDB cluster topology visualization<a data-markdown-ignore class="headerlink" href="#improved-mongodb-cluster-topology-visualization" title="Permanent link">&para;</a></h4>
 <p>We have enhanced the <a href="../reference/dashboards/dashboard-mongodb-cluster-summary.html">MongoDB Cluster Summary dashboard</a> with a redesigned <strong>Current Topology</strong> section. </p>
 <p>This section now properly categorizes MongoDB cluster components—shards, config servers, and mongos routers—within their appropriate hierarchical sections. This replaces the previous implementation that incorrectly grouped all components under the <strong>Config Servers</strong> section.</p>
 <p><img alt="Topology section" src="../images/Topology.png" /></p>
-<h4 id="enhanced-mongodb-dashboard-visualizations">Enhanced MongoDB dashboard visualizations<a class="headerlink" href="#enhanced-mongodb-dashboard-visualizations" title="Permanent link">&para;</a></h4>
+<h4 id="enhanced-mongodb-dashboard-visualizations">Enhanced MongoDB dashboard visualizations<a data-markdown-ignore class="headerlink" href="#enhanced-mongodb-dashboard-visualizations" title="Permanent link">&para;</a></h4>
 <p>Based on community feedback, we&rsquo;ve made several improvements to the <a href="../reference/dashboards/dashboard-mongodb-replset-summary.html">MongoDB ReplicaSet Summary</a> and <a href="../reference/dashboards/dashboard-mongodb-cluster-summary.html">MongoDB Sharded Cluster Summary</a> dashboards:</p>
 <ul>
 <li>improved detection of node states to better identify down nodes</li>
@@ -16679,7 +16679,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>increased precision with decimal values (tenths) in <strong>Top Hottest Collections</strong> panels</li>
 <li>resolved visualization issues in <strong>Disk I/O</strong> and <strong>Network traffic</strong> panels for more reliable performance monitoring</li>
 </ul>
-<h4 id="enhanced-filtering-capabilities">Enhanced filtering capabilities<a class="headerlink" href="#enhanced-filtering-capabilities" title="Permanent link">&para;</a></h4>
+<h4 id="enhanced-filtering-capabilities">Enhanced filtering capabilities<a data-markdown-ignore class="headerlink" href="#enhanced-filtering-capabilities" title="Permanent link">&para;</a></h4>
 <p>We&rsquo;ve improved the filtering experience on the <a href="../reference/dashboards/dashboard-mongodb-instances-compare.html">MongoDB Instances Compare</a> dashboard with four new selection boxes in addition to the existing <strong>Service Name</strong> filter. These filters allow you to narrow down instances by:</p>
 <ul>
 <li><strong>Replication Set</strong></li>
@@ -16689,12 +16689,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p><img alt="MongoDB Instances Compare" src="../images/New_Filters.png" /></p>
 <p>These additional filters make it easier to navigate and compare MongoDB instances in larger environments, enabling you to quickly narrow down the specific instances you want to monitor.</p>
-<h3 id="enhanced-role-based-access-control">Enhanced role-based access control<a class="headerlink" href="#enhanced-role-based-access-control" title="Permanent link">&para;</a></h3>
+<h3 id="enhanced-role-based-access-control">Enhanced role-based access control<a data-markdown-ignore class="headerlink" href="#enhanced-role-based-access-control" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;ve refined role-based access for Advisors and Alerts, making it easier for teams to collaborate while maintaining security boundaries:</p>
-<h4 id="advisors-access-for-editors">Advisors access for Editors<a class="headerlink" href="#advisors-access-for-editors" title="Permanent link">&para;</a></h4>
+<h4 id="advisors-access-for-editors">Advisors access for Editors<a data-markdown-ignore class="headerlink" href="#advisors-access-for-editors" title="Permanent link">&para;</a></h4>
 <p>Users with the Editor role can now access Advisors insights without requiring Admin privileges. This is especially beneficial in managed service environments where Admin access is typically restricted to database administrators.</p>
 <p>While Editors can view Advisors insights, only Admins can run, disable, or edit Advisors.</p>
-<h4 id="expanded-access-to-fired-alerts">Expanded access to fired alerts<a class="headerlink" href="#expanded-access-to-fired-alerts" title="Permanent link">&para;</a></h4>
+<h4 id="expanded-access-to-fired-alerts">Expanded access to fired alerts<a data-markdown-ignore class="headerlink" href="#expanded-access-to-fired-alerts" title="Permanent link">&para;</a></h4>
 <p>The <strong>Fired Alerts</strong> page under <strong>Alerting</strong> is now accessible to both Viewer and Editor roles, allowing teams to monitor triggered alerts without needing elevated permissions:</p>
 <ul>
 <li>Editors can now view and silence alerts directly from the <strong>Fired alerts</strong> page. Previously, silencing alerts was only possible via the <strong>Alert rules</strong> page.</li>
@@ -16702,7 +16702,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Viewers cannot access or modify alert templates, protecting critical alert configurations.</li>
 </ul>
 <p>For more details, see <a href="../admin/roles/index.html">PMM roles and permissions</a>.</p>
-<h2 id="improvements">Improvements<a class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
+<h2 id="improvements">Improvements<a data-markdown-ignore class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-12161">PMM-12161</a> - MongoDB components are now properly organized in the <strong>Cluster Summary</strong> dashboard, replacing the confusing layout where all appeared under <strong>Config Servers</strong>.</p>
@@ -16736,7 +16736,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><a href="https://perconadev.atlassian.net/browse/PMM-13372">PMM-13372</a> - Improved MongoDB <strong>Query Examples</strong> presentation in QAN by removing enumeration labels.</p>
 </li>
 </ul>
-<h2 id="fixed-issues">Fixed issues<a class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
+<h2 id="fixed-issues">Fixed issues<a data-markdown-ignore class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-13770">PMM-13770</a> - Corrected metric calculations to accurately capture service counts after updates to job name formatting in PMM3. The <strong>Monitored DB services</strong> panel on the <strong>Home</strong> dashboard now displays the correct number of monitored instances.</li>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-13769">PMM-13769</a> - Resolved an issue where non-Admin users encountered an <em>Access denied</em> error when trying to download PMM logs. The PMM logs link is now properly hidden for users without administrative privileges.</li>

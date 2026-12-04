@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/package_manager.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/package_manager.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/package_manager.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16392,9 +16392,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="install-pmm-client-with-package-manager">Install PMM Client with Package Manager<a class="headerlink" href="#install-pmm-client-with-package-manager" title="Permanent link">&para;</a></h1>
+<h1 id="install-pmm-client-with-package-manager">Install PMM Client with Package Manager<a data-markdown-ignore class="headerlink" href="#install-pmm-client-with-package-manager" title="Permanent link">&para;</a></h1>
 <p>Percona Monitoring and Management (PMM) Client can be installed using standard Linux package managers. You can choose between automated repository setup or manual package download options.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p class="power-number">Complete these essential steps before installation:</p>
 <ol>
 <li>
@@ -16413,7 +16413,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Check that you have root or sudo privileges to install PMM Client. Alternatively, use <a href="binary_package.html">binary installation</a> for non-root environments.</p>
 </li>
 </ol>
-<h2 id="supported-architectures-and-platforms">Supported architectures and platforms<a class="headerlink" href="#supported-architectures-and-platforms" title="Permanent link">&para;</a></h2>
+<h2 id="supported-architectures-and-platforms">Supported architectures and platforms<a data-markdown-ignore class="headerlink" href="#supported-architectures-and-platforms" title="Permanent link">&para;</a></h2>
 <p>PMM Client supports:</p>
 <ul>
 <li>Architectures: x86_64 (AMD64) and ARM64 (aarch64)</li>
@@ -16428,30 +16428,30 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ul>
 <p>The package manager will automatically select the appropriate version for your system architecture.</p>
-<h2 id="installation-process">Installation process<a class="headerlink" href="#installation-process" title="Permanent link">&para;</a></h2>
-<h3 id="step-1-configure-repositories">Step 1: Configure repositories<a class="headerlink" href="#step-1-configure-repositories" title="Permanent link">&para;</a></h3>
+<h2 id="installation-process">Installation process<a data-markdown-ignore class="headerlink" href="#installation-process" title="Permanent link">&para;</a></h2>
+<h3 id="step-1-configure-repositories">Step 1: Configure repositories<a data-markdown-ignore class="headerlink" href="#step-1-configure-repositories" title="Permanent link">&para;</a></h3>
 <p>Choose your preferred method to configure the Percona repositories:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Automatic (Recommended)</label><label for="__tabbed_1_2">Manual download</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Automatic (Recommended)</label><label for="__tabbed_1_2">Manual download</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Use the <code>percona-release</code> utility to automatically configure repositories:</p>
 <div class="admonition hint alert alert-success">
 <p class="admonition-title">Tip</p>
 <p>If you have used <code>percona-release</code> before, disable and re-enable the repository:
-<div class="highlight"><pre><span></span><code>percona-release<span class="w"> </span>disable<span class="w"> </span>all
+<div class="language-sh highlight"><pre><span></span><code>percona-release<span class="w"> </span>disable<span class="w"> </span>all
 percona-release<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>pmm3-client
 </code></pre></div></p>
 </div>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Debian-based</label><label for="__tabbed_2_2">Red Hat-based</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Debian-based</label><label for="__tabbed_2_2">Red Hat-based</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://repo.percona.com/apt/percona-release_latest.generic_all.deb
+<div class="language-sh highlight"><pre><span></span><code>wget<span class="w"> </span>https://repo.percona.com/apt/percona-release_latest.generic_all.deb
 sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span>percona-release_latest.generic_all.deb
 sudo<span class="w"> </span>percona-release<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>pmm3-client
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>yum<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>https://repo.percona.com/yum/percona-release-latest.noarch.rpm
+<div class="language-sh highlight"><pre><span></span><code>yum<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>https://repo.percona.com/yum/percona-release-latest.noarch.rpm
 percona-release<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>pmm3-client
 </code></pre></div>
 </div>
@@ -16469,44 +16469,44 @@ percona-release<span class="w"> </span><span class="nb">enable</span><span class
 </div>
 </div>
 </div>
-<h3 id="step-2-install-pmm-client">Step 2: Install PMM Client<a class="headerlink" href="#step-2-install-pmm-client" title="Permanent link">&para;</a></h3>
+<h3 id="step-2-install-pmm-client">Step 2: Install PMM Client<a data-markdown-ignore class="headerlink" href="#step-2-install-pmm-client" title="Permanent link">&para;</a></h3>
 <div class="admonition hint">
 <p class="admonition-title">Root permissions required</p>
 <p>The installation commands below require root privileges. Use <code>sudo</code> if you&rsquo;re not running as root.</p>
 </div>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">From repository</label><label for="__tabbed_3_2">From downloaded package</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">From repository</label><label for="__tabbed_3_2">From downloaded package</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <ul>
 <li>Debian-based: 
-    <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>update
+    <div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>update
 sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>pmm-client
 </code></pre></div></li>
 <li>Red Hat-based: 
-    <div class="highlight"><pre><span></span><code>yum<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>pmm-client
+    <div class="language-sh highlight"><pre><span></span><code>yum<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>pmm-client
 </code></pre></div></li>
 </ul>
 </div>
 <div class="tabbed-block">
 <ul>
 <li>Debian-based: 
-    <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span>pmm-client_*.deb
+    <div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>dpkg<span class="w"> </span>-i<span class="w"> </span>pmm-client_*.deb
 </code></pre></div></li>
 <li>Red Hat-based: 
-    <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>dnf<span class="w"> </span>localinstall<span class="w"> </span>pmm-client-*.rpm
+    <div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>dnf<span class="w"> </span>localinstall<span class="w"> </span>pmm-client-*.rpm
 </code></pre></div></li>
 </ul>
 </div>
 </div>
 </div>
-<h3 id="step-3-verify-installation">Step 3: Verify installation<a class="headerlink" href="#step-3-verify-installation" title="Permanent link">&para;</a></h3>
+<h3 id="step-3-verify-installation">Step 3: Verify installation<a data-markdown-ignore class="headerlink" href="#step-3-verify-installation" title="Permanent link">&para;</a></h3>
 <p>Check that PMM Client installed correctly:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>--version
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>--version
 </code></pre></div>
-<h3 id="step-4-register-the-node">Step 4: Register the node<a class="headerlink" href="#step-4-register-the-node" title="Permanent link">&para;</a></h3>
+<h3 id="step-4-register-the-node">Step 4: Register the node<a data-markdown-ignore class="headerlink" href="#step-4-register-the-node" title="Permanent link">&para;</a></h3>
 <p>After installing PMM Client, register your node with PMM Server to begin monitoring. This enables PMM Server to collect metrics and provide monitoring dashboards for your database infrastructure.</p>
 <p>Registration requires authentication to verify that your PMM Client has permission to connect and send data to the PMM Server. PMM supports two authentication methods for registering the node: secure service account tokens and standard username/password credentials.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Using Service accounts (Recommended)</label><label for="__tabbed_4_2">Standard authentication (Not recommended)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_4_1">Using Service accounts (Recommended)</label><label for="__tabbed_4_2">Standard authentication (Not recommended)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p><a href="../../api/authentication.html">Service accounts</a> provide secure, token-based authentication for registering nodes with PMM Server. Unlike standard user credentials, service account tokens can be easily rotated, revoked, or scoped to specific permissions without affecting user access to PMM.</p>
@@ -16524,7 +16524,7 @@ sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> <
 <li><strong>Save your token immediately</strong>. It starts with <code>glsa_</code> and won&rsquo;t be shown again!</li>
 <li>Register using the token:</li>
 </ol>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--server-url<span class="o">=</span>https://service_token:YOUR_GLSA_TOKEN@YOUR_PMM_SERVER:443<span class="w"> </span><span class="se">\</span>
 </code></pre></div>
 <p><strong>Parameters explained:</strong></p>
@@ -16545,7 +16545,7 @@ This registers node <code>192.168.33.23</code> with type <code>generic</code> an
 </div>
 <div class="tabbed-block">
 <p>This method exposes credentials in command history, process lists, and logs. Use only for testing or migration scenarios.</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
 --server-url<span class="o">=</span>https://admin:admin@YOUR_PMM_SERVER:443
 </code></pre></div>
 <p><strong>Parameters explained:</strong></p>
@@ -16557,7 +16557,7 @@ This registers node <code>192.168.33.23</code> with type <code>generic</code> an
 <details class="example">
 <summary>Registration with node details</summary>
 <p>Register a node with IP address <code>192.168.33.23</code>, type <code>generic</code>, and name <code>mynode</code>:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
 --server-url<span class="o">=</span>https://admin:admin@192.168.33.14:443<span class="w"> </span><span class="se">\</span>
 <span class="m">192</span>.168.33.23<span class="w"> </span>generic<span class="w"> </span>mynode
 </code></pre></div>
@@ -16582,11 +16582,11 @@ This registers node <code>192.168.33.23</code> with type <code>generic</code> an
 </div>
 </div>
 </div>
-<h3 id="step-5-verify-the-connection">Step 5: Verify the connection<a class="headerlink" href="#step-5-verify-the-connection" title="Permanent link">&para;</a></h3>
+<h3 id="step-5-verify-the-connection">Step 5: Verify the connection<a data-markdown-ignore class="headerlink" href="#step-5-verify-the-connection" title="Permanent link">&para;</a></h3>
 <p>Check that PMM Client is properly connected and registered:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
 </code></pre></div>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="docker.html">Install PMM Client using Docker</a> </li>
 <li><a href="connect-database/index.html">Connect database services</a> </li>

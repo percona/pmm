@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mysql/custom_queries.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mysql/custom_queries.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mysql/custom_queries.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16208,7 +16208,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="use-custom-queries-on-mysql">Use custom queries on MySQL<a class="headerlink" href="#use-custom-queries-on-mysql" title="Permanent link">&para;</a></h1>
+<h1 id="use-custom-queries-on-mysql">Use custom queries on MySQL<a data-markdown-ignore class="headerlink" href="#use-custom-queries-on-mysql" title="Permanent link">&para;</a></h1>
 <p>Run custom SQL queries to collect metrics that PMM does not monitor by default, such as internal statistics, application-level data, or business metrics.</p>
 <p>The MySQL exporter automatically reads query definitions from YAML files placed in a specific directory on the PMM Client host. The subdirectory you place the file in determines how often the query runs.</p>
 <p class="power-number">To set up a custom query:</p>
@@ -16223,7 +16223,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>In the directory you chose, create a .yaml file to define the custom query the MySQL exporter will run. The file specifies the SQL query, a metric namespace to group the results under, and how each returned column maps to a metric. PMM builds the metric name by combining the namespace with the column name, for example <code>metric_namespace_col2</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">metric_namespace</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">metric_namespace</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">query</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;SELECT</span><span class="nv"> </span><span class="s">col1,</span><span class="nv"> </span><span class="s">col2</span><span class="nv"> </span><span class="s">FROM</span><span class="nv"> </span><span class="s">your_table&quot;</span>
 <span class="w">  </span><span class="nt">metrics</span><span class="p">:</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">col1</span><span class="p">:</span>
@@ -16235,7 +16235,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 <details class="example">
 <summary>Example: Collecting InnoDB index statistics</summary>
-<div class="highlight"><pre><span></span><code><span class="nt">mysql_innodb_index_stats</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">mysql_innodb_index_stats</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">query</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;SELECT</span><span class="nv"> </span><span class="s">database_name,</span><span class="nv"> </span><span class="s">table_name,</span><span class="nv"> </span><span class="s">index_name,</span><span class="nv"> </span><span class="s">stat_name,</span><span class="nv"> </span><span class="s">stat_value</span>
 <span class="w">          </span><span class="s">FROM</span><span class="nv"> </span><span class="s">mysql.innodb_index_stats&quot;</span>
 <span class="w">  </span><span class="nt">metrics</span><span class="p">:</span>
@@ -16298,7 +16298,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </table>
 </li>
 </ol>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://www.percona.com/blog/running-custom-queries-in-percona-monitoring-and-management/">Running custom MySQL queries in PMM</a></li>
 </ul>

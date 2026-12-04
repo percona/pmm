@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mysql/mysql.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mysql/mysql.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/mysql/mysql.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17010,21 +17010,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="connect-mysql-databases-to-pmm">Connect MySQL databases to PMM<a class="headerlink" href="#connect-mysql-databases-to-pmm" title="Permanent link">&para;</a></h1>
+<h1 id="connect-mysql-databases-to-pmm">Connect MySQL databases to PMM<a data-markdown-ignore class="headerlink" href="#connect-mysql-databases-to-pmm" title="Permanent link">&para;</a></h1>
 <p>Easily connect your MySQL databases—whether self-hosted or running on AWS EC2—to Percona Monitoring and Management (PMM) for in-depth performance insights.</p>
-<h2 id="quick-setup">Quick setup<a class="headerlink" href="#quick-setup" title="Permanent link">&para;</a></h2>
+<h2 id="quick-setup">Quick setup<a data-markdown-ignore class="headerlink" href="#quick-setup" title="Permanent link">&para;</a></h2>
 <p class="power-number">Get your MySQL instance connected to PMM in just a few steps:</p>
 <ol>
 <li>
 <p>Create a dedicated MySQL user with the required permissions.  If you are using an <a href="https://dev.mysql.com/doc/refman/8.4/en/administrative-connection-interface.html">Administrative Connection</a>, you will also need to grant the <code>SERVICE_CONNECTION_ADMIN</code> privilege to the <code>pmm</code> user:</p>
-<div class="highlight"><pre><span></span><code><span class="c1">-- Create PMM user with required permissions</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="c1">-- Create PMM user with required permissions</span>
 <span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;localhost&#39;</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">&#39;StrongPassword123!&#39;</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="n">MAX_USER_CONNECTIONS</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
 <span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="p">,</span><span class="w"> </span><span class="n">PROCESS</span><span class="p">,</span><span class="w"> </span><span class="n">REPLICATION</span><span class="w"> </span><span class="n">CLIENT</span><span class="p">,</span><span class="w"> </span><span class="n">RELOAD</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="o">*</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;localhost&#39;</span><span class="p">;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Register your MySQL instance with PMM:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Add MySQL service to PMM</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Add MySQL service to PMM</span>
 pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>StrongPassword123!<span class="w"> </span><span class="se">\</span>
@@ -17037,12 +17037,12 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 </li>
 <li>
 <p>Verify the connection is working:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
 </code></pre></div>
 </li>
 </ol>
 <p>That&rsquo;s it! Your MySQL instance should now appear in PMM dashboards. For advanced configuration options, continue reading below.</p>
-<h2 id="advanced-configuration">Advanced configuration<a class="headerlink" href="#advanced-configuration" title="Permanent link">&para;</a></h2>
+<h2 id="advanced-configuration">Advanced configuration<a data-markdown-ignore class="headerlink" href="#advanced-configuration" title="Permanent link">&para;</a></h2>
 <p>PMM Client supports collecting metrics from various MySQL-based database systems:</p>
 <ul>
 <li><a href="https://www.mysql.com/">MySQL</a></li>
@@ -17063,9 +17063,9 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 <li><strong><a href="#verify-your-mysql-service">Verify connection</a></strong>: Check PMM Inventory and dashboards for data</li>
 </ol>
 </details>
-<h3 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h3>
+<h3 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h3>
 <p>Before connecting MySQL to PMM, review the prerequisites for your monitoring setup:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Local MySQL monitoring</label><label for="__tabbed_1_2">Remote MySQL monitoring</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Local MySQL monitoring</label><label for="__tabbed_1_2">Remote MySQL monitoring</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <ul>
@@ -17091,8 +17091,8 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 - you need to configure system-level monitoring (CPU, memory, disk I/O)</p>
 </div>
 <p>For remote monitoring or when using only Performance Schema metrics, <code>root</code> access on the database server itself is not required.</p>
-<h3 id="security-setup">Security setup<a class="headerlink" href="#security-setup" title="Permanent link">&para;</a></h3>
-<h4 id="create-a-database-account-for-pmm">Create a database account for PMM<a class="headerlink" href="#create-a-database-account-for-pmm" title="Permanent link">&para;</a></h4>
+<h3 id="security-setup">Security setup<a data-markdown-ignore class="headerlink" href="#security-setup" title="Permanent link">&para;</a></h3>
+<h4 id="create-a-database-account-for-pmm">Create a database account for PMM<a data-markdown-ignore class="headerlink" href="#create-a-database-account-for-pmm" title="Permanent link">&para;</a></h4>
 <p>For security best practices, connect PMM Client to your database using a dedicated monitoring user with limited permissions. </p>
 <details class="info">
 <summary>Password security</summary>
@@ -17106,29 +17106,29 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 </ul>
 </details>
 <p>This example creates a pmm user account that has just enough access to collect monitoring data without full administrative privileges:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">On MySQL 5.7/MariaDB 10.x</label><label for="__tabbed_2_2">On MySQL 8.x</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">On MySQL 5.7/MariaDB 10.x</label><label for="__tabbed_2_2">On MySQL 8.x</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;localhost&#39;</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">&#39;&lt;your_strong_password&gt;&#39;</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="n">MAX_USER_CONNECTIONS</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;localhost&#39;</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">&#39;&lt;your_strong_password&gt;&#39;</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="n">MAX_USER_CONNECTIONS</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
 <span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="p">,</span><span class="w"> </span><span class="n">PROCESS</span><span class="p">,</span><span class="w"> </span><span class="n">REPLICATION</span><span class="w"> </span><span class="n">CLIENT</span><span class="p">,</span><span class="w"> </span><span class="n">RELOAD</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="o">*</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;localhost&#39;</span><span class="p">;</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;localhost&#39;</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">&#39;&lt;your_strong_password&gt;&#39;</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="n">MAX_USER_CONNECTIONS</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;localhost&#39;</span><span class="w"> </span><span class="n">IDENTIFIED</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="s1">&#39;&lt;your_strong_password&gt;&#39;</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="n">MAX_USER_CONNECTIONS</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
 <span class="k">GRANT</span><span class="w"> </span><span class="k">SELECT</span><span class="p">,</span><span class="w"> </span><span class="n">PROCESS</span><span class="p">,</span><span class="w"> </span><span class="n">REPLICATION</span><span class="w"> </span><span class="n">CLIENT</span><span class="p">,</span><span class="w"> </span><span class="n">RELOAD</span><span class="p">,</span><span class="w"> </span><span class="n">BACKUP_ADMIN</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="o">*</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="k">TO</span><span class="w"> </span><span class="s1">&#39;pmm&#39;</span><span class="o">@</span><span class="s1">&#39;localhost&#39;</span><span class="p">;</span>
 </code></pre></div>
 </div>
 </div>
 </div>
-<h3 id="choose-and-configure-a-source">Choose and configure a source<a class="headerlink" href="#choose-and-configure-a-source" title="Permanent link">&para;</a></h3>
+<h3 id="choose-and-configure-a-source">Choose and configure a source<a data-markdown-ignore class="headerlink" href="#choose-and-configure-a-source" title="Permanent link">&para;</a></h3>
 <p>PMM can collect metrics from two primary sources: Slow query log and Performance Schema.</p>
 <p>While you can use both at the same time we recommend using only one&ndash;there is some overlap in the data reported, and each incurs a small performance penalty.</p>
 <p>The choice depends on the version and variant of your MySQL instance, and how much detail you want to see.</p>
-<h4 id="qan-data-sources">QAN data sources<a class="headerlink" href="#qan-data-sources" title="Permanent link">&para;</a></h4>
+<h4 id="qan-data-sources">QAN data sources<a data-markdown-ignore class="headerlink" href="#qan-data-sources" title="Permanent link">&para;</a></h4>
 <p>QAN reads queries only from the slow query log written to a file
 (<code>log_output=FILE</code>) or from Performance Schema. It does not support the
 general query log or a slow query log written to a table (<code>log_output=TABLE</code>).</p>
-<h4 id="data-source-comparison">Data source comparison<a class="headerlink" href="#data-source-comparison" title="Permanent link">&para;</a></h4>
+<h4 id="data-source-comparison">Data source comparison<a data-markdown-ignore class="headerlink" href="#data-source-comparison" title="Permanent link">&para;</a></h4>
 <p>Here are the benefits and drawbacks of Slow query log and Performance Schema metrics sources:</p>
 <table>
 <thead>
@@ -17154,7 +17154,7 @@ general query log or a slow query log written to a table (<code>log_output=TABLE
 </tr>
 </tbody>
 </table>
-<h4 id="version-specific-recommendations">Version-specific recommendations<a class="headerlink" href="#version-specific-recommendations" title="Permanent link">&para;</a></h4>
+<h4 id="version-specific-recommendations">Version-specific recommendations<a data-markdown-ignore class="headerlink" href="#version-specific-recommendations" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -17191,13 +17191,13 @@ general query log or a slow query log written to a table (<code>log_output=TABLE
 </tr>
 </tbody>
 </table>
-<h3 id="configure-data-source">Configure data source<a class="headerlink" href="#configure-data-source" title="Permanent link">&para;</a></h3>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Slow query log</label><label for="__tabbed_3_2">Performance Schema</label></div>
+<h3 id="configure-data-source">Configure data source<a data-markdown-ignore class="headerlink" href="#configure-data-source" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">Slow query log</label><label for="__tabbed_3_2">Performance Schema</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>The <em>slow query log</em> records the details of queries that take more than a certain amount of time to complete. </p>
 <p>With the database server configured to write this information to a file rather than a table, PMM Client parses the file and sends aggregated data to PMM Server via the Query Analytics part of <code>pmm-agent</code>.</p>
-<h4 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">&para;</a></h4>
+<h4 id="settings">Settings<a data-markdown-ignore class="headerlink" href="#settings" title="Permanent link">&para;</a></h4>
 <table>
 <thead>
 <tr>
@@ -17234,11 +17234,11 @@ general query log or a slow query log written to a table (<code>log_output=TABLE
 </tr>
 </tbody>
 </table>
-<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Basic configuration</label><label for="__tabbed_4_2">Extended configuration (Percona Server/XtraDB)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_4_1">Basic configuration</label><label for="__tabbed_4_2">Extended configuration (Percona Server/XtraDB)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Add these settings to your MySQL configuration file (my.cnf/my.ini):</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Enable slow query logging</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="c1"># Enable slow query logging</span>
 <span class="na">slow_query_log</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">ON</span>
 <span class="na">log_output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">FILE</span>
 
@@ -17250,7 +17250,7 @@ general query log or a slow query log written to a table (<code>log_output=TABLE
 <span class="na">log_slow_slave_statements</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">ON</span>
 </code></pre></div>
 <p>Alternatively, set these variables at runtime:</p>
-<div class="highlight"><pre><span></span><code><span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">slow_query_log</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">slow_query_log</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 <span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">log_output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;FILE&#39;</span><span class="p">;</span>
 <span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">long_query_time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">log_slow_admin_statements</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
@@ -17297,7 +17297,7 @@ general query log or a slow query log written to a table (<code>log_output=TABLE
 </table>
 <details class="example">
 <summary>Configuration file example</summary>
-<div class="highlight"><pre><span></span><code><span class="c1"># Sample 1% of queries (1 out of 100)</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="c1"># Sample 1% of queries (1 out of 100)</span>
 <span class="na">log_slow_rate_limit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">100</span>
 <span class="na">log_slow_rate_type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&#39;query&#39;</span>
 
@@ -17313,7 +17313,7 @@ general query log or a slow query log written to a table (<code>log_output=TABLE
 </details>
 <details class="example">
 <summary>Session example</summary>
-<div class="highlight"><pre><span></span><code><span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">log_slow_rate_limit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">log_slow_rate_limit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span><span class="p">;</span>
 <span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">log_slow_rate_type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;query&#39;</span><span class="p">;</span>
 <span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">slow_query_log_always_write_time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 <span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">log_slow_verbosity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;full&#39;</span><span class="p">;</span>
@@ -17323,9 +17323,9 @@ general query log or a slow query log written to a table (<code>log_output=TABLE
 </div>
 </div>
 </div>
-<h4 id="slow-query-log-rotation">Slow query log rotation<a class="headerlink" href="#slow-query-log-rotation" title="Permanent link">&para;</a></h4>
+<h4 id="slow-query-log-rotation">Slow query log rotation<a data-markdown-ignore class="headerlink" href="#slow-query-log-rotation" title="Permanent link">&para;</a></h4>
 <p>The slow query log can grow quickly in size, potentially affecting your system performance. To manage this, PMM Client can automatically rotate the log files to prevent them from becoming too large, or you can choose to manage log rotation yourself:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1">Automatic log rotation</label><label for="__tabbed_5_2">Manual log rotation</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_5_1">Automatic log rotation</label><label for="__tabbed_5_2">Manual log rotation</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>To configure automatic rotation when adding a service, use the <code>--size-slow-logs</code> option with the <code>pmm-admin</code> command. This option sets the size threshold at which the slow query log file will be rotated. </p>
@@ -17346,7 +17346,7 @@ general query log or a slow query log written to a table (<code>log_output=TABLE
 </div>
 <div class="tabbed-block">
 <p>To configure a MySQL-based database server to use Performance Schema as a source of metrics:</p>
-<h4 id="applicable-versions">Applicable versions<a class="headerlink" href="#applicable-versions" title="Permanent link">&para;</a></h4>
+<h4 id="applicable-versions">Applicable versions<a data-markdown-ignore class="headerlink" href="#applicable-versions" title="Permanent link">&para;</a></h4>
 <ul>
 <li><strong>Percona Server for MySQL</strong>: 5.6, 5.7, 8.0, 8.4</li>
 <li><strong>Percona XtraDB Cluster</strong>: 5.6, 5.7, 8.0, 8.4</li>
@@ -17390,7 +17390,7 @@ general query log or a slow query log written to a table (<code>log_output=TABLE
 <ul>
 <li>
 <p>Configuration file:</p>
-<div class="highlight"><pre><span></span><code><span class="na">performance_schema</span><span class="o">=</span><span class="s">ON</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="na">performance_schema</span><span class="o">=</span><span class="s">ON</span>
 <span class="na">performance-schema-instrument</span><span class="o">=</span><span class="s">&#39;statement/%=ON&#39;</span>
 <span class="na">performance-schema-consumer-statements-digest</span><span class="o">=</span><span class="s">ON</span>
 <span class="na">innodb_monitor_enable</span><span class="o">=</span><span class="s">all</span>
@@ -17399,14 +17399,14 @@ general query log or a slow query log written to a table (<code>log_output=TABLE
 <li>
 <p>Session:</p>
 <p>(<code>performance_schema</code> cannot be set in a session and must be set at server start-up.)</p>
-<div class="highlight"><pre><span></span><code><span class="k">UPDATE</span><span class="w"> </span><span class="n">performance_schema</span><span class="p">.</span><span class="n">setup_consumers</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">UPDATE</span><span class="w"> </span><span class="n">performance_schema</span><span class="p">.</span><span class="n">setup_consumers</span>
 <span class="k">SET</span><span class="w"> </span><span class="n">ENABLED</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;YES&#39;</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">NAME</span><span class="w"> </span><span class="k">LIKE</span><span class="w"> </span><span class="s1">&#39;%statements%&#39;</span><span class="p">;</span>
 <span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">innodb_monitor_enable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">all</span><span class="p">;</span>
 </code></pre></div>
 </li>
 </ul>
 </details>
-<h4 id="mariadb-1057-or-lower">MariaDB 10.5.7 or lower<a class="headerlink" href="#mariadb-1057-or-lower" title="Permanent link">&para;</a></h4>
+<h4 id="mariadb-1057-or-lower">MariaDB 10.5.7 or lower<a data-markdown-ignore class="headerlink" href="#mariadb-1057-or-lower" title="Permanent link">&para;</a></h4>
 <p>There is no <strong>Explain</strong> or <strong>Example</strong> data shown by default in Query Analytics when monitoring MariaDB instances version 10.5.7 or lower. A workaround is to set this variable.</p>
 <table>
 <thead>
@@ -17424,23 +17424,23 @@ general query log or a slow query log written to a table (<code>log_output=TABLE
 </tr>
 </tbody>
 </table>
-<h5 id="session">Session<a class="headerlink" href="#session" title="Permanent link">&para;</a></h5>
-<div class="highlight"><pre><span></span><code><span class="k">UPDATE</span><span class="w"> </span><span class="n">performance_schema</span><span class="p">.</span><span class="n">setup_instruments</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="n">ENABLED</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;YES&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">TIMED</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;YES&#39;</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">NAME</span><span class="w"> </span><span class="k">LIKE</span><span class="w"> </span><span class="s1">&#39;statement/%&#39;</span><span class="p">;</span>
+<h5 id="session">Session<a data-markdown-ignore class="headerlink" href="#session" title="Permanent link">&para;</a></h5>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">UPDATE</span><span class="w"> </span><span class="n">performance_schema</span><span class="p">.</span><span class="n">setup_instruments</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="n">ENABLED</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;YES&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">TIMED</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;YES&#39;</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">NAME</span><span class="w"> </span><span class="k">LIKE</span><span class="w"> </span><span class="s1">&#39;statement/%&#39;</span><span class="p">;</span>
 <span class="k">UPDATE</span><span class="w"> </span><span class="n">performance_schema</span><span class="p">.</span><span class="n">setup_consumers</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="n">ENABLED</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;YES&#39;</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">NAME</span><span class="w"> </span><span class="k">LIKE</span><span class="w"> </span><span class="s1">&#39;%statements%&#39;</span><span class="p">;</span>
 </code></pre></div>
-<h5 id="transactions">Transactions<a class="headerlink" href="#transactions" title="Permanent link">&para;</a></h5>
+<h5 id="transactions">Transactions<a data-markdown-ignore class="headerlink" href="#transactions" title="Permanent link">&para;</a></h5>
 <p>MariaDB doesn&rsquo;t implement queries history for transactions. All queries executed within a transaction won&rsquo;t have query examples since PMM relies on the <code>performance_schema.events_statements_history</code> to grab the query example but that table won&rsquo;t have any query executed as part of a transaction.  </p>
 <p>This behavior is because MariaDB doesn&rsquo;t implement these consumers:</p>
-<div class="highlight"><pre><span></span><code>events_transactions_current
+<div class="language-text highlight"><pre><span></span><code>events_transactions_current
 events_transactions_history
 events_transactions_history_long
 </code></pre></div>
 </div>
 </div>
 </div>
-<h3 id="query-response-time">Query response time<a class="headerlink" href="#query-response-time" title="Permanent link">&para;</a></h3>
+<h3 id="query-response-time">Query response time<a data-markdown-ignore class="headerlink" href="#query-response-time" title="Permanent link">&para;</a></h3>
 <p><strong>Query time distribution</strong> is a chart in the <a href="../../../../use/qan/panels/details.html#details-tab"><strong>Details</strong> tab of Query Analytics</a> showing the proportion of query time spent on various activities. It is enabled with the <code>query_response_time_stats</code> variable and associated plugins.</p>
-<h4 id="supported-versions">Supported versions<a class="headerlink" href="#supported-versions" title="Permanent link">&para;</a></h4>
+<h4 id="supported-versions">Supported versions<a data-markdown-ignore class="headerlink" href="#supported-versions" title="Permanent link">&para;</a></h4>
 <ul>
 <li><strong>Percona Server for MySQL</strong>: 5.7 (available through Post-EOL support program)</li>
 <li><strong>NOT</strong> available in Percona Server for MySQL 8.x (<a href="https://docs.percona.com/percona-server/8.0/upgrade-changes-removed.html">removed features</a>)</li>
@@ -17450,19 +17450,19 @@ events_transactions_history_long
 <p class="admonition-title">Limited version support</p>
 <p>This feature is not available in current Percona Server 8.x. Use this information only if you are using Percona Server 5.7 through our Post-EOL support program, where it remains actively supported.</p>
 </div>
-<h3 id="required-variable">Required variable<a class="headerlink" href="#required-variable" title="Permanent link">&para;</a></h3>
+<h3 id="required-variable">Required variable<a data-markdown-ignore class="headerlink" href="#required-variable" title="Permanent link">&para;</a></h3>
 <p>To enable query time distribution charts, set the <code>[query_response_time_stats][ps_query_response_time_stats] = ON</code> and install the plugin.</p>
-<h4 id="plugin-installation">Plugin installation<a class="headerlink" href="#plugin-installation" title="Permanent link">&para;</a></h4>
+<h4 id="plugin-installation">Plugin installation<a data-markdown-ignore class="headerlink" href="#plugin-installation" title="Permanent link">&para;</a></h4>
 <p class="power-number">Before installing the plugins, ensure you have the necessary plugin files and run these commands in your MySQL session:</p>
 <ol>
 <li>Check that <code>/usr/lib/mysql/plugin/query_response_time.so</code> exists.</li>
 <li>
 <p>Install the plugins and activate:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="6:2"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><div class="tabbed-labels"><label for="__tabbed_6_1">For MariaDB 10.3</label><label for="__tabbed_6_2">For Percona Server for MySQL 5.7</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="6:2"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_6_1">For MariaDB 10.3</label><label for="__tabbed_6_2">For Percona Server for MySQL 5.7</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>For <a href="https://mariadb.com/kb/en/query-response-time-plugin/">MariaDB 10.3</a>, run:
-<div class="highlight"><pre><span></span><code><span class="n">INSTALL</span><span class="w"> </span><span class="n">PLUGIN</span><span class="w"> </span><span class="n">QUERY_RESPONSE_TIME_AUDIT</span><span class="w"> </span><span class="n">SONAME</span><span class="w"> </span><span class="s1">&#39;query_response_time.so&#39;</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="n">INSTALL</span><span class="w"> </span><span class="n">PLUGIN</span><span class="w"> </span><span class="n">QUERY_RESPONSE_TIME_AUDIT</span><span class="w"> </span><span class="n">SONAME</span><span class="w"> </span><span class="s1">&#39;query_response_time.so&#39;</span><span class="p">;</span>
 <span class="n">INSTALL</span><span class="w"> </span><span class="n">PLUGIN</span><span class="w"> </span><span class="n">QUERY_RESPONSE_TIME</span><span class="w"> </span><span class="n">SONAME</span><span class="w"> </span><span class="s1">&#39;query_response_time.so&#39;</span><span class="p">;</span>
 <span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">query_response_time_stats</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">ON</span><span class="p">;</span>
 </code></pre></div></p>
@@ -17471,7 +17471,7 @@ events_transactions_history_long
 </div>
 </div>
 <p>For <a href="https://www.percona.com/doc/percona-server/5.7/diagnostics/response_time_distribution.html#usage">Percona Server for MySQL 5.7</a>, run: 
-    <div class="highlight"><pre><span></span><code><span class="n">INSTALL</span><span class="w"> </span><span class="n">PLUGIN</span><span class="w"> </span><span class="n">QUERY_RESPONSE_TIME_AUDIT</span><span class="w"> </span><span class="n">SONAME</span><span class="w"> </span><span class="s1">&#39;query_response_time.so&#39;</span><span class="p">;</span>
+    <div class="language-sql highlight"><pre><span></span><code><span class="n">INSTALL</span><span class="w"> </span><span class="n">PLUGIN</span><span class="w"> </span><span class="n">QUERY_RESPONSE_TIME_AUDIT</span><span class="w"> </span><span class="n">SONAME</span><span class="w"> </span><span class="s1">&#39;query_response_time.so&#39;</span><span class="p">;</span>
 <span class="n">INSTALL</span><span class="w"> </span><span class="n">PLUGIN</span><span class="w"> </span><span class="n">QUERY_RESPONSE_TIME</span><span class="w"> </span><span class="n">SONAME</span><span class="w"> </span><span class="s1">&#39;query_response_time.so&#39;</span><span class="p">;</span>
 <span class="n">INSTALL</span><span class="w"> </span><span class="n">PLUGIN</span><span class="w"> </span><span class="n">QUERY_RESPONSE_TIME_READ</span><span class="w"> </span><span class="n">SONAME</span><span class="w"> </span><span class="s1">&#39;query_response_time.so&#39;</span><span class="p">;</span>
 <span class="n">INSTALL</span><span class="w"> </span><span class="n">PLUGIN</span><span class="w"> </span><span class="n">QUERY_RESPONSE_TIME_WRITE</span><span class="w"> </span><span class="n">SONAME</span><span class="w"> </span><span class="s1">&#39;query_response_time.so&#39;</span><span class="p">;</span>
@@ -17479,7 +17479,7 @@ events_transactions_history_long
 </code></pre></div></p>
 </li>
 </ol>
-<h3 id="tablestats">Tablestats<a class="headerlink" href="#tablestats" title="Permanent link">&para;</a></h3>
+<h3 id="tablestats">Tablestats<a data-markdown-ignore class="headerlink" href="#tablestats" title="Permanent link">&para;</a></h3>
 <p>Some table metrics are automatically disabled when the number of tables exceeds a default limit of 1000 tables. This prevents PMM Client from affecting the performance of your database server.</p>
 <p>You can change the limit <a href="improve_perf.html">when configuring MySQL performance improvements</a> with the following options:</p>
 <table>
@@ -17500,8 +17500,8 @@ events_transactions_history_long
 </tr>
 </tbody>
 </table>
-<h3 id="user-statistics">User statistics<a class="headerlink" href="#user-statistics" title="Permanent link">&para;</a></h3>
-<h4 id="applicable-versions_1">Applicable versions<a class="headerlink" href="#applicable-versions_1" title="Permanent link">&para;</a></h4>
+<h3 id="user-statistics">User statistics<a data-markdown-ignore class="headerlink" href="#user-statistics" title="Permanent link">&para;</a></h3>
+<h4 id="applicable-versions_1">Applicable versions<a data-markdown-ignore class="headerlink" href="#applicable-versions_1" title="Permanent link">&para;</a></h4>
 <p>User activity, individual table and index access details are shown on the <a href="../../../../reference/dashboards/dashboard-mysql-user-details.html">MySQL User Details</a> dashboard when the <code>userstat</code> variable is set:</p>
 <ul>
 <li>Percona Server for MySQL: 5.6, 5.7, 8.0, 8.4</li>
@@ -17519,18 +17519,18 @@ events_transactions_history_long
 </li>
 </ul>
 </details>
-<h3 id="disable-query-example-collection">Disable query example collection<a class="headerlink" href="#disable-query-example-collection" title="Permanent link">&para;</a></h3>
+<h3 id="disable-query-example-collection">Disable query example collection<a data-markdown-ignore class="headerlink" href="#disable-query-example-collection" title="Permanent link">&para;</a></h3>
 <p>PMM can collect query examples to help analyze query performance with real-world data. However, you can disable this collection when handling sensitive information.</p>
 <p>When query examples are disabled, Query Analytics continues to function normally with query fingerprints and performance metrics. However, the <strong>Examples</strong> tab will not display query examples, and the Explain functionality will use placeholders instead of actual data values.
 To disable query examples for data privacy:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="7:2"><input checked="checked" id="__tabbed_7_1" name="__tabbed_7" type="radio" /><input id="__tabbed_7_2" name="__tabbed_7" type="radio" /><div class="tabbed-labels"><label for="__tabbed_7_1">Via UI</label><label for="__tabbed_7_2">Via command line</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="7:2"><input checked="checked" id="__tabbed_7_1" name="__tabbed_7" type="radio" /><input id="__tabbed_7_2" name="__tabbed_7" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_7_1">Via UI</label><label for="__tabbed_7_2">Via command line</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>When adding a MySQL service through the PMM UI, expand <strong>Advanced Settings</strong> and check <strong>Disable query examples</strong>. This prevents PMM from storing actual query values while maintaining all other Query Analytics functionality.</p>
 </div>
 <div class="tabbed-block">
 <p>Use the <code>--disable-queryexamples</code> flag when adding a MySQL service:</p>
-<div class="highlight"><pre><span></span><code><span class="w">    </span>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="w">    </span>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--password<span class="o">=</span>StrongPassword<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--host<span class="o">=</span>localhost<span class="w"> </span><span class="se">\</span>
@@ -17542,17 +17542,17 @@ To disable query examples for data privacy:</p>
 </div>
 </div>
 </div>
-<h3 id="add-service-to-pmm">Add service to PMM<a class="headerlink" href="#add-service-to-pmm" title="Permanent link">&para;</a></h3>
+<h3 id="add-service-to-pmm">Add service to PMM<a data-markdown-ignore class="headerlink" href="#add-service-to-pmm" title="Permanent link">&para;</a></h3>
 <p>After creating your PMM database user, you can add your MySQL service to PMM using the command line or the UI.</p>
 <p>The <strong>command line</strong> (<code>pmm-admin</code>) deploys an exporter directly on the database host and automatically collects node-level metrics (CPU, memory, disk I/O) alongside MySQL metrics. Use the UI only if you cannot install PMM Client on the database host.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="8:2"><input checked="checked" id="__tabbed_8_1" name="__tabbed_8" type="radio" /><input id="__tabbed_8_2" name="__tabbed_8" type="radio" /><div class="tabbed-labels"><label for="__tabbed_8_1">Via command line (recommended)</label><label for="__tabbed_8_2">Via UI</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="8:2"><input checked="checked" id="__tabbed_8_1" name="__tabbed_8" type="radio" /><input id="__tabbed_8_2" name="__tabbed_8" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_8_1">Via command line (recommended)</label><label for="__tabbed_8_2">Via UI</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="tabbed-set tabbed-alternate" data-tabs="9:5"><input checked="checked" id="__tabbed_9_1" name="__tabbed_9" type="radio" /><input id="__tabbed_9_2" name="__tabbed_9" type="radio" /><input id="__tabbed_9_3" name="__tabbed_9" type="radio" /><input id="__tabbed_9_4" name="__tabbed_9" type="radio" /><input id="__tabbed_9_5" name="__tabbed_9" type="radio" /><div class="tabbed-labels"><label for="__tabbed_9_1">Basic setup</label><label for="__tabbed_9_2">Remote monitoring</label><label for="__tabbed_9_3">With custom labels</label><label for="__tabbed_9_4">TLS connection</label><label for="__tabbed_9_5">PAM and cleartext authentication</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="9:5"><input checked="checked" id="__tabbed_9_1" name="__tabbed_9" type="radio" /><input id="__tabbed_9_2" name="__tabbed_9" type="radio" /><input id="__tabbed_9_3" name="__tabbed_9" type="radio" /><input id="__tabbed_9_4" name="__tabbed_9" type="radio" /><input id="__tabbed_9_5" name="__tabbed_9" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_9_1">Basic setup</label><label for="__tabbed_9_2">Remote monitoring</label><label for="__tabbed_9_3">With custom labels</label><label for="__tabbed_9_4">TLS connection</label><label for="__tabbed_9_5">PAM and cleartext authentication</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Add a local MySQL instance with default settings:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>StrongPassword<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--host<span class="o">=</span>localhost<span class="w"> </span><span class="se">\</span>
@@ -17563,7 +17563,7 @@ To disable query examples for data privacy:</p>
 </div>
 <div class="tabbed-block">
 <p>Add a remote MySQL instance:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>StrongPassword<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--host<span class="o">=</span>remote-mysql.example.com<span class="w"> </span><span class="se">\</span>
@@ -17575,7 +17575,7 @@ To disable query examples for data privacy:</p>
 </div>
 <div class="tabbed-block">
 <p>Add an instance with environment and custom labels:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>StrongPassword<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--host<span class="o">=</span>localhost<span class="w"> </span><span class="se">\</span>
@@ -17588,7 +17588,7 @@ To disable query examples for data privacy:</p>
 </div>
 <div class="tabbed-block">
 <p>Add an instance with TLS security:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>StrongPassword<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--host<span class="o">=</span>mysql-server.example.com<span class="w"> </span><span class="se">\</span>
@@ -17601,7 +17601,7 @@ To disable query examples for data privacy:</p>
 </div>
 <div class="tabbed-block">
 <p>If your MySQL instance uses PAM authentication plugins (such as <code>auth_pam_compat</code>) or other external authentication methods that require cleartext password transmission, use the <code>--extra-dsn</code> parameter:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 --username<span class="o">=</span>mysql_user<span class="w"> </span><span class="se">\</span>
 --password<span class="o">=</span>mysql_password<span class="w"> </span><span class="se">\</span>
 --host<span class="o">=</span>localhost<span class="w"> </span><span class="se">\</span>
@@ -17611,7 +17611,7 @@ To disable query examples for data privacy:</p>
 MySQL-PAM
 </code></pre></div>
 <p>If you need PAM authentication with TLS:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--username<span class="o">=</span>mysql_user<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--password<span class="o">=</span>mysql_password<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--host<span class="o">=</span>mysql-server.example.com<span class="w"> </span><span class="se">\</span>
@@ -17665,13 +17665,13 @@ Only use when connections are secured with TLS/SSL or over trusted networks.</p>
 </div>
 </div>
 </div>
-<h4 id="tlsssl-certificate-configuration">TLS/SSL certificate configuration<a class="headerlink" href="#tlsssl-certificate-configuration" title="Permanent link">&para;</a></h4>
+<h4 id="tlsssl-certificate-configuration">TLS/SSL certificate configuration<a data-markdown-ignore class="headerlink" href="#tlsssl-certificate-configuration" title="Permanent link">&para;</a></h4>
 <p>PMM supports flexible TLS certificate configurations for MySQL connections, enabling you to use partial certificates when client authentication is not required.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="10:2"><input checked="checked" id="__tabbed_10_1" name="__tabbed_10" type="radio" /><input id="__tabbed_10_2" name="__tabbed_10" type="radio" /><div class="tabbed-labels"><label for="__tabbed_10_1">Partial certificates (CA only)</label><label for="__tabbed_10_2">Full certificates (with client authentication)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="10:2"><input checked="checked" id="__tabbed_10_1" name="__tabbed_10" type="radio" /><input id="__tabbed_10_2" name="__tabbed_10" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_10_1">Partial certificates (CA only)</label><label for="__tabbed_10_2">Full certificates (with client authentication)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>For many cloud providers (Azure MySQL, Google Cloud SQL) and self-signed certificates, you only need the CA certificate to establish encrypted connections:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 --username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 --password<span class="o">=</span>StrongPassword<span class="w"> </span><span class="se">\</span>
 --host<span class="o">=</span>mysql-server.example.com<span class="w"> </span><span class="se">\</span>
@@ -17684,7 +17684,7 @@ MySQL-Secure
 </div>
 <div class="tabbed-block">
 <p>When your MySQL server requires client certificate authentication, provide all three certificate files:
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span><span class="se">\</span>
 --username<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 --password<span class="o">=</span>StrongPassword<span class="w"> </span><span class="se">\</span>
 --host<span class="o">=</span>mysql-server.example.com<span class="w"> </span><span class="se">\</span>
@@ -17706,33 +17706,33 @@ MySQL-TLS-Full
 <li><code>--tls-key</code>: Client private key (optional, only needed for client authentication)</li>
 </ul>
 <p>Keep in mind that providing only client certificate and key without the CA is not supported.</p>
-<h3 id="after-adding-the-service">After adding the service<a class="headerlink" href="#after-adding-the-service" title="Permanent link">&para;</a></h3>
+<h3 id="after-adding-the-service">After adding the service<a data-markdown-ignore class="headerlink" href="#after-adding-the-service" title="Permanent link">&para;</a></h3>
 <p>Upon successful addition, PMM Client will display a confirmation message:</p>
-<div class="highlight"><pre><span></span><code>MySQL<span class="w"> </span>Service<span class="w"> </span>added
+<div class="language-sh highlight"><pre><span></span><code>MySQL<span class="w"> </span>Service<span class="w"> </span>added
 Service<span class="w"> </span>ID<span class="w">  </span>:<span class="w"> </span>/service_id/abcd1234-5678-efgh-ijkl-mnopqrstuvwx
 Service<span class="w"> </span>name:<span class="w"> </span>MySQL-Primary
 </code></pre></div>
-<h2 id="verify-your-mysql-service">Verify your MySQL service<a class="headerlink" href="#verify-your-mysql-service" title="Permanent link">&para;</a></h2>
+<h2 id="verify-your-mysql-service">Verify your MySQL service<a data-markdown-ignore class="headerlink" href="#verify-your-mysql-service" title="Permanent link">&para;</a></h2>
 <p>After adding your MySQL service to PMM, it&rsquo;s important to verify that it&rsquo;s properly connected and collecting data.</p>
-<h4 id="check-service-status">Check service status<a class="headerlink" href="#check-service-status" title="Permanent link">&para;</a></h4>
-<div class="tabbed-set tabbed-alternate" data-tabs="11:2"><input checked="checked" id="__tabbed_11_1" name="__tabbed_11" type="radio" /><input id="__tabbed_11_2" name="__tabbed_11" type="radio" /><div class="tabbed-labels"><label for="__tabbed_11_1">Via command line</label><label for="__tabbed_11_2">Via UI</label></div>
+<h4 id="check-service-status">Check service status<a data-markdown-ignore class="headerlink" href="#check-service-status" title="Permanent link">&para;</a></h4>
+<div class="tabbed-set tabbed-alternate" data-tabs="11:2"><input checked="checked" id="__tabbed_11_1" name="__tabbed_11" type="radio" /><input id="__tabbed_11_2" name="__tabbed_11" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_11_1">Via command line</label><label for="__tabbed_11_2">Via UI</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Use these commands to manage and monitor your MySQL services:</p>
 <ol>
 <li>
 <p>List all MySQL services and their status:
-   <div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services<span class="w"> </span>--service-type<span class="o">=</span>mysql
+   <div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>inventory<span class="w"> </span>list<span class="w"> </span>services<span class="w"> </span>--service-type<span class="o">=</span>mysql
 </code></pre></div></p>
 </li>
 <li>
 <p>Find more detailed information about a specific service:
-   <div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>describe<span class="w"> </span>service<span class="w"> </span>--service-name<span class="o">=</span><span class="s2">&quot;MySQL-Service-Name&quot;</span>
+   <div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>describe<span class="w"> </span>service<span class="w"> </span>--service-name<span class="o">=</span><span class="s2">&quot;MySQL-Service-Name&quot;</span>
 </code></pre></div></p>
 </li>
 <li>
 <p>Check the overall PMM Client status:
-   <div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
+   <div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
 </code></pre></div></p>
 </li>
 </ol>
@@ -17753,9 +17753,9 @@ Service<span class="w"> </span>name:<span class="w"> </span>MySQL-Primary
 </div>
 </div>
 </div>
-<h4 id="verify-data-collection">Verify data collection<a class="headerlink" href="#verify-data-collection" title="Permanent link">&para;</a></h4>
+<h4 id="verify-data-collection">Verify data collection<a data-markdown-ignore class="headerlink" href="#verify-data-collection" title="Permanent link">&para;</a></h4>
 <p>Once the service is confirmed as active, verify that metrics are being properly collected:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="12:2"><input checked="checked" id="__tabbed_12_1" name="__tabbed_12" type="radio" /><input id="__tabbed_12_2" name="__tabbed_12" type="radio" /><div class="tabbed-labels"><label for="__tabbed_12_1">General MySQL metrics</label><label for="__tabbed_12_2">Database-specific metrics</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="12:2"><input checked="checked" id="__tabbed_12_1" name="__tabbed_12" type="radio" /><input id="__tabbed_12_2" name="__tabbed_12" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_12_1">General MySQL metrics</label><label for="__tabbed_12_2">Database-specific metrics</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">To verify basic MySQL metrics are being collected:</p>
@@ -17784,9 +17784,9 @@ To verify XtraDB Cluster monitoring:</p>
 </div>
 </div>
 </div>
-<h3 id="running-custom-queries">Running custom queries<a class="headerlink" href="#running-custom-queries" title="Permanent link">&para;</a></h3>
+<h3 id="running-custom-queries">Running custom queries<a data-markdown-ignore class="headerlink" href="#running-custom-queries" title="Permanent link">&para;</a></h3>
 <p>To collect metrics beyond what PMM provides by default, you can define custom SQL queries for the MySQL exporter. See <a href="custom_queries.html">Running custom queries in MySQL</a>.</p>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://docs.percona.com/percona-server/latest/slow-extended.html">Percona Server for MySQL: slow query log extended</a></li>
 <li><a href="https://docs.percona.com/percona-server/latest/user-stats.html">Percona Server for MySQL: user statistics</a></li>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/helm/restore_container_helm.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/helm/restore_container_helm.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/helm/restore_container_helm.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16296,26 +16296,26 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="restore-helm-chart">Restore Helm chart<a class="headerlink" href="#restore-helm-chart" title="Permanent link">&para;</a></h1>
+<h1 id="restore-helm-chart">Restore Helm chart<a data-markdown-ignore class="headerlink" href="#restore-helm-chart" title="Permanent link">&para;</a></h1>
 <p>Recover your PMM Server installation from a previously created volume snapshot.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <ul>
 <li>An existing <a href="backup_container_helm.html">volume snapshot backup</a> of PMM Server</li>
 <li>Access to the Kubernetes cluster where the backup was created</li>
 <li>Helm v3 installed and configured</li>
 <li>Knowledge of the PMM version used in the backup</li>
 </ul>
-<h2 id="before-you-restore">Before you restore<a class="headerlink" href="#before-you-restore" title="Permanent link">&para;</a></h2>
+<h2 id="before-you-restore">Before you restore<a data-markdown-ignore class="headerlink" href="#before-you-restore" title="Permanent link">&para;</a></h2>
 <p class="power-number">Before restoring, gather the necessary information:</p>
 <ol>
 <li>
 <p>List available snapshots to identify the one for restoration:
-   <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>volumesnapshot<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
+   <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>volumesnapshot<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 </code></pre></div></p>
 </li>
 <li>
 <p>Note the snapshot name and creation date:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>NAME<span class="w">                   </span>READYTOUSE<span class="w">   </span>SOURCEPVC<span class="w">           </span>SOURCESNAPSHOTCONTENT<span class="w">   </span>RESTORESIZE<span class="w">   </span>SNAPSHOTCLASS<span class="w">            </span>SNAPSHOTCONTENT<span class="w">                                    </span>CREATIONTIME<span class="w">   </span>AGE
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>NAME<span class="w">                   </span>READYTOUSE<span class="w">   </span>SOURCEPVC<span class="w">           </span>SOURCESNAPSHOTCONTENT<span class="w">   </span>RESTORESIZE<span class="w">   </span>SNAPSHOTCLASS<span class="w">            </span>SNAPSHOTCONTENT<span class="w">                                    </span>CREATIONTIME<span class="w">   </span>AGE
 <span class="w">  </span>pmm-backup-20230615<span class="w">    </span><span class="nb">true</span><span class="w">         </span>pmm-storage-pmm-0<span class="w">                           </span>10Gi<span class="w">          </span>csi-hostpath-snapclass<span class="w">   </span>snapcontent-c9a3d320-be77-49c9-85ff-8257e761f05d<span class="w">   </span>3h36m<span class="w">          </span>3h36m
 </code></pre></div></p>
 </li>
@@ -16323,18 +16323,18 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Verify that the version of PMM Server you plan to restore is compatible with the snapshot (must be equal to or newer than the backup version)</p>
 </li>
 </ol>
-<h2 id="restore-pmm-server-from-snapshot">Restore PMM Server from snapshot<a class="headerlink" href="#restore-pmm-server-from-snapshot" title="Permanent link">&para;</a></h2>
+<h2 id="restore-pmm-server-from-snapshot">Restore PMM Server from snapshot<a data-markdown-ignore class="headerlink" href="#restore-pmm-server-from-snapshot" title="Permanent link">&para;</a></h2>
 <p class="power-number">To restore PMM Server from a snapshot:</p>
 <ol>
 <li>Remove the existing PMM Server deployment:
-    <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>pmm
+    <div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>pmm
 </code></pre></div></li>
 <li>Wait for resources to be cleaned up:
-    <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span>delete<span class="w"> </span>pod/pmm-0<span class="w"> </span>--timeout<span class="o">=</span>120s
+    <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span>delete<span class="w"> </span>pod/pmm-0<span class="w"> </span>--timeout<span class="o">=</span>120s
 </code></pre></div></li>
 <li>
 <p>Restore PMM Server using the snapshot as a data source, replacing 3.1.0 with a PMM version that is equal to or newer than the version used in the backup:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 --set<span class="w"> </span>image.tag<span class="o">=</span><span class="s2">&quot;3.1.0&quot;</span><span class="w"> </span><span class="se">\</span>
 --set<span class="w"> </span>storage.name<span class="o">=</span><span class="s2">&quot;pmm-storage-old&quot;</span><span class="w"> </span><span class="se">\</span>
 --set<span class="w"> </span>storage.dataSource.name<span class="o">=</span><span class="s2">&quot;before-v3.1.0-upgrade&quot;</span><span class="w"> </span><span class="se">\</span>
@@ -16347,26 +16347,26 @@ percona/pmm
 </li>
 <li>
 <p>Verify the restoration:
-    <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
+    <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 </code></pre></div></p>
 </li>
 <li>
 <p>Check that PMM Server is running properly:
-    <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>port-forward<span class="w"> </span>svc/monitoring-service<span class="w"> </span><span class="m">443</span>:443
+    <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>port-forward<span class="w"> </span>svc/monitoring-service<span class="w"> </span><span class="m">443</span>:443
 </code></pre></div></p>
 </li>
 <li>Access PMM Server at <code>https://localhost:443</code>. </li>
 </ol>
-<h2 id="managing-persistent-volumes">Managing persistent volumes<a class="headerlink" href="#managing-persistent-volumes" title="Permanent link">&para;</a></h2>
+<h2 id="managing-persistent-volumes">Managing persistent volumes<a data-markdown-ignore class="headerlink" href="#managing-persistent-volumes" title="Permanent link">&para;</a></h2>
 <p class="power-number">After restoration, you&rsquo;ll have multiple PVCs in your cluster:<br /></p>
 <ol>
 <li>
 <p>List the persistent volume claims:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pvc
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pvc
 </code></pre></div>
 <details class="example">
 <summary>Expected output</summary>
-<div class="highlight"><pre><span></span><code>NAME<span class="w">                    </span>STATUS<span class="w">   </span>VOLUME<span class="w">                                     </span>CAPACITY<span class="w">   </span>ACCESS<span class="w"> </span>MODES<span class="w">   </span>STORAGECLASS<span class="w">      </span>AGE
+<div class="language-sh highlight"><pre><span></span><code>NAME<span class="w">                    </span>STATUS<span class="w">   </span>VOLUME<span class="w">                                     </span>CAPACITY<span class="w">   </span>ACCESS<span class="w"> </span>MODES<span class="w">   </span>STORAGECLASS<span class="w">      </span>AGE
 pmm-restored-pmm-0<span class="w">      </span>Bound<span class="w">    </span>pvc-70e5d2eb-570f-4087-9515-edf2f051666d<span class="w">   </span>10Gi<span class="w">       </span>RWO<span class="w">            </span>csi-hostpath-sc<span class="w">   </span>3s
 pmm-storage-pmm-0<span class="w">       </span>Bound<span class="w">    </span>pvc-9dbd9160-e4c5-47a7-bd90-bff36fc1463e<span class="w">   </span>10Gi<span class="w">       </span>RWO<span class="w">            </span>csi-hostpath-sc<span class="w">   </span>89m
 </code></pre></div>
@@ -16374,18 +16374,18 @@ pmm-storage-pmm-0<span class="w">       </span>Bound<span class="w">    </span>p
 </li>
 <li>
 <p>List the underlying persistent volumes:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pv
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pv
 </code></pre></div>
 </li>
 <li>
 <p>Clean up old volumes when they&rsquo;re no longer needed:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Only delete these when you&#39;ve confirmed the restoration is successful</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Only delete these when you&#39;ve confirmed the restoration is successful</span>
 kubectl<span class="w"> </span>delete<span class="w"> </span>pvc<span class="w"> </span>pmm-storage-pmm-0
 kubectl<span class="w"> </span>delete<span class="w"> </span>pv<span class="w"> </span>&lt;corresponding-pv-name&gt;
 </code></pre></div>
 </li>
 </ol>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../../../use/dashboard-inventory.html">Verify monitoring data</a> in the restored PMM Server</li>
 <li><a href="backup_container_helm.html">Configure backup schedule</a> for your restored environment</li>

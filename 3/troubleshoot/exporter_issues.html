@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/exporter_issues.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/exporter_issues.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/exporter_issues.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16278,11 +16278,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="exporter-issues">Exporter issues<a class="headerlink" href="#exporter-issues" title="Permanent link">&para;</a></h1>
-<h2 id="exporter-consuming-excessive-cpu-or-memory">Exporter consuming excessive CPU or memory<a class="headerlink" href="#exporter-consuming-excessive-cpu-or-memory" title="Permanent link">&para;</a></h2>
+<h1 id="exporter-issues">Exporter issues<a data-markdown-ignore class="headerlink" href="#exporter-issues" title="Permanent link">&para;</a></h1>
+<h2 id="exporter-consuming-excessive-cpu-or-memory">Exporter consuming excessive CPU or memory<a data-markdown-ignore class="headerlink" href="#exporter-consuming-excessive-cpu-or-memory" title="Permanent link">&para;</a></h2>
 <p>If a PMM exporter (such as <code>mysqld_exporter</code>, <code>postgres_exporter</code>, or <code>mongodb_exporter</code>) is using excessive CPU or memory, you can collect profiling data to diagnose the issue.</p>
 <p>PMM exporters expose <code>/debug/pprof/</code> endpoints for performance profiling. Use these to generate diagnostic data for analysis or to share with Percona Support.</p>
-<h3 id="collect-profiling-data">Collect profiling data<a class="headerlink" href="#collect-profiling-data" title="Permanent link">&para;</a></h3>
+<h3 id="collect-profiling-data">Collect profiling data<a data-markdown-ignore class="headerlink" href="#collect-profiling-data" title="Permanent link">&para;</a></h3>
 <p>The <code>pprof</code> endpoints use basic authentication:</p>
 <ul>
 <li><strong>username:</strong> <code>pmm</code></li>
@@ -16292,12 +16292,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>Find the exporter&rsquo;s listening port and password (<code>agent_id</code> or your custom password, if set up):
-<div class="highlight"><pre><span></span><code><span class="w">    </span>pmm-admin<span class="w"> </span>list
+<div class="language-bash highlight"><pre><span></span><code><span class="w">    </span>pmm-admin<span class="w"> </span>list
 </code></pre></div></p>
 </li>
 <li>
 <p>From the PMM Client host, collect the profile:
-<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="c1"># Heap (memory) profile</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="w">    </span><span class="c1"># Heap (memory) profile</span>
 <span class="w">    </span>curl<span class="w"> </span>-su<span class="w"> </span>pmm:&lt;password&gt;<span class="w"> </span>http://127.0.0.1:&lt;port&gt;/debug/pprof/heap<span class="w"> </span>&gt;<span class="w"> </span>heap.pprof
 
 <span class="w">    </span><span class="c1"># CPU profile (60 seconds)</span>
@@ -16306,20 +16306,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Replace <code>&lt;password&gt;</code> with the <code>agent_id</code> or your custom password, and <code>&lt;port&gt;</code> with the listening port.</p>
 </li>
 </ol>
-<h3 id="analyze-the-profile">Analyze the profile<a class="headerlink" href="#analyze-the-profile" title="Permanent link">&para;</a></h3>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Online visualization</label><label for="__tabbed_1_2">Using Go locally</label></div>
+<h3 id="analyze-the-profile">Analyze the profile<a data-markdown-ignore class="headerlink" href="#analyze-the-profile" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Online visualization</label><label for="__tabbed_1_2">Using Go locally</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Upload the <code>.pprof</code> file to <a href="https://pprof.me">pprof.me</a> to explore it interactively using flame graphs and call trees.</p>
 </div>
 <div class="tabbed-block">
 <p>If Go is installed, run the following command to open an interactive web interface for exploring the profile:</p>
-<div class="highlight"><pre><span></span><code><span class="w">    </span>go<span class="w"> </span>tool<span class="w"> </span>pprof<span class="w"> </span>-http<span class="o">=</span>:8080<span class="w"> </span>heap.pprof
+<div class="language-bash highlight"><pre><span></span><code><span class="w">    </span>go<span class="w"> </span>tool<span class="w"> </span>pprof<span class="w"> </span>-http<span class="o">=</span>:8080<span class="w"> </span>heap.pprof
 </code></pre></div>
 </div>
 </div>
 </div>
-<h3 id="available-profiles">Available profiles<a class="headerlink" href="#available-profiles" title="Permanent link">&para;</a></h3>
+<h3 id="available-profiles">Available profiles<a data-markdown-ignore class="headerlink" href="#available-profiles" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>

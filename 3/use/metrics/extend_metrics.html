@@ -115,7 +115,7 @@ The textfile collector allows exporting of statistics from batch jobs. It can al
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/metrics/extend_metrics.md"></head>
   
   
     
@@ -125,7 +125,7 @@ The textfile collector allows exporting of statistics from batch jobs. It can al
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/metrics/extend_metrics.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/metrics/extend_metrics.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16227,10 +16227,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="extend-metrics">Extend metrics<a class="headerlink" href="#extend-metrics" title="Permanent link">&para;</a></h1>
+<h1 id="extend-metrics">Extend metrics<a data-markdown-ignore class="headerlink" href="#extend-metrics" title="Permanent link">&para;</a></h1>
 <p>When you need a metric that’s not present in the default list of <code>node_exporter</code> metrics you may be able to use the <code>textfile</code> collector.
 The textfile collector allows exporting of statistics from batch jobs. It can also be used to export static metrics, such as what role a machine has.</p>
-<h2 id="enable-the-textfile-collector">Enable the textfile collector<a class="headerlink" href="#enable-the-textfile-collector" title="Permanent link">&para;</a></h2>
+<h2 id="enable-the-textfile-collector">Enable the textfile collector<a data-markdown-ignore class="headerlink" href="#enable-the-textfile-collector" title="Permanent link">&para;</a></h2>
 <p>The collector is enabled by default. The following folders are used for different resolutions:</p>
 <table>
 <thead>
@@ -16257,12 +16257,12 @@ The textfile collector allows exporting of statistics from batch jobs. It can al
 <p><img alt="Node Exporter Textfile Collector 1" src="../../images/node-exporter.textfile-collector.1.png" /></p>
 <p>The exporter parses all files in these directories that match the filename wildcard expression <code>*.prom</code> using a simple text-based <a href="https://prometheus.io/docs/instrumenting/exposition_formats/#text-based-format">exposition format</a>.
 Metrics are stored on the PMM Server-side with additional labels related to this Node.</p>
-<h2 id="examples-of-shell-commands-for-custom-metrics">Examples of shell commands for custom metrics<a class="headerlink" href="#examples-of-shell-commands-for-custom-metrics" title="Permanent link">&para;</a></h2>
+<h2 id="examples-of-shell-commands-for-custom-metrics">Examples of shell commands for custom metrics<a data-markdown-ignore class="headerlink" href="#examples-of-shell-commands-for-custom-metrics" title="Permanent link">&para;</a></h2>
 <p>To statically set roles for a machine using labels:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">echo</span><span class="w"> </span><span class="s1">&#39;node_role{role=&quot;my_monitored_server_1&quot;} 1&#39;</span><span class="w"> </span>&gt;<span class="w"> </span>/usr/local/percona/pmm/collectors/textfile-collector/low-resolution/node_role.prom
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">echo</span><span class="w"> </span><span class="s1">&#39;node_role{role=&quot;my_monitored_server_1&quot;} 1&#39;</span><span class="w"> </span>&gt;<span class="w"> </span>/usr/local/percona/pmm/collectors/textfile-collector/low-resolution/node_role.prom
 </code></pre></div>
 <p>Here&rsquo;s an example of a <code>cron</code> job that automatically pushes logged-in users:</p>
-<div class="highlight"><pre><span></span><code>$<span class="w"> </span>cat<span class="w"> </span>/etc/cron.d/loggedin_users
+<div class="language-sh highlight"><pre><span></span><code>$<span class="w"> </span>cat<span class="w"> </span>/etc/cron.d/loggedin_users
 */1<span class="w"> </span>*<span class="w"> </span>*<span class="w"> </span>*<span class="w"> </span>*<span class="w">     </span>root<span class="w">    </span>/usr/bin/who<span class="w"> </span><span class="p">|</span><span class="w"> </span>/usr/bin/wc<span class="w"> </span>-l<span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-ne<span class="w"> </span><span class="s1">&#39;s/^/node_loggedin_users /p&#39;</span><span class="w"> </span>&gt;<span class="w"> </span>/usr/local/percona/pmm/collectors/textfile-collector/high-resolution/node_users.prom
 </code></pre></div>
 <p><img alt="Node Exporter Textfile Collector 2" src="../../images/node-exporter.textfile-collector.2.png" /></p>

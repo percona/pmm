@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-table-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-table-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-table-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16348,33 +16348,33 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mysql-table-details">MySQL Table Details<a class="headerlink" href="#mysql-table-details" title="Permanent link">&para;</a></h1>
+<h1 id="mysql-table-details">MySQL Table Details<a data-markdown-ignore class="headerlink" href="#mysql-table-details" title="Permanent link">&para;</a></h1>
 <p><img alt="!image" src="../../images/PMM_MySQL_Table_Details.jpg" /></p>
-<h2 id="largest-tables">Largest Tables<a class="headerlink" href="#largest-tables" title="Permanent link">&para;</a></h2>
+<h2 id="largest-tables">Largest Tables<a data-markdown-ignore class="headerlink" href="#largest-tables" title="Permanent link">&para;</a></h2>
 <dl>
 <dt>Largest Tables by Row Count</dt>
 <dd>The estimated number of rows in the table from <code>information_schema.tables</code>.</dd>
 <dt>Largest Tables by Size</dt>
 <dd>The size of the table components from <code>information_schema.tables</code>.</dd>
 </dl>
-<h2 id="pie">Pie<a class="headerlink" href="#pie" title="Permanent link">&para;</a></h2>
+<h2 id="pie">Pie<a data-markdown-ignore class="headerlink" href="#pie" title="Permanent link">&para;</a></h2>
 <dl>
 <dt>Total Database Size</dt>
 <dd>The total size of the database: as data + index size, so freeable one.</dd>
 <dt>Most Fragmented Tables by Freeable Size</dt>
 <dd>The list of 5 most fragmented tables ordered by their freeable size</dd>
 </dl>
-<h2 id="table-activity">Table Activity<a class="headerlink" href="#table-activity" title="Permanent link">&para;</a></h2>
+<h2 id="table-activity">Table Activity<a data-markdown-ignore class="headerlink" href="#table-activity" title="Permanent link">&para;</a></h2>
 <p><strong>Top Tables by Rows Read</strong> shows the five tables with the highest read activity. Use it to identify your most-read tables, which benefit most from caching, indexing, or read replicas.</p>
 <p><strong>Top Tables by Rows Changed</strong> shows the five tables with the most write activity (inserts, updates, and deletes combined). Use it to pinpoint write hotspots that may be causing lock contention, replication lag, or I/O pressure.</p>
-<h3 id="data-source-compatibility">Data source compatibility<a class="headerlink" href="#data-source-compatibility" title="Permanent link">&para;</a></h3>
+<h3 id="data-source-compatibility">Data source compatibility<a data-markdown-ignore class="headerlink" href="#data-source-compatibility" title="Permanent link">&para;</a></h3>
 <p>On <a href="https://www.percona.com/doc/percona-server/5.6/diagnostics/user_stats.html">Percona Server</a> and <a href="https://mariadb.com/docs/server/ha-and-performance/optimization-and-tuning/query-optimizations/statistics-for-optimizing-queries/user-statistics">MariaDB</a>, these panels use <code>INFORMATION_SCHEMA.TABLE_STATISTICS</code> when <code>userstat</code> is enabled. On Oracle MySQL, including MySQL 9.7, they use <code>performance_schema.table_io_waits_summary_by_table</code>.</p>
 <p>Both data sources require per-table statistics collection. PMM disables this for services that exceed the configured table statistics limit, and these panels show no data for those services.</p>
-<h2 id="rows-read">Rows read<a class="headerlink" href="#rows-read" title="Permanent link">&para;</a></h2>
+<h2 id="rows-read">Rows read<a data-markdown-ignore class="headerlink" href="#rows-read" title="Permanent link">&para;</a></h2>
 <p>The number of rows read from the table, shown for the top 5 tables.</p>
-<h2 id="rows-changed">Rows Changed<a class="headerlink" href="#rows-changed" title="Permanent link">&para;</a></h2>
+<h2 id="rows-changed">Rows Changed<a data-markdown-ignore class="headerlink" href="#rows-changed" title="Permanent link">&para;</a></h2>
 <p>The number of rows changed in the table, shown for the top 5 tables.</p>
-<h2 id="auto-increment-usage">Auto Increment Usage<a class="headerlink" href="#auto-increment-usage" title="Permanent link">&para;</a></h2>
+<h2 id="auto-increment-usage">Auto Increment Usage<a data-markdown-ignore class="headerlink" href="#auto-increment-usage" title="Permanent link">&para;</a></h2>
 <p>The current value of an <code>auto_increment</code> column from <code>information_schema</code>, shown for the top 10 tables.</p>
 
 

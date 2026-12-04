@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/index.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/index.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/qan/index.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16424,10 +16424,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="about-query-analytics">About Query Analytics<a class="headerlink" href="#about-query-analytics" title="Permanent link">&para;</a></h1>
+<h1 id="about-query-analytics">About Query Analytics<a data-markdown-ignore class="headerlink" href="#about-query-analytics" title="Permanent link">&para;</a></h1>
 <p>Query Analytics (QAN) helps you find and fix slow queries. Use it to identify performance bottlenecks, understand query patterns, and track optimization progress.</p>
 <p><img alt="!image" src="../../images/PMM_Query_Analytics.jpg" /></p>
-<h2 id="stored-metrics-and-real-time-qan">Stored metrics and Real-time QAN<a class="headerlink" href="#stored-metrics-and-real-time-qan" title="Permanent link">&para;</a></h2>
+<h2 id="stored-metrics-and-real-time-qan">Stored metrics and Real-time QAN<a data-markdown-ignore class="headerlink" href="#stored-metrics-and-real-time-qan" title="Permanent link">&para;</a></h2>
 <p>Query Analytics offers two ways to analyze queries:</p>
 <ul>
 <li>
@@ -16437,7 +16437,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><strong>Real-time</strong>: Choose real-time when you need to identify problematic operations during an active incident.  </p>
 </li>
 </ul>
-<h3 id="real-time-vs-stored-metrics-capabilities">Real-time vs. Stored metrics capabilities<a class="headerlink" href="#real-time-vs-stored-metrics-capabilities" title="Permanent link">&para;</a></h3>
+<h3 id="real-time-vs-stored-metrics-capabilities">Real-time vs. Stored metrics capabilities<a data-markdown-ignore class="headerlink" href="#real-time-vs-stored-metrics-capabilities" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16494,30 +16494,30 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="requirements-for-profiler">Requirements for Profiler<a class="headerlink" href="#requirements-for-profiler" title="Permanent link">&para;</a></h3>
+<h3 id="requirements-for-profiler">Requirements for Profiler<a data-markdown-ignore class="headerlink" href="#requirements-for-profiler" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Profiling enabled for Query Analytics</li>
 <li>Appropriate user roles: <code>clusterMonitor</code>, <code>read</code> (local), and custom monitoring roles. For MongoDB 8.0+: Additional <code>directShardOperations</code> role required for sharded clusters</li>
 </ul>
-<h3 id="requirements-for-mongolog">Requirements for Mongolog<a class="headerlink" href="#requirements-for-mongolog" title="Permanent link">&para;</a></h3>
+<h3 id="requirements-for-mongolog">Requirements for Mongolog<a data-markdown-ignore class="headerlink" href="#requirements-for-mongolog" title="Permanent link">&para;</a></h3>
 <ul>
 <li>MongoDB configured to log slow operations to a file</li>
 <li>MongoDB server has write permissions to the log directory and file</li>
 <li>PMM agent has read permissions to the MongoDB log file</li>
 <li>Appropriate user roles: <code>clusterMonitor</code>, or custom monitoring roles (<code>getCmdLineOpts</code> privilege on <code>{ cluster: true }</code>)</li>
 </ul>
-<h2 id="dashboard-components">Dashboard components<a class="headerlink" href="#dashboard-components" title="Permanent link">&para;</a></h2>
+<h2 id="dashboard-components">Dashboard components<a data-markdown-ignore class="headerlink" href="#dashboard-components" title="Permanent link">&para;</a></h2>
 <p>Query Analytics displays metrics in both visual and numeric form. Performance-related characteristics appear as plotted graphics with summaries.</p>
-<h2 id="dashboard-layout">Dashboard layout<a class="headerlink" href="#dashboard-layout" title="Permanent link">&para;</a></h2>
+<h2 id="dashboard-layout">Dashboard layout<a data-markdown-ignore class="headerlink" href="#dashboard-layout" title="Permanent link">&para;</a></h2>
 <p>The dashboard contains three panels:</p>
 <ul>
 <li>the <a href="panels/filters.html">Filters panel</a></li>
 <li>the <a href="panels/overview.html">Overview panel</a></li>
 <li>the <a href="panels/details.html">Details panel</a></li>
 </ul>
-<h3 id="data-retrieval-delays">Data retrieval delays<a class="headerlink" href="#data-retrieval-delays" title="Permanent link">&para;</a></h3>
+<h3 id="data-retrieval-delays">Data retrieval delays<a data-markdown-ignore class="headerlink" href="#data-retrieval-delays" title="Permanent link">&para;</a></h3>
 <p>Query Analytics data retrieval is not instantaneous because metrics are collected once per minute. When collection delays occur, no data is reported and gaps will appear in the sparkline.</p>
-<h2 id="label-based-access-control">Label-based access control<a class="headerlink" href="#label-based-access-control" title="Permanent link">&para;</a></h2>
+<h2 id="label-based-access-control">Label-based access control<a data-markdown-ignore class="headerlink" href="#label-based-access-control" title="Permanent link">&para;</a></h2>
 <p>Query Analytics integrates with PMM&rsquo;s <a href="../../admin/roles/access-control/intro.html">label-based access control (LBAC)</a> to enforce data security and user permissions.</p>
 <p>When LBAC is enabled:</p>
 <ul>
@@ -16525,9 +16525,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>filter dropdown options are dynamically restricted based on user permissions</li>
 <li>data visibility is controlled through Prometheus-style label selectors</li>
 </ul>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <p>If you experience Query Analytics performance issues in low-memory environments (less than 16 GB RAM), see <a href="../../troubleshoot/qan_issues.html#clickhouse-memory-issues-in-low-memory-environments">ClickHouse memory issues</a>.</p>
-<h2 id="get-started">Get started<a class="headerlink" href="#get-started" title="Permanent link">&para;</a></h2>
+<h2 id="get-started">Get started<a data-markdown-ignore class="headerlink" href="#get-started" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="QAN-stored-metrics.html">Stored metrics QAN</a> </li>
 <li><a href="QAN-realtime-analytics.html">Real-time analytics for MongoDB</a> </li>

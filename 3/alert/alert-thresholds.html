@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/alert/alert-thresholds.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/alert/alert-thresholds.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/alert/alert-thresholds.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16356,9 +16356,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="override-alert-thresholds-for-individual-nodes">Override alert thresholds for individual nodes<a class="headerlink" href="#override-alert-thresholds-for-individual-nodes" title="Permanent link">&para;</a></h1>
+<h1 id="override-alert-thresholds-for-individual-nodes">Override alert thresholds for individual nodes<a data-markdown-ignore class="headerlink" href="#override-alert-thresholds-for-individual-nodes" title="Permanent link">&para;</a></h1>
 <p>Starting with PMM 3.10.0, you can change an alert rule&rsquo;s threshold for individual nodes without editing or duplicating the rule. Use this when one alert rule applies to most nodes but a few need a different limit.</p>
-<h2 id="how-dynamic-thresholds-work">How dynamic thresholds work<a class="headerlink" href="#how-dynamic-thresholds-work" title="Permanent link">&para;</a></h2>
+<h2 id="how-dynamic-thresholds-work">How dynamic thresholds work<a data-markdown-ignore class="headerlink" href="#how-dynamic-thresholds-work" title="Permanent link">&para;</a></h2>
 <p>A template can mark a threshold parameter as overridable. On the <strong>Alerts &gt; Templates</strong> page, these templates carry a <strong>Dynamic</strong> badge. Among the built-in templates, <code>pmm_node_high_cpu_load</code> and <code>pmm_qan_slow_queries</code> carry this badge. You can also <a href="#make-a-parameter-overridable-in-a-custom-template">make a parameter overridable in a custom template</a>.</p>
 <p>When you create an alert rule from such a template:</p>
 <ul>
@@ -16369,14 +16369,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>If PMM Server is unavailable for more than 5 minutes, nodes with overrides fall back to the rule&rsquo;s default until overrides are restored.</li>
 </ul>
 <p><img alt="Dynamic badge on the alert templates list" src="../images/alert-template-dynamic-badge.png" /></p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>Before you start, make sure that:</p>
 <ul>
 <li>You have the <strong>Admin</strong> role.</li>
 <li>Percona Alerting is enabled.</li>
 <li>The alert rule was created in PMM 3.10.0 or later from a template with a <strong>Dynamic</strong> badge, such as <code>pmm_node_high_cpu_load</code>. To create one, see <a href="alert_rules.html#create-an-alert-rule">Add an alert rule based on a template</a>.</li>
 </ul>
-<h2 id="override-a-threshold-for-a-node">Override a threshold for a node<a class="headerlink" href="#override-a-threshold-for-a-node" title="Permanent link">&para;</a></h2>
+<h2 id="override-a-threshold-for-a-node">Override a threshold for a node<a data-markdown-ignore class="headerlink" href="#override-a-threshold-for-a-node" title="Permanent link">&para;</a></h2>
 <p class="power-number">To set a different threshold for one node:</p>
 <ol>
 <li>Go to <strong>Inventory &gt; Nodes</strong>.</li>
@@ -16394,7 +16394,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ol>
 <p>The alert rule uses the new threshold from its next evaluation, usually within a minute. The threshold must stay breached for the rule&rsquo;s <strong>Duration</strong> before the alert fires.</p>
 <p>If a value is out of range, correct it and click <strong>Submit changes</strong> again.</p>
-<h2 id="reset-a-threshold-to-the-default">Reset a threshold to the default<a class="headerlink" href="#reset-a-threshold-to-the-default" title="Permanent link">&para;</a></h2>
+<h2 id="reset-a-threshold-to-the-default">Reset a threshold to the default<a data-markdown-ignore class="headerlink" href="#reset-a-threshold-to-the-default" title="Permanent link">&para;</a></h2>
 <p class="power-number">To remove an override and return a node to the rule&rsquo;s default:</p>
 <ol>
 <li>Go to <strong>Inventory &gt; Nodes</strong>, click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2"/></svg></span> icon next to the node, then select <strong>Override alert thresholds</strong>.</li>
@@ -16402,7 +16402,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Click <strong>Submit changes</strong>.</li>
 </ol>
 <p>Entering the default value removes the override. PMM does not store a copy of it.</p>
-<h2 id="make-a-parameter-overridable-in-a-custom-template">Make a parameter overridable in a custom template<a class="headerlink" href="#make-a-parameter-overridable-in-a-custom-template" title="Permanent link">&para;</a></h2>
+<h2 id="make-a-parameter-overridable-in-a-custom-template">Make a parameter overridable in a custom template<a data-markdown-ignore class="headerlink" href="#make-a-parameter-overridable-in-a-custom-template" title="Permanent link">&para;</a></h2>
 <p>To enable overrides for a parameter in a <a href="alert_rules.html#define-a-custom-template">custom template</a>, the template must meet these requirements:</p>
 <ul>
 <li>uses <strong>queries</strong>, <strong>expressions</strong>, and <strong>condition</strong> instead of <strong>expr</strong></li>
@@ -16415,7 +16415,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>You can find every other field in the <a href="alert_rules.html#define-a-custom-template">custom template fields</a>.</p>
 <details class="info">
 <summary>Example: CPU load alert with an overridable threshold</summary>
-<div class="highlight"><pre><span></span><code><span class="nt">templates</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">templates</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom_node_high_cpu_load</span>
 <span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
 <span class="w">    </span><span class="nt">summary</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Node high CPU load</span>
@@ -16444,7 +16444,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <span class="w">        </span><span class="no">{{ $labels.node_name }} CPU load is more than [[ .threshold ]]%.</span>
 </code></pre></div>
 </details>
-<h2 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
+<h2 id="limitations">Limitations<a data-markdown-ignore class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
 <p>Dynamic thresholds have the following limitations:</p>
 <ul>
 <li>Overrides apply to individual nodes only.</li>
@@ -16452,9 +16452,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>When a rule compares a ClickHouse query with an overridable threshold, PMM applies the default threshold only to nodes that also send metrics. A node that sends only Query Analytics data gets no default threshold, so its alerts fire only if you set an override for it.</li>
 <li>Rules created before PMM 3.10.0 don&rsquo;t support overrides. To enable them, make sure your template is Dynamic, then delete the rule and recreate it. If your template uses <code>expr</code>, <a href="#make-a-parameter-overridable-in-a-custom-template">make it Dynamic first</a>.</li>
 </ul>
-<h2 id="automate-threshold-changes-with-the-api">Automate threshold changes with the API<a class="headerlink" href="#automate-threshold-changes-with-the-api" title="Permanent link">&para;</a></h2>
+<h2 id="automate-threshold-changes-with-the-api">Automate threshold changes with the API<a data-markdown-ignore class="headerlink" href="#automate-threshold-changes-with-the-api" title="Permanent link">&para;</a></h2>
 <p>You can list, set, and clear thresholds with the PMM API, for example to apply the same overrides to many nodes at once. For the endpoints, see the alerting section of the <a href="https://percona-pmm.readme.io/reference/introduction">PMM API reference</a>.</p>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="contact_points.html">Configure contact points</a> to receive the alerts.</li>
 <li><a href="silence_alerts.html">Silence alerts</a> during planned maintenance.</li>

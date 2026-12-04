@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-env-overview.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-env-overview.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-env-overview.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16336,26 +16336,26 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="environments-overview">Environments Overview<a class="headerlink" href="#environments-overview" title="Permanent link">&para;</a></h1>
+<h1 id="environments-overview">Environments Overview<a data-markdown-ignore class="headerlink" href="#environments-overview" title="Permanent link">&para;</a></h1>
 <div class="admonition caution alert alert-warning">
 <p class="admonition-title">Disclaimer</p>
 <p>This is an Experimental Dashboard that is not part of the official Percona Monitoring and Management (PMM) deployment and might be updated. We ship this Dashboard to obtain feedback from our users</p>
 </div>
 <p><img alt="Environment Overview Dashboard" src="../../images/PMM_Environment_Overview_Dashboard.png" /></p>
 <p>The <strong>Environments Overview</strong> dashboard gives you a high-level view of all environments monitored by PMM. Use it to quickly see how your infrastructure is doing and drill into individual environments or services.</p>
-<h2 id="before-you-use-this-dashboard">Before you use this dashboard<a class="headerlink" href="#before-you-use-this-dashboard" title="Permanent link">&para;</a></h2>
+<h2 id="before-you-use-this-dashboard">Before you use this dashboard<a data-markdown-ignore class="headerlink" href="#before-you-use-this-dashboard" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Make sure your nodes and services have a consistent <code>environment</code> label set. Without it, per-environment charts and totals may be incomplete.</li>
 <li>Database metrics come from the MySQL, MongoDB, and PostgreSQL exporters.</li>
 <li>Node metrics cover the <code>generic</code>, <code>remote_rds</code>, <code>container</code>, and <code>remote</code> node types.</li>
 </ul>
-<h2 id="filters-and-drilldowns">Filters and drilldowns<a class="headerlink" href="#filters-and-drilldowns" title="Permanent link">&para;</a></h2>
+<h2 id="filters-and-drilldowns">Filters and drilldowns<a data-markdown-ignore class="headerlink" href="#filters-and-drilldowns" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The <strong>Environment</strong> filter applies to all charts and tables on the dashboard.</li>
 <li>The dashboard also uses hidden <strong>Node Name</strong> and <strong>Service Name</strong> variables that update automatically based on the selected environments.</li>
 <li>In the per-environment time series panels, click a series to open the <strong>Environment Summary</strong> dashboard for that environment.</li>
 </ul>
-<h2 id="environment-overview">Environment Overview<a class="headerlink" href="#environment-overview" title="Permanent link">&para;</a></h2>
+<h2 id="environment-overview">Environment Overview<a data-markdown-ignore class="headerlink" href="#environment-overview" title="Permanent link">&para;</a></h2>
 <p>A summary panel with key numbers across all monitored environments:</p>
 <ul>
 <li><strong>Environments</strong>: How many distinct environments are being monitored.</li>
@@ -16373,11 +16373,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Min Node Uptime</strong>: How long the most recently restarted node has been running. A very low value may mean an unexpected restart or crash.</li>
 <li><strong>Min DB Uptime</strong>: How long the most recently restarted database has been running. A low value may point to a crash or a restart you weren&rsquo;t aware of.</li>
 </ul>
-<h2 id="pmm-upgrade">PMM Upgrade<a class="headerlink" href="#pmm-upgrade" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-upgrade">PMM Upgrade<a data-markdown-ignore class="headerlink" href="#pmm-upgrade" title="Permanent link">&para;</a></h2>
 <p>Shows whether a newer version of PMM is available and lets you upgrade directly from the dashboard.</p>
-<h2 id="percona-news">Percona News<a class="headerlink" href="#percona-news" title="Permanent link">&para;</a></h2>
+<h2 id="percona-news">Percona News<a data-markdown-ignore class="headerlink" href="#percona-news" title="Permanent link">&para;</a></h2>
 <p>Shows the latest posts from the Percona blog.</p>
-<h2 id="per-environment-time-series-panels">Per-environment time series panels<a class="headerlink" href="#per-environment-time-series-panels" title="Permanent link">&para;</a></h2>
+<h2 id="per-environment-time-series-panels">Per-environment time series panels<a data-markdown-ignore class="headerlink" href="#per-environment-time-series-panels" title="Permanent link">&para;</a></h2>
 <p>The following panels show trends over the selected time range, broken down by environment. Click a series to open the Environment Summary dashboard for that environment.</p>
 <p>A few things to keep in mind:</p>
 <ul>
@@ -16426,7 +16426,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="services-table">Services table<a class="headerlink" href="#services-table" title="Permanent link">&para;</a></h2>
+<h2 id="services-table">Services table<a data-markdown-ignore class="headerlink" href="#services-table" title="Permanent link">&para;</a></h2>
 <p>A table listing all monitored database services:</p>
 <ul>
 <li><strong>Status</strong>: Whether PMM can reach the service. Red means monitoring has lost contact, so check the agent connection or the database itself.</li>

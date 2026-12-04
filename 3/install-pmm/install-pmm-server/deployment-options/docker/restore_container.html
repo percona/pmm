@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/restore_container.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/restore_container.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/restore_container.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16208,36 +16208,36 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="restore-pmm-server-docker-container">Restore PMM Server Docker container<a class="headerlink" href="#restore-pmm-server-docker-container" title="Permanent link">&para;</a></h1>
+<h1 id="restore-pmm-server-docker-container">Restore PMM Server Docker container<a data-markdown-ignore class="headerlink" href="#restore-pmm-server-docker-container" title="Permanent link">&para;</a></h1>
 <p>You can restore PMM Server either from a manual backup or from an automated backup volume that was created during migration to PMM v3.</p>
-<h2 id="before-you-begin">Before you begin<a class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
+<h2 id="before-you-begin">Before you begin<a data-markdown-ignore class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
 <p>Before proceeding with restoration, ensure you have one of the following:</p>
 <ul>
 <li>a manual backup you previously created. Make sure to verify its integrity using the verification procedures in the <a href="backup_container.html">back up guide</a>.</li>
 <li>an <a href="../../../../pmm-upgrade/migrating_from_pmm_2.html#step-3-migrate-to-the-latest-pmm-3">automated backup volume</a> created during migration from PMM V3</li>
 </ul>
-<h1 id="restore-methods">Restore methods<a class="headerlink" href="#restore-methods" title="Permanent link">&para;</a></h1>
+<h1 id="restore-methods">Restore methods<a data-markdown-ignore class="headerlink" href="#restore-methods" title="Permanent link">&para;</a></h1>
 <p>Choose the restoration method that matches how your backup was created:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Volume-to-volume backup</label><label for="__tabbed_1_2">Directory backup</label><label for="__tabbed_1_3">Migration rollback</label><label for="__tabbed_1_4">Universal container restore</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Volume-to-volume backup</label><label for="__tabbed_1_2">Directory backup</label><label for="__tabbed_1_3">Migration rollback</label><label for="__tabbed_1_4">Universal container restore</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Restore from a backup volume created using the volume-to-volume method:</p>
 <ol>
 <li>
 <p>Stop the current PMM Server container:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Remove the current container:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Choose a restauration option:</p>
 <ul>
 <li>Replace current volume with backup volume:
-    <div class="highlight"><pre><span></span><code><span class="c1"># Remove current volume (WARNING: This deletes current data)</span>
+    <div class="language-sh highlight"><pre><span></span><code><span class="c1"># Remove current volume (WARNING: This deletes current data)</span>
 docker<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>pmm-data
 
 <span class="c1"># Restore from backup volume to new pmm-data volume</span>
@@ -16245,7 +16245,7 @@ docker<span class="w"> </span>volume<span class="w"> </span>create<span class="w
 sudo<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>&lt;backup-volume-name&gt;:/from<span class="w"> </span>-v<span class="w"> </span>pmm-data:/to<span class="w"> </span>alpine<span class="w"> </span>ash<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;cp -av /from/. /to&#39;</span>
 </code></pre></div></li>
 <li>Use backup volume directly:
-    <div class="highlight"><pre><span></span><code><span class="c1"># Start PMM Server using backup volume directly</span>
+    <div class="language-sh highlight"><pre><span></span><code><span class="c1"># Start PMM Server using backup volume directly</span>
 docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 --publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
 --volume<span class="w"> </span>&lt;backup-volume-name&gt;:/srv<span class="w"> </span><span class="se">\</span>
@@ -16257,7 +16257,7 @@ percona/pmm-server:3
 </li>
 <li>
 <p>Verify the restored PMM Server is working correctly:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>logs<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>logs<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 </ol>
@@ -16267,17 +16267,17 @@ percona/pmm-server:3
 <ol>
 <li>
 <p>Stop the current PMM Server container:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Remove the current container:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Copy backup data to PMM volume:
-    <div class="highlight"><pre><span></span><code><span class="c1"># Remove current volume (WARNING: This deletes current data)</span>
+    <div class="language-sh highlight"><pre><span></span><code><span class="c1"># Remove current volume (WARNING: This deletes current data)</span>
 docker<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>pmm-data
 
 <span class="c1"># Create new pmm-data volume</span>
@@ -16289,12 +16289,12 @@ docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </
 </li>
 <li>
 <p>Fix ownership of restored files:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--user<span class="w"> </span>root<span class="w"> </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span>-t<span class="w"> </span>percona/pmm-server:3<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--user<span class="w"> </span>root<span class="w"> </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span>-t<span class="w"> </span>percona/pmm-server:3<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
 </code></pre></div></p>
 </li>
 <li>
 <p>Start the restored PMM Server:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 --publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
 --volume<span class="w"> </span>pmm-data:/srv<span class="w"> </span><span class="se">\</span>
 --name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
@@ -16309,17 +16309,17 @@ percona/pmm-server:3
 <ol>
 <li>
 <p>Stop the current PMM v3 container:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Remove the PMM v3 container:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Start a PMM v2 container using your backup volume:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 -p<span class="w"> </span><span class="m">443</span>:443<span class="w"> </span><span class="se">\</span>
 --volume<span class="w"> </span>&lt;backup-volume-name&gt;:/srv<span class="w"> </span><span class="se">\</span>
 --name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
@@ -16330,7 +16330,7 @@ percona/pmm-server:2.44.0
 </li>
 <li>
 <p>Verify that your PMM v2 instance is running correctly:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>logs<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>logs<span class="w"> </span>pmm-server
 <span class="c1"># Check that all your data is accessible via the web interface</span>
 </code></pre></div></p>
 </li>
@@ -16348,54 +16348,54 @@ percona/pmm-server:2.44.0
 <ol>
 <li>
 <p>Stop the current PMM Server container:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Remove the container:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Restore the renamed backup container:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rename<span class="w"> </span>pmm-server-backup<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rename<span class="w"> </span>pmm-server-backup<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Navigate to the backup directory:
-    <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>pmm-data-backup-YYYYMMDD-HHMMSS
+    <div class="language-sh highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>pmm-data-backup-YYYYMMDD-HHMMSS
 </code></pre></div></p>
 </li>
 <li>
 <p>Copy the backup data to the PMM data volume:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="k">$(</span><span class="nb">pwd</span><span class="k">)</span>/srv:/backup<span class="w"> </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span>-t<span class="w"> </span>percona/pmm-server:3<span class="w"> </span>cp<span class="w"> </span>-r<span class="w"> </span>/backup/*<span class="w"> </span>/srv
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="k">$(</span><span class="nb">pwd</span><span class="k">)</span>/srv:/backup<span class="w"> </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span>-t<span class="w"> </span>percona/pmm-server:3<span class="w"> </span>cp<span class="w"> </span>-r<span class="w"> </span>/backup/*<span class="w"> </span>/srv
 </code></pre></div></p>
 </li>
 <li>
 <p>Fix ownership of the restored files:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--user<span class="w"> </span>root<span class="w"> </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span>-t<span class="w"> </span>percona/pmm-server:3<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--user<span class="w"> </span>root<span class="w"> </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span>-t<span class="w"> </span>percona/pmm-server:3<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
 </code></pre></div></p>
 </li>
 <li>
 <p>Start the restored PMM Server container:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>start<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>start<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 </ol>
 </div>
 </div>
 </div>
-<h2 id="find-your-backup-volume-name">Find your backup volume name<a class="headerlink" href="#find-your-backup-volume-name" title="Permanent link">&para;</a></h2>
+<h2 id="find-your-backup-volume-name">Find your backup volume name<a data-markdown-ignore class="headerlink" href="#find-your-backup-volume-name" title="Permanent link">&para;</a></h2>
 <p>If you&rsquo;re restoring from an automated migration backup and don&rsquo;t know the volume name:</p>
 <ul>
 <li>your backup volume name was displayed during the <a href="../../../../pmm-upgrade/migrating_from_pmm_2.html#step-3-migrate-to-the-latest-pmm-3">automated upgrade process</a>.</li>
 <li>
 <p>to list all available Docker volumes, use the following command and look for volumes with names like <code>pmm-data-YYYY-MM-DD-HHMMSS</code>:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>ls<span class="w">       </span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>ls<span class="w">       </span>
 </code></pre></div>
 </li>
 </ul>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="backup_container.html">Create a backup of your PMM Server</a></li>
 <li><a href="upgrade_container.html">Upgrade your PMM Server</a> to a newer version</li>

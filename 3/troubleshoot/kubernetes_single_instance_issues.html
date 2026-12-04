@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/kubernetes_single_instance_issues.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/kubernetes_single_instance_issues.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/kubernetes_single_instance_issues.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16489,12 +16489,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="troubleshoot-a-kubernetes-single-instance">Troubleshoot a Kubernetes single instance<a class="headerlink" href="#troubleshoot-a-kubernetes-single-instance" title="Permanent link">&para;</a></h1>
+<h1 id="troubleshoot-a-kubernetes-single-instance">Troubleshoot a Kubernetes single instance<a data-markdown-ignore class="headerlink" href="#troubleshoot-a-kubernetes-single-instance" title="Permanent link">&para;</a></h1>
 <p>Use this page when your PMM pod is not running, not accessible, or not persisting data. If your pod is running and you&rsquo;re troubleshooting dashboards, agents, or queries, the <a href="index.html">PMM troubleshooting guide</a> is where to start.</p>
-<h2 id="pod-stuck-in-pending-state">Pod stuck in Pending state<a class="headerlink" href="#pod-stuck-in-pending-state" title="Permanent link">&para;</a></h2>
+<h2 id="pod-stuck-in-pending-state">Pod stuck in Pending state<a data-markdown-ignore class="headerlink" href="#pod-stuck-in-pending-state" title="Permanent link">&para;</a></h2>
 <p><strong>Problem</strong>: PMM pod remains in <code>Pending</code> state.</p>
 <p><strong>Solution</strong>: Check for resource or storage issues:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check why pod is pending</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check why pod is pending</span>
 kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 
 <span class="c1"># Check PVC status</span>
@@ -16509,10 +16509,10 @@ kubectl<span class="w"> </span>top<span class="w"> </span>nodes
 <li>PVC cannot be bound (no available PV or storage class issue)</li>
 <li>Node selector or affinity rules prevent scheduling</li>
 </ul>
-<h2 id="pod-constantly-restarting">Pod constantly restarting<a class="headerlink" href="#pod-constantly-restarting" title="Permanent link">&para;</a></h2>
+<h2 id="pod-constantly-restarting">Pod constantly restarting<a data-markdown-ignore class="headerlink" href="#pod-constantly-restarting" title="Permanent link">&para;</a></h2>
 <p><strong>Problem</strong>: Pod enters <code>CrashLoopBackOff</code> state.</p>
 <p><strong>Solution</strong>: Check logs for errors:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># View recent logs</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># View recent logs</span>
 kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm<span class="w"> </span>--tail<span class="o">=</span><span class="m">100</span>
 
 <span class="c1"># View previous container logs</span>
@@ -16524,13 +16524,13 @@ kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </
 <li>Insufficient memory (increase limits)</li>
 <li>Configuration errors (check environment variables)</li>
 </ul>
-<h2 id="pod-restarts-after-you-add-your-own-certificates">Pod restarts after you add your own certificates<a class="headerlink" href="#pod-restarts-after-you-add-your-own-certificates" title="Permanent link">&para;</a></h2>
+<h2 id="pod-restarts-after-you-add-your-own-certificates">Pod restarts after you add your own certificates<a data-markdown-ignore class="headerlink" href="#pod-restarts-after-you-add-your-own-certificates" title="Permanent link">&para;</a></h2>
 <p><strong>Problem</strong>: In PMM 3.8.0 to 3.10.0, the pod enters <code>CrashLoopBackOff</code> after you add your own certificates in the <code>certs</code> section of your values file. The log shows <code>mkdir: cannot create directory '/srv/nginx/tmp': Read-only file system</code>.</p>
 <p><strong>Solution</strong>: <a href="../admin/security/ssl_encryption.html#if-pmm-server-doesnt-start-after-you-add-your-own-certificates">Remove the certificates from your Helm release</a>.</p>
-<h2 id="cannot-access-pmm-ui">Cannot access PMM UI<a class="headerlink" href="#cannot-access-pmm-ui" title="Permanent link">&para;</a></h2>
+<h2 id="cannot-access-pmm-ui">Cannot access PMM UI<a data-markdown-ignore class="headerlink" href="#cannot-access-pmm-ui" title="Permanent link">&para;</a></h2>
 <p><strong>Problem</strong>: LoadBalancer external IP is pending or connection is refused.</p>
 <p><strong>Solution</strong>: Verify service configuration:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check service status</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check service status</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>monitoring-service
 
 <span class="c1"># Check service endpoints</span>
@@ -16543,14 +16543,14 @@ kubectl<span class="w"> </span>run<span class="w"> </span>-it<span class="w"> </
 <span class="w">  </span>--<span class="w"> </span>curl<span class="w"> </span>-k<span class="w"> </span>https://monitoring-service.monitoring.svc.cluster.local
 </code></pre></div>
 <p>If the LoadBalancer IP stays pending, verify that your cloud provider supports LoadBalancer services, check quota limits, or switch to NodePort or Ingress.</p>
-<h2 id="high-memory-usage">High memory usage<a class="headerlink" href="#high-memory-usage" title="Permanent link">&para;</a></h2>
+<h2 id="high-memory-usage">High memory usage<a data-markdown-ignore class="headerlink" href="#high-memory-usage" title="Permanent link">&para;</a></h2>
 <p><strong>Problem</strong>: PMM is consuming excessive memory.</p>
 <p><strong>Solution</strong>: Reduce data retention or increase memory limits.</p>
 <p>Check the current memory usage:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>top<span class="w"> </span>pod<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>top<span class="w"> </span>pod<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 </code></pre></div>
 <p>To reduce data retention or increase memory limits, update <code>values.yaml</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">pmmEnv</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">pmmEnv</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">PMM_DATA_RETENTION</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;168h&quot;</span><span class="w">  </span><span class="c1"># 7 days</span>
 
 <span class="nt">pmmResources</span><span class="p">:</span>
@@ -16558,14 +16558,14 @@ kubectl<span class="w"> </span>run<span class="w"> </span>-it<span class="w"> </
 <span class="w">    </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;16Gi&quot;</span>
 </code></pre></div>
 <p>Then apply the change:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>monitoring<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--values<span class="w"> </span>values.yaml
 </code></pre></div>
-<h2 id="data-not-persisting-after-pod-restart">Data not persisting after pod restart<a class="headerlink" href="#data-not-persisting-after-pod-restart" title="Permanent link">&para;</a></h2>
+<h2 id="data-not-persisting-after-pod-restart">Data not persisting after pod restart<a data-markdown-ignore class="headerlink" href="#data-not-persisting-after-pod-restart" title="Permanent link">&para;</a></h2>
 <p><strong>Problem</strong>: Data is lost after a pod restart.</p>
 <p><strong>Solution</strong>: Verify persistent volume configuration:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check PVC is bound</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check PVC is bound</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>pvc<span class="w"> </span>-n<span class="w"> </span>monitoring
 
 <span class="c1"># Check PV exists</span>
@@ -16574,17 +16574,17 @@ kubectl<span class="w"> </span>get<span class="w"> </span>pv
 <span class="c1"># Verify pod is using the PVC</span>
 kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A<span class="w"> </span><span class="m">5</span><span class="w"> </span>Volumes
 </code></pre></div>
-<h2 id="slow-pod-rescheduling">Slow pod rescheduling<a class="headerlink" href="#slow-pod-rescheduling" title="Permanent link">&para;</a></h2>
+<h2 id="slow-pod-rescheduling">Slow pod rescheduling<a data-markdown-ignore class="headerlink" href="#slow-pod-rescheduling" title="Permanent link">&para;</a></h2>
 <p><strong>Problem</strong>: Pod takes longer than 5 minutes to reschedule after a node failure.</p>
 <p><strong>Solution</strong>: Check node health and volume attachment:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check node status</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check node status</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>nodes
 
 <span class="c1"># Check pod events</span>
 kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 </code></pre></div>
 <p>For cloud providers, volume detachment from a failed node can add time before the pod starts on a new node. Using a regional persistent disk (rather than a zonal one) reduces this delay.</p>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../install-pmm/kubernetes-single-instance.html">Understand PMM on a Kubernetes single instance</a></li>
 <li><a href="../install-pmm/install-kubernetes-single-instance.html">Install PMM on a Kubernetes single instance</a></li>

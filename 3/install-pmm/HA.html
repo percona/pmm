@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/HA.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/HA.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/HA.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16302,26 +16302,26 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="choose-your-ha-deployment">Choose your HA deployment<a class="headerlink" href="#choose-your-ha-deployment" title="Permanent link">&para;</a></h1>
+<h1 id="choose-your-ha-deployment">Choose your HA deployment<a data-markdown-ignore class="headerlink" href="#choose-your-ha-deployment" title="Permanent link">&para;</a></h1>
 <p>When your database monitoring goes down, you lose visibility into critical performance issues just when you need it most. HA ensures your PMM monitoring stays online even when servers fail, networks disconnect, or hardware breaks.</p>
 <p>Implement HA to build a resilient PMM deployment that keeps monitoring your databases no matter what happens to individual components.</p>
-<h2 id="understand-what-pmm-ha-can-and-cant-do">Understand what PMM HA can and can&rsquo;t do<a class="headerlink" href="#understand-what-pmm-ha-can-and-cant-do" title="Permanent link">&para;</a></h2>
+<h2 id="understand-what-pmm-ha-can-and-cant-do">Understand what PMM HA can and can&rsquo;t do<a data-markdown-ignore class="headerlink" href="#understand-what-pmm-ha-can-and-cant-do" title="Permanent link">&para;</a></h2>
 <p>Before you invest time in setting up HA for PMM, evaluate whether its benefits justify the added complexity for your specific use case.</p>
 <p>PMM HA is worth the added complexity when your monitoring must recover in seconds, not minutes. If a brief monitoring gap doesn&rsquo;t affect your ability to respond to incidents, a simpler deployment is enough.</p>
-<h3 id="what-pmm-ha-provides">What PMM HA provides<a class="headerlink" href="#what-pmm-ha-provides" title="Permanent link">&para;</a></h3>
+<h3 id="what-pmm-ha-provides">What PMM HA provides<a data-markdown-ignore class="headerlink" href="#what-pmm-ha-provides" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Continuous monitoring visibility during server failures, preventing blind spots when you need observability most</li>
 <li>Automatic failover that restarts services or switches to backup systems without manual intervention</li>
 <li>Metric data preserved during brief outages, as PMM clients cache and resend metrics once connectivity resumes</li>
 <li>Reduced operational risk by maintaining monitoring coverage during critical incidents</li>
 </ul>
-<h3 id="what-pmm-ha-cannot-solve">What PMM HA cannot solve<a class="headerlink" href="#what-pmm-ha-cannot-solve" title="Permanent link">&para;</a></h3>
+<h3 id="what-pmm-ha-cannot-solve">What PMM HA cannot solve<a data-markdown-ignore class="headerlink" href="#what-pmm-ha-cannot-solve" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Alerting delay</strong>: PMM still detects issues only after its minimum one-minute alerting interval</li>
 <li><strong>Network partitions</strong>: HA can&rsquo;t monitor infrastructure segments that are completely cut off from PMM</li>
 <li><strong>Operational overhead</strong>: HA adds complexity to deployment, maintenance, and troubleshooting</li>
 </ul>
-<h2 id="feature-comparison">Feature comparison<a class="headerlink" href="#feature-comparison" title="Permanent link">&para;</a></h2>
+<h2 id="feature-comparison">Feature comparison<a data-markdown-ignore class="headerlink" href="#feature-comparison" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -16373,7 +16373,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="get-started">Get started<a class="headerlink" href="#get-started" title="Permanent link">&para;</a></h2>
+<h2 id="get-started">Get started<a data-markdown-ignore class="headerlink" href="#get-started" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="install-kubernetes-single-instance.html">Install a Kubernetes single instance</a></li>
 <li><a href="install-HA-clustered.html">Install PMM HA Cluster</a></li>

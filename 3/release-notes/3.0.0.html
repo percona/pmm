@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.0.0.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.0.0.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.0.0.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17210,7 +17210,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-300">Percona Monitoring and Management 3.0.0<a class="headerlink" href="#percona-monitoring-and-management-300" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-300">Percona Monitoring and Management 3.0.0<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-300" title="Permanent link">&para;</a></h1>
 <table>
 <thead>
 <tr>
@@ -17237,10 +17237,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>troubleshoot issues effectively</li>
 <li>execute database management tasks seamlessly, whether your databases are on-premises or in the cloud</li>
 </ul>
-<h2 id="general-availability-of-pmm-300">General availability of PMM 3.0.0<a class="headerlink" href="#general-availability-of-pmm-300" title="Permanent link">&para;</a></h2>
+<h2 id="general-availability-of-pmm-300">General availability of PMM 3.0.0<a data-markdown-ignore class="headerlink" href="#general-availability-of-pmm-300" title="Permanent link">&para;</a></h2>
 <p>We&rsquo;re excited to announce the General Availability of PMM 3.0.0, a new major version that introduces a complete architectural overhaul of PMM. </p>
 <p>This milestone delivers major security improvements with rootless deployments, encryption of sensitive data, enhanced stability through containerized architecture, and improved user experience with flexible monitoring configurations. Key changes include official ARM support, MongoDB 8.0 monitoring, and a streamlined upgrade process.</p>
-<h2 id="release-summary">Release summary<a class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
+<h2 id="release-summary">Release summary<a data-markdown-ignore class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="#security-enhancements">Security enhancements</a></li>
 <li><a href="#enhanced-stability">Enhanced stability</a></li>
@@ -17251,13 +17251,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="#improvements">Improvements</a></li>
 <li><a href="#fixed-issues">Fixed issues</a></li>
 </ul>
-<h2 id="security-enhancements">Security enhancements<a class="headerlink" href="#security-enhancements" title="Permanent link">&para;</a></h2>
-<h3 id="support-for-rootless-deployments">Support for rootless deployments<a class="headerlink" href="#support-for-rootless-deployments" title="Permanent link">&para;</a></h3>
+<h2 id="security-enhancements">Security enhancements<a data-markdown-ignore class="headerlink" href="#security-enhancements" title="Permanent link">&para;</a></h2>
+<h3 id="support-for-rootless-deployments">Support for rootless deployments<a data-markdown-ignore class="headerlink" href="#support-for-rootless-deployments" title="Permanent link">&para;</a></h3>
 <p>Using the root user in applications poses a significant security risk, particularly when outdated software is installed or resides in the environment.</p>
 <p>PMM Server now supports rootless deployment through multiple methods, including the latest versions of Podman, Helm, Docker, Virtual Appliance, and Amazon AWS.</p>
 <p>This rootless setup enhances security by eliminating the need for root privileges to create, run, and manage containers. By running PMM Server as a non-root user, you avoid granting root permissions on the host system, providing an additional layer of protection against potential vulnerabilities and security breaches.</p>
 <p>For instructions on deploying rootless PMM, check the <a href="../install-pmm/install-pmm-server/index.html">Setting up PMM Server</a> topic.</p>
-<h3 id="internal-port-changes">Internal port changes<a class="headerlink" href="#internal-port-changes" title="Permanent link">&para;</a></h3>
+<h3 id="internal-port-changes">Internal port changes<a data-markdown-ignore class="headerlink" href="#internal-port-changes" title="Permanent link">&para;</a></h3>
 <p>As part of the rootless deployment support, PMM 3 changes the internal ports used by the PMM Server to enabling services to run without elevated (root) privileges:</p>
 <table>
 <thead>
@@ -17280,7 +17280,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h4 id="impact-and-required-actions">Impact and required actions<a class="headerlink" href="#impact-and-required-actions" title="Permanent link">&para;</a></h4>
+<h4 id="impact-and-required-actions">Impact and required actions<a data-markdown-ignore class="headerlink" href="#impact-and-required-actions" title="Permanent link">&para;</a></h4>
 <ul>
 <li>
 <p>if you have custom scripts that reference the old internal ports (<code>443</code> and <code>80</code>), update them to use the new ports (<code>8443</code> and <code>8080</code>)</p>
@@ -17291,7 +17291,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <details class="info">
 <summary>Docker Compose example</summary>
-<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">pmm-server</span><span class="p">:</span>
 <span class="w">        </span><span class="nt">ports</span><span class="p">:</span>
 <span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;443:8443&quot;</span><span class="w">  </span><span class="c1"># Map external 443 to internal 8443</span>
@@ -17299,20 +17299,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 </details>
 <p>For examples of configuring PMM 3 with Docker Compose, including port mappings, see <a href="../install-pmm/install-pmm-server/deployment-options/docker/run_with_vol.html">Docker deployment documentation</a> and this <a href="https://forums.percona.com/t/install-pmm-3-using-docker-compose-and-connect-mysql-postgres-mongodb/36457">Percona Forum thread</a>.</p>
-<h3 id="ui-based-upgrades-for-podman-installations">UI-based upgrades for Podman installations<a class="headerlink" href="#ui-based-upgrades-for-podman-installations" title="Permanent link">&para;</a></h3>
+<h3 id="ui-based-upgrades-for-podman-installations">UI-based upgrades for Podman installations<a data-markdown-ignore class="headerlink" href="#ui-based-upgrades-for-podman-installations" title="Permanent link">&para;</a></h3>
 <p>You can now upgrade PMM Server installations running under Podman directly through the <strong>PMM Configuration &gt; Updates</strong> panel in the UI. </p>
 <p>This functionality integrates Watchtower for automated container updates and requires configuration of new environment variables (<code>PMM_WATCHTOWER_HOST</code>, <code>PMM_WATCHTOWER_TOKEN</code>) as well as relevant systemd service settings.</p>
 <p>For detailed configuration instructions, see <a href="../install-pmm/install-pmm-server/deployment-options/podman/index.html">Installation with UI updates</a>.</p>
-<h3 id="encryption-of-sensitive-data">Encryption of sensitive data<a class="headerlink" href="#encryption-of-sensitive-data" title="Permanent link">&para;</a></h3>
+<h3 id="encryption-of-sensitive-data">Encryption of sensitive data<a data-markdown-ignore class="headerlink" href="#encryption-of-sensitive-data" title="Permanent link">&para;</a></h3>
 <p>Plaintext passwords and credentials are among the top ten security risks identified by OWASP (Open Web Application Security Project).</p>
 <p>To address this risk, PMM now encrypts all sensitive information stored in its database. This includes usernames, passwords, AWS keys, Azure credentials, and TLS/SSL certificates, significantly enhancing the security of your monitoring environment. Even though we recommend minimal privileges for monitoring user accounts, you can rest assured that the sensitive data is protected! </p>
 <p>By default, PMM generates an encryption key and stores it at <code>/srv/pmm-encryption.key</code>. Alternatively, you can define a custom path for the encryption key using the new environment variable <code>PMM_ENCRYPTION_KEY_PATH</code>.</p>
 <p>When upgrading to PMM 3, any existing unencrypted PMM 2 data will be encrypted automatically.</p>
 <p>For more information, see <a href="../admin/security/data_encryption.html">PMM data encryption</a>.</p>
-<h3 id="enhanced-api-authentication-with-grafana-service-accounts">Enhanced API authentication with Grafana service accounts<a class="headerlink" href="#enhanced-api-authentication-with-grafana-service-accounts" title="Permanent link">&para;</a></h3>
+<h3 id="enhanced-api-authentication-with-grafana-service-accounts">Enhanced API authentication with Grafana service accounts<a data-markdown-ignore class="headerlink" href="#enhanced-api-authentication-with-grafana-service-accounts" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;ve made a significant enhancement to the way API authentication is handled. PMM no longer relies on API keys as the primary method for controlling access to the PMM Server components and resources. Instead, PMM now leverages Grafana service accounts, which provide a more secure and manageable authentication mechanism compared to API keys.</p>
 <p>Service accounts provide better security through fine-grained access control while maintaining detailed audit logs of all actions. This includes comprehensive tracking of elevated privilege operations and improved visibility into access patterns - continuing the logging capabilities previously available with API keys.</p>
-<h4 id="migration-from-api-keys">Migration from API keys<a class="headerlink" href="#migration-from-api-keys" title="Permanent link">&para;</a></h4>
+<h4 id="migration-from-api-keys">Migration from API keys<a data-markdown-ignore class="headerlink" href="#migration-from-api-keys" title="Permanent link">&para;</a></h4>
 <p>With this change, API keys are now deprecated and will be automatically converted to service accounts. Here&rsquo;s what happens when upgrading from PMM 2 to PMM 3:</p>
 <ul>
 <li>your existing API keys remain functional but are moved to service accounts</li>
@@ -17322,100 +17322,100 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>For more information see <a href="../pmm-upgrade/migrating_from_pmm_2.html">Migrate to PMM 2 to PMM 3</a> and <a href="../api/authentication.html">Service account authentication</a>.</p>
 <p><img alt="Service Accounts page" src="../images/Service_Accounts.png" /></p>
-<h4 id="cves-eliminated-through-architectural-changes">CVEs eliminated through architectural changes<a class="headerlink" href="#cves-eliminated-through-architectural-changes" title="Permanent link">&para;</a></h4>
+<h4 id="cves-eliminated-through-architectural-changes">CVEs eliminated through architectural changes<a data-markdown-ignore class="headerlink" href="#cves-eliminated-through-architectural-changes" title="Permanent link">&para;</a></h4>
 <p>The removal of legacy components like Integrated Alerting and DBaaS, combined with the security enhancements above, eliminates multiple potential vulnerabilities and CVEs. This makes PMM 3 our most secure release yet.</p>
-<h2 id="enhanced-stability">Enhanced stability<a class="headerlink" href="#enhanced-stability" title="Permanent link">&para;</a></h2>
-<h3 id="containerized-pmm-architecture-for-ami-and-ovf-deployments">Containerized PMM architecture for AMI and OVF deployments<a class="headerlink" href="#containerized-pmm-architecture-for-ami-and-ovf-deployments" title="Permanent link">&para;</a></h3>
+<h2 id="enhanced-stability">Enhanced stability<a data-markdown-ignore class="headerlink" href="#enhanced-stability" title="Permanent link">&para;</a></h2>
+<h3 id="containerized-pmm-architecture-for-ami-and-ovf-deployments">Containerized PMM architecture for AMI and OVF deployments<a data-markdown-ignore class="headerlink" href="#containerized-pmm-architecture-for-ami-and-ovf-deployments" title="Permanent link">&para;</a></h3>
 <p>Previously, AMI and OVF instances of PMM were created as standalone images rather than being containerized like the primary Docker-based PMM version.</p>
 <p>This difference in architecture led to challenges in maintenance as fixes and updates for AMI and OVF instances required additional effort and were sometimes delayed due to their lower adoption rates.</p>
 <p>With this update, PMM now uses a unified containerized architecture across all deployment methods. In AMI and OVF environments, PMM components run as Podman-managed containers in rootless mode, eliminating the need for elevated system privileges.</p>
 <p>This transition not only aligns AMI and OVF deployments with PMM&rsquo;s core containerized model but also improves security, enables faster troubleshooting, and streamlines updates and patch management.</p>
-<h3 id="more-stable-and-quicker-upgrades">More stable and quicker upgrades<a class="headerlink" href="#more-stable-and-quicker-upgrades" title="Permanent link">&para;</a></h3>
+<h3 id="more-stable-and-quicker-upgrades">More stable and quicker upgrades<a data-markdown-ignore class="headerlink" href="#more-stable-and-quicker-upgrades" title="Permanent link">&para;</a></h3>
 <p>PMM 3 introduces a significant upgrade system overhaul, replacing the earlier method based on internal package updates. While the previous approach offered the convenience of upgrading directly via the Update button on the Home dashboard, it was prone to connection issues and package corruption, often resulting in complex recovery challenges.</p>
 <p>The new upgrade method moves away from RPM updates to exclusive container updates, eliminating RPM-related complications. This streamlined approach provides consistent upgrade experiences across all deployment types—Docker, Podman, and OVF/AMI.</p>
 <p>At the same time, we&rsquo;re maintaining the UI upgrade option by integrating <a href="https://containrrr.dev/watchtower/">Watchtower</a>, an external upgrading tool. When you click the <strong>Upgrade Now</strong> button on the Home Dashboard, Watchtower seamlessly replaces the PMM Server container and links the new one to the existing volume, preserving all data and settings intact.</p>
 <p>For easy adoption, Watchtower comes pre-configured in our <a href="../quickstart/quickstart.html">Easy-Install script</a>, enabling one-step PMM setup.</p>
-<h3 id="reduced-pmm-container-image-size">Reduced PMM container image size<a class="headerlink" href="#reduced-pmm-container-image-size" title="Permanent link">&para;</a></h3>
+<h3 id="reduced-pmm-container-image-size">Reduced PMM container image size<a data-markdown-ignore class="headerlink" href="#reduced-pmm-container-image-size" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;ve optimized the PMM 3 container image from 3.1GB to 2.6GB, reducing its size by 0.5GB. This reduction improves download speeds and enhances deployment reliability, particularly beneficial for environments with limited storage capacity or bandwidth constraints.</p>
-<h2 id="improved-user-experience">Improved user experience<a class="headerlink" href="#improved-user-experience" title="Permanent link">&para;</a></h2>
-<h3 id="new-upgrade-ui">New upgrade UI<a class="headerlink" href="#new-upgrade-ui" title="Permanent link">&para;</a></h3>
+<h2 id="improved-user-experience">Improved user experience<a data-markdown-ignore class="headerlink" href="#improved-user-experience" title="Permanent link">&para;</a></h2>
+<h3 id="new-upgrade-ui">New upgrade UI<a data-markdown-ignore class="headerlink" href="#new-upgrade-ui" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;ve introduced a new <strong>Updates</strong> page under <strong>PMM Configuration</strong> to support the new container-based upgrade system. This centralized interface offers clear visibility into the versions and configurations of both your PMM Server and Clients, simplifying the update process.</p>
 <p>With this update, you&rsquo;ll receive proactive notifications whenever new versions are released to help you make informed decisions before proceeding with available upgrades.</p>
 <p><img alt="Update page" src="../images/Update_page.png" /></p>
-<h3 id="flexible-monitoring-configurations">Flexible monitoring configurations<a class="headerlink" href="#flexible-monitoring-configurations" title="Permanent link">&para;</a></h3>
+<h3 id="flexible-monitoring-configurations">Flexible monitoring configurations<a data-markdown-ignore class="headerlink" href="#flexible-monitoring-configurations" title="Permanent link">&para;</a></h3>
 <p>PMM extends its database monitoring setup process by adding an intuitive UI-driven approach alongside CLI-based configuration. After installing PMM Client on your database server, all further monitoring configurations can be managed directly through the PMM interface, eliminating the need for complex command-line operations.</p>
 <p>This simplified workflow combines with PMM&rsquo;s new ability to run database exporters on any PMM Client node rather than solely on PMM Server. By distributing the monitoring load across multiple PMM Clients, this approach enables more efficient monitoring of a larger number of remote and cloud-hosted databases, such as RDS instances.</p>
 <p>When adding new services through the PMM UI, you can now specify which PMM Client node will run the monitoring exporter. While PMM Server remains the default option, you can choose any node with PMM Client installed, including selecting specific clients on nodes with multiple installations.</p>
 <p>This distributed monitoring capability is currently available for new service additions, with support for existing service modification planned for a future release.</p>
 <p>For more details, see <a href="../install-pmm/install-pmm-client/index.html#connect-services">Connect services</a>.</p>
 <p><img alt="Choose node" src="../images/choose_node.png" /></p>
-<h3 id="simplified-aws-installation-process">Simplified AWS installation process<a class="headerlink" href="#simplified-aws-installation-process" title="Permanent link">&para;</a></h3>
+<h3 id="simplified-aws-installation-process">Simplified AWS installation process<a data-markdown-ignore class="headerlink" href="#simplified-aws-installation-process" title="Permanent link">&para;</a></h3>
 <p>We&rsquo;ve simplified AWS installations to match our standard Docker/Podman workflow. After installation, you&rsquo;ll immediately see the PMM login screen.</p>
 <p>Use <strong>admin</strong> as the username and your EC2 Instance ID as the password (the default PMM password cannot be used for security reasons).</p>
 <p>You can find your Instance ID in the AWS Console. For detailed instructions, see <a href="../install-pmm/install-pmm-server/deployment-options/aws/deploy_aws.html">Install PMM Server on AWS Marketplace</a>.</p>
-<h3 id="official-arm-support-for-pmm-client">Official ARM support for PMM Client<a class="headerlink" href="#official-arm-support-for-pmm-client" title="Permanent link">&para;</a></h3>
+<h3 id="official-arm-support-for-pmm-client">Official ARM support for PMM Client<a data-markdown-ignore class="headerlink" href="#official-arm-support-for-pmm-client" title="Permanent link">&para;</a></h3>
 <p>PMM 3 now officially supports ARM architecture, upgrading from its experimental status in PMM 2.43. This means you can reliably monitor databases on ARM platforms, taking advantage of their cost-effective infrastructure and energy efficiency in data centers and cloud environments.</p>
 <p>Installation follows the standard PMM Client process, with no special requirements for ARM systems.  </p>
 <p>Try out this feature and share your experience on the <a href="https://forums.percona.com/c/percona-monitoring-and-management-pmm/percona-monitoring-and-management-pmm-v2/31">PMM forum</a>!</p>
-<h3 id="improved-ux-with-grafanas-latest-release">Improved UX with Grafana&rsquo;s latest release<a class="headerlink" href="#improved-ux-with-grafanas-latest-release" title="Permanent link">&para;</a></h3>
+<h3 id="improved-ux-with-grafanas-latest-release">Improved UX with Grafana&rsquo;s latest release<a data-markdown-ignore class="headerlink" href="#improved-ux-with-grafanas-latest-release" title="Permanent link">&para;</a></h3>
 <p>PMM now integrates Grafana 11.1.8, which delivers the following important enhancements alongside all the advancements introduced since the previous Grafana 9.2.20 integration in PMM 2.</p>
 <p>For the full list of Grafana changes included with this update, see <a href="https://community.grafana.com/t/changelog-updates-in-grafana-11-1-8/134843">Grafana&rsquo;s 11.1.8 changelog</a> and <a href="https://grafana.com/docs/grafana/latest/whatsnew/">Grafana release highlights</a>.</p>
-<h4 id="improved-navigation">Improved navigation<a class="headerlink" href="#improved-navigation" title="Permanent link">&para;</a></h4>
+<h4 id="improved-navigation">Improved navigation<a data-markdown-ignore class="headerlink" href="#improved-navigation" title="Permanent link">&para;</a></h4>
 <p>PMM now includes a revamped header with search, breadcrumbs, and a reorganized menu that groups related tools together, making it easier to navigate PMM&rsquo;s features and find what you need:</p>
 <p><img alt="New Dashboard page" src="../images/Navigation_Dashboard.png" /></p>
-<h4 id="improved-alerting-workflow">Improved Alerting workflow<a class="headerlink" href="#improved-alerting-workflow" title="Permanent link">&para;</a></h4>
+<h4 id="improved-alerting-workflow">Improved Alerting workflow<a data-markdown-ignore class="headerlink" href="#improved-alerting-workflow" title="Permanent link">&para;</a></h4>
 <p>Leveraging the new Grafana user interface updates, we&rsquo;ve taken the opportunity to refine the workflow for creating alerts from the <strong>Alert Rules</strong> and <strong>Alert Rule Templates</strong> pages.</p>
 <p>You&rsquo;ll notice separate, more visible options for creating different types of alert rules, cutting down on unnecessary steps and making it easier to manage various alert rules, templates, and configurations:</p>
 <p><img alt="New Alerts rule page" src="../images/Grafana_Alerting.png" /></p>
-<h4 id="simplified-administration-settings-with-dedicated-menus">Simplified administration settings with dedicated menus<a class="headerlink" href="#simplified-administration-settings-with-dedicated-menus" title="Permanent link">&para;</a></h4>
+<h4 id="simplified-administration-settings-with-dedicated-menus">Simplified administration settings with dedicated menus<a data-markdown-ignore class="headerlink" href="#simplified-administration-settings-with-dedicated-menus" title="Permanent link">&para;</a></h4>
 <p>Administration settings are now easier to manage with the new <strong>Administration</strong> menu. This menu brings together all Grafana-related configurations and account management options that were previously scattered across the general <strong>Configuration</strong> section. This change helps administrators locate and manage Grafana-specific settings more efficiently.</p>
 <p>Additionally, all PMM settings and inventory options are now grouped under a new <strong>PMM Configuration</strong> menu. This centralizes access to all PMM-related configurations, making it simpler for users to handle their PMM setup.</p>
 <p>These improvements make navigating easier and more organized, so you can quickly find and adjust settings for Grafana and PMM.</p>
-<h2 id="monitoring-improvements">Monitoring improvements<a class="headerlink" href="#monitoring-improvements" title="Permanent link">&para;</a></h2>
-<h3 id="added-monitoring-support-for-default-postgresql-database">Added monitoring support for default PostgreSQL database<a class="headerlink" href="#added-monitoring-support-for-default-postgresql-database" title="Permanent link">&para;</a></h3>
+<h2 id="monitoring-improvements">Monitoring improvements<a data-markdown-ignore class="headerlink" href="#monitoring-improvements" title="Permanent link">&para;</a></h2>
+<h3 id="added-monitoring-support-for-default-postgresql-database">Added monitoring support for default PostgreSQL database<a data-markdown-ignore class="headerlink" href="#added-monitoring-support-for-default-postgresql-database" title="Permanent link">&para;</a></h3>
 <p>PMM now provides full monitoring support for the default <code>postgres</code> database on PostgreSQL instances, with metrics displayed across Query Analytics (QAN).</p>
 <p>This enhancement resolves a previous visibility gap where database activity was hidden when applications used the default database. </p>
 <p>While using the default database for applications is not recommended, PMM 3 ensures comprehensive visibility, empowering teams to identify and address this practice proactively and maintain better database management.</p>
-<h3 id="added-oplog-generation-rate-panel-to-mongodb-dashboards">Added Oplog generation rate panel to MongoDB dashboards<a class="headerlink" href="#added-oplog-generation-rate-panel-to-mongodb-dashboards" title="Permanent link">&para;</a></h3>
+<h3 id="added-oplog-generation-rate-panel-to-mongodb-dashboards">Added Oplog generation rate panel to MongoDB dashboards<a data-markdown-ignore class="headerlink" href="#added-oplog-generation-rate-panel-to-mongodb-dashboards" title="Permanent link">&para;</a></h3>
 <p>The <strong>MongoDB Sharded Cluster Summary</strong> and <strong>MongoDB ReplSet Summary</strong> dashboards now include an <strong>Oplog GB/Hour</strong> panel showing the oplog generation rate per hour in a column format.</p>
 <p>The panel is located in the <strong>Replication</strong> section, helping you monitor oplog generation alongside other replication metrics for better visibility into your database replication patterns:</p>
 <p><img alt="New Oplog panel" src="../images/OplogGBperHour.png" /></p>
-<h3 id="general-availability-of-mongodb-router-summary-dashboard">General availability of MongoDB Router Summary dashboard<a class="headerlink" href="#general-availability-of-mongodb-router-summary-dashboard" title="Permanent link">&para;</a></h3>
+<h3 id="general-availability-of-mongodb-router-summary-dashboard">General availability of MongoDB Router Summary dashboard<a data-markdown-ignore class="headerlink" href="#general-availability-of-mongodb-router-summary-dashboard" title="Permanent link">&para;</a></h3>
 <p>The <a href="../reference/dashboards/dashboard-mongodb-router-summary.html">MongoDB Router Summary</a>, initially introduced as an experimental dashboard in PMM 2, is now generally available in PMM 3. This dashboard provides comprehensive monitoring for MongoS routers in sharded MongoDB clusters, offering insights into MongoS availability, version details and resource utilization. </p>
 <p>You can access this dashboard at <strong>MongoDB &gt; High availability &gt; Router summary</strong>.</p>
 <p><img alt="MongoDB_Router_Summary dashboard GAed" src="../images/MongoDB_Router_Summary.png" /></p>
-<h3 id="tech-preview-support-for-psmdb-and-community-mongodb-80">[Tech Preview] Support for PSMDB  and Community MongoDB 8.0<a class="headerlink" href="#tech-preview-support-for-psmdb-and-community-mongodb-80" title="Permanent link">&para;</a></h3>
+<h3 id="tech-preview-support-for-psmdb-and-community-mongodb-80">[Tech Preview] Support for PSMDB  and Community MongoDB 8.0<a data-markdown-ignore class="headerlink" href="#tech-preview-support-for-psmdb-and-community-mongodb-80" title="Permanent link">&para;</a></h3>
 <p>The latest version of MongoDB, along with <a href="https://docs.percona.com/percona-server-for-mongodb/">Percona Server for MongoDB 8.0</a>, brings <a href="https://www.mongodb.com/docs/manual/release-notes/8.0/">numerous improvements and significant performance enhancements</a>.
 In this version of PMM, we are also adding support for MongoDB 8, allowing MongoDB users to monitor their new version and observe its performance impact.</p>
 <p>This includes updates to <code>mongodb_exporter</code> to accommodate PSMDB 8.0&rsquo;s revised metrics structure and renamed metrics (e.g., <code>wiredTiger.concurrentTransactions</code> is now <code>queues.execution</code>).</p>
 <p>This enhances monitoring, particularly for sharded cluster deployments, and requires PMM Agent version 2.43.1 or later.</p>
 <p>Keep in mind that some dashboard metrics may need further updates to fully support MongoDB 8.0&rsquo;s new format.</p>
-<h3 id="qan-improvements">QAN improvements<a class="headerlink" href="#qan-improvements" title="Permanent link">&para;</a></h3>
-<h4 id="increased-query-length-limit-for-mongodb-in-qan">Increased query length limit for MongoDB in QAN<a class="headerlink" href="#increased-query-length-limit-for-mongodb-in-qan" title="Permanent link">&para;</a></h4>
+<h3 id="qan-improvements">QAN improvements<a data-markdown-ignore class="headerlink" href="#qan-improvements" title="Permanent link">&para;</a></h3>
+<h4 id="increased-query-length-limit-for-mongodb-in-qan">Increased query length limit for MongoDB in QAN<a data-markdown-ignore class="headerlink" href="#increased-query-length-limit-for-mongodb-in-qan" title="Permanent link">&para;</a></h4>
 <p>For MongoDB queries, the default maximum query length in Query Analytics (QAN) is now 4096 characters (up from 2048).
 This better supports long queries and aggregation pipelines while reducing truncation errors. Other databases retain the 2048-character limit.</p>
-<h4 id="enhanced-mysql-slowlog-query-identification">Enhanced MySQL SlowLog query identification<a class="headerlink" href="#enhanced-mysql-slowlog-query-identification" title="Permanent link">&para;</a></h4>
+<h4 id="enhanced-mysql-slowlog-query-identification">Enhanced MySQL SlowLog query identification<a data-markdown-ignore class="headerlink" href="#enhanced-mysql-slowlog-query-identification" title="Permanent link">&para;</a></h4>
 <p>Improved MySQL Slow Log query identification by extending the query ID length from 16 to 32 characters. This reduces the likelihood of ID collisions and ensures more accurate and reliable QAN results.</p>
-<h2 id="breaking-changes-and-deprecations">Breaking changes and deprecations<a class="headerlink" href="#breaking-changes-and-deprecations" title="Permanent link">&para;</a></h2>
-<h3 id="oracle-enterprise-linux-9-images-only">Oracle Enterprise Linux 9 images only<a class="headerlink" href="#oracle-enterprise-linux-9-images-only" title="Permanent link">&para;</a></h3>
+<h2 id="breaking-changes-and-deprecations">Breaking changes and deprecations<a data-markdown-ignore class="headerlink" href="#breaking-changes-and-deprecations" title="Permanent link">&para;</a></h2>
+<h3 id="oracle-enterprise-linux-9-images-only">Oracle Enterprise Linux 9 images only<a data-markdown-ignore class="headerlink" href="#oracle-enterprise-linux-9-images-only" title="Permanent link">&para;</a></h3>
 <p>With Enterprise Linux 7 (EL7) approaching its end-of-life date, we&rsquo;ve made sure that PMM 3 exclusively uses Oracle Enterprise Linux 9 (EL9) as the base system for all PMM images.</p>
 <p>We began this transition from CentOS 7 to EL9 with the latest PMM 2 releases, and now with PMM 3, we are no longer building Docker containers, AMIs, or OVFs based on EL7.</p>
 <p>By moving to EL9, we ensure that PMM is built on most recent library versions and stays compatible with new technologies. Moreover, EL9 grants access to faster upstream responses to issues, particularly those concerning security, so that your PMM setup remains up-to-date and secure.</p>
 <p><strong>Due to this change, PMM 3 cannot be started on host servers running EL7</strong>.</p>
-<h3 id="finalized-dbaas-migration-to-percona-everest">Finalized DBaaS migration to Percona Everest<a class="headerlink" href="#finalized-dbaas-migration-to-percona-everest" title="Permanent link">&para;</a></h3>
+<h3 id="finalized-dbaas-migration-to-percona-everest">Finalized DBaaS migration to Percona Everest<a data-markdown-ignore class="headerlink" href="#finalized-dbaas-migration-to-percona-everest" title="Permanent link">&para;</a></h3>
 <p>In previous PMM releases, the Database as a Service (DBaaS) functionality has been gradually transferred to <a href="https://www.percona.com/resources/percona-everest">Percona Everest</a>, an open source cloud-native database platform that solves the challenge of public cloud DBaaS vendor lock-in.</p>
 <p>With Percona Everest, you gain the ability to provision and oversee highly performant database clusters on the infrastructure you manage, whether it&rsquo;s your preferred cloud environment or on-premises. This empowerment extends to regaining control over critical aspects such as data access, database configuration, and the costs associated with cloud-based database operations.</p>
 <p>While PMM 2.x versions continue to support existing DBaaS functionality, PMM 3 marks the complete deprecation of this feature, removing all references to DBaaS.</p>
 <p>If you are an existing PMM user who relies on DBaaS functionality, we encourage you to explore Percona Everest and leverage its advanced features for database deployment. Percona Everest also integrates with PMM to provide monitoring capabilities for your database infrastructure.</p>
 <p>To learn more about integrating Percona Everest with PMM and adding monitoring endpoints, see <a href="https://docs.percona.com/everest/use/monitor_endpoints.html">Add monitoring endpoints in the Everest documentation</a>.</p>
-<h3 id="finalized-integrated-alerting-deprecation-and-api-removal">Finalized Integrated Alerting deprecation and API removal<a class="headerlink" href="#finalized-integrated-alerting-deprecation-and-api-removal" title="Permanent link">&para;</a></h3>
+<h3 id="finalized-integrated-alerting-deprecation-and-api-removal">Finalized Integrated Alerting deprecation and API removal<a data-markdown-ignore class="headerlink" href="#finalized-integrated-alerting-deprecation-and-api-removal" title="Permanent link">&para;</a></h3>
 <p>This release completes the deprecation of Integrated Alerting started in PMM 2.31.0 by removing its remaining components and APIs:</p>
 <ul>
 <li>Removed all Integrated Alerting API endpoints, including <code>/v1/Settings/TestEmailAlertingSettings</code></li>
 <li>Removed Integrated Alerting-related fields from the PMM Settings API (<code>email_alerting_settings</code> and <code>slack_alerting_settings</code>)</li>
 </ul>
 <p>If you still have alert rules that haven&rsquo;t been migrated to Percona Alerting, use the <a href="https://github.com/percona/pmm/blob/v2/ia_migration.py">Integrated Alerting Migration Script</a> to migrate them. <a href="../alert/index.html">Percona Alerting</a> provides enhanced capabilities through Grafana&rsquo;s alerting infrastructure and pre-configured Alert Rule Templates.</p>
-<h3 id="breaking-api-changes">Breaking API changes<a class="headerlink" href="#breaking-api-changes" title="Permanent link">&para;</a></h3>
+<h3 id="breaking-api-changes">Breaking API changes<a data-markdown-ignore class="headerlink" href="#breaking-api-changes" title="Permanent link">&para;</a></h3>
 <p>This release introduces major breaking API changes:</p>
 <ul>
 <li>Database record identifiers no longer use prefixes (e.g., <code>/agent_id/</code>) and are now represented as plain UUIDs.</li>
@@ -17425,7 +17425,7 @@ This better supports long queries and aggregation pipelines while reducing trunc
 <li>Low-level Inventory API sections have been removed from documentation in favor of the Management API for inventory-related tasks.</li>
 </ul>
 <p>For detailed information about all these API changes and new endpoints, see the <a href="https://percona-pmm.readme.io/v3/reference/release-notes-3-0-0">PMM API documentation</a>. </p>
-<h3 id="new-upgrade-environment-variables">New upgrade environment variables<a class="headerlink" href="#new-upgrade-environment-variables" title="Permanent link">&para;</a></h3>
+<h3 id="new-upgrade-environment-variables">New upgrade environment variables<a data-markdown-ignore class="headerlink" href="#new-upgrade-environment-variables" title="Permanent link">&para;</a></h3>
 <p>When migrating from PMM 2 to PMM 3, you’ll need to update your environment variables to match the new naming convention. This is because PMM 3 introduces several important changes to improve consistency and clarity:</p>
 <ul>
 <li>environment variables now use PMM_ prefix</li>
@@ -17433,12 +17433,12 @@ This better supports long queries and aggregation pipelines while reducing trunc
 <li>removed deprecated variables</li>
 </ul>
 <p>To check the Migration reference table, see <a href="../install-pmm/install-pmm-server/deployment-options/docker/env_var.html#variables-for-migrating-from-pmm-v2-to-pmm-v3">Environment variables in PMM</a>.</p>
-<h3 id="grafana-angular-support-discontinuation">Grafana Angular support discontinuation<a class="headerlink" href="#grafana-angular-support-discontinuation" title="Permanent link">&para;</a></h3>
+<h3 id="grafana-angular-support-discontinuation">Grafana Angular support discontinuation<a data-markdown-ignore class="headerlink" href="#grafana-angular-support-discontinuation" title="Permanent link">&para;</a></h3>
 <p>Grafana will discontinue support for Angular starting with version 12, expected in 2025. This affects numerous panels and plugins, including but not limited to Graph and Table panels.</p>
 <p>We have already migrated many plugins to newer technologies and are actively working on the remaining components to ensure continued functionality. We recommend that you review all plugins in your dashboards and begin planning transitions to newer panel types where necessary.</p>
 <p>For the full list of affected plugins and guidance on migration, see <a href="https://grafana.com/docs/grafana/latest/developers/angular_deprecation/angular-plugins/">Grafana&rsquo;s official documentation</a> on Angular deprecation and plugin migration.</p>
 <p>We will provide regular updates on our migration progress in future releases to help you prepare for this change and modernize your dashboards.</p>
-<h2 id="component-upgrades">Component upgrades<a class="headerlink" href="#component-upgrades" title="Permanent link">&para;</a></h2>
+<h2 id="component-upgrades">Component upgrades<a data-markdown-ignore class="headerlink" href="#component-upgrades" title="Permanent link">&para;</a></h2>
 <p>We&rsquo;ve upgraded following PMM components to their latest stable versions to enhance functionality, security, and performance:</p>
 <ul>
 <li><strong>Grafana 11.1.8</strong>: Includes significant improvements over the previous version 9.2.20 integration in PMM 2.</li>
@@ -17446,7 +17446,7 @@ This better supports long queries and aggregation pipelines while reducing trunc
 <li><strong>ClickHouse Datasource plugin</strong>: Updated to address security vulnerabilities and maintain system integrity. This update ensures continued reliable operation of ClickHouse-related dashboards.</li>
 <li><strong>ClickHouse-go driver</strong>: Upgraded QAN to use version 2 of the driver, improving database connectivity and performance.</li>
 </ul>
-<h2 id="improvements">Improvements<a class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
+<h2 id="improvements">Improvements<a data-markdown-ignore class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-13399">PMM-13399</a> - PMM Client packages (DEB, RPM, and tarball) now include the Nomad binary, laying the foundation for expanded functionality in future PMM releases.<br />
@@ -17474,7 +17474,7 @@ While the Nomad binary is now included and properly configured within the PMM Cl
 <p><a href="https://perconadev.atlassian.net/browse/PMM-11216">PMM-11216</a> - Added ability to upgrade PMM Server between different version tags, enabling more flexible version management for Docker-based deployments.</p>
 </li>
 </ul>
-<h2 id="fixed-issues">Fixed issues<a class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
+<h2 id="fixed-issues">Fixed issues<a data-markdown-ignore class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-13122">PMM-13122</a> - Fixed navigation between pages to properly maintain selected service names and timeframes when switching between different dashboards and metrics views.</p>

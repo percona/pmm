@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/remove_container_podman.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/remove_container_podman.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/remove_container_podman.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16208,7 +16208,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="remove-pmm-server-podman-container">Remove PMM Server Podman container<a class="headerlink" href="#remove-pmm-server-podman-container" title="Permanent link">&para;</a></h1>
+<h1 id="remove-pmm-server-podman-container">Remove PMM Server Podman container<a data-markdown-ignore class="headerlink" href="#remove-pmm-server-podman-container" title="Permanent link">&para;</a></h1>
 <p>Remove the PMM Server Podman container, images, and data when you no longer need this installation or want to perform a complete reinstallation.</p>
 <div class="admonition danger alert alert-danger">
 <p class="admonition-title">Data loss warning</p>
@@ -16218,7 +16218,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>Stop the PMM Server service:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
 
 <span class="c1"># Wait for container to stop completely</span>
 podman<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--condition<span class="o">=</span>stopped<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">true</span>
@@ -16227,32 +16227,32 @@ sleep<span class="w"> </span><span class="m">10</span>
 </li>
 <li>
 <p>Remove the PMM data volume:</p>
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>--force<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>--force<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Remove the PMM Server images:</p>
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span>rmi<span class="w"> </span><span class="k">$(</span>podman<span class="w"> </span>images<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">&quot;pmm-server&quot;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="o">{</span><span class="s1">&#39;print $3&#39;</span><span class="o">}</span><span class="k">)</span>
+<div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span>rmi<span class="w"> </span><span class="k">$(</span>podman<span class="w"> </span>images<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">&quot;pmm-server&quot;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="o">{</span><span class="s1">&#39;print $3&#39;</span><span class="o">}</span><span class="k">)</span>
 </code></pre></div>
 </li>
 <li>
 <p>Disable the systemd service:
-    <div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>disable<span class="w"> </span>pmm-server
+    <div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>disable<span class="w"> </span>pmm-server
 </code></pre></div></p>
 </li>
 <li>
 <p>Optionally, remove service files:
-    <div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>%h/.config/systemd/user/pmm-server.service
+    <div class="language-sh highlight"><pre><span></span><code>rm<span class="w"> </span>-f<span class="w"> </span>%h/.config/systemd/user/pmm-server.service
 rm<span class="w"> </span>-f<span class="w"> </span>%h/.config/systemd/user/pmm-server.env
 </code></pre></div></p>
 </li>
 <li>
 <p>If you no longer need it, remove the PMM network:
-    <div class="highlight"><pre><span></span><code>podman<span class="w"> </span>network<span class="w"> </span>rm<span class="w"> </span>pmm_default
+    <div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span>network<span class="w"> </span>rm<span class="w"> </span>pmm_default
 </code></pre></div></p>
 </li>
 </ol>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="index.html">Install PMM Server with Podman</a></li>
 <li><a href="backup_container_podman.html">Back up PMM Server Podman container</a> </li>

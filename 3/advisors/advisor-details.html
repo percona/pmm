@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/advisor-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/advisor-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/advisor-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16424,10 +16424,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="list-of-advisors-and-checks">List of advisors and checks<a class="headerlink" href="#list-of-advisors-and-checks" title="Permanent link">&para;</a></h1>
+<h1 id="list-of-advisors-and-checks">List of advisors and checks<a data-markdown-ignore class="headerlink" href="#list-of-advisors-and-checks" title="Permanent link">&para;</a></h1>
 <p>Use this list to find a built-in Advisor check and learn what it finds. Each check runs on one type of database: MySQL, PostgreSQL or MongoDB. To see how to fix what a check finds, click its summary. To check for something that no built-in check covers, <a href="develop-advisor-checks.html">develop your own check</a>.</p>
 <p>The checks are grouped by the same categories that <strong>Advisors &gt; Catalog</strong> uses: <a href="#connections">Connections</a>, <a href="#durability">Durability</a>, <a href="#logging">Logging</a>, <a href="#maintenance">Maintenance</a>, <a href="#performance">Performance</a>, <a href="#replication">Replication</a>, <a href="#resources">Resources</a>, <a href="#schema-indexes">Schema &amp; indexes</a>, <a href="#security">Security</a> and <a href="#versions">Versions</a>.</p>
-<h2 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
+<h2 id="connections">Connections<a data-markdown-ignore class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
 <p>Use these checks to catch connection limits that are set too high, and connection counts that approach the limit or spike suddenly, before clients start getting connection errors:</p>
 <table>
 <thead>
@@ -16477,7 +16477,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="durability">Durability<a class="headerlink" href="#durability" title="Permanent link">&para;</a></h2>
+<h2 id="durability">Durability<a data-markdown-ignore class="headerlink" href="#durability" title="Permanent link">&para;</a></h2>
 <p>Use these checks to make sure that committed data survives a crash. They flag a disabled journal, redo log, binary log or fsync, and settings that weaken data integrity:</p>
 <table>
 <thead>
@@ -16563,7 +16563,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="logging">Logging<a class="headerlink" href="#logging" title="Permanent link">&para;</a></h2>
+<h2 id="logging">Logging<a data-markdown-ignore class="headerlink" href="#logging" title="Permanent link">&para;</a></h2>
 <p>Use these checks to make sure that your databases log enough to diagnose problems, without logging so much that the logs grow out of control:</p>
 <table>
 <thead>
@@ -16613,7 +16613,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="maintenance">Maintenance<a class="headerlink" href="#maintenance" title="Permanent link">&para;</a></h2>
+<h2 id="maintenance">Maintenance<a data-markdown-ignore class="headerlink" href="#maintenance" title="Permanent link">&para;</a></h2>
 <p>Use these checks to keep your databases healthy over time. They flag bloat, fragmentation, vacuum settings, an approaching transaction ID wraparound and settings that wait for a restart:</p>
 <table>
 <thead>
@@ -16669,7 +16669,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
+<h2 id="performance">Performance<a data-markdown-ignore class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
 <p>Use these checks to find settings and workloads that slow down queries, such as ticket limits, a low cache hit ratio, temporary tables written to disk and InnoDB settings:</p>
 <table>
 <thead>
@@ -16749,7 +16749,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="replication">Replication<a class="headerlink" href="#replication" title="Permanent link">&para;</a></h2>
+<h2 id="replication">Replication<a data-markdown-ignore class="headerlink" href="#replication" title="Permanent link">&para;</a></h2>
 <p>Use these checks to make sure that replicas stay in sync and can take over. They flag replication lag, risky replica settings, a short oplog window and fragile topologies:</p>
 <table>
 <thead>
@@ -16829,7 +16829,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="resources">Resources<a class="headerlink" href="#resources" title="Permanent link">&para;</a></h2>
+<h2 id="resources">Resources<a data-markdown-ignore class="headerlink" href="#resources" title="Permanent link">&para;</a></h2>
 <p>Use these checks to make sure that each server has the CPU, memory, swap, storage layout and file settings that the database needs:</p>
 <table>
 <thead>
@@ -16909,7 +16909,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="schema-indexes">Schema &amp; indexes<a class="headerlink" href="#schema-indexes" title="Permanent link">&para;</a></h2>
+<h2 id="schema-indexes">Schema &amp; indexes<a data-markdown-ignore class="headerlink" href="#schema-indexes" title="Permanent link">&para;</a></h2>
 <p>Use these checks to find unused, inconsistent or oversized indexes, tables without a primary key and excessive sequential scans:</p>
 <table>
 <thead>
@@ -16965,7 +16965,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h2>
+<h2 id="security">Security<a data-markdown-ignore class="headerlink" href="#security" title="Permanent link">&para;</a></h2>
 <p>Use these checks to find weak access and password settings, risky users and privileges, and versions with known vulnerabilities:</p>
 <table>
 <thead>
@@ -17129,7 +17129,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="versions">Versions<a class="headerlink" href="#versions" title="Permanent link">&para;</a></h2>
+<h2 id="versions">Versions<a data-markdown-ignore class="headerlink" href="#versions" title="Permanent link">&para;</a></h2>
 <p>Use these checks to find database versions that have reached end of life, aren&rsquo;t supported or have a newer release, and outdated extensions:</p>
 <table>
 <thead>
@@ -17173,7 +17173,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="advisors.html">Run Advisor checks and review results</a></li>
 <li><a href="schedule-advisor-checks.html">Schedule Advisor checks</a></li>

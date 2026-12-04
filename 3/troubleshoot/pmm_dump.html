@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/pmm_dump.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/pmm_dump.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/pmm_dump.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16410,11 +16410,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="export-pmm-data-with-pmm-dump">Export PMM data with PMM Dump<a class="headerlink" href="#export-pmm-data-with-pmm-dump" title="Permanent link">&para;</a></h1>
+<h1 id="export-pmm-data-with-pmm-dump">Export PMM data with PMM Dump<a data-markdown-ignore class="headerlink" href="#export-pmm-data-with-pmm-dump" title="Permanent link">&para;</a></h1>
 <p>PMM data dumps are compressed tarball files containing a comprehensive export of your PMM metrics and QAN data collected by PMM Server.</p>
 <p>You can download these dataset files locally, or share them with Percona Support via an SFTP server. This enables you to share PMM data securely, which is especially useful when you need to troubleshoot PMM issues without providing access to your PMM instance.</p>
 <p>PMM3 enables you to generate datasets straight from PMM UI. PMM 2.41 or older use the <a href="https://docs.percona.com/pmm-dump-documentation/installation.html">standalone PMM Dump utility</a> instead.</p>
-<h2 id="access-requirements">Access requirements<a class="headerlink" href="#access-requirements" title="Permanent link">&para;</a></h2>
+<h2 id="access-requirements">Access requirements<a data-markdown-ignore class="headerlink" href="#access-requirements" title="Permanent link">&para;</a></h2>
 <p>PMM Dump access is restricted based on user roles:</p>
 <table>
 <thead>
@@ -16453,7 +16453,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p>If you cannot see the <strong>PMM Dump</strong> option under <strong>Help &gt; Help Center</strong> or receive access errors when trying to access it directly, check that your user account has the necessary permissions.</p>
-<h2 id="dump-contents">Dump contents<a class="headerlink" href="#dump-contents" title="Permanent link">&para;</a></h2>
+<h2 id="dump-contents">Dump contents<a data-markdown-ignore class="headerlink" href="#dump-contents" title="Permanent link">&para;</a></h2>
 <p>The <strong>dump.tar.gz</strong> dump file is a .TAR archive compressed via Gzip. Here&rsquo;s what&rsquo;s inside the folders it contains:</p>
 <ul>
 <li><strong>meta.json</strong>: metadata about the data dump</li>
@@ -16461,7 +16461,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>ch</strong>: Query Analytics (QAN) data stored in ClickHouse format, organized by row count</li>
 <li><strong>log.json</strong>: logs detailing the export and archive creation process. Passwords and credentials are automatically masked.</li>
 </ul>
-<h2 id="create-a-data-dump">Create a data dump<a class="headerlink" href="#create-a-data-dump" title="Permanent link">&para;</a></h2>
+<h2 id="create-a-data-dump">Create a data dump<a data-markdown-ignore class="headerlink" href="#create-a-data-dump" title="Permanent link">&para;</a></h2>
 <p class="power-number">To create a dump of your dataset:</p>
 <ol>
 <li>From the main menu, click <strong>Help &gt; PMM Dump &gt; Manage datasets</strong>. If you don&rsquo;t see PMM Dump in the menu, your user account may not have sufficient permissions.</li>
@@ -16472,14 +16472,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>(Optional) Toggle on <strong>Enable encryption</strong> to encrypt the dump file and enter a password in the <strong>Encryption password</strong>. PMM does not store it, and if you lose it you will need to create a new dump. See <a href="#encrypted-dumps">Encrypted dumps</a>.</li>
 <li>Click <strong>Create dataset</strong>. This will generate a data dump file and automatically record an entry in the PMM Dump table. From there, you can use the options available in the <strong>Options</strong> menu to send the dump file to Percona Support or download it locally for internal usage.</li>
 </ol>
-<h2 id="encrypted-dumps">Encrypted dumps<a class="headerlink" href="#encrypted-dumps" title="Permanent link">&para;</a></h2>
+<h2 id="encrypted-dumps">Encrypted dumps<a data-markdown-ignore class="headerlink" href="#encrypted-dumps" title="Permanent link">&para;</a></h2>
 <p>Encrypt your dump when you want to protect sensitive data before sharing it externally, for example when <a href="#send-a-data-dump-to-percona-support">sending a dump file to Percona Support</a>.</p>
 <p>When you encrypt a dump, PMM saves the file with an <code>.enc</code> suffix, for example <code>69d4df06-f87a-4cfe-aa7b-9a79d449a9b4.tar.gz.enc</code>. The encryption password is not stored by PMM so if you lose it, you will need to create a new dump.</p>
 <p>PMM encrypts dump files using AES-256-CTR. To decrypt a dump, use the <a href="https://docs.percona.com/pmm-dump-documentation/installation.html">pmm-dump CLI tool</a> or run the following <code>openssl</code> command:</p>
-<div class="highlight"><pre><span></span><code>openssl<span class="w"> </span>enc<span class="w"> </span>-d<span class="w"> </span>-aes-256-ctr<span class="w"> </span>-pbkdf2<span class="w"> </span>-in<span class="w"> </span>dump.tar.gz.enc<span class="w"> </span>-out<span class="w"> </span>dump.tar.gz
+<div class="language-bash highlight"><pre><span></span><code>openssl<span class="w"> </span>enc<span class="w"> </span>-d<span class="w"> </span>-aes-256-ctr<span class="w"> </span>-pbkdf2<span class="w"> </span>-in<span class="w"> </span>dump.tar.gz.enc<span class="w"> </span>-out<span class="w"> </span>dump.tar.gz
 </code></pre></div>
 <p>When importing a non-encrypted dump, pass the <code>--no-encryption</code> flag to the pmm-dump CLI tool to skip the password prompt.</p>
-<h2 id="send-a-data-dump-to-percona-support">Send a data dump to Percona Support<a class="headerlink" href="#send-a-data-dump-to-percona-support" title="Permanent link">&para;</a></h2>
+<h2 id="send-a-data-dump-to-percona-support">Send a data dump to Percona Support<a data-markdown-ignore class="headerlink" href="#send-a-data-dump-to-percona-support" title="Permanent link">&para;</a></h2>
 <p class="power-number">If you are a Percona Customer, you can securely share PMM data dumps with Percona Support via SFTP.</p>
 <ol>
 <li>From the main menu, go to <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11 18h2v-2h-2zm1-16A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2m0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8m0-14a4 4 0 0 0-4 4h2a2 2 0 0 1 2-2 2 2 0 0 1 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4"/></svg></span>  <strong>Help &gt; PMM Dump &gt; Manage datasets</strong>.</li>
@@ -16488,14 +16488,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Fill in the <a href="https://percona.service-now.com/percona?id=kb_article_view&amp;sysparm_article=KB0010247&amp;sys_kb_id=bebd04da87e329504035b8c9cebb35a7&amp;spa=1">details of the SFTP server</a>, then click <strong>Send</strong>.</li>
 <li>Update your Support ticket to let Percona know that you&rsquo;ve uploaded the dataset on the SFTP server.</li>
 </ol>
-<h2 id="troubleshoot-access-issues">Troubleshoot access issues<a class="headerlink" href="#troubleshoot-access-issues" title="Permanent link">&para;</a></h2>
-<h3 id="pmm-dump-is-missing-from-the-help-center">PMM Dump is missing from the Help Center<a class="headerlink" href="#pmm-dump-is-missing-from-the-help-center" title="Permanent link">&para;</a></h3>
+<h2 id="troubleshoot-access-issues">Troubleshoot access issues<a data-markdown-ignore class="headerlink" href="#troubleshoot-access-issues" title="Permanent link">&para;</a></h2>
+<h3 id="pmm-dump-is-missing-from-the-help-center">PMM Dump is missing from the Help Center<a data-markdown-ignore class="headerlink" href="#pmm-dump-is-missing-from-the-help-center" title="Permanent link">&para;</a></h3>
 <p>Verify that your account has the Admin role or Grafana Admin privileges. Editor and Viewer roles without Grafana Admin cannot access this feature.</p>
-<h3 id="dump-creation-fails-with-failed-to-compose-meta-error">Dump creation fails with &ldquo;Failed to compose meta error&rdquo;<a class="headerlink" href="#dump-creation-fails-with-failed-to-compose-meta-error" title="Permanent link">&para;</a></h3>
+<h3 id="dump-creation-fails-with-failed-to-compose-meta-error">Dump creation fails with &ldquo;Failed to compose meta error&rdquo;<a data-markdown-ignore class="headerlink" href="#dump-creation-fails-with-failed-to-compose-meta-error" title="Permanent link">&para;</a></h3>
 <p>Enable the <strong>Ignore load</strong> option on the <strong>PMM Dump &gt; Export new datasheet</strong> page before creating the dataset.</p>
-<h3 id="access-denied-messages-appear">Access denied messages appear<a class="headerlink" href="#access-denied-messages-appear" title="Permanent link">&para;</a></h3>
+<h3 id="access-denied-messages-appear">Access denied messages appear<a data-markdown-ignore class="headerlink" href="#access-denied-messages-appear" title="Permanent link">&para;</a></h3>
 <p>Your account lacks the permissions required for PMM Dump. Contact your administrator to request access.</p>
-<h3 id="password-prompt-appears-when-importing-a-non-encrypted-dump">Password prompt appears when importing a non-encrypted dump<a class="headerlink" href="#password-prompt-appears-when-importing-a-non-encrypted-dump" title="Permanent link">&para;</a></h3>
+<h3 id="password-prompt-appears-when-importing-a-non-encrypted-dump">Password prompt appears when importing a non-encrypted dump<a data-markdown-ignore class="headerlink" href="#password-prompt-appears-when-importing-a-non-encrypted-dump" title="Permanent link">&para;</a></h3>
 <p>Pass the <code>--no-encryption</code> flag to the <code>pmm-dump</code> CLI tool to skip the password prompt.</p>
 
 

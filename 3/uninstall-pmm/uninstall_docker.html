@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/uninstall-pmm/uninstall_docker.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/uninstall-pmm/uninstall_docker.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/uninstall-pmm/uninstall_docker.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16202,13 +16202,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="uninstall-pmm-client-using-docker-container">Uninstall PMM Client using Docker container<a class="headerlink" href="#uninstall-pmm-client-using-docker-container" title="Permanent link">&para;</a></h1>
+<h1 id="uninstall-pmm-client-using-docker-container">Uninstall PMM Client using Docker container<a data-markdown-ignore class="headerlink" href="#uninstall-pmm-client-using-docker-container" title="Permanent link">&para;</a></h1>
 <p>Completely remove the PMM Client Docker container, image, and client services configuration data.</p>
 <div class="admonition warning">
 <p class="admonition-title">Data loss warning</p>
 <p>This permanently removes PMM Server and all monitoring data. Ensure you have backed up any important data before uninstalling.</p>
 </div>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="unregister_client.html">Unregister PMM Client</a> from PMM Server</li>
 <li>Docker access on the system</li>
@@ -16217,22 +16217,22 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>Stop the pmm-client container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-client
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-client
 </code></pre></div>
 </li>
 <li>
 <p>Remove the container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-client
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rm<span class="w"> </span>pmm-client
 </code></pre></div>
 </li>
 <li>
 <p>Remove the PMM Client image:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rmi<span class="w"> </span><span class="k">$(</span>docker<span class="w"> </span>images<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">&quot;percona/pmm-client&quot;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="o">{</span><span class="s1">&#39;print $3&#39;</span><span class="o">}</span><span class="k">)</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rmi<span class="w"> </span><span class="k">$(</span>docker<span class="w"> </span>images<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">&quot;percona/pmm-client&quot;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>awk<span class="w"> </span><span class="o">{</span><span class="s1">&#39;print $3&#39;</span><span class="o">}</span><span class="k">)</span>
 </code></pre></div>
 </li>
 <li>
 <p>Remove the data volume:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>pmm-client-data
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>pmm-client-data
 </code></pre></div>
 </li>
 </ol>

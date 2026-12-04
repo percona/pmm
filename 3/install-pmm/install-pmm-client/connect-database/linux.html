@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/linux.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/linux.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/connect-database/linux.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16272,8 +16272,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="connect-linux-databases-to-pmm">Connect Linux databases to PMM<a class="headerlink" href="#connect-linux-databases-to-pmm" title="Permanent link">&para;</a></h1>
-<h2 id="supported-linux-distributions">Supported Linux distributions<a class="headerlink" href="#supported-linux-distributions" title="Permanent link">&para;</a></h2>
+<h1 id="connect-linux-databases-to-pmm">Connect Linux databases to PMM<a data-markdown-ignore class="headerlink" href="#connect-linux-databases-to-pmm" title="Permanent link">&para;</a></h1>
+<h2 id="supported-linux-distributions">Supported Linux distributions<a data-markdown-ignore class="headerlink" href="#supported-linux-distributions" title="Permanent link">&para;</a></h2>
 <p>PMM Client supports collecting system metrics from various Linux distributions:</p>
 <ul>
 <li>Red Hat/CentOS/Oracle Linux 8, 9 and 10</li>
@@ -16281,11 +16281,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Debian 12 (Bookworm) and 13 (Trixie)</li>
 <li>Ubuntu 22.04 (Jammy), 24.04 (Noble) and 26.04 (Resolute)</li>
 </ul>
-<h2 id="add-linux-monitoring">Add Linux monitoring<a class="headerlink" href="#add-linux-monitoring" title="Permanent link">&para;</a></h2>
+<h2 id="add-linux-monitoring">Add Linux monitoring<a data-markdown-ignore class="headerlink" href="#add-linux-monitoring" title="Permanent link">&para;</a></h2>
 <p>When you register a node using the PMM Client, system metrics collection is enabled by default:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://admin:admin@pmm-server-ip:443
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://admin:admin@pmm-server-ip:443
 </code></pre></div>
-<h2 id="viewing-linux-metrics">Viewing Linux metrics<a class="headerlink" href="#viewing-linux-metrics" title="Permanent link">&para;</a></h2>
+<h2 id="viewing-linux-metrics">Viewing Linux metrics<a data-markdown-ignore class="headerlink" href="#viewing-linux-metrics" title="Permanent link">&para;</a></h2>
 <p class="power-number">To view collected Linux metrics:</p>
 <ol>
 <li>Go to the <strong>Operating system &gt; Overview</strong> dashboard.</li>
@@ -16302,7 +16302,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 </li>
 </ol>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../index.html">Install PMM Client</a></li>
 <li><a href="../../../reference/dashboards/dashboard-node-summary.html">Operating System dashboard reference</a></li>

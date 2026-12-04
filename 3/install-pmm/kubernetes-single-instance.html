@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/kubernetes-single-instance.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/kubernetes-single-instance.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/kubernetes-single-instance.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16292,11 +16292,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="understand-pmm-on-a-kubernetes-single-instance">Understand PMM on a Kubernetes single instance<a class="headerlink" href="#understand-pmm-on-a-kubernetes-single-instance" title="Permanent link">&para;</a></h1>
+<h1 id="understand-pmm-on-a-kubernetes-single-instance">Understand PMM on a Kubernetes single instance<a data-markdown-ignore class="headerlink" href="#understand-pmm-on-a-kubernetes-single-instance" title="Permanent link">&para;</a></h1>
 <p>A Kubernetes single instance runs PMM Server as one pod. If it fails or the node it runs on goes down, Kubernetes restarts it on a healthy node automatically. </p>
 <p>Monitoring is interrupted for 2–5 minutes during recovery. PMM Clients cache metrics locally during that time and resend them once PMM comes back.</p>
 <p>If you don&rsquo;t have Kubernetes, run PMM Server with <code>--restart always</code> and <a href="install-pmm-server/deployment-options/docker/index.html">Docker will restart it automatically after crashes or reboots</a>.</p>
-<h3 id="key-benefits">Key benefits<a class="headerlink" href="#key-benefits" title="Permanent link">&para;</a></h3>
+<h3 id="key-benefits">Key benefits<a data-markdown-ignore class="headerlink" href="#key-benefits" title="Permanent link">&para;</a></h3>
 <p>Running PMM Server on Kubernetes gives you automatic recovery without the complexity of an HA Cluster:</p>
 <ul>
 <li>Kubernetes reschedules failed pods to healthy nodes without manual intervention</li>
@@ -16304,10 +16304,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Liveness and readiness probes ensure only healthy instances receive traffic</li>
 <li>Easier to manage than a distributed HA Cluster</li>
 </ul>
-<h3 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h3>
+<h3 id="how-it-works">How it works<a data-markdown-ignore class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h3>
 <p>Kubernetes watches your PMM deployment and fixes problems automatically. If a pod crashes or a node fails, Kubernetes restarts it on a healthy node within a few minutes.</p>
 <p>Your persistent volume keeps all your data safe and it stays attached when the pod moves. Your PMM clients cache metrics locally during the restart and resend them once PMM comes back up.</p>
-<h3 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h3>
+<h3 id="limitations">Limitations<a data-markdown-ignore class="headerlink" href="#limitations" title="Permanent link">&para;</a></h3>
 <p>A Kubernetes single instance has no redundancy and no load distribution:</p>
 <ul>
 <li>2–5 minutes of monitoring downtime during pod rescheduling</li>
@@ -16315,9 +16315,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Single PMM instance handles all traffic with no load distribution</li>
 </ul>
 <p>This option is suitable for production environments that can tolerate a brief monitoring gap during recovery.</p>
-<h2 id="choose-your-deployment-type">Choose your deployment type<a class="headerlink" href="#choose-your-deployment-type" title="Permanent link">&para;</a></h2>
+<h2 id="choose-your-deployment-type">Choose your deployment type<a data-markdown-ignore class="headerlink" href="#choose-your-deployment-type" title="Permanent link">&para;</a></h2>
 <p>If a 2–5 minute recovery window is acceptable, a Kubernetes single instance is the simpler choice. For a full comparison with PMM HA Cluster, see <a href="HA.html">Choose your HA deployment</a>.</p>
-<h2 id="get-started">Get started<a class="headerlink" href="#get-started" title="Permanent link">&para;</a></h2>
+<h2 id="get-started">Get started<a data-markdown-ignore class="headerlink" href="#get-started" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="install-kubernetes-single-instance.html">Install Kubernetes single instance</a></li>
 <li><a href="install-HA-clustered.html">Install HA Cluster</a></li>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-router-summary.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-router-summary.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-router-summary.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16670,60 +16670,60 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-router-summary">MongoDB Router Summary<a class="headerlink" href="#mongodb-router-summary" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-router-summary">MongoDB Router Summary<a data-markdown-ignore class="headerlink" href="#mongodb-router-summary" title="Permanent link">&para;</a></h1>
 <p>This dashboard monitors mongos router nodes in a sharded MongoDB cluster, covering router availability, resource usage, and query activity. Use it to confirm your routing layer is healthy and to identify routers under load.</p>
 <p><img alt="MongoDB Router Summary" src="../../images/MongoDB_Router_Summary.png" /></p>
-<h2 id="current-topology">Current Topology<a class="headerlink" href="#current-topology" title="Permanent link">&para;</a></h2>
-<h3 id="routers">Routers<a class="headerlink" href="#routers" title="Permanent link">&para;</a></h3>
+<h2 id="current-topology">Current Topology<a data-markdown-ignore class="headerlink" href="#current-topology" title="Permanent link">&para;</a></h2>
+<h3 id="routers">Routers<a data-markdown-ignore class="headerlink" href="#routers" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current status of each mongos router. Green means the router is UP and reachable. Red means it is DOWN or unreachable.</p>
 <p>Use this for an instant view of routing layer health across the cluster. Any red hexagon means a router is offline and clients connecting through it will fail.</p>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<h3 id="cpu-usage">CPU Usage<a class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h3>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h3 id="cpu-usage">CPU Usage<a data-markdown-ignore class="headerlink" href="#cpu-usage" title="Permanent link">&para;</a></h3>
 <p>Shows current CPU utilization as a gauge from 0 to 100%. Turns orange at 80% and red at 90%.</p>
-<h3 id="memory-used">Memory Used<a class="headerlink" href="#memory-used" title="Permanent link">&para;</a></h3>
+<h3 id="memory-used">Memory Used<a data-markdown-ignore class="headerlink" href="#memory-used" title="Permanent link">&para;</a></h3>
 <p>Shows the percentage of total host memory currently in use. Turns orange at 80% and red at 90%.</p>
-<h3 id="disk-io-utilization">Disk IO Utilization<a class="headerlink" href="#disk-io-utilization" title="Permanent link">&para;</a></h3>
+<h3 id="disk-io-utilization">Disk IO Utilization<a data-markdown-ignore class="headerlink" href="#disk-io-utilization" title="Permanent link">&para;</a></h3>
 <p>Shows the percentage of elapsed time the disk was busy servicing read or write requests.</p>
 <p>A value approaching 100% over sustained periods suggests disk saturation. For storage that supports parallelism (SSDs, NVMe, RAID), high values do not always indicate a problem. Check I/O latency and queue depth alongside this value for a full picture.</p>
-<h3 id="disk-space-utilization">Disk Space Utilization<a class="headerlink" href="#disk-space-utilization" title="Permanent link">&para;</a></h3>
+<h3 id="disk-space-utilization">Disk Space Utilization<a data-markdown-ignore class="headerlink" href="#disk-space-utilization" title="Permanent link">&para;</a></h3>
 <p>Shows how much of the host filesystem is currently in use. Turns orange at 80% and red at 90%.</p>
 <p>Watch this to prevent disk full conditions that would disrupt the router.</p>
-<h3 id="disk-iops">Disk IOPS<a class="headerlink" href="#disk-iops" title="Permanent link">&para;</a></h3>
+<h3 id="disk-iops">Disk IOPS<a data-markdown-ignore class="headerlink" href="#disk-iops" title="Permanent link">&para;</a></h3>
 <p>Shows current read and write operations per second on the host disk.</p>
 <p>Spikes in IOPS can indicate increased query routing load or background processes competing for disk.</p>
-<h3 id="network-traffic">Network Traffic<a class="headerlink" href="#network-traffic" title="Permanent link">&para;</a></h3>
+<h3 id="network-traffic">Network Traffic<a data-markdown-ignore class="headerlink" href="#network-traffic" title="Permanent link">&para;</a></h3>
 <p>Shows current inbound and outbound network throughput in bytes per second, excluding loopback traffic. Click to open <strong>Network Details</strong> for this node.</p>
-<h3 id="uptime">Uptime<a class="headerlink" href="#uptime" title="Permanent link">&para;</a></h3>
+<h3 id="uptime">Uptime<a data-markdown-ignore class="headerlink" href="#uptime" title="Permanent link">&para;</a></h3>
 <p>Shows how long the mongos process has been running since its last restart. Red means under 5 minutes, orange means 5 minutes to 1 hour, green means over 1 hour.</p>
 <p>A recent restart may indicate a crash or planned maintenance. Mongos routers are stateless, so a restart is less disruptive than a mongod restart, but it still interrupts any in-flight connections.</p>
-<h3 id="version">Version<a class="headerlink" href="#version" title="Permanent link">&para;</a></h3>
+<h3 id="version">Version<a data-markdown-ignore class="headerlink" href="#version" title="Permanent link">&para;</a></h3>
 <p>Shows the mongos version running on the selected service.</p>
 <p>Check this after upgrades to confirm all routers are running the expected version.</p>
-<h2 id="details">Details<a class="headerlink" href="#details" title="Permanent link">&para;</a></h2>
-<h3 id="command-operations">Command Operations<a class="headerlink" href="#command-operations" title="Permanent link">&para;</a></h3>
+<h2 id="details">Details<a data-markdown-ignore class="headerlink" href="#details" title="Permanent link">&para;</a></h2>
+<h3 id="command-operations">Command Operations<a data-markdown-ignore class="headerlink" href="#command-operations" title="Permanent link">&para;</a></h3>
 <p>Shows operation rates per second, broken down by type: query, insert, update, delete, getmore, replicated write operations, and TTL index document deletions.</p>
 <p>Use this to understand the workload being routed. A spike in any operation type can help correlate with latency increases in <strong>Operation Latencies</strong>.</p>
-<h3 id="queued-operations">Queued Operations<a class="headerlink" href="#queued-operations" title="Permanent link">&para;</a></h3>
+<h3 id="queued-operations">Queued Operations<a data-markdown-ignore class="headerlink" href="#queued-operations" title="Permanent link">&para;</a></h3>
 <p>Shows the number of operations waiting to acquire a lock, broken down by read and write queues.</p>
 <p>Any value above zero means lock contention is occurring. A queue that stays elevated points to long-running write operations blocking other work.</p>
-<h3 id="operation-latencies">Operation Latencies<a class="headerlink" href="#operation-latencies" title="Permanent link">&para;</a></h3>
+<h3 id="operation-latencies">Operation Latencies<a data-markdown-ignore class="headerlink" href="#operation-latencies" title="Permanent link">&para;</a></h3>
 <p>Shows average operation latency in microseconds over time, broken down by operation type: reads, writes, and commands.</p>
 <p>Rising read latency alongside normal write latency usually points to a query or index problem on the shards. If all operation types are elevated, look at resource contention on the router host or the shards it is routing to.</p>
-<h3 id="average-connections">Average Connections<a class="headerlink" href="#average-connections" title="Permanent link">&para;</a></h3>
+<h3 id="average-connections">Average Connections<a data-markdown-ignore class="headerlink" href="#average-connections" title="Permanent link">&para;</a></h3>
 <p>Shows current, available, and idle connections over time.</p>
 <p>When current connections approach the maximum, the router is near its connection limit. A high idle count suggests inefficient connection pooling from clients. A sudden drop to zero means the router became unreachable.</p>
-<h3 id="reads-writes">Reads &amp; Writes<a class="headerlink" href="#reads-writes" title="Permanent link">&para;</a></h3>
+<h3 id="reads-writes">Reads &amp; Writes<a data-markdown-ignore class="headerlink" href="#reads-writes" title="Permanent link">&para;</a></h3>
 <p>Shows active readers, active writers, queued readers, and queued writers over time.</p>
 <p>Use this alongside <strong>Queued Operations</strong> to understand whether contention is read-driven or write-driven. A growing queued writers count typically indicates write lock pressure being passed through from the shards.</p>
-<h3 id="query-efficiency">Query Efficiency<a class="headerlink" href="#query-efficiency" title="Permanent link">&para;</a></h3>
+<h3 id="query-efficiency">Query Efficiency<a data-markdown-ignore class="headerlink" href="#query-efficiency" title="Permanent link">&para;</a></h3>
 <p>Shows two scan ratios over time:</p>
 <ul>
 <li><strong>Scanned objects / returned</strong>: documents scanned per document returned. A value of 1 means every scanned document matched the query. Higher values indicate queries scanning many documents to return few, which usually points to a missing or poorly selective index on the target shard.</li>
 <li><strong>Scanned idx / returned</strong>: index entries scanned per document returned. Lower is better.</li>
 </ul>
 <p>Rising ratios indicate worsening query efficiency. Use this alongside <strong>Operation Latencies</strong> to confirm whether high latency is query-driven.</p>
-<h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
-<h3 id="router-status">Router Status<a class="headerlink" href="#router-status" title="Permanent link">&para;</a></h3>
+<h2 id="status">Status<a data-markdown-ignore class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
+<h3 id="router-status">Router Status<a data-markdown-ignore class="headerlink" href="#router-status" title="Permanent link">&para;</a></h3>
 <p>Shows the UP/DOWN status of each mongos router over the selected time range as a state timeline. Each row represents one router, with green meaning UP and red meaning DOWN.</p>
 <p>Use this to identify when a router went down or came back up and whether outages coincide with other events such as deployments or network changes.</p>
 

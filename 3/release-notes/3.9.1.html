@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.9.1.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.9.1.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/release-notes/3.9.1.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17420,7 +17420,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="percona-monitoring-and-management-391">Percona Monitoring and Management 3.9.1<a class="headerlink" href="#percona-monitoring-and-management-391" title="Permanent link">&para;</a></h1>
+<h1 id="percona-monitoring-and-management-391">Percona Monitoring and Management 3.9.1<a data-markdown-ignore class="headerlink" href="#percona-monitoring-and-management-391" title="Permanent link">&para;</a></h1>
 <p><strong>Release date</strong>: 19 August, 2026</p>
 <p>Percona Monitoring and Management (PMM) is an open source database monitoring, management, and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. PMM empowers you to:</p>
 <ul>
@@ -17429,20 +17429,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>diagnose and resolve issues faster with actionable insights</li>
 <li>manage databases across on-premises, cloud, and hybrid environments</li>
 </ul>
-<h2 id="release-summary">Release summary<a class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
+<h2 id="release-summary">Release summary<a data-markdown-ignore class="headerlink" href="#release-summary" title="Permanent link">&para;</a></h2>
 <p>PMM 3.9.1 is a security-focused release that fixes a high-severity vulnerability in the Grafana ClickHouse data source, which connected using a privileged account. The fix replaces it with a dedicated, read-only user. We strongly recommend upgrading as soon as possible.</p>
 <p>This release also fixes an encryption key rotation bug that corrupted stored credentials, and an issue where PMM Client stayed disconnected after a network interruption.</p>
-<h2 id="security-updates">🔒 Security updates<a class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
-<h3 id="high-severity-vulnerability-fixed-upgrade-now">High-severity vulnerability fixed: upgrade now<a class="headerlink" href="#high-severity-vulnerability-fixed-upgrade-now" title="Permanent link">&para;</a></h3>
+<h2 id="security-updates">🔒 Security updates<a data-markdown-ignore class="headerlink" href="#security-updates" title="Permanent link">&para;</a></h2>
+<h3 id="high-severity-vulnerability-fixed-upgrade-now">High-severity vulnerability fixed: upgrade now<a data-markdown-ignore class="headerlink" href="#high-severity-vulnerability-fixed-upgrade-now" title="Permanent link">&para;</a></h3>
 <p>A high-severity vulnerability has been identified in the Grafana ClickHouse data source that enables arbitrary SQL execution and potential exposure of internal databases and cloud credentials. </p>
-<h4 id="immediate-actions-required">Immediate actions required<a class="headerlink" href="#immediate-actions-required" title="Permanent link">&para;</a></h4>
+<h4 id="immediate-actions-required">Immediate actions required<a data-markdown-ignore class="headerlink" href="#immediate-actions-required" title="Permanent link">&para;</a></h4>
 <p class="power-number">Your system may be exposed to unauthorized database access and credential theft. Take the following steps immediately to secure your infrastructure:</p>
 <ol>
 <li><strong>UPGRADE IMMEDIATELY</strong> to <a href="../pmm-upgrade/index.html">PMM 3.9.1</a> (strongly recommended).</li>
 <li><strong>CREATE THE READ-ONLY USER FIRST</strong> if you use an external ClickHouse instance: set <code>PMM_CLICKHOUSE_DATASOURCE_USER</code> and <code>PMM_CLICKHOUSE_DATASOURCE_PASSWORD</code> before upgrading, or the data source fails to authenticate. See <a href="../reference/third-party/clickhouse.html#restrict-the-clickhouse-data-source-to-a-read-only-user">Restrict the ClickHouse data source to a read-only user</a>.</li>
 <li><strong>AUDIT ACCESS LOGS</strong> for potential unauthorized access if your PMM instance is publicly accessible, and consider rotating credentials for connected services.</li>
 </ol>
-<h4 id="vulnerability-details">Vulnerability details<a class="headerlink" href="#vulnerability-details" title="Permanent link">&para;</a></h4>
+<h4 id="vulnerability-details">Vulnerability details<a data-markdown-ignore class="headerlink" href="#vulnerability-details" title="Permanent link">&para;</a></h4>
 <p>This vulnerability stems from the Grafana ClickHouse data source connecting with a privileged account that enables:</p>
 <ul>
 <li>arbitrary SQL execution by any signed-in user, including those with the lowest-privilege Viewer role</li>
@@ -17450,10 +17450,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>outbound HTTP requests from ClickHouse, exposing AWS instance metadata and cloud credentials on cloud deployments</li>
 <li>potential takeover of the PMM administrator account</li>
 </ul>
-<h4 id="affected-installations">Affected installations<a class="headerlink" href="#affected-installations" title="Permanent link">&para;</a></h4>
+<h4 id="affected-installations">Affected installations<a data-markdown-ignore class="headerlink" href="#affected-installations" title="Permanent link">&para;</a></h4>
 <p>All PMM deployments running version 3.9 and earlier are affected, regardless of deployment method (Docker, Podman, Helm, or AMI).</p>
-<h4 id="mitigation-options">Mitigation options<a class="headerlink" href="#mitigation-options" title="Permanent link">&para;</a></h4>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">PREFERRED: Upgrade to PMM 3.9.1</label><label for="__tabbed_1_2">TEMPORARY: If you cannot upgrade immediately</label></div>
+<h4 id="mitigation-options">Mitigation options<a data-markdown-ignore class="headerlink" href="#mitigation-options" title="Permanent link">&para;</a></h4>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">PREFERRED: Upgrade to PMM 3.9.1</label><label for="__tabbed_1_2">TEMPORARY: If you cannot upgrade immediately</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>This release replaces the privileged ClickHouse data source account with a dedicated, read-only user.</p>
@@ -17470,7 +17470,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>On the host running PMM Server, save the script below as <code>pmm-ch-user.sh</code>. The script requires <code>docker</code>, <code>jq</code>, and <code>openssl</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="ch">#!/bin/bash</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="ch">#!/bin/bash</span>
 <span class="c1"># Create a least-privilege ClickHouse identity for Grafana and point the</span>
 <span class="c1"># ClickHouse datasource at it, replacing the default superuser.</span>
 
@@ -17599,7 +17599,7 @@ curl<span class="w"> </span>-sk<span class="w"> </span>-u<span class="w"> </span
 </li>
 <li>
 <p>Run the script, replacing <code>XXXXX</code> with your PMM admin password. Adjust <code>CONTAINER</code>, <code>PMM_HOST</code>, and <code>PMM_PORT</code> if your setup differs from the defaults:</p>
-<div class="highlight"><pre><span></span><code><span class="nv">CONTAINER</span><span class="o">=</span>pmm-server<span class="w"> </span><span class="nv">PMM_HOST</span><span class="o">=</span>localhost<span class="w"> </span><span class="nv">PMM_PORT</span><span class="o">=</span><span class="m">443</span><span class="w"> </span><span class="nv">ADMIN_PASS</span><span class="o">=</span>XXXXX<span class="w"> </span>bash<span class="w"> </span>./pmm-ch-user.sh
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">CONTAINER</span><span class="o">=</span>pmm-server<span class="w"> </span><span class="nv">PMM_HOST</span><span class="o">=</span>localhost<span class="w"> </span><span class="nv">PMM_PORT</span><span class="o">=</span><span class="m">443</span><span class="w"> </span><span class="nv">ADMIN_PASS</span><span class="o">=</span>XXXXX<span class="w"> </span>bash<span class="w"> </span>./pmm-ch-user.sh
 </code></pre></div>
 </li>
 <li>
@@ -17612,29 +17612,29 @@ curl<span class="w"> </span>-sk<span class="w"> </span>-u<span class="w"> </span
 </div>
 </div>
 </div>
-<h4 id="support-additional-resources">Support &amp; additional resources<a class="headerlink" href="#support-additional-resources" title="Permanent link">&para;</a></h4>
+<h4 id="support-additional-resources">Support &amp; additional resources<a data-markdown-ignore class="headerlink" href="#support-additional-resources" title="Permanent link">&para;</a></h4>
 <p>If you require further clarification or assistance, we are available 24/7:</p>
 <ul>
 <li><a href="https://my.percona.com">Technical support portal for customers</a></li>
 <li><a href="https://forums.percona.com/c/percona-monitoring-and-management-pmm">Technical support for community</a></li>
 </ul>
-<h3 id="removed-percona-telemetry-agent-from-pmm-server-image">Removed percona-telemetry-agent from PMM Server image<a class="headerlink" href="#removed-percona-telemetry-agent-from-pmm-server-image" title="Permanent link">&para;</a></h3>
+<h3 id="removed-percona-telemetry-agent-from-pmm-server-image">Removed percona-telemetry-agent from PMM Server image<a data-markdown-ignore class="headerlink" href="#removed-percona-telemetry-agent-from-pmm-server-image" title="Permanent link">&para;</a></h3>
 <p>We removed the <code>percona-telemetry-agent</code> binary from the PMM Server image. It was built on Go 1.26.5 and carried eight high-severity Go standard library vulnerabilities, so removing it eliminates those CVEs entirely.</p>
-<h3 id="multiple-component-upgrades">Multiple component upgrades<a class="headerlink" href="#multiple-component-upgrades" title="Permanent link">&para;</a></h3>
+<h3 id="multiple-component-upgrades">Multiple component upgrades<a data-markdown-ignore class="headerlink" href="#multiple-component-upgrades" title="Permanent link">&para;</a></h3>
 <p>PMM 3.9.1 upgrades several internal components to address known vulnerabilities.</p>
-<h3 id="zero-vulnerabilities-in-pmms-own-components">Zero vulnerabilities in PMM&rsquo;s own components<a class="headerlink" href="#zero-vulnerabilities-in-pmms-own-components" title="Permanent link">&para;</a></h3>
+<h3 id="zero-vulnerabilities-in-pmms-own-components">Zero vulnerabilities in PMM&rsquo;s own components<a data-markdown-ignore class="headerlink" href="#zero-vulnerabilities-in-pmms-own-components" title="Permanent link">&para;</a></h3>
 <p>All PMM-owned binaries (exporters, VictoriaMetrics, Nomad, <code>pmm-managed</code>, <code>pmm-agent</code>, <code>pmm-admin</code>, <code>vmalert</code>, <code>vmproxy</code>, <code>qan-api2</code>, and <code>pmm-dump</code>) report zero known vulnerabilities in this release. </p>
 <p>Any remaining risks are in third-party dependencies where upstream fixes are not yet available, and none are exploitable in a typical PMM deployment.</p>
-<h3 id="residual-security-risk">Residual security risk<a class="headerlink" href="#residual-security-risk" title="Permanent link">&para;</a></h3>
+<h3 id="residual-security-risk">Residual security risk<a data-markdown-ignore class="headerlink" href="#residual-security-risk" title="Permanent link">&para;</a></h3>
 <p>As part of modern software development, complex systems commonly rely on third-party components, and some level of residual risk may remain at release time despite ongoing vulnerability management. </p>
 <p>This is particularly the case when vulnerabilities in upstream dependencies are disclosed close to a planned release.</p>
 <p>The CVEs below remain present in third-party dependencies included with PMM. After assessment, the residual risk to PMM deployments is considered low due to limited exploitability, existing architectural boundaries, and available mitigating controls. </p>
 <p>We will continue to monitor upstream disclosures, reassess their impact on PMM, and remediate in future releases.</p>
-<h4 id="go-standard-library-vulnerabilities-in-grafana-binaries">Go standard library vulnerabilities in Grafana binaries<a class="headerlink" href="#go-standard-library-vulnerabilities-in-grafana-binaries" title="Permanent link">&para;</a></h4>
+<h4 id="go-standard-library-vulnerabilities-in-grafana-binaries">Go standard library vulnerabilities in Grafana binaries<a data-markdown-ignore class="headerlink" href="#go-standard-library-vulnerabilities-in-grafana-binaries" title="Permanent link">&para;</a></h4>
 <p>Tracked as <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-33818">CVE-2026-33818</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-39821">CVE-2026-39821</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-46600">CVE-2026-46600</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56853">CVE-2026-56853</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56858">CVE-2026-56858</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56859">CVE-2026-56859</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56860">CVE-2026-56860</a>, and <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56862">CVE-2026-56862</a>.</p>
-<h5 id="affected-component">Affected component<a class="headerlink" href="#affected-component" title="Permanent link">&para;</a></h5>
+<h5 id="affected-component">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component" title="Permanent link">&para;</a></h5>
 <p>Grafana binaries (<code>grafana</code>, <code>grafana-cli</code>, <code>grafana-server</code>). PMM is built on Go 1.26.5, while the fixes for these CVEs require Go 1.26.6 or later. The CVEs were published on August 13, 2026 as part of the <a href="https://groups.google.com/g/golang-announce/c/94pEornpRlI">Go 1.26.6 security release</a>.</p>
-<h5 id="pmm-specific-context">PMM-specific context<a class="headerlink" href="#pmm-specific-context" title="Permanent link">&para;</a></h5>
+<h5 id="pmm-specific-context">PMM-specific context<a data-markdown-ignore class="headerlink" href="#pmm-specific-context" title="Permanent link">&para;</a></h5>
 <p>These are Go standard library issues affecting <code>encoding/asn1</code>, <code>encoding/xml</code>, <code>html/template</code>, <code>net/http</code>, <code>net/url</code>, <code>crypto/tls</code>, and <code>golang.org/x/net</code>. All are denial of service or require pre-authenticated access. None allow remote code execution or data access.</p>
 <ul>
 <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-33818">CVE-2026-33818</a> (<code>encoding/asn1</code> DoS): PMM does not parse untrusted ASN.1 input.</li>
@@ -17646,103 +17646,103 @@ curl<span class="w"> </span>-sk<span class="w"> </span>-u<span class="w"> </span
 <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56860">CVE-2026-56860</a> (URL path resolution DoS): Requires crafted URLs to reach Grafana endpoints.</li>
 <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56862">CVE-2026-56862</a> (TLS KeyUpdate DoS): Grafana is behind nginx TLS termination.</li>
 </ul>
-<h5 id="mitigating-factors">Mitigating factors<a class="headerlink" href="#mitigating-factors" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors" title="Permanent link">&para;</a></h5>
 <ul>
 <li>PMM authentication is required before any Grafana endpoint is reachable.</li>
 <li>Grafana is behind nginx, which terminates TLS and proxies HTTP.</li>
 <li>None of these CVEs allow data access or remote code execution.</li>
 </ul>
-<h5 id="remediation-plan">Remediation plan<a class="headerlink" href="#remediation-plan" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan" title="Permanent link">&para;</a></h5>
 <p>These will be addressed in a future release by rebuilding Grafana on Go 1.26.6 or later.</p>
-<h4 id="kin-openapi-authentication-bypass-ghsa-r277-6w6q-xmqw">kin-openapi authentication bypass (<a href="https://github.com/advisories/GHSA-r277-6w6q-xmqw">GHSA-r277-6w6q-xmqw</a>)<a class="headerlink" href="#kin-openapi-authentication-bypass-ghsa-r277-6w6q-xmqw" title="Permanent link">&para;</a></h4>
-<h5 id="affected-component_1">Affected component<a class="headerlink" href="#affected-component_1" title="Permanent link">&para;</a></h5>
+<h4 id="kin-openapi-authentication-bypass-ghsa-r277-6w6q-xmqw">kin-openapi authentication bypass (<a href="https://github.com/advisories/GHSA-r277-6w6q-xmqw">GHSA-r277-6w6q-xmqw</a>)<a data-markdown-ignore class="headerlink" href="#kin-openapi-authentication-bypass-ghsa-r277-6w6q-xmqw" title="Permanent link">&para;</a></h4>
+<h5 id="affected-component_1">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_1" title="Permanent link">&para;</a></h5>
 <p>Grafana binary (third-party dependency, <code>github.com/getkin/kin-openapi</code> v0.133.0, fixed in v0.144.0).</p>
-<h5 id="pmm-specific-context_1">PMM-specific context<a class="headerlink" href="#pmm-specific-context_1" title="Permanent link">&para;</a></h5>
+<h5 id="pmm-specific-context_1">PMM-specific context<a data-markdown-ignore class="headerlink" href="#pmm-specific-context_1" title="Permanent link">&para;</a></h5>
 <p>This vulnerability causes <code>ValidationHandler.Load()</code> to fail open, defaulting to <code>NoopAuthenticationFunc</code> when loading OpenAPI specs, potentially bypassing authentication. </p>
 <p>In PMM, Grafana&rsquo;s OpenAPI validation is not exposed as a standalone endpoint, and the vulnerable code path is not reachable without prior PMM authentication.</p>
-<h5 id="mitigating-factors_1">Mitigating factors<a class="headerlink" href="#mitigating-factors_1" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_1">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_1" title="Permanent link">&para;</a></h5>
 <ul>
 <li>PMM authentication is required to access Grafana.</li>
 <li>The vulnerable <code>ValidationHandler.Load()</code> path is not invoked by PMM&rsquo;s Grafana configuration.</li>
 </ul>
-<h5 id="remediation-plan_1">Remediation plan<a class="headerlink" href="#remediation-plan_1" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan_1">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan_1" title="Permanent link">&para;</a></h5>
 <p>This will be addressed in a future dependency update once upstream ships the fix.</p>
-<h4 id="denial-of-service-and-information-disclosure-cve-2026-21728-and-cve-2026-28377">Denial of service and information disclosure (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-21728">CVE-2026-21728</a> and <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-28377">CVE-2026-28377</a>)<a class="headerlink" href="#denial-of-service-and-information-disclosure-cve-2026-21728-and-cve-2026-28377" title="Permanent link">&para;</a></h4>
-<h4 id="affected-component_2">Affected component<a class="headerlink" href="#affected-component_2" title="Permanent link">&para;</a></h4>
+<h4 id="denial-of-service-and-information-disclosure-cve-2026-21728-and-cve-2026-28377">Denial of service and information disclosure (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-21728">CVE-2026-21728</a> and <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-28377">CVE-2026-28377</a>)<a data-markdown-ignore class="headerlink" href="#denial-of-service-and-information-disclosure-cve-2026-21728-and-cve-2026-28377" title="Permanent link">&para;</a></h4>
+<h4 id="affected-component_2">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_2" title="Permanent link">&para;</a></h4>
 <p>Grafana binary. Tempo is compiled into Grafana as an optional data source plugin.</p>
-<h5 id="pmm-specific-context_2">PMM-specific context<a class="headerlink" href="#pmm-specific-context_2" title="Permanent link">&para;</a></h5>
+<h5 id="pmm-specific-context_2">PMM-specific context<a data-markdown-ignore class="headerlink" href="#pmm-specific-context_2" title="Permanent link">&para;</a></h5>
 <p>Tempo is a distributed tracing backend. PMM does not use Tempo, does not configure a Tempo datasource, and does not accept tracing data. </p>
 <p>The denial of service via large queries and the S3 encryption key disclosure via the status endpoint cannot be triggered in a PMM deployment.</p>
-<h5 id="mitigating-factors_2">Mitigating factors<a class="headerlink" href="#mitigating-factors_2" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_2">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_2" title="Permanent link">&para;</a></h5>
 <ul>
 <li>PMM does not configure or enable the Tempo datasource.</li>
 <li>No PMM component sends or receives tracing data through Tempo.</li>
 <li>The vulnerable endpoints are not exposed in PMM&rsquo;s Grafana configuration.</li>
 </ul>
-<h5 id="remediation-plan_2">Remediation plan<a class="headerlink" href="#remediation-plan_2" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan_2">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan_2" title="Permanent link">&para;</a></h5>
 <p>This will be addressed in a future dependency update once upstream ships the fix.</p>
-<h4 id="prometheus-library-information-disclosure-cve-2026-42151">Prometheus library information disclosure (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-42151">CVE-2026-42151</a>)<a class="headerlink" href="#prometheus-library-information-disclosure-cve-2026-42151" title="Permanent link">&para;</a></h4>
-<h5 id="affected-component_3">Affected component<a class="headerlink" href="#affected-component_3" title="Permanent link">&para;</a></h5>
+<h4 id="prometheus-library-information-disclosure-cve-2026-42151">Prometheus library information disclosure (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-42151">CVE-2026-42151</a>)<a data-markdown-ignore class="headerlink" href="#prometheus-library-information-disclosure-cve-2026-42151" title="Permanent link">&para;</a></h4>
+<h5 id="affected-component_3">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_3" title="Permanent link">&para;</a></h5>
 <p>The Prometheus library embedded in Grafana for PromQL evaluation.</p>
-<h5 id="pmm-specific-context_3">PMM-specific context<a class="headerlink" href="#pmm-specific-context_3" title="Permanent link">&para;</a></h5>
+<h5 id="pmm-specific-context_3">PMM-specific context<a data-markdown-ignore class="headerlink" href="#pmm-specific-context_3" title="Permanent link">&para;</a></h5>
 <p>PMM uses VictoriaMetrics as its metrics backend, not Prometheus. This CVE discloses Azure OAuth client secrets via the Prometheus config API. PMM does not use Azure OAuth for Prometheus, and the config API is not exposed externally.</p>
-<h5 id="mitigating-factors_3">Mitigating factors<a class="headerlink" href="#mitigating-factors_3" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_3">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_3" title="Permanent link">&para;</a></h5>
 <ul>
 <li>PMM authentication is required to access Grafana and execute queries.</li>
 <li>PMM does not use Azure OAuth or Prometheus remote read.</li>
 </ul>
-<h5 id="remediation-plan_3">Remediation plan<a class="headerlink" href="#remediation-plan_3" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan_3">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan_3" title="Permanent link">&para;</a></h5>
 <p>This will be addressed in a future dependency update once upstream ships the fix.</p>
-<h4 id="golangorgxtext-denial-of-service-cve-2026-56852">golang.org/x/text denial of service (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56852">CVE-2026-56852</a>)<a class="headerlink" href="#golangorgxtext-denial-of-service-cve-2026-56852" title="Permanent link">&para;</a></h4>
-<h5 id="affected-component_4">Affected component<a class="headerlink" href="#affected-component_4" title="Permanent link">&para;</a></h5>
+<h4 id="golangorgxtext-denial-of-service-cve-2026-56852">golang.org/x/text denial of service (<a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56852">CVE-2026-56852</a>)<a data-markdown-ignore class="headerlink" href="#golangorgxtext-denial-of-service-cve-2026-56852" title="Permanent link">&para;</a></h4>
+<h5 id="affected-component_4">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_4" title="Permanent link">&para;</a></h5>
 <p>Grafana binary (<code>golang.org/x/text</code> v0.37.0, fixed in v0.39.0).</p>
-<h5 id="pmm-specific-context_4">PMM-specific context<a class="headerlink" href="#pmm-specific-context_4" title="Permanent link">&para;</a></h5>
+<h5 id="pmm-specific-context_4">PMM-specific context<a data-markdown-ignore class="headerlink" href="#pmm-specific-context_4" title="Permanent link">&para;</a></h5>
 <p>This is a denial of service via invalid UTF-8 input in text processing. PMM does not pass untrusted text data through this code path.</p>
-<h5 id="mitigating-factors_4">Mitigating factors<a class="headerlink" href="#mitigating-factors_4" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_4">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_4" title="Permanent link">&para;</a></h5>
 <ul>
 <li>PMM authentication is required to access Grafana.</li>
 <li>The impact is limited to denial of service, not data access or code execution.</li>
 </ul>
-<h5 id="remediation-plan_4">Remediation plan<a class="headerlink" href="#remediation-plan_4" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan_4">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan_4" title="Permanent link">&para;</a></h5>
 <p>This will be addressed in a future dependency update once upstream ships the fix.</p>
-<h4 id="grpc-go-xds-rbac-and-http2-vulnerabilities-ghsa-hrxh-6v49-42gf">gRPC-Go xDS RBAC and HTTP/2 vulnerabilities (<a href="https://github.com/advisories/GHSA-hrxh-6v49-42gf">GHSA-hrxh-6v49-42gf</a>)<a class="headerlink" href="#grpc-go-xds-rbac-and-http2-vulnerabilities-ghsa-hrxh-6v49-42gf" title="Permanent link">&para;</a></h4>
-<h5 id="affected-components">Affected components<a class="headerlink" href="#affected-components" title="Permanent link">&para;</a></h5>
+<h4 id="grpc-go-xds-rbac-and-http2-vulnerabilities-ghsa-hrxh-6v49-42gf">gRPC-Go xDS RBAC and HTTP/2 vulnerabilities (<a href="https://github.com/advisories/GHSA-hrxh-6v49-42gf">GHSA-hrxh-6v49-42gf</a>)<a data-markdown-ignore class="headerlink" href="#grpc-go-xds-rbac-and-http2-vulnerabilities-ghsa-hrxh-6v49-42gf" title="Permanent link">&para;</a></h4>
+<h5 id="affected-components">Affected components<a data-markdown-ignore class="headerlink" href="#affected-components" title="Permanent link">&para;</a></h5>
 <p>Grafana and Grafana ClickHouse Datasource plugin (third-party dependencies using <code>google.golang.org/grpc</code> &lt; 1.82.1).</p>
-<h5 id="pmm-specific-context_5">PMM-specific context<a class="headerlink" href="#pmm-specific-context_5" title="Permanent link">&para;</a></h5>
+<h5 id="pmm-specific-context_5">PMM-specific context<a data-markdown-ignore class="headerlink" href="#pmm-specific-context_5" title="Permanent link">&para;</a></h5>
 <p>PMM does not use xDS service discovery or RBAC policies in any component, so the two xDS issues cannot be triggered. The HTTP/2 DoS requires direct access to a gRPC server port; in PMM, all affected components communicate internally within the PMM Server container and are not directly exposed to external networks.</p>
-<h5 id="mitigating-factors_5">Mitigating factors<a class="headerlink" href="#mitigating-factors_5" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_5">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_5" title="Permanent link">&para;</a></h5>
 <ul>
 <li>PMM does not configure xDS or xDS-based RBAC policies in any component.</li>
 <li>All affected components are bound to internal interfaces within the PMM Server container.</li>
 </ul>
-<h5 id="remediation-plan_5">Remediation plan<a class="headerlink" href="#remediation-plan_5" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan_5">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan_5" title="Permanent link">&para;</a></h5>
 <p>This will be addressed in a future dependency update once upstream ships the fix.</p>
-<h4 id="go-standard-library-vulnerabilities-in-clickhouse-datasource-plugin">Go standard library vulnerabilities in ClickHouse datasource plugin<a class="headerlink" href="#go-standard-library-vulnerabilities-in-clickhouse-datasource-plugin" title="Permanent link">&para;</a></h4>
+<h4 id="go-standard-library-vulnerabilities-in-clickhouse-datasource-plugin">Go standard library vulnerabilities in ClickHouse datasource plugin<a data-markdown-ignore class="headerlink" href="#go-standard-library-vulnerabilities-in-clickhouse-datasource-plugin" title="Permanent link">&para;</a></h4>
 <p>Tracked as <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-33818">CVE-2026-33818</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-39821">CVE-2026-39821</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-39822">CVE-2026-39822</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-46600">CVE-2026-46600</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56853">CVE-2026-56853</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56858">CVE-2026-56858</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56859">CVE-2026-56859</a>, <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56860">CVE-2026-56860</a>, and <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-56862">CVE-2026-56862</a>.</p>
-<h5 id="affected-component_5">Affected component<a class="headerlink" href="#affected-component_5" title="Permanent link">&para;</a></h5>
+<h5 id="affected-component_5">Affected component<a data-markdown-ignore class="headerlink" href="#affected-component_5" title="Permanent link">&para;</a></h5>
 <p>Grafana ClickHouse Datasource plugin (third-party, not Percona-maintained). Built on Go 1.26.4; fixes require Go 1.26.6 or later.</p>
-<h5 id="pmm-specific-context_6">PMM-specific context<a class="headerlink" href="#pmm-specific-context_6" title="Permanent link">&para;</a></h5>
+<h5 id="pmm-specific-context_6">PMM-specific context<a data-markdown-ignore class="headerlink" href="#pmm-specific-context_6" title="Permanent link">&para;</a></h5>
 <p>The plugin only connects to PMM&rsquo;s internal ClickHouse instance over localhost. No external or user-controlled input reaches the ClickHouse datasource query path without prior PMM authentication.</p>
-<h5 id="mitigating-factors_6">Mitigating factors<a class="headerlink" href="#mitigating-factors_6" title="Permanent link">&para;</a></h5>
+<h5 id="mitigating-factors_6">Mitigating factors<a data-markdown-ignore class="headerlink" href="#mitigating-factors_6" title="Permanent link">&para;</a></h5>
 <ul>
 <li>The plugin only connects to ClickHouse within the PMM Server container.</li>
 <li>PMM Server runs on Linux; Windows-specific CVEs do not apply.</li>
 <li>No untrusted external input reaches the ClickHouse datasource query path without prior PMM authentication.</li>
 </ul>
-<h5 id="remediation-plan_6">Remediation plan<a class="headerlink" href="#remediation-plan_6" title="Permanent link">&para;</a></h5>
+<h5 id="remediation-plan_6">Remediation plan<a data-markdown-ignore class="headerlink" href="#remediation-plan_6" title="Permanent link">&para;</a></h5>
 <p>The fix requires an upstream rebuild of the plugin with Go 1.26.6 or later. This will be addressed once it is available.</p>
-<h4 id="how-to-reduce-your-exposure-now">How to reduce your exposure now<a class="headerlink" href="#how-to-reduce-your-exposure-now" title="Permanent link">&para;</a></h4>
+<h4 id="how-to-reduce-your-exposure-now">How to reduce your exposure now<a data-markdown-ignore class="headerlink" href="#how-to-reduce-your-exposure-now" title="Permanent link">&para;</a></h4>
 <p>While upstream fixes are pending, you can lower your risk by:</p>
 <ul>
 <li>restricting network access to PMM Server to trusted networks and users</li>
 <li>keeping the number of PMM admins small and enforcing strong authentication</li>
 <li>applying resource limits to PMM Server containers where possible</li>
 </ul>
-<h2 id="improvements">📈 Improvements<a class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
+<h2 id="improvements">📈 Improvements<a data-markdown-ignore class="headerlink" href="#improvements" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://perconadev.atlassian.net/browse/PMM-15309">PMM-15309</a>: The Grafana ClickHouse data source now connects as a dedicated, read-only user instead of a privileged account. </li>
 </ul>
-<h2 id="fixed-issues">✅ Fixed issues<a class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
+<h2 id="fixed-issues">✅ Fixed issues<a data-markdown-ignore class="headerlink" href="#fixed-issues" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><a href="https://perconadev.atlassian.net/browse/PMM-15188">PMM-15188</a>: Fixed a bug in <code>pmm-encryption-rotation</code> that corrupted stored TLS certificates and keys, as well as AWS and Azure credentials, for monitored services. Each rotation re-encrypted these values instead of decrypting them first, adding extra encryption layers that eventually made them unreadable.</p>
@@ -17755,7 +17755,7 @@ curl<span class="w"> </span>-sk<span class="w"> </span>-u<span class="w"> </span
 <p><a href="https://perconadev.atlassian.net/browse/PMM-15310">PMM-15310</a>: Fixed an issue where PMM Client could get stuck showing as <strong>Disconnected</strong> after a network interruption, with metrics and Query Analytics data no longer flowing. The connection now recovers automatically within about a minute.</p>
 </li>
 </ul>
-<h2 id="ready-to-upgrade-to-pmm-391">🚀 Ready to upgrade to PMM 3.9.1?<a class="headerlink" href="#ready-to-upgrade-to-pmm-391" title="Permanent link">&para;</a></h2>
+<h2 id="ready-to-upgrade-to-pmm-391">🚀 Ready to upgrade to PMM 3.9.1?<a data-markdown-ignore class="headerlink" href="#ready-to-upgrade-to-pmm-391" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../quickstart/quickstart.html">New installation</a></li>
 <li><a href="../pmm-upgrade/index.html">Upgrading from PMM 3</a></li>

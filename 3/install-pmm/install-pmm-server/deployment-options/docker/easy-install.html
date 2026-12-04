@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/easy-install.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/easy-install.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/easy-install.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16362,9 +16362,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="run-docker-via-the-easy-install-script">Run Docker via the Easy-install script<a class="headerlink" href="#run-docker-via-the-easy-install-script" title="Permanent link">&para;</a></h1>
+<h1 id="run-docker-via-the-easy-install-script">Run Docker via the Easy-install script<a data-markdown-ignore class="headerlink" href="#run-docker-via-the-easy-install-script" title="Permanent link">&para;</a></h1>
 <p>The Easy-install script provides the simplest way to deploy PMM Server with Docker, handling all the necessary setup steps automatically.</p>
-<h2 id="security-best-practice">Security best practice<a class="headerlink" href="#security-best-practice" title="Permanent link">&para;</a></h2>
+<h2 id="security-best-practice">Security best practice<a data-markdown-ignore class="headerlink" href="#security-best-practice" title="Permanent link">&para;</a></h2>
 <p>Before running the script:</p>
 <ul>
 <li>
@@ -16383,17 +16383,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 </li>
 </ul>
-<h2 id="installation-instructions">Installation instructions<a class="headerlink" href="#installation-instructions" title="Permanent link">&para;</a></h2>
-<h3 id="linux-or-macos">Linux or macOS<a class="headerlink" href="#linux-or-macos" title="Permanent link">&para;</a></h3>
+<h2 id="installation-instructions">Installation instructions<a data-markdown-ignore class="headerlink" href="#installation-instructions" title="Permanent link">&para;</a></h2>
+<h3 id="linux-or-macos">Linux or macOS<a data-markdown-ignore class="headerlink" href="#linux-or-macos" title="Permanent link">&para;</a></h3>
 <p>Download and install PMM Server using <code>cURL</code> or <code>wget</code>:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">cURL</label><label for="__tabbed_1_2">wget</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">cURL</label><label for="__tabbed_1_2">wget</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://www.percona.com/get/pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
+<div class="language-sh highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://www.percona.com/get/pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>-O<span class="w"> </span>-<span class="w"> </span>https://www.percona.com/get/pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
+<div class="language-sh highlight"><pre><span></span><code>wget<span class="w"> </span>-O<span class="w"> </span>-<span class="w"> </span>https://www.percona.com/get/pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
 </code></pre></div>
 </div>
 </div>
@@ -16407,23 +16407,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>pulls and runs the latest PMM Server Docker image.</li>
 <li>can run in Interactive mode to change the default settings:</li>
 </ul>
-<div class="highlight"><pre><span></span><code><span class="w">   </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span>https://www.percona.com/get/pmm
+<div class="language-sh highlight"><pre><span></span><code><span class="w">   </span>curl<span class="w"> </span>-fsSLO<span class="w"> </span>https://www.percona.com/get/pmm
 <span class="w">   </span><span class="c1"># or: wget https://www.percona.com/get/pmm</span>
 <span class="w">   </span>chmod<span class="w"> </span>+x<span class="w"> </span>pmm
 <span class="w">   </span>./pmm<span class="w"> </span>--interactive
 </code></pre></div>
 </details>
-<h2 id="docker-installation-issues">Docker installation issues<a class="headerlink" href="#docker-installation-issues" title="Permanent link">&para;</a></h2>
-<h3 id="script-fails-on-rocky-linux-or-other-unsupported-distributions">Script fails on Rocky Linux or other unsupported distributions<a class="headerlink" href="#script-fails-on-rocky-linux-or-other-unsupported-distributions" title="Permanent link">&para;</a></h3>
+<h2 id="docker-installation-issues">Docker installation issues<a data-markdown-ignore class="headerlink" href="#docker-installation-issues" title="Permanent link">&para;</a></h2>
+<h3 id="script-fails-on-rocky-linux-or-other-unsupported-distributions">Script fails on Rocky Linux or other unsupported distributions<a data-markdown-ignore class="headerlink" href="#script-fails-on-rocky-linux-or-other-unsupported-distributions" title="Permanent link">&para;</a></h3>
 <p class="power-number">If you encounter Docker installation issues with the Easy-install script (such as <code>ERROR: Unsupported distribution 'rocky' on Rocky Linux</code>):</p>
 <ol>
 <li><a href="https://docs.docker.com/engine/install/">Install Docker manually</a></li>
 <li>Run the Easy-install script above again</li>
 </ol>
 <p>This two-step approach resolves most installation issues, especially on Rocky Linux where automatic installation may fail.</p>
-<h3 id="container-keeps-restarting-with-srv-is-not-writable-error">Container keeps restarting with <code>/srv is not writable</code> error<a class="headerlink" href="#container-keeps-restarting-with-srv-is-not-writable-error" title="Permanent link">&para;</a></h3>
+<h3 id="container-keeps-restarting-with-srv-is-not-writable-error">Container keeps restarting with <code>/srv is not writable</code> error<a data-markdown-ignore class="headerlink" href="#container-keeps-restarting-with-srv-is-not-writable-error" title="Permanent link">&para;</a></h3>
 <p>If the PMM Server container keeps restarting and <code>docker logs pmm-server</code> shows:</p>
-<div class="highlight"><pre><span></span><code>FATAL: /srv is not writable for pmm user.
+<div class="language-text highlight"><pre><span></span><code>FATAL: /srv is not writable for pmm user.
 Make sure that /srv is owned by uid 1000 and gid 0 and try again.
 You can change ownership by running: sudo chown -R 1000:0 /srv
 </code></pre></div>
@@ -16431,7 +16431,7 @@ You can change ownership by running: sudo chown -R 1000:0 /srv
 <ol>
 <li>
 <p>Fix ownership inside the PMM Server container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>stop<span class="w"> </span>all
 docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>--user<span class="w"> </span>root<span class="w"> </span>pmm-server<span class="w"> </span>chown<span class="w"> </span>-R<span class="w"> </span><span class="m">1000</span>:0<span class="w"> </span>/srv
 docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>pmm-server<span class="w"> </span>supervisorctl<span class="w"> </span>start<span class="w"> </span>all
 </code></pre></div>
@@ -16439,12 +16439,12 @@ docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </spa
 </li>
 <li>
 <p>If the problem persists, stop and remove the PMM Server container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Remove the orphaned PMM data volume:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>pmm-data
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>pmm-data
 </code></pre></div>
 <div class="admonition warning">
 <p class="admonition-title">Data loss</p>
@@ -16453,15 +16453,15 @@ docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </spa
 </li>
 <li>
 <p>Run the Easy-install script again:</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://www.percona.com/get/pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
+<div class="language-sh highlight"><pre><span></span><code>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://www.percona.com/get/pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>bash
 </code></pre></div>
 </li>
 <li>
 <p>If the problem persists, remove all unused Docker objects (containers, images, and networks), and try again:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>system<span class="w"> </span>prune<span class="w"> </span>-a
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>system<span class="w"> </span>prune<span class="w"> </span>-a
 </code></pre></div>
 <p>To remove unused volumes as well, run:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>system<span class="w"> </span>prune<span class="w"> </span>-a<span class="w"> </span>--volumes
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>system<span class="w"> </span>prune<span class="w"> </span>-a<span class="w"> </span>--volumes
 </code></pre></div>
 </li>
 </ol>
@@ -16469,7 +16469,7 @@ docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </spa
 <p class="admonition-title">Affects all Docker workloads</p>
 <p>These commands remove unused Docker resources on the host, not just those related to PMM. Only run them if you are sure no other Docker workloads are affected.</p>
 </div>
-<h3 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h3>
+<h3 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h3>
 <p>After PMM Server is set up successfully, set up PMM Client:</p>
 <p><a class="md-button" href="../../../install-pmm-client/index.html">Install PMM Client <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg></span></a></p>
 

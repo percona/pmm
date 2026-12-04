@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-overview.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-overview.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-overview.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16370,38 +16370,38 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="valkeyredis-overview">Valkey/Redis Overview<a class="headerlink" href="#valkeyredis-overview" title="Permanent link">&para;</a></h1>
+<h1 id="valkeyredis-overview">Valkey/Redis Overview<a data-markdown-ignore class="headerlink" href="#valkeyredis-overview" title="Permanent link">&para;</a></h1>
 <p>This dashboard provides a high-level summary of Valkey/Redis deployment health and performance. </p>
 <p>Monitor uptime, client connections, workload rates, top latencies, memory usage, and network traffic to quickly assess system status and identify issues requiring deeper investigation.</p>
 <p><img alt="!Valkey Redis Overview dashboard" src="../../images/Valkey_Overview_Dashboard.png" /></p>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<h3 id="min-uptime">Min Uptime<a class="headerlink" href="#min-uptime" title="Permanent link">&para;</a></h3>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h3 id="min-uptime">Min Uptime<a data-markdown-ignore class="headerlink" href="#min-uptime" title="Permanent link">&para;</a></h3>
 <p>Displays the minimum uptime in seconds across all selected services, showing how long the most recently restarted instance has been running.</p>
 <p>Use this to quickly identify recent restarts or service disruptions. </p>
 <p>The minimum value indicates the shortest running instance, which helps detect if any nodes have been restarted recently due to crashes, deployments, or maintenance. </p>
 <p>Low values suggest recent restarts that may warrant investigation. Compare with individual node uptimes to identify which specific instance was restarted.</p>
-<h3 id="total-connectedblocked-clients">Total Connected/Blocked Clients<a class="headerlink" href="#total-connectedblocked-clients" title="Permanent link">&para;</a></h3>
+<h3 id="total-connectedblocked-clients">Total Connected/Blocked Clients<a data-markdown-ignore class="headerlink" href="#total-connectedblocked-clients" title="Permanent link">&para;</a></h3>
 <p>Displays the total number of connected clients and blocked clients across all selected nodes.</p>
 <p>Use this to monitor overall client connection health. Connected clients represent active database sessions, while blocked clients indicate operations waiting for resources (typically blocking list operations like BLPOP). </p>
 <p>High blocked client counts may signal application design issues or slow consumer processing. The stat panel shows both current values with a small area graph to visualize recent trends.</p>
-<h3 id="node-name-cumulative-read-and-write-rate">[Node name] - Cumulative Read and Write rate<a class="headerlink" href="#node-name-cumulative-read-and-write-rate" title="Permanent link">&para;</a></h3>
+<h3 id="node-name-cumulative-read-and-write-rate">[Node name] - Cumulative Read and Write rate<a data-markdown-ignore class="headerlink" href="#node-name-cumulative-read-and-write-rate" title="Permanent link">&para;</a></h3>
 <p>Displays the total rate of read and write operations per second across all selected nodes.</p>
 <p>Use this to monitor overall database activity and understand workload balance. The panel shows aggregated reads and writes with both current rates and small area graphs for trend visualization. </p>
 <p>Compare read versus write rates to determine if your workload is read-heavy, write-heavy, or balanced. This high-level view helps assess total throughput and capacity utilization across your deployment.</p>
-<h3 id="top-5-max-latency-last-10s">Top 5 Max Latency - Last 10s<a class="headerlink" href="#top-5-max-latency-last-10s" title="Permanent link">&para;</a></h3>
+<h3 id="top-5-max-latency-last-10s">Top 5 Max Latency - Last 10s<a data-markdown-ignore class="headerlink" href="#top-5-max-latency-last-10s" title="Permanent link">&para;</a></h3>
 <p>Displays the five commands with the highest p99.9 latency over the last 10 seconds, measured in microseconds.</p>
 <p>Use this to quickly identify the slowest operations currently impacting performance. The panel shows p99.9 percentile latency (worst-case for 99.9% of operations). </p>
 <p>Administrative and diagnostic commands are excluded. High latency values indicate performance bottlenecks requiring investigation.</p>
-<h3 id="average-latency">Average Latency<a class="headerlink" href="#average-latency" title="Permanent link">&para;</a></h3>
+<h3 id="average-latency">Average Latency<a data-markdown-ignore class="headerlink" href="#average-latency" title="Permanent link">&para;</a></h3>
 <p>Displays the average latency across all commands and percentiles for selected services, measured in microseconds.</p>
 <p>Use this to monitor overall system responsiveness and identify performance degradation. This metric averages all command latencies and percentile measurements, providing a general health indicator for query performance. </p>
 <p>Rising average latency suggests system-wide performance issues that may require investigation. Administrative and diagnostic commands are excluded. </p>
 <p>Compare with top latency metrics to distinguish between overall slowness and specific command issues.</p>
-<h3 id="total-memory-usage">Total Memory Usage<a class="headerlink" href="#total-memory-usage" title="Permanent link">&para;</a></h3>
+<h3 id="total-memory-usage">Total Memory Usage<a data-markdown-ignore class="headerlink" href="#total-memory-usage" title="Permanent link">&para;</a></h3>
 <p>Displays total memory usage in bytes across all selected nodes, showing both currently used memory and the configured maximum memory limit.</p>
 <p>Use this to monitor aggregate memory consumption and capacity. The graph shows two lines: used memory and max memory (shown in red). </p>
 <p>When used memory approaches the max limit, eviction begins. The legend displays mean, max, and min values to track memory trends. This provides a cluster-wide view of memory utilization to assess overall capacity and identify when scaling is needed.</p>
-<h3 id="cumulative-network-io">Cumulative Network I/O<a class="headerlink" href="#cumulative-network-io" title="Permanent link">&para;</a></h3>
+<h3 id="cumulative-network-io">Cumulative Network I/O<a data-markdown-ignore class="headerlink" href="#cumulative-network-io" title="Permanent link">&para;</a></h3>
 <p>Displays total network input and output traffic in bytes per second across all selected nodes.</p>
 <p>Use this to monitor aggregate bandwidth consumption. The graph shows input (inbound) and output (outbound) traffic. </p>
 <p>The legend displays mean, max, and min rates. Compare input versus output to understand traffic patterns. Read-heavy workloads show higher output, while write-heavy workloads show higher input. </p>

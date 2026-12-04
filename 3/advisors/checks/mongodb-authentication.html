@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-authentication.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-authentication.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-authentication.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,9 +16250,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-authentication-is-disabled">MongoDB authentication is disabled<a class="headerlink" href="#mongodb-authentication-is-disabled" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-authentication-is-disabled">MongoDB authentication is disabled<a data-markdown-ignore class="headerlink" href="#mongodb-authentication-is-disabled" title="Permanent link">&para;</a></h1>
 <p>The <code>mongodb_auth</code> check warns if authentication is disabled on a MongoDB instance.</p>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>Without authentication, any client that can reach the instance over the network can connect to it, read and change data, and run administrative commands.</p>
 <p>The check reads the startup options of the instance with the <code>getCmdLineOpts</code> command. It considers authentication enabled if one of these options is set:</p>
 <ul>
@@ -16261,13 +16261,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><code>security.clusterAuthMode</code></li>
 </ul>
 <p>The last two options enable internal authentication between the members of a replica set or a sharded cluster, which also enforces access control for clients. If none of these options is set, the check returns a warning.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p class="power-number">To enable access control on a standalone instance:</p>
 <ol>
 <li>Connect to the instance with <code>mongosh</code> and create a user administrator in the <code>admin</code> database, if you don&rsquo;t have one yet.</li>
 <li>
 <p>Edit the <code>mongod.conf</code> file and turn on authorization:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">security</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">security</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">authorization</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">enabled</span>
 </code></pre></div>
 </li>
@@ -16278,7 +16278,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ol>
 <p>To set up users and roles in more detail, follow the MongoDB guide to <a href="https://www.mongodb.com/docs/manual/tutorial/enable-authentication/">enable access control on a self-managed deployment</a>.</p>
 <p>For a replica set or a sharded cluster, enable internal authentication with a keyfile or X.509 certificates instead. To avoid downtime, <a href="https://www.mongodb.com/docs/manual/tutorial/enforce-keyfile-access-control-in-existing-replica-set-without-downtime/">enforce keyfile access control on the running replica set</a>.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

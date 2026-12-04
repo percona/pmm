@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_docker.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_docker.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_docker.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16226,8 +16226,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="manual-upgrade-upgrade-pmm-server-using-docker">Manual upgrade: Upgrade PMM Server using Docker<a class="headerlink" href="#manual-upgrade-upgrade-pmm-server-using-docker" title="Permanent link">&para;</a></h1>
-<h2 id="before-you-begin">Before you begin<a class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
+<h1 id="manual-upgrade-upgrade-pmm-server-using-docker">Manual upgrade: Upgrade PMM Server using Docker<a data-markdown-ignore class="headerlink" href="#manual-upgrade-upgrade-pmm-server-using-docker" title="Permanent link">&para;</a></h1>
+<h2 id="before-you-begin">Before you begin<a data-markdown-ignore class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
 <p class="power-number">Before starting the upgrade, complete these preparation steps to ensure you can recover your system if needed and confirm compatibility with the new version:</p>
 <ol>
 <li>
@@ -16235,34 +16235,34 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Verify your current PMM version: Check your current PMM version by navigating to <strong>Configuration &gt; Updates</strong> or by running the following command: </p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span>curl<span class="w"> </span>-ku<span class="w"> </span>admin:admin<span class="w"> </span>https://localhost:8443/v1/version
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span>curl<span class="w"> </span>-ku<span class="w"> </span>admin:admin<span class="w"> </span>https://localhost:8443/v1/version
 </code></pre></div>
 </li>
 <li>
 <p>If your current version is PMM 3.9.1 or earlier and you use the built-in database, this upgrade also migrates your PMM Server data from PostgreSQL 14 to PostgreSQL 18, so the first start takes longer than usual. <a href="prepare_postgresql_14_removal.html#check-whether-this-affects-you">Prepare for the PostgreSQL migration</a>.</p>
 </li>
 </ol>
-<h2 id="upgrade-steps">Upgrade steps<a class="headerlink" href="#upgrade-steps" title="Permanent link">&para;</a></h2>
+<h2 id="upgrade-steps">Upgrade steps<a data-markdown-ignore class="headerlink" href="#upgrade-steps" title="Permanent link">&para;</a></h2>
 <p class="power-number">Follow these steps to upgrade your PMM Server while preserving your monitoring data and settings. In case of any issues, you can restore your system using the backup created in the preparation steps.</p>
 <ol>
 <li>
 <p>Stop the current container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Pull the latest image:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>percona/pmm-server:3
 </code></pre></div>
 </li>
 <li>
 <p>Rename the original container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rename<span class="w"> </span>pmm-server<span class="w"> </span>pmm-server-old
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rename<span class="w"> </span>pmm-server<span class="w"> </span>pmm-server-old
 </code></pre></div>
 </li>
 <li>
 <p>Run the new container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 --detach<span class="w"> </span><span class="se">\</span>
 --restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 --publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>

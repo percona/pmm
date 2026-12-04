@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-top-queries.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-top-queries.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-top-queries.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16682,58 +16682,58 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-top-queries">MongoDB Top Queries<a class="headerlink" href="#mongodb-top-queries" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-top-queries">MongoDB Top Queries<a data-markdown-ignore class="headerlink" href="#mongodb-top-queries" title="Permanent link">&para;</a></h1>
 <p>This dashboard ranks MongoDB queries by time spent, executions, documents examined, query targeting, and collection scans. It also shows the busiest collections and the users who run the most queries. Use these rankings to decide which queries and collections to optimize first.</p>
 <p>Open it from <strong>MongoDB &gt; Top queries</strong> in the main menu. Use the filters at the top to scope the view to an environment, cluster, node, service, replica set, or <strong>Type</strong>. The <strong>QAN Agent</strong> filter limits the query panels to one Query Analytics (QAN) source, the profiler or mongolog.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>The dashboard combines two data sources:</p>
 <ul>
 <li>QAN data for the <strong>Top Queries</strong>, <strong>Missing Indexes / Collection Scans</strong>, and <strong>Users</strong> rows. Configure a <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html#step-2-configure-query-source-for-mongodb-query-analytics">query source for MongoDB</a> on each service.</li>
 <li>MongoDB exporter metrics for the <strong>Overview</strong> and <strong>Hottest Collections</strong> rows. <strong>Hottest Collections</strong> needs the <code>topmetrics</code> collector, which is disabled by default. Enable it with <a href="../../use/commands/pmm-admin/add.html#collector-options"><code>--enable-all-collectors</code></a> when you add the service. Without it, both <strong>Hottest Collections</strong> panels show <strong>No data</strong>.</li>
 </ul>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>These panels show the overall workload of the selected services, from MongoDB exporter metrics.</p>
-<h3 id="operations-per-second">Operations per Second<a class="headerlink" href="#operations-per-second" title="Permanent link">&para;</a></h3>
+<h3 id="operations-per-second">Operations per Second<a data-markdown-ignore class="headerlink" href="#operations-per-second" title="Permanent link">&para;</a></h3>
 <p>Shows the operations per second for each selected service, excluding commands.</p>
-<h3 id="read-write-latency">Read &amp; Write Latency<a class="headerlink" href="#read-write-latency" title="Permanent link">&para;</a></h3>
+<h3 id="read-write-latency">Read &amp; Write Latency<a data-markdown-ignore class="headerlink" href="#read-write-latency" title="Permanent link">&para;</a></h3>
 <p>Shows the average latency for each operation type, such as reads, writes, and commands, across the selected services. The data comes from <code>serverStatus</code> <code>opLatencies</code>.</p>
 <p>A rising read latency with flat throughput can mean that queries are examining more documents.</p>
-<h3 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">&para;</a></h3>
+<h3 id="connections">Connections<a data-markdown-ignore class="headerlink" href="#connections" title="Permanent link">&para;</a></h3>
 <p>Shows the current and active client connections for each service.</p>
-<h2 id="top-queries">Top Queries<a class="headerlink" href="#top-queries" title="Permanent link">&para;</a></h2>
+<h2 id="top-queries">Top Queries<a data-markdown-ignore class="headerlink" href="#top-queries" title="Permanent link">&para;</a></h2>
 <p>Each panel in this row ranks the 10 queries that score highest on one measure over the selected time range. The tables list the cluster, service, query ID, database, collection, and query fingerprint. Click a query to open it in <a href="../../use/qan/qan_mongo.html">Query Analytics</a> in a new tab.</p>
-<h3 id="top-10-queries-by-time-spent-trend">Top 10 Queries by Time Spent — Trend<a class="headerlink" href="#top-10-queries-by-time-spent-trend" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-queries-by-time-spent-trend">Top 10 Queries by Time Spent — Trend<a data-markdown-ignore class="headerlink" href="#top-10-queries-by-time-spent-trend" title="Permanent link">&para;</a></h3>
 <p>Shows the load of the 10 queries with the most execution time in the selected range. Load is query time per second, the same measure as <strong>Load</strong> in Query Analytics.</p>
 <p>Use this to tell a steady load from a spike.</p>
-<h3 id="top-10-slowest-queries">Top 10 Slowest Queries<a class="headerlink" href="#top-10-slowest-queries" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-slowest-queries">Top 10 Slowest Queries<a data-markdown-ignore class="headerlink" href="#top-10-slowest-queries" title="Permanent link">&para;</a></h3>
 <p>Lists the queries with the highest average execution time, calculated as total time divided by total executions.</p>
 <p>Check <strong>Executed</strong> before acting on a row: a query that ran only once can top this list.</p>
-<h3 id="top-10-time-spent">Top 10 Time Spent<a class="headerlink" href="#top-10-time-spent" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-time-spent">Top 10 Time Spent<a data-markdown-ignore class="headerlink" href="#top-10-time-spent" title="Permanent link">&para;</a></h3>
 <p>Lists the queries with the most total execution time.</p>
-<h3 id="top-10-queries-executed-the-most">Top 10 Queries Executed the Most<a class="headerlink" href="#top-10-queries-executed-the-most" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-queries-executed-the-most">Top 10 Queries Executed the Most<a data-markdown-ignore class="headerlink" href="#top-10-queries-executed-the-most" title="Permanent link">&para;</a></h3>
 <p>Lists the queries with the most executions.</p>
-<h3 id="top-10-queries-returning-the-most-documents">Top 10 Queries Returning the Most Documents<a class="headerlink" href="#top-10-queries-returning-the-most-documents" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-queries-returning-the-most-documents">Top 10 Queries Returning the Most Documents<a data-markdown-ignore class="headerlink" href="#top-10-queries-returning-the-most-documents" title="Permanent link">&para;</a></h3>
 <p>Lists the queries that returned the most documents.</p>
-<h3 id="top-10-queries-examining-the-most-documents">Top 10 Queries Examining the Most Documents<a class="headerlink" href="#top-10-queries-examining-the-most-documents" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-queries-examining-the-most-documents">Top 10 Queries Examining the Most Documents<a data-markdown-ignore class="headerlink" href="#top-10-queries-examining-the-most-documents" title="Permanent link">&para;</a></h3>
 <p>Lists the queries that examined the most documents, with the keys examined and the <strong>Examined / Returned</strong> ratio. If a query returned no documents, <strong>Examined / Returned</strong> shows the number of documents examined.</p>
-<h3 id="top-10-queries-by-poor-query-targeting">Top 10 Queries by Poor Query Targeting<a class="headerlink" href="#top-10-queries-by-poor-query-targeting" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-queries-by-poor-query-targeting">Top 10 Queries by Poor Query Targeting<a data-markdown-ignore class="headerlink" href="#top-10-queries-by-poor-query-targeting" title="Permanent link">&para;</a></h3>
 <p>Lists the queries with the highest ratio of documents examined to documents returned, which is MongoDB&rsquo;s query targeting ratio. A ratio of 1 is ideal. A large ratio means that the query reads far more documents than it returns.</p>
 <p>A <strong>Keys Examined / Returned</strong> value near 0 alongside a high ratio means that no index was used. Operations that return no documents, such as writes and reads that match nothing, are excluded because the ratio is undefined for them. Find those in <strong>Top 10 Queries Examining the Most Documents</strong> and <strong>Top 10 Collection Scans</strong>. Queries that examine no documents, such as covered queries, are also excluded.</p>
-<h2 id="missing-indexes-collection-scans">Missing Indexes / Collection Scans<a class="headerlink" href="#missing-indexes-collection-scans" title="Permanent link">&para;</a></h2>
+<h2 id="missing-indexes-collection-scans">Missing Indexes / Collection Scans<a data-markdown-ignore class="headerlink" href="#missing-indexes-collection-scans" title="Permanent link">&para;</a></h2>
 <p>This row lists the queries that scanned a whole collection.</p>
-<h3 id="top-10-collection-scans-missing-index-candidates">Top 10 Collection Scans (missing index candidates)<a class="headerlink" href="#top-10-collection-scans-missing-index-candidates" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-collection-scans-missing-index-candidates">Top 10 Collection Scans (missing index candidates)<a data-markdown-ignore class="headerlink" href="#top-10-collection-scans-missing-index-candidates" title="Permanent link">&para;</a></h3>
 <p>Lists the queries whose plan was a full collection scan (<code>COLLSCAN</code>), ranked by total execution time. These are the strongest candidates for a new index.</p>
 <p>The plan is recorded per execution, so a query appears here only for the periods in which it scanned the collection.</p>
-<h2 id="hottest-collections">Hottest Collections<a class="headerlink" href="#hottest-collections" title="Permanent link">&para;</a></h2>
+<h2 id="hottest-collections">Hottest Collections<a data-markdown-ignore class="headerlink" href="#hottest-collections" title="Permanent link">&para;</a></h2>
 <p>These panels show which collections receive the most operations, the same view as <code>mongotop</code>. They require the <code>topmetrics</code> collector and work on <code>mongod</code> services only, not on <code>mongos</code>.</p>
 <p>Both panels show the rate at the end of the selected time range. After a workload stops, the bars drop to 0 even if the range still contains activity.</p>
-<h3 id="top-10-hottest-collections-by-read">Top 10 Hottest Collections by Read<a class="headerlink" href="#top-10-hottest-collections-by-read" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-hottest-collections-by-read">Top 10 Hottest Collections by Read<a data-markdown-ignore class="headerlink" href="#top-10-hottest-collections-by-read" title="Permanent link">&para;</a></h3>
 <p>Shows read operations per second for each collection. Only queries count, and <code>getmore</code> operations are excluded. This is the same measure as <strong>Top 5 Hottest Collections by Read (Rate)</strong> on the <a href="dashboard-mongodb-collection_overview.html">MongoDB Collections Overview</a> dashboard.</p>
-<h3 id="top-10-hottest-collections-by-write">Top 10 Hottest Collections by Write<a class="headerlink" href="#top-10-hottest-collections-by-write" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-hottest-collections-by-write">Top 10 Hottest Collections by Write<a data-markdown-ignore class="headerlink" href="#top-10-hottest-collections-by-write" title="Permanent link">&para;</a></h3>
 <p>Shows write operations per second for each collection, as the sum of inserts, updates, and removes.</p>
-<h2 id="users">Users<a class="headerlink" href="#users" title="Permanent link">&para;</a></h2>
+<h2 id="users">Users<a data-markdown-ignore class="headerlink" href="#users" title="Permanent link">&para;</a></h2>
 <p>This row shows which database users generate the query load.</p>
-<h3 id="top-10-users-executed-the-most-queries">Top 10 Users Executed the Most Queries<a class="headerlink" href="#top-10-users-executed-the-most-queries" title="Permanent link">&para;</a></h3>
+<h3 id="top-10-users-executed-the-most-queries">Top 10 Users Executed the Most Queries<a data-markdown-ignore class="headerlink" href="#top-10-users-executed-the-most-queries" title="Permanent link">&para;</a></h3>
 <p>Lists the users who executed the most queries, aggregated per user across all databases. <strong>Services</strong> and <strong>Databases</strong> show how many monitored services and databases the user ran queries on, and <strong>Total Time</strong> shows their total execution time.</p>
 
 

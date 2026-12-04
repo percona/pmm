@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/backup/prepare_storage_location.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/backup/prepare_storage_location.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/backup/prepare_storage_location.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16268,22 +16268,22 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="prepare-a-storage-location">Prepare a storage location<a class="headerlink" href="#prepare-a-storage-location" title="Permanent link">&para;</a></h1>
+<h1 id="prepare-a-storage-location">Prepare a storage location<a data-markdown-ignore class="headerlink" href="#prepare-a-storage-location" title="Permanent link">&para;</a></h1>
 <p>Prepare a storage location as a backup destination for creating and storing your backup artifacts.</p>
 <p>PMM supports the following types of storage:</p>
 <ul>
 <li><strong>Amazon S3-compatible</strong>: enables you to use not only AWS S3, but also other storage solutions that support S3 API, like <a href="https://min.io/">min.io</a>.</li>
 <li><strong>Local storage</strong>: currently only available for MongoDB backups.</li>
 </ul>
-<h2 id="prepare-a-location-for-local-backups">Prepare a location for local backups<a class="headerlink" href="#prepare-a-location-for-local-backups" title="Permanent link">&para;</a></h2>
+<h2 id="prepare-a-location-for-local-backups">Prepare a location for local backups<a data-markdown-ignore class="headerlink" href="#prepare-a-location-for-local-backups" title="Permanent link">&para;</a></h2>
 <p>If you prefer storing your MongoDB backup artifacts on a remote filesystem, make sure that you&rsquo;ve mounted the remote folder to all the mongoDB nodes on the same path, and that PBM tool has Write permissions on the path you define.</p>
 <p>For more information, see the <a href="https://docs.percona.com/percona-backup-mongodb/latest/details/filesystem-storage.html#remote-filesystem-server-storage">Percona Backup for MongoDB (PBM) documentation</a>.</p>
-<h2 id="prepare-a-location-for-s3-compatible-storage">Prepare a location for S3-compatible storage<a class="headerlink" href="#prepare-a-location-for-s3-compatible-storage" title="Permanent link">&para;</a></h2>
+<h2 id="prepare-a-location-for-s3-compatible-storage">Prepare a location for S3-compatible storage<a data-markdown-ignore class="headerlink" href="#prepare-a-location-for-s3-compatible-storage" title="Permanent link">&para;</a></h2>
 <p>If you want to store backup artifacts in S3-compatible storage, you can use <a href="https://aws.amazon.com/s3/">Amazon S3</a>, <a href="https://min.io/">Min.io</a> or any other storage solution with S3-compatible API.</p>
 <p>Before creating a cloud storage location for our future backups, make sure you have your S3-compatible storage ready. In addition to bucket location details, you will also need to ensure proper S3 permissions.</p>
 <p>The general minimum permissions are <strong>LIST</strong>/<strong>PUT</strong>/<strong>GET</strong>/<strong>DELETE</strong>.
 A sample <a href="https://aws.amazon.com/iam/">IAM</a> policy is:</p>
-<div class="highlight"><pre><span></span><code>    ```json
+<div class="language-text highlight"><pre><span></span><code>    ```json
     {
         &quot;Version&quot;: &quot;2012-10-17&quot;,
         &quot;Statement&quot;: [
@@ -16309,7 +16309,7 @@ A sample <a href="https://aws.amazon.com/iam/">IAM</a> policy is:</p>
     }
     ```
 </code></pre></div>
-<h2 id="create-the-storage-location">Create the storage location<a class="headerlink" href="#create-the-storage-location" title="Permanent link">&para;</a></h2>
+<h2 id="create-the-storage-location">Create the storage location<a data-markdown-ignore class="headerlink" href="#create-the-storage-location" title="Permanent link">&para;</a></h2>
 <p class="power-number">Before you can back up your databases, you need to configure where PMM will store your backup files. PMM supports S3-compatible storage and local client storage.</p>
 <ol>
 <li>
@@ -16333,7 +16333,7 @@ A sample <a href="https://aws.amazon.com/iam/">IAM</a> policy is:</p>
 <p>Click <strong>Add</strong> to create the location.</p>
 </li>
 </ol>
-<h2 id="specific-target-directories-for-backups">Specific target directories for backups<a class="headerlink" href="#specific-target-directories-for-backups" title="Permanent link">&para;</a></h2>
+<h2 id="specific-target-directories-for-backups">Specific target directories for backups<a data-markdown-ignore class="headerlink" href="#specific-target-directories-for-backups" title="Permanent link">&para;</a></h2>
 <p>During backup creation, PMM enables you to set a specific folder within the local or S3-compatible location that you prepared following the instructions above.<br />
 Organizing backups in folders not only makes it easier to group backups for an entire cluster, but also improves PMM-PBM (Percona Backup for MongoDB) integration workflows. </p>
 <p>The <strong>Folder</strong> field on the Create Backup pages is automatically populated with the value of the cluster label. You can change this default folder from PMM’s Advanced Settings, but make sure you understand how your custom folder will impact PBM integration workflows.</p>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/advisors.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/advisors.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/advisors.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16734,19 +16734,19 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="run-advisor-checks-and-review-results">Run Advisor checks and review results<a class="headerlink" href="#run-advisor-checks-and-review-results" title="Permanent link">&para;</a></h1>
+<h1 id="run-advisor-checks-and-review-results">Run Advisor checks and review results<a data-markdown-ignore class="headerlink" href="#run-advisor-checks-and-review-results" title="Permanent link">&para;</a></h1>
 <p>Use Advisors to find security risks, misconfigurations and performance problems in your MySQL, PostgreSQL and MongoDB services before they turn into larger issues.</p>
 <p>PMM runs automated checks on your services and lists each finding with the affected service, when it was found and, for most built-in checks, how to fix it.</p>
 <p>To see which checks PMM runs, go to <strong>Advisors &gt; Catalog</strong>, or see the <a href="advisor-details.html">list of advisors and checks</a>. To find the checks for one area, such as <strong>Security</strong> or <strong>Replication</strong>, use the <strong>Category</strong> filter in the catalog.</p>
-<h2 id="how-advisor-checks-run">How Advisor checks run<a class="headerlink" href="#how-advisor-checks-run" title="Permanent link">&para;</a></h2>
+<h2 id="how-advisor-checks-run">How Advisor checks run<a data-markdown-ignore class="headerlink" href="#how-advisor-checks-run" title="Permanent link">&para;</a></h2>
 <p>Advisors are on by default. Every day at 06:00 UTC, the <strong>All checks daily</strong> schedule runs every check on every service. To run checks at other times or on only some services, <a href="schedule-advisor-checks.html">schedule them</a>. To run them right away, <a href="#run-checks-right-away">start a run yourself</a>.</p>
 <p><strong>Advisors &gt; Catalog</strong> lists the checks for all supported databases, but you get results only for the databases that you monitor. For example, if you monitor only PostgreSQL, PMM runs only the PostgreSQL checks and skips the MySQL and MongoDB ones.</p>
 <p>PMM Client runs these checks on your databases, and PMM Server keeps the results. <a href="../configure-pmm/advanced_settings.html#telemetry">Telemetry</a> doesn&rsquo;t include the results, the affected services or the names of your custom checks. For Advisors, it reports only usage, such as the number of insights for each built-in check, the number of findings in the last 24 hours and which built-in checks are turned off.</p>
 <p>PMM runs one set of checks at a time, whether a schedule or a user starts it. A run that you start while another one is queued or in progress doesn&rsquo;t start.</p>
-<h2 id="get-advisor-results-by-email">Get Advisor results by email<a class="headerlink" href="#get-advisor-results-by-email" title="Permanent link">&para;</a></h2>
+<h2 id="get-advisor-results-by-email">Get Advisor results by email<a data-markdown-ignore class="headerlink" href="#get-advisor-results-by-email" title="Permanent link">&para;</a></h2>
 <p>To learn about issues without opening PMM, have PMM email you a report after each Advisor run that finds issues. Only Admins can turn this on.</p>
 <p>PMM sends these emails through the SMTP server of PMM Server. If you haven&rsquo;t set one up yet, <a href="../alert/contact_points.html#configure-email-smtp-server-settings">configure the Email (SMTP) server settings</a> first.</p>
-<h3 id="turn-on-notifications">Turn on notifications<a class="headerlink" href="#turn-on-notifications" title="Permanent link">&para;</a></h3>
+<h3 id="turn-on-notifications">Turn on notifications<a data-markdown-ignore class="headerlink" href="#turn-on-notifications" title="Permanent link">&para;</a></h3>
 <p class="power-number">To turn on Advisor notifications:</p>
 <ol>
 <li>Go to <strong>Configuration &gt; Settings &gt; Advisors</strong>. The notification settings appear only when the <strong>Advisors</strong> option is on.</li>
@@ -16756,7 +16756,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>To check that the emails arrive, click <strong>Send test email</strong>. The test uses the values on the page, so you can test them before you apply them. It sends sample findings for the selected severities, runs no checks and records nothing in PMM. If the test fails, <a href="#the-test-email-fails">find out why the test email fails</a>.</li>
 <li>Click <strong>Apply changes</strong>.</li>
 </ol>
-<h3 id="what-the-email-includes">What the email includes<a class="headerlink" href="#what-the-email-includes" title="Permanent link">&para;</a></h3>
+<h3 id="what-the-email-includes">What the email includes<a data-markdown-ignore class="headerlink" href="#what-the-email-includes" title="Permanent link">&para;</a></h3>
 <p>PMM sends one email after each run that finds issues at the selected severities. If a run finds no issues at those severities, or is interrupted or aborted, PMM sends no email.</p>
 <p>Who gets the email, and which severities it reports, depends on where the run started:</p>
 <ul>
@@ -16769,9 +16769,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>suggested next steps</li>
 <li>the details of each finding, in the same format as <strong>Copy as text</strong> on the <strong>Advisors &gt; Insights</strong> page</li>
 </ul>
-<h2 id="review-advisor-results">Review Advisor results<a class="headerlink" href="#review-advisor-results" title="Permanent link">&para;</a></h2>
+<h2 id="review-advisor-results">Review Advisor results<a data-markdown-ignore class="headerlink" href="#review-advisor-results" title="Permanent link">&para;</a></h2>
 <p>To see what the checks found on your services, go to <strong>Advisors &gt; Insights</strong>. You can see the results of every run from the last 30 days, or for as long as you <a href="#change-how-long-pmm-keeps-results">set PMM to keep results</a>. Each result has a <a href="#understand-the-status-of-an-insight">status</a> that tells you whether the check passed, found an issue or couldn&rsquo;t run.</p>
-<h3 id="find-the-issues-that-need-attention">Find the issues that need attention<a class="headerlink" href="#find-the-issues-that-need-attention" title="Permanent link">&para;</a></h3>
+<h3 id="find-the-issues-that-need-attention">Find the issues that need attention<a data-markdown-ignore class="headerlink" href="#find-the-issues-that-need-attention" title="Permanent link">&para;</a></h3>
 <p>To narrow the list down to the issues that need your attention:</p>
 <ul>
 <li>filter by <strong>Severity</strong> to start with the most urgent issues</li>
@@ -16779,7 +16779,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2"/></svg></span> icon in an issue&rsquo;s row and select <strong>Filter by name</strong> to find out whether the issue also affects other services</li>
 <li>click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2"/></svg></span> icon in an insight&rsquo;s row and select <strong>Filter by run ID</strong> to review what a single run found, such as a run that you just started</li>
 </ul>
-<h3 id="understand-the-status-of-an-insight">Understand the status of an insight<a class="headerlink" href="#understand-the-status-of-an-insight" title="Permanent link">&para;</a></h3>
+<h3 id="understand-the-status-of-an-insight">Understand the status of an insight<a data-markdown-ignore class="headerlink" href="#understand-the-status-of-an-insight" title="Permanent link">&para;</a></h3>
 <p>The status of an insight tells you whether its check passed, found an issue, couldn&rsquo;t run, or hasn&rsquo;t run yet.</p>
 <p>When a run starts, PMM records a <strong>Pending</strong> insight for every check-and-service pair in the run&rsquo;s plan. As each check finishes, its insight changes to one of these statuses:</p>
 <ul>
@@ -16790,7 +16790,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>If the run ends before it reaches a check, for example because PMM restarted or the HA leader changed, the check&rsquo;s insight changes to <strong>Not run</strong>.</p>
 <p>The <strong>Error</strong> status is different from the <strong>Error</strong> severity. The status means that the check couldn&rsquo;t run, while the severity rates an issue that a check found.</p>
 <p><strong>Pending</strong> and <strong>Not run</strong> insights have no severity and no <strong>Checked at</strong> time, so both columns show <strong>—</strong>. The list shows them after the insights of checks that ran, and you can select them in the <strong>Status</strong> filter. To see why a check is pending or didn&rsquo;t run, open the insight&rsquo;s details pane.</p>
-<h3 id="fix-an-issue">Fix an issue<a class="headerlink" href="#fix-an-issue" title="Permanent link">&para;</a></h3>
+<h3 id="fix-an-issue">Fix an issue<a data-markdown-ignore class="headerlink" href="#fix-an-issue" title="Permanent link">&para;</a></h3>
 <p class="power-number">To fix an issue and check that the fix worked:</p>
 <ol>
 <li>Click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2"/></svg></span> icon in the issue&rsquo;s row and select <strong>View details</strong>.</li>
@@ -16798,7 +16798,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Click <strong>Read more</strong> and follow the steps that fix the issue. Not every check has these steps: in the list, an icon next to the summary marks the issues that do.</li>
 <li>To check your fix without waiting for the next run, click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2"/></svg></span> icon in the issue&rsquo;s row and select <strong>Re-run now</strong>. PMM runs the check again on the same service. If the issue is still <strong>Pending</strong> in a run in progress, wait for that run to finish first.</li>
 </ol>
-<h3 id="share-insights-by-email">Share insights by email<a class="headerlink" href="#share-insights-by-email" title="Permanent link">&para;</a></h3>
+<h3 id="share-insights-by-email">Share insights by email<a data-markdown-ignore class="headerlink" href="#share-insights-by-email" title="Permanent link">&para;</a></h3>
 <p>You can send a set of insights to a colleague or another team, for example the owners of the affected services. You don&rsquo;t need <strong>Advisor notifications</strong> for this, but PMM Server needs to be able to <a href="../alert/contact_points.html#configure-email-smtp-server-settings">send email through SMTP</a>.</p>
 <p class="power-number">To share insights by email:</p>
 <ol>
@@ -16807,14 +16807,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Enter up to 20 email addresses, separated by commas or spaces, and click <strong>Send</strong>. The default recipients don&rsquo;t change.</li>
 </ol>
 <p>The email lists the filters that you used, a count of the insights with each status, and the details of each insight, in the same format as <strong>Copy as text</strong>.</p>
-<h2 id="turn-off-checks-that-dont-apply">Turn off checks that don&rsquo;t apply<a class="headerlink" href="#turn-off-checks-that-dont-apply" title="Permanent link">&para;</a></h2>
+<h2 id="turn-off-checks-that-dont-apply">Turn off checks that don&rsquo;t apply<a data-markdown-ignore class="headerlink" href="#turn-off-checks-that-dont-apply" title="Permanent link">&para;</a></h2>
 <p>Some findings are correct but don&rsquo;t matter in your environment, for example when a check flags a setting that you chose on purpose, or recommends a production setting for a test server. Turn off these checks, so that their findings don&rsquo;t clutter your results. In <strong>Advisors &gt; Catalog</strong>:</p>
 <ul>
 <li>turn off the <strong>Status</strong> switch in a check&rsquo;s row to stop the check on all services</li>
 <li>click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 15v4H5v-4zm1-2H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1M7 18.5A1.5 1.5 0 0 1 5.5 17 1.5 1.5 0 0 1 7 15.5 1.5 1.5 0 0 1 8.5 17 1.5 1.5 0 0 1 7 18.5M19 5v4H5V5zm1-2H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1M7 8.5A1.5 1.5 0 0 1 5.5 7 1.5 1.5 0 0 1 7 5.5 1.5 1.5 0 0 1 8.5 7 1.5 1.5 0 0 1 7 8.5"/></svg></span> <strong>Disable for services</strong> icon in a check&rsquo;s row, select the services and click <strong>Disable</strong> to stop the check only on those services, while it keeps running on the others</li>
 </ul>
 <p>If you don&rsquo;t want any Advisor checks to run, turn off the <strong>Advisors</strong> option under <strong>Configuration &gt; Settings &gt; Advisors</strong>. PMM keeps your <a href="schedule-advisor-checks.html">schedules</a> but doesn&rsquo;t run them until you turn the option back on.</p>
-<h2 id="run-checks-right-away">Run checks right away<a class="headerlink" href="#run-checks-right-away" title="Permanent link">&para;</a></h2>
+<h2 id="run-checks-right-away">Run checks right away<a data-markdown-ignore class="headerlink" href="#run-checks-right-away" title="Permanent link">&para;</a></h2>
 <p>Run checks yourself when you don&rsquo;t want to wait for the next scheduled run, for example to confirm a fix after you change a database setting.</p>
 <p class="power-number">To run checks right away:</p>
 <ol>
@@ -16831,9 +16831,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>In the confirmation message, click <strong>View results</strong>. While the run is in progress, <strong>Advisors &gt; Insights</strong> refreshes every 10 seconds, so you can watch the results come in.</p>
 </li>
 </ol>
-<h2 id="follow-your-runs">Follow your runs<a class="headerlink" href="#follow-your-runs" title="Permanent link">&para;</a></h2>
+<h2 id="follow-your-runs">Follow your runs<a data-markdown-ignore class="headerlink" href="#follow-your-runs" title="Permanent link">&para;</a></h2>
 <p>Before you rely on the results of a run, or when results or an email report that you expected don&rsquo;t show up, check in <strong>Advisors &gt; Run history</strong> that the run started when you expected, finished, and reached all your services.</p>
-<h3 id="check-the-progress-of-a-run">Check the progress of a run<a class="headerlink" href="#check-the-progress-of-a-run" title="Permanent link">&para;</a></h3>
+<h3 id="check-the-progress-of-a-run">Check the progress of a run<a data-markdown-ignore class="headerlink" href="#check-the-progress-of-a-run" title="Permanent link">&para;</a></h3>
 <p>To find out whether a run has finished, for example before you review its results, go to <strong>Advisors &gt; Run history</strong> and check its <strong>Duration</strong>:</p>
 <ul>
 <li><strong>Queued…</strong>: The run waits for PMM to start it, which takes up to a minute.</li>
@@ -16841,7 +16841,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>The run duration: The run finished.</li>
 <li><strong>Interrupted</strong> or <strong>Aborted</strong>: The run stopped early. <a href="#a-run-shows-interrupted-or-aborted">Find out why the run stopped</a>.</li>
 </ul>
-<h3 id="find-out-what-started-a-run">Find out what started a run<a class="headerlink" href="#find-out-what-started-a-run" title="Permanent link">&para;</a></h3>
+<h3 id="find-out-what-started-a-run">Find out what started a run<a data-markdown-ignore class="headerlink" href="#find-out-what-started-a-run" title="Permanent link">&para;</a></h3>
 <p>When a run surprises you, for example because it ran at an unexpected time or kept your own run from starting, find out whether a schedule or a user started it. A user can start a run from the PMM UI or the API. To find out, check the <strong>Triggered by</strong> column in <strong>Advisors &gt; Run history</strong>, which shows:</p>
 <ul>
 <li>the schedule&rsquo;s name, such as <strong>All checks daily</strong>, if a schedule started the run</li>
@@ -16855,7 +16855,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>when the run was scheduled and how late it started, for example <em>Scheduled for 06:00 UTC. Started 7 min late</em></li>
 <li>when the earlier run that it waited for started, and who started it, for example <em>after the run started at 05:55 UTC (a user run)</em>. If a schedule started the earlier run, the text names that schedule instead of <em>a user run</em>.</li>
 </ul>
-<h3 id="make-sure-that-a-run-checked-all-your-services">Make sure that a run checked all your services<a class="headerlink" href="#make-sure-that-a-run-checked-all-your-services" title="Permanent link">&para;</a></h3>
+<h3 id="make-sure-that-a-run-checked-all-your-services">Make sure that a run checked all your services<a data-markdown-ignore class="headerlink" href="#make-sure-that-a-run-checked-all-your-services" title="Permanent link">&para;</a></h3>
 <p class="power-number">A run can miss some of your services, for example when the PMM Client that monitors them is disconnected. Before you rely on a run&rsquo;s results, check that it covered everything:</p>
 <ol>
 <li>Go to <strong>Advisors &gt; Run history</strong> and find the run.</li>
@@ -16864,7 +16864,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>In the <strong>Status</strong> filter, select <strong>Error</strong> to list the checks that couldn&rsquo;t run, and <a href="#an-insight-shows-the-error-status">fix the cause</a>.</li>
 <li>After you fix the cause, click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2"/></svg></span> icon in the run&rsquo;s row and select <strong>Run again</strong>. PMM runs the same checks on the same services again.</li>
 </ol>
-<h3 id="understand-the-coverage-numbers-of-a-run">Understand the coverage numbers of a run<a class="headerlink" href="#understand-the-coverage-numbers-of-a-run" title="Permanent link">&para;</a></h3>
+<h3 id="understand-the-coverage-numbers-of-a-run">Understand the coverage numbers of a run<a data-markdown-ignore class="headerlink" href="#understand-the-coverage-numbers-of-a-run" title="Permanent link">&para;</a></h3>
 <p>The <strong>Checks</strong> and <strong>Services</strong> columns in <strong>Run history</strong> tell you whether a run reached everything that it planned to check.</p>
 <p>When a run starts, PMM works out every check-and-service pair that the run will execute. This is the run&rsquo;s plan. The two columns show how much of its plan the run covered, as <em>n</em>/<em>N</em>:</p>
 <ul>
@@ -16877,12 +16877,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>—</strong>: The run has no plan. It is queued or aborted, or it stopped while planning.</li>
 <li><strong>0/0</strong>: The run completed with nothing to check. There are no MySQL, PostgreSQL or MongoDB services, or every check that applies to them is disabled.</li>
 </ul>
-<h2 id="change-how-long-pmm-keeps-results">Change how long PMM keeps results<a class="headerlink" href="#change-how-long-pmm-keeps-results" title="Permanent link">&para;</a></h2>
+<h2 id="change-how-long-pmm-keeps-results">Change how long PMM keeps results<a data-markdown-ignore class="headerlink" href="#change-how-long-pmm-keeps-results" title="Permanent link">&para;</a></h2>
 <p>Keep results longer to compare runs over a longer period, or for a shorter time to use less storage on PMM Server. By default, PMM keeps runs and their insights for 30 days.</p>
 <p>To change this, set <strong>Advisor history retention</strong> under <strong>Configuration &gt; Settings &gt; Advisors</strong>. PMM deletes a run, with all its insights, once the run started longer ago than this period.</p>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <p>Fix the most common problems with Advisor checks: checks that can&rsquo;t run, runs that stop early, and email that doesn&rsquo;t arrive.</p>
-<h3 id="an-insight-shows-the-error-status">An insight shows the Error status<a class="headerlink" href="#an-insight-shows-the-error-status" title="Permanent link">&para;</a></h3>
+<h3 id="an-insight-shows-the-error-status">An insight shows the Error status<a data-markdown-ignore class="headerlink" href="#an-insight-shows-the-error-status" title="Permanent link">&para;</a></h3>
 <p class="power-number">If an insight shows the <strong>Error</strong> status, PMM couldn&rsquo;t run the check on that service. To fix it:</p>
 <ol>
 <li>Open the insight&rsquo;s details pane and read the reason.</li>
@@ -16890,21 +16890,21 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Click <strong>Re-run now</strong> to run the check again.</li>
 </ol>
 <p>If the PMM Client that monitors a service is too old for a check, the check doesn&rsquo;t run on that service, so you don&rsquo;t see an insight for it, and it doesn&rsquo;t count toward the run&rsquo;s coverage. To get these checks, <a href="../pmm-upgrade/upgrade_client.html">upgrade PMM Client</a> on that node.</p>
-<h3 id="a-run-shows-interrupted-or-aborted">A run shows Interrupted or Aborted<a class="headerlink" href="#a-run-shows-interrupted-or-aborted" title="Permanent link">&para;</a></h3>
+<h3 id="a-run-shows-interrupted-or-aborted">A run shows Interrupted or Aborted<a data-markdown-ignore class="headerlink" href="#a-run-shows-interrupted-or-aborted" title="Permanent link">&para;</a></h3>
 <p>If a run in <strong>Run history</strong> shows <strong>Interrupted</strong> or <strong>Aborted</strong> instead of its duration, the run stopped early:</p>
 <ul>
 <li><strong>Interrupted</strong>: PMM restarted, or the leader of a high availability (HA) cluster changed, before the run finished. PMM keeps the insights that the run saved, and the checks that it didn&rsquo;t reach show as <strong>Not run</strong>. To run one of them, click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2"/></svg></span> icon in its row on <strong>Advisors &gt; Insights</strong> and select <strong>Re-run now</strong>. To run them all, go to <strong>Advisors &gt; Run history</strong>, click the <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 16a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2m0-6a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2"/></svg></span> icon in the run&rsquo;s row and select <strong>Run again</strong>.</li>
 <li><strong>Aborted</strong>: The run stopped before running any check. To find the cause, check the PMM Server logs.</li>
 </ul>
-<h3 id="the-test-email-fails">The test email fails<a class="headerlink" href="#the-test-email-fails" title="Permanent link">&para;</a></h3>
+<h3 id="the-test-email-fails">The test email fails<a data-markdown-ignore class="headerlink" href="#the-test-email-fails" title="Permanent link">&para;</a></h3>
 <p>If <strong>Send test email</strong> shows an error, check the message:</p>
 <ul>
 <li>If it starts with <strong>SMTP is not configured in PMM Server</strong>, or mentions <strong>GF_SMTP_HOST</strong> or the SMTP port, it names the <code>GF_SMTP_*</code> variable to fix. Set the variable as described in <a href="../alert/contact_points.html#configure-email-smtp-server-settings">Configure Email (SMTP) server settings</a>, then recreate the PMM Server container with the same data volume. Restarting the container isn&rsquo;t enough, because a restart keeps the old environment variables.</li>
 <li>Any other error comes from your SMTP server. Check the host, port, user name and password with your email administrator.</li>
 </ul>
-<h3 id="no-email-report-arrives">No email report arrives<a class="headerlink" href="#no-email-report-arrives" title="Permanent link">&para;</a></h3>
+<h3 id="no-email-report-arrives">No email report arrives<a data-markdown-ignore class="headerlink" href="#no-email-report-arrives" title="Permanent link">&para;</a></h3>
 <p>If a run finds issues but no report arrives, <a href="schedule-advisor-checks.html#no-email-report-arrives">find out why the email report doesn&rsquo;t arrive</a>.</p>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="schedule-advisor-checks.html">Schedule Advisor checks</a></li>
 <li><a href="advisor-details.html">List of advisors and checks</a></li>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/backup_container.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/backup_container.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/backup_container.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16352,26 +16352,26 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="back-up-pmm-server-docker-container">Back up PMM Server Docker container<a class="headerlink" href="#back-up-pmm-server-docker-container" title="Permanent link">&para;</a></h1>
+<h1 id="back-up-pmm-server-docker-container">Back up PMM Server Docker container<a data-markdown-ignore class="headerlink" href="#back-up-pmm-server-docker-container" title="Permanent link">&para;</a></h1>
 <p>Regular backups of your PMM Server are essential for protecting your monitoring configuration and historical data, especially before migrations and upgrades.</p>
-<h2 id="back-up-grafana-plugins">Back up Grafana plugins<a class="headerlink" href="#back-up-grafana-plugins" title="Permanent link">&para;</a></h2>
+<h2 id="back-up-grafana-plugins">Back up Grafana plugins<a data-markdown-ignore class="headerlink" href="#back-up-grafana-plugins" title="Permanent link">&para;</a></h2>
 <p>Grafana plugins have been moved to the <code>/srv</code> directory since PMM 2.23.0. So if you are upgrading PMM from a version before 2.23.0 and have installed additional plugins, you&rsquo;ll need to reinstall them after the upgrade.</p>
 <p>To check used Grafana plugins:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-server<span class="w"> </span>ls<span class="w"> </span>-l<span class="w"> </span>/var/lib/grafana/plugins
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-server<span class="w"> </span>ls<span class="w"> </span>-l<span class="w"> </span>/var/lib/grafana/plugins
 </code></pre></div>
-<h2 id="backup-procedure">Backup procedure<a class="headerlink" href="#backup-procedure" title="Permanent link">&para;</a></h2>
+<h2 id="backup-procedure">Backup procedure<a data-markdown-ignore class="headerlink" href="#backup-procedure" title="Permanent link">&para;</a></h2>
 <p>To back up your PMM Server container, follow the backup instructions for your deployment type.</p>
-<h3 id="step-1-back-up-pmm-server-container">Step 1: Back up PMM Server container<a class="headerlink" href="#step-1-back-up-pmm-server-container" title="Permanent link">&para;</a></h3>
+<h3 id="step-1-back-up-pmm-server-container">Step 1: Back up PMM Server container<a data-markdown-ignore class="headerlink" href="#step-1-back-up-pmm-server-container" title="Permanent link">&para;</a></h3>
 <p>Identify your deployment type and storage method since different PMM Server deployments store data differently:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Docker with named volumes</label><label for="__tabbed_1_2">Docker with host directories</label><label for="__tabbed_1_3">Podman with SystemD</label><label for="__tabbed_1_4">Kubernetes</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:4"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Docker with named volumes</label><label for="__tabbed_1_2">Docker with host directories</label><label for="__tabbed_1_3">Podman with SystemD</label><label for="__tabbed_1_4">Kubernetes</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Your PMM data is stored in a Docker-managed volume (like pmm-data). You&rsquo;ll need to copy this volume&rsquo;s contents to create a backup.</p>
 <p><strong>Command to check mount configuration</strong>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>inspect<span class="w"> </span>pmm-server<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="s1">&#39;&quot;Mounts&quot;&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>inspect<span class="w"> </span>pmm-server<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="s1">&#39;&quot;Mounts&quot;&#39;</span>
 </code></pre></div></p>
 <p><strong>Expected output</strong>
-<div class="highlight"><pre><span></span><code><span class="nt">&quot;Mounts&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<div class="language-json highlight"><pre><span></span><code><span class="nt">&quot;Mounts&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">&quot;Type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;volume&quot;</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">&quot;Name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;pmm-data&quot;</span><span class="p">,</span>
@@ -16388,10 +16388,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <div class="tabbed-block">
 <p>Your PMM data is stored in a directory on your host machine that&rsquo;s mounted into the container. You&rsquo;ll back up this directory using standard file system tools.</p>
 <p><strong>Command to check mount configuration</strong>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>inspect<span class="w"> </span>pmm-server<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="s1">&#39;&quot;Mounts&quot;&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>inspect<span class="w"> </span>pmm-server<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="s1">&#39;&quot;Mounts&quot;&#39;</span>
 </code></pre></div></p>
 <p><strong>Expected output</strong>
-<div class="highlight"><pre><span></span><code><span class="nt">&quot;Mounts&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<div class="language-json highlight"><pre><span></span><code><span class="nt">&quot;Mounts&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">    </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">&quot;Type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;bind&quot;</span><span class="p">,</span>
 <span class="w">        </span><span class="nt">&quot;Source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/home/user/srv&quot;</span><span class="p">,</span>
@@ -16406,46 +16406,46 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <div class="tabbed-block">
 <p>Your PMM runs as a SystemD service using Podman. You&rsquo;ll need to stop the service, back up the volume, and restart the service.</p>
 <p><strong>Command to check if PMM service is running</strong>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>is-active<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>is-active<span class="w"> </span>pmm-server
 </code></pre></div></p>
 <p><strong>Expected output</strong>
-<div class="highlight"><pre><span></span><code>active
+<div class="language-text highlight"><pre><span></span><code>active
 </code></pre></div></p>
 </div>
 <div class="tabbed-block">
 <p>Your PMM runs in a Kubernetes cluster. You&rsquo;ll use volume snapshots or persistent volume backups.</p>
 <p><strong>Command to check if PMM pods are running</strong>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 </code></pre></div></p>
 <p><strong>Expected output:</strong>
-<div class="highlight"><pre><span></span><code>NAME    READY   STATUS    RESTARTS   AGE
+<div class="language-text highlight"><pre><span></span><code>NAME    READY   STATUS    RESTARTS   AGE
 pmm-0   1/1     Running   0          2d
 </code></pre></div></p>
 <p><strong>Command to check persistent volume claims</strong>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pvc<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pvc<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 </code></pre></div></p>
 <p><strong>Expected output</strong>
-<div class="highlight"><pre><span></span><code>NAME               STATUS   VOLUME                     CAPACITY   ACCESS MODES   STORAGECLASS   AGE
+<div class="language-text highlight"><pre><span></span><code>NAME               STATUS   VOLUME                     CAPACITY   ACCESS MODES   STORAGECLASS   AGE
 pmm-storage-pmm-0  Bound    pvc-abc123-def4-5678-9012  8Gi        RWO            gp2            2d
 </code></pre></div></p>
 </div>
 </div>
 </div>
-<h3 id="step-2-choose-a-backup-method">Step 2: Choose a backup method<a class="headerlink" href="#step-2-choose-a-backup-method" title="Permanent link">&para;</a></h3>
+<h3 id="step-2-choose-a-backup-method">Step 2: Choose a backup method<a data-markdown-ignore class="headerlink" href="#step-2-choose-a-backup-method" title="Permanent link">&para;</a></h3>
 <p>Choose the appropriate backup method based on your PMM Server deployment:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:5"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><input id="__tabbed_2_4" name="__tabbed_2" type="radio" /><input id="__tabbed_2_5" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Docker with named volume</label><label for="__tabbed_2_2">Docker with host directory</label><label for="__tabbed_2_3">Podman with systemD</label><label for="__tabbed_2_4">Kubernetes (Helm)</label><label for="__tabbed_2_5">Universal container copy</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:5"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><input id="__tabbed_2_4" name="__tabbed_2" type="radio" /><input id="__tabbed_2_5" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Docker with named volume</label><label for="__tabbed_2_2">Docker with host directory</label><label for="__tabbed_2_3">Podman with systemD</label><label for="__tabbed_2_4">Kubernetes (Helm)</label><label for="__tabbed_2_5">Universal container copy</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>This is the most common deployment pattern and is ideal for migrations, as it preserves the entire <code>pmm-data</code> volume structure required for a successful transfer. Use this method if your PMM Server is deployed with a named Docker volume:</p>
 <p><strong>Example deployment</strong>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--detach<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--detach<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--volume<span class="w"> </span>pmm-data:/srv<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>percona/pmm-server:3
 </code></pre></div></p>
 <p><strong>Create volume backup</strong>
-<div class="highlight"><pre><span></span><code><span class="c1"># Stop PMM Server</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Stop PMM Server</span>
 docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 
 <span class="c1"># Create backup volume with timestamp</span>
@@ -16465,7 +16465,7 @@ docker<span class="w"> </span>start<span class="w"> </span>pmm-server
 <span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;Backup volume created: </span><span class="nv">$BACKUP_VOLUME</span><span class="s2">&quot;</span>
 </code></pre></div></p>
 <p><strong>Alternative: Export volume to archive:</strong>
-<div class="highlight"><pre><span></span><code><span class="c1"># Create compressed backup archive</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Create compressed backup archive</span>
 mkdir<span class="w"> </span>-p<span class="w"> </span>pmm-volume-backups
 docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>pmm-data:/volume<span class="w"> </span>-v<span class="w"> </span><span class="k">$(</span><span class="nb">pwd</span><span class="k">)</span>/pmm-volume-backups:/backup<span class="w"> </span>alpine<span class="w"> </span>tar<span class="w"> </span>czf<span class="w"> </span>/backup/pmm-data-backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span>.tar.gz<span class="w"> </span>-C<span class="w"> </span>/volume<span class="w"> </span>.
 </code></pre></div></p>
@@ -16473,14 +16473,14 @@ docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </
 <div class="tabbed-block">
 <p>Use this method if your PMM Server mounts a host directory:</p>
 <p><strong>Example deployment</strong>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--detach<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--detach<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--volume<span class="w"> </span>/home/user/srv:/srv<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>percona/pmm-server:3
 </code></pre></div></p>
 <p><strong>Create host directory backup</strong>
-<div class="highlight"><pre><span></span><code><span class="c1"># Stop PMM Server</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Stop PMM Server</span>
 docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 
 <span class="c1"># Create backup directory</span>
@@ -16500,11 +16500,11 @@ docker<span class="w"> </span>start<span class="w"> </span>pmm-server
 <div class="tabbed-block">
 <p>Use this method if your PMM Server runs with Podman and SystemD:</p>
 <p><strong>Example deployment via SystemD service</strong>
-<div class="highlight"><pre><span></span><code><span class="c1"># Podman with named volume via SystemD</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Podman with named volume via SystemD</span>
 systemctl<span class="w"> </span>--user<span class="w"> </span>status<span class="w"> </span>pmm-server
 </code></pre></div></p>
 <p><strong>Create Podman volume backup</strong>
-<div class="highlight"><pre><span></span><code><span class="c1"># Stop PMM Server service</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Stop PMM Server service</span>
 systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
 
 <span class="c1"># Create backup volume with timestamp</span>
@@ -16527,10 +16527,10 @@ systemctl<span class="w"> </span>--user<span class="w"> </span>start<span class=
 <div class="tabbed-block">
 <p>Use this method if your PMM Server runs on Kubernetes via Helm. Requires <code>StorageClass</code> and <code>VolumeSnapshotClass</code> that support snapshots. Check with your Kubernetes provider for availability.</p>
 <p><strong>Example deployment</strong>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span>percona/pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span>percona/pmm
 </code></pre></div></p>
 <p><strong>Create Kubernetes volume snapshot</strong>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check available storage classes and snapshot classes</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check available storage classes and snapshot classes</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>storageclass
 kubectl<span class="w"> </span>get<span class="w"> </span>volumesnapshotclass
 
@@ -16557,44 +16557,44 @@ kubectl<span class="w"> </span>get<span class="w"> </span>volumesnapshot<span cl
 <ol>
 <li>
 <p>Stop the running PMM Server container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Rename the container to preserve it as a backup source:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>rename<span class="w"> </span>pmm-server<span class="w"> </span>pmm-server-backup
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>rename<span class="w"> </span>pmm-server<span class="w"> </span>pmm-server-backup
 </code></pre></div>
 </li>
 <li>
 <p>Create a backup subdirectory and navigate to it:</p>
-<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>pmm-data-backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>pmm-data-backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span>
+<div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>pmm-data-backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>pmm-data-backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d-%H%M%S<span class="k">)</span>
 </code></pre></div>
 </li>
 <li>
 <p>Back up the data:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>cp<span class="w"> </span>pmm-server-backup:/srv/.<span class="w"> </span>.
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>cp<span class="w"> </span>pmm-server-backup:/srv/.<span class="w"> </span>.
 </code></pre></div>
 </li>
 <li>
 <p>Verify the backup was created successfully:</p>
-<div class="highlight"><pre><span></span><code>ls<span class="w"> </span>-la<span class="w"> </span>.
+<div class="language-sh highlight"><pre><span></span><code>ls<span class="w"> </span>-la<span class="w"> </span>.
 </code></pre></div>
 </li>
 <li>
 <p>Create new container from original image:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span>percona/pmm-server:3
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>-v<span class="w"> </span>pmm-data:/srv<span class="w"> </span>-p<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span>--name<span class="w"> </span>pmm-server<span class="w"> </span>--restart<span class="w"> </span>always<span class="w"> </span>percona/pmm-server:3
 </code></pre></div>
 </li>
 </ol>
 </div>
 </div>
 </div>
-<h3 id="step-3-verify-the-integrity-of-the-backup">Step 3: Verify the integrity of the backup<a class="headerlink" href="#step-3-verify-the-integrity-of-the-backup" title="Permanent link">&para;</a></h3>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:4"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><input id="__tabbed_3_4" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Volume backups</label><label for="__tabbed_3_2">Directory backups</label><label for="__tabbed_3_3">Podman volumes</label><label for="__tabbed_3_4">Kubernetes snapshots</label></div>
+<h3 id="step-3-verify-the-integrity-of-the-backup">Step 3: Verify the integrity of the backup<a data-markdown-ignore class="headerlink" href="#step-3-verify-the-integrity-of-the-backup" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:4"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><input id="__tabbed_3_4" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">Volume backups</label><label for="__tabbed_3_2">Directory backups</label><label for="__tabbed_3_3">Podman volumes</label><label for="__tabbed_3_4">Kubernetes snapshots</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>For backups created using the Named Volume method:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check backup volume contents</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check backup volume contents</span>
 docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="nv">$BACKUP_VOLUME</span>:/backup<span class="w"> </span>alpine<span class="w"> </span>ls<span class="w"> </span>-la<span class="w"> </span>/backup
 
 <span class="c1"># Verify critical directories</span>
@@ -16604,7 +16604,7 @@ docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </
 </div>
 <div class="tabbed-block">
 <p>For directory-based backups:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check backup directory</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check backup directory</span>
 ls<span class="w"> </span>-la<span class="w"> </span><span class="nv">$BACKUP_DIR</span>/
 
 <span class="c1"># Verify critical subdirectories</span>
@@ -16613,7 +16613,7 @@ ls<span class="w"> </span>-la<span class="w"> </span><span class="nv">$BACKUP_DI
 </div>
 <div class="tabbed-block">
 <p>For backups created using Podman volumes:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check backup volume contents</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check backup volume contents</span>
 podman<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="nv">$BACKUP_VOLUME</span>:/backup<span class="w"> </span>alpine<span class="w"> </span>ls<span class="w"> </span>-la<span class="w"> </span>/backup
 
 <span class="c1"># Verify critical directories exist</span>
@@ -16622,7 +16622,7 @@ podman<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </
 </div>
 <div class="tabbed-block">
 <p>For backups created using Kubernetes volume snapshots:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check snapshot status</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check snapshot status</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>volumesnapshot<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 
 <span class="c1"># Verify snapshot is ready</span>
@@ -16634,13 +16634,13 @@ kubectl<span class="w"> </span>describe<span class="w"> </span>volumesnapshot<sp
 </div>
 </div>
 </div>
-<h2 id="next-steps-after-backup">Next steps after backup<a class="headerlink" href="#next-steps-after-backup" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps-after-backup">Next steps after backup<a data-markdown-ignore class="headerlink" href="#next-steps-after-backup" title="Permanent link">&para;</a></h2>
 <p class="power-number">After creating your backup, you have two options:</p>
 <ol>
 <li>Resume normal operations if you were creating a routine backup, restart your original container.</li>
 <li><a href="upgrade_container.html">Upgrade</a> or <a href="restore_container.html">restore the container</a> if you were backing up before an upgrade or restoration.</li>
 </ol>
-<h2 id="backup-storage-recommendations">Backup storage recommendations<a class="headerlink" href="#backup-storage-recommendations" title="Permanent link">&para;</a></h2>
+<h2 id="backup-storage-recommendations">Backup storage recommendations<a data-markdown-ignore class="headerlink" href="#backup-storage-recommendations" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Store backups in a location separate from the PMM Server host</li>
 <li>Implement automated rotation of backups to manage disk space</li>

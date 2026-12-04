@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-kubernetes-single-instance.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-kubernetes-single-instance.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-kubernetes-single-instance.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16670,12 +16670,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="install-pmm-on-a-kubernetes-single-instance">Install PMM on a Kubernetes single instance<a class="headerlink" href="#install-pmm-on-a-kubernetes-single-instance" title="Permanent link">&para;</a></h1>
+<h1 id="install-pmm-on-a-kubernetes-single-instance">Install PMM on a Kubernetes single instance<a data-markdown-ignore class="headerlink" href="#install-pmm-on-a-kubernetes-single-instance" title="Permanent link">&para;</a></h1>
 <p>Install PMM Server as a single pod on Kubernetes using the <code>percona/pmm</code> Helm chart. Kubernetes restarts it automatically if it fails, and persistent volumes keep your data across restarts. </p>
 <p>If 2–5 minutes of monitoring downtime during pod rescheduling is not acceptable, consider <a href="install-HA-clustered.html">PMM HA Cluster</a> instead.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>Check that your environment meets the software and cluster resource requirements before installing:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Required software</label><label for="__tabbed_1_2">Cluster requirements</label><label for="__tabbed_1_3">Recommended for production</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Required software</label><label for="__tabbed_1_2">Cluster requirements</label><label for="__tabbed_1_3">Recommended for production</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Required tools and components:</p>
@@ -16705,11 +16705,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 </div>
 </div>
-<h3 id="supported-platforms">Supported platforms<a class="headerlink" href="#supported-platforms" title="Permanent link">&para;</a></h3>
+<h3 id="supported-platforms">Supported platforms<a data-markdown-ignore class="headerlink" href="#supported-platforms" title="Permanent link">&para;</a></h3>
 <p>The <code>percona/pmm</code> chart runs on any Kubernetes 1.21 or later and is tested on Red Hat OpenShift 4.18 to 4.22, including ROSA with hosted control planes. Other platforms such as GKE, AKS, and on-premises Kubernetes may work but aren&rsquo;t tested.</p>
-<h3 id="verify-prerequisites">Verify prerequisites<a class="headerlink" href="#verify-prerequisites" title="Permanent link">&para;</a></h3>
+<h3 id="verify-prerequisites">Verify prerequisites<a data-markdown-ignore class="headerlink" href="#verify-prerequisites" title="Permanent link">&para;</a></h3>
 <p>Check your cluster meets the requirements:
-<div class="highlight"><pre><span></span><code><span class="c1"># Check Kubernetes version</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check Kubernetes version</span>
 kubectl<span class="w"> </span>version
 
 <span class="c1"># Check available resources</span>
@@ -16721,40 +16721,40 @@ kubectl<span class="w"> </span>get<span class="w"> </span>storageclass
 <span class="c1"># Check Helm version</span>
 helm<span class="w"> </span>version<span class="w"> </span>--short
 </code></pre></div></p>
-<h2 id="install-pmm-server">Install PMM Server<a class="headerlink" href="#install-pmm-server" title="Permanent link">&para;</a></h2>
+<h2 id="install-pmm-server">Install PMM Server<a data-markdown-ignore class="headerlink" href="#install-pmm-server" title="Permanent link">&para;</a></h2>
 <p>Choose the installation method that fits your needs and install PMM Server on Kubernetes.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Quick start</label><label for="__tabbed_2_2">Recommended</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Quick start</label><label for="__tabbed_2_2">Recommended</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Get PMM Server running with default settings:</p>
 <ol>
 <li>
 <p>Add the Percona Helm repository:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts/
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts/
 <span class="w">  </span>helm<span class="w"> </span>repo<span class="w"> </span>update
 </code></pre></div></p>
 </li>
 <li>
 <p>Create a namespace for PMM:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>monitoring
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>monitoring
 </code></pre></div></p>
 </li>
 <li>
 <p>Install PMM Server:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--namespace<span class="w"> </span>monitoring<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--set<span class="w"> </span>service.type<span class="o">=</span>LoadBalancer
 </code></pre></div></p>
 </li>
 <li>
 <p>Get the external IP address:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>monitoring-service
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>monitoring-service
 </code></pre></div></p>
 <p>The external IP may take a minute to provision. Look for the <code>EXTERNAL-IP</code> column.</p>
 </li>
 <li>
 <p>Get the admin password that the chart generated:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>pmm-secret<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.PMM_ADMIN_PASSWORD}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>--decode
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>pmm-secret<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.PMM_ADMIN_PASSWORD}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>--decode
 </code></pre></div></p>
 </li>
 <li>
@@ -16767,7 +16767,7 @@ helm<span class="w"> </span>version<span class="w"> </span>--short
 <ol>
 <li>
 <p>Create a <code>values.yaml</code> file with your configuration:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span><span class="nt">service</span><span class="p">:</span>
+  <div class="language-yaml highlight"><pre><span></span><code><span class="w">  </span><span class="nt">service</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LoadBalancer</span>
 <span class="w">    </span><span class="nt">annotations</span><span class="p">:</span>
 <span class="w">      </span><span class="c1"># AWS example - use NLB for better performance</span>
@@ -16800,25 +16800,25 @@ helm<span class="w"> </span>version<span class="w"> </span>--short
 </li>
 <li>
 <p>Add the Percona Helm repository:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts/
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts/
 <span class="w">  </span>helm<span class="w"> </span>repo<span class="w"> </span>update
 </code></pre></div></p>
 </li>
 <li>
 <p>Create a namespace for PMM:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>monitoring
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>monitoring
 </code></pre></div></p>
 </li>
 <li>
 <p>Install PMM Server with your custom values:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--namespace<span class="w"> </span>monitoring<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--values<span class="w"> </span>values.yaml
 </code></pre></div></p>
 </li>
 <li>
 <p>Get the external IP address:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>monitoring-service
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>monitoring-service
 </code></pre></div></p>
 <p>Look for the <code>EXTERNAL-IP</code> column. The IP may take a minute to provision.</p>
 </li>
@@ -16829,9 +16829,9 @@ helm<span class="w"> </span>version<span class="w"> </span>--short
 </div>
 </div>
 </div>
-<h3 id="verify-installation">Verify installation<a class="headerlink" href="#verify-installation" title="Permanent link">&para;</a></h3>
+<h3 id="verify-installation">Verify installation<a data-markdown-ignore class="headerlink" href="#verify-installation" title="Permanent link">&para;</a></h3>
 <p>Regardless of which method you chose, verify that PMM Server is running correctly:
-<div class="highlight"><pre><span></span><code><span class="c1"># Check pod status</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check pod status</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>monitoring
 
 <span class="c1"># Check persistent volume claim</span>
@@ -16850,11 +16850,11 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 <span class="w">  </span>--timeout<span class="o">=</span>300s
 </code></pre></div></p>
 <p>Expected output:
-<div class="highlight"><pre><span></span><code>pod/pmm-0   1/1   Running   0   2m
+<div class="language-text highlight"><pre><span></span><code>pod/pmm-0   1/1   Running   0   2m
 </code></pre></div></p>
-<h2 id="configure-pmm-server">Configure PMM Server<a class="headerlink" href="#configure-pmm-server" title="Permanent link">&para;</a></h2>
+<h2 id="configure-pmm-server">Configure PMM Server<a data-markdown-ignore class="headerlink" href="#configure-pmm-server" title="Permanent link">&para;</a></h2>
 <p>After installation, set the admin password, expose the service externally, choose a storage class, adjust data retention, and set resource limits to match your environment.</p>
-<h3 id="change-admin-password">Change admin password<a class="headerlink" href="#change-admin-password" title="Permanent link">&para;</a></h3>
+<h3 id="change-admin-password">Change admin password<a data-markdown-ignore class="headerlink" href="#change-admin-password" title="Permanent link">&para;</a></h3>
 <p class="power-number">After first login, immediately change the default password:</p>
 <ol>
 <li>Log in to PMM UI.</li>
@@ -16862,7 +16862,7 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 <li>Enter the current password and a new password that meets the <a href="../admin/manage-users/add_users.html#password-requirements">password requirements</a>.</li>
 </ol>
 <p>Or set password via Kubernetes secret before installation:
-<div class="highlight"><pre><span></span><code><span class="c1"># Create secret with custom password</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Create secret with custom password</span>
 kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-secret<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span><span class="nv">PMM_ADMIN_PASSWORD</span><span class="o">=</span><span class="s1">&#39;your-secure-password&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-n<span class="w"> </span>monitoring
@@ -16872,9 +16872,9 @@ secret:
 <span class="w">  </span>name:<span class="w"> </span>pmm-secret
 </code></pre></div></p>
 <p>Don&rsquo;t use <code>${</code> in <code>PMM_ADMIN_PASSWORD</code>. Grafana replaces <code>${...}</code> in it, even inside single quotes.</p>
-<h3 id="configure-external-access">Configure external access<a class="headerlink" href="#configure-external-access" title="Permanent link">&para;</a></h3>
+<h3 id="configure-external-access">Configure external access<a data-markdown-ignore class="headerlink" href="#configure-external-access" title="Permanent link">&para;</a></h3>
 <p>By default, PMM Server is only accessible inside the cluster. To reach it from a browser or from PMM Clients running outside the cluster, expose it using a Kubernetes Service. Choose the service type that fits your environment:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">LoadBalancer</label><label for="__tabbed_3_2">NodePort</label><label for="__tabbed_3_3">Ingress</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">LoadBalancer</label><label for="__tabbed_3_2">NodePort</label><label for="__tabbed_3_3">Ingress</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p><strong>Best for</strong>: Cloud environments (AWS, GCP, Azure)</p>
@@ -16882,7 +16882,7 @@ secret:
 <ol>
 <li>
 <p>Create or update your <code>values.yaml</code> file:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span><span class="nt">service</span><span class="p">:</span>
+  <div class="language-yaml highlight"><pre><span></span><code><span class="w">  </span><span class="nt">service</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LoadBalancer</span>
 <span class="w">    </span><span class="nt">annotations</span><span class="p">:</span>
 <span class="w">      </span><span class="c1"># Add cloud-provider-specific annotations</span>
@@ -16894,14 +16894,14 @@ secret:
 </li>
 <li>
 <p>Apply the configuration:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--namespace<span class="w"> </span>monitoring<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--values<span class="w"> </span>values.yaml
 </code></pre></div></p>
 </li>
 <li>
 <p>Get the external IP address:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>monitoring-service
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>monitoring-service
 </code></pre></div></p>
 <p>Look for the <code>EXTERNAL-IP</code> column and connect via <code>https://&lt;EXTERNAL-IP&gt;</code>.</p>
 </li>
@@ -16913,27 +16913,27 @@ secret:
 <ol>
 <li>
 <p>Create or update your <code>values.yaml</code> file:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span><span class="nt">service</span><span class="p">:</span>
+  <div class="language-yaml highlight"><pre><span></span><code><span class="w">  </span><span class="nt">service</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NodePort</span>
 <span class="w">    </span><span class="nt">nodePort</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30443</span><span class="w">  </span><span class="c1"># Optional: specify port (30000-32767 range)</span>
 </code></pre></div></p>
 </li>
 <li>
 <p>Apply the configuration:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--namespace<span class="w"> </span>monitoring<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--values<span class="w"> </span>values.yaml
 </code></pre></div></p>
 </li>
 <li>
 <p>Get the assigned NodePort:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>monitoring-service
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>monitoring-service
 </code></pre></div></p>
 <p>Look for the <code>PORT(S)</code> column showing the NodePort number.</p>
 </li>
 <li>
 <p>Access PMM using any node IP and the NodePort:
-  <div class="highlight"><pre><span></span><code>  https://&lt;any-node-ip&gt;:&lt;nodeport&gt;
+  <div class="language-text highlight"><pre><span></span><code>  https://&lt;any-node-ip&gt;:&lt;nodeport&gt;
 </code></pre></div></p>
 </li>
 </ol>
@@ -16945,7 +16945,7 @@ secret:
 <ol>
 <li>
 <p>Create or update your <code>values.yaml</code> file:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span><span class="nt">service</span><span class="p">:</span>
+  <div class="language-yaml highlight"><pre><span></span><code><span class="w">  </span><span class="nt">service</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ClusterIP</span>
 
 <span class="w">  </span><span class="nt">ingress</span><span class="p">:</span>
@@ -16967,21 +16967,21 @@ secret:
 </li>
 <li>
 <p>Apply the configuration:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--namespace<span class="w"> </span>monitoring<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--values<span class="w"> </span>values.yaml
 </code></pre></div></p>
 </li>
 <li>
 <p>Access PMM at your configured domain:
-  <div class="highlight"><pre><span></span><code>  https://pmm.example.com
+  <div class="language-text highlight"><pre><span></span><code>  https://pmm.example.com
 </code></pre></div></p>
 </li>
 </ol>
 </div>
 </div>
 </div>
-<h3 id="configure-storage">Configure storage<a class="headerlink" href="#configure-storage" title="Permanent link">&para;</a></h3>
+<h3 id="configure-storage">Configure storage<a data-markdown-ignore class="headerlink" href="#configure-storage" title="Permanent link">&para;</a></h3>
 <p class="power-number">PMM Server stores metrics, query analytics data, and Grafana settings on a persistent volume. Use your fastest available storage class to avoid I/O bottlenecks as data grows:</p>
 <ol>
 <li>
@@ -16995,7 +16995,7 @@ secret:
 </li>
 <li>
 <p>Set the storage class in your <code>values.yaml</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># values.yaml</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="c1"># values.yaml</span>
 <span class="nt">storage</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">storageClassName</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;fast-ssd&quot;</span><span class="w">  </span><span class="c1"># Use fastest available</span>
 <span class="w">  </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100Gi</span>
@@ -17008,13 +17008,13 @@ secret:
 </li>
 <li>
 <p>Install PMM Server with these values. Kubernetes doesn&rsquo;t apply storage changes to the volume of an existing installation, so set them before you install:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>monitoring<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--values<span class="w"> </span>values.yaml
 </code></pre></div>
 </li>
 </ol>
-<h3 id="configure-data-retention">Configure data retention<a class="headerlink" href="#configure-data-retention" title="Permanent link">&para;</a></h3>
+<h3 id="configure-data-retention">Configure data retention<a data-markdown-ignore class="headerlink" href="#configure-data-retention" title="Permanent link">&para;</a></h3>
 <p class="power-number">PMM retains monitoring data for 30 days by default. To change it, set <code>PMM_DATA_RETENTION</code> in your <code>values.yaml</code> and apply the change:</p>
 <ol>
 <li>
@@ -17024,22 +17024,22 @@ secret:
 <li><code>720h</code>: 30 days (recommended)</li>
 <li><code>2160h</code>: 90 days (compliance/audit)</li>
 </ul>
-<div class="highlight"><pre><span></span><code><span class="c1"># values.yaml</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="c1"># values.yaml</span>
 <span class="nt">pmmEnv</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">PMM_DATA_RETENTION</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;720h&quot;</span><span class="w">  </span><span class="c1"># 30 days (recommended)</span>
 </code></pre></div>
 </li>
 <li>
 <p>Apply the change:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> </span>percona/pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>monitoring<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--values<span class="w"> </span>values.yaml
 </code></pre></div>
 </li>
 </ol>
-<h3 id="configure-resource-limits">Configure resource limits<a class="headerlink" href="#configure-resource-limits" title="Permanent link">&para;</a></h3>
+<h3 id="configure-resource-limits">Configure resource limits<a data-markdown-ignore class="headerlink" href="#configure-resource-limits" title="Permanent link">&para;</a></h3>
 <p>Adjust resources based on your monitoring scale:
-<div class="highlight"><pre><span></span><code><span class="c1"># values.yaml</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="c1"># values.yaml</span>
 <span class="nt">pmmResources</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">requests</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;4Gi&quot;</span>
@@ -17085,8 +17085,8 @@ secret:
 </tr>
 </tbody>
 </table>
-<h2 id="manage-pmm-server">Manage PMM Server<a class="headerlink" href="#manage-pmm-server" title="Permanent link">&para;</a></h2>
-<h3 id="connect-monitoring-clients">Connect monitoring clients<a class="headerlink" href="#connect-monitoring-clients" title="Permanent link">&para;</a></h3>
+<h2 id="manage-pmm-server">Manage PMM Server<a data-markdown-ignore class="headerlink" href="#manage-pmm-server" title="Permanent link">&para;</a></h2>
+<h3 id="connect-monitoring-clients">Connect monitoring clients<a data-markdown-ignore class="headerlink" href="#connect-monitoring-clients" title="Permanent link">&para;</a></h3>
 <p class="power-number">To monitor your databases, install PMM Client on each database host and connect it to PMM Server:</p>
 <ol>
 <li>
@@ -17094,7 +17094,7 @@ secret:
 </li>
 <li>
 <p>Get the PMM Server address:
-  <div class="highlight"><pre><span></span><code><span class="c1"># For hostname-based load balancers</span>
+  <div class="language-sh highlight"><pre><span></span><code><span class="c1"># For hostname-based load balancers</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">PMM_SERVER</span><span class="o">=</span><span class="k">$(</span>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>monitoring-service<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.status.loadBalancer.ingress[0].hostname}&#39;</span><span class="k">)</span>
 
@@ -17105,7 +17105,7 @@ secret:
 </li>
 <li>
 <p>Connect to PMM Server and add your database:
-  <div class="highlight"><pre><span></span><code><span class="c1"># Configure PMM Client with the server URL</span>
+  <div class="language-sh highlight"><pre><span></span><code><span class="c1"># Configure PMM Client with the server URL</span>
 pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://admin:password@<span class="si">${</span><span class="nv">PMM_SERVER</span><span class="si">}</span>:443
 
 <span class="c1"># Add a database service (example: MySQL)</span>
@@ -17117,10 +17117,10 @@ pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"
 </code></pre></div></p>
 </li>
 </ol>
-<h3 id="test-automatic-recovery">Test automatic recovery<a class="headerlink" href="#test-automatic-recovery" title="Permanent link">&para;</a></h3>
+<h3 id="test-automatic-recovery">Test automatic recovery<a data-markdown-ignore class="headerlink" href="#test-automatic-recovery" title="Permanent link">&para;</a></h3>
 <p>Verify Kubernetes automatically recovers PMM:</p>
 <p><strong>Test 1: Delete pod</strong>
-<div class="highlight"><pre><span></span><code><span class="c1"># Delete the PMM pod</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Delete the PMM pod</span>
 kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 
 <span class="c1"># Watch Kubernetes recreate it</span>
@@ -17131,7 +17131,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>pod<span class="w"> </
 </code></pre></div></p>
 <p>Recovery should complete in 30-60 seconds on the same node.</p>
 <p><strong>Test 2: Drain node (simulate node failure)</strong>
-<div class="highlight"><pre><span></span><code><span class="c1"># Get node running PMM</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Get node running PMM</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">PMM_NODE</span><span class="o">=</span><span class="k">$(</span>kubectl<span class="w"> </span>get<span class="w"> </span>pod<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.items[0].spec.nodeName}&#39;</span><span class="k">)</span>
 
@@ -17148,9 +17148,9 @@ kubectl<span class="w"> </span>get<span class="w"> </span>pod<span class="w"> </
 kubectl<span class="w"> </span>uncordon<span class="w"> </span><span class="nv">$PMM_NODE</span>
 </code></pre></div></p>
 <p>Recovery should complete in 2-5 minutes with pod rescheduled to a healthy node.</p>
-<h3 id="monitor-pmm-health">Monitor PMM health<a class="headerlink" href="#monitor-pmm-health" title="Permanent link">&para;</a></h3>
+<h3 id="monitor-pmm-health">Monitor PMM health<a data-markdown-ignore class="headerlink" href="#monitor-pmm-health" title="Permanent link">&para;</a></h3>
 <p>Check PMM status and resource usage:
-<div class="highlight"><pre><span></span><code><span class="c1"># Check pod status</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check pod status</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 
 <span class="c1"># View pod logs</span>
@@ -17165,9 +17165,9 @@ kubectl<span class="w"> </span>get<span class="w"> </span>pvc<span class="w"> </
 <span class="c1"># Describe pod for detailed status</span>
 kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 </code></pre></div></p>
-<h3 id="access-pmm-pod-directly">Access PMM pod directly<a class="headerlink" href="#access-pmm-pod-directly" title="Permanent link">&para;</a></h3>
+<h3 id="access-pmm-pod-directly">Access PMM pod directly<a data-markdown-ignore class="headerlink" href="#access-pmm-pod-directly" title="Permanent link">&para;</a></h3>
 <p>For troubleshooting, access the PMM pod:
-<div class="highlight"><pre><span></span><code><span class="c1"># Execute commands in pod</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Execute commands in pod</span>
 kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>pmm-0<span class="w"> </span>--<span class="w"> </span>bash
 
 <span class="c1"># Check PMM Server status</span>
@@ -17176,10 +17176,10 @@ kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </sp
 <span class="c1"># View available disk space</span>
 kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>pmm-0<span class="w"> </span>--<span class="w"> </span>df<span class="w"> </span>-h<span class="w"> </span>/srv
 </code></pre></div></p>
-<h3 id="backup-and-restore">Backup and restore<a class="headerlink" href="#backup-and-restore" title="Permanent link">&para;</a></h3>
+<h3 id="backup-and-restore">Backup and restore<a data-markdown-ignore class="headerlink" href="#backup-and-restore" title="Permanent link">&para;</a></h3>
 <p>Back up the persistent volume using Kubernetes VolumeSnapshots. To restore, replace the PMM volume with one created from the snapshot. Both stop PMM Server while they run, so the volume is not written to during the snapshot or the restore.</p>
 <p><strong>Create backup</strong>
-<div class="highlight"><pre><span></span><code><span class="nv">SNAPSHOT</span><span class="o">=</span>pmm-backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d<span class="k">)</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">SNAPSHOT</span><span class="o">=</span>pmm-backup-<span class="k">$(</span>date<span class="w"> </span>+%Y%m%d<span class="k">)</span>
 
 <span class="c1"># Stop PMM Server</span>
 kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span class="w"> </span>pmm<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>--replicas<span class="o">=</span><span class="m">0</span>
@@ -17203,7 +17203,7 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span class="w"> </span>pmm<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>--replicas<span class="o">=</span><span class="m">1</span>
 </code></pre></div></p>
 <p><strong>Restore from backup</strong>
-<div class="highlight"><pre><span></span><code><span class="c1"># Stop PMM Server</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Stop PMM Server</span>
 kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span class="w"> </span>pmm<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>--replicas<span class="o">=</span><span class="m">0</span>
 kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span>delete<span class="w"> </span>pod/pmm-0<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>--timeout<span class="o">=</span>120s
 
@@ -17232,9 +17232,9 @@ kubectl<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> 
 <span class="c1"># Start PMM Server</span>
 kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span class="w"> </span>pmm<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>--replicas<span class="o">=</span><span class="m">1</span>
 </code></pre></div></p>
-<h3 id="upgrade-pmm">Upgrade PMM<a class="headerlink" href="#upgrade-pmm" title="Permanent link">&para;</a></h3>
+<h3 id="upgrade-pmm">Upgrade PMM<a data-markdown-ignore class="headerlink" href="#upgrade-pmm" title="Permanent link">&para;</a></h3>
 <p>The pod restarts during the upgrade, so expect a brief monitoring interruption (2-5 minutes) while Kubernetes reschedules it.</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Update Helm repository</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Update Helm repository</span>
 helm<span class="w"> </span>repo<span class="w"> </span>update<span class="w"> </span>percona
 
 <span class="c1"># Check available versions</span>
@@ -17254,9 +17254,9 @@ helm<span class="w"> </span>upgrade<span class="w"> </span>pmm<span class="w"> <
 <span class="c1"># Monitor upgrade progress</span>
 kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset<span class="w"> </span>-n<span class="w"> </span>monitoring<span class="w"> </span>pmm
 </code></pre></div>
-<h3 id="rollback-upgrade">Rollback upgrade<a class="headerlink" href="#rollback-upgrade" title="Permanent link">&para;</a></h3>
+<h3 id="rollback-upgrade">Rollback upgrade<a data-markdown-ignore class="headerlink" href="#rollback-upgrade" title="Permanent link">&para;</a></h3>
 <p>If an upgrade fails, rollback to the previous version:
-<div class="highlight"><pre><span></span><code><span class="c1"># View release history</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># View release history</span>
 helm<span class="w"> </span><span class="nb">history</span><span class="w"> </span>pmm<span class="w"> </span>-n<span class="w"> </span>monitoring
 
 <span class="c1"># Rollback to previous version</span>
@@ -17265,7 +17265,7 @@ helm<span class="w"> </span>rollback<span class="w"> </span>pmm<span class="w"> 
 <span class="c1"># Or rollback to specific revision</span>
 helm<span class="w"> </span>rollback<span class="w"> </span>pmm<span class="w"> </span><span class="m">2</span><span class="w"> </span>-n<span class="w"> </span>monitoring
 </code></pre></div></p>
-<h2 id="get-help">Get help<a class="headerlink" href="#get-help" title="Permanent link">&para;</a></h2>
+<h2 id="get-help">Get help<a data-markdown-ignore class="headerlink" href="#get-help" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://per.co.na/PMM3_forums">PMM Community Forums</a></li>
 <li><a href="https://www.percona.com/services/support">Contact Percona Support</a></li>

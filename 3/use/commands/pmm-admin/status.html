@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/status.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/status.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/status.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16760,10 +16760,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="check-connection-status-with-pmm-admin">Check connection status with pmm-admin<a class="headerlink" href="#check-connection-status-with-pmm-admin" title="Permanent link">&para;</a></h1>
+<h1 id="check-connection-status-with-pmm-admin">Check connection status with pmm-admin<a data-markdown-ignore class="headerlink" href="#check-connection-status-with-pmm-admin" title="Permanent link">&para;</a></h1>
 <p>Check PMM Client connection status, list monitored services, and create diagnostic archives from the command line using these <code>pmm-admin</code> commands.</p>
 <p>To view status in the UI, see <a href="inventory.html">PMM Inventory</a>. For programmatic access, see the <a href="../../../api/index.html">PMM API</a>.</p>
-<h2 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
+<h2 id="commands">Commands<a data-markdown-ignore class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -16786,12 +16786,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="pmm-admin-status">pmm-admin status<a class="headerlink" href="#pmm-admin-status" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-admin-status">pmm-admin status<a data-markdown-ignore class="headerlink" href="#pmm-admin-status" title="Permanent link">&para;</a></h2>
 <p>Check the connection between PMM Client and PMM Server. Use this to verify PMM Client is properly configured and can communicate with the server.</p>
-<h3 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<h3 id="syntax">Syntax<a data-markdown-ignore class="headerlink" href="#syntax" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="flags">Flags<a class="headerlink" href="#flags" title="Permanent link">&para;</a></h3>
+<h3 id="flags">Flags<a data-markdown-ignore class="headerlink" href="#flags" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16810,8 +16810,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="example-output">Example output<a class="headerlink" href="#example-output" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>Agent ID : abcd1234-5678-90ef-ghij-klmnopqrstuv
+<h3 id="example-output">Example output<a data-markdown-ignore class="headerlink" href="#example-output" title="Permanent link">&para;</a></h3>
+<div class="language-text highlight"><pre><span></span><code>Agent ID : abcd1234-5678-90ef-ghij-klmnopqrstuv
 Node ID  : abcd1234-5678-90ef-ghij-klmnopqrstuv
 Node name: db-server-01
 
@@ -16826,7 +16826,7 @@ PMM Client:
     pmm-agent Version: 3.0.0
     pmm-agent Uptime : 48h30m15s
 </code></pre></div>
-<h3 id="interpret-the-output">Interpret the output<a class="headerlink" href="#interpret-the-output" title="Permanent link">&para;</a></h3>
+<h3 id="interpret-the-output">Interpret the output<a data-markdown-ignore class="headerlink" href="#interpret-the-output" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16853,37 +16853,37 @@ PMM Client:
 </tr>
 </tbody>
 </table>
-<h3 id="wait-for-connection">Wait for connection<a class="headerlink" href="#wait-for-connection" title="Permanent link">&para;</a></h3>
+<h3 id="wait-for-connection">Wait for connection<a data-markdown-ignore class="headerlink" href="#wait-for-connection" title="Permanent link">&para;</a></h3>
 <p>Use the <code>--wait</code> flag to wait for the agent to become ready, for example in automated scripts or startup sequences:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status<span class="w"> </span>--wait<span class="o">=</span>30s
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status<span class="w"> </span>--wait<span class="o">=</span>30s
 </code></pre></div>
-<h3 id="troubleshoot-connection-issues">Troubleshoot connection issues<a class="headerlink" href="#troubleshoot-connection-issues" title="Permanent link">&para;</a></h3>
-<h4 id="connection-refused">Connection refused<a class="headerlink" href="#connection-refused" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
+<h3 id="troubleshoot-connection-issues">Troubleshoot connection issues<a data-markdown-ignore class="headerlink" href="#troubleshoot-connection-issues" title="Permanent link">&para;</a></h3>
+<h4 id="connection-refused">Connection refused<a data-markdown-ignore class="headerlink" href="#connection-refused" title="Permanent link">&para;</a></h4>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
 <span class="c1"># Error: ...connection refused</span>
 </code></pre></div>
 <p>Check that PMM Server is running and the URL is correct:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://username:password@192.168.1.100:443
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://username:password@192.168.1.100:443
 </code></pre></div>
-<h4 id="certificate-errors">Certificate errors<a class="headerlink" href="#certificate-errors" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
+<h4 id="certificate-errors">Certificate errors<a data-markdown-ignore class="headerlink" href="#certificate-errors" title="Permanent link">&para;</a></h4>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
 <span class="c1"># Error: ...certificate signed by unknown authority</span>
 </code></pre></div>
 <p>For self-signed certificates, use:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://admin:admin@192.168.1.100:443<span class="w"> </span>--server-insecure-tls
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-url<span class="o">=</span>https://admin:admin@192.168.1.100:443<span class="w"> </span>--server-insecure-tls
 </code></pre></div>
-<h4 id="high-time-drift">High time drift<a class="headerlink" href="#high-time-drift" title="Permanent link">&para;</a></h4>
+<h4 id="high-time-drift">High time drift<a data-markdown-ignore class="headerlink" href="#high-time-drift" title="Permanent link">&para;</a></h4>
 <p>If time drift exceeds 1 second, synchronize clocks using NTP:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>chronyd
+<div class="language-bash highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>chronyd
 <span class="c1"># or</span>
 sudo<span class="w"> </span>ntpdate<span class="w"> </span>pool.ntp.org
 </code></pre></div>
-<h2 id="pmm-admin-list">pmm-admin list<a class="headerlink" href="#pmm-admin-list" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-admin-list">pmm-admin list<a data-markdown-ignore class="headerlink" href="#pmm-admin-list" title="Permanent link">&para;</a></h2>
 <p>Show all services and agents registered on this node, including the agent metrics mode (push/pull). Use this to verify which databases are being monitored and check agent status.</p>
-<h3 id="syntax_1">Syntax<a class="headerlink" href="#syntax_1" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<h3 id="syntax_1">Syntax<a data-markdown-ignore class="headerlink" href="#syntax_1" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="flags_1">Flags<a class="headerlink" href="#flags_1" title="Permanent link">&para;</a></h3>
+<h3 id="flags_1">Flags<a data-markdown-ignore class="headerlink" href="#flags_1" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16898,8 +16898,8 @@ sudo<span class="w"> </span>ntpdate<span class="w"> </span>pool.ntp.org
 </tr>
 </tbody>
 </table>
-<h3 id="example-output_1">Example output<a class="headerlink" href="#example-output_1" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>Service type        Service name        Address and port        Service ID
+<h3 id="example-output_1">Example output<a data-markdown-ignore class="headerlink" href="#example-output_1" title="Permanent link">&para;</a></h3>
+<div class="language-text highlight"><pre><span></span><code>Service type        Service name        Address and port        Service ID
 MySQL               mysql-prod          192.168.1.10:3306       abc123
 MongoDB             mongodb-prod        192.168.1.20:27017      def456
 PostgreSQL          postgres-prod       192.168.1.30:5432       ghi789
@@ -16911,7 +16911,7 @@ mysqld_exporter             Running     push              mysql123              
 mongodb_exporter            Running     push              mongo123                    def456
 postgres_exporter           Running     push              pg123                       ghi789
 </code></pre></div>
-<h3 id="interpret-agent-status">Interpret agent status<a class="headerlink" href="#interpret-agent-status" title="Permanent link">&para;</a></h3>
+<h3 id="interpret-agent-status">Interpret agent status<a data-markdown-ignore class="headerlink" href="#interpret-agent-status" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16942,14 +16942,14 @@ postgres_exporter           Running     push              pg123                 
 </tr>
 </tbody>
 </table>
-<h3 id="filter-output-with-grep">Filter output with grep<a class="headerlink" href="#filter-output-with-grep" title="Permanent link">&para;</a></h3>
+<h3 id="filter-output-with-grep">Filter output with grep<a data-markdown-ignore class="headerlink" href="#filter-output-with-grep" title="Permanent link">&para;</a></h3>
 <p>Find MySQL services:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span>mysql
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span>mysql
 </code></pre></div>
 <p>Find agents with issues:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-v<span class="w"> </span>Running
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-v<span class="w"> </span>Running
 </code></pre></div>
-<h2 id="pmm-admin-summary">pmm-admin summary<a class="headerlink" href="#pmm-admin-summary" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-admin-summary">pmm-admin summary<a data-markdown-ignore class="headerlink" href="#pmm-admin-summary" title="Permanent link">&para;</a></h2>
 <p>Create a diagnostic archive containing logs, configuration, and status information. Use this when troubleshooting issues or submitting support requests to Percona.</p>
 <p>The default archive filename is <code>summary_&lt;hostname&gt;_&lt;year&gt;_&lt;month&gt;_&lt;date&gt;_&lt;hour&gt;_&lt;minute&gt;_&lt;second&gt;.zip</code>, created in the current directory.</p>
 <p>The archive includes:</p>
@@ -16960,10 +16960,10 @@ postgres_exporter           Running     push              pg123                 
 <li>System information (OS, hardware)</li>
 <li>Network diagnostics</li>
 </ul>
-<h3 id="syntax_2">Syntax<a class="headerlink" href="#syntax_2" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<h3 id="syntax_2">Syntax<a data-markdown-ignore class="headerlink" href="#syntax_2" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary<span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h3 id="flags_2">Flags<a class="headerlink" href="#flags_2" title="Permanent link">&para;</a></h3>
+<h3 id="flags_2">Flags<a data-markdown-ignore class="headerlink" href="#flags_2" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16990,24 +16990,24 @@ postgres_exporter           Running     push              pg123                 
 </tr>
 </tbody>
 </table>
-<h3 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h3>
+<h3 id="examples">Examples<a data-markdown-ignore class="headerlink" href="#examples" title="Permanent link">&para;</a></h3>
 <p>Create a diagnostic archive:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary
 </code></pre></div>
 <p>Output:</p>
-<div class="highlight"><pre><span></span><code>Created summary file: /home/user/summary_db-server-01_2024-01-15T10-30-00.zip
+<div class="language-text highlight"><pre><span></span><code>Created summary file: /home/user/summary_db-server-01_2024-01-15T10-30-00.zip
 </code></pre></div>
 <p>Save to a specific location:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary<span class="w"> </span>--filename<span class="o">=</span>/tmp/pmm-diagnostic.zip
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary<span class="w"> </span>--filename<span class="o">=</span>/tmp/pmm-diagnostic.zip
 </code></pre></div>
 <p>Create archive without contacting PMM Server:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary<span class="w"> </span>--skip-server
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary<span class="w"> </span>--skip-server
 </code></pre></div>
 <p>Include profiling data for performance issues:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary<span class="w"> </span>--pprof
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary<span class="w"> </span>--pprof
 </code></pre></div>
-<h3 id="whats-in-the-archive">What&rsquo;s in the archive<a class="headerlink" href="#whats-in-the-archive" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>summary_db-server-01_2024-01-15T10-30-00/
+<h3 id="whats-in-the-archive">What&rsquo;s in the archive<a data-markdown-ignore class="headerlink" href="#whats-in-the-archive" title="Permanent link">&para;</a></h3>
+<div class="language-text highlight"><pre><span></span><code>summary_db-server-01_2024-01-15T10-30-00/
 ├── client/
 │   ├── pmm-agent.log
 │   ├── pmm-agent.yaml
@@ -17020,12 +17020,12 @@ postgres_exporter           Running     push              pg123                 
 └── server/
     └── logs.zip (if --skip-server not used)
 </code></pre></div>
-<h3 id="submit-to-percona-support">Submit to Percona Support<a class="headerlink" href="#submit-to-percona-support" title="Permanent link">&para;</a></h3>
+<h3 id="submit-to-percona-support">Submit to Percona Support<a data-markdown-ignore class="headerlink" href="#submit-to-percona-support" title="Permanent link">&para;</a></h3>
 <p class="power-number">When opening a support ticket:</p>
 <ol>
 <li>
 <p>Create the summary archive:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary
 </code></pre></div>
 </li>
 <li>
@@ -17035,7 +17035,7 @@ postgres_exporter           Running     push              pg123                 
 <p>Include a description of the issue, steps to reproduce, and when it started.</p>
 </li>
 </ol>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="pmm-admin.html">pmm-admin overview</a></li>
 <li><a href="add.html">Add database services to monitoring</a></li>

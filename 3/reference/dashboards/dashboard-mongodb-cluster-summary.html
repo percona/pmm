@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-cluster-summary.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-cluster-summary.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-cluster-summary.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17312,17 +17312,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-cluster-summary">MongoDB Cluster Summary<a class="headerlink" href="#mongodb-cluster-summary" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-cluster-summary">MongoDB Cluster Summary<a data-markdown-ignore class="headerlink" href="#mongodb-cluster-summary" title="Permanent link">&para;</a></h1>
 <p>This dashboard gives you a unified view of your MongoDB sharded cluster, covering topology, query load, chunk distribution, replication health, and resource usage across config servers, mongos routers, and all shards. Use it as your starting point when investigating cluster-wide performance or confirming the cluster is balanced and healthy.</p>
 <p>For mongos-specific monitoring, see the <a href="dashboard-mongodb-router-summary.html">MongoDB Router Summary</a> dashboard.</p>
 <p><img alt="MongoDB Cluster Summary" src="../../images/PMM_MongoDB_Cluster_Summary.jpg" /></p>
-<h2 id="current-topology">Current Topology<a class="headerlink" href="#current-topology" title="Permanent link">&para;</a></h2>
-<h3 id="config-servers">Config Servers<a class="headerlink" href="#config-servers" title="Permanent link">&para;</a></h3>
+<h2 id="current-topology">Current Topology<a data-markdown-ignore class="headerlink" href="#current-topology" title="Permanent link">&para;</a></h2>
+<h3 id="config-servers">Config Servers<a data-markdown-ignore class="headerlink" href="#config-servers" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current status of each config server. Green means UP, red means DOWN.</p>
 <p>Config servers run as a replica set (typically 3 nodes) and store the cluster&rsquo;s metadata and chunk mappings. One red hexagon means reduced redundancy but the cluster is still operational. Two or more red hexagons in a 3-node config server set means quorum is lost and the cluster can no longer route queries or perform metadata operations. This panel shows UP/DOWN status only, not which node is the primary.</p>
-<h3 id="mongos-routers">Mongos Routers<a class="headerlink" href="#mongos-routers" title="Permanent link">&para;</a></h3>
+<h3 id="mongos-routers">Mongos Routers<a data-markdown-ignore class="headerlink" href="#mongos-routers" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid showing the current status of each mongos router. Green means UP, red means DOWN.</p>
-<h3 id="shards">Shards<a class="headerlink" href="#shards" title="Permanent link">&para;</a></h3>
+<h3 id="shards">Shards<a data-markdown-ignore class="headerlink" href="#shards" title="Permanent link">&para;</a></h3>
 <p>A hexagon grid per shard, showing the status of each replica set member. Green means PRIMARY or SECONDARY and reachable. Red means the node is unreachable or in an error state.</p>
 <p>Use these grids to confirm all cluster components are healthy before investigating performance metrics.</p>
 <details class="info">
@@ -17334,102 +17334,102 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>For details, see <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html#step-3-add-mongodb-service-to-pmm">Add MongoDB services via CLI</a>.</p>
 <p>Example:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>password<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>password<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--service-name<span class="o">=</span>rs-0-1<span class="w"> </span>--replication-set<span class="o">=</span>shard0<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--host<span class="o">=</span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="o">=</span><span class="m">27018</span><span class="w"> </span>--cluster<span class="o">=</span>myMongoCluster
 </code></pre></div>
 </details>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<h3 id="qps-of-services">QPS of Services<a class="headerlink" href="#qps-of-services" title="Permanent link">&para;</a></h3>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h3 id="qps-of-services">QPS of Services<a data-markdown-ignore class="headerlink" href="#qps-of-services" title="Permanent link">&para;</a></h3>
 <p>Shows the current query rate per second for each replica set in the cluster, excluding commands. Use this to quickly see which shards are carrying the most query load and spot any that stand out.</p>
-<h3 id="feature-compatibility-version">Feature Compatibility Version<a class="headerlink" href="#feature-compatibility-version" title="Permanent link">&para;</a></h3>
+<h3 id="feature-compatibility-version">Feature Compatibility Version<a data-markdown-ignore class="headerlink" href="#feature-compatibility-version" title="Permanent link">&para;</a></h3>
 <p>Shows the Feature Compatibility Version (FCV) currently active in the cluster. The FCV controls which MongoDB features are available and determines the data file format. Check this after upgrades to confirm the FCV has been updated as expected. An FCV that lags the binary version means some new features are not yet enabled.</p>
-<h3 id="shards_1">Shards<a class="headerlink" href="#shards_1" title="Permanent link">&para;</a></h3>
+<h3 id="shards_1">Shards<a data-markdown-ignore class="headerlink" href="#shards_1" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of shards in the cluster.</p>
-<h3 id="mongos">Mongos<a class="headerlink" href="#mongos" title="Permanent link">&para;</a></h3>
+<h3 id="mongos">Mongos<a data-markdown-ignore class="headerlink" href="#mongos" title="Permanent link">&para;</a></h3>
 <p>Shows the number of mongos routers registered in the cluster.</p>
-<h3 id="draining-shards">Draining Shards<a class="headerlink" href="#draining-shards" title="Permanent link">&para;</a></h3>
+<h3 id="draining-shards">Draining Shards<a data-markdown-ignore class="headerlink" href="#draining-shards" title="Permanent link">&para;</a></h3>
 <p>Shows how many shards are currently being drained via <code>removeShard</code>. A non-zero value means the balancer is actively moving chunks off a shard being removed. Watch this alongside <strong>Chunks Move Events</strong> to track progress.</p>
-<h3 id="dbs">DBs<a class="headerlink" href="#dbs" title="Permanent link">&para;</a></h3>
+<h3 id="dbs">DBs<a data-markdown-ignore class="headerlink" href="#dbs" title="Permanent link">&para;</a></h3>
 <p>Shows the number of user-created databases in the cluster, both sharded and unsharded. The system databases <code>admin</code>, <code>config</code>, and <code>local</code> aren&rsquo;t counted.</p>
 <p>Use this to track database growth over time.</p>
 <p>If the panel shows <strong>No data</strong>, add the <code>mongos</code> service with <a href="../../use/commands/pmm-admin/add.html#collector-options"><code>--enable-all-collectors</code></a> so that PMM collects database statistics. If the <code>mongos</code> service is already registered, <a href="../../use/commands/pmm-admin/update.html">update it</a> with <code>pmm-admin update mongodb &lt;service_name&gt; --enable-all-collectors</code>.</p>
-<h3 id="balancer-enabled">Balancer Enabled<a class="headerlink" href="#balancer-enabled" title="Permanent link">&para;</a></h3>
+<h3 id="balancer-enabled">Balancer Enabled<a data-markdown-ignore class="headerlink" href="#balancer-enabled" title="Permanent link">&para;</a></h3>
 <p>Shows whether the cluster balancer is currently enabled. YES means the balancer is active and will redistribute chunks when shards become unbalanced. NO means balancing is paused, which may cause chunk distribution to drift over time. Investigate if the balancer is unexpectedly disabled.</p>
-<h3 id="total-data-size">Total data size<a class="headerlink" href="#total-data-size" title="Permanent link">&para;</a></h3>
+<h3 id="total-data-size">Total data size<a data-markdown-ignore class="headerlink" href="#total-data-size" title="Permanent link">&para;</a></h3>
 <p>Shows how much storage your sharded cluster is currently using for data and indexes 
 across all shard primaries. System databases (<code>admin</code>, <code>local</code>, <code>config</code>) and config server metadata are excluded.</p>
 <p>Check this panel regularly to understand your cluster&rsquo;s total storage footprint. Compare it with the <strong>Data distribution</strong> panel to see whether data is growing evenly across shards or concentrating on specific ones. Use the trend in <strong>Data size over time</strong> to decide when to add shards or storage capacity.</p>
 <p>This panel requires the <code>dbstats</code> collector on the MongoDB exporter on each shard <code>mongod</code> node. To enable it, see <a href="https://per.co.na/pmm/pmm-admin-add">Add database services</a>.</p>
-<h3 id="data-size-over-time">Data size over time<a class="headerlink" href="#data-size-over-time" title="Permanent link">&para;</a></h3>
+<h3 id="data-size-over-time">Data size over time<a data-markdown-ignore class="headerlink" href="#data-size-over-time" title="Permanent link">&para;</a></h3>
 <p>Shows how your cluster&rsquo;s total data and index size changes over the selected time range. 
 Use this to spot growth trends, identify unexpected spikes, and plan when you will need to scale storage or add shards. A sudden increase may indicate a bulk data load, a missing TTL index, or uneven shard growth that needs investigation.</p>
 <p>Shows the total logical data size (uncompressed data plus indexes) summed across all shard primaries in the cluster. System databases (<code>admin</code>, <code>local</code>, and <code>config</code>) are excluded. Config server metadata is not included in this total.</p>
 <p>Use this metric to monitor overall data growth for the sharded cluster, similar to the cluster data size view in Ops Manager. The <strong>Data Size Over Time</strong> graph shows the same total over the selected time range.</p>
 <p>This panel requires the MongoDB exporter <strong>dbstats</strong> collector on shard <code>mongod</code> nodes. Enable it by turning on <strong>Enable all collectors</strong> for the MongoDB service in PMM (or ensure <code>dbstats</code> is not listed under disabled collectors).</p>
-<h3 id="chunks-distribution">Chunks distribution<a class="headerlink" href="#chunks-distribution" title="Permanent link">&para;</a></h3>
+<h3 id="chunks-distribution">Chunks distribution<a data-markdown-ignore class="headerlink" href="#chunks-distribution" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of chunks across all shards. A sudden increase may indicate rapid data growth or a change in sharding key selectivity.</p>
-<h3 id="last-election">Last Election<a class="headerlink" href="#last-election" title="Permanent link">&para;</a></h3>
+<h3 id="last-election">Last Election<a data-markdown-ignore class="headerlink" href="#last-election" title="Permanent link">&para;</a></h3>
 <p>Shows how long ago the most recent primary election occurred in the cluster. A very recent election may indicate an unexpected failover or replica set instability. Click to open the <strong>MongoDB ReplSet Summary</strong> for more context.</p>
-<h3 id="data-distribution">Data distribution<a class="headerlink" href="#data-distribution" title="Permanent link">&para;</a></h3>
+<h3 id="data-distribution">Data distribution<a data-markdown-ignore class="headerlink" href="#data-distribution" title="Permanent link">&para;</a></h3>
 <p>Shows the total storage size of user-created collections per shard in bytes. </p>
 <p>A balanced cluster should show roughly equal bars across shards. Large differences between shards indicate data is not evenly distributed, which can cause some shards to become storage or query hotspots.</p>
-<h3 id="command-operations">Command Operations<a class="headerlink" href="#command-operations" title="Permanent link">&para;</a></h3>
+<h3 id="command-operations">Command Operations<a data-markdown-ignore class="headerlink" href="#command-operations" title="Permanent link">&para;</a></h3>
 <p>Shows operation rates per second broken down by type: query, insert, update, delete, getmore, replicated write operations, and TTL index document deletions. Use this to understand the overall workload mix. A spike in any operation type helps correlate with latency changes in <strong>Operations Latencies</strong>.</p>
-<h3 id="top-hottest-collections-by-read">Top Hottest Collections by Read<a class="headerlink" href="#top-hottest-collections-by-read" title="Permanent link">&para;</a></h3>
+<h3 id="top-hottest-collections-by-read">Top Hottest Collections by Read<a data-markdown-ignore class="headerlink" href="#top-hottest-collections-by-read" title="Permanent link">&para;</a></h3>
 <p>Shows the five collections with the highest read rates, in operations per second using a stable rate window. The bar gauge keeps collection names visible. Use this to identify collections that may need index tuning or caching improvements.</p>
-<h3 id="operations-latencies">Operations Latencies<a class="headerlink" href="#operations-latencies" title="Permanent link">&para;</a></h3>
+<h3 id="operations-latencies">Operations Latencies<a data-markdown-ignore class="headerlink" href="#operations-latencies" title="Permanent link">&para;</a></h3>
 <p>Shows average operation latency in microseconds over time, broken down by reads, writes, and commands. Rising latency on one operation type while others remain stable usually points to a query or index problem specific to that operation type.</p>
-<h3 id="top-hottest-collections-by-write">Top Hottest Collections by Write<a class="headerlink" href="#top-hottest-collections-by-write" title="Permanent link">&para;</a></h3>
+<h3 id="top-hottest-collections-by-write">Top Hottest Collections by Write<a data-markdown-ignore class="headerlink" href="#top-hottest-collections-by-write" title="Permanent link">&para;</a></h3>
 <p>Shows the five collections with the highest write rates, in operations per second using a stable rate window. The bar gauge keeps collection names visible. Use this to identify collections that may be driving lock contention or replication lag.</p>
-<h3 id="operations-per-shard">Operations Per Shard<a class="headerlink" href="#operations-per-shard" title="Permanent link">&para;</a></h3>
+<h3 id="operations-per-shard">Operations Per Shard<a data-markdown-ignore class="headerlink" href="#operations-per-shard" title="Permanent link">&para;</a></h3>
 <p>Shows total operations per second for each shard as a stacked area chart, combining all operation types. Use this to see how query load is distributed across shards and whether any shard is taking a disproportionate share of the work.</p>
-<h3 id="mongodb-versions">MongoDB Versions<a class="headerlink" href="#mongodb-versions" title="Permanent link">&para;</a></h3>
+<h3 id="mongodb-versions">MongoDB Versions<a data-markdown-ignore class="headerlink" href="#mongodb-versions" title="Permanent link">&para;</a></h3>
 <p>Shows the MongoDB version running on each service in the cluster. Check this after upgrades to confirm all nodes are on the expected version. Mixed versions in a cluster can indicate a rolling upgrade is in progress or stalled.</p>
-<h2 id="node-states">Node States<a class="headerlink" href="#node-states" title="Permanent link">&para;</a></h2>
-<h3 id="all-node-states">All Node States<a class="headerlink" href="#all-node-states" title="Permanent link">&para;</a></h3>
+<h2 id="node-states">Node States<a data-markdown-ignore class="headerlink" href="#node-states" title="Permanent link">&para;</a></h2>
+<h3 id="all-node-states">All Node States<a data-markdown-ignore class="headerlink" href="#all-node-states" title="Permanent link">&para;</a></h3>
 <p>Shows the PRIMARY, SECONDARY, ARBITER, or other state of each node in a replica set over time as a state timeline. One timeline is shown per replica set. Use this to identify when role changes happened and whether any node has been in an unexpected state for an extended period.</p>
-<h3 id="fragmentation-analysis">Fragmentation Analysis<a class="headerlink" href="#fragmentation-analysis" title="Permanent link">&para;</a></h3>
+<h3 id="fragmentation-analysis">Fragmentation Analysis<a data-markdown-ignore class="headerlink" href="#fragmentation-analysis" title="Permanent link">&para;</a></h3>
 <p>Shows the estimated fragmentation percentage for each collection, broken down by shard. The value is calculated as the ratio of free (unused) storage to total allocated storage, and the table is sorted from most to least fragmented. Only the top 100 collections are shown; admin and config databases are excluded.</p>
 <p>Fragmentation builds up when documents are deleted or moved, leaving gaps in storage blocks that MongoDB has not yet reclaimed. A value of 30% means roughly 30% of that collection&rsquo;s allocated space is wasted. </p>
 <p>Use this table to identify collections worth compacting — run <code>compact</code> on the affected nodes during a maintenance window to reclaim disk space.</p>
-<h2 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
-<h3 id="current-connections-per-shard">Current Connections Per Shard<a class="headerlink" href="#current-connections-per-shard" title="Permanent link">&para;</a></h3>
+<h2 id="connections">Connections<a data-markdown-ignore class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
+<h3 id="current-connections-per-shard">Current Connections Per Shard<a data-markdown-ignore class="headerlink" href="#current-connections-per-shard" title="Permanent link">&para;</a></h3>
 <p>Shows the number of incoming connections per shard over time as a stacked area chart. Use this to spot shards that are receiving significantly more connections than others, which can indicate uneven client routing.</p>
-<h3 id="available-connections">Available Connections<a class="headerlink" href="#available-connections" title="Permanent link">&para;</a></h3>
+<h3 id="available-connections">Available Connections<a data-markdown-ignore class="headerlink" href="#available-connections" title="Permanent link">&para;</a></h3>
 <p>Shows the number of remaining available connections per service over time. When available connections approach zero for a service, that service is near its connection limit and new client connections will be rejected. Use this to plan connection pool sizing and scaling.</p>
-<h2 id="collection-details">Collection Details<a class="headerlink" href="#collection-details" title="Permanent link">&para;</a></h2>
-<h3 id="number-of-collections-in-shards">Number of Collections in Shards<a class="headerlink" href="#number-of-collections-in-shards" title="Permanent link">&para;</a></h3>
+<h2 id="collection-details">Collection Details<a data-markdown-ignore class="headerlink" href="#collection-details" title="Permanent link">&para;</a></h2>
+<h3 id="number-of-collections-in-shards">Number of Collections in Shards<a data-markdown-ignore class="headerlink" href="#number-of-collections-in-shards" title="Permanent link">&para;</a></h3>
 <p>Shows the number of collections per database in each shard, excluding system databases. Use this to verify collections are distributed as expected across shards.</p>
-<h3 id="size-of-collections-in-shards">Size of Collections in Shards<a class="headerlink" href="#size-of-collections-in-shards" title="Permanent link">&para;</a></h3>
+<h3 id="size-of-collections-in-shards">Size of Collections in Shards<a data-markdown-ignore class="headerlink" href="#size-of-collections-in-shards" title="Permanent link">&para;</a></h3>
 <p>Shows the storage size of collections per shard, excluding system databases. Use this to identify which collections are consuming the most storage and whether data is evenly distributed.</p>
-<h3 id="fragmentation-analysis_1">Fragmentation Analysis<a class="headerlink" href="#fragmentation-analysis_1" title="Permanent link">&para;</a></h3>
+<h3 id="fragmentation-analysis_1">Fragmentation Analysis<a data-markdown-ignore class="headerlink" href="#fragmentation-analysis_1" title="Permanent link">&para;</a></h3>
 <p>Shows the fragmentation ratio for collections across shards. A high fragmentation value means a collection has significant wasted space from deleted or moved documents. Use this to identify collections that would benefit from a compact operation.</p>
-<h3 id="count-of-documents-in-shards">Count of Documents in Shards<a class="headerlink" href="#count-of-documents-in-shards" title="Permanent link">&para;</a></h3>
+<h3 id="count-of-documents-in-shards">Count of Documents in Shards<a data-markdown-ignore class="headerlink" href="#count-of-documents-in-shards" title="Permanent link">&para;</a></h3>
 <p>Shows the number of documents per collection across shards. Use this alongside <strong>Size of Collections</strong> to detect unusually large average document sizes or collections growing faster than expected.</p>
-<h2 id="chunks-in-shards">Chunks in Shards<a class="headerlink" href="#chunks-in-shards" title="Permanent link">&para;</a></h2>
-<h3 id="chunk-distribution">Chunk distribution<a class="headerlink" href="#chunk-distribution" title="Permanent link">&para;</a></h3>
+<h2 id="chunks-in-shards">Chunks in Shards<a data-markdown-ignore class="headerlink" href="#chunks-in-shards" title="Permanent link">&para;</a></h2>
+<h3 id="chunk-distribution">Chunk distribution<a data-markdown-ignore class="headerlink" href="#chunk-distribution" title="Permanent link">&para;</a></h3>
 <p>Shows the percentage of total chunks held by each shard as a bar chart. Use this to confirm chunk distribution matches your expected layout.</p>
 <p>With standard sharding, chunks should spread roughly evenly, but zoned sharding intentionally concentrates chunks on specific shards. If distribution looks uneven and you are not using zones, check whether the balancer is enabled and running.</p>
-<h3 id="amount-of-chunks-in-shards">Amount of Chunks in Shards<a class="headerlink" href="#amount-of-chunks-in-shards" title="Permanent link">&para;</a></h3>
+<h3 id="amount-of-chunks-in-shards">Amount of Chunks in Shards<a data-markdown-ignore class="headerlink" href="#amount-of-chunks-in-shards" title="Permanent link">&para;</a></h3>
 <p>Shows the number of chunks per shard as a bar chart and table. Use this alongside <strong>Chunk distribution</strong> in the Overview to confirm the balancer is keeping chunks evenly spread.</p>
-<h3 id="dynamic-of-chunks">Dynamic of Chunks<a class="headerlink" href="#dynamic-of-chunks" title="Permanent link">&para;</a></h3>
+<h3 id="dynamic-of-chunks">Dynamic of Chunks<a data-markdown-ignore class="headerlink" href="#dynamic-of-chunks" title="Permanent link">&para;</a></h3>
 <p>Shows the rate of change in chunks per shard over time. Positive values mean chunks are being added to a shard. Negative values mean chunks are being moved away. Elevated activity here indicates the balancer is actively rebalancing data.</p>
-<h3 id="chunks-move-events">Chunks Move Events<a class="headerlink" href="#chunks-move-events" title="Permanent link">&para;</a></h3>
+<h3 id="chunks-move-events">Chunks Move Events<a data-markdown-ignore class="headerlink" href="#chunks-move-events" title="Permanent link">&para;</a></h3>
 <p>Shows the number of chunk migrations between shards in the last 10 minutes, as reported by the <code>mongos</code> changelog. Sustained high migration counts can consume network and disk I/O on the affected shards and increase replication lag. Investigate if chunk moves are frequent during peak traffic hours.</p>
-<h3 id="chunks-split-events">Chunks Split Events<a class="headerlink" href="#chunks-split-events" title="Permanent link">&para;</a></h3>
+<h3 id="chunks-split-events">Chunks Split Events<a data-markdown-ignore class="headerlink" href="#chunks-split-events" title="Permanent link">&para;</a></h3>
 <p>Shows the number of chunk splits in the last 10 minutes, as reported by the <code>mongos</code> changelog. Splits happen automatically when a chunk grows beyond the configured maximum size. A high split count indicates rapid data growth or a sharding key with low cardinality that is causing hotspots.</p>
-<h2 id="replication">Replication<a class="headerlink" href="#replication" title="Permanent link">&para;</a></h2>
-<h3 id="replication-lag-by-shard">Replication Lag by Shard<a class="headerlink" href="#replication-lag-by-shard" title="Permanent link">&para;</a></h3>
+<h2 id="replication">Replication<a data-markdown-ignore class="headerlink" href="#replication" title="Permanent link">&para;</a></h2>
+<h3 id="replication-lag-by-shard">Replication Lag by Shard<a data-markdown-ignore class="headerlink" href="#replication-lag-by-shard" title="Permanent link">&para;</a></h3>
 <p>Shows the maximum replication lag across replica set members for each shard over time. Any shard with consistently rising lag may be under disk or CPU pressure on its secondaries, or the primary may be generating more write traffic than the secondaries can keep up with.</p>
-<h3 id="oplog-range-by-shard">Oplog Range by Shard<a class="headerlink" href="#oplog-range-by-shard" title="Permanent link">&para;</a></h3>
+<h3 id="oplog-range-by-shard">Oplog Range by Shard<a data-markdown-ignore class="headerlink" href="#oplog-range-by-shard" title="Permanent link">&para;</a></h3>
 <p>Shows the time span covered by the oplog for each shard, representing the effective recovery window. If the oplog range is shorter than your backup window, a secondary that falls behind cannot be recovered to a consistent point in time without a full resync. A shrinking range means the oplog is rolling over faster than expected. Increase the oplog size if this occurs.</p>
-<h3 id="flow-control">Flow Control<a class="headerlink" href="#flow-control" title="Permanent link">&para;</a></h3>
+<h3 id="flow-control">Flow Control<a data-markdown-ignore class="headerlink" href="#flow-control" title="Permanent link">&para;</a></h3>
 <p>Shows the flow control throttle rate per shard over time. Flow control is a mechanism MongoDB uses to keep replica set lag below a configurable threshold by slowing write operations on the primary. A non-zero throttle rate means the primary is being intentionally slowed to allow secondaries to catch up. Persistent flow control activity is a signal that secondaries are struggling to keep pace with the primary.</p>
-<h3 id="oplog-gbhour">Oplog GB/Hour<a class="headerlink" href="#oplog-gbhour" title="Permanent link">&para;</a></h3>
+<h3 id="oplog-gbhour">Oplog GB/Hour<a data-markdown-ignore class="headerlink" href="#oplog-gbhour" title="Permanent link">&para;</a></h3>
 <p>Shows the average gigabytes of oplog data generated per hour by the primary for each shard. Use this to validate oplog sizing. If this value is high relative to your configured oplog size, the recovery window in <strong>Oplog Range by Shard</strong> will shrink quickly. A rising trend means write activity is increasing.</p>
-<h2 id="nodes-summary">Nodes Summary<a class="headerlink" href="#nodes-summary" title="Permanent link">&para;</a></h2>
-<h3 id="nodes-overview">Nodes Overview<a class="headerlink" href="#nodes-overview" title="Permanent link">&para;</a></h3>
+<h2 id="nodes-summary">Nodes Summary<a data-markdown-ignore class="headerlink" href="#nodes-summary" title="Permanent link">&para;</a></h2>
+<h3 id="nodes-overview">Nodes Overview<a data-markdown-ignore class="headerlink" href="#nodes-overview" title="Permanent link">&para;</a></h3>
 <p>A table listing all nodes across the cluster with their current status and key metrics, including replication state, uptime, and version. </p>
 <p>Use this to get a per-node health snapshot without navigating to individual dashboards. Click a node name to open its <strong>Node Summary</strong> dashboard.</p>
 

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-stored-metrics.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-stored-metrics.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-stored-metrics.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16292,11 +16292,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="qan-stored-metrics">QAN Stored metrics<a class="headerlink" href="#qan-stored-metrics" title="Permanent link">&para;</a></h1>
+<h1 id="qan-stored-metrics">QAN Stored metrics<a data-markdown-ignore class="headerlink" href="#qan-stored-metrics" title="Permanent link">&para;</a></h1>
 <p>Stored metrics captures queries after they complete, so you can review historical performance, find slow queries, and track optimization progress over time.</p>
-<h2 id="supported-databases">Supported databases<a class="headerlink" href="#supported-databases" title="Permanent link">&para;</a></h2>
+<h2 id="supported-databases">Supported databases<a data-markdown-ignore class="headerlink" href="#supported-databases" title="Permanent link">&para;</a></h2>
 <p>Stored metrics supports MySQL, MongoDB, and PostgreSQL with the following requirements:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">MySQL</label><label for="__tabbed_1_2">PostgreSQL</label><label for="__tabbed_1_3">MongoDB</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">MySQL</label><label for="__tabbed_1_2">PostgreSQL</label><label for="__tabbed_1_3">MongoDB</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <ul>
@@ -16335,16 +16335,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 </div>
 </div>
-<h2 id="dashboard-layout">Dashboard layout<a class="headerlink" href="#dashboard-layout" title="Permanent link">&para;</a></h2>
+<h2 id="dashboard-layout">Dashboard layout<a data-markdown-ignore class="headerlink" href="#dashboard-layout" title="Permanent link">&para;</a></h2>
 <p>The Stored metrics view contains three panels:</p>
 <ul>
 <li><a href="panels/filters.html">Filters panel</a>: narrow results by database, service, or query type</li>
 <li><a href="panels/overview.html">Overview panel</a>: see query metrics and trends</li>
 <li><a href="panels/details.html">Details panel</a>: examine individual query performance</li>
 </ul>
-<h2 id="data-collection">Data collection<a class="headerlink" href="#data-collection" title="Permanent link">&para;</a></h2>
+<h2 id="data-collection">Data collection<a data-markdown-ignore class="headerlink" href="#data-collection" title="Permanent link">&para;</a></h2>
 <p>Stored metrics collects data once per minute. When collection delays occur, gaps may appear in the sparkline.</p>
-<h2 id="monitor-pmm-servers-internal-postgresql">Monitor PMM Server&rsquo;s internal PostgreSQL<a class="headerlink" href="#monitor-pmm-servers-internal-postgresql" title="Permanent link">&para;</a></h2>
+<h2 id="monitor-pmm-servers-internal-postgresql">Monitor PMM Server&rsquo;s internal PostgreSQL<a data-markdown-ignore class="headerlink" href="#monitor-pmm-servers-internal-postgresql" title="Permanent link">&para;</a></h2>
 <p>By default, Query Analytics hides queries from PMM Server&rsquo;s internal PostgreSQL database. This keeps the focus on your monitored databases.</p>
 <p>Enable this when you need to troubleshoot PMM Server performance, check resource usage, or ensure applications are not accidentally using the default <code>postgres</code> database. This is particularly useful in <a href="../../install-pmm/HA.html">High Availability (HA) deployments</a>.</p>
 <p class="power-number">To enable:</p>
@@ -16359,7 +16359,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Warning</p>
 <p>Do not use PMM Server&rsquo;s PostgreSQL database for application workloads. Use dedicated databases for your applications.</p>
 </div>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="QAN-realtime-analytics.html">Real-time Query Analytics</a></li>
 <li><a href="panels/filters.html">Filters panel</a></li>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-slowlog.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-slowlog.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-slowlog.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16304,27 +16304,27 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="valkeyredis-slowlog">Valkey/Redis Slowlog<a class="headerlink" href="#valkeyredis-slowlog" title="Permanent link">&para;</a></h1>
+<h1 id="valkeyredis-slowlog">Valkey/Redis Slowlog<a data-markdown-ignore class="headerlink" href="#valkeyredis-slowlog" title="Permanent link">&para;</a></h1>
 <p>This dashboard monitors slow command execution across Valkey/Redis instances using the slowlog feature. Track slowlog length and accumulation trends, verify slowlog capacity and threshold configurations, and identify performance degradation through slow query patterns.</p>
 <p><img alt="!Valkey Redis Slowlog dashboard" src="../../images/valkey_slowlog.png" /></p>
-<h2 id="slowlog">Slowlog<a class="headerlink" href="#slowlog" title="Permanent link">&para;</a></h2>
-<h3 id="slowlog-length">Slowlog Length<a class="headerlink" href="#slowlog-length" title="Permanent link">&para;</a></h3>
+<h2 id="slowlog">Slowlog<a data-markdown-ignore class="headerlink" href="#slowlog" title="Permanent link">&para;</a></h2>
+<h3 id="slowlog-length">Slowlog Length<a data-markdown-ignore class="headerlink" href="#slowlog-length" title="Permanent link">&para;</a></h3>
 <p>Displays the number of entries currently in the slowlog for each service.</p>
 <p>Use this to monitor slow command accumulation. The slowlog records commands that exceed the configured execution time threshold (set by <code>slowlog-log-slower-than</code>). </p>
 <p>A growing slowlog length indicates an increasing number of slow operations, while a stable length suggests consistent performance or that old entries are being rotated out. </p>
 <p>The slowlog has a maximum size (set by <code>slowlog-max-len</code>), so very high values may indicate the log is full and old entries are being discarded. Monitor this to identify when performance issues emerge and review slowlog entries to find problematic queries.</p>
-<h3 id="slowlog-maxlength">Slowlog Maxlength<a class="headerlink" href="#slowlog-maxlength" title="Permanent link">&para;</a></h3>
+<h3 id="slowlog-maxlength">Slowlog Maxlength<a data-markdown-ignore class="headerlink" href="#slowlog-maxlength" title="Permanent link">&para;</a></h3>
 <p>Displays the configured maximum number of slowlog entries that can be stored for each service in a table format.</p>
 <p>Use this to verify slowlog capacity settings. The <code>slowlog-max-len</code> configuration determines how many slow command entries are retained before old entries are discarded. </p>
 <p>Common values range from 128 to several thousand. If the slowlog length frequently reaches this maximum, consider increasing it to retain more historical slow query data for analysis. </p>
 <p>Higher values consume more memory but provide better visibility into performance issues over time.</p>
-<h3 id="slowlog_1">Slowlog<a class="headerlink" href="#slowlog_1" title="Permanent link">&para;</a></h3>
+<h3 id="slowlog_1">Slowlog<a data-markdown-ignore class="headerlink" href="#slowlog_1" title="Permanent link">&para;</a></h3>
 <p>Displays the total slowlog length aggregated across all services over time.</p>
 <p>Use this to monitor overall slow command trends across your deployment. </p>
 <p>This aggregated view shows the sum of slowlog entries from all selected services, providing a cluster-wide perspective on performance issues. </p>
 <p>Rising trends indicate increasing slow operations that may require investigation. </p>
 <p>Compare with per-service slowlog length to identify which services contribute most to slow queries. Monitor this for early detection of performance degradation affecting multiple services.</p>
-<h3 id="slowlog-slower-than-ms">Slowlog Slower Than (ms)<a class="headerlink" href="#slowlog-slower-than-ms" title="Permanent link">&para;</a></h3>
+<h3 id="slowlog-slower-than-ms">Slowlog Slower Than (ms)<a data-markdown-ignore class="headerlink" href="#slowlog-slower-than-ms" title="Permanent link">&para;</a></h3>
 <p>Displays the configured threshold in milliseconds above which commands are logged to the slowlog for each service in a table format.</p>
 <p>Use this to verify slowlog sensitivity settings. The <code>slowlog-log-slower-than</code> configuration determines which commands are considered &ldquo;slow&rdquo; and logged. </p>
 <p>Common values range from 10ms to 100ms depending on performance requirements. Lower thresholds capture more commands but may fill the slowlog quickly with marginally slow queries. </p>

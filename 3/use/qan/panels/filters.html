@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/panels/filters.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/panels/filters.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/qan/panels/filters.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16406,10 +16406,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="qan-stored-metrics-filters-panel">QAN Stored metrics: Filters panel<a class="headerlink" href="#qan-stored-metrics-filters-panel" title="Permanent link">&para;</a></h1>
+<h1 id="qan-stored-metrics-filters-panel">QAN Stored metrics: Filters panel<a data-markdown-ignore class="headerlink" href="#qan-stored-metrics-filters-panel" title="Permanent link">&para;</a></h1>
 <p>The Filters panel on the left hand side of the <a href="../index.html">QAN dashboard</a> helps you narrow down query data in the <strong>Stored metrics</strong> tab. Use it to focus on specific metrics, database instances, or performance issues.</p>
 <p><img alt="!image" src="../../../images/PMM_Query_Analytics_Panels_Filters.jpg" /></p>
-<h2 id="understanding-filters">Understanding filters<a class="headerlink" href="#understanding-filters" title="Permanent link">&para;</a></h2>
+<h2 id="understanding-filters">Understanding filters<a data-markdown-ignore class="headerlink" href="#understanding-filters" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The <strong>Filter</strong> panel lists the filters grouped by category. It also shows the percentage of the main metrics (explained below). If you select a different metric, the percentages on the left panel will change as per this metric. When you select a metric, it reduces the overview list as per the matching filter.</li>
 <li>When <a href="../../../admin/roles/access-control/intro.html">label-based access control (LBAC)</a> is enabled, filter options are automatically limited to match your role&rsquo;s permissions. You will only see databases, services, and environments you have access to.</li>
@@ -16419,9 +16419,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Separately, the global <strong>Time range</strong> setting filters results by time, either your choice of <strong>Absolute time range</strong>, or one of the predefined <strong>Relative time ranges</strong>.</li>
 </ul>
 <p><img alt="!image" src="../../../images/PMM_Query_Analytics_Time_Range.jpg" /></p>
-<h2 id="available-filter-groups">Available filter groups<a class="headerlink" href="#available-filter-groups" title="Permanent link">&para;</a></h2>
+<h2 id="available-filter-groups">Available filter groups<a data-markdown-ignore class="headerlink" href="#available-filter-groups" title="Permanent link">&para;</a></h2>
 <p>The available filter groups depend on the database type you&rsquo;re monitoring.</p>
-<h3 id="common-filter-groups">Common filter groups<a class="headerlink" href="#common-filter-groups" title="Permanent link">&para;</a></h3>
+<h3 id="common-filter-groups">Common filter groups<a data-markdown-ignore class="headerlink" href="#common-filter-groups" title="Permanent link">&para;</a></h3>
 <p>These filter groups are available for all database types. Most of them correspond to standard labels assigned when you add a service. For the full list of labels and how to set them, see <a href="../../../reference/labels-reference.html">Labels reference</a>. </p>
 <ul>
 <li><strong>Command Type</strong>: filters by SQL command class (SELECT, INSERT, UPDATE, etc.) </li>
@@ -16439,29 +16439,29 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>User Name</strong></li>
 <li><strong>Service Type</strong></li>
 </ul>
-<h3 id="mysql-specific-filter-groups">MySQL-specific filter groups<a class="headerlink" href="#mysql-specific-filter-groups" title="Permanent link">&para;</a></h3>
+<h3 id="mysql-specific-filter-groups">MySQL-specific filter groups<a data-markdown-ignore class="headerlink" href="#mysql-specific-filter-groups" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Command Type</strong>: filters by SQL command class (SELECT, INSERT, UPDATE, etc.)</li>
 <li><strong>Fingerprint</strong>: Filters by normalized query pattern</li>
 </ul>
-<h3 id="mongodb-specific-filter-groups">MongoDB-specific filter groups<a class="headerlink" href="#mongodb-specific-filter-groups" title="Permanent link">&para;</a></h3>
+<h3 id="mongodb-specific-filter-groups">MongoDB-specific filter groups<a data-markdown-ignore class="headerlink" href="#mongodb-specific-filter-groups" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Plan Summary</strong>: filters queries by execution plan type (COLLSCAN, IXSCAN, etc.) to easily identify inefficient full collection scans</li>
 </ul>
-<h3 id="postgresql-specific-filter-groups">PostgreSQL-specific filter groups<a class="headerlink" href="#postgresql-specific-filter-groups" title="Permanent link">&para;</a></h3>
+<h3 id="postgresql-specific-filter-groups">PostgreSQL-specific filter groups<a data-markdown-ignore class="headerlink" href="#postgresql-specific-filter-groups" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Application</strong>: filters queries by the application name that generated them</li>
 <li><strong>Command Type</strong></li>
 </ul>
-<h2 id="custom-filter-groups">Custom filter groups<a class="headerlink" href="#custom-filter-groups" title="Permanent link">&para;</a></h2>
+<h2 id="custom-filter-groups">Custom filter groups<a data-markdown-ignore class="headerlink" href="#custom-filter-groups" title="Permanent link">&para;</a></h2>
 <p>Filter queries using custom <code>key='value'</code> pairs from query comments. Only genuine comments are parsed, not quoted string that contain comment-like characters. This feature is disabled by default.</p>
-<h3 id="supported-technologies-and-agents">Supported technologies and agents<a class="headerlink" href="#supported-technologies-and-agents" title="Permanent link">&para;</a></h3>
+<h3 id="supported-technologies-and-agents">Supported technologies and agents<a data-markdown-ignore class="headerlink" href="#supported-technologies-and-agents" title="Permanent link">&para;</a></h3>
 <ul>
 <li>MySQL (<code>perfschema</code>),</li>
 <li>PostgreSQL (<code>pg_stat_monitor</code>)</li>
 </ul>
 <p><strong>Supported formats</strong>
-<div class="highlight"><pre><span></span><code><span class="nv">key</span><span class="o">=</span><span class="s1">&#39;value&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">key</span><span class="o">=</span><span class="s1">&#39;value&#39;</span>
 <span class="nv">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;value&#39;</span>
 <span class="nv">key</span><span class="w"> </span><span class="o">=</span><span class="s1">&#39;value&#39;</span>
 <span class="nv">key</span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;value&#39;</span>
@@ -16469,23 +16469,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p><strong>Example</strong></p>
 <p><img alt="!image" src="../../../images/PMM_QAN_Custom_Filter.png" /></p>
 <p>In the image above we have tagged queries running databases on Windows using the following comment: </p>
-<p><div class="highlight"><pre><span></span><code>comment:<span class="w"> </span>/*<span class="w"> </span><span class="nv">OperationSystem</span><span class="o">=</span><span class="s1">&#39;windows&#39;</span><span class="w"> </span>*/.<span class="w"> </span>
+<p><div class="language-sh highlight"><pre><span></span><code>comment:<span class="w"> </span>/*<span class="w"> </span><span class="nv">OperationSystem</span><span class="o">=</span><span class="s1">&#39;windows&#39;</span><span class="w"> </span>*/.<span class="w"> </span>
 </code></pre></div>
 Queries from the database running on Linux are tagged with:</p>
-<div class="highlight"><pre><span></span><code>/*<span class="w"> </span><span class="nv">OperationSystem</span><span class="o">=</span><span class="s1">&#39;linux&#39;</span><span class="w"> </span>*/.<span class="w"> </span>
+<div class="language-sh highlight"><pre><span></span><code>/*<span class="w"> </span><span class="nv">OperationSystem</span><span class="o">=</span><span class="s1">&#39;linux&#39;</span><span class="w"> </span>*/.<span class="w"> </span>
 </code></pre></div>
 <p>All types of comments and multicomments are supported <code>(/* */, --, # etc)</code>. </p>
 <p>So the queries are as follows:</p>
-<div class="highlight"><pre><span></span><code>SELECT<span class="w"> </span>*<span class="w"> </span>/*<span class="w"> </span><span class="nv">OperationSystem</span><span class="o">=</span><span class="s1">&#39;windows&#39;</span><span class="w"> </span>*/<span class="w"> </span>FROM<span class="w"> </span>city<span class="p">;</span>
+<div class="language-sh highlight"><pre><span></span><code>SELECT<span class="w"> </span>*<span class="w"> </span>/*<span class="w"> </span><span class="nv">OperationSystem</span><span class="o">=</span><span class="s1">&#39;windows&#39;</span><span class="w"> </span>*/<span class="w"> </span>FROM<span class="w"> </span>city<span class="p">;</span>
 SELECT<span class="w"> </span>city<span class="w"> </span>/*<span class="w"> </span><span class="nv">OperationSystem</span><span class="o">=</span><span class="s1">&#39;linux&#39;</span><span class="w"> </span>*/<span class="w"> </span>FROM<span class="w"> </span>world<span class="p">;</span>
 </code></pre></div>
 <p>In the output, you can see another custom group in the <code>OperationSystem</code> filter. Use this to easily filter by any custom key or value.</p>
-<h3 id="enabling-custom-filter-groups">Enabling custom filter groups<a class="headerlink" href="#enabling-custom-filter-groups" title="Permanent link">&para;</a></h3>
+<h3 id="enabling-custom-filter-groups">Enabling custom filter groups<a data-markdown-ignore class="headerlink" href="#enabling-custom-filter-groups" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
 <p><strong>via CLI</strong>: While adding a service through CLI use the flag <code>comments-parsing</code>. Possible values are <code>on/off</code>. </p>
 <p>Example for adding MySQL with comments parsing on:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--username<span class="o">=</span>root<span class="w"> </span>--password<span class="o">=</span>root-password<span class="w"> </span>--comments-parsing<span class="o">=</span><span class="s2">&quot;on&quot;</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--username<span class="o">=</span>root<span class="w"> </span>--password<span class="o">=</span>root-password<span class="w"> </span>--comments-parsing<span class="o">=</span><span class="s2">&quot;on&quot;</span>
 </code></pre></div>
 </li>
 <li>

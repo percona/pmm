@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/panels/details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/qan/panels/details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/qan/panels/details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16294,7 +16294,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="qan-stored-metrics-details-panel">QAN Stored metrics: Details panel<a class="headerlink" href="#qan-stored-metrics-details-panel" title="Permanent link">&para;</a></h1>
+<h1 id="qan-stored-metrics-details-panel">QAN Stored metrics: Details panel<a data-markdown-ignore class="headerlink" href="#qan-stored-metrics-details-panel" title="Permanent link">&para;</a></h1>
 <p>The Details panel shows in-depth information about a selected query in the <strong>Stored metrics</strong> tab. Use it to analyze query execution time, view examples, and understand query plans.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -16302,7 +16302,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 <p>Selecting an item under <strong>QAN Stored metrics &gt; Overview panel</strong> opens the <strong>Details panel</strong> with a <a href="#details-tab">Details tab</a>.</p>
 <p>If the dimension is <strong>Query</strong>, the panel also contains the <a href="#examples-tab">Examples Tab</a>, <a href="#explain-tab">Explain Tab</a>, and <a href="#tables-tab">Tables Tab</a>.</p>
-<h2 id="details-tab">Details Tab<a class="headerlink" href="#details-tab" title="Permanent link">&para;</a></h2>
+<h2 id="details-tab">Details Tab<a data-markdown-ignore class="headerlink" href="#details-tab" title="Permanent link">&para;</a></h2>
 <p>The <strong>Details</strong> tab contains a <strong>Query time distribution</strong> bar (only for MySQL databases) and a set of <strong>Metrics</strong> in collapsible subpanels.</p>
 <p><img alt="!image" src="../../../images/PMM_Query_Analytics_Tabs_Details.jpg" /></p>
 <ul>
@@ -16338,14 +16338,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <strong>Histograms</strong> provide more explicit information about number of queries for fingerprint (<code>queryid</code>). Ranges are from 0 seconds up to 100 seconds.  </p>
 <p>Here is picture of <strong>histogram</strong> in graph:</p>
 <p><img alt="!image" src="../../../images/PMM_Query_Analytics_Tabs_Details_Histogram.png" /></p>
-<h2 id="examples-tab">Examples Tab<a class="headerlink" href="#examples-tab" title="Permanent link">&para;</a></h2>
+<h2 id="examples-tab">Examples Tab<a data-markdown-ignore class="headerlink" href="#examples-tab" title="Permanent link">&para;</a></h2>
 <p>(For <strong>Query</strong> dimension.)</p>
 <p>The <strong>Examples</strong> tab shows an example of the selected query’s fingerprint or table element.</p>
 <p><img alt="!image" src="../../../images/PMM_Query_Analytics_Tabs_Examples.jpg" /></p>
 <div class="admonition note alert alert-primary">
 <p>Query example and fingerprint can be truncated to 1024 long to reduce space usage. In this case, the query explains section will not work.</p>
 </div>
-<h2 id="explain-tab">Explain Tab<a class="headerlink" href="#explain-tab" title="Permanent link">&para;</a></h2>
+<h2 id="explain-tab">Explain Tab<a data-markdown-ignore class="headerlink" href="#explain-tab" title="Permanent link">&para;</a></h2>
 <p>(For <strong>Query</strong> dimension.)</p>
 <p>The <strong>Explain</strong> tab shows the <code>explain</code> output for the selected query, in Classic or JSON formats.</p>
 <ul>
@@ -16363,15 +16363,15 @@ You will get result like in previous PMM versions. This method of <code>explain<
 <p class="admonition-title">&lsquo;Explain&rsquo; for MongoDB</p>
 <p>To run Explain you need the same permissions as for executing the original query. For example, to run explain on <code>updates</code> you need update permissions.  </p>
 <p>Example: Grant the <code>explainRole</code> with update permissions.</p>
-<div class="highlight"><pre><span></span><code>db.grantPrivilegesToRole( &quot;explainRole&quot;, [ { resource: { db: &quot;&quot;, collection: &quot;&quot; }, actions: [ &quot;update&quot; ] } ])
+<div class="language-text highlight"><pre><span></span><code>db.grantPrivilegesToRole( &quot;explainRole&quot;, [ { resource: { db: &quot;&quot;, collection: &quot;&quot; }, actions: [ &quot;update&quot; ] } ])
 </code></pre></div>
 </div>
 <p><img alt="!image" src="../../../images/PMM_Query_Analytics_Tabs_Explain.jpg" /></p>
-<h2 id="tables-tab">Tables Tab<a class="headerlink" href="#tables-tab" title="Permanent link">&para;</a></h2>
+<h2 id="tables-tab">Tables Tab<a data-markdown-ignore class="headerlink" href="#tables-tab" title="Permanent link">&para;</a></h2>
 <p>(For <strong>Query</strong> dimension.)</p>
 <p>The <strong>Tables</strong> tab shows information on the tables and indexes involved in the selected query.</p>
 <p><img alt="!image" src="../../../images/PMM_Query_Analytics_Tabs_Tables.jpg" /></p>
-<h2 id="plan-tab">Plan Tab<a class="headerlink" href="#plan-tab" title="Permanent link">&para;</a></h2>
+<h2 id="plan-tab">Plan Tab<a data-markdown-ignore class="headerlink" href="#plan-tab" title="Permanent link">&para;</a></h2>
 <p>(For <strong>Query</strong> dimension.)</p>
 <p>The <strong>Plan</strong> tab shows the plan for PostgreSQL queries (only available when using <em>pg_stat_monitor</em>).</p>
 <p><img alt="!image" src="../../../images/PMM_Query_Analytics_Tabs_Plan.png" /></p>

@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-ahi-efficiency-performance-basic-check.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-ahi-efficiency-performance-basic-check.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mysql-ahi-efficiency-performance-basic-check.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16306,8 +16306,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="innodb-adaptive-hash-index-ahi-efficiency-check">InnoDB Adaptive Hash Index (AHI) efficiency check<a class="headerlink" href="#innodb-adaptive-hash-index-ahi-efficiency-check" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="innodb-adaptive-hash-index-ahi-efficiency-check">InnoDB Adaptive Hash Index (AHI) efficiency check<a data-markdown-ignore class="headerlink" href="#innodb-adaptive-hash-index-ahi-efficiency-check" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>MySQL&rsquo;s InnoDB engine can automatically build a hash index in memory on frequently accessed data, this is called the Adaptive Hash Index (AHI). When it works well, the AHI lets MySQL answer queries with a fast hash lookup instead of traversing the full B-tree index, which means lower CPU usage and faster queries.</p>
 <p>This check looks at two things:</p>
 <ul>
@@ -16320,22 +16320,22 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Warning</strong>: contention is building up and starting to affect performance.</li>
 <li><strong>Error</strong>: contention is high enough that the AHI is likely hurting more than helping. Increase AHI partitions or disable AHI altogether.</li>
 </ul>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
-<h3 id="if-youre-seeing-warning-or-error-alerts">If you&rsquo;re seeing Warning or Error alerts<a class="headerlink" href="#if-youre-seeing-warning-or-error-alerts" title="Permanent link">&para;</a></h3>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h3 id="if-youre-seeing-warning-or-error-alerts">If you&rsquo;re seeing Warning or Error alerts<a data-markdown-ignore class="headerlink" href="#if-youre-seeing-warning-or-error-alerts" title="Permanent link">&para;</a></h3>
 <p>Increase the number of AHI partitions. This splits the internal lock across more structures, reducing contention:</p>
-<div class="highlight"><pre><span></span><code><span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">innodb_adaptive_hash_index_parts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">16</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">innodb_adaptive_hash_index_parts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">16</span><span class="p">;</span>
 </code></pre></div>
 <p>To make it permanent, add it to your MySQL configuration file and restart:</p>
-<div class="highlight"><pre><span></span><code><span class="k">[mysqld]</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="k">[mysqld]</span>
 <span class="na">innodb_adaptive_hash_index_parts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">16</span>
 </code></pre></div>
 <p>If contention is still high after increasing partitions, disabling the AHI entirely is worth testing:</p>
-<div class="highlight"><pre><span></span><code><span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">innodb_adaptive_hash_index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">OFF</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">SET</span><span class="w"> </span><span class="k">GLOBAL</span><span class="w"> </span><span class="n">innodb_adaptive_hash_index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">OFF</span><span class="p">;</span>
 </code></pre></div>
 <p>Benchmark your workload with it off to see if performance improves.</p>
-<h3 id="if-the-ahi-is-disabled">If the AHI is disabled<a class="headerlink" href="#if-the-ahi-is-disabled" title="Permanent link">&para;</a></h3>
+<h3 id="if-the-ahi-is-disabled">If the AHI is disabled<a data-markdown-ignore class="headerlink" href="#if-the-ahi-is-disabled" title="Permanent link">&para;</a></h3>
 <p>Consider turning it on and watching the <strong>InnoDB Adaptive Hash Index</strong> panel on the <a href="../../reference/dashboards/dashboard-mysql-innodb-details.html">MySQL InnoDB Details</a> dashboard. The AHI is most useful for read-heavy workloads that repeatedly access the same index data.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 
 

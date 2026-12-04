@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/alert/built_in_alerts.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/alert/built_in_alerts.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/alert/built_in_alerts.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16268,7 +16268,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="manage-the-built-in-alert-rules">Manage the built-in alert rules<a class="headerlink" href="#manage-the-built-in-alert-rules" title="Permanent link">&para;</a></h1>
+<h1 id="manage-the-built-in-alert-rules">Manage the built-in alert rules<a data-markdown-ignore class="headerlink" href="#manage-the-built-in-alert-rules" title="Permanent link">&para;</a></h1>
 <p>PMM includes preconfigured alert rules that watch PMM&rsquo;s own components and fire when one of them stops working. The rules are active by default, but you need a <a href="contact_points.html">contact point</a> configured to receive the notifications.</p>
 <table>
 <thead>
@@ -16292,11 +16292,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p>To view the rules PMM created for your deployment, go to <strong>Alerts &gt; Alert rules</strong> and open the folder for your rule set: <strong>PMM Server</strong> for the internal components rules, or <strong>PMM High Availability</strong> for the HA rules.</p>
-<h2 id="get-notified">Get notified<a class="headerlink" href="#get-notified" title="Permanent link">&para;</a></h2>
+<h2 id="get-notified">Get notified<a data-markdown-ignore class="headerlink" href="#get-notified" title="Permanent link">&para;</a></h2>
 <p>The built-in rules fire even if no one receives their alerts. To get notified, <a href="contact_points.html">configure a contact point</a>.</p>
-<h2 id="customize-the-alert-rules">Customize the alert rules<a class="headerlink" href="#customize-the-alert-rules" title="Permanent link">&para;</a></h2>
+<h2 id="customize-the-alert-rules">Customize the alert rules<a data-markdown-ignore class="headerlink" href="#customize-the-alert-rules" title="Permanent link">&para;</a></h2>
 <p>To adjust a threshold, duration, or severity, create your own rule from the same template with the values you want, then <a href="#turn-off-the-built-in-rules">turn off the built-in set</a> so you don&rsquo;t get notified twice. See <a href="alert_rules.html#create-an-alert-rule">Add an alert rule based on a template</a>.</p>
-<h2 id="turn-off-the-built-in-rules">Turn off the built-in rules<a class="headerlink" href="#turn-off-the-built-in-rules" title="Permanent link">&para;</a></h2>
+<h2 id="turn-off-the-built-in-rules">Turn off the built-in rules<a data-markdown-ignore class="headerlink" href="#turn-off-the-built-in-rules" title="Permanent link">&para;</a></h2>
 <p>Turn off a rule set if you&rsquo;ve replaced it with your own rules, or if you don&rsquo;t want those alerts at all. Each set has its own environment variable, so you can turn one off and keep the other:</p>
 <table>
 <thead>
@@ -16324,20 +16324,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </table>
 <p>The rules keep firing until PMM Server restarts. If you need to suppress notifications before that, <a href="silence_alerts.html">silence the rules</a>. Silencing mutes notifications without stopping the rules from firing.</p>
 <p>Set the variable to <code>false</code> for your deployment:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Docker</label><label for="__tabbed_1_2">Helm</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Docker</label><label for="__tabbed_1_2">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">To recreate the container with the variable set:</p>
 <ol>
 <li>
 <p>Stop the PMM Server container and rename it:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 docker<span class="w"> </span>rename<span class="w"> </span>pmm-server<span class="w"> </span>pmm-server-old
 </code></pre></div>
 </li>
 <li>
 <p>Start a new container from the old one&rsquo;s data, with the variable set to <code>false</code>. Use the same options you used when you first started PMM Server, for example:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 --detach<span class="w"> </span><span class="se">\</span>
 --restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 --publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -16354,13 +16354,13 @@ percona/pmm-server:3
 <ol>
 <li>
 <p>Add the variable to <code>pmmEnv</code> in your <code>values.yaml</code> file:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">pmmEnv</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">pmmEnv</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">PMM_ENABLE_COMPONENT_ALERTS</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;false&quot;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Apply the change to your release:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>&lt;release&gt;<span class="w"> </span>&lt;chart&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-f<span class="w"> </span>values.yaml
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>&lt;release&gt;<span class="w"> </span>&lt;chart&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-f<span class="w"> </span>values.yaml
 </code></pre></div>
 <p>For example, <code>helm upgrade pmm-ha percona/pmm-ha -n pmm -f values.yaml</code> for a PMM HA Cluster.</p>
 </li>
@@ -16368,7 +16368,7 @@ percona/pmm-server:3
 </div>
 </div>
 </div>
-<h2 id="what-happens-after-you-disable-a-rule-set">What happens after you disable a rule set<a class="headerlink" href="#what-happens-after-you-disable-a-rule-set" title="Permanent link">&para;</a></h2>
+<h2 id="what-happens-after-you-disable-a-rule-set">What happens after you disable a rule set<a data-markdown-ignore class="headerlink" href="#what-happens-after-you-disable-a-rule-set" title="Permanent link">&para;</a></h2>
 <p>After PMM Server restarts, the rules in that set no longer appear in <strong>Alerts &gt; Alert rules</strong>. Rules you created, including copies you made from these templates, stay unchanged.</p>
 <p>If you turn the set back on later, any silences you set still apply. Alerts that were firing before you turned the set off start over and notify you again once their <code>for</code> duration has passed.</p>
 <p>To remove both sets together with all Percona alert templates, <a href="disable_alerts.html">disable Percona Alerting</a> instead. This doesn&rsquo;t require a PMM Server restart, but PMM can take a few minutes to apply the change.</p>

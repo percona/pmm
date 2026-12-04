@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/uninstall-pmm/uninstall_helm.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/uninstall-pmm/uninstall_helm.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/uninstall-pmm/uninstall_helm.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16224,31 +16224,31 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="uninstall-pmm-using-helm">Uninstall PMM using Helm<a class="headerlink" href="#uninstall-pmm-using-helm" title="Permanent link">&para;</a></h1>
+<h1 id="uninstall-pmm-using-helm">Uninstall PMM using Helm<a data-markdown-ignore class="headerlink" href="#uninstall-pmm-using-helm" title="Permanent link">&para;</a></h1>
 <p>Remove PMM Server deployed via Helm in a Kubernetes cluster.</p>
 <div class="admonition warning">
 <p class="admonition-title">Data loss warning</p>
 <p>This permanently removes PMM Server and all monitoring data. Ensure you have backed up any important data before uninstalling.</p>
 </div>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="unregister_client.html">Unregister PMM Client</a> from PMM Server</li>
 <li>Helm and kubectl access to the cluster</li>
 <li>Permissions to manage resources in the namespace where PMM is deployed</li>
 </ul>
-<h2 id="uninstall-steps">Uninstall steps<a class="headerlink" href="#uninstall-steps" title="Permanent link">&para;</a></h2>
+<h2 id="uninstall-steps">Uninstall steps<a data-markdown-ignore class="headerlink" href="#uninstall-steps" title="Permanent link">&para;</a></h2>
 <p class="power-number">Follow these steps to completely remove PMM Server from your Kubernetes cluster. Helm removes most components, but some resources such as persistent volumes and secrets must be deleted manually.</p>
 <ol>
 <li>
 <p>Uninstall the <code>pmm</code> Helm release and remove all resources associated with the PMM release and the release history:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>pmm
 </code></pre></div>
 </li>
 <li>
 <p>Manually remove remaining resources as Helm does not delete PVC, PV, and any snapshots: </p>
 </li>
 </ol>
-<div class="highlight"><pre><span></span><code><span class="c1"># Delete persistent volume claims</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Delete persistent volume claims</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>pvc<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>pmm
 kubectl<span class="w"> </span>delete<span class="w"> </span>pvc<span class="w"> </span>&lt;pvc-name&gt;
 

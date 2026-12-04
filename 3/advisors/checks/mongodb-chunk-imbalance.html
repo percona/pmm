@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-chunk-imbalance.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-chunk-imbalance.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-chunk-imbalance.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16284,37 +16284,37 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-balancer-is-disabled">MongoDB balancer is disabled<a class="headerlink" href="#mongodb-balancer-is-disabled" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-balancer-is-disabled">MongoDB balancer is disabled<a data-markdown-ignore class="headerlink" href="#mongodb-balancer-is-disabled" title="Permanent link">&para;</a></h1>
 <p>The <code>mongodb_balancer</code> check warns if the balancer is disabled in a MongoDB sharded cluster.</p>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>The balancer is a background process of a sharded cluster that migrates chunks between shards, so that each shard holds an even share of the data. The balancer is enabled by default.</p>
 <p>While the balancer is disabled, chunks don&rsquo;t move between shards. New data accumulates on some shards, which then serve more reads and writes than the others and run out of disk space sooner. Queries that target these shards slow down.</p>
 <p>The check reads the <code>mongodb_mongos_sharding_balancer_enabled</code> metric that PMM collects from the <code>mongos</code> routers. If the metric isn&rsquo;t <code>1</code> for a cluster, the balancer is disabled there, and the check returns a warning that lists the affected clusters. An enabled balancer doesn&rsquo;t trigger the check, whether or not it is migrating chunks at the moment.</p>
 <p>You can disable the balancer on purpose for a short time, for example during maintenance or a manual backup with <code>mongodump</code>. Enable it again when you finish.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p class="power-number">To enable the balancer:</p>
 <ol>
 <li>Connect to any <code>mongos</code> of the cluster with <code>mongosh</code>.</li>
 <li>
 <p>Check the balancer state. The method returns <code>false</code> if the balancer is disabled:</p>
-<div class="highlight"><pre><span></span><code><span class="nx">sh</span><span class="p">.</span><span class="nx">getBalancerState</span><span class="p">()</span>
+<div class="language-javascript highlight"><pre><span></span><code><span class="nx">sh</span><span class="p">.</span><span class="nx">getBalancerState</span><span class="p">()</span>
 </code></pre></div>
 </li>
 <li>
 <p>If no maintenance or backup requires the balancer to stay disabled, enable it:</p>
-<div class="highlight"><pre><span></span><code><span class="nx">sh</span><span class="p">.</span><span class="nx">startBalancer</span><span class="p">()</span>
+<div class="language-javascript highlight"><pre><span></span><code><span class="nx">sh</span><span class="p">.</span><span class="nx">startBalancer</span><span class="p">()</span>
 </code></pre></div>
 <p>To enable the balancer from a driver, run the <code>balancerStart</code> command against the <code>admin</code> database instead: <code>db.adminCommand( { balancerStart: 1 } )</code>.</p>
 </li>
 </ol>
 <p>If chunk migrations affect performance during busy hours, <a href="https://www.mongodb.com/docs/manual/tutorial/manage-sharded-cluster-balancer/">schedule a balancing window</a> instead of disabling the balancer.</p>
-<h3 id="data-stays-unevenly-distributed">Data stays unevenly distributed<a class="headerlink" href="#data-stays-unevenly-distributed" title="Permanent link">&para;</a></h3>
+<h3 id="data-stays-unevenly-distributed">Data stays unevenly distributed<a data-markdown-ignore class="headerlink" href="#data-stays-unevenly-distributed" title="Permanent link">&para;</a></h3>
 <p>If the data stays unevenly distributed while the balancer is enabled, check these common causes:</p>
 <ul>
 <li><strong>Shard key</strong>: A shard key with low cardinality, or one that increases monotonically, such as a timestamp, sends most writes to the same shard. Choose a shard key with high cardinality that most of your queries use. Starting with MongoDB 5.0, you can <a href="https://www.mongodb.com/docs/manual/core/sharding-reshard-a-collection/">reshard a collection</a> to change its shard key.</li>
 <li><strong>Jumbo chunks</strong>: The balancer can&rsquo;t move a chunk that grew beyond the maximum chunk size and can&rsquo;t be split. To find and clear jumbo chunks, follow <a href="https://www.percona.com/blog/finding-undetected-jumbo-chunks-in-mongodb/">Finding Undetected Jumbo Chunks in MongoDB</a>.</li>
 </ul>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

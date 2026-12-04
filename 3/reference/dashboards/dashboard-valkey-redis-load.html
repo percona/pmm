@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-load.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-load.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-load.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16472,43 +16472,43 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="valkeyredis-load">Valkey/Redis Load<a class="headerlink" href="#valkeyredis-load" title="Permanent link">&para;</a></h1>
+<h1 id="valkeyredis-load">Valkey/Redis Load<a data-markdown-ignore class="headerlink" href="#valkeyredis-load" title="Permanent link">&para;</a></h1>
 <p>This dashboard monitors workload distribution, throughput, and resource utilization across Valkey/Redis nodes and services. </p>
 <p>Use it to track command rates, analyze read/write patterns, assess cache effectiveness, monitor I/O threading performance, and identify load imbalances that may require capacity adjustments or traffic redistribution.</p>
 <p><img alt="!Valkey/Redis Load dashboard" src="../../images/valkey-load.png" /></p>
-<h2 id="total-commandssec">Total Commands/sec<a class="headerlink" href="#total-commandssec" title="Permanent link">&para;</a></h2>
-<h3 id="node-name-total-commandssec">[Node name] - Total Commands/sec<a class="headerlink" href="#node-name-total-commandssec" title="Permanent link">&para;</a></h3>
+<h2 id="total-commandssec">Total Commands/sec<a data-markdown-ignore class="headerlink" href="#total-commandssec" title="Permanent link">&para;</a></h2>
+<h3 id="node-name-total-commandssec">[Node name] - Total Commands/sec<a data-markdown-ignore class="headerlink" href="#node-name-total-commandssec" title="Permanent link">&para;</a></h3>
 <p>Displays the rate of all commands executed per second for each node.</p>
 <p>Use this to monitor overall database activity and workload intensity at the node level. This aggregated metric shows total throughput of all command types, providing a high-level view of node busyness. Sudden spikes may indicate traffic surges, batch operations, or retry storms. </p>
 <p>Unexpected drops could signal connectivity problems or reduced activity. Statistics show mean, max, and min rates sorted by average to identify the busiest nodes. </p>
 <p>Compare values across nodes to detect load imbalances requiring traffic redistribution or to verify load balancing effectiveness. This metric indicates node utilization and helps with capacity planning.</p>
-<h2 id="read-and-write-rates">Read and Write Rates<a class="headerlink" href="#read-and-write-rates" title="Permanent link">&para;</a></h2>
-<h3 id="service-name-read-and-write-rate">[Service name] - Read and Write Rate<a class="headerlink" href="#service-name-read-and-write-rate" title="Permanent link">&para;</a></h3>
+<h2 id="read-and-write-rates">Read and Write Rates<a data-markdown-ignore class="headerlink" href="#read-and-write-rates" title="Permanent link">&para;</a></h2>
+<h3 id="service-name-read-and-write-rate">[Service name] - Read and Write Rate<a data-markdown-ignore class="headerlink" href="#service-name-read-and-write-rate" title="Permanent link">&para;</a></h3>
 <p>Displays the rate of read and write operations processed per second for each service.</p>
 <p>Use this to understand the balance between read and write workloads and monitor how load is distributed between different operation types. </p>
 <p>Tracking these metrics separately helps identify whether services are read-heavy, write-heavy, or balanced, which informs optimization strategies and capacity planning. </p>
 <p>Read-heavy services may benefit from additional replicas to distribute read load, while write-heavy services may need primary node optimization or sharding. </p>
 <p>View mean, max, and min rates sorted by average to identify peak and typical load. Monitor read/write ratio changes for signs of application behavior changes, caching issues, or workload shifts.</p>
 <p>Monitor these rates alongside total commands to understand what proportion of your traffic consists of reads versus writes.</p>
-<h2 id="operationssec-by-command">Operations/sec by Command<a class="headerlink" href="#operationssec-by-command" title="Permanent link">&para;</a></h2>
-<h3 id="node-name-command-opssec">[Node name] - Command ops/sec<a class="headerlink" href="#node-name-command-opssec" title="Permanent link">&para;</a></h3>
+<h2 id="operationssec-by-command">Operations/sec by Command<a data-markdown-ignore class="headerlink" href="#operationssec-by-command" title="Permanent link">&para;</a></h2>
+<h3 id="node-name-command-opssec">[Node name] - Command ops/sec<a data-markdown-ignore class="headerlink" href="#node-name-command-opssec" title="Permanent link">&para;</a></h3>
 <p>Displays the rate of each command type executed per second for each node.</p>
 <p>Use this to analyze command-level traffic patterns and identify which operations dominate each node&rsquo;s workload. The stacked area chart shows each command&rsquo;s contribution (GET, SET, HGET, ZADD, etc.) to total throughput. </p>
 <p>The legend shows mean, max, and min rates for each command. Monitor this to detect load imbalances, identify optimization opportunities, and verify command distribution aligns with your architecture. High rates of slow commands on specific nodes may indicate the need for rebalancing or additional capacity.</p>
-<h3 id="hits-and-misses">Hits and Misses<a class="headerlink" href="#hits-and-misses" title="Permanent link">&para;</a></h3>
-<h3 id="node-name-hitsmisses-per-sec">[Node name] - Hits/Misses per Sec<a class="headerlink" href="#node-name-hitsmisses-per-sec" title="Permanent link">&para;</a></h3>
+<h3 id="hits-and-misses">Hits and Misses<a data-markdown-ignore class="headerlink" href="#hits-and-misses" title="Permanent link">&para;</a></h3>
+<h3 id="node-name-hitsmisses-per-sec">[Node name] - Hits/Misses per Sec<a data-markdown-ignore class="headerlink" href="#node-name-hitsmisses-per-sec" title="Permanent link">&para;</a></h3>
 <p>Displays the rate of cache hits and misses per second for each node.</p>
 <p>Use this to monitor cache effectiveness and understand how well your Redis/Valkey instance is serving data from memory. Cache hits occur when requested keys exist in the database, while misses happen when keys are not found, typically requiring the application to fetch data from a slower backend store. </p>
 <p>A high hit rate indicates effective caching and good application performance, while a high miss rate may suggest cache warming issues, inappropriate TTLs, memory pressure causing evictions, or application queries for non-existent keys. </p>
 <p>View mean, max, and min rates sorted by average. Calculate hit ratio as hits/(hits + misses) to assess cache health. Aim for 80-90% or higher.</p>
 <p>Monitor this metric alongside eviction rates and memory usage to optimize cache sizing and ensure your cache layer is providing the expected performance benefits.</p>
-<h2 id="io-threads">IO Threads<a class="headerlink" href="#io-threads" title="Permanent link">&para;</a></h2>
-<h3 id="io-thread-rw-per-sec">IO thread R/W per Sec<a class="headerlink" href="#io-thread-rw-per-sec" title="Permanent link">&para;</a></h3>
+<h2 id="io-threads">IO Threads<a data-markdown-ignore class="headerlink" href="#io-threads" title="Permanent link">&para;</a></h2>
+<h3 id="io-thread-rw-per-sec">IO thread R/W per Sec<a data-markdown-ignore class="headerlink" href="#io-thread-rw-per-sec" title="Permanent link">&para;</a></h3>
 <p>Displays the rate of read and write operations processed by I/O threads per second across services.</p>
 <p>Use this to monitor Redis/Valkey&rsquo;s threaded I/O effectiveness when enabled. I/O threading uses multiple threads for network operations, improving throughput on multi-core systems by offloading socket reading and writing from the main thread. The graph shows separate lines for threaded reads and writes. </p>
 <p>Higher values indicate active I/O thread processing, which improves performance under high connection counts or throughput. If these metrics are zero or very low despite high command rates, I/O threading may not be enabled or configured optimally (check <code>io-threads</code> and <code>io-threads-do-reads</code> settings). </p>
 <p>Statistics show mean, max, and min rates. Monitor alongside total command rates to assess whether I/O threading provides expected performance benefits.</p>
-<h3 id="io-threads-configured">IO Threads Configured<a class="headerlink" href="#io-threads-configured" title="Permanent link">&para;</a></h3>
+<h3 id="io-threads-configured">IO Threads Configured<a data-markdown-ignore class="headerlink" href="#io-threads-configured" title="Permanent link">&para;</a></h3>
 <p>Displays the number of I/O threads configured for each service in a table format.</p>
 <p>Use this to verify I/O threading configuration across your deployment. The table shows the <code>io-threads</code> setting, indicating how many threads handle network I/O operations. </p>
 <p>A value of 1 means I/O threading is effectively disabled (single-threaded I/O), while values of 2 or more indicate multi-threaded I/O is active. </p>

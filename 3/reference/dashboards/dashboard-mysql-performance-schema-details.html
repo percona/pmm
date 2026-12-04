@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-performance-schema-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-performance-schema-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mysql-performance-schema-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16204,7 +16204,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mysql-performance-schema-details">MySQL Performance Schema Details<a class="headerlink" href="#mysql-performance-schema-details" title="Permanent link">&para;</a></h1>
+<h1 id="mysql-performance-schema-details">MySQL Performance Schema Details<a data-markdown-ignore class="headerlink" href="#mysql-performance-schema-details" title="Permanent link">&para;</a></h1>
 <p><img alt="!image" src="../../images/PMM_MySQL_Performance_Schema_Details.jpg" /></p>
 <p>The MySQL Performance Schema dashboard helps determine the efficiency of communicating with Performance Schema. This dashboard contains the following metrics:</p>
 <ul>
@@ -16221,13 +16221,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Performance Schema memory allocation rate (Bytes)</li>
 <li>Performance Schema memory free rate (Bytes)</li>
 </ul>
-<h2 id="performance-schema-memory">Performance Schema memory<a class="headerlink" href="#performance-schema-memory" title="Permanent link">&para;</a></h2>
+<h2 id="performance-schema-memory">Performance Schema memory<a data-markdown-ignore class="headerlink" href="#performance-schema-memory" title="Permanent link">&para;</a></h2>
 <p>The three memory panels break down server memory by Performance Schema memory instrument, using <code>performance_schema.memory_summary_global_by_event_name</code>. Use the <strong>Memory Event</strong> filter at the top of the dashboard to narrow the panels to specific instruments.</p>
 <div class="admonition note alert alert-primary">
 <p class="admonition-title">Server configuration required</p>
 <p>Memory instruments are disabled by default in MySQL and Percona Server. Until they are enabled, these three panels show <em>No data</em> even though the rest of the dashboard is populated.</p>
 <p>Enable them at server start-up with the <a href="https://dev.mysql.com/doc/refman/8.4/en/performance-schema-options.html#option_mysqld_performance-schema-instrument"><code>performance-schema-instrument</code></a> option:</p>
-<div class="highlight"><pre><span></span><code><span class="na">performance_schema</span><span class="o">=</span><span class="s">ON</span>
+<div class="language-ini highlight"><pre><span></span><code><span class="na">performance_schema</span><span class="o">=</span><span class="s">ON</span>
 <span class="na">performance-schema-instrument</span><span class="o">=</span><span class="s">&#39;memory/%=ON&#39;</span>
 </code></pre></div>
 <p><code>performance-schema-instrument</code> cannot be set in a session, so a server restart is required.</p>

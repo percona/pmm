@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-network-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-network-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-network-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16414,13 +16414,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="network-details">Network Details<a class="headerlink" href="#network-details" title="Permanent link">&para;</a></h1>
+<h1 id="network-details">Network Details<a data-markdown-ignore class="headerlink" href="#network-details" title="Permanent link">&para;</a></h1>
 <p><img alt="!image" src="../../images/PMM_Network_Details.jpg" /></p>
-<h2 id="last-hour-statistic">Last Hour Statistic<a class="headerlink" href="#last-hour-statistic" title="Permanent link">&para;</a></h2>
+<h2 id="last-hour-statistic">Last Hour Statistic<a data-markdown-ignore class="headerlink" href="#last-hour-statistic" title="Permanent link">&para;</a></h2>
 <p>This section reports the <em>inbound speed</em>, <em>outbound speed</em>, <em>traffic errors and drops</em>, and <em>retransmit rate</em>.</p>
-<h2 id="network-traffic">Network Traffic<a class="headerlink" href="#network-traffic" title="Permanent link">&para;</a></h2>
+<h2 id="network-traffic">Network Traffic<a data-markdown-ignore class="headerlink" href="#network-traffic" title="Permanent link">&para;</a></h2>
 <p>This section contains the <em>Network traffic</em> and <em>network utilization hourly</em> metrics.</p>
-<h2 id="network-traffic-details">Network Traffic Details<a class="headerlink" href="#network-traffic-details" title="Permanent link">&para;</a></h2>
+<h2 id="network-traffic-details">Network Traffic Details<a data-markdown-ignore class="headerlink" href="#network-traffic-details" title="Permanent link">&para;</a></h2>
 <p>This section offers the following metrics:</p>
 <ul>
 <li>Network traffic by packets</li>
@@ -16428,7 +16428,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Network traffic drop</li>
 <li>Network traffic multicast</li>
 </ul>
-<h2 id="network-netstat-tcp">Network Netstat TCP<a class="headerlink" href="#network-netstat-tcp" title="Permanent link">&para;</a></h2>
+<h2 id="network-netstat-tcp">Network Netstat TCP<a data-markdown-ignore class="headerlink" href="#network-netstat-tcp" title="Permanent link">&para;</a></h2>
 <p>This section offers the following metrics:</p>
 <ul>
 <li>Timeout value used for retransmitting</li>
@@ -16437,7 +16437,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Netstat: TCP</li>
 <li>TCP segments</li>
 </ul>
-<h2 id="network-netstat-udp">Network Netstat UDP<a class="headerlink" href="#network-netstat-udp" title="Permanent link">&para;</a></h2>
+<h2 id="network-netstat-udp">Network Netstat UDP<a data-markdown-ignore class="headerlink" href="#network-netstat-udp" title="Permanent link">&para;</a></h2>
 <p>In this section, you can find the following metrics:</p>
 <ul>
 <li>Netstat: UDP</li>
@@ -16460,7 +16460,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <dt><code>NoPorts</code></dt>
 <dd>Datagrams received on a port with no listener</dd>
 </dl>
-<h2 id="icmp">ICMP<a class="headerlink" href="#icmp" title="Permanent link">&para;</a></h2>
+<h2 id="icmp">ICMP<a data-markdown-ignore class="headerlink" href="#icmp" title="Permanent link">&para;</a></h2>
 <p>This section has the following metrics:</p>
 <ul>
 <li>ICMP Errors</li>
@@ -16468,7 +16468,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Echos</li>
 <li>Timestamps/Mask Requests</li>
 </ul>
-<h3 id="icmp-errors">ICMP Errors<a class="headerlink" href="#icmp-errors" title="Permanent link">&para;</a></h3>
+<h3 id="icmp-errors">ICMP Errors<a data-markdown-ignore class="headerlink" href="#icmp-errors" title="Permanent link">&para;</a></h3>
 <dl>
 <dt><code>InErrors</code></dt>
 <dd>Messages which the entity received but determined as having ICMP-specific errors (bad ICMP checksums, bad length, etc.)</dd>
@@ -16487,7 +16487,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <dt><code>InTimeExcds</code></dt>
 <dd>Time Exceeded messages received</dd>
 </dl>
-<h3 id="messagesredirects">Messages/Redirects<a class="headerlink" href="#messagesredirects" title="Permanent link">&para;</a></h3>
+<h3 id="messagesredirects">Messages/Redirects<a data-markdown-ignore class="headerlink" href="#messagesredirects" title="Permanent link">&para;</a></h3>
 <dl>
 <dt><code>InMsgs</code></dt>
 <dd>Messages which the entity received. Note that this counter includes all those counted by <code>icmpInErrors</code></dd>
@@ -16498,7 +16498,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <dt><code>OutRedirects</code></dt>
 <dd>Redirect messages sent. For a host, this object will always be zero, since hosts do not send redirects</dd>
 </dl>
-<h3 id="echos">Echos<a class="headerlink" href="#echos" title="Permanent link">&para;</a></h3>
+<h3 id="echos">Echos<a data-markdown-ignore class="headerlink" href="#echos" title="Permanent link">&para;</a></h3>
 <dl>
 <dt><code>InEchoReps</code></dt>
 <dd>Echo Reply messages received</dd>
@@ -16509,7 +16509,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <dt><code>OutEchos</code></dt>
 <dd>Echo (request) messages sent</dd>
 </dl>
-<h3 id="timestampsmask-requests">Timestamps/Mask Requests<a class="headerlink" href="#timestampsmask-requests" title="Permanent link">&para;</a></h3>
+<h3 id="timestampsmask-requests">Timestamps/Mask Requests<a data-markdown-ignore class="headerlink" href="#timestampsmask-requests" title="Permanent link">&para;</a></h3>
 <dl>
 <dt><code>InAddrMaskReps</code></dt>
 <dd>Address Mask Reply messages received</dd>

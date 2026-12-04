@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/configuration-pg-check-fsync-enabled.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/configuration-pg-check-fsync-enabled.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/configuration-pg-check-fsync-enabled.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16228,33 +16228,33 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="fsync-is-disabled-on-postgresql-configuration">fsync is disabled on PostgreSQL configuration<a class="headerlink" href="#fsync-is-disabled-on-postgresql-configuration" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="fsync-is-disabled-on-postgresql-configuration">fsync is disabled on PostgreSQL configuration<a data-markdown-ignore class="headerlink" href="#fsync-is-disabled-on-postgresql-configuration" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>When this parameter is enabled (which it is by default), the PostgreSQL server tries to make sures that updates are physically written to disk, by issuing fsync() system calls or various equivalent methods mentioned in wal_sync_method. </p>
 <p>Turning off fsync can slightly improve performance with the risk of unrecoverable data corruption in case of a power failure or system crash. </p>
 <p>Therefore, it is only advisable to turn off fsync if you can easily recreate your entire database from external data.
 High-quality hardware alone is not a sufficient justification for turning off fsync.</p>
-<div class="highlight"><pre><span></span><code>ALTER SYSTEM SET fsync = on;
+<div class="language-text highlight"><pre><span></span><code>ALTER SYSTEM SET fsync = on;
 </code></pre></div>
 <ol>
 <li>
 <p>Signal the PostgreSQL server to reload the configuration
-<div class="highlight"><pre><span></span><code>SELECT pg_reload_conf();
+<div class="language-text highlight"><pre><span></span><code>SELECT pg_reload_conf();
 </code></pre></div></p>
 </li>
 <li>
 <p>Flush all the pages safely to disk using the initdb utility
-<div class="highlight"><pre><span></span><code>$ initdb -D $PGDATA --sync-only
+<div class="language-text highlight"><pre><span></span><code>$ initdb -D $PGDATA --sync-only
 syncing data to disk … ok
 </code></pre></div></p>
 </li>
 <li>
 <p>Run sync on the filesystem
-<div class="highlight"><pre><span></span><code>$ sync
+<div class="language-text highlight"><pre><span></span><code>$ sync
 </code></pre></div></p>
 </li>
 </ol>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

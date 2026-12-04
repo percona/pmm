@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/local-option-of-load-data-enabled.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/local-option-of-load-data-enabled.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/local-option-of-load-data-enabled.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,8 +16250,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="verify-if-local-infile-global-variable-is-disabled">Verify if local infile global variable is disabled<a class="headerlink" href="#verify-if-local-infile-global-variable-is-disabled" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="verify-if-local-infile-global-variable-is-disabled">Verify if local infile global variable is disabled<a data-markdown-ignore class="headerlink" href="#verify-if-local-infile-global-variable-is-disabled" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>The <strong>LOAD DATA</strong> statement loads a data file into a table. The statement can load a file located on the server host, or, if the LOCAL keyword is specified, on the client host.</p>
 <p>The LOCAL version of <strong>LOAD DATA</strong> has two potential security issues:</p>
 <ul>
@@ -16265,7 +16265,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>In this environment, the client with respect to the MySQL server actually is the Web server, not a remote program being run by users who connect to the Web server.</p>
 <p>To avoid connecting to untrusted servers, clients can establish a secure connection and verify the server identity by connecting using the <strong>&ndash;ssl-mode=VERIFY_IDENTITY</strong> option and the appropriate CA certificate.</p>
 <p>To avoid LOAD DATA issues, clients should avoid using LOCAL unless proper client-side precautions have been taken.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>Administrators and applications can configure whether to permit local data loading as follows:</p>
 <p>On the server side:</p>
 <ul>
@@ -16276,7 +16276,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>By default, local_infile is disabled. (This is a change from previous versions of MySQL.) To cause the server to refuse or permit LOAD DATA LOCAL statements explicitly (regardless of how client programs and libraries are configured at build time or runtime), start mysqld with local_infile disabled or enabled. local_infile can also be set at runtime.</p>
 </li>
 </ul>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

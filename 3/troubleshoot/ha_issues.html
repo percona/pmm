@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/ha_issues.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/ha_issues.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/ha_issues.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17002,20 +17002,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="troubleshoot-pmm-ha-cluster-issues">Troubleshoot PMM HA Cluster issues<a class="headerlink" href="#troubleshoot-pmm-ha-cluster-issues" title="Permanent link">&para;</a></h1>
+<h1 id="troubleshoot-pmm-ha-cluster-issues">Troubleshoot PMM HA Cluster issues<a data-markdown-ignore class="headerlink" href="#troubleshoot-pmm-ha-cluster-issues" title="Permanent link">&para;</a></h1>
 <p>Use this page when a PMM High Availability (HA) Cluster is unreachable, has no leader, or has stopped collecting data. For problems that aren&rsquo;t specific to HA, such as dashboards, agents, or queries on an otherwise healthy server, see <a href="index.html">Troubleshoot PMM</a>.</p>
 <div class="admonition note">
 <p class="admonition-title">Default values used in examples</p>
 <p>The examples assume the default namespace <code>pmm</code> and release name <code>pmm-ha</code>, which gives three PMM Server pods: <code>pmm-ha-0</code>, <code>pmm-ha-1</code>, and <code>pmm-ha-2</code>. If you used different values, adjust the commands accordingly.</p>
 </div>
-<h2 id="before-you-begin">Before you begin<a class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
+<h2 id="before-you-begin">Before you begin<a data-markdown-ignore class="headerlink" href="#before-you-begin" title="Permanent link">&para;</a></h2>
 <p>Set these variables so you can copy the commands as-is. The <code>curl</code> examples use <code>-k</code> to accept self-signed certificates; remove it if your PMM Server has a trusted certificate.</p>
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PMM_URL</span><span class="o">=</span><span class="s2">&quot;https://&lt;your-pmm-address&gt;&quot;</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PMM_URL</span><span class="o">=</span><span class="s2">&quot;https://&lt;your-pmm-address&gt;&quot;</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">PASSWORD</span><span class="o">=</span><span class="s2">&quot;&lt;admin-password&gt;&quot;</span>
 </code></pre></div>
-<h2 id="check-cluster-health">Check cluster health<a class="headerlink" href="#check-cluster-health" title="Permanent link">&para;</a></h2>
+<h2 id="check-cluster-health">Check cluster health<a data-markdown-ignore class="headerlink" href="#check-cluster-health" title="Permanent link">&para;</a></h2>
 <p>Run these three commands first. They tell you whether the pods are up, whether HA is active, and which node holds the leader role:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># 1. Are all PMM Server pods running and ready?</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># 1. Are all PMM Server pods running and ready?</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm
 
 <span class="c1"># 2. Is HA enabled?</span>
@@ -17030,7 +17030,7 @@ curl<span class="w"> </span>-sk<span class="w"> </span>-u<span class="w"> </span
 <li><strong><code>/v1/ha/status</code>:</strong> Returns <code>{"status":"Enabled"}</code> when HA is active. Any other value means the server is not running in HA mode.</li>
 <li><strong><code>/v1/ha/nodes</code>:</strong> Lists each node with its role (<code>NODE_ROLE_LEADER</code> or <code>NODE_ROLE_FOLLOWER</code>) and status. A healthy cluster has exactly one leader and all other nodes as followers, each with the status <code>alive</code>. A node that is down stays in the list with the status <code>dead</code>. A node that shut down cleanly, for example while its pod restarts, shows <code>left</code> until the cluster removes it. It then drops out of the list. If the number of entries is fewer than <code>expected_nodes</code>, a node is missing: it shut down cleanly or hasn&rsquo;t joined yet. <code>expected_nodes</code> reflects the replica count from installation and does not change when a node goes down.</li>
 </ul>
-<h2 id="find-the-logs-for-each-component">Find the logs for each component<a class="headerlink" href="#find-the-logs-for-each-component" title="Permanent link">&para;</a></h2>
+<h2 id="find-the-logs-for-each-component">Find the logs for each component<a data-markdown-ignore class="headerlink" href="#find-the-logs-for-each-component" title="Permanent link">&para;</a></h2>
 <p class="power-number">Each component stores its logs differently. Use the table below to find the right pod and command for what you&rsquo;re investigating:</p>
 <ol>
 <li>
@@ -17081,28 +17081,28 @@ curl<span class="w"> </span>-sk<span class="w"> </span>-u<span class="w"> </span
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>pmm-server
 kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-l<span class="w"> </span>clickhouse.altinity.com/chi<span class="o">=</span>pmm-ha
 kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>haproxy
 </code></pre></div>
 </li>
 <li>
 <p>Collect namespace events. Most installation problems are only visible there:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>events<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--sort-by<span class="o">=</span>.metadata.creationTimestamp
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>events<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--sort-by<span class="o">=</span>.metadata.creationTimestamp
 </code></pre></div>
 </li>
 </ol>
-<h2 id="pmm-server-logs-show-only-startup-messages">PMM Server logs show only startup messages<a class="headerlink" href="#pmm-server-logs-show-only-startup-messages" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-server-logs-show-only-startup-messages">PMM Server logs show only startup messages<a data-markdown-ignore class="headerlink" href="#pmm-server-logs-show-only-startup-messages" title="Permanent link">&para;</a></h2>
 <p><code>kubectl logs</code> on a PMM Server pod returns <code>supervisord</code> output such as <code>INFO success: grafana entered RUNNING state</code>, and none of the messages you are looking for.</p>
 <p><strong>Cause:</strong> PMM Server processes write to log files on the <code>/srv</code> volume instead of to the container output.</p>
 <p><strong>Fix:</strong> Read the log files inside the pod:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-ha-0<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>tail<span class="w"> </span>-100<span class="w"> </span>/srv/logs/pmm-managed.log
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-ha-0<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>tail<span class="w"> </span>-100<span class="w"> </span>/srv/logs/pmm-managed.log
 </code></pre></div>
 <p><code>/srv/logs/</code> also contains <code>grafana.log</code>, <code>nginx.log</code>, <code>pmm-agent.log</code>, <code>qan-api2.log</code>, <code>vmalert.log</code>, <code>vmproxy.log</code>, and <code>supervisord.log</code>.</p>
 <div class="admonition note">
 <p><code>/srv</code> is a persistent volume, so these logs survive a pod restart and contain messages from earlier runs. Check the timestamps before concluding that a message relates to the problem you are investigating.</p>
 </div>
-<h2 id="cannot-log-in-with-the-admin-password">Cannot log in with the admin password<a class="headerlink" href="#cannot-log-in-with-the-admin-password" title="Permanent link">&para;</a></h2>
+<h2 id="cannot-log-in-with-the-admin-password">Cannot log in with the admin password<a data-markdown-ignore class="headerlink" href="#cannot-log-in-with-the-admin-password" title="Permanent link">&para;</a></h2>
 <p>Every login attempt fails with 401 and the message <code>Invalid username or password</code>, even though you are using the password from your installation.</p>
 <p><strong>Cause:</strong> Two different problems produce the same error:</p>
 <ul>
@@ -17113,7 +17113,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> <
 <ol>
 <li>
 <p>Clear the failed login attempts, then try logging in again:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>statefulset/pmm-ha<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>statefulset/pmm-ha<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;</span>
 <span class="s1">  H=&quot;${GF_DATABASE_HOST%%:*}&quot;; P=&quot;${GF_DATABASE_HOST##*:}&quot;</span>
 <span class="s1">  PGPASSWORD=&quot;$GF_DATABASE_PASSWORD&quot; psql -h &quot;$H&quot; -p &quot;$P&quot; -U &quot;$GF_DATABASE_USER&quot; \</span>
 <span class="s1">    -d &quot;$GF_DATABASE_NAME&quot; -c &quot;DELETE FROM login_attempt;&quot;&#39;</span>
@@ -17121,7 +17121,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> <
 </li>
 <li>
 <p>If you still can&rsquo;t log in, the admin password is out of sync with <code>pmm-secret</code>. Reset the Grafana admin password to the value stored in the secret. A password that the Helm chart generates has no symbol, so the command turns off the <a href="../admin/manage-users/add_users.html#password-requirements">password policy</a> for this reset only:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>statefulset/pmm-ha<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;printf %s &quot;$PMM_ADMIN_PASSWORD&quot; | GF_AUTH_BASIC_PASSWORD_POLICY=false grafana-cli \</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>statefulset/pmm-ha<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;printf %s &quot;$PMM_ADMIN_PASSWORD&quot; | GF_AUTH_BASIC_PASSWORD_POLICY=false grafana-cli \</span>
 <span class="s1">  --homepath /usr/share/grafana --config /etc/grafana/grafana.ini \</span>
 <span class="s1">  --configOverrides &quot;cfg:database.type=$GF_DATABASE_TYPE cfg:database.host=$GF_DATABASE_HOST cfg:database.name=$GF_DATABASE_NAME cfg:database.user=$GF_DATABASE_USER cfg:database.password=$GF_DATABASE_PASSWORD cfg:database.ssl_mode=$GF_DATABASE_SSL_MODE&quot; \</span>
 <span class="s1">  admin reset-admin-password --password-from-stdin&#39;</span>
@@ -17131,29 +17131,29 @@ kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> <
 <p>Log in with the password from the secret.</p>
 </li>
 </ol>
-<h2 id="pods-stay-in-pending-state">Pods stay in Pending state<a class="headerlink" href="#pods-stay-in-pending-state" title="Permanent link">&para;</a></h2>
+<h2 id="pods-stay-in-pending-state">Pods stay in Pending state<a data-markdown-ignore class="headerlink" href="#pods-stay-in-pending-state" title="Permanent link">&para;</a></h2>
 <p>One or more pods never start and remain <code>Pending</code>.</p>
 <p><strong>Cause:</strong> The cluster does not have enough CPU or memory, or a volume cannot be provisioned.</p>
 <p><strong>Fix:</strong> Check why the scheduler rejected the pod:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w"> </span>&lt;pod-name&gt;<span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w"> </span>&lt;pod-name&gt;<span class="w"> </span>-n<span class="w"> </span>pmm
 kubectl<span class="w"> </span>get<span class="w"> </span>pv,pvc<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
 <p>Add a node, or reduce the resource requests in your values file. If you reduce the requests, delete the Pending pod manually. A <code>StatefulSet</code> does not recreate a pending pod when the template changes, so it keeps its original request.</p>
-<h2 id="pods-restart-after-you-add-your-own-certificates">Pods restart after you add your own certificates<a class="headerlink" href="#pods-restart-after-you-add-your-own-certificates" title="Permanent link">&para;</a></h2>
+<h2 id="pods-restart-after-you-add-your-own-certificates">Pods restart after you add your own certificates<a data-markdown-ignore class="headerlink" href="#pods-restart-after-you-add-your-own-certificates" title="Permanent link">&para;</a></h2>
 <p>In PMM 3.8.0 to 3.10.0, PMM Server pods keep restarting after you add your own certificates in the <code>certs</code> section of your values file. The pod log shows <code>mkdir: cannot create directory '/srv/nginx/tmp': Read-only file system</code>.</p>
 <p><strong>Fix:</strong> <a href="../admin/security/ssl_encryption.html#if-pmm-server-doesnt-start-after-you-add-your-own-certificates">Remove the certificates from your Helm release</a>.</p>
-<h2 id="pmm-returns-errors-for-a-few-seconds-after-a-pod-restarts">PMM returns errors for a few seconds after a pod restarts<a class="headerlink" href="#pmm-returns-errors-for-a-few-seconds-after-a-pod-restarts" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-returns-errors-for-a-few-seconds-after-a-pod-restarts">PMM returns errors for a few seconds after a pod restarts<a data-markdown-ignore class="headerlink" href="#pmm-returns-errors-for-a-few-seconds-after-a-pod-restarts" title="Permanent link">&para;</a></h2>
 <p>Requests fail with 5xx errors for a short time after a PMM Server pod is restarted or deleted, then recover on their own.</p>
 <p><strong>Cause:</strong> HAProxy sends all traffic to the leader only. It checks <code>/v1/server/leaderHealthCheck</code>, which returns 200 on the leader and 400 on followers. While a new leader is being elected, no pod passes the check.</p>
 <p><strong>Fix:</strong> This is expected. Wait for the election to finish and retry. If a page was open when this happened, reload it. The browser can keep showing the request that failed during the election.</p>
-<h2 id="pmm-is-permanently-unreachable">PMM is permanently unreachable<a class="headerlink" href="#pmm-is-permanently-unreachable" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-is-permanently-unreachable">PMM is permanently unreachable<a data-markdown-ignore class="headerlink" href="#pmm-is-permanently-unreachable" title="Permanent link">&para;</a></h2>
 <p>Requests keep failing and do not recover.</p>
 <p><strong>Fix:</strong> Check that the HAProxy service has endpoints:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>endpoints<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>endpoints<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
 <p>If the endpoint list is empty, the HAProxy pods are not running or not ready. Check the pod logs to find out why.</p>
 <p>If endpoints exist but PMM is still unreachable, the HAProxy pods are up but no PMM Server pod is acting as leader. Ask each PMM Server pod directly which one is the leader:</p>
-<div class="highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span>pmm-ha-0<span class="w"> </span>pmm-ha-1<span class="w"> </span>pmm-ha-2<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span>pmm-ha-0<span class="w"> </span>pmm-ha-1<span class="w"> </span>pmm-ha-2<span class="p">;</span><span class="w"> </span><span class="k">do</span>
 <span class="w">  </span><span class="nb">printf</span><span class="w"> </span><span class="s1">&#39;%s -&gt; &#39;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$p</span><span class="s2">&quot;</span>
 <span class="w">  </span>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$p</span><span class="s2">&quot;</span><span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>curl<span class="w"> </span>-sk<span class="w"> </span>-o<span class="w"> </span>/dev/null<span class="w"> </span>-w<span class="w"> </span><span class="s1">&#39;%{http_code}\n&#39;</span><span class="w"> </span>https://127.0.0.1:8443/v1/server/leaderHealthCheck
@@ -17161,14 +17161,14 @@ kubectl<span class="w"> </span>get<span class="w"> </span>pv,pvc<span class="w">
 </code></pre></div>
 <p>Exactly one pod must answer 200. If none does, see the sections below.</p>
 <p>To reach PMM while you investigate, connect directly to a PMM Server pod, bypassing HAProxy:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>port-forward<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-ha-0<span class="w"> </span><span class="m">18443</span>:8443
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>port-forward<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-ha-0<span class="w"> </span><span class="m">18443</span>:8443
 </code></pre></div>
 <p>PMM is then available at <code>https://127.0.0.1:18443</code>.</p>
-<h2 id="no-leader-is-elected-or-there-is-more-than-one">No leader is elected, or there is more than one<a class="headerlink" href="#no-leader-is-elected-or-there-is-more-than-one" title="Permanent link">&para;</a></h2>
+<h2 id="no-leader-is-elected-or-there-is-more-than-one">No leader is elected, or there is more than one<a data-markdown-ignore class="headerlink" href="#no-leader-is-elected-or-there-is-more-than-one" title="Permanent link">&para;</a></h2>
 <p>PMM does not serve requests, or the cluster behaves inconsistently.</p>
 <p><strong>Fix:</strong> If PMM is unreachable, use the per-pod leader health checks above and inspect the surviving pods&rsquo; logs as described in <a href="#no-quorum-cluster-is-unreachable-after-losing-multiple-replicas">No quorum</a>. The Grafana proxy is unavailable when HAProxy has no leader to route to.</p>
 <p>If PMM is reachable, check the HA metrics through the Grafana data source proxy, using the UID of the Metrics data source:</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-sk<span class="w"> </span>-u<span class="w"> </span>admin:<span class="nv">$PASSWORD</span><span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>curl<span class="w"> </span>-sk<span class="w"> </span>-u<span class="w"> </span>admin:<span class="nv">$PASSWORD</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span><span class="s2">&quot;</span><span class="nv">$PMM_URL</span><span class="s2">/graph/api/datasources/proxy/uid/&lt;datasource-uid&gt;/api/v1/query?query=pmm_ha_leader_status&quot;</span>
 </code></pre></div>
 <p>Interpret the result:</p>
@@ -17202,19 +17202,19 @@ kubectl<span class="w"> </span>get<span class="w"> </span>pv,pvc<span class="w">
 <div class="admonition note">
 <p>Immediately after a failover these values are briefly inconsistent because the metrics are only updated at the next scrape. Wait and query again before concluding that the cluster is broken.</p>
 </div>
-<h2 id="no-quorum-cluster-is-unreachable-after-losing-multiple-replicas">No quorum: cluster is unreachable after losing multiple replicas<a class="headerlink" href="#no-quorum-cluster-is-unreachable-after-losing-multiple-replicas" title="Permanent link">&para;</a></h2>
+<h2 id="no-quorum-cluster-is-unreachable-after-losing-multiple-replicas">No quorum: cluster is unreachable after losing multiple replicas<a data-markdown-ignore class="headerlink" href="#no-quorum-cluster-is-unreachable-after-losing-multiple-replicas" title="Permanent link">&para;</a></h2>
 <p>PMM HA uses the Raft consensus protocol, which requires a majority (quorum) of the three PMM Server replicas to be reachable to hold a valid election: at least 2 of 3. If two replicas are lost at the same time (for example, two nodes fail together, or the <code>StatefulSet</code> is scaled down too far), the single remaining replica cannot elect itself leader. HAProxy only routes traffic to a replica that passes its leader health check, so with no leader, every request fails with <code>503</code>, even though the surviving replica is otherwise healthy.</p>
 <p>This is different from a normal rolling restart (during an upgrade, for example), where the two surviving replicas out of three still form a quorum and elect a new leader within seconds. Quorum loss does not self-resolve.</p>
 <p><strong>Confirm this is what&rsquo;s happening.</strong> On the surviving replica, look for a repeating election loop in the logs with no successful election:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>&lt;surviving-pod&gt;<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>&lt;surviving-pod&gt;<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>grep<span class="w"> </span>-i<span class="w"> </span><span class="s2">&quot;raft&quot;</span><span class="w"> </span>/srv/logs/pmm-managed.log<span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-20
 </code></pre></div>
 <p>A cluster stuck without quorum repeats lines like these indefinitely:</p>
-<div class="highlight"><pre><span></span><code>[WARN]  raft: Election timeout reached, restarting election
+<div class="language-text highlight"><pre><span></span><code>[WARN]  raft: Election timeout reached, restarting election
 [ERROR] raft: failed to make requestVote RPC: target=&quot;{Voter pmm-ha-1 ...}&quot; error=&quot;dial tcp: lookup pmm-ha-1... no such host&quot;
 </code></pre></div>
 <p><strong>Fix:</strong> Bring at least one more of the original replicas back online so two of the three can reach each other again:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>pmm-server
 kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w"> </span>&lt;pod-name&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w">   </span><span class="c1"># check why it isn&#39;t Running</span>
 </code></pre></div>
 <p>No manual Raft intervention is needed: as soon as a second replica becomes network-reachable, the two members elect a leader immediately. In testing, restoring service after a full quorum loss took about a minute, almost all of it Kubernetes rescheduling and starting the pod, not waiting on the election itself.</p>
@@ -17222,32 +17222,32 @@ kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w
 <p class="admonition-title">If none of the original replicas can come back</p>
 <p>If a replica&rsquo;s underlying storage or node is permanently unrecoverable, manually reconstituting Raft membership with new replicas is an advanced recovery scenario. Treat it as a case for Percona Support rather than improvising: forcing Raft membership changes incorrectly on a cluster with mismatched logs can lead to split-brain and data loss.</p>
 </div>
-<h2 id="check-status-in-the-ui-before-troubleshooting-data-issues">Check status in the UI before troubleshooting data issues<a class="headerlink" href="#check-status-in-the-ui-before-troubleshooting-data-issues" title="Permanent link">&para;</a></h2>
+<h2 id="check-status-in-the-ui-before-troubleshooting-data-issues">Check status in the UI before troubleshooting data issues<a data-markdown-ignore class="headerlink" href="#check-status-in-the-ui-before-troubleshooting-data-issues" title="Permanent link">&para;</a></h2>
 <p>If dashboards or Query Analytics are empty, check the state of your cluster in the PMM UI before you start reading logs.</p>
 <p><strong>PMM HA Health Overview dashboard:</strong> Go to <strong>Dashboards &gt; PMM Health &gt; PMM HA Health Overview</strong>. The dashboard shows the health of each component (PMM, PostgreSQL, ClickHouse, VictoriaMetrics, and HAProxy), together with pod count, pod restarts, and storage usage for each data store.</p>
 <p>If a component is reported as unhealthy here, troubleshoot that component first. An empty dashboard or empty Query Analytics is usually a symptom of a component that is not running.</p>
 <p><strong>Inventory page:</strong> Go to <strong>Inventory</strong>. On the <strong>Nodes</strong> tab, check that all <code>pmm-ha</code> nodes are present and their <strong>Status</strong> is <strong>Up</strong>. On the <strong>Services</strong> tab, check that the services you added are listed and that their <strong>Monitoring</strong> status is <strong>OK</strong>.</p>
 <p>If a service is missing from Inventory, the problem is with adding the service, not with storing or displaying its data.</p>
-<h2 id="dashboards-show-no-data">Dashboards show no data<a class="headerlink" href="#dashboards-show-no-data" title="Permanent link">&para;</a></h2>
+<h2 id="dashboards-show-no-data">Dashboards show no data<a data-markdown-ignore class="headerlink" href="#dashboards-show-no-data" title="Permanent link">&para;</a></h2>
 <p>Dashboards are empty, but PMM itself is working.</p>
 <p>First check the PMM HA Health Overview dashboard and the Inventory page as described above. Continue only if all components are healthy and your services are listed.</p>
 <p><strong>Cause:</strong> In HA mode, metrics are stored in an external VictoriaMetrics cluster. The single-node query path that PMM uses in a standard installation is not available. Requesting it returns:</p>
-<div class="highlight"><pre><span></span><code>missing route for &quot;/prometheus/api/v1/query&quot;
+<div class="language-text highlight"><pre><span></span><code>missing route for &quot;/prometheus/api/v1/query&quot;
 </code></pre></div>
 <p><strong>Fix:</strong> Query metrics through the Grafana data source proxy instead, which is what Explore uses:</p>
-<div class="highlight"><pre><span></span><code>/graph/api/datasources/proxy/uid/&lt;datasource-uid&gt;/api/v1/query
+<div class="language-text highlight"><pre><span></span><code>/graph/api/datasources/proxy/uid/&lt;datasource-uid&gt;/api/v1/query
 </code></pre></div>
 <p>If Explore returns data but a dashboard does not, the problem is with the dashboard, not with HA.</p>
 <p>Also check that the VictoriaMetrics pods are running:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">&#39;vmstorage|vmselect|vminsert|vmagent&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">&#39;vmstorage|vmselect|vminsert|vmagent&#39;</span>
 </code></pre></div>
 <div class="admonition note">
 <p>Metrics for a newly added service appear after a few scrape intervals. An empty result immediately after adding a service does not indicate a problem.</p>
 </div>
-<h2 id="query-analytics-qan-shows-no-data">Query Analytics (QAN) shows no data<a class="headerlink" href="#query-analytics-qan-shows-no-data" title="Permanent link">&para;</a></h2>
+<h2 id="query-analytics-qan-shows-no-data">Query Analytics (QAN) shows no data<a data-markdown-ignore class="headerlink" href="#query-analytics-qan-shows-no-data" title="Permanent link">&para;</a></h2>
 <p>The <a href="../use/qan/index.html">PMM Query Analytics</a> dashboard shows no queries, but other dashboards for the same database, such as <strong>MySQL Instance Summary</strong>, still show data like CPU usage and connections. </p>
 <p>This means PMM can reach your database, so the problem is with collecting or storing QAN data. In PMM HA, QAN data is stored in a separate ClickHouse cluster, not on the PMM Server pod.</p>
-<h3 id="find-out-why-qan-shows-no-data">Find out why QAN shows no data<a class="headerlink" href="#find-out-why-qan-shows-no-data" title="Permanent link">&para;</a></h3>
+<h3 id="find-out-why-qan-shows-no-data">Find out why QAN shows no data<a data-markdown-ignore class="headerlink" href="#find-out-why-qan-shows-no-data" title="Permanent link">&para;</a></h3>
 <p>Don&rsquo;t try to fix this by enabling <strong>Query Analytics for PMM Server</strong> under <strong>Configuration &gt; Settings &gt; Advanced Settings</strong>. That setting shows queries from the PMM Server database, not from your databases, and PMM HA already turns it on. If you try, you see the error <code>QAN for internal PostgreSQL is already configured via an environment variable</code>.</p>
 <p>Instead, check where QAN data stops, in this order:</p>
 <ol>
@@ -17255,28 +17255,28 @@ kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w
 <li>Go to <strong>Inventory &gt; Services</strong> and check that the agents for your database are running. PMM collects QAN data through these agents, so fix any agent that isn&rsquo;t running.</li>
 <li>
 <p>Check that the ClickHouse pods and their Keeper pods are running:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-l<span class="w"> </span>clickhouse.altinity.com/chi<span class="o">=</span>pmm-ha
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-l<span class="w"> </span>clickhouse.altinity.com/chi<span class="o">=</span>pmm-ha
 </code></pre></div>
 </li>
 <li>
 <p>Read the ClickHouse logs and look for errors:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-ha-pmmdb-0-0-0<span class="w"> </span>-c<span class="w"> </span>clickhouse<span class="w"> </span>--tail<span class="o">=</span><span class="m">100</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-ha-pmmdb-0-0-0<span class="w"> </span>-c<span class="w"> </span>clickhouse<span class="w"> </span>--tail<span class="o">=</span><span class="m">100</span>
 </code></pre></div>
 </li>
 <li>
 <p>Read <code>qan-api2.log</code> on the PMM Server pod and look for errors:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-ha-0<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>tail<span class="w"> </span>-100<span class="w"> </span>/srv/logs/qan-api2.log
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-ha-0<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>tail<span class="w"> </span>-100<span class="w"> </span>/srv/logs/qan-api2.log
 </code></pre></div>
 </li>
 </ol>
-<h2 id="query-analytics-shows-different-data-on-different-pmm-nodes">Query Analytics shows different data on different PMM nodes<a class="headerlink" href="#query-analytics-shows-different-data-on-different-pmm-nodes" title="Permanent link">&para;</a></h2>
+<h2 id="query-analytics-shows-different-data-on-different-pmm-nodes">Query Analytics shows different data on different PMM nodes<a data-markdown-ignore class="headerlink" href="#query-analytics-shows-different-data-on-different-pmm-nodes" title="Permanent link">&para;</a></h2>
 <p>The <a href="../use/qan/index.html">PMM Query Analytics</a> dashboard misses queries or shows changing totals after a PMM pod restarts or the leader changes.</p>
 <p><strong>Cause:</strong> Your PMM HA setup stores QAN data across multiple ClickHouse servers that share a single <code>pmm</code> database and keep it synchronized.</p>
 <p>In PMM versions earlier than 3.11.0, a server that was unavailable during installation, or that lost its data during a pod restart or restore, could create a separate <code>pmm</code> database instead of rejoining the shared database.</p>
 <p>When this happens, ClickHouse doesn&rsquo;t synchronize the separate database with the others. As a result, your QAN data becomes split across servers, and the dashboard displays only part of the data.</p>
 <p>Each <code>pmm</code> database has its own ID, called a UUID. To find the server with the separate database, compare the UUIDs across your servers.</p>
 <p><strong>Check:</strong> Run the following command to see the UUID of the <code>pmm</code> database on each of your ClickHouse servers. The server that shows a different UUID, or no UUID at all, has the separate database:</p>
-<div class="highlight"><pre><span></span><code><span class="nv">CHU</span><span class="o">=</span><span class="k">$(</span>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-secret<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.PMM_CLICKHOUSE_USER}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>-d<span class="k">)</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">CHU</span><span class="o">=</span><span class="k">$(</span>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-secret<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.PMM_CLICKHOUSE_USER}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>-d<span class="k">)</span>
 <span class="nv">CHPW</span><span class="o">=</span><span class="k">$(</span>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-secret<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.PMM_CLICKHOUSE_PASSWORD}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>-d<span class="k">)</span>
 <span class="k">for</span><span class="w"> </span>r<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">2</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
 <span class="w">  </span>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-ha-pmmdb-0-<span class="nv">$r</span>-0<span class="w"> </span>-c<span class="w"> </span>clickhouse<span class="w"> </span>--<span class="w"> </span>clickhouse-client<span class="w"> </span>-u<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$CHU</span><span class="s2">&quot;</span><span class="w"> </span>--password<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$CHPW</span><span class="s2">&quot;</span><span class="w"> </span><span class="se">\</span>
@@ -17285,7 +17285,7 @@ kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w
 </code></pre></div>
 <p><strong>Fix:</strong> We recommend that you <a href="../pmm-upgrade/upgrade_helm_ha.html">upgrade PMM</a> to 3.11.0 or later. PMM then repairs this automatically. Every 10 minutes, the HA leader checks the copies on all ClickHouse servers and keeps the one with the most data. It replaces every copy that doesn&rsquo;t match and creates the database on any server that has none. ClickHouse then copies the data from the kept copy to the other servers. Data that exists only in a replaced copy is deleted.</p>
 <p>To check what PMM changed and how much data it removed, <a href="#check-cluster-health">find the leader pod</a> and search its <code>qan-api2.log</code>:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>&lt;leader-pod&gt;<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>grep<span class="w"> </span>pmm-db<span class="w"> </span>/srv/logs/qan-api2.log
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>&lt;leader-pod&gt;<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>grep<span class="w"> </span>pmm-db<span class="w"> </span>/srv/logs/qan-api2.log
 </code></pre></div>
 <p>Each log line tells you what happened:</p>
 <ul>
@@ -17294,64 +17294,64 @@ kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w
 <li><code>Skipped the pmm database check.</code>: a ClickHouse server didn&rsquo;t respond, so PMM made no changes. PMM checks again in 10 minutes.</li>
 <li><code>Failed to recreate the pmm database.</code>: PMM couldn&rsquo;t replace the mismatched copy on a server. The error in the log explains why. PMM tries again in 10 minutes.</li>
 </ul>
-<h2 id="a-backup-or-restore-fails">A backup or restore fails<a class="headerlink" href="#a-backup-or-restore-fails" title="Permanent link">&para;</a></h2>
+<h2 id="a-backup-or-restore-fails">A backup or restore fails<a data-markdown-ignore class="headerlink" href="#a-backup-or-restore-fails" title="Permanent link">&para;</a></h2>
 <p><code>pmm-backup.sh</code> exits with an error, or a scheduled backup Job fails.</p>
 <p><strong>Cause:</strong> One of the components couldn&rsquo;t be backed up or restored, the storage isn&rsquo;t reachable, or an earlier run that didn&rsquo;t finish is still holding a lock.</p>
 <p><strong>Fix:</strong> Check the log of the most recent run:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;ls -t /backups/logs | head&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;ls -t /backups/logs | head&#39;</span>
 kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>deploy/pmm-ha-backup-tools<span class="w"> </span>--<span class="w"> </span>tail<span class="w"> </span>-50<span class="w"> </span>/backups/logs/&lt;log-file&gt;
 </code></pre></div>
 <p>Then check whether a lock is still held:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>leases<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>pmm-backup
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>leases<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>pmm-backup
 </code></pre></div>
 <p>A lock from a run that was stopped expires after 15 minutes. A new run started before then is refused on purpose, so it can&rsquo;t interfere with the stopped one. Wait for the lock to expire, then run the backup or restore again.</p>
-<h2 id="a-restore-was-interrupted-and-pmm-stays-down">A restore was interrupted and PMM stays down<a class="headerlink" href="#a-restore-was-interrupted-and-pmm-stays-down" title="Permanent link">&para;</a></h2>
+<h2 id="a-restore-was-interrupted-and-pmm-stays-down">A restore was interrupted and PMM stays down<a data-markdown-ignore class="headerlink" href="#a-restore-was-interrupted-and-pmm-stays-down" title="Permanent link">&para;</a></h2>
 <p>After a restore was stopped part-way, PMM is unreachable and the PMM Server pods don&rsquo;t come back.</p>
 <p><strong>Cause:</strong> A restore scales PMM Server and VictoriaMetrics down to zero before replacing their data. If it&rsquo;s stopped before it scales them back up, for example because its node was replaced, they stay at zero. PMM Server is scaled back up by the next restore, but VictoriaMetrics is not, so the next restore refuses to start.</p>
 <p class="power-number"><strong>Fix:</strong></p>
 <ol>
 <li>
 <p>Scale VictoriaMetrics back to the replica counts from your values file. The defaults are 3 <code>vmstorage</code> and 2 <code>vminsert</code> replicas:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>patch<span class="w"> </span>vmcluster<span class="w"> </span>pmm-ha-vmcluster<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--type<span class="o">=</span>merge<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>patch<span class="w"> </span>vmcluster<span class="w"> </span>pmm-ha-vmcluster<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--type<span class="o">=</span>merge<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-p<span class="w"> </span><span class="s1">&#39;{&quot;spec&quot;:{&quot;vmstorage&quot;:{&quot;replicaCount&quot;:3},&quot;vminsert&quot;:{&quot;replicaCount&quot;:2}}}&#39;</span>
 </code></pre></div>
 </li>
 <li>
 <p>Wait for any leftover restore locks to expire:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>leases<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>pmm-backup
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>leases<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>pmm-backup
 </code></pre></div>
 </li>
 <li>
 <p>Run the restore again. To avoid another interruption, run it as a Job. See <a href="../install-pmm/backup-restore-HA-clustered.html#restore-in-place">Restore in place</a>.</p>
 </li>
 </ol>
-<h2 id="a-backup-or-restore-job-stays-in-pending-state">A backup or restore Job stays in Pending state<a class="headerlink" href="#a-backup-or-restore-job-stays-in-pending-state" title="Permanent link">&para;</a></h2>
+<h2 id="a-backup-or-restore-job-stays-in-pending-state">A backup or restore Job stays in Pending state<a data-markdown-ignore class="headerlink" href="#a-backup-or-restore-job-stays-in-pending-state" title="Permanent link">&para;</a></h2>
 <p>A Job created from the <code>pmm-ha-backup</code> CronJob never starts.</p>
 <p><strong>Cause:</strong> With S3 storage, the Job must run on the same node as the <code>pmm-ha-backup-tools</code> pod, because they share a <code>ReadWriteOnce</code> volume. If that node has no free CPU or memory, the Job can&rsquo;t be scheduled. The scheduler reports a pod affinity error rather than a resource shortage.</p>
 <p><strong>Fix:</strong> Free resources on that node. Before a restore, scaling PMM Server to zero is usually enough, since the restore does this anyway:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--replicas<span class="o">=</span><span class="m">0</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>scale<span class="w"> </span>statefulset<span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--replicas<span class="o">=</span><span class="m">0</span>
 </code></pre></div>
 <p>To avoid this permanently, set <code>centralBackupStorage.accessMode: ReadWriteMany</code> in your values file, so the Job can run on any node.</p>
-<h2 id="pmm-client-pods-fail-after-a-restore-into-another-namespace">PMM Client pods fail after a restore into another namespace<a class="headerlink" href="#pmm-client-pods-fail-after-a-restore-into-another-namespace" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-client-pods-fail-after-a-restore-into-another-namespace">PMM Client pods fail after a restore into another namespace<a data-markdown-ignore class="headerlink" href="#pmm-client-pods-fail-after-a-restore-into-another-namespace" title="Permanent link">&para;</a></h2>
 <p>After you restore a backup into another namespace, the <code>pmm-ha-client</code> or PostgreSQL <code>pmm-client</code> containers restart repeatedly with authentication errors.</p>
 <p><strong>Cause:</strong> The restore replaced the Grafana database, so PMM now uses the source installation&rsquo;s admin password. The new namespace&rsquo;s <code>pmm-secret</code> still holds its own password, so the clients can&rsquo;t authenticate.</p>
 <p><strong>Fix:</strong> Set <code>PMM_ADMIN_PASSWORD</code> in the new namespace&rsquo;s <code>pmm-secret</code> to the source installation&rsquo;s admin password, then restart the failing pods. See <a href="../install-pmm/backup-restore-HA-clustered.html#restore-into-another-namespace">Restore into another namespace</a>.</p>
-<h2 id="high-memory-usage">High memory usage<a class="headerlink" href="#high-memory-usage" title="Permanent link">&para;</a></h2>
+<h2 id="high-memory-usage">High memory usage<a data-markdown-ignore class="headerlink" href="#high-memory-usage" title="Permanent link">&para;</a></h2>
 <p>PMM pods are consuming more memory than expected.</p>
 <p><strong>Cause:</strong> Resource limits may be set too high for the workload, or retention settings are keeping more data than the cluster can sustain.</p>
 <p><strong>Fix:</strong> Check which pods are using the most memory, then examine their resource configuration:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>top<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>top<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm
 kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w"> </span>&lt;pod-name&gt;<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
 <p>Adjust <code>resources.requests</code> and <code>resources.limits</code> in your values file, or reduce the retention period for VictoriaMetrics and ClickHouse.</p>
-<h2 id="resources-stay-in-terminating-state">Resources stay in Terminating state<a class="headerlink" href="#resources-stay-in-terminating-state" title="Permanent link">&para;</a></h2>
+<h2 id="resources-stay-in-terminating-state">Resources stay in Terminating state<a data-markdown-ignore class="headerlink" href="#resources-stay-in-terminating-state" title="Permanent link">&para;</a></h2>
 <p>A pod or other resource stays in <code>Terminating</code> indefinitely during deletion or uninstall.</p>
 <p><strong>Cause:</strong> Kubernetes finalizers are preventing deletion. PMM HA resources use finalizers to ensure clean shutdown. If the controller that processes them is removed first, the finalizers are never cleared and the resource blocks.</p>
 <p><strong>Fix:</strong> Remove the finalizers manually:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>patch<span class="w"> </span>&lt;resource-type&gt;<span class="w"> </span>&lt;resource-name&gt;<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>patch<span class="w"> </span>&lt;resource-type&gt;<span class="w"> </span>&lt;resource-name&gt;<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-p<span class="w"> </span><span class="s1">&#39;{&quot;metadata&quot;:{&quot;finalizers&quot;:[]}}&#39;</span><span class="w"> </span>--type<span class="o">=</span>merge
 </code></pre></div>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../install-pmm/HA-clustered.html">Understand PMM High Availability Cluster</a></li>
 <li><a href="../install-pmm/install-HA-clustered.html">Install PMM HA Cluster</a></li>

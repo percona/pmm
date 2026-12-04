@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/plan-pmm-installation/hardware_and_system.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/plan-pmm-installation/hardware_and_system.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/plan-pmm-installation/hardware_and_system.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16414,12 +16414,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="hardware-and-system-requirements">Hardware and system requirements<a class="headerlink" href="#hardware-and-system-requirements" title="Permanent link">&para;</a></h1>
+<h1 id="hardware-and-system-requirements">Hardware and system requirements<a data-markdown-ignore class="headerlink" href="#hardware-and-system-requirements" title="Permanent link">&para;</a></h1>
 <p>To ensure optimal performance for your monitoring environment, check the appropriate hardware specifications before installing PMM.</p>
 <p>For guidance on selecting the best deployment method based on these requirements, see the <a href="choose-deployment.html">choose your PMM deployment strategy</a> topic.</p>
-<h2 id="pmm-server-resource-requirements">PMM Server resource requirements<a class="headerlink" href="#pmm-server-resource-requirements" title="Permanent link">&para;</a></h2>
+<h2 id="pmm-server-resource-requirements">PMM Server resource requirements<a data-markdown-ignore class="headerlink" href="#pmm-server-resource-requirements" title="Permanent link">&para;</a></h2>
 <p>Resource requirements scale with the number of nodes and services monitored. Here are our recommendations for different deployment scales:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Typical deployment (1-30 nodes)</label><label for="__tabbed_1_2">Medium (31-200 nodes)</label><label for="__tabbed_1_3">Large (200+ nodes)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Typical deployment (1-30 nodes)</label><label for="__tabbed_1_2">Medium (31-200 nodes)</label><label for="__tabbed_1_3">Large (200+ nodes)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>This is the most common deployment scenario, suitable for small to medium-sized environments:</p>
@@ -16455,24 +16455,24 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </div>
 </div>
 </div>
-<h3 id="optimize-clickhouse-for-limited-memory">Optimize ClickHouse for limited memory<a class="headerlink" href="#optimize-clickhouse-for-limited-memory" title="Permanent link">&para;</a></h3>
+<h3 id="optimize-clickhouse-for-limited-memory">Optimize ClickHouse for limited memory<a data-markdown-ignore class="headerlink" href="#optimize-clickhouse-for-limited-memory" title="Permanent link">&para;</a></h3>
 <p>If you experience ClickHouse memory issues (such as &ldquo;memory limit exceeded&rdquo; errors), you can switch to a low-memory configuration optimized for constrained environments. See <a href="../../troubleshoot/qan_issues.html#clickhouse-memory-issues-in-low-memory-environments">ClickHouse memory issues</a> for details.</p>
-<h2 id="storage-planning">Storage planning<a class="headerlink" href="#storage-planning" title="Permanent link">&para;</a></h2>
+<h2 id="storage-planning">Storage planning<a data-markdown-ignore class="headerlink" href="#storage-planning" title="Permanent link">&para;</a></h2>
 <p>Adjust storage calculations based on your data retention period and the number of metrics collected. To estimate storage requirements:</p>
 <ul>
 <li><strong>Base formula</strong>: <code>nodes × retention_period_in_weeks × 1 GB</code></li>
 <li><strong>Quick estimate</strong>: for the default 30-day retention period, use the formula <code>number_of_nodes x 4 GB</code></li>
 <li><strong>High-precision monitoring</strong>: increase estimates by 20-50% when using 1-second collection intervals</li>
 </ul>
-<h3 id="storage-optimization">Storage optimization<a class="headerlink" href="#storage-optimization" title="Permanent link">&para;</a></h3>
+<h3 id="storage-optimization">Storage optimization<a data-markdown-ignore class="headerlink" href="#storage-optimization" title="Permanent link">&para;</a></h3>
 <p>To reduce storage usage, consider <a href="../install-pmm-client/connect-database/mysql/improve_perf.html#disable-table-statistics">disable table statistics</a>, which can significantly decrease the size of the VictoriaMetrics database.</p>
-<h2 id="architecture-requirements">Architecture requirements<a class="headerlink" href="#architecture-requirements" title="Permanent link">&para;</a></h2>
-<h3 id="pmm-server">PMM Server<a class="headerlink" href="#pmm-server" title="Permanent link">&para;</a></h3>
+<h2 id="architecture-requirements">Architecture requirements<a data-markdown-ignore class="headerlink" href="#architecture-requirements" title="Permanent link">&para;</a></h2>
+<h3 id="pmm-server">PMM Server<a data-markdown-ignore class="headerlink" href="#pmm-server" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>CPU</strong>: must support the <a href="https://wikipedia.org/wiki/SSE4#SSE4.2"><code>SSE4.2</code></a>, which is required for Query Analytics (QAN).</li>
 <li><strong>ARM64</strong>: starting with PMM 3.10.0, the PMM Server container image includes a native ARM64 build for ARMv8 or later. Docker automatically pulls the build that matches your host, so you don&rsquo;t need to run the x86_64 image through emulation with <code>--platform linux/amd64</code>. The PMM Server AMI is available for x86_64 only.</li>
 </ul>
-<h3 id="pmm-client">PMM Client<a class="headerlink" href="#pmm-client" title="Permanent link">&para;</a></h3>
+<h3 id="pmm-client">PMM Client<a data-markdown-ignore class="headerlink" href="#pmm-client" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Installation storage</strong>: Requires 100 MB of storage for installation</li>
 <li><strong>Cache storage</strong>: <ul>
@@ -16484,14 +16484,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Operating systems</strong>: Compatible with modern 64-bit Linux distributions including Debian, Ubuntu, Oracle Linux, and &ldquo;Red Hat&rdquo; derivatives</li>
 </ul>
 <p>For specific version support details, see <a href="https://www.percona.com/services/policies/percona-services-lifecycle-policy/">Percona software support life cycle</a>.</p>
-<h3 id="arm-specific-considerations">ARM-specific considerations<a class="headerlink" href="#arm-specific-considerations" title="Permanent link">&para;</a></h3>
+<h3 id="arm-specific-considerations">ARM-specific considerations<a data-markdown-ignore class="headerlink" href="#arm-specific-considerations" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Docker images</strong>: If using Docker for PMM Client on ARM systems, ensure you&rsquo;re using the ARM64-compatible Docker images.</li>
 <li><strong>Performance testing</strong>: Performance may vary across different ARM implementations. Conduct thorough testing to ensure optimal performance in your environment.</li>
 <li><strong>Software compatibility</strong>: Ensure you&rsquo;re using ARM-compatible versions of any additional software or databases you&rsquo;re monitoring with PMM.</li>
 <li><strong>Resource monitoring</strong>: Monitor resource usage closely on ARM systems, as it may differ from x86_64 systems. Adjust your configuration as needed for optimal performance.</li>
 </ul>
-<h2 id="next-step">Next step<a class="headerlink" href="#next-step" title="Permanent link">&para;</a></h2>
+<h2 id="next-step">Next step<a data-markdown-ignore class="headerlink" href="#next-step" title="Permanent link">&para;</a></h2>
 <p><a class="md-button" href="network_and_firewall.html">Network and firewall requirements</a></p>
 
 

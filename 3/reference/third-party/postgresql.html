@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/third-party/postgresql.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/third-party/postgresql.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/third-party/postgresql.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16482,7 +16482,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="configure-pmm-with-external-postgresql">Configure PMM with external PostgreSQL<a class="headerlink" href="#configure-pmm-with-external-postgresql" title="Permanent link">&para;</a></h1>
+<h1 id="configure-pmm-with-external-postgresql">Configure PMM with external PostgreSQL<a data-markdown-ignore class="headerlink" href="#configure-pmm-with-external-postgresql" title="Permanent link">&para;</a></h1>
 <p>Use an external PostgreSQL instance when you want PMM to store its metadata outside the <code>pmm-server</code> container, on a host or cluster you manage yourself.</p>
 <p>This lets you:</p>
 <ul>
@@ -16493,10 +16493,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>This applies to standalone PMM deployments, where PostgreSQL is either bundled in the <code>pmm-server</code> container (built-in) or a separate instance you provide (external), as described on this page.</p>
 <p>To configure PMM Server to connect to an external PostgreSQL database running on the same host or a remote server, set up the required environment variables, configure SSL for secure connections, and ensure proper permissions for both PMM components and Grafana.</p>
 <p>If you&rsquo;re running PMM HA Cluster instead, PMM&rsquo;s Helm chart deploys and manages PostgreSQL for you automatically. Configure it using the <a href="../../install-pmm/install-HA-clustered.html#pre-configured-ha-variables">PMM HA environment variables</a>.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>Before configuring PMM with an external PostgreSQL database, ensure you have a PostgreSQL 14+ server accessible from your PMM Server. </p>
 <p>Starting with PMM 3.13.0, PMM requires PostgreSQL 15 or later, so use PostgreSQL 15 or later for new setups.</p>
-<h2 id="configuration-overview">Configuration overview<a class="headerlink" href="#configuration-overview" title="Permanent link">&para;</a></h2>
+<h2 id="configuration-overview">Configuration overview<a data-markdown-ignore class="headerlink" href="#configuration-overview" title="Permanent link">&para;</a></h2>
 <p>To configure PMM Server to connect to an external PostgreSQL database:</p>
 <ul>
 <li>set up the external PostgreSQL server with required databases and permissions</li>
@@ -16504,12 +16504,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>disable the built-in PostgreSQL server</li>
 <li>start PMM Server with the appropriate configuration</li>
 </ul>
-<h2 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>
+<h2 id="environment-variables">Environment variables<a data-markdown-ignore class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>
 <div class="admonition caution alert alert-warning">
 <p class="admonition-title">Important for PMM 3.2.0 and later</p>
 <p>Due to a regression in Grafana 11.6 (included in PMM 3.2.0+), the <code>GF_DATABASE_URL</code> environment variable is no longer sufficient for configuring Grafana&rsquo;s connection to an external PostgreSQL database. When using PMM 3.2.0 or later with an external PostgreSQL, you must use the individual <code>GF_DATABASE_*</code> environment variables.</p>
 </div>
-<h3 id="pmm-postgresql-variables">PMM PostgreSQL variables<a class="headerlink" href="#pmm-postgresql-variables" title="Permanent link">&para;</a></h3>
+<h3 id="pmm-postgresql-variables">PMM PostgreSQL variables<a data-markdown-ignore class="headerlink" href="#pmm-postgresql-variables" title="Permanent link">&para;</a></h3>
 <p>To use PostgreSQL as an external database instance, use the following environment variables:</p>
 <table>
 <thead>
@@ -16568,7 +16568,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p>By default, communication between the PMM Server and the database is not encrypted. To secure a connection, follow <a href="https://www.postgresql.org/docs/14/ssl-tcp.html">PostgreSQL SSL instructions</a> and provide <code>POSTGRES_SSL_*</code> variables.</p>
-<h2 id="grafana-database-configuration">Grafana database configuration<a class="headerlink" href="#grafana-database-configuration" title="Permanent link">&para;</a></h2>
+<h2 id="grafana-database-configuration">Grafana database configuration<a data-markdown-ignore class="headerlink" href="#grafana-database-configuration" title="Permanent link">&para;</a></h2>
 <p>When using an external PostgreSQL database with PMM, configure both PMM&rsquo;s components and Grafana to use the external database.</p>
 <ul>
 <li>For PMM versions prior to 3.2.0, use a single <code>GF_DATABASE_URL</code> in the format <code>postgres://USER:PASSWORD@HOST:PORT/DATABASE_NAME</code>.</li>
@@ -16616,35 +16616,35 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="configuration-requirements">Configuration requirements<a class="headerlink" href="#configuration-requirements" title="Permanent link">&para;</a></h3>
+<h3 id="configuration-requirements">Configuration requirements<a data-markdown-ignore class="headerlink" href="#configuration-requirements" title="Permanent link">&para;</a></h3>
 <p>To successfully use an external PostgreSQL database with PMM:</p>
 <ul>
 <li>Ensure both PMM Server and Grafana database connections are configured. This means providing the appropriate <code>PMM_POSTGRES_*</code> environment variables for PMM&rsquo;s internal operations and the <code>GF_DATABASE_*</code> variables (or <code>GF_DATABASE_URL</code> for PMM versions prior to 3.2.0) for Grafana&rsquo;s data source.</li>
 <li>Enable the <code>pg_stat_statements</code> extension in the PostgreSQL database that PMM will connect to. This extension enables PMM to collect performance statistics.</li>
 <li>Do not specify <code>GF_DATABASE_TYPE</code>as PMM uses PostgreSQL for external database connection</li>
 </ul>
-<h2 id="set-up-postgresql-for-pmm">Set up PostgreSQL for PMM<a class="headerlink" href="#set-up-postgresql-for-pmm" title="Permanent link">&para;</a></h2>
-<h3 id="1-prepare-the-postgresql-server">1. Prepare the PostgreSQL Server<a class="headerlink" href="#1-prepare-the-postgresql-server" title="Permanent link">&para;</a></h3>
+<h2 id="set-up-postgresql-for-pmm">Set up PostgreSQL for PMM<a data-markdown-ignore class="headerlink" href="#set-up-postgresql-for-pmm" title="Permanent link">&para;</a></h2>
+<h3 id="1-prepare-the-postgresql-server">1. Prepare the PostgreSQL Server<a data-markdown-ignore class="headerlink" href="#1-prepare-the-postgresql-server" title="Permanent link">&para;</a></h3>
 <p class="power-number">To use PostgreSQL as an external database with PMM:</p>
 <ol>
 <li>
 <p>Pull the PostgreSQL Docker image:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>postgres:14
+    <div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>pull<span class="w"> </span>postgres:14
 </code></pre></div></p>
 </li>
 <li>
 <p>Create a Docker volume for PostgreSQL data:
-    <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>create<span class="w"> </span>pg_data
+    <div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>create<span class="w"> </span>pg_data
 </code></pre></div></p>
 </li>
 <li>
 <p>Create a directory where PostgreSQL will find initialization SQL scripts:
-    <div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>/path/to/queries
+    <div class="language-sh highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>/path/to/queries
 </code></pre></div></p>
 </li>
 <li>
 <p>Create an <code>init.sql.template</code> file in the directory with the following content:</p>
-<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="o">&lt;</span><span class="n">YOUR_PG_USERNAME</span><span class="o">&gt;</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="k">ENCRYPTED</span><span class="w"> </span><span class="n">PASSWORD</span><span class="w"> </span><span class="s1">&#39;&lt;YOUR_PG_PASSWORD&gt;&#39;</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="o">&lt;</span><span class="n">YOUR_PG_USERNAME</span><span class="o">&gt;</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="k">ENCRYPTED</span><span class="w"> </span><span class="n">PASSWORD</span><span class="w"> </span><span class="s1">&#39;&lt;YOUR_PG_PASSWORD&gt;&#39;</span><span class="p">;</span>
 <span class="k">CREATE</span><span class="w"> </span><span class="k">DATABASE</span><span class="w"> </span><span class="ss">&quot;pmm-managed&quot;</span><span class="w"> </span><span class="k">OWNER</span><span class="w"> </span><span class="o">&lt;</span><span class="n">YOUR_PG_USERNAME</span><span class="o">&gt;</span><span class="p">;</span>
 
 <span class="k">CREATE</span><span class="w"> </span><span class="k">USER</span><span class="w"> </span><span class="o">&lt;</span><span class="n">YOUR_GF_USERNAME</span><span class="o">&gt;</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="k">ENCRYPTED</span><span class="w"> </span><span class="n">PASSWORD</span><span class="w"> </span><span class="s1">&#39;&lt;YOUR_GF_PASSWORD&gt;&#39;</span><span class="p">;</span>
@@ -16656,7 +16656,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Replace the placeholders with your actual values:</p>
-<div class="highlight"><pre><span></span><code>sed<span class="w"> </span>-e<span class="w"> </span><span class="s1">&#39;s/&lt;YOUR_PG_USERNAME&gt;/&#39;</span><span class="s2">&quot;</span><span class="nv">$PG_USERNAME</span><span class="s2">&quot;</span><span class="s1">&#39;/g&#39;</span><span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>sed<span class="w"> </span>-e<span class="w"> </span><span class="s1">&#39;s/&lt;YOUR_PG_USERNAME&gt;/&#39;</span><span class="s2">&quot;</span><span class="nv">$PG_USERNAME</span><span class="s2">&quot;</span><span class="s1">&#39;/g&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>-e<span class="w"> </span><span class="s1">&#39;s/&lt;YOUR_PG_PASSWORD&gt;/&#39;</span><span class="s2">&quot;</span><span class="nv">$PG_PASSWORD</span><span class="s2">&quot;</span><span class="s1">&#39;/g&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>-e<span class="w"> </span><span class="s1">&#39;s/&lt;YOUR_GF_USERNAME&gt;/&#39;</span><span class="s2">&quot;</span><span class="nv">$GF_USERNAME</span><span class="s2">&quot;</span><span class="s1">&#39;/g&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>-e<span class="w"> </span><span class="s1">&#39;s/&lt;YOUR_GF_PASSWORD&gt;/&#39;</span><span class="s2">&quot;</span><span class="nv">$GF_PASSWORD</span><span class="s2">&quot;</span><span class="s1">&#39;/g&#39;</span><span class="w"> </span><span class="se">\</span>
@@ -16665,7 +16665,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Run the PostgreSQL container:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--name<span class="w"> </span>pg<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-p<span class="w"> </span><span class="m">5432</span>:5432<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-e<span class="w"> </span><span class="nv">POSTGRES_PASSWORD</span><span class="o">=</span><span class="si">${</span><span class="nv">PG_PASSWORD</span><span class="si">}</span><span class="w"> </span><span class="se">\</span>
@@ -16679,12 +16679,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div>
 </li>
 </ol>
-<h3 id="2-configure-ssl-optional">2. Configure SSL (optional)<a class="headerlink" href="#2-configure-ssl-optional" title="Permanent link">&para;</a></h3>
+<h3 id="2-configure-ssl-optional">2. Configure SSL (optional)<a data-markdown-ignore class="headerlink" href="#2-configure-ssl-optional" title="Permanent link">&para;</a></h3>
 <p class="power-number">If you need to secure the connection with SSL:</p>
 <ol>
 <li>Generate all necessary SSL certificates.</li>
 <li>Deploy certificates with the appropriate permissions:
-   <div class="highlight"><pre><span></span><code><span class="w"> </span><span class="c1"># Example directory structure for certificates:</span>
+   <div class="language-sh highlight"><pre><span></span><code><span class="w"> </span><span class="c1"># Example directory structure for certificates:</span>
 <span class="w"> </span>/pmm-server-certificates#<span class="w"> </span>ls<span class="w"> </span>-la
 <span class="w"> </span>drwxr-xr-x<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">1000</span><span class="w">    </span><span class="m">1000</span><span class="w">    </span><span class="m">4096</span><span class="w"> </span>Apr<span class="w">  </span><span class="m">5</span><span class="w"> </span><span class="m">12</span>:43<span class="w"> </span>.
 <span class="w"> </span>drwxr-xr-x<span class="w"> </span><span class="m">1</span><span class="w"> </span>root<span class="w">    </span>root<span class="w">    </span><span class="m">4096</span><span class="w"> </span>Apr<span class="w">  </span><span class="m">5</span><span class="w"> </span><span class="m">12</span>:43<span class="w"> </span>..
@@ -16693,7 +16693,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <span class="w"> </span>-r--------<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">1000</span><span class="w">    </span><span class="m">1000</span><span class="w">    </span><span class="m">1708</span><span class="w"> </span>Apr<span class="w">  </span><span class="m">5</span><span class="w"> </span><span class="m">12</span>:38<span class="w"> </span>pmm_server.key
 </code></pre></div></li>
 <li>Configure PostgreSQL for SSL by updating your PostgreSQL container run command:
-   <div class="highlight"><pre><span></span><code><span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+   <div class="language-sh highlight"><pre><span></span><code><span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 <span class="w"> </span>--name<span class="w"> </span>pg<span class="w"> </span><span class="se">\</span>
 <span class="w"> </span>-p<span class="w"> </span><span class="m">5432</span>:5432<span class="w"> </span><span class="se">\</span>
 <span class="w"> </span>-e<span class="w"> </span><span class="nv">POSTGRES_PASSWORD</span><span class="o">=</span><span class="si">${</span><span class="nv">PG_PASSWORD</span><span class="si">}</span><span class="w"> </span><span class="se">\</span>
@@ -16713,16 +16713,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </code></pre></div></li>
 <li>Create a <code>pg_hba.conf</code> file that enforces SSL:</li>
 </ol>
-<div class="highlight"><pre><span></span><code><span class="nb">local</span><span class="w">     </span>all<span class="w">         </span>all<span class="w">                                    </span>trust
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">local</span><span class="w">     </span>all<span class="w">         </span>all<span class="w">                                    </span>trust
 hostnossl<span class="w"> </span>all<span class="w">         </span>example_user<span class="w"> </span>all<span class="w">                       </span>reject
 hostssl<span class="w">   </span>all<span class="w">         </span>example_user<span class="w"> </span>all<span class="w">                       </span>cert
 </code></pre></div>
-<h3 id="3-run-pmm-server-with-external-postgresql">3. Run PMM Server with external PostgreSQL<a class="headerlink" href="#3-run-pmm-server-with-external-postgresql" title="Permanent link">&para;</a></h3>
+<h3 id="3-run-pmm-server-with-external-postgresql">3. Run PMM Server with external PostgreSQL<a data-markdown-ignore class="headerlink" href="#3-run-pmm-server-with-external-postgresql" title="Permanent link">&para;</a></h3>
 <p>Now that PostgreSQL is set up, configure PMM Server to use it:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">PMM 3.1.x and 3.0.0</label><label for="__tabbed_1_2">PMM 3.2.0 and later</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">PMM 3.1.x and 3.0.0</label><label for="__tabbed_1_2">PMM 3.2.0 and later</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 -p<span class="w"> </span><span class="m">443</span>:443<span class="w"> </span><span class="se">\</span>
 -v<span class="w"> </span>pmm-data:/srv<span class="w"> </span><span class="se">\</span>
 -e<span class="w"> </span><span class="nv">PMM_POSTGRES_ADDR</span><span class="o">=</span>postgres-host:5432<span class="w"> </span><span class="se">\</span>
@@ -16740,7 +16740,7 @@ percona/pmm-server:3
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span><span class="se">\</span>
 -p<span class="w"> </span><span class="m">443</span>:443<span class="w"> </span><span class="se">\</span>
 -v<span class="w"> </span>pmm-data:/srv<span class="w"> </span><span class="se">\</span>
 -e<span class="w"> </span><span class="nv">PMM_POSTGRES_ADDR</span><span class="o">=</span>postgres-host:5432<span class="w"> </span><span class="se">\</span>
@@ -16762,10 +16762,10 @@ percona/pmm-server:3
 </div>
 </div>
 </div>
-<h2 id="docker-compose-example">Docker Compose example<a class="headerlink" href="#docker-compose-example" title="Permanent link">&para;</a></h2>
+<h2 id="docker-compose-example">Docker Compose example<a data-markdown-ignore class="headerlink" href="#docker-compose-example" title="Permanent link">&para;</a></h2>
 <p>When using Docker Compose to run PMM with an external PostgreSQL database, make sure to configure both PMM and Grafana database parameters.
 Create a <code>docker-compose.yml</code> file with the following content (adjust values as needed), then restart the PMM Server: </p>
-<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">pmm-server</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">percona/pmm-server:3</span>
 <span class="w">    </span><span class="nt">ports</span><span class="p">:</span>
@@ -16790,7 +16790,7 @@ Create a <code>docker-compose.yml</code> file with the following content (adjust
 <span class="nt">volumes</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">pmm-data</span><span class="p">:</span>
 </code></pre></div>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshooting">Troubleshooting<a data-markdown-ignore class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <p>If you encounter issues when configuring PMM with an external PostgreSQL database, check the following:</p>
 <ul>
 <li>make sure all required environment variables are set (both PMM and Grafana variables)</li>

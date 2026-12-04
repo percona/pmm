@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-HA-clustered.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-HA-clustered.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-HA-clustered.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -17834,16 +17834,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 
 <p>This sets up three PMM server replicas with Raft consensus, configures HAProxy for automatic load balancing, and deploys distributed databases (ClickHouse, VictoriaMetrics, PostgreSQL) via Kubernetes operators.</p>
 <p>Before you start, make sure you understand how HA Cluster works. See <a href="HA-clustered.html">Understand HA Cluster</a> for an overview of the architecture and how failover works.</p>
-<h3 id="understand-two-step-installation">Understand two-step installation<a class="headerlink" href="#understand-two-step-installation" title="Permanent link">&para;</a></h3>
+<h3 id="understand-two-step-installation">Understand two-step installation<a data-markdown-ignore class="headerlink" href="#understand-two-step-installation" title="Permanent link">&para;</a></h3>
 <p>PMM High Availability Cluster uses a two-step installation process that separates database operators from monitoring components. This separation simplifies upgrades and prevents cleanup issues when uninstalling.</p>
-<h4 id="step-1-install-operators">Step 1: Install operators<a class="headerlink" href="#step-1-install-operators" title="Permanent link">&para;</a></h4>
+<h4 id="step-1-install-operators">Step 1: Install operators<a data-markdown-ignore class="headerlink" href="#step-1-install-operators" title="Permanent link">&para;</a></h4>
 <p>Installs Kubernetes operators to create and manage database clusters:</p>
 <ul>
 <li>VictoriaMetrics operator</li>
 <li>ClickHouse operator</li>
 <li>PostgreSQL operator</li>
 </ul>
-<h4 id="step-2-install-pmm-ha">Step 2: Install PMM HA<a class="headerlink" href="#step-2-install-pmm-ha" title="Permanent link">&para;</a></h4>
+<h4 id="step-2-install-pmm-ha">Step 2: Install PMM HA<a data-markdown-ignore class="headerlink" href="#step-2-install-pmm-ha" title="Permanent link">&para;</a></h4>
 <p>Installs monitoring infrastructure:</p>
 <ul>
 <li><strong>3 PMM monitoring servers</strong> with automatic leader election using Raft consensus (one active leader, two standbys)</li>
@@ -17853,25 +17853,25 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>PostgreSQL cluster</strong> providing HA storage for Grafana metadata (managed by Percona PostgreSQL Operator)</li>
 </ul>
 <p>To install PMM HA:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Quickstart installation</label><label for="__tabbed_1_2">Full installation</label><label for="__tabbed_1_3">OpenShift installation</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Quickstart installation</label><label for="__tabbed_1_2">Full installation</label><label for="__tabbed_1_3">OpenShift installation</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Get PMM HA Cluster running in 10 minutes with this simplified setup. For advanced configuration options, use the full installation option.</p>
 <ol>
 <li>
 <p>Add Percona Helm repositories:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts/
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts/
 helm<span class="w"> </span>repo<span class="w"> </span>update
 </code></pre></div>
 </li>
 <li>
 <p>Create namespace. You can use any namespace name. Replace <code>pmm</code> throughout these steps with your chosen namespace.</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm
 </code></pre></div>
 </li>
 <li>
 <p>Install required Kubernetes operators:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-operators<span class="w"> </span>percona/pmm-ha-dependencies<span class="w"> </span>--namespace<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-operators<span class="w"> </span>percona/pmm-ha-dependencies<span class="w"> </span>--namespace<span class="w"> </span>pmm
 
 <span class="c1"># Wait for all operators to be ready (typically 2-3 minutes)</span>
 kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>ready<span class="w"> </span>pod<span class="w"> </span><span class="se">\</span>
@@ -17887,7 +17887,7 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </li>
 <li>
 <p>Create PMM secret with your passwords:
-  <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-secret<span class="w"> </span><span class="se">\</span>
+  <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-secret<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span><span class="nv">PMM_ADMIN_PASSWORD</span><span class="o">=</span><span class="s1">&#39;your-secure-password&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span><span class="nv">PMM_CLICKHOUSE_USER</span><span class="o">=</span><span class="s1">&#39;clickhouse_pmm&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span><span class="nv">PMM_CLICKHOUSE_PASSWORD</span><span class="o">=</span><span class="s1">&#39;clickhouse-password&#39;</span><span class="w"> </span><span class="se">\</span>
@@ -17901,12 +17901,12 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </li>
 <li>
 <p>Install PMM HA:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm
 </code></pre></div>
 </li>
 <li>
 <p>Wait for deployment to complete:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>ready<span class="w"> </span>pod<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>ready<span class="w"> </span>pod<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-n<span class="w"> </span>pmm<span class="w"> </span>--timeout<span class="o">=</span>600s
 </code></pre></div>
@@ -17915,12 +17915,12 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </div>
 <div class="tabbed-block">
 <p>For more control over your deployment, including custom configurations, manual operator installation, and detailed verification at each stage.</p>
-<h3 id="step-1-add-percona-helm-repositories">Step 1: Add Percona Helm repositories<a class="headerlink" href="#step-1-add-percona-helm-repositories" title="Permanent link">&para;</a></h3>
+<h3 id="step-1-add-percona-helm-repositories">Step 1: Add Percona Helm repositories<a data-markdown-ignore class="headerlink" href="#step-1-add-percona-helm-repositories" title="Permanent link">&para;</a></h3>
 <p class="power-number">Add the required Helm repositories and update dependencies.</p>
 <ol>
 <li>
 <p>Add the repositories:
-  <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts/
+  <div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts/
 helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>vm<span class="w"> </span>https://victoriametrics.github.io/helm-charts/
 helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>altinity<span class="w"> </span>https://docs.altinity.com/helm-charts/
 helm<span class="w"> </span>repo<span class="w"> </span>update
@@ -17930,24 +17930,24 @@ helm<span class="w"> </span>dependency<span class="w"> </span>update<span class=
 </li>
 <li>
 <p>Verify the repository was added:
-  <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>search<span class="w"> </span>repo<span class="w"> </span>percona/pmm-ha
+  <div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>search<span class="w"> </span>repo<span class="w"> </span>percona/pmm-ha
 </code></pre></div></p>
 </li>
 </ol>
-<h3 id="step-2-create-namespace">Step 2: Create namespace<a class="headerlink" href="#step-2-create-namespace" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm
+<h3 id="step-2-create-namespace">Step 2: Create namespace<a data-markdown-ignore class="headerlink" href="#step-2-create-namespace" title="Permanent link">&para;</a></h3>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm
 </code></pre></div>
 <p>You can use any namespace name. Replace <code>pmm</code> throughout these steps with your chosen namespace.</p>
-<h3 id="step-3-install-kubernetes-operators">Step 3: Install Kubernetes operators<a class="headerlink" href="#step-3-install-kubernetes-operators" title="Permanent link">&para;</a></h3>
+<h3 id="step-3-install-kubernetes-operators">Step 3: Install Kubernetes operators<a data-markdown-ignore class="headerlink" href="#step-3-install-kubernetes-operators" title="Permanent link">&para;</a></h3>
 <p class="power-number">PMM needs three operators to run on Kubernetes. You can install all of them with one command, or install them separately if you need custom configurations:</p>
 <ol>
 <li>
 <p>Choose your installation method:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Recommended: Single command</label><label for="__tabbed_2_2">Advanced: Manual installation</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Recommended: Single command</label><label for="__tabbed_2_2">Advanced: Manual installation</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Install all three operators with one command:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-operators<span class="w"> </span>percona/pmm-ha-dependencies<span class="w"> </span>--namespace<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-operators<span class="w"> </span>percona/pmm-ha-dependencies<span class="w"> </span>--namespace<span class="w"> </span>pmm
 </code></pre></div>
 <p>this installs:</p>
 <ul>
@@ -17959,20 +17959,20 @@ helm<span class="w"> </span>dependency<span class="w"> </span>update<span class=
 <div class="tabbed-block">
 <p>Install operators separately for custom configurations:</p>
 <p><strong>VictoriaMetrics Operator</strong>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>vm<span class="w"> </span>https://victoriametrics.github.io/helm-charts/
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>vm<span class="w"> </span>https://victoriametrics.github.io/helm-charts/
 helm<span class="w"> </span>repo<span class="w"> </span>update
 helm<span class="w"> </span>install<span class="w"> </span>victoria-metrics-operator<span class="w"> </span>vm/victoria-metrics-operator<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--set<span class="w"> </span>admissionWebhooks.enabled<span class="o">=</span><span class="nb">true</span>
 </code></pre></div></p>
 <p><strong>ClickHouse Operator</strong>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>altinity<span class="w"> </span>https://helm.altinity.com
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>altinity<span class="w"> </span>https://helm.altinity.com
 helm<span class="w"> </span>repo<span class="w"> </span>update
 helm<span class="w"> </span>install<span class="w"> </span>clickhouse-operator<span class="w"> </span>altinity/altinity-clickhouse-operator<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>pmm
 </code></pre></div></p>
 <p><strong>PostgreSQL Operator</strong>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>postgres-operator<span class="w"> </span>percona/pg-operator<span class="w"> </span>--namespace<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>postgres-operator<span class="w"> </span>percona/pg-operator<span class="w"> </span>--namespace<span class="w"> </span>pmm
 </code></pre></div></p>
 </div>
 </div>
@@ -17982,7 +17982,7 @@ helm<span class="w"> </span>install<span class="w"> </span>clickhouse-operator<s
 <p>Wait for operators to be ready:</p>
 </li>
 </ol>
-<div class="highlight"><pre><span></span><code><span class="c1"># VictoriaMetrics Operator</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># VictoriaMetrics Operator</span>
 kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>ready<span class="w"> </span>pod<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>victoria-metrics-operator<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-n<span class="w"> </span>pmm<span class="w"> </span>--timeout<span class="o">=</span>300s
@@ -17997,13 +17997,13 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 <span class="w">  </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pg-operator<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-n<span class="w"> </span>pmm<span class="w"> </span>--timeout<span class="o">=</span>300s
 </code></pre></div>
-<h3 id="step-4-create-pmm-credentials-secret">Step 4: Create PMM credentials secret<a class="headerlink" href="#step-4-create-pmm-credentials-secret" title="Permanent link">&para;</a></h3>
+<h3 id="step-4-create-pmm-credentials-secret">Step 4: Create PMM credentials secret<a data-markdown-ignore class="headerlink" href="#step-4-create-pmm-credentials-secret" title="Permanent link">&para;</a></h3>
 <p>The <code>secret.create</code> parameter is set to <code>false</code> by default in the Helm chart. You must create the <code>pmm-secret</code> manually before installing PMM HA.</p>
 <p>This prevents Helm from overwriting your secrets during upgrades and keeps sensitive credentials out of your <code>values.yaml</code> file.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Using kubectl (recommended)</label><label for="__tabbed_3_2">Using YAML file</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">Using kubectl (recommended)</label><label for="__tabbed_3_2">Using YAML file</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-secret<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-secret<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span><span class="nv">PMM_ADMIN_PASSWORD</span><span class="o">=</span><span class="s1">&#39;your-secure-password&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span><span class="nv">PMM_CLICKHOUSE_USER</span><span class="o">=</span><span class="s1">&#39;clickhouse_pmm&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span><span class="nv">PMM_CLICKHOUSE_PASSWORD</span><span class="o">=</span><span class="s1">&#39;your-clickhouse-password&#39;</span><span class="w"> </span><span class="se">\</span>
@@ -18020,7 +18020,7 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 <ol>
 <li>
 <p>Create <code>pmm-secret.yaml</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
 <span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Secret</span>
 <span class="nt">metadata</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pmm-secret</span>
@@ -18039,18 +18039,18 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </li>
 <li>
 <p>Apply it:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>pmm-secret.yaml
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>pmm-secret.yaml
 </code></pre></div>
 </li>
 </ol>
 </div>
 </div>
 </div>
-<h3 id="step-5-install-pmm-ha">Step 5: Install PMM HA<a class="headerlink" href="#step-5-install-pmm-ha" title="Permanent link">&para;</a></h3>
-<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Default installation</label><label for="__tabbed_4_2">Custom configuration</label></div>
+<h3 id="step-5-install-pmm-ha">Step 5: Install PMM HA<a data-markdown-ignore class="headerlink" href="#step-5-install-pmm-ha" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_4_1">Default installation</label><label for="__tabbed_4_2">Custom configuration</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -18059,7 +18059,7 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 <ol>
 <li>
 <p>Create a <code>values.yaml</code> file:</p>
-<div class="highlight"><pre><span></span><code><span class="w">  </span><span class="c1"># Example custom values</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="w">  </span><span class="c1"># Example custom values</span>
 <span class="w">  </span><span class="nt">replicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span><span class="w">  </span><span class="c1"># Number of PMM server replicas</span>
 
 <span class="w">  </span><span class="nt">haproxy</span><span class="p">:</span>
@@ -18080,15 +18080,15 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </li>
 <li>
 <p>Install with custom values:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
 </code></pre></div>
 </li>
 </ol>
 </div>
 </div>
 </div>
-<h3 id="step-6-verify-installation">Step 6: Verify installation<a class="headerlink" href="#step-6-verify-installation" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><span class="w">  </span><span class="c1"># Check PMM server pods</span>
+<h3 id="step-6-verify-installation">Step 6: Verify installation<a data-markdown-ignore class="headerlink" href="#step-6-verify-installation" title="Permanent link">&para;</a></h3>
+<div class="language-sh highlight"><pre><span></span><code><span class="w">  </span><span class="c1"># Check PMM server pods</span>
 <span class="w">  </span>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm<span class="w"> </span>-n<span class="w"> </span>pmm
 
 <span class="w">  </span><span class="c1"># Check HAProxy pods</span>
@@ -18108,19 +18108,19 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 <ol>
 <li>
 <p>Add Percona Helm repositories:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts/
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts/
 helm<span class="w"> </span>repo<span class="w"> </span>update
 </code></pre></div>
 </li>
 <li>
 <p>Create a project. You can use any project name. Replace <code>pmm</code> throughout these steps with your chosen name.</p>
-<div class="highlight"><pre><span></span><code>oc<span class="w"> </span>new-project<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>oc<span class="w"> </span>new-project<span class="w"> </span>pmm
 </code></pre></div>
 </li>
 <li>
 <p>Install required operators. On OpenShift, the operators chart needs its own values file:</p>
 <p>Create <code>values-operators-openshift.yaml</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># restricted-v2 assigns user IDs from the project&#39;s range, so do not request fixed ones.</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="c1"># restricted-v2 assigns user IDs from the project&#39;s range, so do not request fixed ones.</span>
 <span class="nt">altinity-clickhouse-operator</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">operator</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">image</span><span class="p">:</span>
@@ -18155,7 +18155,7 @@ helm<span class="w"> </span>repo<span class="w"> </span>update
 <span class="w">    </span><span class="nt">fsGroup</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span>
 </code></pre></div>
 <p>Install the operators and wait for them to be ready:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-operators<span class="w"> </span>percona/pmm-ha-dependencies<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-operators<span class="w"> </span>percona/pmm-ha-dependencies<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-f<span class="w"> </span>values-operators-openshift.yaml
 
 <span class="c1"># Wait for all operators to be ready (typically 2-3 minutes)</span>
@@ -18172,7 +18172,7 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </li>
 <li>
 <p>Create PMM secret with your passwords:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-secret<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-secret<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span><span class="nv">PMM_ADMIN_PASSWORD</span><span class="o">=</span><span class="s1">&#39;your-secure-password&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span><span class="nv">PMM_CLICKHOUSE_USER</span><span class="o">=</span><span class="s1">&#39;clickhouse_pmm&#39;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-literal<span class="o">=</span><span class="nv">PMM_CLICKHOUSE_PASSWORD</span><span class="o">=</span><span class="s1">&#39;clickhouse-password&#39;</span><span class="w"> </span><span class="se">\</span>
@@ -18187,7 +18187,7 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </li>
 <li>
 <p>Create <code>values-openshift.yaml</code> with the required OpenShift settings:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># restricted-v2 assigns user and group IDs from the project&#39;s range. Don&#39;t request fixed ones.</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="c1"># restricted-v2 assigns user and group IDs from the project&#39;s range. Don&#39;t request fixed ones.</span>
 <span class="c1"># openshift: true covers PMM Server and PMM Client; the other components are unpinned below.</span>
 <span class="nt">openshift</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 
@@ -18243,12 +18243,12 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 </li>
 <li>
 <p>Install PMM HA:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values-openshift.yaml
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values-openshift.yaml
 </code></pre></div>
 </li>
 <li>
 <p>Verify installation:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--timeout<span class="o">=</span>900s
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--timeout<span class="o">=</span>900s
 
 kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>pmm-server<span class="w"> </span>-n<span class="w"> </span>pmm
 kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>haproxy<span class="w"> </span>-n<span class="w"> </span>pmm
@@ -18259,10 +18259,10 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 </div>
 </div>
 </div>
-<h2 id="install-pmm-ha-into-multiple-namespaces">Install PMM HA into multiple namespaces<a class="headerlink" href="#install-pmm-ha-into-multiple-namespaces" title="Permanent link">&para;</a></h2>
+<h2 id="install-pmm-ha-into-multiple-namespaces">Install PMM HA into multiple namespaces<a data-markdown-ignore class="headerlink" href="#install-pmm-ha-into-multiple-namespaces" title="Permanent link">&para;</a></h2>
 <p>You can run more than one PMM HA Cluster on the same Kubernetes cluster, for example a disaster recovery target or an isolated test instance next to production. Each instance runs in its own namespace, with its own PMM Server replicas, databases, and PMM UI.</p>
 <p>To use a second instance as a disaster recovery target, see <a href="backup-restore-HA-clustered.html#restore-into-another-namespace">Restore into another namespace</a>. It requires copying the source&rsquo;s <code>pmm-secret</code> before you install.</p>
-<h3 id="requirements-for-each-additional-instance">Requirements for each additional instance<a class="headerlink" href="#requirements-for-each-additional-instance" title="Permanent link">&para;</a></h3>
+<h3 id="requirements-for-each-additional-instance">Requirements for each additional instance<a data-markdown-ignore class="headerlink" href="#requirements-for-each-additional-instance" title="Permanent link">&para;</a></h3>
 <p>The operators you installed in <a href="#step-1-install-operators">Step 1</a> watch all namespaces, so install them only once per cluster. Don&rsquo;t install the <code>pmm-ha-dependencies</code> chart again in the new namespace. The second installation fails with an <code>invalid ownership metadata</code> error.</p>
 <p>Each additional instance needs:</p>
 <ul>
@@ -18275,33 +18275,33 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <p class="admonition-title">Upgrade the operators first if you installed PMM HA before PMM 3.10.0</p>
 <p>In earlier versions, the PostgreSQL and ClickHouse operators watch only their own namespace. If you install a second instance before upgrading them, its PostgreSQL and ClickHouse clusters are never created, and the PMM pods stay in <code>Init:1/2</code> indefinitely.</p>
 </div>
-<h3 id="upgrade-the-operators">Upgrade the operators<a class="headerlink" href="#upgrade-the-operators" title="Permanent link">&para;</a></h3>
+<h3 id="upgrade-the-operators">Upgrade the operators<a data-markdown-ignore class="headerlink" href="#upgrade-the-operators" title="Permanent link">&para;</a></h3>
 <p class="power-number">To upgrade the operators:</p>
 <ol>
 <li>
 <p>Find the release name of your operators installation, usually <code>pmm-operators</code>:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>list<span class="w"> </span>--namespace<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>list<span class="w"> </span>--namespace<span class="w"> </span>pmm
 </code></pre></div>
 </li>
 <li>
 <p>Upgrade it:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-operators<span class="w"> </span>percona/pmm-ha-dependencies<span class="w"> </span>--namespace<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-operators<span class="w"> </span>percona/pmm-ha-dependencies<span class="w"> </span>--namespace<span class="w"> </span>pmm
 </code></pre></div>
 </li>
 <li>
 <p>Wait for the new operator pods to roll out:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pg-operator<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--timeout<span class="o">=</span>300s
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pg-operator<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--timeout<span class="o">=</span>300s
 kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>altinity-clickhouse-operator<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--timeout<span class="o">=</span>300s
 kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>deployment<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>victoria-metrics-operator<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--timeout<span class="o">=</span>300s
 </code></pre></div>
 </li>
 </ol>
-<h3 id="install-an-additional-instance">Install an additional instance<a class="headerlink" href="#install-an-additional-instance" title="Permanent link">&para;</a></h3>
+<h3 id="install-an-additional-instance">Install an additional instance<a data-markdown-ignore class="headerlink" href="#install-an-additional-instance" title="Permanent link">&para;</a></h3>
 <p class="power-number">This example installs a second instance with the release name <code>pmm-dr</code> in the <code>pmm-dr</code> namespace.</p>
 <ol>
 <li>
 <p>Create the namespace:
-    <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm-dr
+    <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>pmm-dr
 </code></pre></div></p>
 </li>
 <li>
@@ -18309,7 +18309,7 @@ kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class=
 </li>
 <li>
 <p>Install PMM HA with a unique release name and the node exporter disabled:
-    <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-dr<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm-dr<span class="w"> </span><span class="se">\</span>
+    <div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm-dr<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm-dr<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--set<span class="w"> </span>prometheus-node-exporter.enabled<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--set<span class="w"> </span>kube-state-metrics.enabled<span class="o">=</span><span class="nb">false</span>
 </code></pre></div></p>
@@ -18318,31 +18318,31 @@ kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class=
 </li>
 <li>
 <p>Verify the installation:
-    <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm-dr
+    <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>pmm-dr
 kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgrescluster,clickhouseinstallation<span class="w"> </span>-n<span class="w"> </span>pmm-dr
 </code></pre></div></p>
 </li>
 </ol>
-<h3 id="what-each-instance-monitors">What each instance monitors<a class="headerlink" href="#what-each-instance-monitors" title="Permanent link">&para;</a></h3>
+<h3 id="what-each-instance-monitors">What each instance monitors<a data-markdown-ignore class="headerlink" href="#what-each-instance-monitors" title="Permanent link">&para;</a></h3>
 <p>Each instance collects only from its own namespace. If you disable a monitoring component on an instance, that instance doesn&rsquo;t collect those metrics, and it doesn&rsquo;t reuse them from the first instance. Basic node and container metrics are still collected on every instance.</p>
 <div class="admonition note">
 <p class="admonition-title">Namespaces are not a security boundary</p>
 <p>Each instance can read Kubernetes Secrets across the whole cluster, and each copy of <code>kube-state-metrics</code> sees the whole cluster. Don&rsquo;t use separate namespaces to isolate PMM HA instances between untrusted teams.</p>
 </div>
-<h2 id="access-pmm-after-installation">Access PMM after installation<a class="headerlink" href="#access-pmm-after-installation" title="Permanent link">&para;</a></h2>
-<h3 id="access-via-port-forward">Access via port-forward<a class="headerlink" href="#access-via-port-forward" title="Permanent link">&para;</a></h3>
+<h2 id="access-pmm-after-installation">Access PMM after installation<a data-markdown-ignore class="headerlink" href="#access-pmm-after-installation" title="Permanent link">&para;</a></h2>
+<h3 id="access-via-port-forward">Access via port-forward<a data-markdown-ignore class="headerlink" href="#access-via-port-forward" title="Permanent link">&para;</a></h3>
 <p class="power-number">For immediate testing:</p>
 <ol>
 <li>
 <p>Create a port-forward to the HAProxy service:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1">Kubernetes (EKS)</label><label for="__tabbed_5_2">OpenShift</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_5_1">Kubernetes (EKS)</label><label for="__tabbed_5_2">OpenShift</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>port-forward<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>svc/pmm-ha-haproxy<span class="w"> </span><span class="m">8443</span>:443
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>port-forward<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>svc/pmm-ha-haproxy<span class="w"> </span><span class="m">8443</span>:443
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>port-forward<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>svc/pmm-ha-haproxy<span class="w"> </span><span class="m">8443</span>:8443
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>port-forward<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>svc/pmm-ha-haproxy<span class="w"> </span><span class="m">8443</span>:8443
 </code></pre></div>
 </div>
 </div>
@@ -18355,7 +18355,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <p>Log in with the default credentials: <code>admin</code>/value from <code>PMM_ADMIN_PASSWORD</code> in your secret.</p>
 </li>
 </ol>
-<h3 id="use-service-endpoints">Use service endpoints<a class="headerlink" href="#use-service-endpoints" title="Permanent link">&para;</a></h3>
+<h3 id="use-service-endpoints">Use service endpoints<a data-markdown-ignore class="headerlink" href="#use-service-endpoints" title="Permanent link">&para;</a></h3>
 <p>PMM HA exposes multiple service endpoints for different purposes. For all external connections to PMM (including PMM Clients, web browsers, API calls, and Percona Operators) always use <strong><code>pmm-ha-haproxy</code></strong>. </p>
 <p>This load balancer automatically routes traffic to the active PMM leader and handles failover transparently.</p>
 <table>
@@ -18382,7 +18382,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 </tr>
 </tbody>
 </table>
-<h4 id="access-database-components-advanced">Access database components (advanced)<a class="headerlink" href="#access-database-components-advanced" title="Permanent link">&para;</a></h4>
+<h4 id="access-database-components-advanced">Access database components (advanced)<a data-markdown-ignore class="headerlink" href="#access-database-components-advanced" title="Permanent link">&para;</a></h4>
 <p>For direct database access or troubleshooting, PMM HA also exposes:</p>
 <table>
 <thead>
@@ -18414,25 +18414,25 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 </tr>
 </tbody>
 </table>
-<h2 id="configure-pmm-ha">Configure PMM HA<a class="headerlink" href="#configure-pmm-ha" title="Permanent link">&para;</a></h2>
-<h3 id="configure-external-access">Configure external access<a class="headerlink" href="#configure-external-access" title="Permanent link">&para;</a></h3>
+<h2 id="configure-pmm-ha">Configure PMM HA<a data-markdown-ignore class="headerlink" href="#configure-pmm-ha" title="Permanent link">&para;</a></h2>
+<h3 id="configure-external-access">Configure external access<a data-markdown-ignore class="headerlink" href="#configure-external-access" title="Permanent link">&para;</a></h3>
 <p>HAProxy is only accessible within the Kubernetes cluster by default, which is recommended for security.</p>
 <p>To enable external access when required, choose the configuration that matches your environment:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="6:7"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><input id="__tabbed_6_3" name="__tabbed_6" type="radio" /><input id="__tabbed_6_4" name="__tabbed_6" type="radio" /><input id="__tabbed_6_5" name="__tabbed_6" type="radio" /><input id="__tabbed_6_6" name="__tabbed_6" type="radio" /><input id="__tabbed_6_7" name="__tabbed_6" type="radio" /><div class="tabbed-labels"><label for="__tabbed_6_1">ClusterIP (Default)</label><label for="__tabbed_6_2">Amazon EKS</label><label for="__tabbed_6_3">Google Cloud GKE</label><label for="__tabbed_6_4">Azure AKS</label><label for="__tabbed_6_5">On-Premise (MetalLB)</label><label for="__tabbed_6_6">NodePort</label><label for="__tabbed_6_7">OpenShift</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="6:7"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><input id="__tabbed_6_3" name="__tabbed_6" type="radio" /><input id="__tabbed_6_4" name="__tabbed_6" type="radio" /><input id="__tabbed_6_5" name="__tabbed_6" type="radio" /><input id="__tabbed_6_6" name="__tabbed_6" type="radio" /><input id="__tabbed_6_7" name="__tabbed_6" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_6_1">ClusterIP (Default)</label><label for="__tabbed_6_2">Amazon EKS</label><label for="__tabbed_6_3">Google Cloud GKE</label><label for="__tabbed_6_4">Azure AKS</label><label for="__tabbed_6_5">On-Premise (MetalLB)</label><label for="__tabbed_6_6">NodePort</label><label for="__tabbed_6_7">OpenShift</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p><strong>Best for</strong>: Internal cluster access only (recommended for security)</p>
 <p>ClusterIP makes PMM accessible only within the Kubernetes cluster. This is the default setting and requires no configuration changes.</p>
 <p><strong>Option 1: Access from within the cluster</strong></p>
 <p>Use this DNS endpoint from any pod in the cluster:
-<div class="highlight"><pre><span></span><code>https://pmm-ha-haproxy.pmm.svc.cluster.local:443
+<div class="language-text highlight"><pre><span></span><code>https://pmm-ha-haproxy.pmm.svc.cluster.local:443
 </code></pre></div></p>
 <p><strong>Option 2: Port-forward for local testing</strong></p>
 <p class="power-number">Access PMM from your local machine for testing or administration:</p>
 <ol>
 <li>
 <p>Create a port-forward to the HAProxy service:
-  <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>port-forward<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>svc/pmm-ha-haproxy<span class="w"> </span><span class="m">8443</span>:443
+  <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>port-forward<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>svc/pmm-ha-haproxy<span class="w"> </span><span class="m">8443</span>:443
 </code></pre></div></p>
 </li>
 <li>
@@ -18448,7 +18448,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <ol>
 <li>
 <p>Create a <code>values.yaml</code> file with AWS-specific annotations:
-    <div class="highlight"><pre><span></span><code><span class="nt">haproxy</span><span class="p">:</span>
+    <div class="language-yaml highlight"><pre><span></span><code><span class="nt">haproxy</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">service</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LoadBalancer</span>
 <span class="w">    </span><span class="nt">annotations</span><span class="p">:</span>
@@ -18458,12 +18458,12 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 </li>
 <li>
 <p>Apply the configuration:
-  <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
+  <div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
 </code></pre></div></p>
 </li>
 <li>
 <p>Get the load balancer endpoint:
-  <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm
+  <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div></p>
 <p>Look for the <code>EXTERNAL-IP</code> column and connect via <code>https://&lt;EXTERNAL-IP&gt;:443</code>.</p>
 </li>
@@ -18483,12 +18483,12 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <ol>
 <li>
 <p>Reserve a static IP in your region:
-<div class="highlight"><pre><span></span><code>gcloud<span class="w"> </span>compute<span class="w"> </span>addresses<span class="w"> </span>create<span class="w"> </span>pmm-ip<span class="w"> </span>--region<span class="o">=</span>us-central1
+<div class="language-sh highlight"><pre><span></span><code>gcloud<span class="w"> </span>compute<span class="w"> </span>addresses<span class="w"> </span>create<span class="w"> </span>pmm-ip<span class="w"> </span>--region<span class="o">=</span>us-central1
 </code></pre></div></p>
 </li>
 <li>
 <p>Get the IP address:
-<div class="highlight"><pre><span></span><code>gcloud<span class="w"> </span>compute<span class="w"> </span>addresses<span class="w"> </span>describe<span class="w"> </span>pmm-ip<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>gcloud<span class="w"> </span>compute<span class="w"> </span>addresses<span class="w"> </span>describe<span class="w"> </span>pmm-ip<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--region<span class="o">=</span>us-central1<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--format<span class="o">=</span><span class="s2">&quot;value(address)&quot;</span>
 </code></pre></div></p>
@@ -18498,7 +18498,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <ol>
 <li>
 <p>Create a <code>values.yaml</code> file:
-<div class="highlight"><pre><span></span><code><span class="nt">haproxy</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">haproxy</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">service</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LoadBalancer</span>
 <span class="w">    </span><span class="nt">loadBalancerIP</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;35.x.x.x&quot;</span><span class="w">  </span><span class="c1"># Optional: use reserved IP</span>
@@ -18508,12 +18508,12 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 </li>
 <li>
 <p>Apply the configuration:
-  <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
+  <div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
 </code></pre></div></p>
 </li>
 <li>
 <p>Get the load balancer endpoint:
-  <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm
+  <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div></p>
 </li>
 </ol>
@@ -18531,7 +18531,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <ol>
 <li>
 <p>Create a static IP in your AKS cluster&rsquo;s resource group:
-  <div class="highlight"><pre><span></span><code>az<span class="w"> </span>network<span class="w"> </span>public-ip<span class="w"> </span>create<span class="w"> </span><span class="se">\</span>
+  <div class="language-sh highlight"><pre><span></span><code>az<span class="w"> </span>network<span class="w"> </span>public-ip<span class="w"> </span>create<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--resource-group<span class="w"> </span>MC_myResourceGroup_myAKSCluster_eastus<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--name<span class="w"> </span>pmmPublicIP<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--sku<span class="w"> </span>Standard<span class="w"> </span><span class="se">\</span>
@@ -18540,7 +18540,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 </li>
 <li>
 <p>Get the IP address:
-  <div class="highlight"><pre><span></span><code>az<span class="w"> </span>network<span class="w"> </span>public-ip<span class="w"> </span>show<span class="w"> </span><span class="se">\</span>
+  <div class="language-sh highlight"><pre><span></span><code>az<span class="w"> </span>network<span class="w"> </span>public-ip<span class="w"> </span>show<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--resource-group<span class="w"> </span>MC_myResourceGroup_myAKSCluster_eastus<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--name<span class="w"> </span>pmmPublicIP<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--query<span class="w"> </span>ipAddress<span class="w"> </span><span class="se">\</span>
@@ -18552,7 +18552,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <ol>
 <li>
 <p>Create a <code>values.yaml</code> file:
-  <div class="highlight"><pre><span></span><code><span class="nt">haproxy</span><span class="p">:</span>
+  <div class="language-yaml highlight"><pre><span></span><code><span class="nt">haproxy</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">service</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LoadBalancer</span>
 <span class="w">    </span><span class="nt">loadBalancerIP</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;20.x.x.x&quot;</span><span class="w">  </span><span class="c1"># Optional: use reserved IP</span>
@@ -18562,12 +18562,12 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 </li>
 <li>
 <p>Apply the configuration:
-  <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
+  <div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
 </code></pre></div></p>
 </li>
 <li>
 <p>Get the load balancer endpoint:
-  <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm
+  <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div></p>
 </li>
 </ol>
@@ -18585,12 +18585,12 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <ol>
 <li>
 <p>Install MetalLB in your cluster:
-  <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>https://raw.githubusercontent.com/metallb/metallb/v0.13.12/config/manifests/metallb-native.yaml
+  <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>https://raw.githubusercontent.com/metallb/metallb/v0.13.12/config/manifests/metallb-native.yaml
 </code></pre></div></p>
 </li>
 <li>
 <p>Create an IP address pool configuration file (<code>metallb-pool.yaml</code>):
-<div class="highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">metallb.io/v1beta1</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">metallb.io/v1beta1</span>
 <span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">IPAddressPool</span>
 <span class="nt">metadata</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">production-pool</span>
@@ -18602,7 +18602,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 </li>
 <li>
 <p>Apply the IP pool configuration:
-  <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>metallb-pool.yaml
+  <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>metallb-pool.yaml
 </code></pre></div></p>
 </li>
 </ol>
@@ -18610,7 +18610,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <ol>
 <li>
 <p>Create a <code>values.yaml</code> file:
-  <div class="highlight"><pre><span></span><code><span class="nt">haproxy</span><span class="p">:</span>
+  <div class="language-yaml highlight"><pre><span></span><code><span class="nt">haproxy</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">service</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LoadBalancer</span>
 <span class="w">    </span><span class="nt">loadBalancerIP</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;192.168.1.100&quot;</span>
@@ -18620,12 +18620,12 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 </li>
 <li>
 <p>Apply the configuration:
-  <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
+  <div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
 </code></pre></div></p>
 </li>
 <li>
 <p>Verify the load balancer endpoint:
-  <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm
+  <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div></p>
 </li>
 </ol>
@@ -18643,27 +18643,27 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <ol>
 <li>
 <p>Create a <code>values.yaml</code> file:
-  <div class="highlight"><pre><span></span><code><span class="nt">haproxy</span><span class="p">:</span>
+  <div class="language-yaml highlight"><pre><span></span><code><span class="nt">haproxy</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">service</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NodePort</span>
 </code></pre></div></p>
 </li>
 <li>
 <p>Apply the configuration:
-    <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
+    <div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-f<span class="w"> </span>values.yaml
 </code></pre></div></p>
 </li>
 <li>
 <p>Get the assigned NodePort number:
-  <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
+  <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>pmm-ha-haproxy<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.spec.ports[0].nodePort}&#39;</span>
 </code></pre></div></p>
 </li>
 <li>
 <p>Access PMM using any node IP and the NodePort:
-  <div class="highlight"><pre><span></span><code>https://&lt;any-node-ip&gt;:&lt;nodeport&gt;
+  <div class="language-text highlight"><pre><span></span><code>https://&lt;any-node-ip&gt;:&lt;nodeport&gt;
 </code></pre></div></p>
 </li>
 </ol>
@@ -18683,7 +18683,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <ol>
 <li>
 <p>Create a <code>pmm-ha-route.yaml</code> file:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">route.openshift.io/v1</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">route.openshift.io/v1</span>
 <span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Route</span>
 <span class="nt">metadata</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pmm-ha</span>
@@ -18700,12 +18700,12 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 </li>
 <li>
 <p>Apply the Route:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>pmm-ha-route.yaml
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>pmm-ha-route.yaml
 </code></pre></div>
 </li>
 <li>
 <p>Get the Route hostname:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>route<span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.status.ingress[0].host}&#39;</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>route<span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.status.ingress[0].host}&#39;</span>
 </code></pre></div>
 </li>
 <li>
@@ -18715,9 +18715,9 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 </div>
 </div>
 </div>
-<h3 id="set-up-custom-ssl-certificates">Set up custom SSL certificates<a class="headerlink" href="#set-up-custom-ssl-certificates" title="Permanent link">&para;</a></h3>
+<h3 id="set-up-custom-ssl-certificates">Set up custom SSL certificates<a data-markdown-ignore class="headerlink" href="#set-up-custom-ssl-certificates" title="Permanent link">&para;</a></h3>
 <p>PMM ships with self-signed SSL certificates. For production, provide your own certificates:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">certs</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">certs</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pmm-certs</span>
 <span class="w">  </span><span class="nt">files</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">certificate.crt</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
@@ -18737,34 +18737,34 @@ kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgresclus
 <span class="w">      </span><span class="no">... your DH parameters ...</span>
 <span class="w">      </span><span class="no">-----END DH PARAMETERS-----</span>
 </code></pre></div>
-<h3 id="manage-the-encryption-key">Manage the encryption key<a class="headerlink" href="#manage-the-encryption-key" title="Permanent link">&para;</a></h3>
+<h3 id="manage-the-encryption-key">Manage the encryption key<a data-markdown-ignore class="headerlink" href="#manage-the-encryption-key" title="Permanent link">&para;</a></h3>
 <p>PMM encrypts the credentials it stores for monitored services. All replicas share one PostgreSQL database and must use the <strong>same</strong> encryption key. A replica with a different key cannot decrypt credentials written by the others, and PMM stops monitoring those services.</p>
 <p>The chart generates and manages the key for you, storing it in a Kubernetes secret named <code>pg-encryption-key</code>. Upgrades and rescaling reuse the same key automatically.</p>
-<h4 id="back-up-the-key">Back up the key<a class="headerlink" href="#back-up-the-key" title="Permanent link">&para;</a></h4>
+<h4 id="back-up-the-key">Back up the key<a data-markdown-ignore class="headerlink" href="#back-up-the-key" title="Permanent link">&para;</a></h4>
 <p>Back up the key after installation. Without it, PMM can&rsquo;t decrypt stored credentials after a restore. The file holds the key in plain text, so store it as securely as the secret itself:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>pg-encryption-key<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.key}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>-d<span class="w"> </span>&gt;<span class="w"> </span>pmm-encryption.key
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>pg-encryption-key<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.key}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>-d<span class="w"> </span>&gt;<span class="w"> </span>pmm-encryption.key
 </code></pre></div>
-<h4 id="reinstall-against-existing-data">Reinstall against existing data<a class="headerlink" href="#reinstall-against-existing-data" title="Permanent link">&para;</a></h4>
+<h4 id="reinstall-against-existing-data">Reinstall against existing data<a data-markdown-ignore class="headerlink" href="#reinstall-against-existing-data" title="Permanent link">&para;</a></h4>
 <p>When reinstalling against existing PostgreSQL data, the encryption key must stay the same. PMM cannot decrypt credentials that were encrypted with a different key. The <code>pg-encryption-key</code> secret survives <code>helm uninstall</code> and is preserved on reinstall. </p>
 <p>If you manually delete it, a fresh install generates a new key and the replicas refuse to start. Restore the key from your backup before reinstalling:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pg-encryption-key<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--from-file<span class="o">=</span><span class="nv">key</span><span class="o">=</span>pmm-encryption.key
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pg-encryption-key<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--from-file<span class="o">=</span><span class="nv">key</span><span class="o">=</span>pmm-encryption.key
 </code></pre></div>
 <p>If you already reinstalled without restoring the key, run these commands in order:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>delete<span class="w"> </span>secret<span class="w"> </span>pg-encryption-key<span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>delete<span class="w"> </span>secret<span class="w"> </span>pg-encryption-key<span class="w"> </span>-n<span class="w"> </span>pmm
 kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pg-encryption-key<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--from-file<span class="o">=</span><span class="nv">key</span><span class="o">=</span>pmm-encryption.key
 kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
-<h4 id="use-your-own-key">Use your own key<a class="headerlink" href="#use-your-own-key" title="Permanent link">&para;</a></h4>
+<h4 id="use-your-own-key">Use your own key<a data-markdown-ignore class="headerlink" href="#use-your-own-key" title="Permanent link">&para;</a></h4>
 <p class="power-number">To use your own key instead of the one the chart generates, create the secret before installing the chart:</p>
 <ol>
 <li>
 <p>Generate the key:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--entrypoint<span class="w"> </span>/usr/sbin/pmm-encryption-rotation<span class="w"> </span>percona/pmm-server:3<span class="w"> </span>--generate-key<span class="w"> </span>&gt;<span class="w"> </span>pmm-encryption.key
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--entrypoint<span class="w"> </span>/usr/sbin/pmm-encryption-rotation<span class="w"> </span>percona/pmm-server:3<span class="w"> </span>--generate-key<span class="w"> </span>&gt;<span class="w"> </span>pmm-encryption.key
 </code></pre></div>
 </li>
 <li>
 <p>Create the secret:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pg-encryption-key<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--from-file<span class="o">=</span><span class="nv">key</span><span class="o">=</span>pmm-encryption.key
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pg-encryption-key<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--from-file<span class="o">=</span><span class="nv">key</span><span class="o">=</span>pmm-encryption.key
 </code></pre></div>
 </li>
 <li>
@@ -18772,23 +18772,23 @@ kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w">
 </li>
 </ol>
 <p>Key rotation is not supported for the HA Helm chart yet. The replicas read the key from a read-only secret, which the rotation tool cannot replace. See <a href="../admin/security/data_encryption.html">PMM data encryption</a> for the key format.</p>
-<h3 id="configure-storage">Configure storage<a class="headerlink" href="#configure-storage" title="Permanent link">&para;</a></h3>
+<h3 id="configure-storage">Configure storage<a data-markdown-ignore class="headerlink" href="#configure-storage" title="Permanent link">&para;</a></h3>
 <p>PMM HA stores data in distributed databases, not on the PMM server pods themselves. To increase storage capacity, configure the ClickHouse and VictoriaMetrics clusters.</p>
-<h4 id="clickhouse-storage-query-analytics-data">ClickHouse storage (Query Analytics data)<a class="headerlink" href="#clickhouse-storage-query-analytics-data" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><span class="nt">clickhouse</span><span class="p">:</span>
+<h4 id="clickhouse-storage-query-analytics-data">ClickHouse storage (Query Analytics data)<a data-markdown-ignore class="headerlink" href="#clickhouse-storage-query-analytics-data" title="Permanent link">&para;</a></h4>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">clickhouse</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">storage</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100Gi</span><span class="w">  </span><span class="c1"># Increase for longer QAN retention</span>
 <span class="w">    </span><span class="nt">storageClassName</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;fast-ssd&quot;</span>
 </code></pre></div>
-<h4 id="victoriametrics-storage-metrics-data">VictoriaMetrics storage (metrics data)<a class="headerlink" href="#victoriametrics-storage-metrics-data" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><span class="nt">victoriaMetrics</span><span class="p">:</span>
+<h4 id="victoriametrics-storage-metrics-data">VictoriaMetrics storage (metrics data)<a data-markdown-ignore class="headerlink" href="#victoriametrics-storage-metrics-data" title="Permanent link">&para;</a></h4>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">victoriaMetrics</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">vmstorage</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">storage</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100Gi</span><span class="w">  </span><span class="c1"># Increase for longer metrics retention</span>
 <span class="w">      </span><span class="nt">storageClassName</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;fast-ssd&quot;</span>
 </code></pre></div>
-<h4 id="example-combined-storage-configuration">Example: Combined storage configuration<a class="headerlink" href="#example-combined-storage-configuration" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><span class="nt">clickhouse</span><span class="p">:</span>
+<h4 id="example-combined-storage-configuration">Example: Combined storage configuration<a data-markdown-ignore class="headerlink" href="#example-combined-storage-configuration" title="Permanent link">&para;</a></h4>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">clickhouse</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">storage</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">200Gi</span>
 <span class="w">    </span><span class="nt">storageClassName</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;fast-ssd&quot;</span>
@@ -18800,7 +18800,7 @@ kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w">
 <span class="w">      </span><span class="nt">storageClassName</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;fast-ssd&quot;</span>
 </code></pre></div>
 <p>Apply the configuration:
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm<span class="w"> </span>-f<span class="w"> </span>values.yaml
 </code></pre></div></p>
 <div class="admonition note">
 <p class="admonition-title">Storage sizing</p>
@@ -18810,9 +18810,9 @@ kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w">
 </ul>
 <p>See <a href="HA-clustered.html#plan-your-resources">Plan your resources</a> for sizing guidelines.</p>
 </div>
-<h3 id="set-resource-limits">Set resource limits<a class="headerlink" href="#set-resource-limits" title="Permanent link">&para;</a></h3>
+<h3 id="set-resource-limits">Set resource limits<a data-markdown-ignore class="headerlink" href="#set-resource-limits" title="Permanent link">&para;</a></h3>
 <p>Configure resource requests and limits for PMM server pods:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">pmmResources</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">pmmResources</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">requests</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;2&quot;</span>
 <span class="w">    </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;4Gi&quot;</span>
@@ -18820,12 +18820,12 @@ kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w">
 <span class="w">    </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;4&quot;</span>
 <span class="w">    </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;8Gi&quot;</span>
 </code></pre></div>
-<h3 id="customize-environment-variables">Customize environment variables<a class="headerlink" href="#customize-environment-variables" title="Permanent link">&para;</a></h3>
+<h3 id="customize-environment-variables">Customize environment variables<a data-markdown-ignore class="headerlink" href="#customize-environment-variables" title="Permanent link">&para;</a></h3>
 <p>PMM HA uses environment variables to control its behavior. Some are pre-configured by the Helm chart and should stay as they are. Others you can adjust to match your requirements.</p>
-<h4 id="pre-configured-ha-variables">Pre-configured HA variables<a class="headerlink" href="#pre-configured-ha-variables" title="Permanent link">&para;</a></h4>
+<h4 id="pre-configured-ha-variables">Pre-configured HA variables<a data-markdown-ignore class="headerlink" href="#pre-configured-ha-variables" title="Permanent link">&para;</a></h4>
 <p>The Helm chart sets these variables automatically. They control how the replicas find each other, elect a leader, and connect to the shared databases. </p>
 <p>Leave these values unchanged, as modifying them can break the cluster:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">pmmEnv</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">pmmEnv</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">PMM_ENABLE_UPDATES</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;0&quot;</span><span class="w">                   </span><span class="c1"># Disables checks for newer versions. Upgrade with Helm to keep all replicas in sync</span>
 <span class="w">  </span><span class="nt">PMM_HA_ENABLE</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;1&quot;</span><span class="w">                        </span><span class="c1"># Enable HA clustering</span>
 <span class="w">  </span><span class="nt">PMM_HA_GOSSIP_PORT</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;9096&quot;</span><span class="w">                </span><span class="c1"># Gossip protocol port</span>
@@ -18835,29 +18835,29 @@ kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w">
 <span class="w">  </span><span class="nt">PMM_DISABLE_BUILTIN_POSTGRES</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;1&quot;</span><span class="w">         </span><span class="c1"># Disables the PostgreSQL inside the pmm-server pod so PMM uses the HA cluster. Does not enable external databases</span>
 <span class="w">  </span><span class="nt">PMM_CLICKHOUSE_IS_CLUSTER</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;1&quot;</span><span class="w">            </span><span class="c1"># Enable ClickHouse clustering</span>
 </code></pre></div>
-<h4 id="external-databases-are-not-supported">External databases are not supported<a class="headerlink" href="#external-databases-are-not-supported" title="Permanent link">&para;</a></h4>
+<h4 id="external-databases-are-not-supported">External databases are not supported<a data-markdown-ignore class="headerlink" href="#external-databases-are-not-supported" title="Permanent link">&para;</a></h4>
 <p>PMM HA comes with its own ClickHouse, VictoriaMetrics, and PostgreSQL. They run as separate pods, but they belong to the PMM deployment: the Helm chart sets them up and keeps them running for you.</p>
 <p>You can&rsquo;t swap these databases for ones you run yourself, like an existing ClickHouse cluster or RDS. The chart controls where PMM connects, and that can&rsquo;t be changed.</p>
 <p>If you&rsquo;re used to standalone PMM, note that <code>PMM_DISABLE_BUILTIN_CLICKHOUSE</code> and <code>PMM_DISABLE_BUILTIN_POSTGRES</code> work differently here. In standalone, they let you switch to your own database. In HA, they&rsquo;re part of the internal setup and must stay set to <code>1</code>.</p>
-<h4 id="built-in-alert-rules">Built-in alert rules<a class="headerlink" href="#built-in-alert-rules" title="Permanent link">&para;</a></h4>
+<h4 id="built-in-alert-rules">Built-in alert rules<a data-markdown-ignore class="headerlink" href="#built-in-alert-rules" title="Permanent link">&para;</a></h4>
 <p>When the cluster first starts, PMM adds ten alert rules and turns them on: six that warn you about <a href="../alert/templates_list.html#pmm_ha_alerts">problems in the cluster</a>, such as a missing leader or a volume running out of space, and four that warn you when one of <a href="../alert/templates_list.html#pmm_component_alerts">PMM&rsquo;s own components</a> stops responding. To receive notifications, configure a <a href="../alert/contact_points.html">contact point</a>.</p>
 <p>If you don&rsquo;t want some of these rules, set the variable for that group to <code>"false"</code> in <code>pmmEnv</code> before you install. You can turn off one group or both:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">pmmEnv</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">pmmEnv</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">PMM_ENABLE_HA_ALERTS</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;false&quot;</span><span class="w">          </span><span class="c1"># skip the High Availability rules</span>
 <span class="w">  </span><span class="nt">PMM_ENABLE_COMPONENT_ALERTS</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;false&quot;</span><span class="w">   </span><span class="c1"># skip the PMM component rules</span>
 </code></pre></div>
 <p>To change the rules or turn them off later, see <a href="../alert/built_in_alerts.html">Manage the built-in alert rules</a>.</p>
-<h4 id="adjust-data-retention-and-other-settings">Adjust data retention and other settings<a class="headerlink" href="#adjust-data-retention-and-other-settings" title="Permanent link">&para;</a></h4>
+<h4 id="adjust-data-retention-and-other-settings">Adjust data retention and other settings<a data-markdown-ignore class="headerlink" href="#adjust-data-retention-and-other-settings" title="Permanent link">&para;</a></h4>
 <p>Set the data retention period with the chart&rsquo;s <code>dataRetentionDays</code> value, in whole days. It applies to both metrics and Query Analytics data, and the default is 30 days. Choose a period that matches your compliance requirements and storage capacity:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">dataRetentionDays</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">90</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">dataRetentionDays</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">90</span>
 </code></pre></div>
 <p>To change the period later, update <code>values.yaml</code> and run <code>helm upgrade</code>. In HA, you can&rsquo;t change it under <strong>Configuration &gt; Settings &gt; Advanced Settings</strong>, where the field is read-only. Don&rsquo;t set <code>PMM_DATA_RETENTION</code> in <code>pmmEnv</code>: the chart derives it from <code>dataRetentionDays</code> and fails the install or upgrade if you set it.</p>
 <p>If you shorten the period, PMM deletes the older data, and you can&rsquo;t recover it.</p>
 <p>To check the period a replica is using, search its log:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-ha-0<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>grep<span class="w"> </span><span class="s1">&#39;Data retention&#39;</span><span class="w"> </span>/srv/logs/pmm-managed.log<span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-1
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>pmm-ha-0<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>grep<span class="w"> </span><span class="s1">&#39;Data retention&#39;</span><span class="w"> </span>/srv/logs/pmm-managed.log<span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-1
 </code></pre></div>
 <p>To set other PMM environment variables, add them to <code>pmmEnv</code>. For all available variables, see <a href="install-pmm-server/deployment-options/docker/env_var.html">PMM environment variables</a>.</p>
-<h3 id="review-helm-parameters-reference">Review Helm parameters reference<a class="headerlink" href="#review-helm-parameters-reference" title="Permanent link">&para;</a></h3>
+<h3 id="review-helm-parameters-reference">Review Helm parameters reference<a data-markdown-ignore class="headerlink" href="#review-helm-parameters-reference" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -18940,10 +18940,10 @@ kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w">
 </tbody>
 </table>
 <p>For a complete list of parameters, see the <a href="https://github.com/percona/percona-helm-charts/blob/main/charts/pmm-ha/values.yaml">values.yaml file</a>.</p>
-<h2 id="use-and-maintain-pmm-ha">Use and maintain PMM HA<a class="headerlink" href="#use-and-maintain-pmm-ha" title="Permanent link">&para;</a></h2>
-<h3 id="connect-monitoring-clients">Connect monitoring clients<a class="headerlink" href="#connect-monitoring-clients" title="Permanent link">&para;</a></h3>
+<h2 id="use-and-maintain-pmm-ha">Use and maintain PMM HA<a data-markdown-ignore class="headerlink" href="#use-and-maintain-pmm-ha" title="Permanent link">&para;</a></h2>
+<h3 id="connect-monitoring-clients">Connect monitoring clients<a data-markdown-ignore class="headerlink" href="#connect-monitoring-clients" title="Permanent link">&para;</a></h3>
 <p>To connect a PMM client to the HA cluster, use the HAProxy service endpoint:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># From within the Kubernetes cluster</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># From within the Kubernetes cluster</span>
 pmm-admin<span class="w"> </span>config<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-url<span class="o">=</span>https://admin:your-password@pmm-ha-haproxy:443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-insecure-tls
@@ -18953,23 +18953,23 @@ pmm-admin<span class="w"> </span>config<span class="w"> </span><span class="se">
 <span class="w">  </span>--server-url<span class="o">=</span>https://service_token:your-token@pmm-ha-haproxy:443<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--server-insecure-tls
 </code></pre></div>
-<h3 id="monitor-postgresql-databases">Monitor PostgreSQL databases<a class="headerlink" href="#monitor-postgresql-databases" title="Permanent link">&para;</a></h3>
+<h3 id="monitor-postgresql-databases">Monitor PostgreSQL databases<a data-markdown-ignore class="headerlink" href="#monitor-postgresql-databases" title="Permanent link">&para;</a></h3>
 <p>To add PostgreSQL monitoring to PMM HA, see <a href="https://docs.percona.com/percona-operator-for-postgresql/latest/monitoring.html#deploy-a-pmm-client">Deploy a PMM client</a> in the Percona PostgreSQL Operator documentation.</p>
 <p>When configuring, use <code>pmm-ha-haproxy.pmm.svc.cluster.local</code> as the PMM server hostname.</p>
-<h3 id="manage-service-tokens">Manage service tokens<a class="headerlink" href="#manage-service-tokens" title="Permanent link">&para;</a></h3>
+<h3 id="manage-service-tokens">Manage service tokens<a data-markdown-ignore class="headerlink" href="#manage-service-tokens" title="Permanent link">&para;</a></h3>
 <p>To retrieve the auto-generated PostgreSQL monitoring token:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>pg-pmm-secret<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>pg-pmm-secret<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.PMM_SERVER_TOKEN}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>-d
 </code></pre></div>
 <p>To create additional service tokens manually, see the <a href="https://docs.percona.com/percona-monitoring-and-management/api/authentication.html">PMM documentation on service accounts</a>.</p>
-<h3 id="monitor-ha-features">Monitor HA features<a class="headerlink" href="#monitor-ha-features" title="Permanent link">&para;</a></h3>
-<h4 id="monitor-cluster-health">Monitor cluster health<a class="headerlink" href="#monitor-cluster-health" title="Permanent link">&para;</a></h4>
+<h3 id="monitor-ha-features">Monitor HA features<a data-markdown-ignore class="headerlink" href="#monitor-ha-features" title="Permanent link">&para;</a></h3>
+<h4 id="monitor-cluster-health">Monitor cluster health<a data-markdown-ignore class="headerlink" href="#monitor-cluster-health" title="Permanent link">&para;</a></h4>
 <p>Use the <strong>PMM HA Health Overview</strong> dashboard to monitor your entire HA deployment from a single view.</p>
 <p>This dashboard shows alive versus expected instance counts, active or primary nodes, replication health, and real-time status for PMM, PostgreSQL, ClickHouse, VictoriaMetrics, and HAProxy.</p>
 <p>Access the dashboard from <strong>PMM HA &gt; Overview</strong> in the main menu, or from <strong>All Dashboards &gt; Browse all dashboards &gt; PMM Health &gt; PMM HA Health Overview</strong>.</p>
 <p>The dashboard helps you quickly identify component failures, resource constraints, and stability issues across your high-availability infrastructure. </p>
 <p>For detailed information about each panel and what to check, see the <a href="../reference/dashboards/dashboard-ha-health-overview.html">PMM HA Health Overview dashboard reference</a>.</p>
-<h4 id="identify-the-health-status">Identify the health status<a class="headerlink" href="#identify-the-health-status" title="Permanent link">&para;</a></h4>
+<h4 id="identify-the-health-status">Identify the health status<a data-markdown-ignore class="headerlink" href="#identify-the-health-status" title="Permanent link">&para;</a></h4>
 <p>To quickly check whether all your PMM Server nodes are responding, look at the badge next to <strong>PMM HA</strong> in the side menu:</p>
 <p><img alt="PMM HA Status badge" src="../images/HA-Status.png" /></p>
 <p>The badge shows the overall health of your cluster, based on how many nodes respond:</p>
@@ -18979,7 +18979,7 @@ pmm-admin<span class="w"> </span>config<span class="w"> </span><span class="se">
 <li><strong>Critical</strong> warns that two-thirds of your nodes are unavailable</li>
 <li><strong>Down</strong> signals that all nodes have failed to respond</li>
 </ul>
-<h4 id="check-ha-roles-in-inventory">Check HA roles in Inventory<a class="headerlink" href="#check-ha-roles-in-inventory" title="Permanent link">&para;</a></h4>
+<h4 id="check-ha-roles-in-inventory">Check HA roles in Inventory<a data-markdown-ignore class="headerlink" href="#check-ha-roles-in-inventory" title="Permanent link">&para;</a></h4>
 <p class="power-number">After a failover or an upgrade, check the PMM Server nodes in <strong>Inventory</strong> to see which node is the current leader and make sure every node is running:</p>
 <ol>
 <li>
@@ -18997,13 +18997,13 @@ pmm-admin<span class="w"> </span>config<span class="w"> </span><span class="se">
 <p>In the <strong>Status</strong> column, check that every node shows <strong>Up</strong>.</p>
 </li>
 </ol>
-<h4 id="get-alerted-about-cluster-problems">Get alerted about cluster problems<a class="headerlink" href="#get-alerted-about-cluster-problems" title="Permanent link">&para;</a></h4>
+<h4 id="get-alerted-about-cluster-problems">Get alerted about cluster problems<a data-markdown-ignore class="headerlink" href="#get-alerted-about-cluster-problems" title="Permanent link">&para;</a></h4>
 <p>The <strong>PMM HA</strong> badge in the side menu and the <strong>PMM HA &gt; Overview</strong> dashboard show the state of the cluster right now, but they don&rsquo;t notify you when that state changes. 
 To get notified when the cluster has no leader, splits, keeps switching leaders, loses a node, or is one node away from stopping, configure a <a href="../alert/contact_points.html">contact point</a>. The <a href="#built-in-alert-rules">built-in alert rules</a> that check for these problems are already turned on.</p>
-<h3 id="back-up-your-deployment">Back up your deployment<a class="headerlink" href="#back-up-your-deployment" title="Permanent link">&para;</a></h3>
+<h3 id="back-up-your-deployment">Back up your deployment<a data-markdown-ignore class="headerlink" href="#back-up-your-deployment" title="Permanent link">&para;</a></h3>
 <p>Backups are turned off by default. To back up PMM HA to S3-compatible storage or a shared volume, and restore it in place or into another namespace, see <a href="backup-restore-HA-clustered.html">Back up and restore PMM HA Cluster</a>.</p>
-<h3 id="scale-your-deployment">Scale your deployment<a class="headerlink" href="#scale-your-deployment" title="Permanent link">&para;</a></h3>
-<h4 id="scale-pmm-server-replicas">Scale PMM server replicas<a class="headerlink" href="#scale-pmm-server-replicas" title="Permanent link">&para;</a></h4>
+<h3 id="scale-your-deployment">Scale your deployment<a data-markdown-ignore class="headerlink" href="#scale-your-deployment" title="Permanent link">&para;</a></h3>
+<h4 id="scale-pmm-server-replicas">Scale PMM server replicas<a data-markdown-ignore class="headerlink" href="#scale-pmm-server-replicas" title="Permanent link">&para;</a></h4>
 <p>PMM Server nodes in an HA cluster are managed through Helm, not through the PMM UI. This means you cannot delete them from the <strong>Inventory</strong> page. </p>
 <p>Deleting a node would drop it from monitoring without stopping the pod. Use <code>helm upgrade</code> to add or remove replicas instead.</p>
 <p>When you scale PMM HA up or down, <strong>all PMM pods will be recreated</strong>. This happens because the <code>PMM_HA_PEERS</code> environment variable is dynamically generated based on replica count and must be updated on all pods.</p>
@@ -19024,30 +19024,30 @@ To get notified when the cluster has no leader, splits, keeps switching leaders,
 <li><code>PMM_HA_PEERS</code> names no peers at all, or does not list the pod doing the cleanup. Both contradict the peer list the chart generates, so they are reported as a failure to look for stale Nodes</li>
 </ul>
 <p>To see what was skipped:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>&lt;pmm-pod&gt;<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span><span class="s2">&quot;stale HA node&quot;</span><span class="w"> </span>/srv/logs/pmm-managed.log
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>&lt;pmm-pod&gt;<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>-c<span class="w"> </span>pmm-ha<span class="w"> </span>--<span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span><span class="s2">&quot;stale HA node&quot;</span><span class="w"> </span>/srv/logs/pmm-managed.log
 </code></pre></div>
 </div>
 <p>To scale PMM server replicas:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--set<span class="w"> </span><span class="nv">replicas</span><span class="o">=</span><span class="m">5</span>
 </code></pre></div>
-<h4 id="scale-haproxy-replicas">Scale HAProxy replicas<a class="headerlink" href="#scale-haproxy-replicas" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
+<h4 id="scale-haproxy-replicas">Scale HAProxy replicas<a data-markdown-ignore class="headerlink" href="#scale-haproxy-replicas" title="Permanent link">&para;</a></h4>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--set<span class="w"> </span>haproxy.replicaCount<span class="o">=</span><span class="m">5</span>
 </code></pre></div>
-<h4 id="scale-database-components">Scale database components<a class="headerlink" href="#scale-database-components" title="Permanent link">&para;</a></h4>
-<div class="tabbed-set tabbed-alternate" data-tabs="7:3"><input checked="checked" id="__tabbed_7_1" name="__tabbed_7" type="radio" /><input id="__tabbed_7_2" name="__tabbed_7" type="radio" /><input id="__tabbed_7_3" name="__tabbed_7" type="radio" /><div class="tabbed-labels"><label for="__tabbed_7_1">ClickHouse</label><label for="__tabbed_7_2">VictoriaMetrics</label><label for="__tabbed_7_3">PostgreSQL</label></div>
+<h4 id="scale-database-components">Scale database components<a data-markdown-ignore class="headerlink" href="#scale-database-components" title="Permanent link">&para;</a></h4>
+<div class="tabbed-set tabbed-alternate" data-tabs="7:3"><input checked="checked" id="__tabbed_7_1" name="__tabbed_7" type="radio" /><input id="__tabbed_7_2" name="__tabbed_7" type="radio" /><input id="__tabbed_7_3" name="__tabbed_7" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_7_1">ClickHouse</label><label for="__tabbed_7_2">VictoriaMetrics</label><label for="__tabbed_7_3">PostgreSQL</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--set<span class="w"> </span>clickhouse.cluster.replicas<span class="o">=</span><span class="m">5</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--set<span class="w"> </span>victoriaMetrics.vmselect.replicaCount<span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--set<span class="w"> </span>victoriaMetrics.vminsert.replicaCount<span class="o">=</span><span class="m">3</span><span class="w"> </span><span class="se">\</span>
@@ -19059,17 +19059,17 @@ To get notified when the cluster has no leader, splits, keeps switching leaders,
 </div>
 </div>
 </div>
-<h4 id="pre-pull-images-before-scaling">Pre-pull images before scaling<a class="headerlink" href="#pre-pull-images-before-scaling" title="Permanent link">&para;</a></h4>
+<h4 id="pre-pull-images-before-scaling">Pre-pull images before scaling<a data-markdown-ignore class="headerlink" href="#pre-pull-images-before-scaling" title="Permanent link">&para;</a></h4>
 <p>PMM images can be large (several GB). Before performing upgrades or scaling operations, pre-pull images on all nodes to avoid timeout issues:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Get list of nodes</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Get list of nodes</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>nodes
 
 <span class="c1"># For each node, pre-pull the image (example for node1)</span>
 kubectl<span class="w"> </span>debug<span class="w"> </span>node/node1<span class="w"> </span>-it<span class="w"> </span>--image<span class="o">=</span>percona/pmm-server:3.6.0
 </code></pre></div>
-<h3 id="monitor-cluster-health_1">Monitor cluster health<a class="headerlink" href="#monitor-cluster-health_1" title="Permanent link">&para;</a></h3>
+<h3 id="monitor-cluster-health_1">Monitor cluster health<a data-markdown-ignore class="headerlink" href="#monitor-cluster-health_1" title="Permanent link">&para;</a></h3>
 <p>To check the health of your PMM HA deployment:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check all PMM HA resources</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check all PMM HA resources</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>all<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/instance<span class="o">=</span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm
 
 <span class="c1"># Check PMM server pods</span>
@@ -19095,7 +19095,7 @@ kubectl<span class="w"> </span>logs<span class="w"> </span>-l<span class="w"> </
 <span class="c1"># View HAProxy logs</span>
 kubectl<span class="w"> </span>logs<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>haproxy<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--tail<span class="o">=</span><span class="m">100</span>
 </code></pre></div>
-<h3 id="query-ha-status-via-api">Query HA status via API<a class="headerlink" href="#query-ha-status-via-api" title="Permanent link">&para;</a></h3>
+<h3 id="query-ha-status-via-api">Query HA status via API<a data-markdown-ignore class="headerlink" href="#query-ha-status-via-api" title="Permanent link">&para;</a></h3>
 <p>For programmatic access to cluster status and node information, PMM HA provides REST API endpoints. These endpoints let you integrate HA monitoring into automation scripts, monitoring dashboards, or alerting systems.</p>
 <p>Available endpoints:</p>
 <ul>
@@ -19103,22 +19103,22 @@ kubectl<span class="w"> </span>logs<span class="w"> </span>-l<span class="w"> </
 <li><code>GET /v1/ha/nodes</code>: Get cluster node information with roles and availability</li>
 </ul>
 <p>For complete endpoint documentation, request/response examples, and integration patterns, see the <a href="https://percona-pmm.readme.io/reference/release-notes-3-6-0">HA status API reference</a>.</p>
-<h3 id="modify-your-pmm-ha-deployment">Modify your PMM HA deployment<a class="headerlink" href="#modify-your-pmm-ha-deployment" title="Permanent link">&para;</a></h3>
+<h3 id="modify-your-pmm-ha-deployment">Modify your PMM HA deployment<a data-markdown-ignore class="headerlink" href="#modify-your-pmm-ha-deployment" title="Permanent link">&para;</a></h3>
 <p>Use Helm upgrades to modify settings like resource limits, replica counts, or storage sizes. Each pod restarts sequentially, with a brief interruption when the active leader pod restarts and a new leader is elected. To upgrade to a newer PMM release, <a href="../pmm-upgrade/upgrade_helm_ha.html">upgrade PMM HA Cluster using Helm</a>. Upgrading HA clusters is not supported before PMM 3.10.0 and <code>percona/pmm-ha</code> chart 1.8.0.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="8:2"><input checked="checked" id="__tabbed_8_1" name="__tabbed_8" type="radio" /><input id="__tabbed_8_2" name="__tabbed_8" type="radio" /><div class="tabbed-labels"><label for="__tabbed_8_1">Modify specific settings</label><label for="__tabbed_8_2">Update with values file</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="8:2"><input checked="checked" id="__tabbed_8_1" name="__tabbed_8" type="radio" /><input id="__tabbed_8_2" name="__tabbed_8" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_8_1">Modify specific settings</label><label for="__tabbed_8_2">Update with values file</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Change individual settings using command-line flags.</p>
 <ol>
 <li>
 <p>Update the setting you want to change:
-    <div class="highlight"><pre><span></span><code><span class="c1"># Example: Increase PMM server replicas</span>
+    <div class="language-sh highlight"><pre><span></span><code><span class="c1"># Example: Increase PMM server replicas</span>
 helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--namespace<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--set<span class="w"> </span><span class="nv">replicas</span><span class="o">=</span><span class="m">5</span>
 </code></pre></div></p>
 <p>Common modifications:
-<div class="highlight"><pre><span></span><code><span class="c1"># Increase HAProxy replicas</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Increase HAProxy replicas</span>
 --set<span class="w"> </span>haproxy.replicaCount<span class="o">=</span><span class="m">5</span>
 
 <span class="c1"># Adjust resource limits</span>
@@ -19131,7 +19131,7 @@ helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"
 </li>
 <li>
 <p>Monitor the rollout:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset<span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset<span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div></p>
 </li>
 </ol>
@@ -19141,7 +19141,7 @@ helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"
 <ol>
 <li>
 <p>Edit your <code>values.yaml</code> file with the changes you need:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span><span class="nt">replicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
+  <div class="language-yaml highlight"><pre><span></span><code><span class="w">  </span><span class="nt">replicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
 
 <span class="w">  </span><span class="nt">haproxy</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">replicaCount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
@@ -19154,14 +19154,14 @@ helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"
 </li>
 <li>
 <p>Apply your changes:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"> </span>percona/pmm-ha<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--namespace<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>-f<span class="w"> </span>values.yaml
 </code></pre></div></p>
 </li>
 <li>
 <p>Monitor the rollout:
-  <div class="highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset<span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm
+  <div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>kubectl<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset<span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div></p>
 </li>
 </ol>
@@ -19172,50 +19172,50 @@ helm<span class="w"> </span>upgrade<span class="w"> </span>pmm-ha<span class="w"
 </div>
 </div>
 </div>
-<h4 id="roll-back-configuration-changes">Roll back configuration changes<a class="headerlink" href="#roll-back-configuration-changes" title="Permanent link">&para;</a></h4>
+<h4 id="roll-back-configuration-changes">Roll back configuration changes<a data-markdown-ignore class="headerlink" href="#roll-back-configuration-changes" title="Permanent link">&para;</a></h4>
 <p class="power-number">If a configuration change causes issues, roll back to a previous release:</p>
 <ol>
 <li>
 <p>List available revisions:
-  <div class="highlight"><pre><span></span><code>helm<span class="w"> </span><span class="nb">history</span><span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm
+  <div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span><span class="nb">history</span><span class="w"> </span>pmm-ha<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div></p>
 </li>
 <li>
 <p>Roll back to a specific revision:
-  <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>rollback<span class="w"> </span>pmm-ha<span class="w"> </span>&lt;revision-number&gt;<span class="w"> </span>-n<span class="w"> </span>pmm
+  <div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>rollback<span class="w"> </span>pmm-ha<span class="w"> </span>&lt;revision-number&gt;<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div></p>
 </li>
 </ol>
 <p>For example, to roll back to revision 2:
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>rollback<span class="w"> </span>pmm-ha<span class="w"> </span><span class="m">2</span><span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>rollback<span class="w"> </span>pmm-ha<span class="w"> </span><span class="m">2</span><span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div></p>
 <p>This restores your previous Helm release configuration, reverting any settings changes you made.</p>
-<h3 id="scaling-limitations">Scaling limitations<a class="headerlink" href="#scaling-limitations" title="Permanent link">&para;</a></h3>
-<h4 id="scaling-down-to-single-replica">Scaling down to single replica<a class="headerlink" href="#scaling-down-to-single-replica" title="Permanent link">&para;</a></h4>
+<h3 id="scaling-limitations">Scaling limitations<a data-markdown-ignore class="headerlink" href="#scaling-limitations" title="Permanent link">&para;</a></h3>
+<h4 id="scaling-down-to-single-replica">Scaling down to single replica<a data-markdown-ignore class="headerlink" href="#scaling-down-to-single-replica" title="Permanent link">&para;</a></h4>
 <p>When scaling down to a single PMM replica (from 3 to 1), ensure the <strong>Raft leader is on pmm-0</strong> before scaling. Kubernetes StatefulSets remove pods in reverse ordinal order (highest first).</p>
 <ul>
 <li>Scaling 3→1 removes pmm-2 and pmm-1, keeping only pmm-0</li>
 <li><strong>If the Raft leader is on pmm-1 or pmm-2 when you scale down, PMM will become unreachable</strong></li>
 </ul>
 <p><strong>Workaround</strong>: Check leader status before scaling:
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-ha-0<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--<span class="w"> </span>pmm-admin<span class="w"> </span>status
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-ha-0<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--<span class="w"> </span>pmm-admin<span class="w"> </span>status
 </code></pre></div></p>
 <p>Only scale down after confirming <code>pmm-0</code> is the leader.</p>
-<h3 id="victoriametrics-limitations">VictoriaMetrics limitations<a class="headerlink" href="#victoriametrics-limitations" title="Permanent link">&para;</a></h3>
+<h3 id="victoriametrics-limitations">VictoriaMetrics limitations<a data-markdown-ignore class="headerlink" href="#victoriametrics-limitations" title="Permanent link">&para;</a></h3>
 <p>PMM HA Cluster doesn&rsquo;t support the following VictoriaMetrics Enterprise features:</p>
 <ul>
 <li><strong>Prometheus data imports</strong>: you can&rsquo;t import existing Prometheus data files.</li>
 <li><strong>Metrics downsampling</strong>: PMM doesn&rsquo;t automatically reduce the resolution of older metrics.</li>
 </ul>
 <p>If you rely on either feature, plan for it before you deploy PMM HA Cluster. For details, see <a href="HA-clustered.html#check-if-your-metrics-workflows-are-supported">Check if your metrics workflows are supported</a>.</p>
-<h2 id="uninstall-pmm-ha">Uninstall PMM HA<a class="headerlink" href="#uninstall-pmm-ha" title="Permanent link">&para;</a></h2>
+<h2 id="uninstall-pmm-ha">Uninstall PMM HA<a data-markdown-ignore class="headerlink" href="#uninstall-pmm-ha" title="Permanent link">&para;</a></h2>
 <p>When uninstalling PMM HA, make sure to follow this exact order.    Uninstalling out of sequence leaves orphaned resources that cannot be auto-cleaned.</p>
-<h3 id="step-1-remove-pmm-ha-deployment">Step 1: Remove PMM HA deployment<a class="headerlink" href="#step-1-remove-pmm-ha-deployment" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm
+<h3 id="step-1-remove-pmm-ha-deployment">Step 1: Remove PMM HA deployment<a data-markdown-ignore class="headerlink" href="#step-1-remove-pmm-ha-deployment" title="Permanent link">&para;</a></h3>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>pmm-ha<span class="w"> </span>--namespace<span class="w"> </span>pmm
 </code></pre></div>
-<h3 id="step-2-wait-for-operator-cleanup">Step 2: Wait for operator cleanup<a class="headerlink" href="#step-2-wait-for-operator-cleanup" title="Permanent link">&para;</a></h3>
+<h3 id="step-2-wait-for-operator-cleanup">Step 2: Wait for operator cleanup<a data-markdown-ignore class="headerlink" href="#step-2-wait-for-operator-cleanup" title="Permanent link">&para;</a></h3>
 <p>Operators automatically remove managed resources. Wait for completion:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Wait for VictoriaMetrics resources</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Wait for VictoriaMetrics resources</span>
 kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span>delete<span class="w"> </span>vmcluster<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-l<span class="w"> </span>app.kubernetes.io/instance<span class="o">=</span>pmm-ha<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-n<span class="w"> </span>pmm<span class="w"> </span>--timeout<span class="o">=</span>300s
@@ -19231,27 +19231,27 @@ kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </sp
 <span class="w">  </span>-n<span class="w"> </span>pmm<span class="w"> </span>--timeout<span class="o">=</span>300s
 </code></pre></div>
 <p>If wait times out, check status:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgrescluster,clickhouseinstallation<span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgrescluster,clickhouseinstallation<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
-<h3 id="step-3-remove-operators">Step 3: Remove operators<a class="headerlink" href="#step-3-remove-operators" title="Permanent link">&para;</a></h3>
+<h3 id="step-3-remove-operators">Step 3: Remove operators<a data-markdown-ignore class="headerlink" href="#step-3-remove-operators" title="Permanent link">&para;</a></h3>
 <p>Based on how you installed the operators:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="9:2"><input checked="checked" id="__tabbed_9_1" name="__tabbed_9" type="radio" /><input id="__tabbed_9_2" name="__tabbed_9" type="radio" /><div class="tabbed-labels"><label for="__tabbed_9_1">Installed via pmm-ha-dependencies chart</label><label for="__tabbed_9_2">Installed manually</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="9:2"><input checked="checked" id="__tabbed_9_1" name="__tabbed_9" type="radio" /><input id="__tabbed_9_2" name="__tabbed_9" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_9_1">Installed via pmm-ha-dependencies chart</label><label for="__tabbed_9_2">Installed manually</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>pmm-operators<span class="w"> </span>--namespace<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>pmm-operators<span class="w"> </span>--namespace<span class="w"> </span>pmm
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>victoria-metrics-operator<span class="w"> </span>--namespace<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>uninstall<span class="w"> </span>victoria-metrics-operator<span class="w"> </span>--namespace<span class="w"> </span>pmm
 helm<span class="w"> </span>uninstall<span class="w"> </span>clickhouse-operator<span class="w"> </span>--namespace<span class="w"> </span>pmm
 helm<span class="w"> </span>uninstall<span class="w"> </span>postgres-operator<span class="w"> </span>--namespace<span class="w"> </span>pmm
 </code></pre></div>
 </div>
 </div>
 </div>
-<h4 id="step-4-optional-delete-crds">Step 4: (Optional) Delete CRDs<a class="headerlink" href="#step-4-optional-delete-crds" title="Permanent link">&para;</a></h4>
+<h4 id="step-4-optional-delete-crds">Step 4: (Optional) Delete CRDs<a data-markdown-ignore class="headerlink" href="#step-4-optional-delete-crds" title="Permanent link">&para;</a></h4>
 <p>CRDs are cluster-wide. This deletes <strong>all</strong> resources of these types in <strong>all</strong> namespaces. Only proceed if you&rsquo;re removing these operators entirely from the cluster:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Verify no other resources exist first</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Verify no other resources exist first</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>vmcluster,postgrescluster,clickhouseinstallation<span class="w"> </span>--all-namespaces
 
 <span class="c1"># If clear, delete CRDs</span>
@@ -19259,23 +19259,23 @@ kubectl<span class="w"> </span>delete<span class="w"> </span><span class="k">$(<
 kubectl<span class="w"> </span>delete<span class="w"> </span><span class="k">$(</span>kubectl<span class="w"> </span>get<span class="w"> </span>crds<span class="w"> </span>-o<span class="w"> </span>name<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>clickhouse<span class="k">)</span>
 kubectl<span class="w"> </span>delete<span class="w"> </span><span class="k">$(</span>kubectl<span class="w"> </span>get<span class="w"> </span>crds<span class="w"> </span>-o<span class="w"> </span>name<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s2">&quot;(postgres-operator|perconapg)&quot;</span><span class="k">)</span>
 </code></pre></div>
-<h3 id="step-5-optional-delete-data">Step 5: (Optional) Delete data<a class="headerlink" href="#step-5-optional-delete-data" title="Permanent link">&para;</a></h3>
+<h3 id="step-5-optional-delete-data">Step 5: (Optional) Delete data<a data-markdown-ignore class="headerlink" href="#step-5-optional-delete-data" title="Permanent link">&para;</a></h3>
 <div class="admonition warning">
 <p class="admonition-title">Permanent data loss</p>
 <p>This irreversibly deletes all monitoring history, QAN data, dashboards, and configurations.</p>
 </div>
 <p>Choose one option:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Option A: Delete all PVCs in the namespace</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Option A: Delete all PVCs in the namespace</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>pvc<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w">  </span><span class="c1"># Review first</span>
 <span class="c1"># WARNING: This deletes ALL PVCs in the pmm namespace, not just PMM HA</span>
 kubectl<span class="w"> </span>delete<span class="w"> </span>pvc<span class="w"> </span>-n<span class="w"> </span>pmm<span class="w"> </span>--all
 </code></pre></div>
 <p>The encryption key secret survives <code>helm uninstall</code>. Delete it only together with the data it encrypts:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>delete<span class="w"> </span>secret<span class="w"> </span>pg-encryption-key<span class="w"> </span>-n<span class="w"> </span>pmm
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>delete<span class="w"> </span>secret<span class="w"> </span>pg-encryption-key<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
-<h3 id="verify-complete-removal">Verify complete removal<a class="headerlink" href="#verify-complete-removal" title="Permanent link">&para;</a></h3>
+<h3 id="verify-complete-removal">Verify complete removal<a data-markdown-ignore class="headerlink" href="#verify-complete-removal" title="Permanent link">&para;</a></h3>
 <p>After uninstalling, verify all resources are removed:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check for remaining PMM resources</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check for remaining PMM resources</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>all<span class="w"> </span>-n<span class="w"> </span>pmm
 
 <span class="c1"># Check for remaining CRDs (if you deleted them)</span>
@@ -19284,13 +19284,13 @@ kubectl<span class="w"> </span>get<span class="w"> </span>crds<span class="w"> <
 <span class="c1"># Check for remaining PVCs</span>
 kubectl<span class="w"> </span>get<span class="w"> </span>pvc<span class="w"> </span>-n<span class="w"> </span>pmm
 </code></pre></div>
-<h2 id="get-help">Get help<a class="headerlink" href="#get-help" title="Permanent link">&para;</a></h2>
+<h2 id="get-help">Get help<a data-markdown-ignore class="headerlink" href="#get-help" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://per.co.na/PMM3_forums">PMM Community Forums</a> </li>
 <li><a href="https://www.percona.com/services/support">Contact Percona Support</a> </li>
 <li><a href="https://perconadev.atlassian.net/jira/software/c/projects/PMM/issues/">Report bugs or technical issues</a></li>
 </ul>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <p>When a new PMM release is available, <a href="../pmm-upgrade/upgrade_helm_ha.html">upgrade PMM HA Cluster using Helm</a>. Upgrading HA clusters is not supported before PMM 3.10.0 and <code>percona/pmm-ha</code> chart 1.8.0.</p>
 
 

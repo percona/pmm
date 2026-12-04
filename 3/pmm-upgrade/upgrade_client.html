@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_client.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_client.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/pmm-upgrade/upgrade_client.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16278,46 +16278,46 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="upgrade-pmm-client">Upgrade PMM Client<a class="headerlink" href="#upgrade-pmm-client" title="Permanent link">&para;</a></h1>
+<h1 id="upgrade-pmm-client">Upgrade PMM Client<a data-markdown-ignore class="headerlink" href="#upgrade-pmm-client" title="Permanent link">&para;</a></h1>
 <p class="power-number">There are two primary methods to update PMM Clients, depending on your initial installation method:</p>
 <ol>
 <li>Using your operating system&rsquo;s package manager</li>
 <li>Updating from a tarball</li>
 </ol>
-<h3 id="1-package-manager-method">1. Package Manager method<a class="headerlink" href="#1-package-manager-method" title="Permanent link">&para;</a></h3>
+<h3 id="1-package-manager-method">1. Package Manager method<a data-markdown-ignore class="headerlink" href="#1-package-manager-method" title="Permanent link">&para;</a></h3>
 <p>The package manager method is generally more convenient and efficient. Percona provides the <a href="https://docs.percona.com/percona-software-repositories/installing.html">percona-release</a> package, which helps you install Percona software, including PMM Client. PMM Client is available from the <code>pmm-client</code> repository.</p>
 <p>To deploy a new version of the Client via package manager, simply replace the currently installed package with the latest version of the PMM Client or with a specific version.</p>
-<h4 id="install-the-latest-pmm-client-version">Install the latest PMM Client version<a class="headerlink" href="#install-the-latest-pmm-client-version" title="Permanent link">&para;</a></h4>
+<h4 id="install-the-latest-pmm-client-version">Install the latest PMM Client version<a data-markdown-ignore class="headerlink" href="#install-the-latest-pmm-client-version" title="Permanent link">&para;</a></h4>
 <p>Run the commands below to install the latest PMM Client version via package manager and keep your existing Client configuration during the update process.</p>
 <p>For example, to install the latest version of the PMM Client on Red Hat or its derivatives:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Debian-based</label><label for="__tabbed_1_2">Red Hat-based</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Debian-based</label><label for="__tabbed_1_2">Red Hat-based</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>percona-release<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>pmm3-client
+<div class="language-sh highlight"><pre><span></span><code>percona-release<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>pmm3-client
 apt<span class="w"> </span>update
 apt<span class="w"> </span>install<span class="w"> </span>pmm-client
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>percona-release<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>pmm3-client
+<div class="language-sh highlight"><pre><span></span><code>percona-release<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>pmm3-client
 yum<span class="w"> </span>update<span class="w"> </span>pmm-client
 </code></pre></div>
 </div>
 </div>
 </div>
-<h4 id="deploy-a-specific-version">Deploy a specific version<a class="headerlink" href="#deploy-a-specific-version" title="Permanent link">&para;</a></h4>
+<h4 id="deploy-a-specific-version">Deploy a specific version<a data-markdown-ignore class="headerlink" href="#deploy-a-specific-version" title="Permanent link">&para;</a></h4>
 <p>To deploy a specific version of the PMM Client via package manager, check the available versions and then provide the full name of the package. For example:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Red Hat-based</label><label for="__tabbed_2_2">Debian-based</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">Red Hat-based</label><label for="__tabbed_2_2">Debian-based</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>yum<span class="w"> </span>--showduplicates<span class="w"> </span>search<span class="w"> </span>pmm-client
+<div class="language-sh highlight"><pre><span></span><code>yum<span class="w"> </span>--showduplicates<span class="w"> </span>search<span class="w"> </span>pmm-client
 pmm-client-3.0.0-6.el9.x86_64<span class="w"> </span>:<span class="w"> </span>Percona<span class="w"> </span>Monitoring<span class="w"> </span>and<span class="w"> </span>Management<span class="w"> </span>Client<span class="w"> </span><span class="o">(</span>pmm-agent<span class="o">)</span>
 pmm-client-3.0.1-6.el9.x86_64<span class="w"> </span>:<span class="w"> </span>Percona<span class="w"> </span>Monitoring<span class="w"> </span>and<span class="w"> </span>Management<span class="w"> </span>Client<span class="w"> </span><span class="o">(</span>pmm-agent<span class="o">)</span>
 yum<span class="w"> </span>update<span class="w"> </span>pmm-client-3.0.1-6.el9.x86_64
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>apt-cache<span class="w"> </span>madison<span class="w"> </span>pmm-client
+<div class="language-sh highlight"><pre><span></span><code>apt-cache<span class="w"> </span>madison<span class="w"> </span>pmm-client
 pmm-client<span class="w"> </span><span class="p">|</span><span class="w"> </span><span class="m">3</span>.1.0-6.jammy<span class="w"> </span><span class="p">|</span><span class="w"> </span>http://repo.percona.com/pmm-client/apt<span class="w"> </span>jammy/main<span class="w"> </span>amd64<span class="w"> </span>Packages
 pmm-client<span class="w"> </span><span class="p">|</span><span class="w"> </span><span class="m">3</span>.0.0-6.jammy<span class="w"> </span><span class="p">|</span><span class="w"> </span>http://repo.percona.com/pmm-client/apt<span class="w"> </span>jammy/main<span class="w"> </span>amd64<span class="w"> </span>Packages
 apt<span class="w"> </span>install<span class="w"> </span>pmm-client<span class="o">=</span><span class="m">3</span>.0.1-6.jammy
@@ -16325,7 +16325,7 @@ apt<span class="w"> </span>install<span class="w"> </span>pmm-client<span class=
 </div>
 </div>
 </div>
-<h3 id="2-tarball-method">2. Tarball method<a class="headerlink" href="#2-tarball-method" title="Permanent link">&para;</a></h3>
+<h3 id="2-tarball-method">2. Tarball method<a data-markdown-ignore class="headerlink" href="#2-tarball-method" title="Permanent link">&para;</a></h3>
 <p class="power-number">If you initially installed the PMM Client from a tarball, you can update it by replacing the currently installed package with the latest version:</p>
 <ol>
 <li><a href="https://www.percona.com/downloads">Download</a> <code>tar.gz</code> with <code>pmm-client</code>.</li>

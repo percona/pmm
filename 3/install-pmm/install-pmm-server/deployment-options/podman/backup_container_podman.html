@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/backup_container_podman.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/backup_container_podman.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/podman/backup_container_podman.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16274,7 +16274,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="back-up-pmm-server-podman-container">Back up PMM Server Podman container<a class="headerlink" href="#back-up-pmm-server-podman-container" title="Permanent link">&para;</a></h1>
+<h1 id="back-up-pmm-server-podman-container">Back up PMM Server Podman container<a data-markdown-ignore class="headerlink" href="#back-up-pmm-server-podman-container" title="Permanent link">&para;</a></h1>
 <p>Create a backup of your PMM Server data to protect against data loss, prepare for upgrades, or migrate to another system.</p>
 <details class="info">
 <summary>Summary</summary>
@@ -16283,47 +16283,47 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Export the data volume to a backup file</li>
 </ul>
 </details>
-<h2 id="backing-up-grafana-plugins">Backing up Grafana plugins<a class="headerlink" href="#backing-up-grafana-plugins" title="Permanent link">&para;</a></h2>
+<h2 id="backing-up-grafana-plugins">Backing up Grafana plugins<a data-markdown-ignore class="headerlink" href="#backing-up-grafana-plugins" title="Permanent link">&para;</a></h2>
 <p>Grafana plugins have been moved to the <code>/srv</code> directory since PMM 2.23.0. So if you are upgrading PMM from a version before 2.23.0 and have installed additional plugins, you&rsquo;ll need to reinstall them after the upgrade.</p>
 <p>To check used Grafana plugins:
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-server<span class="w"> </span>ls<span class="w"> </span>-l<span class="w"> </span>/var/lib/grafana/plugins
+<div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-t<span class="w"> </span>pmm-server<span class="w"> </span>ls<span class="w"> </span>-l<span class="w"> </span>/var/lib/grafana/plugins
 </code></pre></div></p>
-<h2 id="back-up-procedure">Back up procedure<a class="headerlink" href="#back-up-procedure" title="Permanent link">&para;</a></h2>
+<h2 id="back-up-procedure">Back up procedure<a data-markdown-ignore class="headerlink" href="#back-up-procedure" title="Permanent link">&para;</a></h2>
 <p class="power-number">To back up your PMM Server container:</p>
 <ol>
 <li>
 <p>Stop the PMM Server service:</p>
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>pmm-server
 </code></pre></div>
 </li>
 <li>
 <p>Wait for the container to fully stop:</p>
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--condition<span class="o">=</span>stopped<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">true</span>
+<div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--condition<span class="o">=</span>stopped<span class="w"> </span>pmm-server<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">true</span>
 sleep<span class="w"> </span><span class="m">30</span>
 </code></pre></div>
 </li>
 <li>
 <p>Export the data volume to a backup file. If you changed the default name in the <code>PMM_VOLUME_NAME</code> environment variable, use that name after export instead of <code>pmm-server</code> (which is the default volume name):</p>
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span>volume<span class="w"> </span><span class="nb">export</span><span class="w"> </span>pmm-server<span class="w"> </span>--output<span class="w"> </span>pmm-server-backup.tar
+<div class="language-sh highlight"><pre><span></span><code>podman<span class="w"> </span>volume<span class="w"> </span><span class="nb">export</span><span class="w"> </span>pmm-server<span class="w"> </span>--output<span class="w"> </span>pmm-server-backup.tar
 </code></pre></div>
 </li>
 <li>
 <p>Verify the backup file was created successfully:
-    <div class="highlight"><pre><span></span><code>ls<span class="w"> </span>-lh<span class="w"> </span>pmm-server-backup.tar
+    <div class="language-sh highlight"><pre><span></span><code>ls<span class="w"> </span>-lh<span class="w"> </span>pmm-server-backup.tar
 </code></pre></div></p>
 </li>
 <li>
 <p>Store the backup in a secure location, preferably outside the current server.</p>
 </li>
 </ol>
-<h2 id="backup-storage-recommendations">Backup storage recommendations<a class="headerlink" href="#backup-storage-recommendations" title="Permanent link">&para;</a></h2>
+<h2 id="backup-storage-recommendations">Backup storage recommendations<a data-markdown-ignore class="headerlink" href="#backup-storage-recommendations" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Store backups in a location separate from the PMM Server host</li>
 <li>Implement automated rotation of backups to manage disk space</li>
 <li>Consider encrypting backups containing sensitive monitoring data</li>
 <li>Test restores periodically to verify backup integrity</li>
 </ul>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="restore_container_podman.html">Restore PMM Server Podman container</a> </li>
 <li><a href="remove_container_podman.html">Remove PMM Server Podman container</a> </li>

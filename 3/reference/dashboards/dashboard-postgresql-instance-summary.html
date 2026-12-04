@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-instance-summary.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-instance-summary.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-postgresql-instance-summary.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16380,29 +16380,29 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="postgresql-instance-summary">PostgreSQL Instance Summary<a class="headerlink" href="#postgresql-instance-summary" title="Permanent link">&para;</a></h1>
+<h1 id="postgresql-instance-summary">PostgreSQL Instance Summary<a data-markdown-ignore class="headerlink" href="#postgresql-instance-summary" title="Permanent link">&para;</a></h1>
 <p>This dashboard shows a detailed overview of a single PostgreSQL instance, monitor its performance metrics, and dive deep into query activity.</p>
 <p>This is essential for database administrators who need to troubleshoot specific PostgreSQL services, analyze query performance, investigate connection issues, or monitor database activity patterns. </p>
 <p>Start here when you need to focus on one specific PostgreSQL instance, investigate slow queries, check connection usage, or analyze database-specific performance trends.</p>
 <p><img alt="PMM_PostgreSQL_Instance_Summary" src="../../images/PMM_PostgreSQL_Instance_Summary.png" /></p>
-<h2 id="service">Service<a class="headerlink" href="#service" title="Permanent link">&para;</a></h2>
+<h2 id="service">Service<a data-markdown-ignore class="headerlink" href="#service" title="Permanent link">&para;</a></h2>
 <p>Shows essential information about your PostgreSQL instance including service name, version, uptime in days, and the server hostname. The server name is clickable to navigate to detailed node monitoring. This gives you quick access to basic instance identification and health information.</p>
-<h2 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
+<h2 id="connections">Connections<a data-markdown-ignore class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>
 <p>Shows current connection counts with total open connections and currently active connections highlighted. Monitor this to ensure you&rsquo;re not approaching connection limits. High connection counts may indicate connection pooling issues or application problems.</p>
-<h2 id="slow-queries">Slow Queries<a class="headerlink" href="#slow-queries" title="Permanent link">&para;</a></h2>
+<h2 id="slow-queries">Slow Queries<a data-markdown-ignore class="headerlink" href="#slow-queries" title="Permanent link">&para;</a></h2>
 <p>Shows the count of queries that exceeded your configured slow query threshold over the selected time range. Focus on reducing this number, considering that high slow query counts indicate performance problems that need query optimization or indexing improvements.</p>
-<h2 id="connections-overview">Connections Overview<a class="headerlink" href="#connections-overview" title="Permanent link">&para;</a></h2>
+<h2 id="connections-overview">Connections Overview<a data-markdown-ignore class="headerlink" href="#connections-overview" title="Permanent link">&para;</a></h2>
 <p>Shows connection trends over time broken down by connection state (active, idle, etc.) with a total connections line. Watch for spikes in total connections or unusual patterns. Sudden increases may indicate application issues or connection leaks.</p>
-<h2 id="connections-per-database">Connections per Database<a class="headerlink" href="#connections-per-database" title="Permanent link">&para;</a></h2>
+<h2 id="connections-per-database">Connections per Database<a data-markdown-ignore class="headerlink" href="#connections-per-database" title="Permanent link">&para;</a></h2>
 <p>Shows the distribution of connections across different databases in your PostgreSQL instance as a donut chart. </p>
 <p>Use this to identify which databases consume the most connections. Uneven distribution may indicate workload imbalances or specific database issues.</p>
-<h2 id="qps-queries-per-second">QPS (Queries Per Second)<a class="headerlink" href="#qps-queries-per-second" title="Permanent link">&para;</a></h2>
+<h2 id="qps-queries-per-second">QPS (Queries Per Second)<a data-markdown-ignore class="headerlink" href="#qps-queries-per-second" title="Permanent link">&para;</a></h2>
 <p>Shows the top 5 databases by transaction commit rate, indicating query throughput. Monitor this to understand your workload patterns. Consistent QPS indicates steady performance while spikes may require investigation.</p>
-<h2 id="number-of-locks">Number of Locks<a class="headerlink" href="#number-of-locks" title="Permanent link">&para;</a></h2>
+<h2 id="number-of-locks">Number of Locks<a data-markdown-ignore class="headerlink" href="#number-of-locks" title="Permanent link">&para;</a></h2>
 <p>Shows current lock counts by lock type and database over time. Watch for lock spikes or sustained high lock counts as these can indicate lock contention issues, long-running transactions, or deadlock situations that need attention.</p>
-<h2 id="tuples">Tuples<a class="headerlink" href="#tuples" title="Permanent link">&para;</a></h2>
+<h2 id="tuples">Tuples<a data-markdown-ignore class="headerlink" href="#tuples" title="Permanent link">&para;</a></h2>
 <p>Shows tuple operation rates (fetched, returned, inserted, updated, deleted) as horizontal bar gauges. Use this to understand your database activity patterns. High fetch-to-return ratios may indicate inefficient queries reading more data than needed.</p>
-<h2 id="queries">Queries<a class="headerlink" href="#queries" title="Permanent link">&para;</a></h2>
+<h2 id="queries">Queries<a data-markdown-ignore class="headerlink" href="#queries" title="Permanent link">&para;</a></h2>
 <p>Shows a detailed table of recent queries with execution times, sorted by performance. Focus optimization efforts on queries with the highest execution times. This table helps you identify specific slow queries that need indexing or rewriting for better performance.</p>
 
 

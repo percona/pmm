@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/env_var.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/env_var.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/env_var.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16976,11 +16976,11 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="configure-environment-variables-for-pmm-server">Configure environment variables for PMM Server<a class="headerlink" href="#configure-environment-variables-for-pmm-server" title="Permanent link">&para;</a></h1>
+<h1 id="configure-environment-variables-for-pmm-server">Configure environment variables for PMM Server<a data-markdown-ignore class="headerlink" href="#configure-environment-variables-for-pmm-server" title="Permanent link">&para;</a></h1>
 <p>Configure PMM Server behavior by setting environment variables when running the Docker container. This allows you to customize performance, storage, features, and other settings without modifying configuration files.</p>
-<h2 id="use-environment-variables">Use environment variables<a class="headerlink" href="#use-environment-variables" title="Permanent link">&para;</a></h2>
+<h2 id="use-environment-variables">Use environment variables<a data-markdown-ignore class="headerlink" href="#use-environment-variables" title="Permanent link">&para;</a></h2>
 <p>Configure PMM Server by setting Docker container environment variables using the <code>-e var=value</code> syntax:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--detach<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -16990,15 +16990,15 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <span class="w">  </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>percona/pmm-server:3
 </code></pre></div>
-<h3 id="run-the-examples-on-an-existing-installation">Run the examples on an existing installation<a class="headerlink" href="#run-the-examples-on-an-existing-installation" title="Permanent link">&para;</a></h3>
+<h3 id="run-the-examples-on-an-existing-installation">Run the examples on an existing installation<a data-markdown-ignore class="headerlink" href="#run-the-examples-on-an-existing-installation" title="Permanent link">&para;</a></h3>
 <p>The examples on this page create a container named <code>pmm-server</code> that stores its data in the <code>pmm-data</code> volume. If PMM Server already runs under that name, remove the existing container first so the new one can use the name:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>stop<span class="w"> </span>pmm-server
 docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 </code></pre></div>
 <p>Removing the container doesn&rsquo;t delete your data. If the existing container uses the <code>pmm-data</code> volume, the new container reuses it, so you keep your monitoring data and your current admin password.</p>
 <p>If the existing container uses a host directory or a different volume, replace <code>--volume pmm-data:/srv</code> in the examples with the <code>--volume</code> option of the existing container. Without that change, the new container starts with empty storage and the default admin password. If the existing container uses a <code>--network</code> option, add the same option to the examples.</p>
-<h2 id="core-configuration-variables">Core configuration variables<a class="headerlink" href="#core-configuration-variables" title="Permanent link">&para;</a></h2>
-<h3 id="performance-storage">Performance &amp; storage<a class="headerlink" href="#performance-storage" title="Permanent link">&para;</a></h3>
+<h2 id="core-configuration-variables">Core configuration variables<a data-markdown-ignore class="headerlink" href="#core-configuration-variables" title="Permanent link">&para;</a></h2>
+<h3 id="performance-storage">Performance &amp; storage<a data-markdown-ignore class="headerlink" href="#performance-storage" title="Permanent link">&para;</a></h3>
 <p>Fine-tune data retention and <a href="../../../../configure-pmm/metrics_res.html">how often PMM collects metrics</a> to balance monitoring detail with resource usage:</p>
 <table>
 <thead>
@@ -17041,7 +17041,7 @@ docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 <p class="admonition-title">Performance impact</p>
 <p>Higher resolution (lower values) provides more detailed metrics but increases storage requirements and system load. For high-traffic production environments, consider increasing these values.</p>
 </div>
-<h3 id="built-in-clickhouse-configuration">Built-in ClickHouse configuration<a class="headerlink" href="#built-in-clickhouse-configuration" title="Permanent link">&para;</a></h3>
+<h3 id="built-in-clickhouse-configuration">Built-in ClickHouse configuration<a data-markdown-ignore class="headerlink" href="#built-in-clickhouse-configuration" title="Permanent link">&para;</a></h3>
 <p>Select the configuration profile for the built-in ClickHouse instance </p>
 <table>
 <thead>
@@ -17066,7 +17066,7 @@ docker<span class="w"> </span>rm<span class="w"> </span>pmm-server
 <p>While this configuration attempts to optimize ClickHouse for low-memory environments, we highly recommend users to follow our configuration guide. 
 For details, see <a href="../../../../troubleshoot/qan_issues.html#clickhouse-memory-issues-in-low-memory-environments">ClickHouse memory issues</a>.</p>
 </div>
-<h3 id="feature-controls">Feature controls<a class="headerlink" href="#feature-controls" title="Permanent link">&para;</a></h3>
+<h3 id="feature-controls">Feature controls<a data-markdown-ignore class="headerlink" href="#feature-controls" title="Permanent link">&para;</a></h3>
 <p>Enable or disable specific PMM features:</p>
 <table>
 <thead>
@@ -17119,7 +17119,7 @@ For details, see <a href="../../../../troubleshoot/qan_issues.html#clickhouse-me
 </tr>
 </tbody>
 </table>
-<h3 id="debugging-and-troubleshooting">Debugging and troubleshooting<a class="headerlink" href="#debugging-and-troubleshooting" title="Permanent link">&para;</a></h3>
+<h3 id="debugging-and-troubleshooting">Debugging and troubleshooting<a data-markdown-ignore class="headerlink" href="#debugging-and-troubleshooting" title="Permanent link">&para;</a></h3>
 <p>Use these variables when diagnosing issues with PMM Server:</p>
 <table>
 <thead>
@@ -17146,14 +17146,14 @@ For details, see <a href="../../../../troubleshoot/qan_issues.html#clickhouse-me
 <p class="admonition-title">Production use</p>
 <p>Debug and trace logging can significantly impact performance and generate large log volumes. Use only temporarily when troubleshooting issues.</p>
 </div>
-<h3 id="configure-vmagent-on-pmm-client">Configure vmagent on PMM Client<a class="headerlink" href="#configure-vmagent-on-pmm-client" title="Permanent link">&para;</a></h3>
+<h3 id="configure-vmagent-on-pmm-client">Configure vmagent on PMM Client<a data-markdown-ignore class="headerlink" href="#configure-vmagent-on-pmm-client" title="Permanent link">&para;</a></h3>
 <p>Instead of configuring each client individually, set environment variables once on the PMM Server to automatically apply settings across your entire monitoring infrastructure.</p>
 <p>This centralized approach lets you manage disk usage limits, logging levels, and resource constraints from a single location. </p>
 <p>For instance, PMM Clients can consume up to 1GB of disk space by default, which can quickly exhaust shared volumes in containerized environments like Kubernetes. To avoid storage issues and maintain consistency, configure disk usage limits on the PMM Server that apply to all clients automatically. For most deployments, consider reducing disk usage to 50–100MB per client.</p>
-<h4 id="configure-vmagent-variables">Configure <code>vmagent</code> variables<a class="headerlink" href="#configure-vmagent-variables" title="Permanent link">&para;</a></h4>
+<h4 id="configure-vmagent-variables">Configure <code>vmagent</code> variables<a data-markdown-ignore class="headerlink" href="#configure-vmagent-variables" title="Permanent link">&para;</a></h4>
 <p>Control <code>vmagent</code> behavior on all PMM Clients by setting <code>VMAGENT_*</code> environment variables on PMM Server. </p>
 <p>This gives you centralized control over resource usage, logging, and storage settings without touching individual client deployments.</p>
-<h5 id="essential-variables">Essential variables<a class="headerlink" href="#essential-variables" title="Permanent link">&para;</a></h5>
+<h5 id="essential-variables">Essential variables<a data-markdown-ignore class="headerlink" href="#essential-variables" title="Permanent link">&para;</a></h5>
 <p>These environment variables prevent the most common deployment challenges. For all available configuration options, see <a href="https://docs.victoriametrics.com/#list-of-command-line-flags">Victoria metrics command-line flags</a>.</p>
 <table>
 <thead>
@@ -17217,7 +17217,7 @@ For details, see <a href="../../../../troubleshoot/qan_issues.html#clickhouse-me
 </tr>
 </tbody>
 </table>
-<h5 id="convert-flags-to-environment-variables">Convert flags to environment variables<a class="headerlink" href="#convert-flags-to-environment-variables" title="Permanent link">&para;</a></h5>
+<h5 id="convert-flags-to-environment-variables">Convert flags to environment variables<a data-markdown-ignore class="headerlink" href="#convert-flags-to-environment-variables" title="Permanent link">&para;</a></h5>
 <p><code>Vmagent</code> uses command-line flags for configuration. </p>
 <p>To manage these settings centrally through PMM Server, convert the flags to environment variables using this pattern:</p>
 <ul>
@@ -17225,7 +17225,7 @@ For details, see <a href="../../../../troubleshoot/qan_issues.html#clickhouse-me
 <li>replace hyphens (<code>-</code>)with underscores (<code>_</code>)</li>
 <li>replace dots (<code>.</code>) with underscores (_)</li>
 </ul>
-<h6 id="examples">Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h6>
+<h6 id="examples">Examples<a data-markdown-ignore class="headerlink" href="#examples" title="Permanent link">&para;</a></h6>
 <ul>
 <li>
 <p><code>remoteWrite.maxDiskUsagePerURL</code> &gt; <code>VMAGENT_remoteWrite_maxDiskUsagePerURL</code></p>
@@ -17237,12 +17237,12 @@ For details, see <a href="../../../../troubleshoot/qan_issues.html#clickhouse-me
 <p><code>httpListenAddr</code> &gt; <code>VMAGENT_httpListenAddr</code></p>
 </li>
 </ul>
-<h4 id="common-deployment-scenarios">Common deployment scenarios<a class="headerlink" href="#common-deployment-scenarios" title="Permanent link">&para;</a></h4>
+<h4 id="common-deployment-scenarios">Common deployment scenarios<a data-markdown-ignore class="headerlink" href="#common-deployment-scenarios" title="Permanent link">&para;</a></h4>
 <p>Here are some examples for typical production configurations for different environments. </p>
 <p>Set these variables on PMM Server startup to automatically configure all connected clients.</p>
-<h5 id="kubernetes-with-shared-storage">Kubernetes with shared storage<a class="headerlink" href="#kubernetes-with-shared-storage" title="Permanent link">&para;</a></h5>
+<h5 id="kubernetes-with-shared-storage">Kubernetes with shared storage<a data-markdown-ignore class="headerlink" href="#kubernetes-with-shared-storage" title="Permanent link">&para;</a></h5>
 <p>Optimize for disk space constraints:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--detach<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -17253,9 +17253,9 @@ For details, see <a href="../../../../troubleshoot/qan_issues.html#clickhouse-me
 <span class="w">  </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>percona/pmm-server:3
 </code></pre></div>
-<h5 id="high-traffic-environments">High-traffic environments<a class="headerlink" href="#high-traffic-environments" title="Permanent link">&para;</a></h5>
+<h5 id="high-traffic-environments">High-traffic environments<a data-markdown-ignore class="headerlink" href="#high-traffic-environments" title="Permanent link">&para;</a></h5>
 <p>Balance resource usage with monitoring detail:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--detach<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -17266,9 +17266,9 @@ For details, see <a href="../../../../troubleshoot/qan_issues.html#clickhouse-me
 <span class="w">  </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>percona/pmm-server:3
 </code></pre></div>
-<h5 id="development-and-debugging">Development and debugging<a class="headerlink" href="#development-and-debugging" title="Permanent link">&para;</a></h5>
+<h5 id="development-and-debugging">Development and debugging<a data-markdown-ignore class="headerlink" href="#development-and-debugging" title="Permanent link">&para;</a></h5>
 <p>Enable detailed logging for troubleshooting:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--detach<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -17280,16 +17280,16 @@ For details, see <a href="../../../../troubleshoot/qan_issues.html#clickhouse-me
 <span class="w">  </span>percona/pmm-server:3
 </code></pre></div>
 <p>Configuration changes apply to all connected PMM Clients automatically without requiring restarts.</p>
-<h4 id="verify-configuration">Verify configuration<a class="headerlink" href="#verify-configuration" title="Permanent link">&para;</a></h4>
+<h4 id="verify-configuration">Verify configuration<a data-markdown-ignore class="headerlink" href="#verify-configuration" title="Permanent link">&para;</a></h4>
 <p>To confirm that centralized configuration is working, check that <code>vmagent</code> is running and using the expected settings:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Check vmagent process exists</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="c1"># Check vmagent process exists</span>
 pidof<span class="w"> </span>vmagent
 
 <span class="c1"># Verify environment variables are applied</span>
 cat<span class="w"> </span>/proc/<span class="k">$(</span>pidof<span class="w"> </span>vmagent<span class="k">)</span>/environ<span class="w"> </span><span class="p">|</span><span class="w"> </span>tr<span class="w"> </span><span class="s1">&#39;\0&#39;</span><span class="w"> </span><span class="s1">&#39;\n&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>VMAGENT
 </code></pre></div>
-<h2 id="advanced-configuration">Advanced configuration<a class="headerlink" href="#advanced-configuration" title="Permanent link">&para;</a></h2>
-<h3 id="network-configuration">Network configuration<a class="headerlink" href="#network-configuration" title="Permanent link">&para;</a></h3>
+<h2 id="advanced-configuration">Advanced configuration<a data-markdown-ignore class="headerlink" href="#advanced-configuration" title="Permanent link">&para;</a></h2>
+<h3 id="network-configuration">Network configuration<a data-markdown-ignore class="headerlink" href="#network-configuration" title="Permanent link">&para;</a></h3>
 <p>Control how PMM Server presents itself on the network:</p>
 <table>
 <thead>
@@ -17309,13 +17309,13 @@ cat<span class="w"> </span>/proc/<span class="k">$(</span>pidof<span class="w"> 
 </tr>
 </tbody>
 </table>
-<h3 id="database-connections">Database connections<a class="headerlink" href="#database-connections" title="Permanent link">&para;</a></h3>
+<h3 id="database-connections">Database connections<a data-markdown-ignore class="headerlink" href="#database-connections" title="Permanent link">&para;</a></h3>
 <p>Configure connections to external database services:</p>
 <p>| Variable | Purpose |
 | <code>PMM_CLICKHOUSE_CONFIG</code> | Set to <code>low-memory</code> to activate the built-in ClickHouse profile optimized for hosts with less than 16 GB RAM. Omit or set to <code>default</code> for standard deployments. See <a href="../../../../troubleshoot/qan_issues.html#clickhouse-memory-issues-in-low-memory-environments">ClickHouse memory issues</a>. |
 | <code>PMM_CLICKHOUSE_*</code> | ClickHouse connection settings |
 | <code>PMM_POSTGRES_*</code> | PostgreSQL connection settings |</p>
-<h3 id="credentials-as-files">Credentials as files<a class="headerlink" href="#credentials-as-files" title="Permanent link">&para;</a></h3>
+<h3 id="credentials-as-files">Credentials as files<a data-markdown-ignore class="headerlink" href="#credentials-as-files" title="Permanent link">&para;</a></h3>
 <p>Use these variables to provide PMM Server&rsquo;s credentials in files instead of environment variables. To choose the credentials and name their files, <a href="../../../../admin/security/credentials_as_files.html">provide PMM Server credentials in files</a>.</p>
 <table>
 <thead>
@@ -17335,7 +17335,7 @@ cat<span class="w"> </span>/proc/<span class="k">$(</span>pidof<span class="w"> 
 </tr>
 </tbody>
 </table>
-<h3 id="ha-variables">HA variables<a class="headerlink" href="#ha-variables" title="Permanent link">&para;</a></h3>
+<h3 id="ha-variables">HA variables<a data-markdown-ignore class="headerlink" href="#ha-variables" title="Permanent link">&para;</a></h3>
 <p>These variables run PMM Server nodes as a <a href="../../../HA-clustered.html">PMM HA Cluster</a>. The <a href="../../../install-HA-clustered.html">PMM HA Helm chart</a> sets them for you. Leave them unchanged in <code>pmmEnv</code>, because changing them can break the cluster.</p>
 <table>
 <thead>
@@ -17379,7 +17379,7 @@ cat<span class="w"> </span>/proc/<span class="k">$(</span>pidof<span class="w"> 
 <p class="admonition-title">All HA nodes must share one encryption key</p>
 <p>Every node must use the same encryption key, or PMM stops monitoring the services whose credentials it can&rsquo;t decrypt. The Helm chart manages the shared key for you. If you set up HA nodes yourself, see <a href="../../../../admin/security/data_encryption.html#ha-clusters-use-the-same-key-on-every-node">HA clusters: use the same key on every node</a>.</p>
 </div>
-<h3 id="nomad-garbage-collection-gc-settings">Nomad Garbage Collection (GC) settings<a class="headerlink" href="#nomad-garbage-collection-gc-settings" title="Permanent link">&para;</a></h3>
+<h3 id="nomad-garbage-collection-gc-settings">Nomad Garbage Collection (GC) settings<a data-markdown-ignore class="headerlink" href="#nomad-garbage-collection-gc-settings" title="Permanent link">&para;</a></h3>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>To enable Nomad, you must set <strong>both</strong> <code>PMM_ENABLE_NOMAD=1</code> and <code>PMM_PUBLIC_ADDRESS=&lt;your-pmm-server-address&gt;</code>. Setting <code>PMM_ENABLE_NOMAD=1</code> alone is not sufficient — without a public address, Nomad does not start. See <a href="../../../../reference/nomad.html#set-a-public-address">Configure Nomad</a> for details.</p>
@@ -17424,7 +17424,7 @@ Use these settings to control resource cleanup and usage, and keep your producti
 </tbody>
 </table>
 <p>For example:</p>
-<div class="highlight"><pre><span></span><code><span class="w">  </span>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code><span class="w">  </span>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--detach<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -17438,7 +17438,7 @@ Use these settings to control resource cleanup and usage, and keep your producti
 <span class="w">    </span>percona/pmm-server:3
 </code></pre></div>
 <p>For parameter details, see <a href="https://developer.hashicorp.com/nomad/docs/manage/garbage-collection#client-side-garbage-collection">Nomad client garbage collection documentation</a>.</p>
-<h3 id="supported-external-variables">Supported external variables<a class="headerlink" href="#supported-external-variables" title="Permanent link">&para;</a></h3>
+<h3 id="supported-external-variables">Supported external variables<a data-markdown-ignore class="headerlink" href="#supported-external-variables" title="Permanent link">&para;</a></h3>
 <p>PMM Server passes these variables to integrated components:</p>
 <ul>
 <li><strong>Grafana</strong>: All <code>GF_*</code> variables, such as <code>GF_AUTH_ANONYMOUS_ENABLED</code>. Set this to <code>true</code> to let visitors view your dashboards without signing in. These visitors can&rsquo;t use PMM features such as Query Analytics.</li>
@@ -17446,13 +17446,13 @@ Use these settings to control resource cleanup and usage, and keep your producti
 <li><strong>Kubernetes</strong>: All <code>KUBERNETES_*</code> variables</li>
 <li><strong>System variables</strong>: Standard variables like <code>HOME</code>, <code>PATH</code>, etc.</li>
 </ul>
-<h2 id="preview-variables">Preview variables<a class="headerlink" href="#preview-variables" title="Permanent link">&para;</a></h2>
+<h2 id="preview-variables">Preview variables<a data-markdown-ignore class="headerlink" href="#preview-variables" title="Permanent link">&para;</a></h2>
 <p>PMM also includes preview variables, for example to connect to an external ClickHouse instance. They&rsquo;re still in development and can change. For the full list, see <a href="preview_env_var.html">Preview environment variables</a>.</p>
 <div class="admonition caution">
 <p class="admonition-title">For testing only</p>
 <p>Preview variables aren&rsquo;t supported in production. Use them for testing only.</p>
 </div>
-<h3 id="variables-for-migrating-from-pmm-v2-to-pmm-v3">Variables for migrating from PMM v2 to PMM v3<a class="headerlink" href="#variables-for-migrating-from-pmm-v2-to-pmm-v3" title="Permanent link">&para;</a></h3>
+<h3 id="variables-for-migrating-from-pmm-v2-to-pmm-v3">Variables for migrating from PMM v2 to PMM v3<a data-markdown-ignore class="headerlink" href="#variables-for-migrating-from-pmm-v2-to-pmm-v3" title="Permanent link">&para;</a></h3>
 <p>PMM v3 introduces several important changes to improve consistency and clarity. When migrating from PMM v2 to PMM v3, you&rsquo;ll need to update your environment variables to match the new naming convention: </p>
 <p>For example:</p>
 <ul>
@@ -17460,10 +17460,10 @@ Use these settings to control resource cleanup and usage, and keep your producti
 <li><code>METRICS_RESOLUTION_HR</code> → <code>PMM_METRICS_RESOLUTION_HR</code></li>
 </ul>
 <p>To see the full lists of variable name changes between PMM v2 and PMM v3, see the <a href="../../../../pmm-upgrade/migrating_from_pmm_2.html#variables-for-migrating-from-pmm-v2-to-pmm-v3">Migration guide</a>.</p>
-<h2 id="common-configuration-examples">Common configuration examples<a class="headerlink" href="#common-configuration-examples" title="Permanent link">&para;</a></h2>
-<h3 id="high-traffic-production-server">High-traffic production server<a class="headerlink" href="#high-traffic-production-server" title="Permanent link">&para;</a></h3>
+<h2 id="common-configuration-examples">Common configuration examples<a data-markdown-ignore class="headerlink" href="#common-configuration-examples" title="Permanent link">&para;</a></h2>
+<h3 id="high-traffic-production-server">High-traffic production server<a data-markdown-ignore class="headerlink" href="#high-traffic-production-server" title="Permanent link">&para;</a></h3>
 <p>For environments with many monitored systems, increase collection intervals and retention:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--detach<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -17475,9 +17475,9 @@ Use these settings to control resource cleanup and usage, and keep your producti
 <span class="w">  </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>percona/pmm-server:3
 </code></pre></div>
-<h3 id="development-environment">Development environment<a class="headerlink" href="#development-environment" title="Permanent link">&para;</a></h3>
+<h3 id="development-environment">Development environment<a data-markdown-ignore class="headerlink" href="#development-environment" title="Permanent link">&para;</a></h3>
 <p>For testing and development, you might want debugging enabled:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--detach<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -17488,9 +17488,9 @@ Use these settings to control resource cleanup and usage, and keep your producti
 <span class="w">  </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>percona/pmm-server:3
 </code></pre></div>
-<h3 id="restricted-features">Restricted features<a class="headerlink" href="#restricted-features" title="Permanent link">&para;</a></h3>
+<h3 id="restricted-features">Restricted features<a data-markdown-ignore class="headerlink" href="#restricted-features" title="Permanent link">&para;</a></h3>
 <p>To disable certain features for security or policy reasons:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--detach<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--restart<span class="w"> </span>always<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--publish<span class="w"> </span><span class="m">443</span>:8443<span class="w"> </span><span class="se">\</span>
@@ -17501,7 +17501,7 @@ Use these settings to control resource cleanup and usage, and keep your producti
 <span class="w">  </span>--name<span class="w"> </span>pmm-server<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>percona/pmm-server:3
 </code></pre></div>
-<h2 id="related-topic">Related topic<a class="headerlink" href="#related-topic" title="Permanent link">&para;</a></h2>
+<h2 id="related-topic">Related topic<a data-markdown-ignore class="headerlink" href="#related-topic" title="Permanent link">&para;</a></h2>
 <p><a href="preview_env_var.html">Preview environment variables</a></p>
 
 

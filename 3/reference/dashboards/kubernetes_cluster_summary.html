@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/kubernetes_cluster_summary.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/kubernetes_cluster_summary.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/kubernetes_cluster_summary.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16790,58 +16790,58 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="kubernetes-cluster-overview">Kubernetes Cluster Overview<a class="headerlink" href="#kubernetes-cluster-overview" title="Permanent link">&para;</a></h1>
+<h1 id="kubernetes-cluster-overview">Kubernetes Cluster Overview<a data-markdown-ignore class="headerlink" href="#kubernetes-cluster-overview" title="Permanent link">&para;</a></h1>
 <p>This dashboard provides a comprehensive view of your Kubernetes cluster&rsquo;s health, resource utilization, and workload status.</p>
 <p><img alt="Kubernetes Cluster Overview dashboard" src="../../images/PMM_K8s_volume.png" /></p>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>The overview section displays critical cluster metrics including node count, pod status, CPU and memory capacity, and resource utilization percentages. These metrics update in real-time to help you quickly assess cluster health and identify potential issues.</p>
-<h3 id="total-nodes">Total Nodes<a class="headerlink" href="#total-nodes" title="Permanent link">&para;</a></h3>
+<h3 id="total-nodes">Total Nodes<a data-markdown-ignore class="headerlink" href="#total-nodes" title="Permanent link">&para;</a></h3>
 <p>Displays the total number of nodes in the Kubernetes cluster. This metric helps you track cluster size and capacity planning.</p>
-<h3 id="not-ready-nodes">Not Ready Nodes<a class="headerlink" href="#not-ready-nodes" title="Permanent link">&para;</a></h3>
+<h3 id="not-ready-nodes">Not Ready Nodes<a data-markdown-ignore class="headerlink" href="#not-ready-nodes" title="Permanent link">&para;</a></h3>
 <p>Shows the number of nodes that are not in Ready state. The gauge turns yellow when any node is not ready, alerting you to potential infrastructure problems that could affect workload availability.</p>
-<h3 id="total-pods">Total Pods<a class="headerlink" href="#total-pods" title="Permanent link">&para;</a></h3>
+<h3 id="total-pods">Total Pods<a data-markdown-ignore class="headerlink" href="#total-pods" title="Permanent link">&para;</a></h3>
 <p>Displays the total number of pods across all namespaces in the cluster. Use this to monitor overall workload deployment and cluster utilization.</p>
-<h3 id="not-running-pods">Not Running Pods<a class="headerlink" href="#not-running-pods" title="Permanent link">&para;</a></h3>
+<h3 id="not-running-pods">Not Running Pods<a data-markdown-ignore class="headerlink" href="#not-running-pods" title="Permanent link">&para;</a></h3>
 <p>Shows the count of pods not in Running or Succeeded status. The gauge turns yellow when pods are detected in Failed, Pending, or other non-healthy states, helping you quickly identify application deployment issues.</p>
-<h3 id="cpu-capacity">CPU Capacity<a class="headerlink" href="#cpu-capacity" title="Permanent link">&para;</a></h3>
+<h3 id="cpu-capacity">CPU Capacity<a data-markdown-ignore class="headerlink" href="#cpu-capacity" title="Permanent link">&para;</a></h3>
 <p>Displays the total CPU cores available across all nodes in the cluster. This helps you understand the maximum computational resources available for workload scheduling.</p>
-<h3 id="cpu-requests">CPU Requests<a class="headerlink" href="#cpu-requests" title="Permanent link">&para;</a></h3>
+<h3 id="cpu-requests">CPU Requests<a data-markdown-ignore class="headerlink" href="#cpu-requests" title="Permanent link">&para;</a></h3>
 <p>Shows how many CPU cores have been requested by all containers. This metric indicates how much CPU capacity has been reserved by workloads, helping you assess resource allocation.</p>
-<h3 id="cpu-requests_1">CPU Requests %<a class="headerlink" href="#cpu-requests_1" title="Permanent link">&para;</a></h3>
+<h3 id="cpu-requests_1">CPU Requests %<a data-markdown-ignore class="headerlink" href="#cpu-requests_1" title="Permanent link">&para;</a></h3>
 <p>Visualizes the percentage of total CPU capacity that has been requested by containers. The gauge changes from green to yellow at 70% and red at 90%, warning you when CPU allocation is approaching cluster limits and new workloads may face scheduling difficulties.</p>
-<h3 id="cpu-limits">CPU Limits<a class="headerlink" href="#cpu-limits" title="Permanent link">&para;</a></h3>
+<h3 id="cpu-limits">CPU Limits<a data-markdown-ignore class="headerlink" href="#cpu-limits" title="Permanent link">&para;</a></h3>
 <p>Displays the sum of CPU core limits set for all containers in the cluster. This shows the maximum CPU that containers can consume if available, which may exceed actual cluster capacity.</p>
-<h3 id="percona-clusters">Percona Clusters<a class="headerlink" href="#percona-clusters" title="Permanent link">&para;</a></h3>
+<h3 id="percona-clusters">Percona Clusters<a data-markdown-ignore class="headerlink" href="#percona-clusters" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of Percona database clusters (Custom Resources) deployed in the cluster, including PXC, Percona Server for MongoDB, and Percona Distribution for PostgreSQL. Use this to monitor your database infrastructure at a glance.</p>
-<h3 id="percona-clusters-not-ready">Percona Clusters Not Ready<a class="headerlink" href="#percona-clusters-not-ready" title="Permanent link">&para;</a></h3>
+<h3 id="percona-clusters-not-ready">Percona Clusters Not Ready<a data-markdown-ignore class="headerlink" href="#percona-clusters-not-ready" title="Permanent link">&para;</a></h3>
 <p>Displays the number of Percona clusters not in Ready state. The gauge turns yellow when any cluster is unhealthy, alerting you to database availability issues.</p>
-<h3 id="memory-capacity">Memory Capacity<a class="headerlink" href="#memory-capacity" title="Permanent link">&para;</a></h3>
+<h3 id="memory-capacity">Memory Capacity<a data-markdown-ignore class="headerlink" href="#memory-capacity" title="Permanent link">&para;</a></h3>
 <p>Displays the total memory (RAM) available across all nodes in the cluster, helping you understand the maximum memory resources available for workload scheduling.</p>
-<h3 id="memory-requests">Memory Requests<a class="headerlink" href="#memory-requests" title="Permanent link">&para;</a></h3>
+<h3 id="memory-requests">Memory Requests<a data-markdown-ignore class="headerlink" href="#memory-requests" title="Permanent link">&para;</a></h3>
 <p>Shows how many memory bytes have been requested by all containers. This indicates how much memory capacity has been reserved by workloads.</p>
-<h3 id="memory-requests_1">Memory Requests %<a class="headerlink" href="#memory-requests_1" title="Permanent link">&para;</a></h3>
+<h3 id="memory-requests_1">Memory Requests %<a data-markdown-ignore class="headerlink" href="#memory-requests_1" title="Permanent link">&para;</a></h3>
 <p>Visualizes the percentage of total memory capacity that has been requested by containers. The gauge changes from green to yellow at 70% and red at 90%, warning when memory allocation is approaching cluster limits.</p>
-<h3 id="memory-limits">Memory Limits<a class="headerlink" href="#memory-limits" title="Permanent link">&para;</a></h3>
+<h3 id="memory-limits">Memory Limits<a data-markdown-ignore class="headerlink" href="#memory-limits" title="Permanent link">&para;</a></h3>
 <p>Displays the sum of memory limits set for all containers. This shows the maximum memory that containers can consume if available, which may exceed actual cluster capacity.</p>
-<h2 id="cluster">Cluster<a class="headerlink" href="#cluster" title="Permanent link">&para;</a></h2>
-<h3 id="node-status">Node Status<a class="headerlink" href="#node-status" title="Permanent link">&para;</a></h3>
+<h2 id="cluster">Cluster<a data-markdown-ignore class="headerlink" href="#cluster" title="Permanent link">&para;</a></h2>
+<h3 id="node-status">Node Status<a data-markdown-ignore class="headerlink" href="#node-status" title="Permanent link">&para;</a></h3>
 <p>Tracks the health of all nodes in the cluster over time, displaying various node conditions. Green lines indicate healthy Ready nodes, while other colors represent different node conditions like MemoryPressure, DiskPressure, or NetworkUnavailable. Use this to monitor node stability, identify patterns in node failures, and track infrastructure issues over time.</p>
-<h3 id="pod-status">Pod Status<a class="headerlink" href="#pod-status" title="Permanent link">&para;</a></h3>
+<h3 id="pod-status">Pod Status<a data-markdown-ignore class="headerlink" href="#pod-status" title="Permanent link">&para;</a></h3>
 <p>Shows the status of all pods in the cluster over time, categorized by phase. Green represents Running pods, while other colors indicate different states like Pending, Failed, or Succeeded. This helps you monitor overall application health, spot deployment issues, and track pod lifecycle patterns.</p>
-<h3 id="percona-custom-resources-clusters">Percona Custom Resources - Clusters<a class="headerlink" href="#percona-custom-resources-clusters" title="Permanent link">&para;</a></h3>
+<h3 id="percona-custom-resources-clusters">Percona Custom Resources - Clusters<a data-markdown-ignore class="headerlink" href="#percona-custom-resources-clusters" title="Permanent link">&para;</a></h3>
 <p>Monitors the health of Percona database clusters deployed via Custom Resources. Green lines indicate clusters in Ready state, while orange represents Error states. Use this to track database cluster availability, identify unhealthy clusters, and monitor database infrastructure stability.</p>
-<h3 id="percona-custom-resources-backups">Percona Custom Resources - Backups<a class="headerlink" href="#percona-custom-resources-backups" title="Permanent link">&para;</a></h3>
+<h3 id="percona-custom-resources-backups">Percona Custom Resources - Backups<a data-markdown-ignore class="headerlink" href="#percona-custom-resources-backups" title="Permanent link">&para;</a></h3>
 <p>Tracks the status of Percona database backups over time, showing backup states across all deployed database types. Use this to monitor backup health, ensure backups are completing successfully, and identify backup failures that could affect disaster recovery capabilities.</p>
-<h3 id="percona-custom-resources-backups-table">Percona Custom Resources - Backups (Table)<a class="headerlink" href="#percona-custom-resources-backups-table" title="Permanent link">&para;</a></h3>
+<h3 id="percona-custom-resources-backups-table">Percona Custom Resources - Backups (Table)<a data-markdown-ignore class="headerlink" href="#percona-custom-resources-backups-table" title="Permanent link">&para;</a></h3>
 <p>Lists all Percona database backups with their current state, namespace, and type. The table shows only active backups (state = 1) and displays &ldquo;No backups were created for databases&rdquo; when no backups exist. Use this for detailed backup inventory and troubleshooting specific backup issues.</p>
-<h3 id="pv-and-pvc-status">PV and PVC Status<a class="headerlink" href="#pv-and-pvc-status" title="Permanent link">&para;</a></h3>
+<h3 id="pv-and-pvc-status">PV and PVC Status<a data-markdown-ignore class="headerlink" href="#pv-and-pvc-status" title="Permanent link">&para;</a></h3>
 <p>Displays the status of Persistent Volumes (PV) and Persistent Volume Claims (PVC) over time. Shows volumes in different states like Bound, Pending, or Failed. Use this to monitor storage provisioning, identify storage issues, and ensure applications have access to required persistent storage.</p>
-<h3 id="storage-class">Storage Class<a class="headerlink" href="#storage-class" title="Permanent link">&para;</a></h3>
+<h3 id="storage-class">Storage Class<a data-markdown-ignore class="headerlink" href="#storage-class" title="Permanent link">&para;</a></h3>
 <p>Lists all storage classes available in the cluster with their provisioners, reclaim policies, and binding modes. Shows &ldquo;Can&rsquo;t find any storage classes&rdquo; when none exist. Use this to understand available storage options, verify storage configuration, and troubleshoot persistent volume provisioning issues.</p>
-<h2 id="custer-compute-network">Custer - Compute Network<a class="headerlink" href="#custer-compute-network" title="Permanent link">&para;</a></h2>
-<h3 id="cpu-and-memory">CPU and Memory %<a class="headerlink" href="#cpu-and-memory" title="Permanent link">&para;</a></h3>
+<h2 id="custer-compute-network">Custer - Compute Network<a data-markdown-ignore class="headerlink" href="#custer-compute-network" title="Permanent link">&para;</a></h2>
+<h3 id="cpu-and-memory">CPU and Memory %<a data-markdown-ignore class="headerlink" href="#cpu-and-memory" title="Permanent link">&para;</a></h3>
 <p>Tracks CPU and memory resource utilization as percentages of total cluster capacity over time. Displays both requests (reserved resources) and limits (maximum allowed) for CPU and memory. Use this to monitor resource consumption trends, identify capacity constraints, plan cluster scaling, and ensure efficient resource allocation across workloads.</p>
-<h2 id="cluster-network">Cluster Network<a class="headerlink" href="#cluster-network" title="Permanent link">&para;</a></h2>
+<h2 id="cluster-network">Cluster Network<a data-markdown-ignore class="headerlink" href="#cluster-network" title="Permanent link">&para;</a></h2>
 <p>Visualizes network traffic across the cluster, showing both received (incoming) and sent (outgoing) data rates in bytes per second. Use this to monitor network utilization, identify unusual traffic spikes, detect potential DDoS attacks or misconfigurations, and plan network capacity upgrades.</p>
 
 

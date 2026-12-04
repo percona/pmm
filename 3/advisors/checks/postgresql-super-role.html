@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/postgresql-super-role.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/postgresql-super-role.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/postgresql-super-role.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,9 +16250,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="postgresql-users-with-superuser-privileges">PostgreSQL users with superuser privileges<a class="headerlink" href="#postgresql-users-with-superuser-privileges" title="Permanent link">&para;</a></h1>
+<h1 id="postgresql-users-with-superuser-privileges">PostgreSQL users with superuser privileges<a data-markdown-ignore class="headerlink" href="#postgresql-users-with-superuser-privileges" title="Permanent link">&para;</a></h1>
 <p>The <code>postgresql_super_role</code> check warns if PostgreSQL roles that can log in have superuser privileges.</p>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>A superuser bypasses all permission checks, except the right to log in. A leaked superuser password, or a mistake made in a superuser session, can affect every database on the server.</p>
 <p>The check reads the <code>pg_roles</code> catalog and lists the roles that can log in and have either:</p>
 <ul>
@@ -16260,14 +16260,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Membership in the <code>rds_superuser</code> role, on Amazon RDS</li>
 </ul>
 <p>The check skips roles whose names start with <code>pg_</code>, and the <code>postgres</code>, <code>rdsadmin</code> and <code>pmm_user</code> roles. If it finds any superuser roles, the check returns a warning that lists them.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>For each reported role, verify whether it needs superuser privileges. If it doesn&rsquo;t, remove them:</p>
 <ul>
 <li>To remove the <code>SUPERUSER</code> attribute, run <code>ALTER ROLE app_user NOSUPERUSER;</code></li>
 <li>On Amazon RDS, revoke the membership: <code>REVOKE rds_superuser FROM app_user;</code></li>
 </ul>
 <p>Then grant the role only the privileges that it needs. For common tasks, such as monitoring or reading all data, PostgreSQL provides predefined roles like <code>pg_monitor</code> and <code>pg_read_all_data</code>. To choose the right privileges, compare the PostgreSQL <a href="https://www.postgresql.org/docs/current/role-attributes.html">role attributes</a> and <a href="https://www.postgresql.org/docs/current/predefined-roles.html">predefined roles</a>.</p>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

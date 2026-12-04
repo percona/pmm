@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-replication.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-replication.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-valkey-redis-replication.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16488,59 +16488,59 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 
   <h1>Replication</h1>
 
-<h2 id="valkeyredis-replication">Valkey/Redis Replication<a class="headerlink" href="#valkeyredis-replication" title="Permanent link">&para;</a></h2>
+<h2 id="valkeyredis-replication">Valkey/Redis Replication<a data-markdown-ignore class="headerlink" href="#valkeyredis-replication" title="Permanent link">&para;</a></h2>
 <p>This dashboard monitors replication health and synchronization across Valkey/Redis deployments. </p>
 <p>Track node roles, replica connectivity, replication lag through offset tracking, synchronization patterns (full vs. partial resyncs), and backlog configuration to ensure replicas stay current and high availability is maintained.</p>
 <p><img alt="!Valkey Redis Replication dashboard" src="../../images/valkey_replication.png" />.</p>
-<h2 id="replication-roles">Replication Roles<a class="headerlink" href="#replication-roles" title="Permanent link">&para;</a></h2>
-<h3 id="service_name">[Service_name]<a class="headerlink" href="#service_name" title="Permanent link">&para;</a></h3>
+<h2 id="replication-roles">Replication Roles<a data-markdown-ignore class="headerlink" href="#replication-roles" title="Permanent link">&para;</a></h2>
+<h3 id="service_name">[Service_name]<a data-markdown-ignore class="headerlink" href="#service_name" title="Permanent link">&para;</a></h3>
 <p>Displays the role (primary/master or replica/slave) of each node over time in a state timeline visualization.</p>
 <p>Use this to track role changes and detect failovers or promotions. Green indicates primary/master nodes (write-capable), while orange indicates replica/slave nodes (read-only). </p>
 <p>Role changes appear as color transitions, making it easy to spot when failovers occur, replicas are promoted, or nodes change roles during maintenance. </p>
 <p>The timeline view shows historical role states, helping correlate role changes with performance issues or outages. Monitor this to verify replication topology matches expectations and to investigate unexpected role transitions.</p>
-<h2 id="replication-offsets">Replication Offsets<a class="headerlink" href="#replication-offsets" title="Permanent link">&para;</a></h2>
-<h3 id="replica-service-name-replica-vs-primary-offsets">[Replica service name] - Replica vs Primary offsets<a class="headerlink" href="#replica-service-name-replica-vs-primary-offsets" title="Permanent link">&para;</a></h3>
+<h2 id="replication-offsets">Replication Offsets<a data-markdown-ignore class="headerlink" href="#replication-offsets" title="Permanent link">&para;</a></h2>
+<h3 id="replica-service-name-replica-vs-primary-offsets">[Replica service name] - Replica vs Primary offsets<a data-markdown-ignore class="headerlink" href="#replica-service-name-replica-vs-primary-offsets" title="Permanent link">&para;</a></h3>
 <p>Displays replication offsets in bytes for both primary and replica nodes, showing how current each replica is with the primary&rsquo;s write operations.</p>
 <p>Use this to monitor replication lag and ensure replicas stay synchronized. When primary and replica offsets match, the replica is fully caught up. Diverging lines indicate lag where replicas are processing operations behind the primary. </p>
 <p>Large or growing gaps suggest network issues, replica overload, or slow disk I/O. Statistics show mean, max, and min offsets to identify typical and peak lag. </p>
 <p>Monitor this to ensure read replicas serve current data and to detect replication problems before they impact availability.</p>
-<h3 id="replicas">Replicas<a class="headerlink" href="#replicas" title="Permanent link">&para;</a></h3>
+<h3 id="replicas">Replicas<a data-markdown-ignore class="headerlink" href="#replicas" title="Permanent link">&para;</a></h3>
 <p>Displays the total number of replicas connected to primary nodes over time.</p>
 <p>Use this to monitor replication topology and detect replica disconnections. The count shows how many replicas are actively connected and receiving replication data from primaries. </p>
 <p>Drops in the count indicate replicas have disconnected due to network issues, crashes, or maintenance. Sustained lower counts than expected suggest replication problems requiring investigation. </p>
 <p>Monitor this to ensure your replication setup maintains the desired redundancy level for high availability and read scaling.</p>
-<h3 id="connected-replicas">Connected Replicas<a class="headerlink" href="#connected-replicas" title="Permanent link">&para;</a></h3>
+<h3 id="connected-replicas">Connected Replicas<a data-markdown-ignore class="headerlink" href="#connected-replicas" title="Permanent link">&para;</a></h3>
 <p>Displays the number of connected replicas for each node in a table format, showing node name, service name, role, and replica count.</p>
 <p>Use this to verify replication topology and identify which primaries have replicas connected. The table shows each node&rsquo;s role and how many replicas are connected to it. </p>
 <p>Primary nodes should show their replica count, while replica nodes typically show zero. Use this to ensure each primary has the expected number of replicas for redundancy and read scaling. </p>
 <p>Nodes with fewer replicas than expected may indicate connection issues or failed replicas requiring investigation.</p>
-<h3 id="full-resyncs">Full Resyncs<a class="headerlink" href="#full-resyncs" title="Permanent link">&para;</a></h3>
+<h3 id="full-resyncs">Full Resyncs<a data-markdown-ignore class="headerlink" href="#full-resyncs" title="Permanent link">&para;</a></h3>
 <p>Displays the total count of full resynchronization operations for each node in a table format.</p>
 <p>Use this to monitor expensive replication operations and identify sync issues. </p>
 <p>Full resyncs occur when replicas cannot use partial resync (typically after long disconnections or when the replication backlog is too small) and must receive a complete dataset copy from the primary. </p>
 <p>High or increasing counts indicate frequent disconnections, insufficient backlog size, or network instability. </p>
 <p>Full resyncs are resource-intensive, consuming significant CPU, memory, and network bandwidth. Monitor this to optimize replication backlog settings and investigate connection stability issues.</p>
-<h3 id="partial-resyncs">Partial Resyncs<a class="headerlink" href="#partial-resyncs" title="Permanent link">&para;</a></h3>
+<h3 id="partial-resyncs">Partial Resyncs<a data-markdown-ignore class="headerlink" href="#partial-resyncs" title="Permanent link">&para;</a></h3>
 <p>Displays the total count of accepted partial resynchronization operations for each node in a table format.</p>
 <p>Use this to monitor efficient replication recovery. Partial resyncs occur when replicas reconnect after brief disconnections and can catch up using only the missed operations from the replication backlog, avoiding expensive full dataset transfers. </p>
 <p>High counts indicate good replication backlog sizing - replicas successfully reconnect without full resyncs. Compare with full resync counts to assess replication efficiency. </p>
 <p>A high ratio of partial to full resyncs indicates optimal configuration, while frequent full resyncs suggest increasing the backlog size. </p>
-<h3 id="backlog-size">Backlog Size<a class="headerlink" href="#backlog-size" title="Permanent link">&para;</a></h3>
+<h3 id="backlog-size">Backlog Size<a data-markdown-ignore class="headerlink" href="#backlog-size" title="Permanent link">&para;</a></h3>
 <p>Displays the configured replication backlog size in bytes for each node in a table format.</p>
 <p>Use this to verify replication backlog configuration across your deployment. </p>
 <p>The replication backlog buffers recent write operations, allowing replicas to perform partial resyncs after brief disconnections instead of expensive full resyncs. </p>
 <p>Larger backlogs enable replicas to reconnect after longer disconnections without full resyncs, but consume more memory. </p>
 <p>If you see frequent full resyncs in the previous panels, consider increasing the backlog size. Typical values range from 1MB to several hundred MB depending on write rate and expected disconnection duration.</p>
-<h3 id="backlog-first-byte-offset">Backlog First Byte Offset<a class="headerlink" href="#backlog-first-byte-offset" title="Permanent link">&para;</a></h3>
+<h3 id="backlog-first-byte-offset">Backlog First Byte Offset<a data-markdown-ignore class="headerlink" href="#backlog-first-byte-offset" title="Permanent link">&para;</a></h3>
 <p>Displays the replication offset of the first byte in the replication backlog for each node in a table format.</p>
 <p>Use this to understand the backlog&rsquo;s coverage window. The first byte offset marks the oldest operation still available in the backlog. Replicas with offsets older than this value cannot perform partial resyncs and must do full resyncs. </p>
 <p>Compare this with replica offsets to determine if disconnected replicas can still catch up via partial resync. If replicas frequently fall behind this offset, increase the backlog size to provide a larger recovery window.</p>
-<h3 id="backlog-history-bytes">Backlog History Bytes<a class="headerlink" href="#backlog-history-bytes" title="Permanent link">&para;</a></h3>
+<h3 id="backlog-history-bytes">Backlog History Bytes<a data-markdown-ignore class="headerlink" href="#backlog-history-bytes" title="Permanent link">&para;</a></h3>
 <p>Displays the actual amount of data currently stored in the replication backlog in bytes for each node in a table format.</p>
 <p>Use this to monitor backlog utilization. This shows how much of the configured backlog size is actually filled with replication data. </p>
 <p>A backlog near its maximum size indicates high write activity, while low values suggest light write load or recent backlog creation. Compare this with the backlog size to understand capacity headroom. </p>
 <p>If the backlog frequently fills to capacity during normal operations, consider increasing the configured backlog size to provide a better safety margin for replica recovery.</p>
-<h3 id="replica-resync-info">Replica Resync Info<a class="headerlink" href="#replica-resync-info" title="Permanent link">&para;</a></h3>
+<h3 id="replica-resync-info">Replica Resync Info<a data-markdown-ignore class="headerlink" href="#replica-resync-info" title="Permanent link">&para;</a></h3>
 <p>Displays cumulative counts of full resyncs, accepted partial resyncs, and denied partial resyncs over time for each service.</p>
 <p>Use this to track replication synchronization patterns and efficiency. Full resyncs are expensive operations requiring complete dataset transfers, while partial resyncs efficiently send only missed operations. </p>
 <p>Denied partial resyncs occur when replicas fall too far behind (beyond the backlog window) and must fall back to full resyncs. </p>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/helm/index.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/helm/index.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/helm/index.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16584,24 +16584,24 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="install-pmm-server-with-helm-on-kubernetes-clusters">Install PMM Server with Helm on Kubernetes clusters<a class="headerlink" href="#install-pmm-server-with-helm-on-kubernetes-clusters" title="Permanent link">&para;</a></h1>
+<h1 id="install-pmm-server-with-helm-on-kubernetes-clusters">Install PMM Server with Helm on Kubernetes clusters<a data-markdown-ignore class="headerlink" href="#install-pmm-server-with-helm-on-kubernetes-clusters" title="Permanent link">&para;</a></h1>
 <p>Deploy PMM Server on Kubernetes using Helm for scalable, orchestrated monitoring in containerized environments.</p>
 <p><a href="https://github.com/helm/helm">Helm</a> is the package manager for Kubernetes. You can find Percona Helm charts in <a href="https://github.com/percona/percona-helm-charts">our GitHub repository</a>. </p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://docs.helm.sh/using_helm/#installing-helm">Helm v3</a></li>
 <li>Kubernetes cluster running a <a href="https://kubernetes.io/releases/version-skew-policy/#supported-versions">supported version</a> and <a href="https://helm.sh/docs/topics/version_skew/">supported Helm</a> versions</li>
 <li>storage driver with snapshot support (for backups)</li>
 <li><code>kubectl</code> configured to communicate with your cluster</li>
 </ul>
-<h3 id="openshift-specific-requirements">OpenShift-specific requirements<a class="headerlink" href="#openshift-specific-requirements" title="Permanent link">&para;</a></h3>
+<h3 id="openshift-specific-requirements">OpenShift-specific requirements<a data-markdown-ignore class="headerlink" href="#openshift-specific-requirements" title="Permanent link">&para;</a></h3>
 <p>For OpenShift deployments, you&rsquo;ll also need:</p>
 <ul>
 <li>OpenShift Container Platform 4.19. Other versions will likely work but they haven&rsquo;t been tested</li>
 <li><code>oc</code> CLI tool configured</li>
 <li>permissions to create Routes and manage RBAC policies</li>
 </ul>
-<h2 id="storage-requirements">Storage requirements<a class="headerlink" href="#storage-requirements" title="Permanent link">&para;</a></h2>
+<h2 id="storage-requirements">Storage requirements<a data-markdown-ignore class="headerlink" href="#storage-requirements" title="Permanent link">&para;</a></h2>
 <p>Different Kubernetes platforms offer varying storage capabilities. When planning your deployment, consider: </p>
 <ul>
 <li><strong>for production use</strong>, ensure your platform provides storage drivers supporting snapshots for backups</li>
@@ -16609,7 +16609,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>for on-premises deployments</strong>, confirm your storage solution is compatible with dynamic provisioning</li>
 <li><strong>for OpenShift</strong>, use OpenShift Container Storage (OCS) with <code>ReadWriteOnce</code> access mode and appropriate <code>PersistentVolume</code> permissions for non-root containers</li>
 </ul>
-<h2 id="deployment-best-practices">Deployment best practices<a class="headerlink" href="#deployment-best-practices" title="Permanent link">&para;</a></h2>
+<h2 id="deployment-best-practices">Deployment best practices<a data-markdown-ignore class="headerlink" href="#deployment-best-practices" title="Permanent link">&para;</a></h2>
 <p class="power-number">For optimal monitoring in production environments:</p>
 <ol>
 <li>
@@ -16630,12 +16630,12 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 </li>
 </ol>
-<h2 id="install-pmm-server-on-your-kubernetes-clusteropenshift-clusters">Install PMM Server on your Kubernetes cluster/Openshift clusters<a class="headerlink" href="#install-pmm-server-on-your-kubernetes-clusteropenshift-clusters" title="Permanent link">&para;</a></h2>
+<h2 id="install-pmm-server-on-your-kubernetes-clusteropenshift-clusters">Install PMM Server on your Kubernetes cluster/Openshift clusters<a data-markdown-ignore class="headerlink" href="#install-pmm-server-on-your-kubernetes-clusteropenshift-clusters" title="Permanent link">&para;</a></h2>
 <p class="power-number">Create the required Kubernetes secret and deploy PMM Server using Helm:</p>
 <ol>
 <li>
 <p>Create Kubernetes secret to set up <code>pmm-admin</code> password:
-    <div class="highlight"><pre><span></span><code>cat<span class="w"> </span><span class="s">&lt;&lt;EOF | kubectl create -f -</span>
+    <div class="language-bash highlight"><pre><span></span><code>cat<span class="w"> </span><span class="s">&lt;&lt;EOF | kubectl create -f -</span>
 <span class="s">apiVersion: v1</span>
 <span class="s">kind: Secret</span>
 <span class="s">metadata:</span>
@@ -16653,22 +16653,22 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Verify the secret was created and retrieve the password if needed:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>pmm-secret<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.PMM_ADMIN_PASSWORD}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>--decode
+<div class="language-bash highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>pmm-secret<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.PMM_ADMIN_PASSWORD}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>--decode
 </code></pre></div>
 </li>
 <li>
 <p>Add the Percona repository and check available PMM versions:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts
+<div class="language-bash highlight"><pre><span></span><code>helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>percona<span class="w"> </span>https://percona.github.io/percona-helm-charts
 helm<span class="w"> </span>repo<span class="w"> </span>update
 </code></pre></div>
 </li>
 <li>
 <p>Choose your PMM version by checking available chart versions:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>search<span class="w"> </span>repo<span class="w"> </span>percona/pmm<span class="w"> </span>--versions
+<div class="language-bash highlight"><pre><span></span><code>helm<span class="w"> </span>search<span class="w"> </span>repo<span class="w"> </span>percona/pmm<span class="w"> </span>--versions
 </code></pre></div>
 <details class="info">
 <summary>Example output</summary>
-<div class="highlight"><pre><span></span><code>NAME        CHART VERSION   APP VERSION DESCRIPTION
+<div class="language-text highlight"><pre><span></span><code>NAME        CHART VERSION   APP VERSION DESCRIPTION
 percona/pmm 1.4.9           3.3.1       A Helm chart for Percona Monitoring and Managem...
 percona/pmm 1.4.8           3.3.1       A Helm chart for Percona Monitoring and Managem...
 percona/pmm 1.4.7           3.3.1       A Helm chart for Percona Monitoring and Managem...
@@ -16680,11 +16680,11 @@ percona/pmm 1.4.4           3.1.0       A Helm chart for Percona Monitoring and 
 </li>
 <li>
 <p>Deploy PMM Server with your chosen version and secret:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">On Kubernetes</label><label for="__tabbed_1_2">On OpenShift</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">On Kubernetes</label><label for="__tabbed_1_2">On OpenShift</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Use Helm to deploy PMM Server on standard Kubernetes clusters. This approach works with most Kubernetes distributions and cloud providers.</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 --set<span class="w"> </span>secret.create<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
 --set<span class="w"> </span>secret.name<span class="o">=</span>pmm-secret<span class="w"> </span><span class="se">\</span>
 --version<span class="w"> </span><span class="m">1</span>.4.8<span class="w"> </span><span class="se">\</span>
@@ -16696,7 +16696,7 @@ percona/pmm
 <ol>
 <li>
 <p>Create a custom values file for OpenShift:
-   <div class="highlight"><pre><span></span><code>cat<span class="w"> </span><span class="s">&lt;&lt;EOF &gt; openshift-values.yaml</span>
+   <div class="language-bash highlight"><pre><span></span><code>cat<span class="w"> </span><span class="s">&lt;&lt;EOF &gt; openshift-values.yaml</span>
 <span class="s">secret:</span>
 <span class="s">  create: false</span>
 <span class="s">  name: pmm-secret</span>
@@ -16711,7 +16711,7 @@ percona/pmm
 </li>
 <li>
 <p>Deploy using the values file:
-   <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
+   <div class="language-bash highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 -f<span class="w"> </span>openshift-values.yaml<span class="w"> </span><span class="se">\</span>
 --version<span class="w"> </span><span class="m">1</span>.4.3<span class="w"> </span><span class="se">\</span>
 percona/pmm
@@ -16724,17 +16724,17 @@ percona/pmm
 </li>
 <li>
 <p>Verify the deployment:
-    <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>list
+    <div class="language-bash highlight"><pre><span></span><code>helm<span class="w"> </span>list
 kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/name<span class="o">=</span>pmm
 </code></pre></div></p>
 </li>
 <li>
 <p>Access PMM Server:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">On Kubernetes</label><label for="__tabbed_2_2">On OpenShift</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">On Kubernetes</label><label for="__tabbed_2_2">On OpenShift</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Standard Kubernetes clusters provide several options for accessing PMM Server. Choose the method that best fits your networking setup and security requirements:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># If using ClusterIP (default)</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># If using ClusterIP (default)</span>
 kubectl<span class="w"> </span>port-forward<span class="w"> </span>svc/monitoring-service<span class="w"> </span><span class="m">8443</span>:443
 
 <span class="c1"># If using NodePort</span>
@@ -16744,7 +16744,7 @@ kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </
 </div>
 <div class="tabbed-block">
 <p>OpenShift offers native routing capabilities through its Route resource, which provides external access with built-in load balancing and SSL termination:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># Create a Route to expose PMM</span>
+<div class="language-bash highlight"><pre><span></span><code><span class="c1"># Create a Route to expose PMM</span>
 oc<span class="w"> </span>expose<span class="w"> </span>svc/monitoring-service<span class="w"> </span>--port<span class="o">=</span><span class="m">443</span>
 <span class="c1"># Get the Route URL</span>
 oc<span class="w"> </span>get<span class="w"> </span>route<span class="w"> </span>monitoring-service<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.spec.host}&#39;</span>
@@ -16757,19 +16757,19 @@ oc<span class="w"> </span>port-forward<span class="w"> </span>svc/monitoring-ser
 </div>
 </li>
 </ol>
-<h3 id="configure-pmm-server">Configure PMM Server<a class="headerlink" href="#configure-pmm-server" title="Permanent link">&para;</a></h3>
-<h4 id="view-available-parameters">View available parameters<a class="headerlink" href="#view-available-parameters" title="Permanent link">&para;</a></h4>
+<h3 id="configure-pmm-server">Configure PMM Server<a data-markdown-ignore class="headerlink" href="#configure-pmm-server" title="Permanent link">&para;</a></h3>
+<h4 id="view-available-parameters">View available parameters<a data-markdown-ignore class="headerlink" href="#view-available-parameters" title="Permanent link">&para;</a></h4>
 <p>Check the list of available parameters in the <a href="https://github.com/percona/percona-helm-charts/tree/main/charts/pmm#parameters">PMM Helm chart documentation</a>. You can also list the default parameters by either: </p>
 <ul>
 <li>check <a href="https://github.com/percona/percona-helm-charts/blob/main/charts/pmm/values.yaml">values.yaml file</a> in our repository</li>
 <li>run the chart definition: <code>helm show values percona/pmm</code></li>
 </ul>
-<h4 id="set-configuration-values">Set configuration values<a class="headerlink" href="#set-configuration-values" title="Permanent link">&para;</a></h4>
+<h4 id="set-configuration-values">Set configuration values<a data-markdown-ignore class="headerlink" href="#set-configuration-values" title="Permanent link">&para;</a></h4>
 <p>Configure PMM Server using either command-line arguments or a YAML file:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">Using command-line arguments</label><label for="__tabbed_3_2">Using a .yaml configuration file</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">Using command-line arguments</label><label for="__tabbed_3_2">Using a .yaml configuration file</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>pmm<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--set<span class="w"> </span>secret.create<span class="o">=</span><span class="nb">false</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--set<span class="w"> </span>secret.name<span class="o">=</span>pmm-secret<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--set<span class="w"> </span>service.type<span class="o">=</span><span class="s2">&quot;NodePort&quot;</span><span class="w"> </span><span class="se">\</span>
@@ -16779,20 +16779,20 @@ oc<span class="w"> </span>port-forward<span class="w"> </span>svc/monitoring-ser
 <div class="tabbed-block"></div>
 </div>
 </div>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>show<span class="w"> </span>values<span class="w"> </span>percona/pmm<span class="w"> </span>&gt;<span class="w"> </span>values.yaml
+<div class="language-sh highlight"><pre><span></span><code>helm<span class="w"> </span>show<span class="w"> </span>values<span class="w"> </span>percona/pmm<span class="w"> </span>&gt;<span class="w"> </span>values.yaml
 </code></pre></div>
-<h4 id="change-credentials">Change credentials<a class="headerlink" href="#change-credentials" title="Permanent link">&para;</a></h4>
+<h4 id="change-credentials">Change credentials<a data-markdown-ignore class="headerlink" href="#change-credentials" title="Permanent link">&para;</a></h4>
 <p>Helm cannot modify application credentials after deployment.  To change credentials after deployment, either:</p>
 <ul>
 <li>redeploy PMM Server with new persistent volumes</li>
 <li>use PMM&rsquo;s built-in administrative tools</li>
 </ul>
-<h3 id="pmm-environment-variables">PMM environment variables<a class="headerlink" href="#pmm-environment-variables" title="Permanent link">&para;</a></h3>
+<h3 id="pmm-environment-variables">PMM environment variables<a data-markdown-ignore class="headerlink" href="#pmm-environment-variables" title="Permanent link">&para;</a></h3>
 <p>Add <a href="../docker/env_var.html">environment variables</a> for advanced operations (like custom init scripts) using the <code>pmmEnv</code> property:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">pmmEnv</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">pmmEnv</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">PMM_ENABLE_UPDATES</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;0&quot;</span>
 </code></pre></div>
-<h3 id="manage-the-encryption-key">Manage the encryption key<a class="headerlink" href="#manage-the-encryption-key" title="Permanent link">&para;</a></h3>
+<h3 id="manage-the-encryption-key">Manage the encryption key<a data-markdown-ignore class="headerlink" href="#manage-the-encryption-key" title="Permanent link">&para;</a></h3>
 <p>PMM <a href="../../../../admin/security/data_encryption.html">encrypts the credentials</a> of monitored services with a key stored on the PMM data volume.</p>
 <p>The chart also keeps a backup copy of the key in a Kubernetes secret. With this copy, PMM can still read the stored credentials if the data volume is lost but the database survives. This can happen, for example, when PMM uses an external PostgreSQL database.</p>
 <p>To keep the key and its backup copy in sync, the chart:</p>
@@ -16803,15 +16803,15 @@ oc<span class="w"> </span>port-forward<span class="w"> </span>svc/monitoring-ser
 <li>requires the key to stay on the data volume. If <code>pmmEnv.PMM_ENCRYPTION_KEY_PATH</code> or <code>extraVolumeMounts</code> moves the key elsewhere, installing or upgrading the chart fails. To keep the key elsewhere, set <code>encryptionKey.backupToSecret: false</code> to turn off the backup copy.</li>
 </ul>
 <p>The secret is named <code>&lt;fullname&gt;-encryption-key</code>, for example <code>pmm-encryption-key</code> for a release named <code>pmm</code>. To use a different name, set <code>encryptionKey.secretName</code>.</p>
-<h4 id="limit-service-account-permissions">Limit service account permissions<a class="headerlink" href="#limit-service-account-permissions" title="Permanent link">&para;</a></h4>
+<h4 id="limit-service-account-permissions">Limit service account permissions<a data-markdown-ignore class="headerlink" href="#limit-service-account-permissions" title="Permanent link">&para;</a></h4>
 <p>To manage the key secret, the chart lets the pod&rsquo;s service account create secrets in the namespace and read and update the key secret. By default, this is the namespace&rsquo;s <code>default</code> service account, so every pod that uses it gets the same permissions.</p>
 <p>To limit these permissions to PMM, set <code>serviceAccount.create: true</code>. The chart then creates a dedicated service account for PMM.</p>
-<h4 id="back-up-the-key">Back up the key<a class="headerlink" href="#back-up-the-key" title="Permanent link">&para;</a></h4>
+<h4 id="back-up-the-key">Back up the key<a data-markdown-ignore class="headerlink" href="#back-up-the-key" title="Permanent link">&para;</a></h4>
 <p>Without the key, PMM can&rsquo;t decrypt the stored credentials after a restore. The backup file contains the key in plain text, so store it as securely as the secret itself and separately from your PMM data backups.</p>
 <p>To save the key to a file, run the following command. Replace <code>pmm-encryption-key</code> with your secret name if you changed it with <code>encryptionKey.secretName</code> or use a release name other than <code>pmm</code>:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>pmm-encryption-key<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.key}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>-d<span class="w"> </span>&gt;<span class="w"> </span>pmm-encryption.key
+<div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>pmm-encryption-key<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">&#39;{.data.key}&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="w"> </span>-d<span class="w"> </span>&gt;<span class="w"> </span>pmm-encryption.key
 </code></pre></div>
-<h4 id="use-your-own-key">Use your own key<a class="headerlink" href="#use-your-own-key" title="Permanent link">&para;</a></h4>
+<h4 id="use-your-own-key">Use your own key<a data-markdown-ignore class="headerlink" href="#use-your-own-key" title="Permanent link">&para;</a></h4>
 <p class="power-number">To use your own key instead of the one the chart generates:</p>
 <ol>
 <li>
@@ -16819,7 +16819,7 @@ oc<span class="w"> </span>port-forward<span class="w"> </span>svc/monitoring-ser
 </li>
 <li>
 <p>Create the secret from the key file. Use the same <a href="#back-up-the-key">secret name</a> as for the backup:
-    <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-encryption-key<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>--from-file<span class="o">=</span><span class="nv">key</span><span class="o">=</span>pmm-encryption.key
+    <div class="language-sh highlight"><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>pmm-encryption-key<span class="w"> </span>-n<span class="w"> </span>&lt;namespace&gt;<span class="w"> </span>--from-file<span class="o">=</span><span class="nv">key</span><span class="o">=</span>pmm-encryption.key
 </code></pre></div></p>
 </li>
 <li>
@@ -16827,13 +16827,13 @@ oc<span class="w"> </span>port-forward<span class="w"> </span>svc/monitoring-ser
 </li>
 </ol>
 <p>To change how the chart handles the key, <a href="https://github.com/percona/percona-helm-charts/tree/main/charts/pmm#pmm-encryption-key">set the encryption key parameters</a>.</p>
-<h3 id="ssl-certificates">SSL certificates<a class="headerlink" href="#ssl-certificates" title="Permanent link">&para;</a></h3>
+<h3 id="ssl-certificates">SSL certificates<a data-markdown-ignore class="headerlink" href="#ssl-certificates" title="Permanent link">&para;</a></h3>
 <p>PMM comes with <a href="../../../../admin/security/ssl_encryption.html">self-signed SSL certificates</a>, ensuring a secure connection between the Client and Server. However, since these certificates are not issued by a trusted authority, you may encounter a security warning when connecting to PMM.</p>
 <p class="power-number">To enhance security, you have two options: </p>
 <ol>
 <li>
 <p>Configure custom certificates:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">certs</span><span class="p">:</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="nt">certs</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pmm-certs</span>
 <span class="w">  </span><span class="nt">files</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">certificate.crt</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;content&gt;</span>
@@ -16846,7 +16846,7 @@ oc<span class="w"> </span>port-forward<span class="w"> </span>svc/monitoring-ser
 <p>Use <a href="https://kubernetes.io/docs/concepts/services-networking/ingress/#tls">Ingress controller with TLS</a>. See <a href="https://github.com/percona/percona-helm-charts/tree/main/charts/pmm#pmm-network-configuration">PMM network configuration</a> for details.</p>
 </li>
 </ol>
-<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<h2 id="next-steps">Next steps<a data-markdown-ignore class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="backup_container_helm.html">Back up PMM Server Helm deployment</a></li>
 <li><a href="https://github.com/percona/percona-helm-charts/tree/main/charts/pmm#advanced-configuration">Configure advanced Kubernetes settings</a></li>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/postgresql-version-check.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/postgresql-version-check.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/postgresql-version-check.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16306,9 +16306,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="postgresql-version">PostgreSQL version<a class="headerlink" href="#postgresql-version" title="Permanent link">&para;</a></h1>
+<h1 id="postgresql-version">PostgreSQL version<a data-markdown-ignore class="headerlink" href="#postgresql-version" title="Permanent link">&para;</a></h1>
 <p>The <code>postgresql_version_check</code> check reports when the major version of PostgreSQL or Percona Distribution for PostgreSQL has reached its end of life (EOL) or reaches it within six months, and otherwise when a newer minor or major version is available.</p>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>The check reads the server version from the <code>server_version_num</code> setting and returns at most one finding per service. </p>
 <p>The finding depends on the major version that you run, where <code>&lt;product&gt;</code> is <strong>Percona Distribution for PostgreSQL</strong> or <strong>PostgreSQL</strong>:</p>
 <table>
@@ -16339,7 +16339,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </table>
 <p>The check tells the two products apart by the <code>server_version</code> setting, where Percona builds add &ldquo;Percona Distribution&rdquo; or &ldquo;Percona Server for PostgreSQL&rdquo;. It links to the release notes and lifecycle policy of that product. Percona Distribution for PostgreSQL follows the PostgreSQL minor versions and EOL dates, so the check compares both products with the same versions.</p>
 <p>A major version past its EOL gets only the EOL error. A newer minor version of it doesn&rsquo;t fix the problem, so the check doesn&rsquo;t suggest one.</p>
-<h3 id="end-of-life-dates">End-of-life dates<a class="headerlink" href="#end-of-life-dates" title="Permanent link">&para;</a></h3>
+<h3 id="end-of-life-dates">End-of-life dates<a data-markdown-ignore class="headerlink" href="#end-of-life-dates" title="Permanent link">&para;</a></h3>
 <p>EOL versions no longer receive bug or security fixes from the vendor.</p>
 <p>The check uses these EOL dates from the <a href="https://www.postgresql.org/support/versioning/">PostgreSQL versioning policy</a>:</p>
 <table>
@@ -16418,17 +16418,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </table>
 <p>The check doesn&rsquo;t report a major version that isn&rsquo;t in this table, such as a newer one that PMM doesn&rsquo;t know yet.</p>
 <p>The EOL finding&rsquo;s labels show the running version (<code>current</code>), its major version (<code>series</code>) and the EOL date (<code>eol_date</code>). The finding links to the <a href="https://www.postgresql.org/support/versioning/">PostgreSQL versioning policy</a> or, for Percona Distribution for PostgreSQL, to the <a href="https://www.percona.com/release-lifecycle-of-percona-software-for-postgresql/">Percona release lifecycle</a>.</p>
-<h3 id="newer-versions">Newer versions<a class="headerlink" href="#newer-versions" title="Permanent link">&para;</a></h3>
+<h3 id="newer-versions">Newer versions<a data-markdown-ignore class="headerlink" href="#newer-versions" title="Permanent link">&para;</a></h3>
 <p>For a supported major version, the check compares the version with the latest minor version of the same major version, and then with the latest major version. The finding&rsquo;s labels show the running version (<code>current</code>) and the newer version (<code>latest</code>). The finding links to the <a href="https://www.postgresql.org/docs/release/">PostgreSQL release notes</a> of the newer version or, for Percona Distribution for PostgreSQL, to the <a href="https://docs.percona.com/postgresql/18/release-notes/release-notes.html">Percona Distribution for PostgreSQL release notes</a> of its major version.</p>
 <p>If a newer minor version of your major version exists, the finding also links to the <a href="https://www.postgresql.org/support/security/">PostgreSQL security information page</a>, where you can check which vulnerabilities affect your current version.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>If your major version has reached EOL, or reaches it soon, upgrade to a supported major version. To choose one, compare the support dates in the <a href="https://www.postgresql.org/support/versioning/">PostgreSQL versioning policy</a> and the <a href="https://www.percona.com/release-lifecycle-of-percona-software-for-postgresql/">Percona release lifecycle</a>.</p>
 <p>To upgrade PostgreSQL, follow these instructions:</p>
 <ul>
 <li><a href="https://docs.percona.com/postgresql/18/minor-upgrade.html">Upgrade only the minor version</a></li>
 <li><a href="https://docs.percona.com/postgresql/18/major-upgrade.html">Upgrade major versions</a></li>
 </ul>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

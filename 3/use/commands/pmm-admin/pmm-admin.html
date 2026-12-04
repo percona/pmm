@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/pmm-admin.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/pmm-admin.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/commands/pmm-admin/pmm-admin.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16516,7 +16516,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="pmm-admin-command-overview">pmm-admin command overview<a class="headerlink" href="#pmm-admin-command-overview" title="Permanent link">&para;</a></h1>
+<h1 id="pmm-admin-command-overview">pmm-admin command overview<a data-markdown-ignore class="headerlink" href="#pmm-admin-command-overview" title="Permanent link">&para;</a></h1>
 <p><code>pmm-admin</code> is the command-line tool for managing your PMM monitoring setup. Use it to add databases, check connection status, update agent configurations, and troubleshoot issues from your terminal.</p>
 <p><code>pmm-admin</code> is installed automatically with PMM Client.</p>
 <p>To add services through the UI instead, see <a href="../../../install-pmm/install-pmm-client/connect-database/index.html">Connect databases via the web interface</a>. For programmatic access, see the <a href="../../../api/index.html">PMM API</a>.</p>
@@ -16528,29 +16528,29 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>change the settings of monitored services without removing them</li>
 <li>create diagnostic archives for troubleshooting</li>
 </ul>
-<h2 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">&para;</a></h2>
+<h2 id="syntax">Syntax<a data-markdown-ignore class="headerlink" href="#syntax" title="Permanent link">&para;</a></h2>
 <p>Run <code>pmm-admin</code> commands in this format:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>COMMAND<span class="w"> </span><span class="o">[</span>COMMAND-FLAGS<span class="o">]</span><span class="w"> </span><span class="o">[</span>ARGUMENTS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>COMMAND<span class="w"> </span><span class="o">[</span>COMMAND-FLAGS<span class="o">]</span><span class="w"> </span><span class="o">[</span>ARGUMENTS<span class="o">]</span><span class="w"> </span><span class="o">[</span>FLAGS<span class="o">]</span>
 </code></pre></div>
-<h2 id="quick-start">Quick start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
+<h2 id="quick-start">Quick start<a data-markdown-ignore class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
 <p>Try these common commands to verify your setup and start monitoring:</p>
-<h3 id="check-pmm-client-status">Check PMM Client status<a class="headerlink" href="#check-pmm-client-status" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
+<h3 id="check-pmm-client-status">Check PMM Client status<a data-markdown-ignore class="headerlink" href="#check-pmm-client-status" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
 </code></pre></div>
-<h3 id="add-a-mysql-database">Add a MySQL database<a class="headerlink" href="#add-a-mysql-database" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span><span class="m">192</span>.168.1.10:3306<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pass
+<h3 id="add-a-mysql-database">Add a MySQL database<a data-markdown-ignore class="headerlink" href="#add-a-mysql-database" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>mysql-prod<span class="w"> </span><span class="m">192</span>.168.1.10:3306<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pass
 </code></pre></div>
-<h3 id="add-a-mongodb-database">Add a MongoDB database<a class="headerlink" href="#add-a-mongodb-database" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span><span class="m">192</span>.168.1.20:27017<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pass
+<h3 id="add-a-mongodb-database">Add a MongoDB database<a data-markdown-ignore class="headerlink" href="#add-a-mongodb-database" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mongodb<span class="w"> </span>mongodb-prod<span class="w"> </span><span class="m">192</span>.168.1.20:27017<span class="w"> </span>--username<span class="o">=</span>pmm<span class="w"> </span>--password<span class="o">=</span>pass
 </code></pre></div>
-<h3 id="list-monitored-services">List monitored services<a class="headerlink" href="#list-monitored-services" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list
+<h3 id="list-monitored-services">List monitored services<a data-markdown-ignore class="headerlink" href="#list-monitored-services" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>list
 </code></pre></div>
-<h3 id="create-diagnostic-archive">Create diagnostic archive<a class="headerlink" href="#create-diagnostic-archive" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary
+<h3 id="create-diagnostic-archive">Create diagnostic archive<a data-markdown-ignore class="headerlink" href="#create-diagnostic-archive" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>summary
 </code></pre></div>
 <p>For complete options and flags, see <a href="add.html">Add database services</a>, <a href="update.html">Update monitored services</a>, <a href="inventory.html">Manage inventory</a>, <a href="config.html">Configuration commands</a>, and <a href="status.html">Status and diagnostics</a>.</p>
-<h2 id="command-reference">Command reference<a class="headerlink" href="#command-reference" title="Permanent link">&para;</a></h2>
+<h2 id="command-reference">Command reference<a data-markdown-ignore class="headerlink" href="#command-reference" title="Permanent link">&para;</a></h2>
 <p>Find all available commands for managing monitored services:</p>
 <table>
 <thead>
@@ -16613,37 +16613,37 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h3 id="add-and-remove-services">Add and remove services<a class="headerlink" href="#add-and-remove-services" title="Permanent link">&para;</a></h3>
+<h3 id="add-and-remove-services">Add and remove services<a data-markdown-ignore class="headerlink" href="#add-and-remove-services" title="Permanent link">&para;</a></h3>
 <ul>
 <li><a href="add.html"><code>pmm-admin add</code></a>: Add database services to monitoring</li>
 <li><a href="update.html"><code>pmm-admin update</code></a>: Change monitored services in place</li>
 <li><a href="config.html"><code>pmm-admin remove</code></a>: Remove service from monitoring</li>
 </ul>
-<h3 id="manage-inventory">Manage inventory<a class="headerlink" href="#manage-inventory" title="Permanent link">&para;</a></h3>
+<h3 id="manage-inventory">Manage inventory<a data-markdown-ignore class="headerlink" href="#manage-inventory" title="Permanent link">&para;</a></h3>
 <ul>
 <li><a href="inventory.html"><code>pmm-admin inventory</code></a>: List and modify agents and services</li>
 </ul>
-<h3 id="configure-and-register">Configure and register<a class="headerlink" href="#configure-and-register" title="Permanent link">&para;</a></h3>
+<h3 id="configure-and-register">Configure and register<a data-markdown-ignore class="headerlink" href="#configure-and-register" title="Permanent link">&para;</a></h3>
 <ul>
 <li><a href="config.html"><code>pmm-admin config</code></a>: Configure local pmm-agent</li>
 <li><a href="config.html"><code>pmm-admin register</code></a>: Register node with PMM Server</li>
 <li><a href="config.html"><code>pmm-admin annotate</code></a>: Add event annotations</li>
 </ul>
-<h3 id="status-and-troubleshooting">Status and troubleshooting<a class="headerlink" href="#status-and-troubleshooting" title="Permanent link">&para;</a></h3>
+<h3 id="status-and-troubleshooting">Status and troubleshooting<a data-markdown-ignore class="headerlink" href="#status-and-troubleshooting" title="Permanent link">&para;</a></h3>
 <ul>
 <li><a href="status.html"><code>pmm-admin status</code></a>: Show PMM Client status</li>
 <li><a href="status.html"><code>pmm-admin list</code></a>: List monitored services</li>
 <li><a href="status.html"><code>pmm-admin summary</code></a>: Create diagnostic archive</li>
 </ul>
-<h2 id="get-help">Get help<a class="headerlink" href="#get-help" title="Permanent link">&para;</a></h2>
+<h2 id="get-help">Get help<a data-markdown-ignore class="headerlink" href="#get-help" title="Permanent link">&para;</a></h2>
 <p>Run <code>--help</code> with any command to see available flags and usage:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>COMMAND<span class="w"> </span>--help
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>COMMAND<span class="w"> </span>--help
 </code></pre></div>
 <p>For example:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--help
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>add<span class="w"> </span>mysql<span class="w"> </span>--help
 pmm-admin<span class="w"> </span>inventory<span class="w"> </span>change<span class="w"> </span>agent<span class="w"> </span>--help
 </code></pre></div>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../pmm-agent.html">PMM Client agent</a></li>
 <li><a href="../../../install-pmm/install-pmm-client/connect-database/index.html">Connect databases to PMM</a></li>

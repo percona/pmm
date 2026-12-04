@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/qan_issues.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/qan_issues.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/troubleshoot/qan_issues.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16446,23 +16446,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="qan-issues">QAN issues<a class="headerlink" href="#qan-issues" title="Permanent link">&para;</a></h1>
+<h1 id="qan-issues">QAN issues<a data-markdown-ignore class="headerlink" href="#qan-issues" title="Permanent link">&para;</a></h1>
 <p>This section focuses on problems with QAN, such as queries not being retrieved.</p>
-<h2 id="missing-data">Missing data<a class="headerlink" href="#missing-data" title="Permanent link">&para;</a></h2>
-<h3 id="why-dont-i-see-any-query-related-information">Why don&rsquo;t I see any query-related information?<a class="headerlink" href="#why-dont-i-see-any-query-related-information" title="Permanent link">&para;</a></h3>
+<h2 id="missing-data">Missing data<a data-markdown-ignore class="headerlink" href="#missing-data" title="Permanent link">&para;</a></h2>
+<h3 id="why-dont-i-see-any-query-related-information">Why don&rsquo;t I see any query-related information?<a data-markdown-ignore class="headerlink" href="#why-dont-i-see-any-query-related-information" title="Permanent link">&para;</a></h3>
 <p>There might be multiple places where the problem might come from:</p>
 <ul>
 <li>connection problem between pmm-agent and pmm-managed</li>
 <li>PMM-agent cannot connect to the database.</li>
 <li>data source is not properly configured.</li>
 </ul>
-<h3 id="why-dont-i-see-the-whole-query">Why don&rsquo;t I see the whole query?<a class="headerlink" href="#why-dont-i-see-the-whole-query" title="Permanent link">&para;</a></h3>
+<h3 id="why-dont-i-see-the-whole-query">Why don&rsquo;t I see the whole query?<a data-markdown-ignore class="headerlink" href="#why-dont-i-see-the-whole-query" title="Permanent link">&para;</a></h3>
 <p>Long query examples and fingerprints are truncated to 2048 symbols by default to reduce space usage. In this case, the Explain section will not work. Max query size can be configured using flag <code>--max-query-length</code> while adding a service.</p>
-<h2 id="incorrect-metrics-unrealistic-query-execution-times">Incorrect metrics: unrealistic query execution times<a class="headerlink" href="#incorrect-metrics-unrealistic-query-execution-times" title="Permanent link">&para;</a></h2>
+<h2 id="incorrect-metrics-unrealistic-query-execution-times">Incorrect metrics: unrealistic query execution times<a data-markdown-ignore class="headerlink" href="#incorrect-metrics-unrealistic-query-execution-times" title="Permanent link">&para;</a></h2>
 <p>If you&rsquo;re seeing query execution times that seem impossible (like 50,000+ seconds for simple SELECT statements), this is typically caused by metric calculation errors rather than actual performance issues. </p>
 <p>This is because enabling query plans causes <code>pg_stat_monitor</code> to create multiple records for each query, leading to incorrect timing calculations.</p>
 <p>To fix the issue, disable query plan collection:</p>
-<div class="highlight"><pre><span></span><code><span class="c1">-- Check if query plan collection is enabled </span>
+<div class="language-sql highlight"><pre><span></span><code><span class="c1">-- Check if query plan collection is enabled </span>
 <span class="k">SHOW</span><span class="w"> </span><span class="n">pg_stat_monitor</span><span class="p">.</span><span class="n">pgsm_enable_query_plan</span><span class="p">;</span>
 
 <span class="c1">-- If it shows &#39;on&#39;, disable it </span>
@@ -16473,15 +16473,15 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <span class="k">SHOW</span><span class="w"> </span><span class="n">pg_stat_monitor</span><span class="p">.</span><span class="n">pgsm_enable_query_plan</span><span class="p">;</span>
 </code></pre></div>
 <p>After disabling query plan collection, new metrics should show realistic execution times within minutes. </p>
-<h3 id="why-do-i-see-instead-of-real-query-values">Why do I see <code>?</code> instead of real query values?<a class="headerlink" href="#why-do-i-see-instead-of-real-query-values" title="Permanent link">&para;</a></h3>
+<h3 id="why-do-i-see-instead-of-real-query-values">Why do I see <code>?</code> instead of real query values?<a data-markdown-ignore class="headerlink" href="#why-do-i-see-instead-of-real-query-values" title="Permanent link">&para;</a></h3>
 <p>Your application is likely using server-side prepared statements (common with JDBC and ORM frameworks). </p>
 <p>Performance Schema exposes prepared statement parameters as placeholders rather than real values. See <a href="../use/qan/mysql.html#prepared-statements-show-placeholders-instead-of-values">Prepared statements show placeholders instead of values</a>.</p>
-<h2 id="qan-service-fails-after-upgrade">QAN service fails after upgrade<a class="headerlink" href="#qan-service-fails-after-upgrade" title="Permanent link">&para;</a></h2>
+<h2 id="qan-service-fails-after-upgrade">QAN service fails after upgrade<a data-markdown-ignore class="headerlink" href="#qan-service-fails-after-upgrade" title="Permanent link">&para;</a></h2>
 <p>After upgrading PMM Server, the QAN service may fail to start with <code>BACKOFF</code>, <code>FATAL</code>, or <code>EXITED</code> status, preventing the QAN dashboard from loading. You&rsquo;ll see the following error in <code>/srv/logs/qan-api2.log</code>, where <code>x</code> is the migration version number:
-<div class="highlight"><pre><span></span><code>stdlog: Migrations: Dirty database version x. Fix and force version.
+<div class="language-text highlight"><pre><span></span><code>stdlog: Migrations: Dirty database version x. Fix and force version.
 </code></pre></div></p>
 <p>This happens when the ClickHouse schema migration is interrupted during the upgrade.</p>
-<h3 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h3>
+<h3 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>PMM 3.5.0 and later:</strong> The issue is <strong>fixed automatically</strong>. PMM detects and completes the interrupted schema migration upon restart.</li>
 <li>
@@ -16489,17 +16489,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <ol>
 <li>
 <p>Access the PMM container:
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span>/bin/bash
+<div class="language-bash highlight"><pre><span></span><code>podman<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>pmm-server<span class="w"> </span>/bin/bash
 </code></pre></div></p>
 </li>
 <li>
 <p>Connect to ClickHouse:
-<div class="highlight"><pre><span></span><code>clickhouse<span class="w"> </span>client<span class="w"> </span>--username<span class="o">=</span>&lt;clickhouse_user&gt;<span class="w"> </span>--password<span class="o">=</span>&lt;clickhouse_password&gt;<span class="w"> </span>-d<span class="w"> </span>pmm
+<div class="language-bash highlight"><pre><span></span><code>clickhouse<span class="w"> </span>client<span class="w"> </span>--username<span class="o">=</span>&lt;clickhouse_user&gt;<span class="w"> </span>--password<span class="o">=</span>&lt;clickhouse_password&gt;<span class="w"> </span>-d<span class="w"> </span>pmm
 </code></pre></div></p>
 </li>
 <li>
 <p>Fix the migration state. <strong>Replace <code>x</code> with the version number from your error logs.</strong>
-<div class="highlight"><pre><span></span><code><span class="n">USE</span><span class="w"> </span><span class="n">pmm</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span class="n">USE</span><span class="w"> </span><span class="n">pmm</span><span class="p">;</span>
 <span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">schema_migrations</span><span class="w"> </span><span class="p">(</span><span class="k">version</span><span class="p">,</span><span class="w"> </span><span class="n">dirty</span><span class="p">,</span><span class="w"> </span><span class="n">sequence</span><span class="p">)</span><span class="w"> </span>
 <span class="k">VALUES</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">toUnixTimestamp</span><span class="p">(</span><span class="n">NOW</span><span class="p">())</span><span class="o">*</span><span class="mi">1000000000</span><span class="p">);</span>
 <span class="n">EXIT</span><span class="p">;</span>
@@ -16507,34 +16507,34 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Restart QAN:
-<div class="highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>restart<span class="w"> </span>qan-api2
+<div class="language-bash highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>restart<span class="w"> </span>qan-api2
 </code></pre></div></p>
 </li>
 <li>
 <p>Verify QAN is running:
-<div class="highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>status<span class="w"> </span>qan-api2
+<div class="language-bash highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>status<span class="w"> </span>qan-api2
 </code></pre></div></p>
 </li>
 </ol>
 </li>
 </ul>
-<h2 id="clickhouse-memory-issues-in-low-memory-environments">ClickHouse memory issues in low-memory environments<a class="headerlink" href="#clickhouse-memory-issues-in-low-memory-environments" title="Permanent link">&para;</a></h2>
+<h2 id="clickhouse-memory-issues-in-low-memory-environments">ClickHouse memory issues in low-memory environments<a data-markdown-ignore class="headerlink" href="#clickhouse-memory-issues-in-low-memory-environments" title="Permanent link">&para;</a></h2>
 <p>If you&rsquo;re running PMM Server with less than 16 GB RAM and seeing &ldquo;memory limit exceeded&rdquo; errors in ClickHouse logs, switch to the low-memory configuration.</p>
 <p>PMM includes two built-in ClickHouse profiles:</p>
 <ul>
 <li><strong>default</strong>: optimized for performance on hosts with 16 GB RAM or more</li>
 <li><strong>low-memory</strong>: optimized for constrained environments, based on <a href="https://clickhouse.com/docs/operations/tips#using-less-than-16gb-of-ram">ClickHouse recommendations</a></li>
 </ul>
-<h3 id="switch-to-low-memory-configuration">Switch to low-memory configuration<a class="headerlink" href="#switch-to-low-memory-configuration" title="Permanent link">&para;</a></h3>
+<h3 id="switch-to-low-memory-configuration">Switch to low-memory configuration<a data-markdown-ignore class="headerlink" href="#switch-to-low-memory-configuration" title="Permanent link">&para;</a></h3>
 <p>Set the <code>PMM_CLICKHOUSE_CONFIG</code> environment variable when starting PMM Server:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Docker</label><label for="__tabbed_1_2">Podman</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">Docker</label><label for="__tabbed_1_2">Podman</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>...<span class="w"> </span>-e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_CONFIG</span><span class="o">=</span>low-memory<span class="w"> </span>percona/pmm-server:3
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>...<span class="w"> </span>-e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_CONFIG</span><span class="o">=</span>low-memory<span class="w"> </span>percona/pmm-server:3
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>podman<span class="w"> </span>run<span class="w"> </span>...<span class="w"> </span>-e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_CONFIG</span><span class="o">=</span>low-memory<span class="w"> </span>percona/pmm-server:3
+<div class="language-bash highlight"><pre><span></span><code>podman<span class="w"> </span>run<span class="w"> </span>...<span class="w"> </span>-e<span class="w"> </span><span class="nv">PMM_CLICKHOUSE_CONFIG</span><span class="o">=</span>low-memory<span class="w"> </span>percona/pmm-server:3
 </code></pre></div>
 </div>
 </div>
@@ -16554,14 +16554,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Deprecated: switch-config.sh</p>
 <p>The <code>switch-config.sh</code> script previously used to switch profiles is deprecated as of PMM 3.9.0 and will be removed in a future release. Use <code>PMM_CLICKHOUSE_CONFIG</code> instead.</p>
 </div>
-<h3 id="override-built-in-clickhouse-settings">Override built-in ClickHouse settings<a class="headerlink" href="#override-built-in-clickhouse-settings" title="Permanent link">&para;</a></h3>
+<h3 id="override-built-in-clickhouse-settings">Override built-in ClickHouse settings<a data-markdown-ignore class="headerlink" href="#override-built-in-clickhouse-settings" title="Permanent link">&para;</a></h3>
 <p>To change settings without editing the profile files, add a drop-in file inside the PMM Server container:</p>
 <ul>
 <li><code>/etc/clickhouse-server/config.d/</code> for server settings</li>
 <li><code>/etc/clickhouse-server/users.d/</code> for users, profiles and quotas</li>
 </ul>
 <p>ClickHouse merges drop-ins over the profile in use, so the same files apply to both the default and low-memory profiles. For example, to change the password of the read-only data source user, create <code>/etc/clickhouse-server/users.d/pmm-datasource.xml</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">&lt;clickhouse&gt;</span>
+<div class="language-xml highlight"><pre><span></span><code><span class="nt">&lt;clickhouse&gt;</span>
 <span class="w">    </span><span class="nt">&lt;users&gt;</span>
 <span class="w">        </span><span class="nt">&lt;grafana&gt;</span>
 <span class="w">            </span><span class="nt">&lt;password_sha256_hex&gt;</span>your-sha256-hash<span class="nt">&lt;/password_sha256_hex&gt;</span>

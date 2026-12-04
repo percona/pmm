@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/use/mongodb-operations.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/use/mongodb-operations.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/use/mongodb-operations.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16812,13 +16812,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="install-and-monitor-mongodb-clusters">Install and monitor MongoDB clusters<a class="headerlink" href="#install-and-monitor-mongodb-clusters" title="Permanent link">&para;</a></h1>
+<h1 id="install-and-monitor-mongodb-clusters">Install and monitor MongoDB clusters<a data-markdown-ignore class="headerlink" href="#install-and-monitor-mongodb-clusters" title="Permanent link">&para;</a></h1>
 <div class="admonition warning">
 <p class="admonition-title">Developer Preview</p>
 <p>Operations for MongoDB is a Developer Preview feature. Use it for testing and feedback only, not in production.</p>
 </div>
 <p>Use Operations for MongoDB to check the health of every MongoDB cluster that PMM monitors, and to install Percona Server for MongoDB replica sets on empty nodes without SSH access. Before you start, <a href="#check-what-isnt-supported-yet">review the limitations</a> that apply in this Developer Preview release.</p>
-<h2 id="check-your-role">Check your role<a class="headerlink" href="#check-your-role" title="Permanent link">&para;</a></h2>
+<h2 id="check-your-role">Check your role<a data-markdown-ignore class="headerlink" href="#check-your-role" title="Permanent link">&para;</a></h2>
 <p>Monitoring and installing need different roles. Any signed-in PMM user can monitor clusters in <strong>MongoDB &gt; Operations</strong>: check fleet health, open every page except the install form, and click <strong>Refresh</strong> on <strong>Fleet</strong>. To scan nodes and install replica sets, check that you have the <a href="../admin/roles/index.html">Admin role</a>. Only Admins can:</p>
 <ul>
 <li>scan nodes</li>
@@ -16827,16 +16827,16 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>change settings</li>
 </ul>
 <p>For other users, these controls are disabled or hidden.</p>
-<h2 id="prepare-pmm-server">Prepare PMM Server<a class="headerlink" href="#prepare-pmm-server" title="Permanent link">&para;</a></h2>
+<h2 id="prepare-pmm-server">Prepare PMM Server<a data-markdown-ignore class="headerlink" href="#prepare-pmm-server" title="Permanent link">&para;</a></h2>
 <p>Operations for MongoDB runs on <a href="../apps/deploy-pmm-extensions.html">PMM Extensions</a>. It isn&rsquo;t supported on AMI, PMM HA, or deployments with an external PostgreSQL database.</p>
 <p class="power-number">Before you enable Operations for MongoDB, prepare PMM Server:</p>
 <ol>
 <li><a href="../apps/deploy-pmm-extensions.html">Deploy PMM Extensions with Docker</a>. This setup already sets <code>PMM_ENABLE_EXTENSIONS=1</code>, <code>PMM_ENABLE_NOMAD=1</code>, and <code>PMM_PUBLIC_ADDRESS</code>. PMM Server connects to PMM Extensions automatically.</li>
 <li>Publish port <code>4647</code> on the <code>pmm-server</code> container (<code>-p 4647:4647</code>). PMM Client nodes connect to this port to receive scan and install jobs. Without it, remote nodes can&rsquo;t receive jobs.</li>
 </ol>
-<h3 id="enable-operations-for-mongodb">Enable Operations for MongoDB<a class="headerlink" href="#enable-operations-for-mongodb" title="Permanent link">&para;</a></h3>
+<h3 id="enable-operations-for-mongodb">Enable Operations for MongoDB<a data-markdown-ignore class="headerlink" href="#enable-operations-for-mongodb" title="Permanent link">&para;</a></h3>
 <p>Until you enable Operations for MongoDB, <strong>MongoDB &gt; Operations</strong> doesn&rsquo;t appear in the side menu and PMM doesn&rsquo;t scan your nodes. You can enable it via PMM settings or an environment variable:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">via PMM settings</label><label for="__tabbed_1_2">via environment variable</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">via PMM settings</label><label for="__tabbed_1_2">via environment variable</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">Use this method to enable Operations for MongoDB on a running PMM Server, without a restart:</p>
@@ -16860,9 +16860,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><strong>Automations</strong>: review the history of installs and scans.</li>
 <li><strong>Settings</strong>: control how PMM scans your nodes and what it collects.</li>
 </ul>
-<h2 id="prepare-your-nodes">Prepare your nodes<a class="headerlink" href="#prepare-your-nodes" title="Permanent link">&para;</a></h2>
+<h2 id="prepare-your-nodes">Prepare your nodes<a data-markdown-ignore class="headerlink" href="#prepare-your-nodes" title="Permanent link">&para;</a></h2>
 <p>Before you scan or install on a node, make sure it meets the requirements and, if you want scans to connect to MongoDB, that you&rsquo;ve provided credentials.</p>
-<h3 id="node-requirements">Node requirements<a class="headerlink" href="#node-requirements" title="Permanent link">&para;</a></h3>
+<h3 id="node-requirements">Node requirements<a data-markdown-ignore class="headerlink" href="#node-requirements" title="Permanent link">&para;</a></h3>
 <p>PMM checks these requirements during scans and reports the results so you can fix issues before you install. <strong>Reported only</strong> means the scan checks and reports the requirement but doesn&rsquo;t block on it. The install enforces it and fails if it isn&rsquo;t met.</p>
 <details class="info">
 <summary>What each node needs for scans and installs</summary>
@@ -16923,20 +16923,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 </details>
-<h3 id="provide-mongodb-credentials-for-scans">Provide MongoDB credentials for scans<a class="headerlink" href="#provide-mongodb-credentials-for-scans" title="Permanent link">&para;</a></h3>
+<h3 id="provide-mongodb-credentials-for-scans">Provide MongoDB credentials for scans<a data-markdown-ignore class="headerlink" href="#provide-mongodb-credentials-for-scans" title="Permanent link">&para;</a></h3>
 <p>Scans log in to MongoDB on each node to read the replica set state. They don&rsquo;t use the monitoring credentials that PMM already holds, so provide credentials even for instances that PMM monitors.</p>
 <p class="power-number">To provide credentials:</p>
 <ol>
 <li>Choose a MongoDB user with the <code>clusterMonitor</code> role. You can reuse the PMM monitoring user, which already has this role.</li>
 <li>
 <p>On every node that runs MongoDB, create the <code>.mongodb_uri</code> file in root&rsquo;s home directory (<code>/root/.mongodb_uri</code>), because pmm-agent runs as root. Give the file one line:</p>
-<div class="highlight"><pre><span></span><code>mongodb://&lt;user&gt;:&lt;password&gt;@&lt;host&gt;:&lt;port&gt;
+<div class="language-text highlight"><pre><span></span><code>mongodb://&lt;user&gt;:&lt;password&gt;@&lt;host&gt;:&lt;port&gt;
 </code></pre></div>
 <p>Scans read only the user and password from this line and log in to the <code>admin</code> database. Nodes without MongoDB don&rsquo;t need this file.</p>
 </li>
 <li>
 <p>Make the file readable only by root, because it contains a password:</p>
-<div class="highlight"><pre><span></span><code>chown<span class="w"> </span>root:root<span class="w"> </span>/root/.mongodb_uri
+<div class="language-sh highlight"><pre><span></span><code>chown<span class="w"> </span>root:root<span class="w"> </span>/root/.mongodb_uri
 chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/root/.mongodb_uri
 </code></pre></div>
 </li>
@@ -16951,26 +16951,26 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 </ul>
 </li>
 </ol>
-<h4 id="scan-without-credentials">Scan without credentials<a class="headerlink" href="#scan-without-credentials" title="Permanent link">&para;</a></h4>
+<h4 id="scan-without-credentials">Scan without credentials<a data-markdown-ignore class="headerlink" href="#scan-without-credentials" title="Permanent link">&para;</a></h4>
 <p>To skip MongoDB login entirely, go to <strong>MongoDB &gt; Operations &gt; Settings &gt; General</strong>, turn off <strong>Connect to MongoDB</strong>, and click <strong>Save</strong>. The change applies to the next scan, without a restart. A scan that starts within about 30 seconds of saving can still use the previous setting.</p>
 <p>With <strong>Connect to MongoDB</strong> off, scans collect only process and OS details and the installed MongoDB version, without connecting to <code>mongod</code>. No credentials needed, but scans won&rsquo;t report replica set state or running version.</p>
-<h2 id="scan-nodes">Scan nodes<a class="headerlink" href="#scan-nodes" title="Permanent link">&para;</a></h2>
+<h2 id="scan-nodes">Scan nodes<a data-markdown-ignore class="headerlink" href="#scan-nodes" title="Permanent link">&para;</a></h2>
 <p>A scan checks what runs on a node and whether you can install MongoDB on it. Until PMM scans a node, the node shows no data.</p>
 <p>With automatic scans on, PMM scans every node every 10 minutes by default. PMM also scans every node after each restart and when Operations for MongoDB is turned on.</p>
-<h3 id="run-a-scan-now">Run a scan now<a class="headerlink" href="#run-a-scan-now" title="Permanent link">&para;</a></h3>
+<h3 id="run-a-scan-now">Run a scan now<a data-markdown-ignore class="headerlink" href="#run-a-scan-now" title="Permanent link">&para;</a></h3>
 <p>To scan right away, for example after you add a node, go to <strong>MongoDB &gt; Operations &gt; Nodes</strong> and do one of the following:</p>
 <ul>
 <li>To scan every node, click <strong>Scan all</strong>.</li>
 <li>To scan one node, click <strong>Scan</strong> in its row.</li>
 </ul>
-<h3 id="change-the-scan-schedule">Change the scan schedule<a class="headerlink" href="#change-the-scan-schedule" title="Permanent link">&para;</a></h3>
+<h3 id="change-the-scan-schedule">Change the scan schedule<a data-markdown-ignore class="headerlink" href="#change-the-scan-schedule" title="Permanent link">&para;</a></h3>
 <p class="power-number">By default, PMM scans every node every 10 minutes. Each scan sends a job to every node. To scan more or less often:</p>
 <ol>
 <li>Go to <strong>MongoDB &gt; Operations &gt; Settings</strong> and select the <strong>General</strong> tab.</li>
 <li>In <strong>Scan every</strong> and <strong>Period</strong>, set the time between scans.</li>
 <li>Click <strong>Save</strong>. The change takes effect without a restart.</li>
 </ol>
-<h3 id="stop-automatic-scans">Stop automatic scans<a class="headerlink" href="#stop-automatic-scans" title="Permanent link">&para;</a></h3>
+<h3 id="stop-automatic-scans">Stop automatic scans<a data-markdown-ignore class="headerlink" href="#stop-automatic-scans" title="Permanent link">&para;</a></h3>
 <p class="power-number">If you want PMM to scan only when you ask, turn off automatic scans:</p>
 <ol>
 <li>Go to <strong>MongoDB &gt; Operations &gt; Settings</strong> and select the <strong>General</strong> tab.</li>
@@ -16978,11 +16978,11 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 <li>Click <strong>Save</strong>.</li>
 </ol>
 <p>PMM then no longer scans on a schedule, when it restarts, or when Operations for MongoDB is turned on. <strong>Scan</strong> and <strong>Scan all</strong> on the <strong>Nodes</strong> page keep working. When you turn <strong>Automatic node scans</strong> back on, PMM scans at the interval set in <strong>Scan every</strong> and <strong>Period</strong>.</p>
-<h2 id="install-a-replica-set">Install a replica set<a class="headerlink" href="#install-a-replica-set" title="Permanent link">&para;</a></h2>
+<h2 id="install-a-replica-set">Install a replica set<a data-markdown-ignore class="headerlink" href="#install-a-replica-set" title="Permanent link">&para;</a></h2>
 <p>PMM installs single-member and three-member replica sets. You can select a node for an install once it has at least one completed scan.</p>
-<h3 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h3>
+<h3 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h3>
 <p>Before you install, check your nodes and reduce the security exposure, so that the install doesn&rsquo;t fail halfway or leave MongoDB open to your network.</p>
-<h4 id="check-your-nodes">Check your nodes<a class="headerlink" href="#check-your-nodes" title="Permanent link">&para;</a></h4>
+<h4 id="check-your-nodes">Check your nodes<a data-markdown-ignore class="headerlink" href="#check-your-nodes" title="Permanent link">&para;</a></h4>
 <p class="power-number">PMM checks some requirements only when the install starts, and some not at all. To avoid a failed install, check each node before you start:</p>
 <ol>
 <li>
@@ -17010,7 +17010,7 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 </ul>
 </li>
 </ol>
-<h4 id="supported-os-releases">Supported OS releases<a class="headerlink" href="#supported-os-releases" title="Permanent link">&para;</a></h4>
+<h4 id="supported-os-releases">Supported OS releases<a data-markdown-ignore class="headerlink" href="#supported-os-releases" title="Permanent link">&para;</a></h4>
 <p>PMM installs each MongoDB version only onto the OS releases that Percona&rsquo;s <a href="https://www.percona.com/release-lifecycle-percona-software-for-mongodb/">release lifecycle for MongoDB</a> supports. Ubuntu matches on the exact release, and Rocky Linux on the major version, so Rocky Linux 9.4 counts as 9. PMM matches on <code>ID</code> and <code>VERSION_ID</code> in <code>/etc/os-release</code>. RHEL, AlmaLinux, Oracle Linux, and Debian aren&rsquo;t supported.</p>
 <p>All nodes in one install must run the same OS, because PMM doesn&rsquo;t start an install whose nodes run different operating systems. The install form offers only the MongoDB versions that every selected node supports:</p>
 <table>
@@ -17039,7 +17039,7 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 </tr>
 </tbody>
 </table>
-<h4 id="reduce-security-exposure">Reduce security exposure<a class="headerlink" href="#reduce-security-exposure" title="Permanent link">&para;</a></h4>
+<h4 id="reduce-security-exposure">Reduce security exposure<a data-markdown-ignore class="headerlink" href="#reduce-security-exposure" title="Permanent link">&para;</a></h4>
 <p>During the install, <code>mongod</code> runs without authentication until the final step, when PMM turns authentication on for each node. Until then, any host that can reach the MongoDB port on a node can connect without credentials, and any user it creates keeps working after authentication is on.</p>
 <p>To reduce this risk:</p>
 <ul>
@@ -17047,7 +17047,7 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 <li>Keep the default <strong>Listen on</strong> setting. By default, each member listens only on its own address and on <code>127.0.0.1</code>. Listen on all interfaces only if you need it.</li>
 <li>Don&rsquo;t turn off Operations for MongoDB or restart PMM Server while an install is running. If the install stops, <code>mongod</code> stays without authentication until the install resumes.</li>
 </ul>
-<h3 id="run-the-install">Run the install<a class="headerlink" href="#run-the-install" title="Permanent link">&para;</a></h3>
+<h3 id="run-the-install">Run the install<a data-markdown-ignore class="headerlink" href="#run-the-install" title="Permanent link">&para;</a></h3>
 <p class="power-number">Once your nodes pass the checks and you&rsquo;ve reduced the security exposure, you&rsquo;re ready to install. To install a MongoDB replica set:</p>
 <ol>
 <li>
@@ -17080,7 +17080,7 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 </li>
 </ol>
 <p>PMM installs on all nodes in parallel, so the install takes a few minutes in total, mostly for downloading packages. When it finishes, the replica set appears on the <strong>Fleet</strong> page and PMM starts monitoring it.</p>
-<h2 id="view-fleet-health">View fleet health<a class="headerlink" href="#view-fleet-health" title="Permanent link">&para;</a></h2>
+<h2 id="view-fleet-health">View fleet health<a data-markdown-ignore class="headerlink" href="#view-fleet-health" title="Permanent link">&para;</a></h2>
 <p>Check fleet health as part of your regular operational checks, or when a cluster isn&rsquo;t behaving as expected. It helps you spot replication lag early and confirm that your clusters run the versions you expect.</p>
 <p class="power-number">To view fleet health:</p>
 <ol>
@@ -17103,20 +17103,20 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 <li>Select the <strong>Services</strong> tab to check whether a specific service is up or down.</li>
 </ol>
 <p>The page shows when its data was last refreshed and when the nodes were last scanned. To load the latest data, click <strong>Refresh</strong>.</p>
-<h2 id="troubleshoot">Troubleshoot<a class="headerlink" href="#troubleshoot" title="Permanent link">&para;</a></h2>
+<h2 id="troubleshoot">Troubleshoot<a data-markdown-ignore class="headerlink" href="#troubleshoot" title="Permanent link">&para;</a></h2>
 <p>Find the symptom that you see, and follow its steps.</p>
-<h3 id="pages-dont-load">Pages don&rsquo;t load<a class="headerlink" href="#pages-dont-load" title="Permanent link">&para;</a></h3>
+<h3 id="pages-dont-load">Pages don&rsquo;t load<a data-markdown-ignore class="headerlink" href="#pages-dont-load" title="Permanent link">&para;</a></h3>
 <p>If <strong>Nodes</strong>, <strong>Automations</strong> or <strong>Settings</strong> doesn&rsquo;t load and shows <strong>PMM Extensions did not accept the PMM session</strong>, check the <code>pmm-extensions</code> container.</p>
 <p>PMM signs you in to PMM Extensions with your PMM session, and PMM Extensions accepts it only while <code>EXTENSIONS__AMBIENT_SESSION_SSO_ENABLED</code> is on, which is the default.</p>
 <p>If the container sets it to <code>false</code>, remove the variable and recreate the container.</p>
-<h3 id="a-node-shows-no-data-or-needs-attention">A node shows no data or Needs attention<a class="headerlink" href="#a-node-shows-no-data-or-needs-attention" title="Permanent link">&para;</a></h3>
+<h3 id="a-node-shows-no-data-or-needs-attention">A node shows no data or Needs attention<a data-markdown-ignore class="headerlink" href="#a-node-shows-no-data-or-needs-attention" title="Permanent link">&para;</a></h3>
 <p class="power-number">If a node shows no data, or <strong>Needs attention</strong> in the <strong>Automation</strong> column on <strong>MongoDB &gt; Operations &gt; Nodes</strong>:</p>
 <ol>
 <li>Read the reason under the node&rsquo;s status, and fix it on the node.</li>
 <li>If the reason isn&rsquo;t clear, open <strong>MongoDB &gt; Operations &gt; Automations</strong>, select the <strong>Scans</strong> tab, and check the scan errors for the node.</li>
 <li>If a scan shows <strong>Partial</strong>, MongoDB may be rejecting the scan credentials. Check <a href="#a-service-is-failing">the node&rsquo;s service</a>.</li>
 </ol>
-<h3 id="a-service-is-failing">A service is failing<a class="headerlink" href="#a-service-is-failing" title="Permanent link">&para;</a></h3>
+<h3 id="a-service-is-failing">A service is failing<a data-markdown-ignore class="headerlink" href="#a-service-is-failing" title="Permanent link">&para;</a></h3>
 <p class="power-number">If a service shows <strong>Down</strong> or no data on <strong>MongoDB &gt; Operations &gt; Fleet</strong>:</p>
 <ol>
 <li>Select the <strong>Services</strong> tab and find the service.</li>
@@ -17124,12 +17124,12 @@ chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/
 <li>Click the service&rsquo;s status to see the full error and what to do about it.</li>
 </ol>
 <p>A service marked <strong>not running</strong> had no <code>mongod</code> or <code>mongos</code> running when PMM last scanned its node.</p>
-<h3 id="an-install-fails-or-has-to-stop">An install fails or has to stop<a class="headerlink" href="#an-install-fails-or-has-to-stop" title="Permanent link">&para;</a></h3>
+<h3 id="an-install-fails-or-has-to-stop">An install fails or has to stop<a data-markdown-ignore class="headerlink" href="#an-install-fails-or-has-to-stop" title="Permanent link">&para;</a></h3>
 <p>If an install step fails, PMM retries it once. If the retry also fails, PMM rolls back what it installed on all nodes: packages, configuration, and data. PMM doesn&rsquo;t retry failed pre-checks.</p>
 <p>To stop an install that&rsquo;s running, expand it on the <strong>Installs</strong> tab and abort it. PMM then rolls back the install in the same way.</p>
-<h3 id="installs-are-blocked-on-every-node">Installs are blocked on every node<a class="headerlink" href="#installs-are-blocked-on-every-node" title="Permanent link">&para;</a></h3>
+<h3 id="installs-are-blocked-on-every-node">Installs are blocked on every node<a data-markdown-ignore class="headerlink" href="#installs-are-blocked-on-every-node" title="Permanent link">&para;</a></h3>
 <p>If a node on the <strong>Nodes</strong> page shows <strong>PMM could not read from PMM Extensions which OS releases Operations installs onto</strong>, PMM can&rsquo;t read the list of supported OS releases, so it blocks installs onto every node. The rest of the reason says why. Make sure that PMM Extensions is running and on the <a href="../apps/deploy-pmm-extensions.html#check-versions-before-deploying">same version as PMM Server</a>, then reload the <strong>Nodes</strong> page.</p>
-<h2 id="check-what-isnt-supported-yet">Check what isn&rsquo;t supported yet<a class="headerlink" href="#check-what-isnt-supported-yet" title="Permanent link">&para;</a></h2>
+<h2 id="check-what-isnt-supported-yet">Check what isn&rsquo;t supported yet<a data-markdown-ignore class="headerlink" href="#check-what-isnt-supported-yet" title="Permanent link">&para;</a></h2>
 <p>Operations for MongoDB is a Developer Preview feature: you can try it out, but it isn&rsquo;t complete or supported for production yet. It has the following limitations:</p>
 <ul>
 <li>You can install only replica sets with 1 or 3 members, not sharded clusters or standalone instances, though Fleet still shows any sharded clusters that PMM already monitors.</li>

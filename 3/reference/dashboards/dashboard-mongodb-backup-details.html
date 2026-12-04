@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-backup-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-backup-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-mongodb-backup-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16626,7 +16626,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-backup-details-dashboard">MongoDB Backup Details dashboard<a class="headerlink" href="#mongodb-backup-details-dashboard" title="Permanent link">&para;</a></h1>
+<h1 id="mongodb-backup-details-dashboard">MongoDB Backup Details dashboard<a data-markdown-ignore class="headerlink" href="#mongodb-backup-details-dashboard" title="Permanent link">&para;</a></h1>
 <p>This dashboard helps you monitor your Percona Backup for MongoDB (PBM) environment directly within PMM. </p>
 <p>It brings together backup configuration, agent health, and backup history in one place, so you don&rsquo;t need to switch between tools.</p>
 <p>The dashboard works with both replica sets and sharded clusters. </p>
@@ -16636,35 +16636,35 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Note</p>
 <p>This dashboard requires MongoDB services to be added with the <code>--cluster</code> parameter. If panels show no data, see <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html#step-3-add-mongodb-service-to-pmm">Add MongoDB service to PMM</a>.</p>
 </div>
-<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<h3 id="backup-configured">Backup Configured<a class="headerlink" href="#backup-configured" title="Permanent link">&para;</a></h3>
+<h2 id="overview">Overview<a data-markdown-ignore class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<h3 id="backup-configured">Backup Configured<a data-markdown-ignore class="headerlink" href="#backup-configured" title="Permanent link">&para;</a></h3>
 <p>Shows whether PBM has a remote storage location configured. A green <strong>YES</strong> means backup storage is set up while a red <strong>NO</strong> means it isn&rsquo;t.</p>
 <p>Check this first when opening the dashboard. If it shows <strong>NO</strong>, no backups are running regardless of what other panels show. Configure a remote storage location (S3, Azure Blob, or filesystem) in PBM before relying on this dashboard for backup monitoring. </p>
 <p>See <a href="https://docs.percona.com/percona-backup-mongodb/latest/install/backup-storage.html">Configure backup storage</a>.</p>
-<h3 id="pitr-status">PITR Status<a class="headerlink" href="#pitr-status" title="Permanent link">&para;</a></h3>
+<h3 id="pitr-status">PITR Status<a data-markdown-ignore class="headerlink" href="#pitr-status" title="Permanent link">&para;</a></h3>
 <p>Shows whether Point-in-Time Recovery (PITR) oplog streaming is enabled. A green <strong>ON</strong> means PITR is active; a red <strong>OFF</strong> means it isn&rsquo;t.</p>
 <p>PITR lets you restore to any moment in time, not just to the nearest backup snapshot. If your recovery objectives require granular restores, and this shows <strong>OFF</strong>, enable PITR in your PBM configuration.</p>
-<h3 id="backup-agents">Backup Agents<a class="headerlink" href="#backup-agents" title="Permanent link">&para;</a></h3>
+<h3 id="backup-agents">Backup Agents<a data-markdown-ignore class="headerlink" href="#backup-agents" title="Permanent link">&para;</a></h3>
 <p>Shows the total number of PBM agents currently monitored by PMM.</p>
 <p>Compare this against the number of nodes you expect to be covered. A lower count means some agents have gone offline or failed to register. Any node without a running agent won&rsquo;t be backed up, so investigate immediately if the count doesn&rsquo;t match.</p>
-<h3 id="last-successful-backup">Last Successful Backup<a class="headerlink" href="#last-successful-backup" title="Permanent link">&para;</a></h3>
+<h3 id="last-successful-backup">Last Successful Backup<a data-markdown-ignore class="headerlink" href="#last-successful-backup" title="Permanent link">&para;</a></h3>
 <p>Shows the name of the most recent backup that completed successfully.</p>
 <p>Use this as your quick recovery point check: it tells you exactly how far back you&rsquo;d need to restore if something went wrong right now. </p>
 <p>If it shows an old backup or <strong>N/A</strong>, investigate why backups stopped completing.</p>
-<h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
-<h3 id="backup-agent-summary">Backup Agent Summary<a class="headerlink" href="#backup-agent-summary" title="Permanent link">&para;</a></h3>
+<h2 id="status">Status<a data-markdown-ignore class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
+<h3 id="backup-agent-summary">Backup Agent Summary<a data-markdown-ignore class="headerlink" href="#backup-agent-summary" title="Permanent link">&para;</a></h3>
 <p>Shows the distribution of PBM agent statuses across your environment as a donut chart. Green represents agents with <strong>OK</strong> status; red represents agents that need attention (<strong>CHECK</strong>).</p>
 <p>A predominantly green chart means your backup infrastructure is healthy. Any red segments mean some agents have issues and backups on those nodes are at risk. </p>
 <p>When you see red, move to the <strong>Backup Agent Status</strong> panel to find out which specific hosts are affected.</p>
-<h3 id="backup-agent-status">Backup Agent Status<a class="headerlink" href="#backup-agent-status" title="Permanent link">&para;</a></h3>
+<h3 id="backup-agent-status">Backup Agent Status<a data-markdown-ignore class="headerlink" href="#backup-agent-status" title="Permanent link">&para;</a></h3>
 <p>Shows the current status of each individual PBM agent as a hexagon grid, with one hexagon per host. Green means <strong>OK</strong>; red means <strong>CHECK</strong>.</p>
 <p>Use this to pinpoint exactly which nodes have agent problems after the <strong>Backup Agent Summary</strong> flags an issue. Hover over a hexagon to see the hostname.</p>
 <p>Arbiter nodes always show <strong>CHECK</strong> here. This is expected, because the PBM agent can&rsquo;t run on arbiters.</p>
-<h3 id="backup-agent-status-over-time">Backup Agent Status Over Time<a class="headerlink" href="#backup-agent-status-over-time" title="Permanent link">&para;</a></h3>
+<h3 id="backup-agent-status-over-time">Backup Agent Status Over Time<a data-markdown-ignore class="headerlink" href="#backup-agent-status-over-time" title="Permanent link">&para;</a></h3>
 <p>Shows each agent&rsquo;s status history over the selected time range as a color-coded timeline. Green bars indicate <strong>OK</strong>; red bars indicate <strong>FAIL</strong> or <strong>DOWN</strong>.</p>
 <p>Use this to tell the difference between a one-off failure and a recurring problem. Repeated red bars on the same node point to an underlying issue rather than a transient blip. </p>
 <p>You can also use the timeline to correlate failures with events like deployments, network changes, or maintenance windows, and to confirm that a previously failing agent has fully recovered.</p>
-<h3 id="failing-backup-agents">Failing Backup Agents<a class="headerlink" href="#failing-backup-agents" title="Permanent link">&para;</a></h3>
+<h3 id="failing-backup-agents">Failing Backup Agents<a data-markdown-ignore class="headerlink" href="#failing-backup-agents" title="Permanent link">&para;</a></h3>
 <p>Shows only the PBM agents that are failing right now, one row per agent, with the agent&rsquo;s host, replica set, cluster, and environment. Available starting with PMM 3.11.0.</p>
 <p>Use this to find the agents that need attention without scanning hundreds of healthy ones. Arbiters aren&rsquo;t listed, because the PBM agent can&rsquo;t run on arbiters.</p>
 <p>The <strong>Status</strong> column shows why each agent is listed:</p>
@@ -16682,20 +16682,20 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </ul>
 <p>To look into a failing node, open its <a href="dashboard-mongodb-instance-summary.html">MongoDB Instance Summary</a> dashboard from the <strong>PMM service</strong> column. If the column is empty, PMM can&rsquo;t match the agent to its node&rsquo;s own service. This happens when the node is down, when PMM doesn&rsquo;t monitor it, or when it runs PMM Client older than 3.1.</p>
 <p>After you fix an agent, check that its row disappears from the table. When all your agents are back to <strong>OK</strong>, the table shows <strong>No failing backup agents</strong>.</p>
-<h2 id="details">Details<a class="headerlink" href="#details" title="Permanent link">&para;</a></h2>
-<h3 id="backup-history">Backup History<a class="headerlink" href="#backup-history" title="Permanent link">&para;</a></h3>
+<h2 id="details">Details<a data-markdown-ignore class="headerlink" href="#details" title="Permanent link">&para;</a></h2>
+<h3 id="backup-history">Backup History<a data-markdown-ignore class="headerlink" href="#backup-history" title="Permanent link">&para;</a></h3>
 <p>Shows a record of backup operations across your MongoDB infrastructure, including environment, cluster, backup name, size, and duration.</p>
 <p>Use this to verify your backup schedule is running and to catch failures before they affect your recovery options. </p>
 <p>Watch for two things: unusually small backups can mean data wasn&rsquo;t fully captured, and longer-than-normal durations can point to storage or network problems.</p>
 <p>Note that status reporting here may not cover all PBM error states, such as &ldquo;stuck&rdquo; or &ldquo;incompatible&rdquo; backups. Use PBM&rsquo;s native tools for a complete picture until this is improved in a future release.</p>
-<h3 id="backup-sizes">Backup Sizes<a class="headerlink" href="#backup-sizes" title="Permanent link">&para;</a></h3>
+<h3 id="backup-sizes">Backup Sizes<a data-markdown-ignore class="headerlink" href="#backup-sizes" title="Permanent link">&para;</a></h3>
 <p>Shows the size of each backup as a bar chart.</p>
 <p>Use this to track storage consumption over time and plan capacity. A sudden drop in size can mean a backup didn&rsquo;t capture all your data; a sudden increase may signal unexpected data growth that needs storage planning.</p>
-<h3 id="backup-duration">Backup Duration<a class="headerlink" href="#backup-duration" title="Permanent link">&para;</a></h3>
+<h3 id="backup-duration">Backup Duration<a data-markdown-ignore class="headerlink" href="#backup-duration" title="Permanent link">&para;</a></h3>
 <p>Shows how long each backup operation took to complete, in seconds.</p>
 <p>Use this to catch performance problems early. If a backup that normally takes a few minutes suddenly takes much longer, something changed: your dataset may have grown, storage may be slower, or there may be a network issue worth investigating. </p>
 <p>Tracking duration trends also helps you schedule maintenance windows accurately.</p>
-<h2 id="pbm-metrics-for-custom-dashboards-and-alerts">PBM metrics for custom dashboards and alerts<a class="headerlink" href="#pbm-metrics-for-custom-dashboards-and-alerts" title="Permanent link">&para;</a></h2>
+<h2 id="pbm-metrics-for-custom-dashboards-and-alerts">PBM metrics for custom dashboards and alerts<a data-markdown-ignore class="headerlink" href="#pbm-metrics-for-custom-dashboards-and-alerts" title="Permanent link">&para;</a></h2>
 <p>The panels on this dashboard cover backup configuration, PITR status, agent status, backup sizes, and backup durations. You might want to go beyond them with your own dashboards and alert rules, for example to catch a failed restore, a PITR recovery point that falls behind, or PBM agents that run different versions. </p>
 <p>To build your own dashboards and alert rules, find the metric you need in the following table, then use its labels to filter and group your queries. </p>
 <p>The table lists every <code>mongodb_pbm_*</code> metric with its labels and values, including the ones that no panel shows. The <strong>Available in</strong> column shows the PMM Client version that collects each metric. You can also query the metrics in <strong>Explore</strong>. </p>
@@ -16793,17 +16793,17 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 </details>
-<h3 id="build-reliable-queries">Build reliable queries<a class="headerlink" href="#build-reliable-queries" title="Permanent link">&para;</a></h3>
+<h3 id="build-reliable-queries">Build reliable queries<a data-markdown-ignore class="headerlink" href="#build-reliable-queries" title="Permanent link">&para;</a></h3>
 <p>When you build a dashboard or an alert on these metrics, account for how they behave:</p>
 <ul>
 <li>To alert on PITR lag, expect no series while PITR is disabled. The PITR metrics advance once per oplog slice, every 10 minutes by default (<code>pitr.oplogSpanMin</code>), and pause while PBM runs a logical backup or a restore, so set a threshold that allows for these pauses.</li>
 <li>To alert on failed restores, use <code>mongodb_pbm_restore_status</code> for logical restores, which it covers as they run. A physical, incremental, or external restore appears only after you run <code>pbm config --force-resync</code>, and a restore that failed on some nodes counts as failed. A restore that fails before PBM writes its metadata never appears, even after a resync, so check the PBM restore status and logs for such restores.</li>
 <li>To get one series for each cluster, aggregate the backup failure, PITR, and restore metrics, for example with <code>max by (cluster)</code>. Every monitored node of a cluster reports the same cluster-wide values for them.</li>
 </ul>
-<h3 id="required-privileges">Required privileges<a class="headerlink" href="#required-privileges" title="Permanent link">&para;</a></h3>
+<h3 id="required-privileges">Required privileges<a data-markdown-ignore class="headerlink" href="#required-privileges" title="Permanent link">&para;</a></h3>
 <p>The restore and PITR metrics need the <code>find</code> action on the <code>admin.pbmRestores</code> and <code>admin.pbmPITRChunks</code> collections. The <code>pmmMonitor</code> role from <a href="../../install-pmm/install-pmm-client/connect-database/mongodb.html#step-1-set-up-mongodb-monitoring-permissions">Set up MongoDB monitoring permissions</a> already grants it.</p>
 <p>If your monitoring user has a custom role that grants <code>find</code> only on specific PBM collections, add these two collections to the role. Without them, the restore and PITR metrics are missing and <code>mongodb_exporter</code> logs a warning. The other PBM metrics aren&rsquo;t affected.</p>
-<h3 id="example-queries">Example queries<a class="headerlink" href="#example-queries" title="Permanent link">&para;</a></h3>
+<h3 id="example-queries">Example queries<a data-markdown-ignore class="headerlink" href="#example-queries" title="Permanent link">&para;</a></h3>
 <p>The queries in this section group by the <code>cluster</code> label, which you set with the <code>--cluster</code> option when you add the service. To turn a query into an alert, <a href="../../alert/alert_rules.html#define-a-custom-template">define a custom template</a> with it as the expression. Use the following queries as a starting point for your own panels and alert rules:</p>
 <ul>
 <li>Backups that keep failing: <code>max by (cluster, type) (mongodb_pbm_cluster_backup_failures_since_last_success) &gt; 0</code></li>

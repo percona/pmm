@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/postgresql-transaction-id-wraparound-is-approaching.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/postgresql-transaction-id-wraparound-is-approaching.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/postgresql-transaction-id-wraparound-is-approaching.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16284,8 +16284,8 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="transaction-id-wraparound-is-approaching">Transaction ID wraparound is approaching<a class="headerlink" href="#transaction-id-wraparound-is-approaching" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="transaction-id-wraparound-is-approaching">Transaction ID wraparound is approaching<a data-markdown-ignore class="headerlink" href="#transaction-id-wraparound-is-approaching" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>This Advisor check verifies the age of the database&rsquo;s transaction IDs, and notifies if any is approaching the wraparound limit by 20% or more.
 To understand the PostgreSQL wraparound concept, here&rsquo;s an excerpt from Robert Bernier blog post:</p>
 <p><em>PostgreSQL at any one time has a number of transactions that are tracked by a unique ID.</em> </p>
@@ -16304,14 +16304,14 @@ To understand the PostgreSQL wraparound concept, here&rsquo;s an excerpt from Ro
 </em>- Many session connections with locks extending across large swaths of the data cluster<em>
 </em>- Intense DML operations forcing the cancellation of autovacuum worker processes<em>
 </em>- A well-configured AUTOVACUUM process should perform the corresponding FREEZE operations over the tables so that the transactions ID can be reused and the wraparound stays far away. But as listed above, there are some situations where the AUTOVACUUM might not complete the operation successfully.*</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p>We have three main stages when dealing with the wraparound issue:</p>
 <ul>
 <li>Actions to prevent the wraparound.</li>
 <li>Actions when PostgreSQL approaches the wraparound, less than 10M transactions are left.</li>
 <li>Actions when PostgreSQL has shut down as the effect of reaching the wraparound limit. </li>
 </ul>
-<h3 id="prevent-wraparound">Prevent wraparound<a class="headerlink" href="#prevent-wraparound" title="Permanent link">&para;</a></h3>
+<h3 id="prevent-wraparound">Prevent wraparound<a data-markdown-ignore class="headerlink" href="#prevent-wraparound" title="Permanent link">&para;</a></h3>
 <p>As stated before, the AUTOVACUUM should be sufficient to keep the wraparound issue away. </p>
 <p>But if for some reason, the system cannot catch up with the workload, the recommendation is to schedule some manual VACUUM job:</p>
 <p><code>vacuumdb -F -z -j 10 -v --host=&lt;BD_HOST&gt; --username=&lt;DB_USER&gt; --dbname=&lt;DB_TO_VACUUM&gt;</code></p>
@@ -16319,7 +16319,7 @@ To understand the PostgreSQL wraparound concept, here&rsquo;s an excerpt from Ro
 <p><strong>-F|&ndash;freeze</strong> - flag to freeze row transaction information.
 <strong>-z|&ndash;analyze</strong> - flag to update optimizer statistics.
 <strong>-j|&ndash;jobs=N</strong> - flag to set a number of concurrent connections to vacuum. It can vary from a couple to a value equal to the number of CPUs on the host.</p>
-<h3 id="approaching-wraparound-less-than-10m-transactions-left">Approaching wraparound (less than 10M transactions left)<a class="headerlink" href="#approaching-wraparound-less-than-10m-transactions-left" title="Permanent link">&para;</a></h3>
+<h3 id="approaching-wraparound-less-than-10m-transactions-left">Approaching wraparound (less than 10M transactions left)<a data-markdown-ignore class="headerlink" href="#approaching-wraparound-less-than-10m-transactions-left" title="Permanent link">&para;</a></h3>
 <p>When the database is near the wraparound by 10M transactions or less, the DB log will show WARNING messages, and we are in a timed race to avoid the instance shutdown. </p>
 <p>An effective way to quickly start moving backward the wraparound is to identify the specific tables with the oldest transaction ID age.
 Then, vacuum (FREEZE) those specific tables. </p>
@@ -16332,15 +16332,15 @@ Then, vacuum (FREEZE) those specific tables. </p>
 <p>Script one generates a list of tables in a selected database and calls script two, which executes the VACUUM on each of those tables individually.</p>
 <p><strong>SCRIPT ONE</strong>  (go1_highspeed_vacuum.sh)
 ```yaml #!/bin/bash</p>
-<h1 id="_1"><a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
-<h1 id="invocation">INVOCATION<a class="headerlink" href="#invocation" title="Permanent link">&para;</a></h1>
-<h1 id="ex-go1_highspeed_vacuumsh">EX: ./go1_highspeed_vacuum.sh<a class="headerlink" href="#ex-go1_highspeed_vacuumsh" title="Permanent link">&para;</a></h1>
-<h1 id="_2"><a class="headerlink" href="#_2" title="Permanent link">&para;</a></h1>
-<h6 id="_3"><a class="headerlink" href="#_3" title="Permanent link">&para;</a></h6>
-<h1 id="edit-as-required">EDIT AS REQUIRED<a class="headerlink" href="#edit-as-required" title="Permanent link">&para;</a></h1>
+<h1 id="_1"><a data-markdown-ignore class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
+<h1 id="invocation">INVOCATION<a data-markdown-ignore class="headerlink" href="#invocation" title="Permanent link">&para;</a></h1>
+<h1 id="ex-go1_highspeed_vacuumsh">EX: ./go1_highspeed_vacuum.sh<a data-markdown-ignore class="headerlink" href="#ex-go1_highspeed_vacuumsh" title="Permanent link">&para;</a></h1>
+<h1 id="_2"><a data-markdown-ignore class="headerlink" href="#_2" title="Permanent link">&para;</a></h1>
+<h6 id="_3"><a data-markdown-ignore class="headerlink" href="#_3" title="Permanent link">&para;</a></h6>
+<h1 id="edit-as-required">EDIT AS REQUIRED<a data-markdown-ignore class="headerlink" href="#edit-as-required" title="Permanent link">&para;</a></h1>
 <p>export CPU=4
 export PAGER=less PGUSER=postgres PGPASSWORD=mypassword PGDATABASE=db01 PGOPTIONS=&rsquo;-c statement_timeout=0&rsquo;</p>
-<h6 id="_4"><a class="headerlink" href="#_4" title="Permanent link">&para;</a></h6>
+<h6 id="_4"><a data-markdown-ignore class="headerlink" href="#_4" title="Permanent link">&para;</a></h6>
 <p>SQL1=&rdquo;
 with a as (
   select  c.oid::regclass as table_name,
@@ -16353,10 +16353,10 @@ with a as (
 select table_name from a
 &ldquo;</p>
 <p>LIST=&rdquo;$(echo &ldquo;$SQL1&rdquo; | psql -t)&rdquo;</p>
-<h1 id="the-p-sets-the-number-of-cpu-to-use-simultaneously">the &lsquo;P&rsquo; sets the number of CPU to use simultaneously<a class="headerlink" href="#the-p-sets-the-number-of-cpu-to-use-simultaneously" title="Permanent link">&para;</a></h1>
+<h1 id="the-p-sets-the-number-of-cpu-to-use-simultaneously">the &lsquo;P&rsquo; sets the number of CPU to use simultaneously<a data-markdown-ignore class="headerlink" href="#the-p-sets-the-number-of-cpu-to-use-simultaneously" title="Permanent link">&para;</a></h1>
 <p>xargs -t -n 1 -P $CPU ./go2_highspeed_vacuum.sh $PGDATABASE&laquo;&lt;$LIST</p>
 <p>echo &ldquo;$(date): DONE&rdquo;
-<div class="highlight"><pre><span></span><code>**SCRIPT TWO** (go2_highspeed_vacuum.sh)
+<div class="language-text highlight"><pre><span></span><code>**SCRIPT TWO** (go2_highspeed_vacuum.sh)
 
 ``` yaml
 #!/bin/bash
@@ -16370,12 +16370,12 @@ export DB=$1
 
 vacuumdb --verbose ${DB} &gt; ${DB}.log 2&gt;&amp;1
 </code></pre></div></p>
-<h3 id="postgresql-has-shut-down-due-to-wraparound">PostgreSQL has shut down due to wraparound<a class="headerlink" href="#postgresql-has-shut-down-due-to-wraparound" title="Permanent link">&para;</a></h3>
+<h3 id="postgresql-has-shut-down-due-to-wraparound">PostgreSQL has shut down due to wraparound<a data-markdown-ignore class="headerlink" href="#postgresql-has-shut-down-due-to-wraparound" title="Permanent link">&para;</a></h3>
 <p>If the service is already down, as the effect of a data protective measure, the only option is to perform the vacuum in single-user mode:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># variable PGDATA points to the data cluster</span>
+<div class="language-yaml highlight"><pre><span></span><code><span class="c1"># variable PGDATA points to the data cluster</span>
 <span class="l l-Scalar l-Scalar-Plain">postgres --single -D $PGDATA postgres &lt;&lt;&lt; &#39;vacuum analyze&#39;</span>
 </code></pre></div>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

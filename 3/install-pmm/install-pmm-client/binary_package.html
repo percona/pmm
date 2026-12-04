@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/binary_package.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/binary_package.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-client/binary_package.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16326,7 +16326,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="install-pmm-client-manually-using-binaries">Install PMM Client manually using binaries<a class="headerlink" href="#install-pmm-client-manually-using-binaries" title="Permanent link">&para;</a></h1>
+<h1 id="install-pmm-client-manually-using-binaries">Install PMM Client manually using binaries<a data-markdown-ignore class="headerlink" href="#install-pmm-client-manually-using-binaries" title="Permanent link">&para;</a></h1>
 <p>This method allows you to install PMM Client using pre-compiled binary packages on a wide range of Linux distributions, for both x86_64 and ARM64 architectures.</p>
 <p>Installing from binaries offers these advantages:</p>
 <ul>
@@ -16344,7 +16344,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Run <code>./install_tarball</code> (or with <code>-u</code> flag to preserve existing config during upgrades)</li>
 </ul>
 </div>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
+<h2 id="prerequisites">Prerequisites<a data-markdown-ignore class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p class="power-number">Complete these essential steps before installation:</p>
 <ol>
 <li>
@@ -16364,25 +16364,25 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Version information</p>
 <p>The commands below are for the latest PMM release. If you want to install a different release, make sure to update the commands with your required version number.</p>
 </div>
-<h2 id="installation-and-setup">Installation and setup<a class="headerlink" href="#installation-and-setup" title="Permanent link">&para;</a></h2>
+<h2 id="installation-and-setup">Installation and setup<a data-markdown-ignore class="headerlink" href="#installation-and-setup" title="Permanent link">&para;</a></h2>
 <p>Binary installation adapts to your environment&rsquo;s permission model. Complete the installation first, then register your node for monitoring.</p>
-<h3 id="install-pmm-client">Install PMM Client<a class="headerlink" href="#install-pmm-client" title="Permanent link">&para;</a></h3>
+<h3 id="install-pmm-client">Install PMM Client<a data-markdown-ignore class="headerlink" href="#install-pmm-client" title="Permanent link">&para;</a></h3>
 <p>Select the appropriate instructions based on your access level:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">With root permissions</label><label for="__tabbed_1_2">Without root permissions</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_1_1">With root permissions</label><label for="__tabbed_1_2">Without root permissions</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p class="power-number">To install with root/administrator privileges:</p>
 <ol>
 <li>
 <p>Download the PMM Client package for your architecture:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">For x86_64 (AMD64)</label><label for="__tabbed_2_2">For ARM64 (aarch64)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_2_1">For x86_64 (AMD64)</label><label for="__tabbed_2_2">For ARM64 (aarch64)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz
+<div class="language-sh highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz
+<div class="language-sh highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz
 </code></pre></div>
 </div>
 </div>
@@ -16390,14 +16390,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Download the corresponding checksum file to verify integrity:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">For x86_64 (AMD64)</label><label for="__tabbed_3_2">For ARM64 (aarch64)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_3_1">For x86_64 (AMD64)</label><label for="__tabbed_3_2">For ARM64 (aarch64)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz.sha256sum
+<div class="language-sh highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz.sha256sum
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz.sha256sum
+<div class="language-sh highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz.sha256sum
 </code></pre></div>
 </div>
 </div>
@@ -16405,14 +16405,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Verify the download:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">For x86_64 (AMD64)</label><label for="__tabbed_4_2">For ARM64 (aarch64)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_4_1">For x86_64 (AMD64)</label><label for="__tabbed_4_2">For ARM64 (aarch64)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>sha256sum<span class="w"> </span>-c<span class="w"> </span>pmm-client-3.11.0-x86_64.tar.gz.sha256sum
+<div class="language-sh highlight"><pre><span></span><code>sha256sum<span class="w"> </span>-c<span class="w"> </span>pmm-client-3.11.0-x86_64.tar.gz.sha256sum
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>sha256sum<span class="w"> </span>-c<span class="w"> </span>pmm-client-3.11.0-aarch64.tar.gz.sha256sum
+<div class="language-sh highlight"><pre><span></span><code>sha256sum<span class="w"> </span>-c<span class="w"> </span>pmm-client-3.11.0-aarch64.tar.gz.sha256sum
 </code></pre></div>
 </div>
 </div>
@@ -16420,14 +16420,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Unpack the package and move into the directory:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1">For x86_64 (AMD64)</label><label for="__tabbed_5_2">For ARM64 (aarch64)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_5_1">For x86_64 (AMD64)</label><label for="__tabbed_5_2">For ARM64 (aarch64)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>tar<span class="w"> </span>xfz<span class="w"> </span>pmm-client-3.11.0-x86_64.tar.gz<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>pmm-client-3.11.0
+<div class="language-sh highlight"><pre><span></span><code>tar<span class="w"> </span>xfz<span class="w"> </span>pmm-client-3.11.0-x86_64.tar.gz<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>pmm-client-3.11.0
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>tar<span class="w"> </span>xfz<span class="w"> </span>pmm-client-3.11.0-aarch64.tar.gz<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>pmm-client-3.11.0
+<div class="language-sh highlight"><pre><span></span><code>tar<span class="w"> </span>xfz<span class="w"> </span>pmm-client-3.11.0-aarch64.tar.gz<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>pmm-client-3.11.0
 </code></pre></div>
 </div>
 </div>
@@ -16435,33 +16435,33 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Set the installation directory:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PMM_DIR</span><span class="o">=</span>/usr/local/percona/pmm
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PMM_DIR</span><span class="o">=</span>/usr/local/percona/pmm
 </code></pre></div>
 </li>
 <li>
 <p>Run the installer:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>./install_tarball
+<div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>./install_tarball
 </code></pre></div>
 </li>
 <li>
 <p>Update your PATH:</p>
-<div class="highlight"><pre><span></span><code><span class="nv">PATH</span><span class="o">=</span><span class="nv">$PATH</span>:<span class="nv">$PMM_DIR</span>/bin
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">PATH</span><span class="o">=</span><span class="nv">$PATH</span>:<span class="nv">$PMM_DIR</span>/bin
 </code></pre></div>
 </li>
 <li>
 <p>Create symbolic links to make PMM commands available system-wide:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>ln<span class="w"> </span>-s<span class="w"> </span>/usr/local/percona/pmm/bin/pmm-agent<span class="w"> </span>/usr/local/bin/pmm-agent
+<div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>ln<span class="w"> </span>-s<span class="w"> </span>/usr/local/percona/pmm/bin/pmm-agent<span class="w"> </span>/usr/local/bin/pmm-agent
 sudo<span class="w"> </span>ln<span class="w"> </span>-s<span class="w"> </span>/usr/local/percona/pmm/bin/pmm-admin<span class="w"> </span>/usr/local/bin/pmm-admin
 </code></pre></div>
 </li>
 <li>
 <p>Set up the agent:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>pmm-agent<span class="w"> </span>setup<span class="w"> </span>--config-file<span class="o">=</span>/usr/local/percona/pmm/config/pmm-agent.yaml<span class="w"> </span>--server-address<span class="o">=</span><span class="m">192</span>.168.1.123<span class="w"> </span>--server-insecure-tls<span class="w"> </span>--server-username<span class="o">=</span>admin<span class="w"> </span>--server-password<span class="o">=</span>admin
+<div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>pmm-agent<span class="w"> </span>setup<span class="w"> </span>--config-file<span class="o">=</span>/usr/local/percona/pmm/config/pmm-agent.yaml<span class="w"> </span>--server-address<span class="o">=</span><span class="m">192</span>.168.1.123<span class="w"> </span>--server-insecure-tls<span class="w"> </span>--server-username<span class="o">=</span>admin<span class="w"> </span>--server-password<span class="o">=</span>admin
 </code></pre></div>
 </li>
 <li>
 <p>Run the agent:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>pmm-agent<span class="w"> </span>--config-file<span class="o">=</span><span class="si">${</span><span class="nv">PMM_DIR</span><span class="si">}</span>/config/pmm-agent.yaml
+<div class="language-sh highlight"><pre><span></span><code>sudo<span class="w"> </span>pmm-agent<span class="w"> </span>--config-file<span class="o">=</span><span class="si">${</span><span class="nv">PMM_DIR</span><span class="si">}</span>/config/pmm-agent.yaml
 </code></pre></div>
 </li>
 </ol>
@@ -16471,14 +16471,14 @@ sudo<span class="w"> </span>ln<span class="w"> </span>-s<span class="w"> </span>
 <ol>
 <li>
 <p>Download the PMM Client package for your architecture:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="6:2"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><div class="tabbed-labels"><label for="__tabbed_6_1">For x86_64 (AMD64)</label><label for="__tabbed_6_2">For ARM64 (aarch64)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="6:2"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_6_1">For x86_64 (AMD64)</label><label for="__tabbed_6_2">For ARM64 (aarch64)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz
+<div class="language-sh highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz
+<div class="language-sh highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz
 </code></pre></div>
 </div>
 </div>
@@ -16486,14 +16486,14 @@ sudo<span class="w"> </span>ln<span class="w"> </span>-s<span class="w"> </span>
 </li>
 <li>
 <p>Download the corresponding checksum file to verify integrity:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="7:2"><input checked="checked" id="__tabbed_7_1" name="__tabbed_7" type="radio" /><input id="__tabbed_7_2" name="__tabbed_7" type="radio" /><div class="tabbed-labels"><label for="__tabbed_7_1">For x86_64 (AMD64)</label><label for="__tabbed_7_2">For ARM64 (aarch64)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="7:2"><input checked="checked" id="__tabbed_7_1" name="__tabbed_7" type="radio" /><input id="__tabbed_7_2" name="__tabbed_7" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_7_1">For x86_64 (AMD64)</label><label for="__tabbed_7_2">For ARM64 (aarch64)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz.sha256sum
+<div class="language-sh highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-x86_64.tar.gz.sha256sum
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz.sha256sum
+<div class="language-sh highlight"><pre><span></span><code>wget<span class="w"> </span>https://downloads.percona.com/downloads/pmm3/3.11.0/binary/tarball/pmm-client-3.11.0-aarch64.tar.gz.sha256sum
 </code></pre></div>
 </div>
 </div>
@@ -16501,14 +16501,14 @@ sudo<span class="w"> </span>ln<span class="w"> </span>-s<span class="w"> </span>
 </li>
 <li>
 <p>Verify the download:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="8:2"><input checked="checked" id="__tabbed_8_1" name="__tabbed_8" type="radio" /><input id="__tabbed_8_2" name="__tabbed_8" type="radio" /><div class="tabbed-labels"><label for="__tabbed_8_1">For x86_64 (AMD64)</label><label for="__tabbed_8_2">For ARM64 (aarch64)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="8:2"><input checked="checked" id="__tabbed_8_1" name="__tabbed_8" type="radio" /><input id="__tabbed_8_2" name="__tabbed_8" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_8_1">For x86_64 (AMD64)</label><label for="__tabbed_8_2">For ARM64 (aarch64)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>sha256sum<span class="w"> </span>-c<span class="w"> </span>pmm-client-3.11.0-x86_64.tar.gz.sha256sum
+<div class="language-sh highlight"><pre><span></span><code>sha256sum<span class="w"> </span>-c<span class="w"> </span>pmm-client-3.11.0-x86_64.tar.gz.sha256sum
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>sha256sum<span class="w"> </span>-c<span class="w"> </span>pmm-client-3.11.0-aarch64.tar.gz.sha256sum
+<div class="language-sh highlight"><pre><span></span><code>sha256sum<span class="w"> </span>-c<span class="w"> </span>pmm-client-3.11.0-aarch64.tar.gz.sha256sum
 </code></pre></div>
 </div>
 </div>
@@ -16516,14 +16516,14 @@ sudo<span class="w"> </span>ln<span class="w"> </span>-s<span class="w"> </span>
 </li>
 <li>
 <p>Unpack the package and move into the directory:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="9:2"><input checked="checked" id="__tabbed_9_1" name="__tabbed_9" type="radio" /><input id="__tabbed_9_2" name="__tabbed_9" type="radio" /><div class="tabbed-labels"><label for="__tabbed_9_1">For x86_64 (AMD64)</label><label for="__tabbed_9_2">For ARM64 (aarch64)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="9:2"><input checked="checked" id="__tabbed_9_1" name="__tabbed_9" type="radio" /><input id="__tabbed_9_2" name="__tabbed_9" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_9_1">For x86_64 (AMD64)</label><label for="__tabbed_9_2">For ARM64 (aarch64)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>tar<span class="w"> </span>xfz<span class="w"> </span>pmm-client-3.11.0-x86_64.tar.gz<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>pmm-client-3.11.0
+<div class="language-sh highlight"><pre><span></span><code>tar<span class="w"> </span>xfz<span class="w"> </span>pmm-client-3.11.0-x86_64.tar.gz<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>pmm-client-3.11.0
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>tar<span class="w"> </span>xfz<span class="w"> </span>pmm-client-3.11.0-aarch64.tar.gz<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>pmm-client-3.11.0
+<div class="language-sh highlight"><pre><span></span><code>tar<span class="w"> </span>xfz<span class="w"> </span>pmm-client-3.11.0-aarch64.tar.gz<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>pmm-client-3.11.0
 </code></pre></div>
 </div>
 </div>
@@ -16531,38 +16531,38 @@ sudo<span class="w"> </span>ln<span class="w"> </span>-s<span class="w"> </span>
 </li>
 <li>
 <p>Set the installation directory:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PMM_DIR</span><span class="o">=</span>YOURPATH
+<div class="language-sh highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PMM_DIR</span><span class="o">=</span>YOURPATH
 </code></pre></div>
 <p>Replace YOURPATH with a path where you have required access.</p>
 </li>
 <li>
 <p>Run the installer:</p>
-<div class="highlight"><pre><span></span><code>./install_tarball
+<div class="language-sh highlight"><pre><span></span><code>./install_tarball
 </code></pre></div>
 </li>
 <li>
 <p>Update your PATH:</p>
-<div class="highlight"><pre><span></span><code><span class="nv">PATH</span><span class="o">=</span><span class="nv">$PATH</span>:<span class="nv">$PMM_DIR</span>/bin
+<div class="language-sh highlight"><pre><span></span><code><span class="nv">PATH</span><span class="o">=</span><span class="nv">$PATH</span>:<span class="nv">$PMM_DIR</span>/bin
 </code></pre></div>
 </li>
 <li>
 <p>Set up the agent:</p>
-<div class="highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>setup<span class="w"> </span>--config-file<span class="o">=</span><span class="si">${</span><span class="nv">PMM_DIR</span><span class="si">}</span>/config/pmm-agent.yaml<span class="w"> </span>--server-address<span class="o">=</span><span class="m">192</span>.168.1.123<span class="w"> </span>--server-insecure-tls<span class="w"> </span>--server-username<span class="o">=</span>admin<span class="w"> </span>--server-password<span class="o">=</span>admin<span class="w"> </span>--paths-tempdir<span class="o">=</span><span class="si">${</span><span class="nv">PMM_DIR</span><span class="si">}</span>/tmp<span class="w"> </span>--paths-base<span class="o">=</span><span class="si">${</span><span class="nv">PMM_DIR</span><span class="si">}</span>
+<div class="language-sh highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>setup<span class="w"> </span>--config-file<span class="o">=</span><span class="si">${</span><span class="nv">PMM_DIR</span><span class="si">}</span>/config/pmm-agent.yaml<span class="w"> </span>--server-address<span class="o">=</span><span class="m">192</span>.168.1.123<span class="w"> </span>--server-insecure-tls<span class="w"> </span>--server-username<span class="o">=</span>admin<span class="w"> </span>--server-password<span class="o">=</span>admin<span class="w"> </span>--paths-tempdir<span class="o">=</span><span class="si">${</span><span class="nv">PMM_DIR</span><span class="si">}</span>/tmp<span class="w"> </span>--paths-base<span class="o">=</span><span class="si">${</span><span class="nv">PMM_DIR</span><span class="si">}</span>
 </code></pre></div>
 </li>
 <li>
 <p>Run the agent:</p>
-<div class="highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>--config-file<span class="o">=</span><span class="si">${</span><span class="nv">PMM_DIR</span><span class="si">}</span>/config/pmm-agent.yaml
+<div class="language-sh highlight"><pre><span></span><code>pmm-agent<span class="w"> </span>--config-file<span class="o">=</span><span class="si">${</span><span class="nv">PMM_DIR</span><span class="si">}</span>/config/pmm-agent.yaml
 </code></pre></div>
 </li>
 </ol>
 </div>
 </div>
 </div>
-<h3 id="register-the-node">Register the node<a class="headerlink" href="#register-the-node" title="Permanent link">&para;</a></h3>
+<h3 id="register-the-node">Register the node<a data-markdown-ignore class="headerlink" href="#register-the-node" title="Permanent link">&para;</a></h3>
 <p>After installing PMM Client, register your node with PMM Server to begin monitoring. This enables PMM Server to collect metrics and provide monitoring dashboards for your database infrastructure.</p>
 <p>Registration requires authentication to verify that your PMM Client has permission to connect and send data to the PMM Server. PMM supports two authentication methods for registering the node: secure service account tokens and standard username/password credentials.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="10:2"><input checked="checked" id="__tabbed_10_1" name="__tabbed_10" type="radio" /><input id="__tabbed_10_2" name="__tabbed_10" type="radio" /><div class="tabbed-labels"><label for="__tabbed_10_1">Using Service accounts (Recommended)</label><label for="__tabbed_10_2">Standard authentication (Not recommended)</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="10:2"><input checked="checked" id="__tabbed_10_1" name="__tabbed_10" type="radio" /><input id="__tabbed_10_2" name="__tabbed_10" type="radio" /><div data-markdown-ignore class="tabbed-labels"><label for="__tabbed_10_1">Using Service accounts (Recommended)</label><label for="__tabbed_10_2">Standard authentication (Not recommended)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p><a href="../../api/authentication.html">Service accounts</a> provide secure, token-based authentication for registering nodes with PMM Server. Unlike standard user credentials, service account tokens can be easily rotated, revoked, or scoped to specific permissions without affecting user access to PMM.</p>
@@ -16580,7 +16580,7 @@ sudo<span class="w"> </span>ln<span class="w"> </span>-s<span class="w"> </span>
 <li><strong>Save your token immediately</strong>. It starts with <code>glsa_</code> and won&rsquo;t be shown again!</li>
 <li>
 <p>Register using the token:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--server-url<span class="o">=</span>https://service_token:YOUR_GLSA_TOKEN@YOUR_PMM_SERVER:443<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="o">[</span>NODE_ADDRESS<span class="o">]</span><span class="w"> </span><span class="o">[</span>NODE_TYPE<span class="o">]</span><span class="w"> </span><span class="o">[</span>NODE_NAME<span class="o">]</span>
 </code></pre></div>
@@ -16596,7 +16596,7 @@ sudo<span class="w"> </span>ln<span class="w"> </span>-s<span class="w"> </span>
 </ul>
 <details class="example">
 <summary>Full example with node details</summary>
-<p><div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
+<p><div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--server-url<span class="o">=</span>https://service_token:glsa_aBc123XyZ456...@192.168.33.14:443<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span><span class="m">192</span>.168.33.23<span class="w"> </span>generic<span class="w"> </span>prod-db01
 </code></pre></div>
@@ -16607,7 +16607,7 @@ This registers node <code>192.168.33.23</code> with type <code>generic</code> an
 </div>
 <div class="tabbed-block">
 <p>This method exposes credentials in command history, process lists, and logs. Use only for testing or migration scenarios.</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
 --server-url<span class="o">=</span>https://admin:admin@YOUR_PMM_SERVER:443
 </code></pre></div>
 <p><strong>Parameters explained:</strong></p>
@@ -16619,7 +16619,7 @@ This registers node <code>192.168.33.23</code> with type <code>generic</code> an
 <details class="example">
 <summary>Registration with node details</summary>
 <p>Register a node with IP address <code>192.168.33.23</code>, type <code>generic</code>, and name <code>mynode</code>:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>config<span class="w"> </span>--server-insecure-tls<span class="w"> </span><span class="se">\</span>
 --server-url<span class="o">=</span>https://admin:admin@192.168.33.14:443<span class="w"> </span><span class="se">\</span>
 <span class="m">192</span>.168.33.23<span class="w"> </span>generic<span class="w"> </span>mynode
 </code></pre></div>
@@ -16644,11 +16644,11 @@ This registers node <code>192.168.33.23</code> with type <code>generic</code> an
 </div>
 </div>
 </div>
-<h2 id="verify-the-connection">Verify the connection<a class="headerlink" href="#verify-the-connection" title="Permanent link">&para;</a></h2>
+<h2 id="verify-the-connection">Verify the connection<a data-markdown-ignore class="headerlink" href="#verify-the-connection" title="Permanent link">&para;</a></h2>
 <p>Check that PMM Client is properly connected and registered:</p>
-<div class="highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
+<div class="language-sh highlight"><pre><span></span><code>pmm-admin<span class="w"> </span>status
 </code></pre></div>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="prerequisites.html">Prerequisites for PMM Client</a></li>
 <li><a href="connect-database/index.html">Connect databases for monitoring</a></li>

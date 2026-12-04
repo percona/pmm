@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-journal.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-journal.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/mongodb-journal.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16250,26 +16250,26 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="mongodb-journal-enabled">MongoDB journal enabled<a class="headerlink" href="#mongodb-journal-enabled" title="Permanent link">&para;</a></h1>
-<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<h1 id="mongodb-journal-enabled">MongoDB journal enabled<a data-markdown-ignore class="headerlink" href="#mongodb-journal-enabled" title="Permanent link">&para;</a></h1>
+<h2 id="description">Description<a data-markdown-ignore class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
 <p>This advisor warns if the journal is explicitly disabled with <code>storage.journal.enabled: false</code> on MongoDB versions before 7.0. A <code>mongod</code> that does not set the option is not reported, and MongoDB 7.0 and later are never reported because they always journal.
 Disabled journal is dangerous because you could have a serious issue for data durability in case of a failure.</p>
 <p>For Production systems, enable journal to ensure that data files are valid/recoverable.</p>
 <p>It is always recommended to enable the journal. </p>
 <p>MongoDB enables journaling by default. Before 7.0, you can turn it off only by setting <code>storage.journal.enabled: false</code> explicitly, which is the only case this advisor reports. MongoDB 7.0 and later always journal and ignore the option.</p>
 <p>For more information, see the <a href="https://docs.mongodb.com/manual/core/journaling/">Journaling section</a> in the MongoDB documentation.</p>
-<h2 id="resolution">Resolution<a class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
+<h2 id="resolution">Resolution<a data-markdown-ignore class="headerlink" href="#resolution" title="Permanent link">&para;</a></h2>
 <p class="power-number">To enable journaling: </p>
 <ol>
 <li>Enable journal. </li>
 <li>Edit <strong>mongod.conf</strong> and set the following parameter:
-<div class="highlight"><pre><span></span><code>storage:
+<div class="language-text highlight"><pre><span></span><code>storage:
   journal:
     enabled: true
 </code></pre></div></li>
 <li>Roll-restart your <code>mongod</code> (data bearing) nodes.</li>
 </ol>
-<h2 id="need-more-support-from-percona">Need more support from Percona?<a class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
+<h2 id="need-more-support-from-percona">Need more support from Percona?<a data-markdown-ignore class="headerlink" href="#need-more-support-from-percona" title="Permanent link">&para;</a></h2>
 <p>Percona experts bring years of experience in tackling tough database performance issues and design challenges.</p>
 <div data-tf-live="01JKGYABNVYHQ8A91QNW69A9TP"></div>
 <script src="//embed.typeform.com/next/embed.js"></script>

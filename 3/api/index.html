@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/api/index.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/api/index.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/api/index.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16348,10 +16348,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="about-pmm-api">About PMM API<a class="headerlink" href="#about-pmm-api" title="Permanent link">&para;</a></h1>
+<h1 id="about-pmm-api">About PMM API<a data-markdown-ignore class="headerlink" href="#about-pmm-api" title="Permanent link">&para;</a></h1>
 <p>PMM Server provides a comprehensive REST API that enables you to monitor databases, manage resources, collect metrics, and automate PMM operations programmatically. The API supports endpoints for managing nodes, services, agents, alerting, backups, and other PMM components. </p>
 <p>The <a href="https://percona-pmm.readme.io/reference/introduction">complete API documentation on Readme.io</a> includes detailed endpoint specifications, authentication methods, example requests, and response schemas.</p>
-<h2 id="interactive-api-documentation">Interactive API documentation<a class="headerlink" href="#interactive-api-documentation" title="Permanent link">&para;</a></h2>
+<h2 id="interactive-api-documentation">Interactive API documentation<a data-markdown-ignore class="headerlink" href="#interactive-api-documentation" title="Permanent link">&para;</a></h2>
 <p>You can explore and test the API using the built-in <a href="https://swagger.io/tools/swagger-ui/">Swagger</a> UI, accessible at the <code>/swagger/</code> endpoint of your PMM Server. The Swagger interface allows you to:</p>
 <ul>
 <li>browse available API endpoints</li>
@@ -16360,9 +16360,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>test different parameters and see live responses</li>
 </ul>
 <p><img alt="!image" src="../images/PMM_Swagger_API_Get_Logs_Execute.jpg" /></p>
-<h2 id="core-api-resources">Core API resources<a class="headerlink" href="#core-api-resources" title="Permanent link">&para;</a></h2>
+<h2 id="core-api-resources">Core API resources<a data-markdown-ignore class="headerlink" href="#core-api-resources" title="Permanent link">&para;</a></h2>
 <p>The PMM API organizes resources into Nodes, Services and Agents. </p>
-<h3 id="nodes">Nodes<a class="headerlink" href="#nodes" title="Permanent link">&para;</a></h3>
+<h3 id="nodes">Nodes<a data-markdown-ignore class="headerlink" href="#nodes" title="Permanent link">&para;</a></h3>
 <p>A Node represents a hosting environment where your services run and monitoring takes place. This can include bare metal servers, virtual machines, Docker containers, or cloud instances like Amazon RDS.</p>
 <p>Each Node can:</p>
 <ul>
@@ -16370,7 +16370,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>receive insights from zero or more Agents</li>
 <li>be monitored independently of other components</li>
 </ul>
-<h3 id="services">Services<a class="headerlink" href="#services" title="Permanent link">&para;</a></h3>
+<h3 id="services">Services<a data-markdown-ignore class="headerlink" href="#services" title="Permanent link">&para;</a></h3>
 <p>A Service represents a monitored database or application instance in your infrastructure. These include database systems like MySQL, MongoDB, Amazon Aurora, PostgreSQL, and other supported database types.</p>
 <p>Services can:</p>
 <ul>
@@ -16379,7 +16379,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>span multiple nodes (distributed systems like Percona XtraDB Cluster)</li>
 <li>receive monitoring insights from multiple Agents</li>
 </ul>
-<h3 id="agents">Agents<a class="headerlink" href="#agents" title="Permanent link">&para;</a></h3>
+<h3 id="agents">Agents<a data-markdown-ignore class="headerlink" href="#agents" title="Permanent link">&para;</a></h3>
 <p>Agents are the monitoring components that:</p>
 <ul>
 <li>collect metrics, query data, and system information</li>
@@ -16387,14 +16387,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>monitor multiple Services and/or Nodes</li>
 <li>include both internal PMM agents and External Exporters</li>
 </ul>
-<h2 id="resource-types-and-management">Resource types and management<a class="headerlink" href="#resource-types-and-management" title="Permanent link">&para;</a></h2>
+<h2 id="resource-types-and-management">Resource types and management<a data-markdown-ignore class="headerlink" href="#resource-types-and-management" title="Permanent link">&para;</a></h2>
 <p>All resources (Nodes, Services, and Agents) have specific Types which define their properties and operational logic. These Types determine how each resource behaves and what properties it can have within PMM.</p>
 <p>The management of these resources follows specific patterns:</p>
 <ul>
 <li><strong>Nodes and Services</strong>: These are inherently external resources. PMM does not manage their actual creation or deletion. Instead, PMM maintains an inventory of these resources within PMM Server, allowing you to add them to or remove them from the inventory as needed.</li>
 <li><strong>Agents</strong>: Most Agents are initiated and halted by pmm-agent. The exception is the External Exporter Type, which is initiated externally. Agents are responsible for collecting and reporting monitoring data about Nodes and Services.</li>
 </ul>
-<h2 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
+<h2 id="authentication">Authentication<a data-markdown-ignore class="headerlink" href="#authentication" title="Permanent link">&para;</a></h2>
 <p>API access requires authentication using service account tokens. </p>
 <p>For details about controlling access to the PMM Server components and resources, see <strong><a href="authentication.html">Authentication with service accounts</a></strong> topic.</p>
 

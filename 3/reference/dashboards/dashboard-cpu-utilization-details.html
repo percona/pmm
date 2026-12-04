@@ -8,7 +8,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Documentation">
+        <meta name="description" content="Percona Monitoring and Management (PMM) is an open source database monitoring, management and observability solution for MySQL, PostgreSQL, MongoDB, Valkey and Redis. This documentation covers installation, configuration, dashboards, Query Analytics and alerting.">
       
       
         <meta name="author" content="Percona LLC">
@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-cpu-utilization-details.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-cpu-utilization-details.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/reference/dashboards/dashboard-cpu-utilization-details.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16292,9 +16292,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="cpu-utilization-details">CPU Utilization Details<a class="headerlink" href="#cpu-utilization-details" title="Permanent link">&para;</a></h1>
+<h1 id="cpu-utilization-details">CPU Utilization Details<a data-markdown-ignore class="headerlink" href="#cpu-utilization-details" title="Permanent link">&para;</a></h1>
 <p><img alt="!image" src="../../images/PMM_CPU_Utilization_Details.jpg" /></p>
-<h2 id="overall-cpu-utilization">Overall CPU Utilization<a class="headerlink" href="#overall-cpu-utilization" title="Permanent link">&para;</a></h2>
+<h2 id="overall-cpu-utilization">Overall CPU Utilization<a data-markdown-ignore class="headerlink" href="#overall-cpu-utilization" title="Permanent link">&para;</a></h2>
 <p>The Overall CPU Utilization metric shows how much of the overall CPU time is used by the server. It has these components:</p>
 <dl>
 <dt>Max Core Utilization</dt>
@@ -16314,13 +16314,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </dl>
 <p>In addition, sampling of the Max utilization of a single core is shown.</p>
 <p>This metric presents global values: while there may be a lot of unused CPU, a single core may be saturated.  Look at the Max Core Utilization to see if any core is reaching close to 100%.</p>
-<h2 id="current-cpu-threads-utilization">Current CPU Threads Utilization<a class="headerlink" href="#current-cpu-threads-utilization" title="Permanent link">&para;</a></h2>
+<h2 id="current-cpu-threads-utilization">Current CPU Threads Utilization<a data-markdown-ignore class="headerlink" href="#current-cpu-threads-utilization" title="Permanent link">&para;</a></h2>
 <p>This shows the total utilization of each CPU core along with the average utilization of all CPU cores.  Watch for any core close to 100% utilization and investigate the root cause.</p>
-<h2 id="cpu-threads-frequency">CPU Threads Frequency<a class="headerlink" href="#cpu-threads-frequency" title="Permanent link">&para;</a></h2>
+<h2 id="cpu-threads-frequency">CPU Threads Frequency<a data-markdown-ignore class="headerlink" href="#cpu-threads-frequency" title="Permanent link">&para;</a></h2>
 <p>No description</p>
-<h2 id="current-cpu-cores-temperature">Current CPU Cores Temperature<a class="headerlink" href="#current-cpu-cores-temperature" title="Permanent link">&para;</a></h2>
+<h2 id="current-cpu-cores-temperature">Current CPU Cores Temperature<a data-markdown-ignore class="headerlink" href="#current-cpu-cores-temperature" title="Permanent link">&para;</a></h2>
 <p>No description</p>
-<h2 id="overall-cpu-threads-utilization-details">Overall CPU Threads Utilization Details<a class="headerlink" href="#overall-cpu-threads-utilization-details" title="Permanent link">&para;</a></h2>
+<h2 id="overall-cpu-threads-utilization-details">Overall CPU Threads Utilization Details<a data-markdown-ignore class="headerlink" href="#overall-cpu-threads-utilization-details" title="Permanent link">&para;</a></h2>
 <p>No description</p>
 
 

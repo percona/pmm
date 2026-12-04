@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/backup/mongodb-backup/create_PITR_mongo.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/backup/mongodb-backup/create_PITR_mongo.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/backup/mongodb-backup/create_PITR_mongo.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16292,14 +16292,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="create-mongodb-pitr-backups">Create MongoDB PITR backups<a class="headerlink" href="#create-mongodb-pitr-backups" title="Permanent link">&para;</a></h1>
+<h1 id="create-mongodb-pitr-backups">Create MongoDB PITR backups<a data-markdown-ignore class="headerlink" href="#create-mongodb-pitr-backups" title="Permanent link">&para;</a></h1>
 <p>Point-in-Time Recovery (PITR) restores databases up to a specific moment in time. PITR includes restoring the data from a backup snapshot and replaying all events that occurred to this data up to a specified moment from <a href="https://docs.percona.com/percona-backup-mongodb/latest/reference/glossary.html#oplog-slice">oplog slices</a>.</p>
 <p>Point-in-Time Recovery helps you prevent data loss during a disaster such as crashed database, accidental data deletion or drop of tables, or unwanted update of multiple fields instead of a single one.</p>
-<h2 id="compatibility-with-percona-backup-for-mongodb">Compatibility with Percona Backup for MongoDB<a class="headerlink" href="#compatibility-with-percona-backup-for-mongodb" title="Permanent link">&para;</a></h2>
+<h2 id="compatibility-with-percona-backup-for-mongodb">Compatibility with Percona Backup for MongoDB<a data-markdown-ignore class="headerlink" href="#compatibility-with-percona-backup-for-mongodb" title="Permanent link">&para;</a></h2>
 <p>PMM introduced the option to create PITR backups for MongoDB in version 2.23 as part of the Backup Management feature. PMM uses Percona Backup for MongoDB (PBM) to create and restore these backups.</p>
 <p>PMM requires PBM 2.0.1 or later. PBM is a distributed, low-impact solution for achieving consistent backups of MongoDB sharded clusters and replica sets.</p>
 <p>PBM supports logical backups for MongoDB Community and Enterprise Edition with replication enabled. It supports logical, physical, and incremental backups for <a href="https://docs.percona.com/percona-server-for-mongodb/">Percona Server for MongoDB</a>. Check the <a href="https://docs.percona.com/percona-backup-mongodb/latest/details/versions.html">PBM compatibility matrix</a> for the MongoDB versions supported by each PBM release.</p>
-<h2 id="how-does-it-work">How does it work?<a class="headerlink" href="#how-does-it-work" title="Permanent link">&para;</a></h2>
+<h2 id="how-does-it-work">How does it work?<a data-markdown-ignore class="headerlink" href="#how-does-it-work" title="Permanent link">&para;</a></h2>
 <p>When point-in-time recovery (PITR) is enabled, pbm-agent periodically saves consecutive slices of the oplog.</p>
 <p>To start saving oplog, PBM requires a backup snapshot. Such snapshots are created when you activate a PITR-scheduled task in PMM.</p>
 <p>Since PBM saves oplog slices and streams them into your storage between scheduled task runs, scheduling frequent PITR backups is not necessary.
@@ -16346,11 +16346,11 @@ You can use the available oplog slices in your storage to restore a backup to an
 <li>Go to the <strong>All Backups</strong> tab, and check the <strong>Status</strong> column. An animated ellipsis icon <span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M16 12a2 2 0 0 1 2-2 2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2m-6 0a2 2 0 0 1 2-2 2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2m-6 0a2 2 0 0 1 2-2 2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2"/></svg></span> shows that a backup is currently being created.</li>
 </ol>
 <p><img alt="!" src="../../images/PMM_Backup_Management-MongoDB-PITR-Enable.jpg" /></p>
-<h2 id="failed-backup-alerts">Failed backup alerts<a class="headerlink" href="#failed-backup-alerts" title="Permanent link">&para;</a></h2>
+<h2 id="failed-backup-alerts">Failed backup alerts<a data-markdown-ignore class="headerlink" href="#failed-backup-alerts" title="Permanent link">&para;</a></h2>
 <p>If you want to be notified of any MongoDB backups that fail, you can create an alert based on the Backup Failed alert template. For information on working with alert templates, see the <a href="../../alert/index.html">Percona Alerting</a> topic.</p>
-<h2 id="pitr-artifacts">PITR artifacts<a class="headerlink" href="#pitr-artifacts" title="Permanent link">&para;</a></h2>
+<h2 id="pitr-artifacts">PITR artifacts<a data-markdown-ignore class="headerlink" href="#pitr-artifacts" title="Permanent link">&para;</a></h2>
 <p>The PITR oplog is available a few minutes (10 by default) after your PITR job has run for the first time. To see the corresponding PITR artifact, check out the list under <strong>Backup &gt; All Backups</strong>.</p>
-<h2 id="pitr-and-other-scheduled-backups">PITR and other scheduled backups<a class="headerlink" href="#pitr-and-other-scheduled-backups" title="Permanent link">&para;</a></h2>
+<h2 id="pitr-and-other-scheduled-backups">PITR and other scheduled backups<a data-markdown-ignore class="headerlink" href="#pitr-and-other-scheduled-backups" title="Permanent link">&para;</a></h2>
 <p>Make sure to disable any other scheduled backup jobs before creating a PITR backup. PMM displays an error message if you try to enable PITR while other scheduled backup jobs are active.</p>
 <p>This constraint applies at the service level. You can still have PITR enabled for one service while having regular scheduled backup jobs for other services.</p>
 

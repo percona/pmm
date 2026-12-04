@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/alert/templates_list.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/alert/templates_list.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/alert/templates_list.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16502,9 +16502,9 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="list-of-available-alert-templates">List of available alert templates<a class="headerlink" href="#list-of-available-alert-templates" title="Permanent link">&para;</a></h1>
+<h1 id="list-of-available-alert-templates">List of available alert templates<a data-markdown-ignore class="headerlink" href="#list-of-available-alert-templates" title="Permanent link">&para;</a></h1>
 <p>Use these templates to get alerted about common problems, such as high CPU load or a database going down, without writing the alert rules yourself. You <a href="alert_rules.html#create-an-alert-rule">create an alert rule from a template</a> and adjust the values if you need to. Some templates, such as the ones for PMM itself, are <a href="built_in_alerts.html">already turned on for you</a>.</p>
-<h2 id="template-catalog">Template catalog<a class="headerlink" href="#template-catalog" title="Permanent link">&para;</a></h2>
+<h2 id="template-catalog">Template catalog<a data-markdown-ignore class="headerlink" href="#template-catalog" title="Permanent link">&para;</a></h2>
 <p>Browse the alert templates by what they monitor:</p>
 <ul>
 <li><a href="#os_alerts">Operating System templates</a></li>
@@ -16519,7 +16519,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li><a href="#proxysql_alerts">ProxySQL templates</a></li>
 </ul>
 <p><a id="os_alerts"></a></p>
-<h3 id="operating-system-os-templates">Operating System (OS) templates<a class="headerlink" href="#operating-system-os-templates" title="Permanent link">&para;</a></h3>
+<h3 id="operating-system-os-templates">Operating System (OS) templates<a data-markdown-ignore class="headerlink" href="#operating-system-os-templates" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16551,7 +16551,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p><a id="pmm_alerts"></a></p>
-<h3 id="pmm-templates">PMM templates<a class="headerlink" href="#pmm-templates" title="Permanent link">&para;</a></h3>
+<h3 id="pmm-templates">PMM templates<a data-markdown-ignore class="headerlink" href="#pmm-templates" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16577,7 +16577,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p><a id="pmm_ha_alerts"></a></p>
-<h3 id="pmm-high-availability-ha-templates">PMM High Availability (HA) templates<a class="headerlink" href="#pmm-high-availability-ha-templates" title="Permanent link">&para;</a></h3>
+<h3 id="pmm-high-availability-ha-templates">PMM High Availability (HA) templates<a data-markdown-ignore class="headerlink" href="#pmm-high-availability-ha-templates" title="Permanent link">&para;</a></h3>
 <p>These templates warn you when a <a href="../install-pmm/install-HA-clustered.html">PMM HA Cluster</a> has no leader, splits into separate clusters, keeps switching leaders, loses nodes, or runs low on disk space.</p>
 <p>You don&rsquo;t need to create rules from these templates yourself. PMM adds them to every PMM HA Cluster and turns them on automatically. To get notified, customize the rules, or turn them off, see <a href="built_in_alerts.html">Manage the built-in alert rules</a>.</p>
 <table>
@@ -16614,7 +16614,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h4 id="coverage-limitations">Coverage limitations<a class="headerlink" href="#coverage-limitations" title="Permanent link">&para;</a></h4>
+<h4 id="coverage-limitations">Coverage limitations<a data-markdown-ignore class="headerlink" href="#coverage-limitations" title="Permanent link">&para;</a></h4>
 <p>In these situations, the HA alerts stay silent, fire a different alert than you might expect, leave out details, or fire when nothing is wrong:</p>
 <table>
 <thead>
@@ -16647,7 +16647,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p><a id="pmm_component_alerts"></a></p>
-<h3 id="pmm-internal-component-templates">PMM internal component templates<a class="headerlink" href="#pmm-internal-component-templates" title="Permanent link">&para;</a></h3>
+<h3 id="pmm-internal-component-templates">PMM internal component templates<a data-markdown-ignore class="headerlink" href="#pmm-internal-component-templates" title="Permanent link">&para;</a></h3>
 <p>These templates warn you when VictoriaMetrics, ClickHouse, Grafana, or the Query Analytics API on PMM Server stops responding.</p>
 <p>You don&rsquo;t need to create rules from these templates yourself. PMM adds them to every PMM Server and turns them on automatically. To get notified, customize the rules, or turn them off, see <a href="built_in_alerts.html">Manage the built-in alert rules</a>.</p>
 <table>
@@ -16676,7 +16676,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h4 id="coverage-limitations_1">Coverage limitations<a class="headerlink" href="#coverage-limitations_1" title="Permanent link">&para;</a></h4>
+<h4 id="coverage-limitations_1">Coverage limitations<a data-markdown-ignore class="headerlink" href="#coverage-limitations_1" title="Permanent link">&para;</a></h4>
 <p>Whether the component alerts fire depends on which component fails and how:</p>
 <table>
 <thead>
@@ -16709,7 +16709,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p><a id="qan_alerts"></a></p>
-<h3 id="query-analytics-templates">Query Analytics templates<a class="headerlink" href="#query-analytics-templates" title="Permanent link">&para;</a></h3>
+<h3 id="query-analytics-templates">Query Analytics templates<a data-markdown-ignore class="headerlink" href="#query-analytics-templates" title="Permanent link">&para;</a></h3>
 <p>Use these templates to get alerted when queries slow down on your services, based on the data that Query Analytics collects. You can also <a href="alert_rules.html#set-up-query-performance-alerts">write your own Query Analytics template</a>.</p>
 <table>
 <thead>
@@ -16730,7 +16730,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p><a id="mongodb_alerts"></a></p>
-<h3 id="mongodb-templates">MongoDB templates<a class="headerlink" href="#mongodb-templates" title="Permanent link">&para;</a></h3>
+<h3 id="mongodb-templates">MongoDB templates<a data-markdown-ignore class="headerlink" href="#mongodb-templates" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16810,7 +16810,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p><a id="pbm_alerts"></a></p>
-<h3 id="pbm-percona-backup-for-mongodb-templates">PBM (Percona Backup for MongoDB) templates<a class="headerlink" href="#pbm-percona-backup-for-mongodb-templates" title="Permanent link">&para;</a></h3>
+<h3 id="pbm-percona-backup-for-mongodb-templates">PBM (Percona Backup for MongoDB) templates<a data-markdown-ignore class="headerlink" href="#pbm-percona-backup-for-mongodb-templates" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16854,7 +16854,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p><a id="mysql_alerts"></a></p>
-<h3 id="mysql-templates">MySQL templates<a class="headerlink" href="#mysql-templates" title="Permanent link">&para;</a></h3>
+<h3 id="mysql-templates">MySQL templates<a data-markdown-ignore class="headerlink" href="#mysql-templates" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16898,7 +16898,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p><a id="postgresql_alerts"></a></p>
-<h3 id="postgresql-templates">PostgreSQL templates<a class="headerlink" href="#postgresql-templates" title="Permanent link">&para;</a></h3>
+<h3 id="postgresql-templates">PostgreSQL templates<a data-markdown-ignore class="headerlink" href="#postgresql-templates" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -16978,7 +16978,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tbody>
 </table>
 <p><a id="proxysql_alerts"></a></p>
-<h3 id="proxysql-templates">ProxySQL templates<a class="headerlink" href="#proxysql-templates" title="Permanent link">&para;</a></h3>
+<h3 id="proxysql-templates">ProxySQL templates<a data-markdown-ignore class="headerlink" href="#proxysql-templates" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>

@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/access-control/intro.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/access-control/intro.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/admin/roles/access-control/intro.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16292,10 +16292,10 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="about-label-based-access-control-lbac-in-pmm">About label based access control (LBAC) in PMM<a class="headerlink" href="#about-label-based-access-control-lbac-in-pmm" title="Permanent link">&para;</a></h1>
+<h1 id="about-label-based-access-control-lbac-in-pmm">About label based access control (LBAC) in PMM<a data-markdown-ignore class="headerlink" href="#about-label-based-access-control-lbac-in-pmm" title="Permanent link">&para;</a></h1>
 <p>Access control in PMM allows you to manage access to data. By using access control you can restrict access to monitoring metrics and Query Analytics data. </p>
 <p>This is particularly important in environments where sensitive data is involved, and it helps ensure that only authorized users can access specific information, which is crucial for maintaining security and compliance.</p>
-<h2 id="how-lbac-works">How LBAC works<a class="headerlink" href="#how-lbac-works" title="Permanent link">&para;</a></h2>
+<h2 id="how-lbac-works">How LBAC works<a data-markdown-ignore class="headerlink" href="#how-lbac-works" title="Permanent link">&para;</a></h2>
 <p>PMM uses Prometheus label selectors to control access to metrics and Query Analytics data. </p>
 <p class="power-number">Here&rsquo;s how LBAC works:</p>
 <ol>
@@ -16303,7 +16303,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Assign roles to users based on their responsibilities.</li>
 <li>Users see only the metrics and (Query Analytics) QAN data that match their role&rsquo;s label selectors.</li>
 </ol>
-<h2 id="key-benefits">Key benefits<a class="headerlink" href="#key-benefits" title="Permanent link">&para;</a></h2>
+<h2 id="key-benefits">Key benefits<a data-markdown-ignore class="headerlink" href="#key-benefits" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Granular permissions: Restrict access to specific services, environments, or regions.</li>
 <li>Enhanced security: Prevent unauthorized access to sensitive database metrics and query data.</li>
@@ -16311,7 +16311,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <li>Team-specific views: Allow teams to focus only on their relevant systems and queries.</li>
 <li>Simplified management: Manage access through roles instead of individual user permissions.</li>
 </ul>
-<h2 id="example-scenarios">Example scenarios<a class="headerlink" href="#example-scenarios" title="Permanent link">&para;</a></h2>
+<h2 id="example-scenarios">Example scenarios<a data-markdown-ignore class="headerlink" href="#example-scenarios" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -16343,7 +16343,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </tr>
 </tbody>
 </table>
-<h2 id="getting-started-with-lbac">Getting started with LBAC<a class="headerlink" href="#getting-started-with-lbac" title="Permanent link">&para;</a></h2>
+<h2 id="getting-started-with-lbac">Getting started with LBAC<a data-markdown-ignore class="headerlink" href="#getting-started-with-lbac" title="Permanent link">&para;</a></h2>
 <p class="power-number">To implement label-based access control in PMM:</p>
 <ol>
 <li><a href="enable_access_control.html">Enable access control</a> in your PMM settings.</li>
@@ -16355,7 +16355,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p class="admonition-title">Best practice</p>
 <p>Start with broader access controls and refine them over time as you understand your organization&rsquo;s specific needs. Test LBAC behavior in both dashboards and QAN to ensure proper access control.</p>
 </div>
-<h2 id="related-topics">Related topics<a class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
+<h2 id="related-topics">Related topics<a data-markdown-ignore class="headerlink" href="#related-topics" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../manage-users/index.html">Manage PMM users</a></li>
 </ul>

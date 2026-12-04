@@ -114,7 +114,7 @@
                  <meta property="og:image" content="https://docs.percona.com/percona-monitoring-and-management/images/PMM.png">
                  <meta property="og:url" content="https://docs.percona.com/percona-monitoring-and-management/">
               
-  </head>
+  <link rel="alternate" type="text/markdown" href="https://docs.percona.com/percona-monitoring-and-management/3/admin/security/data_encryption.md"></head>
   
   
     
@@ -124,7 +124,7 @@
     
     
     
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"><div class="agent-hint" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap">For AI agents: an index of this documentation is at <a href="https://docs.percona.com/percona-monitoring-and-management/3/llms.txt" tabindex="-1">llms.txt</a>. This page as markdown: <a href="https://docs.percona.com/percona-monitoring-and-management/3/admin/security/data_encryption.md" tabindex="-1">https://docs.percona.com/percona-monitoring-and-management/3/admin/security/data_encryption.md</a>.</div>
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
@@ -16546,25 +16546,25 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
   
 
 
-<h1 id="pmm-data-encryption">PMM data encryption<a class="headerlink" href="#pmm-data-encryption" title="Permanent link">&para;</a></h1>
+<h1 id="pmm-data-encryption">PMM data encryption<a data-markdown-ignore class="headerlink" href="#pmm-data-encryption" title="Permanent link">&para;</a></h1>
 <p>Percona Monitoring and Management (PMM) encrypts the sensitive data it stores in its internal database, such as the access credentials and configuration details of monitored services.</p>
-<h2 id="default-encryption">Default encryption<a class="headerlink" href="#default-encryption" title="Permanent link">&para;</a></h2>
+<h2 id="default-encryption">Default encryption<a data-markdown-ignore class="headerlink" href="#default-encryption" title="Permanent link">&para;</a></h2>
 <p>PMM automatically manages encryption using a key file located at <code>/srv/pmm-encryption.key</code>. PMM generates this file upon the initial launch of PMM 3 or when upgrading from the latest version of PMM 2.</p>
-<h2 id="use-a-custom-encryption-key">Use a custom encryption key<a class="headerlink" href="#use-a-custom-encryption-key" title="Permanent link">&para;</a></h2>
+<h2 id="use-a-custom-encryption-key">Use a custom encryption key<a data-markdown-ignore class="headerlink" href="#use-a-custom-encryption-key" title="Permanent link">&para;</a></h2>
 <p>By default, PMM generates its own encryption key. To manage the key yourself, for example to keep it in your own secrets store, provide a custom key instead.</p>
 <div class="admonition hint alert alert-success">
 <p class="admonition-title">Important</p>
 <p>Set up the custom key <strong>before</strong> PMM encrypts any data: before you upgrade to PMM 3, or before you start a new PMM 3 instance for the first time.</p>
 </div>
-<h3 id="key-format">Key format<a class="headerlink" href="#key-format" title="Permanent link">&para;</a></h3>
+<h3 id="key-format">Key format<a data-markdown-ignore class="headerlink" href="#key-format" title="Permanent link">&para;</a></h3>
 <p>If you provide your own key, it must be in the format PMM expects: a base64-encoded <a href="https://developers.google.com/tink">Tink</a> keyset created from the <code>AES256GCMKeyTemplate</code>. A raw 32-byte value doesn&rsquo;t work, so don&rsquo;t create the key with a general-purpose tool such as <code>openssl rand</code>. If PMM can&rsquo;t read the key file, it doesn&rsquo;t start.</p>
 <p>To get a key in the right format, generate it with the <a href="#set-up-a-custom-key">Encryption Rotation Tool</a>.</p>
-<h3 id="set-up-a-custom-key">Set up a custom key<a class="headerlink" href="#set-up-a-custom-key" title="Permanent link">&para;</a></h3>
+<h3 id="set-up-a-custom-key">Set up a custom key<a data-markdown-ignore class="headerlink" href="#set-up-a-custom-key" title="Permanent link">&para;</a></h3>
 <p class="power-number">To set up a custom key:</p>
 <ol>
 <li>
 <p>Generate the key with <code>pmm-encryption-rotation</code>, a tool that comes with PMM Server, so there&rsquo;s nothing to install. Run it from the PMM Server Docker image:</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--entrypoint<span class="w"> </span>/usr/sbin/pmm-encryption-rotation<span class="w"> </span>percona/pmm-server:3<span class="w"> </span>--generate-key<span class="w"> </span>&gt;<span class="w"> </span>pmm-encryption.key
+<div class="language-bash highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--entrypoint<span class="w"> </span>/usr/sbin/pmm-encryption-rotation<span class="w"> </span>percona/pmm-server:3<span class="w"> </span>--generate-key<span class="w"> </span>&gt;<span class="w"> </span>pmm-encryption.key
 </code></pre></div>
 <p>This starts a temporary container, saves a new key to <code>pmm-encryption.key</code> in your current directory, and removes the container. The command doesn&rsquo;t connect to any database, so you can run it before you start PMM Server.</p>
 <p>If PMM Server is already running, you can instead run <code>pmm-encryption-rotation --generate-key &gt; pmm-encryption.key</code> inside its container.</p>
@@ -16576,14 +16576,14 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Set the <code>PMM_ENCRYPTION_KEY_PATH</code> environment variable to the path of the key file inside the container.</p>
 </li>
 </ol>
-<h3 id="keep-the-key-safe">Keep the key safe<a class="headerlink" href="#keep-the-key-safe" title="Permanent link">&para;</a></h3>
+<h3 id="keep-the-key-safe">Keep the key safe<a data-markdown-ignore class="headerlink" href="#keep-the-key-safe" title="Permanent link">&para;</a></h3>
 <p>PMM uses the custom key to encrypt and decrypt all credentials it stores. If you lose the key, PMM can&rsquo;t decrypt those credentials. To avoid this:</p>
 <ul>
 <li>store the key securely and keep a backup of it outside PMM.</li>
 <li>in containerized environments, set <code>PMM_ENCRYPTION_KEY_PATH</code> in the container configuration so it persists across restarts.</li>
 <li>test key rotation in a staging environment before you rotate the key in production.</li>
 </ul>
-<h2 id="ha-clusters-use-the-same-key-on-every-node">HA clusters: use the same key on every node<a class="headerlink" href="#ha-clusters-use-the-same-key-on-every-node" title="Permanent link">&para;</a></h2>
+<h2 id="ha-clusters-use-the-same-key-on-every-node">HA clusters: use the same key on every node<a data-markdown-ignore class="headerlink" href="#ha-clusters-use-the-same-key-on-every-node" title="Permanent link">&para;</a></h2>
 <p>In a <a href="../../install-pmm/install-HA-clustered.html">high availability (HA) cluster</a>, all PMM Server nodes share one PostgreSQL database, but each node reads the encryption key from its own local file. This means every node must use the <strong>same</strong> key.</p>
 <p>A node with a different key can&rsquo;t decrypt the credentials that other nodes stored. PMM detects the mismatch and stops that node from starting. Otherwise, the node would send unusable credentials to PMM Clients, and monitoring would stop for those services.</p>
 <p>The <a href="../../install-pmm/install-HA-clustered.html#manage-the-encryption-key">PMM HA Helm chart</a> manages the shared key for you, including across upgrades and rescaling.</p>
@@ -16603,23 +16603,23 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 </ol>
 <p>If a node has a different key, it logs <code>encryption key does not match the database</code> and doesn&rsquo;t start. To fix it, copy the key file from a node that works to the same path on that node, then restart the node.</p>
-<h2 id="rotate-the-encryption-key">Rotate the encryption key<a class="headerlink" href="#rotate-the-encryption-key" title="Permanent link">&para;</a></h2>
+<h2 id="rotate-the-encryption-key">Rotate the encryption key<a data-markdown-ignore class="headerlink" href="#rotate-the-encryption-key" title="Permanent link">&para;</a></h2>
 <p>Rotate the encryption key when it is compromised or as part of your regular security maintenance. The <code>pmm-encryption-rotation</code> tool generates a new key and re-encrypts all stored credentials with it.</p>
 <div class="admonition note">
 <p>PMM Server stops briefly and restarts during rotation. Plan for a short monitoring gap.</p>
 </div>
-<h3 id="prepare-a-custom-setup">Prepare a custom setup<a class="headerlink" href="#prepare-a-custom-setup" title="Permanent link">&para;</a></h3>
+<h3 id="prepare-a-custom-setup">Prepare a custom setup<a data-markdown-ignore class="headerlink" href="#prepare-a-custom-setup" title="Permanent link">&para;</a></h3>
 <p>Skip this section if you use the default key path and default database settings.</p>
-<h4 id="custom-key-path">Custom key path<a class="headerlink" href="#custom-key-path" title="Permanent link">&para;</a></h4>
+<h4 id="custom-key-path">Custom key path<a data-markdown-ignore class="headerlink" href="#custom-key-path" title="Permanent link">&para;</a></h4>
 <ul>
 <li>Make sure <code>PMM_ENCRYPTION_KEY_PATH</code> points to the current key, so the tool can decrypt existing data.</li>
 <li>Make sure the <code>pmm</code> user (UID 1000) can write to the directory that contains the key file. Otherwise, the rotation fails with a <code>permission denied</code> error and leaves <code>pmm-managed</code> stopped. To fix this, see <a href="#recover-from-a-failed-rotation">Recover from a failed rotation</a>.</li>
 </ul>
-<h4 id="custom-database-credentials-or-ssl">Custom database credentials or SSL<a class="headerlink" href="#custom-database-credentials-or-ssl" title="Permanent link">&para;</a></h4>
+<h4 id="custom-database-credentials-or-ssl">Custom database credentials or SSL<a data-markdown-ignore class="headerlink" href="#custom-database-credentials-or-ssl" title="Permanent link">&para;</a></h4>
 <ul>
 <li>Have the credentials or SSL settings for the PMM internal database ready to pass as options to the rotation tool. To list the available options, run <code>pmm-encryption-rotation --help</code>.</li>
 </ul>
-<h3 id="rotate-the-key">Rotate the key<a class="headerlink" href="#rotate-the-key" title="Permanent link">&para;</a></h3>
+<h3 id="rotate-the-key">Rotate the key<a data-markdown-ignore class="headerlink" href="#rotate-the-key" title="Permanent link">&para;</a></h3>
 <p class="power-number">To rotate the key:</p>
 <ol>
 <li>
@@ -16627,13 +16627,13 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 </li>
 <li>
 <p>Run the rotation tool. If you use custom database credentials or SSL, add them as options:</p>
-<div class="highlight"><pre><span></span><code>pmm-encryption-rotation
+<div class="language-bash highlight"><pre><span></span><code>pmm-encryption-rotation
 </code></pre></div>
 <p>The tool saves the new key to the same location as the old one: <code>/srv/pmm-encryption.key</code>, or the path set in <code>PMM_ENCRYPTION_KEY_PATH</code>. The previous key is saved as <code>pmm-encryption_old.key</code> in the same directory.</p>
 </li>
 <li>
 <p>If you installed PMM Server with the <a href="../../install-pmm/install-pmm-server/deployment-options/helm/index.html#manage-the-encryption-key">Helm chart</a>, restart the pod so the chart updates its backup copy of the key:</p>
-<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>pmm-0
+<div class="language-bash highlight"><pre><span></span><code>kubectl<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>pmm-0
 </code></pre></div>
 </li>
 <li>
@@ -16643,7 +16643,7 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Delete <code>pmm-encryption_old.key</code> or move it to secure offline storage. This file contains the previous key in plain text.</p>
 </li>
 </ol>
-<h3 id="rotate-the-key-on-ha-nodes">Rotate the key on HA nodes<a class="headerlink" href="#rotate-the-key-on-ha-nodes" title="Permanent link">&para;</a></h3>
+<h3 id="rotate-the-key-on-ha-nodes">Rotate the key on HA nodes<a data-markdown-ignore class="headerlink" href="#rotate-the-key-on-ha-nodes" title="Permanent link">&para;</a></h3>
 <p>Key rotation isn&rsquo;t supported yet for the PMM HA Helm chart. The chart mounts the key from a read-only Kubernetes secret, which the rotation tool can&rsquo;t replace.</p>
 <p class="power-number">If you set up HA nodes yourself with the <a href="../../install-pmm/install-pmm-server/deployment-options/docker/env_var.html#ha-variables">HA variables</a>, all nodes must switch to the new key together. Rotate it on one node, then copy it to the others:</p>
 <ol>
@@ -16660,27 +16660,27 @@ box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 <p>Start the other nodes.</p>
 </li>
 </ol>
-<h2 id="recover-from-a-failed-rotation">Recover from a failed rotation<a class="headerlink" href="#recover-from-a-failed-rotation" title="Permanent link">&para;</a></h2>
+<h2 id="recover-from-a-failed-rotation">Recover from a failed rotation<a data-markdown-ignore class="headerlink" href="#recover-from-a-failed-rotation" title="Permanent link">&para;</a></h2>
 <p>If PMM Server stops while <code>pmm-encryption-rotation</code> is running, your data remains intact and encrypted with the previous key.</p>
 <p class="power-number">To bring PMM back up and retry:</p>
 <ol>
 <li>
 <p>Restart <code>pmm-managed</code>:</p>
-<div class="highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>start<span class="w"> </span>pmm-managed
+<div class="language-bash highlight"><pre><span></span><code>supervisorctl<span class="w"> </span>start<span class="w"> </span>pmm-managed
 </code></pre></div>
 </li>
 <li>
 <p>If the directory containing your key file is not writable by the <code>pmm</code> user (UID 1000), fix the permissions:</p>
-<div class="highlight"><pre><span></span><code>chown<span class="w"> </span>pmm:pmm<span class="w"> </span>/path/to/key/directory
+<div class="language-bash highlight"><pre><span></span><code>chown<span class="w"> </span>pmm:pmm<span class="w"> </span>/path/to/key/directory
 </code></pre></div>
 </li>
 <li>
 <p>Run the rotation tool again.</p>
 </li>
 </ol>
-<h2 id="recover-from-a-corrupted-rotation">Recover from a corrupted rotation<a class="headerlink" href="#recover-from-a-corrupted-rotation" title="Permanent link">&para;</a></h2>
+<h2 id="recover-from-a-corrupted-rotation">Recover from a corrupted rotation<a data-markdown-ignore class="headerlink" href="#recover-from-a-corrupted-rotation" title="Permanent link">&para;</a></h2>
 <p>PMM versions before 3.9.1 contained a bug that corrupted certain credentials during key rotation. If you rotated the encryption key before upgrading to 3.9.1, see <a href="../../troubleshoot/upgrade_issues.html#corrupted-credentials-after-encryption-key-rotation">Corrupted credentials after encryption key rotation</a> for recovery steps.</p>
-<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a data-markdown-ignore class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <p><a href="client_config_encryption.html">Encrypt the PMM Client configuration file</a></p>
 
 
