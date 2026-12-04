@@ -939,15 +939,11 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	qanDB := ds.QanDBSelect
 	qanDB.DSN = chParams.URL().String()
 
-	vmURL, err := secrets.VMURL(*victoriaMetricsURLF)
-	if err != nil {
-		l.Fatalf("Cannot read credential %s: %s.", secrets.VMPassword, err)
-	}
-	ds.VM.Address = vmURL
+	ds.VM.Address = *victoriaMetricsURLF
 
 	vmParams, err := models.NewVictoriaMetricsParams(
 		models.BasePrometheusConfigPath,
-		vmURL,
+		*victoriaMetricsURLF,
 	)
 	if err != nil {
 		l.Panicf("cannot load victoriametrics params problem: %+v", err)
@@ -1100,7 +1096,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	actionsService := agents.NewActionsService(qanClient, agentsRegistry)
 
-	vmClient, err := metrics.NewClient(metrics.Config{Address: vmURL})
+	vmClient, err := metrics.NewClient(metrics.Config{Address: *victoriaMetricsURLF})
 	if err != nil {
 		l.Fatalf("Could not create Victoria Metrics client: %s", err)
 	}
@@ -1149,7 +1145,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	dumpService := dump.New(db, &dump.URLs{
 		ClickhouseURL: chParams.URL().String(),
-		VMURL:         vmURL,
+		VMURL:         *victoriaMetricsURLF,
 	})
 
 	// Constructed ahead of serverParams so server.Server can hold it for the OpenManager enable/disable switch.
