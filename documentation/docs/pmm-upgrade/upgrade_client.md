@@ -71,7 +71,7 @@ The update does not change the user that runs `pmm-agent`: it runs as the user w
 
 #### Switch an installation that ran as root to the pmm-agent user
 
-`PMM_USER` and `PMM_GROUP` set the owner of the files that the update installs. The update keeps the configuration file and the temporary directory, so on an installation that ran as `root` they stay owned by `root`. When another user starts `pmm-agent`, it fails with `Failed to load configuration ... permission denied`.
+On an installation that ran as `root`, the configuration file and the temporary directory belong to `root`, and the update keeps them. When another user starts `pmm-agent`, it fails with `Failed to load configuration ... permission denied`.
 
 To switch such an installation to the `pmm-agent` user:
 {.power-number}
@@ -84,16 +84,17 @@ To switch such an installation to the `pmm-agent` user:
     sudo useradd --system --no-create-home --shell /sbin/nologin --user-group pmm-agent
     ```
 
-3. Run the update with the owner parameters. If you installed PMM Client in a directory other than `/usr/local/percona/pmm`, add `PMM_DIR` with that directory, and use the directory in the next steps as well:
+3. Run the update. If you installed PMM Client in a directory other than `/usr/local/percona/pmm`, add `PMM_DIR` with that directory, and use the directory in the next steps as well:
 
     ```sh
-    sudo PMM_USER=pmm-agent PMM_GROUP=pmm-agent ./install_tarball -u
+    sudo ./install_tarball -u
     ```
 
-4. Make the `pmm-agent` user the owner of the whole installation directory:
+4. Give the `pmm-agent` user the directories that `pmm-agent` writes to. The PMM Client binaries stay owned by `root`:
 
     ```sh
-    sudo chown -R pmm-agent:pmm-agent /usr/local/percona/pmm
+    sudo install -d -o pmm-agent -g pmm-agent -m 0700 /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
+    sudo chown -R pmm-agent:pmm-agent /usr/local/percona/pmm/config /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
     ```
 
 5. Run the agent as the `pmm-agent` user:
@@ -107,4 +108,4 @@ To switch such an installation to the `pmm-agent` user:
 After the switch, features that depended on `root` stop until you give the `pmm-agent` user access. For the list, see [PMM Client service user and permissions](../install-pmm/install-pmm-client/service-permissions.md#features-that-need-more-access).
 
 !!! caution "If you use the unit file from the tarball"
-    The tarball includes `config/pmm-agent.service`, the systemd unit file of the RPM and DEB packages. Starting with PMM 3.12.0, this file runs `pmm-agent` as the `pmm-agent` user. If you copy the new file to your system, the service does not start until that user exists and owns the installation directory. Either switch the installation to the `pmm-agent` user first, or keep your current unit file.
+    The tarball includes `config/pmm-agent.service`, the systemd unit file of the RPM and DEB packages. Starting with PMM 3.12.0, this file runs `pmm-agent` as the `pmm-agent` user. If you copy the new file to your system, the service does not start until that user exists and can write to the `config`, `tmp` and `data` directories. Either switch the installation to the `pmm-agent` user first, or keep your current unit file.

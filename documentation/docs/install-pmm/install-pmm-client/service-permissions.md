@@ -2,7 +2,7 @@
 
 Starting with PMM 3.12.0, the `pmm-agent` service that the RPM and DEB packages install runs as the `pmm-agent` system user, not as `root`. Most monitoring needs nothing else. This page lists the features that need more access on the host and shows how to grant it.
 
-Earlier versions of PMM Client ran the service as `root`. When you upgrade from one of them, the package switches the service to the `pmm-agent` user and makes that user the owner of `/usr/local/percona/pmm`. Features that depended on `root` stop until you complete the steps on this page.
+Earlier versions of PMM Client ran the service as `root`. When you upgrade from one of them, the package switches the service to the `pmm-agent` user. In `/usr/local/percona/pmm`, that user owns the `config`, `collectors`, `tmp` and `data` directories, and the PMM Client binaries belong to `root`. Features that depended on `root` stop until you complete the steps on this page.
 
 PMM Client that you install from a [binary package](binary_package.md) has no service: `pmm-agent` runs as the user who starts it. The PMM Client [Docker image](docker.md) runs `pmm-agent` as the `pmm-agent` user.
 

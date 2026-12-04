@@ -94,16 +94,18 @@ Select the appropriate instructions based on your access level:
             tar xfz pmm-client-{{release}}-aarch64.tar.gz && cd pmm-client-{{release}}
             ```
 
-    5. Create a system user that owns the installation and runs `pmm-agent`:
+    5. Create a system user that runs `pmm-agent`:
 
         ```sh
         sudo useradd --system --no-create-home --shell /sbin/nologin --user-group pmm-agent
         ```
 
-    6. Run the installer. `PMM_DIR` sets the installation directory, and `PMM_USER` and `PMM_GROUP` set the owner of the installed files. Pass them on the `sudo` command line, because `sudo` doesn't keep variables that you export in your shell:
+    6. Run the installer, then give the `pmm-agent` user the directories that `pmm-agent` writes to. The PMM Client binaries stay owned by `root`. `PMM_DIR` sets the installation directory. Pass it on the `sudo` command line, because `sudo` doesn't keep variables that you export in your shell:
 
         ```sh
-        sudo PMM_DIR=/usr/local/percona/pmm PMM_USER=pmm-agent PMM_GROUP=pmm-agent ./install_tarball
+        sudo PMM_DIR=/usr/local/percona/pmm ./install_tarball
+        sudo install -d -o pmm-agent -g pmm-agent -m 0700 /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
+        sudo chown -R pmm-agent:pmm-agent /usr/local/percona/pmm/config
         ```
 
     7. Create symbolic links to make PMM commands available system-wide:
