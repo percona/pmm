@@ -47,9 +47,9 @@ describe('ClusterHealthBadge', () => {
 
   it("spaces the icon as a chip icon, over the row's own background", () => {
     render(
-      <ThemeContextProvider themeOptions={pmmThemeOptions}>
+      <PmmTheme>
         <ClusterHealthBadge health="healthy" />
-      </ThemeContextProvider>
+      </PmmTheme>
     );
 
     const icon = screen.getByTestId('om-cluster-health-icon-healthy');
