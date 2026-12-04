@@ -114,7 +114,7 @@ Opening a row also pauses the view, and closing the **Details** pane resumes liv
 
 This is what RTA is for. A session waiting on a lock carries a **Blocked by** badge naming the session holding it up. Click the row to open the **Details** tab and see the full picture:
 
-![Details tab of a blocked session, showing the blocker's last query, its state and user, and how long the session has waited](../../images/RTA_PostgreSQL_blocked_by.png)
+![Details tab of a blocked session, showing the blocker's last query, its state and user, how long the session has waited, and the transaction queued ahead of it with its state, transaction age and statement](../../images/RTA_PostgreSQL_blocked_by.png)
 
 | Field | Meaning |
 | ----- | ------- |
