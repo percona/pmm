@@ -1,12 +1,7 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { LocationProbe } from 'utils/testUtils';
 import PmmDumpRedirect from './PmmDumpRedirect';
-
-const LocationProbe = () => {
-  const { pathname, search, hash } = useLocation();
-
-  return <span data-testid="location-probe">{pathname + search + hash}</span>;
-};
 
 const renderAt = (path: string) =>
   render(

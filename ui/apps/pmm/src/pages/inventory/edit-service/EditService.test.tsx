@@ -9,7 +9,7 @@ import { changeRdsCredentials, getRdsExporter } from 'api/agents';
 import { toServiceAgent } from 'api/inventory.utils';
 import { getNode } from 'api/nodes';
 import { getEditableService, updateService } from 'api/services';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import {
   AgentType,
   type RdsExporter,
@@ -23,6 +23,7 @@ import {
   ServiceStatus,
 } from 'types/services.types';
 import {
+  LocationProbe,
   wrapWithQueryProvider,
   wrapWithSnackbarProvider,
 } from 'utils/testUtils';
@@ -94,10 +95,6 @@ const KEY_EXPORTER: RdsExporter = {
 };
 
 const ROLE_ARN = 'arn:aws:iam::123456789012:role/PmmRdsMonitoring';
-
-const LocationProbe = () => (
-  <span data-testid="location-probe">{useLocation().pathname}</span>
-);
 
 const renderEditService = (serviceId = 'service-1') =>
   render(

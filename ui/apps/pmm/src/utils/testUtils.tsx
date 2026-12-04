@@ -4,7 +4,7 @@ import { UserContext, UserContextProps } from 'contexts/user';
 import { ReactElement, ReactNode } from 'react';
 import { UpdateStatus } from 'types/updates.types';
 import { TEST_USER_ADMIN } from './testStubs';
-import { MemoryRouter, MemoryRouterProps } from 'react-router-dom';
+import { MemoryRouter, MemoryRouterProps, useLocation } from 'react-router-dom';
 import { SettingsContext } from 'contexts/settings';
 import { FrontendSettings, Settings } from 'types/settings.types';
 import { GrafanaContext, GrafanaContextProps } from 'contexts/grafana';
@@ -92,6 +92,12 @@ export const wrapWithRouter = (
   children: ReactElement,
   props?: Partial<MemoryRouterProps>
 ) => <MemoryRouter {...props}>{children}</MemoryRouter>;
+
+export const LocationProbe = () => {
+  const { pathname, search, hash } = useLocation();
+
+  return <span data-testid="location-probe">{pathname + search + hash}</span>;
+};
 
 export const wrapWithSettings = (
   children: ReactElement,
