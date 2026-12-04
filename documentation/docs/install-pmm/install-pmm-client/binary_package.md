@@ -36,6 +36,10 @@ Complete these essential steps before installation:
 Binary installation adapts to your environment's permission model. Complete the installation first, then register your node for monitoring.
 
 ### Install PMM Client
+
+!!! caution "If PMM Client is already installed in this directory"
+    These steps are for a new installation: the installer replaces the configuration file. To update an existing installation, or to switch an installation that ran as `root` to the `pmm-agent` user, see [Upgrade PMM Client](../../pmm-upgrade/upgrade_client.md#2-tarball-method).
+
 Select the appropriate instructions based on your access level:
 
 === "With root permissions"
@@ -120,12 +124,6 @@ Select the appropriate instructions based on your access level:
         ```sh
         sudo -u pmm-agent /usr/local/percona/pmm/bin/pmm-agent --config-file=/usr/local/percona/pmm/config/pmm-agent.yaml
         ```
-
-    If an earlier installation in this directory ran `pmm-agent` as `root`, make the `pmm-agent` user the owner of the whole directory before you run the agent:
-
-    ```sh
-    sudo chown -R pmm-agent:pmm-agent /usr/local/percona/pmm
-    ```
 
     Some features need the `pmm-agent` user to have access to database files, such as the MySQL slow query log. For the list, see [PMM Client service user and permissions](service-permissions.md#features-that-need-more-access). The steps on that page are written for the `pmm-agent` service from the RPM and DEB packages. With a binary installation, the user that runs `pmm-agent` needs the same access to the files.
 

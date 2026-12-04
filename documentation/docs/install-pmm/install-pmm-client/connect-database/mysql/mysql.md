@@ -232,6 +232,8 @@ Here are the benefits and drawbacks of Slow query log and Performance Schema met
         To configure automatic rotation when adding a service, use the `--size-slow-logs` option with the `pmm-admin` command. This option sets the size threshold at which the slow query log file will be rotated. 
         
         The size is specified as a number followed by a suffix (e.g., `10M` for 10 megabytes). For detailed syntax, see [pmm-admin add mysql](../../../../use/commands/pmm-admin/pmm-admin.md#add-a-mysql-database).
+
+        For a service that you already added, set the same option with [`pmm-admin update mysql`](../../../../use/commands/pmm-admin/update.md).
     
         When the log reaches the specified size, PMM Client will:
     
@@ -241,7 +243,7 @@ Here are the benefits and drawbacks of Slow query log and Performance Schema met
         - Only one `.old` file is retained at a time, and older versions are automatically deleted.
     
     === "Manual log rotation" 
-        If you prefer to handle log rotation manually, such as with [logrotate][LOGROTATE], you can disable PMM Client's automatic log rotation. To do this, set a negative value for the `--size-slow-logs` option when adding a service with the `pmm-admin add` command.
+        If you prefer to handle log rotation manually, such as with [logrotate][LOGROTATE], you can disable PMM Client's automatic log rotation. To do this, set a negative value with a unit for the `--size-slow-logs` option, for example `--size-slow-logs=-1B`, when adding a service with the `pmm-admin add` command. For a service that you already added, set the same value with `pmm-admin update mysql`.
 
 === "Performance Schema"
         

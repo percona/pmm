@@ -14,8 +14,7 @@ The following table lists the features that need more. They read files that belo
 
 | Feature | What to do |
 |---------|------------|
-| MySQL Query Analytics from the slow query log | [Give the service access to the MySQL slow query log](#give-access-to-the-mysql-slow-query-log). |
-| Slow query log rotation by PMM Client | [Move the slow query log to a directory that the service can write to](#enable-pmm-client-to-rotate-the-slow-query-log). |
+| MySQL Query Analytics from the slow query log, and rotation of the log by PMM Client | [Give the service access to the MySQL slow query log](#give-access-to-the-mysql-slow-query-log). |
 | MySQL monitoring with an account that uses socket authentication | [Connect with a MySQL account that has a password](#connect-with-a-mysql-account-that-has-a-password). |
 | MongoDB monitoring over a Unix socket | [Give the service access to the MongoDB socket](#give-access-to-the-mongodb-socket-and-log-file). |
 | MongoDB Query Analytics from the log file (`mongolog`) | [Give the service access to the MongoDB log file](#give-access-to-the-mongodb-socket-and-log-file). |
@@ -27,41 +26,14 @@ All the steps on this page use systemd drop-in files in `/etc/systemd/system/pmm
 
 ## Give access to the MySQL slow query log
 
-MySQL creates the slow query log so that only the `mysql` user and the `mysql` group can read it. To give the `pmm-agent` service access, add the `mysql` group to the service:
+Query Analytics from the slow query log needs two kinds of access. PMM Client reads the log file, which MySQL creates so that only the `mysql` user and the `mysql` group can read it. PMM Client also [rotates the slow query log](connect-database/mysql/mysql.md#slow-query-log-rotation) when the file grows past its size limit, which is 1 GB by default. To rotate the file, PMM Client renames it, so the service needs write access to the directory that holds the log.
+
+MySQL keeps the slow query log in its data directory by default. The `mysql` group can't create files there, and where the mode of the data directory is `700`, the group can't read the log either.
+
+To give the `pmm-agent` service access, move the slow query log to a directory that the `mysql` group can write to, then add the `mysql` group to the service:
 {.power-number}
 
-1. Create the file `/etc/systemd/system/pmm-agent.service.d/20-db-groups.conf` with the following content:
-
-    ```ini
-    [Service]
-    SupplementaryGroups=mysql
-    ```
-
-2. Reload systemd and restart the service:
-
-    ```sh
-    sudo systemctl daemon-reload
-    sudo systemctl restart pmm-agent
-    ```
-
-3. Check the status of the agents:
-
-    ```sh
-    pmm-admin status
-    ```
-
-    In the **Agents** list, the status of `mysql_slowlog_agent` changes from `Waiting` to `Running`.
-
-### Enable PMM Client to rotate the slow query log
-
-PMM Client [rotates the slow query log](connect-database/mysql/mysql.md#slow-query-log-rotation) when the file grows past the `--size-slow-logs` limit, which is 1 GB by default. To rotate the file, PMM Client renames it, so the service needs write access to the directory that holds the log.
-
-MySQL keeps the slow query log in its data directory by default, where the `mysql` group can't create files. Rotation then fails with a `permission denied` error in the `pmm-agent` log, and the slow query log keeps growing. Query Analytics keeps working.
-
-To enable rotation, move the slow query log to a directory that the `mysql` group can write to:
-{.power-number}
-
-1. Create the directory:
+1. Create the directory. If AppArmor confines MySQL in enforce mode, as with the MySQL packages from the Ubuntu repositories, [allow the directory in AppArmor](#allow-the-directory-in-apparmor) before you continue:
 
     ```sh
     sudo install -d -m 2770 -o mysql -g mysql /var/log/mysql-slow
@@ -81,10 +53,33 @@ To enable rotation, move the slow query log to a directory that the `mysql` grou
     SELECT @@slow_query_log, @@slow_query_log_file;
     ```
 
-!!! caution "AppArmor and SELinux"
-    If AppArmor or SELinux confines MySQL on the host, MySQL can write only to the locations that its policy allows. If MySQL can't write to the new location, MySQL turns the slow query log off. Choose a directory that the policy allows, or add the directory to the policy.
+    The query returns `1` and the new location. If MySQL can't write to the new location, MySQL turns the slow query log off, and the query returns `0`. In that case, fix the cause, repeat step 2, and turn the slow query log on again with `SET GLOBAL slow_query_log = ON;`.
 
-If you prefer to keep the slow query log where it is, turn off rotation by PMM Client and [rotate the log yourself](connect-database/mysql/mysql.md#slow-query-log-rotation).
+5. Create the file `/etc/systemd/system/pmm-agent.service.d/20-db-groups.conf` with the following content. If the directory doesn't exist, create it first with `sudo mkdir -p /etc/systemd/system/pmm-agent.service.d`. If the file already lists the `mongod` group, put both groups on the same line: `SupplementaryGroups=mysql mongod`.
+
+    ```ini
+    [Service]
+    SupplementaryGroups=mysql
+    ```
+
+6. Reload systemd and restart the service:
+
+    ```sh
+    sudo systemctl daemon-reload
+    sudo systemctl restart pmm-agent
+    ```
+
+7. [Check that the service has access](#check-that-the-service-has-access).
+
+### Keep the slow query log in the data directory
+
+If you prefer to keep the slow query log where it is, skip the first four steps. This works only where the `mysql` group can enter the data directory. To check, run `sudo stat -c %A /var/lib/mysql`: the group needs `x`, as in `drwxr-x--x`.
+
+PMM Client can't rotate the log in the data directory: rotation fails with a `permission denied` error in the `pmm-agent` log, and the slow query log keeps growing. Turn off rotation by PMM Client and [rotate the log yourself](connect-database/mysql/mysql.md#slow-query-log-rotation). To turn off rotation for a service that you already added, set a negative size limit with [`pmm-admin update`](../../use/commands/pmm-admin/update.md):
+
+```sh
+pmm-admin update mysql <service-name> --size-slow-logs=-1B
+```
 
 ??? info "Limit the access to the slow query log only"
     Membership in the `mysql` group also enables the service to read other files that the group can read, such as the files in the MySQL data directory. To limit the service to the slow query log, use an access control list (ACL) on a dedicated directory instead of the group. This method needs the `setfacl` command from the `acl` package, and it also enables PMM Client to rotate the log.
@@ -102,6 +97,8 @@ If you prefer to keep the slow query log where it is, turn off rotation by PMM C
         sudo setfacl -d -m u:pmm-agent:r /var/log/mysql-slow
         ```
 
+        If the directory already holds the slow query log, give the user access to that file as well with `sudo setfacl -m u:pmm-agent:r /var/log/mysql-slow/slow.log`. If AppArmor confines MySQL in enforce mode, [allow the directory in AppArmor](#allow-the-directory-in-apparmor) as well.
+
     3. Point MySQL to the new location and reopen the log:
 
         ```sql
@@ -109,18 +106,46 @@ If you prefer to keep the slow query log where it is, turn off rotation by PMM C
         FLUSH NO_WRITE_TO_BINLOG SLOW LOGS;
         ```
 
-    4. Reload systemd and restart the service:
+    4. To keep the location after MySQL restarts, set `slow_query_log_file` in the MySQL configuration file as well.
+
+    5. Reload systemd and restart the service:
 
         ```sh
         sudo systemctl daemon-reload
         sudo systemctl restart pmm-agent
         ```
 
+### Allow the directory in AppArmor
+
+With AppArmor in enforce mode, MySQL can write only to the locations that its profile allows. The profile of the MySQL packages from the Ubuntu repositories doesn't include the new directory, so MySQL can't create the slow query log there.
+
+To allow the directory:
+{.power-number}
+
+1. Check whether AppArmor confines MySQL in enforce mode. If the command prints `/usr/sbin/mysqld (enforce)`, continue with the next step:
+
+    ```sh
+    sudo cat /proc/$(pidof mysqld)/attr/current
+    ```
+
+2. Add the following lines to the file `/etc/apparmor.d/local/usr.sbin.mysqld`:
+
+    ```txt
+    /var/log/mysql-slow/ r,
+    /var/log/mysql-slow/** rw,
+    ```
+
+3. Reload the profile:
+
+    ```sh
+    sudo apparmor_parser -r /etc/apparmor.d/usr.sbin.mysqld
+    ```
+
 ## Connect with a MySQL account that has a password
 
 With socket authentication, MySQL accepts a connection over the Unix socket only from the operating system user whose name matches the MySQL account. The plugin is `auth_socket` in MySQL and Percona Server for MySQL, and `unix_socket` in MariaDB. On Debian and Ubuntu, the `root` account that the Percona Server for MySQL packages create uses it by default, and so does the `root` account in MariaDB.
 
-A MySQL service that connects with such an account, for example one that you added with `--socket` and no `--username`, worked because the `pmm-agent` service ran as `root`. When the service runs as the `pmm-agent` user, MySQL rejects the connection with `Access denied for user 'root'@'localhost'`. The MySQL service stops reporting metrics and its Query Analytics agent shows `Waiting`, while `mysqld_exporter` still shows `Running`.
+A MySQL service that connects with such an account, for example one that you added with `--socket` and no `--username`, worked because the `pmm-agent` service ran as `root`. When the service runs as the `pmm-agent` user, MySQL rejects the connection with `Access denied for user 'root'@'localhost'`. The MySQL service stops reporting metrics, while `mysqld_exporter` can still show `Running`.
 
 To restore monitoring, switch the MySQL service to an account that has a password:
 {.power-number}
@@ -140,13 +165,7 @@ To restore monitoring, switch the MySQL service to an account that has a passwor
     pmm-admin inventory change agent qan-mysql-perfschema-agent <qan-agent-id> --username=pmm --password=<password>
     ```
 
-4. Check the status of the agents:
-
-    ```sh
-    pmm-admin status
-    ```
-
-    In the **Agents** list, the Query Analytics agent shows `Running` again, and the MySQL metrics return within a minute.
+4. [Check that the service has access](#check-that-the-service-has-access). The MySQL metrics return within a minute.
 
 For all the options of the command, see [pmm-admin inventory change agent](../../use/commands/pmm-admin/inventory.md#pmm-admin-inventory-change-agent).
 
@@ -157,7 +176,7 @@ PMM Client needs access to MongoDB files in two cases: when you add the MongoDB 
 To give the `pmm-agent` service access:
 {.power-number}
 
-1. Create the file `/etc/systemd/system/pmm-agent.service.d/20-db-groups.conf` with the following content. If the file already lists the `mysql` group, put both groups on the same line: `SupplementaryGroups=mysql mongod`.
+1. Create the file `/etc/systemd/system/pmm-agent.service.d/20-db-groups.conf` with the following content. If the directory doesn't exist, create it first with `sudo mkdir -p /etc/systemd/system/pmm-agent.service.d`. If the file already lists the `mysql` group, put both groups on the same line: `SupplementaryGroups=mysql mongod`.
 
     ```ini
     [Service]
@@ -172,7 +191,7 @@ To give the `pmm-agent` service access:
         filePermissions: 0770
     ```
 
-3. To open the log file to the `mongod` group, change its mode. Use the path from `systemLog.path` in the MongoDB configuration file:
+3. To open the log file to the `mongod` group, change its mode. Use the path from `systemLog.path` in the MongoDB configuration file. With the Percona Server for MongoDB packages, the path is `/var/log/mongo/mongod.log` on RHEL-based systems and `/var/log/mongodb/mongod.log` on Debian-based systems:
 
     ```sh
     sudo chmod 640 /var/log/mongo/mongod.log
@@ -186,15 +205,9 @@ To give the `pmm-agent` service access:
     sudo systemctl restart pmm-agent
     ```
 
-5. Check the status of the agents:
+5. [Check that the service has access](#check-that-the-service-has-access).
 
-    ```sh
-    pmm-admin status
-    ```
-
-    In the **Agents** list, `mongodb_exporter` shows `Running`. If you use the `mongolog` query source, `mongodb_mongolog_agent` shows `Running` too.
-
-When MongoDB rotates its log with the default `rename` behavior, it creates a new log file that only the `mongod` user can read, and `mongolog` stops. To keep the file and its mode, rotate the log with `logrotate` and the `copytruncate` option instead. This example uses the schedule from the global `logrotate` configuration:
+When MongoDB rotates its log with the default `rename` behavior, it creates a new log file that only the `mongod` user can read, and `mongolog` stops. To keep the file and its mode, rotate the log with `logrotate` and the `copytruncate` option instead. This example uses the schedule from the global `logrotate` configuration. Replace the path with the path of your log file:
 
 ```txt
 /var/log/mongo/mongod.log {
@@ -210,7 +223,7 @@ When MongoDB rotates its log with the default `rename` behavior, it creates a ne
 Restoring a MySQL backup or a MongoDB physical backup stops and starts the database service and replaces its files, and MongoDB Operations requires `root`. On the hosts where you use MySQL backup and restore, MongoDB physical restore, or MongoDB Operations, run the `pmm-agent` service as `root`:
 {.power-number}
 
-1. Create the file `/etc/systemd/system/pmm-agent.service.d/99-root.conf` with the following content:
+1. Create the file `/etc/systemd/system/pmm-agent.service.d/99-root.conf` with the following content. If the directory doesn't exist, create it first with `sudo mkdir -p /etc/systemd/system/pmm-agent.service.d`.
 
     ```ini
     [Service]
@@ -235,31 +248,33 @@ Restoring a MySQL backup or a MongoDB physical backup stops and starts the datab
 
 To return to the `pmm-agent` user, delete the file, then reload systemd and restart the service.
 
-## Check the service after an upgrade
+## Check that the service has access
 
-After you upgrade PMM Client from a version that ran the service as `root`, check the service on each host:
+Run these checks after you upgrade PMM Client from a version that ran the service as `root`, and after each change that you make on this page:
 {.power-number}
 
-1. Check which user runs the service. The command prints `User=pmm-agent`, or `User=root` if you created the drop-in file from the previous section:
+1. Check which user runs the service. The command prints `User=pmm-agent`, or `User=root` if you created the drop-in file from the previous section. An empty `User=` means that the unit file sets no user, and the service runs as `root`:
 
     ```sh
     systemctl show pmm-agent -p User
     ```
 
-2. Check the status of the agents. An agent that lost its access, such as `mysql_slowlog_agent` without access to the slow query log, shows a status other than `Running`:
-
-    ```sh
-    pmm-admin status
-    ```
-
-3. Look for access errors in the `pmm-agent` log:
+2. Wait a minute, then look for access errors in the `pmm-agent` log. Each line starts with its time, and only the lines from after the upgrade or after your last change count. This check is the reliable one, because an agent can show `Running` while the database or the operating system refuses it:
 
     ```sh
     sudo journalctl -u pmm-agent --since "10 minutes ago" | grep -i -E "permission denied|access denied"
     ```
 
+3. Check the status of the agents. In the **Agents** list, the agents show `Running`:
+
+    ```sh
+    pmm-admin status
+    ```
+
+    If `mysql_slowlog_agent` shows `Waiting` and the log has no access errors, check that the slow query log is on in MySQL: `SELECT @@slow_query_log;` returns `1` when it is on.
+
 !!! hint "Keep your changes in drop-in files"
-    On RPM-based systems, the upgrade replaces a modified `/usr/lib/systemd/system/pmm-agent.service` and saves your version as `pmm-agent.service.rpmsave`. A unit file that you created as `/etc/systemd/system/pmm-agent.service` takes precedence over the packaged one, so the service keeps the user that your file sets.
+    The upgrade replaces a modified `/usr/lib/systemd/system/pmm-agent.service`. On RPM-based systems, the upgrade saves your version as `pmm-agent.service.rpmsave`. On Debian-based systems, the upgrade keeps no copy. A unit file that you created as `/etc/systemd/system/pmm-agent.service` takes precedence over the packaged one, so the service keeps the user that your file sets.
 
 The service must be able to read and write `/usr/local/percona/pmm/config/pmm-agent.yaml`. If you replace this file, keep `pmm-agent` as its owner.
 
