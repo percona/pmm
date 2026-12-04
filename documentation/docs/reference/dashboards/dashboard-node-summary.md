@@ -16,7 +16,7 @@ The number of monitored services on the node, by type. Arbiters and services tha
 
 ## Services
 
-Whether each monitored service on the node is running. The **Status** column shows **UP** when the service is reachable, and **DOWN** when it isn't. For external services and HAProxy, **UP** means that PMM can collect metrics from their exporter. If the node has no monitored services, the panel shows **No services monitored on this node**.
+Whether each monitored service on the node is running. The **Status** column shows **UP** when the service is reachable, and **DOWN** when it isn't or when PMM can't reach its exporter. For external services and HAProxy, **UP** means that PMM can collect metrics from their exporter. If the node has no monitored services, the panel shows **No services monitored on this node**.
 
 ## CPU Usage
 
