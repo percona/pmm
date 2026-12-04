@@ -1,10 +1,12 @@
 import {
   DAY_MS,
-  TIME_SERIES_CHART_DATE_FORMAT,
+  TIME_SERIES_CHART_TICK_FORMATS,
   TIME_SERIES_CHART_TICKS,
-  TIME_SERIES_CHART_TIME_FORMAT,
 } from './time-series-chart.constants';
-import type { TimeSeriesChartSeries } from './time-series-chart.types';
+import type {
+  TimeSeriesChartSeries,
+  TimeSeriesChartTimeZone,
+} from './time-series-chart.types';
 
 const toMs = (timestamp: Date | number | string) =>
   typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime();
@@ -24,6 +26,8 @@ export const alignSeries = (series: TimeSeriesChartSeries[]) => {
     ),
   };
 };
+
+const roundFloat = (value: number) => Number(value.toPrecision(12));
 
 const niceStep = (span: number) => {
   const magnitude = 10 ** Math.floor(Math.log10(span));
@@ -47,10 +51,10 @@ export const valueRange = (values: (number | null)[][], threshold?: number) => {
     max = 1;
   }
   const step = niceStep((max - min) / TIME_SERIES_CHART_TICKS);
-  const first = Math.floor(min / step);
+  const first = Math.floor(roundFloat(min / step));
   const tickInterval = Array.from(
-    { length: Math.ceil(max / step) - first + 1 },
-    (_, index) => Number(((first + index) * step).toPrecision(12))
+    { length: Math.ceil(roundFloat(max / step)) - first + 1 },
+    (_, index) => roundFloat((first + index) * step)
   );
   return {
     min: tickInterval[0],
@@ -63,7 +67,11 @@ export const spansDays = (times: Date[]) =>
   times.length > 1 &&
   times[times.length - 1].getTime() - times[0].getTime() > DAY_MS;
 
-export const formatTick = (time: Date, days: boolean) =>
-  (days ? TIME_SERIES_CHART_DATE_FORMAT : TIME_SERIES_CHART_TIME_FORMAT).format(
-    time
-  );
+export const formatTick = (
+  time: Date,
+  days: boolean,
+  timeZone: TimeSeriesChartTimeZone
+) => {
+  const formats = TIME_SERIES_CHART_TICK_FORMATS[timeZone];
+  return (days ? formats.date : formats.time).format(time);
+};

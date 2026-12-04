@@ -3,6 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderInTheme } from '../../../test-utils';
 import TimeSeriesChart from './time-series-chart';
+import { valueRange } from './time-series-chart.utils';
 
 const HOUR = 60 * 60 * 1000;
 const points = (values: number[]) =>
@@ -13,6 +14,10 @@ const hours = (value: number) => `${value} h`;
 
 const lines = (container: HTMLElement) =>
   container.querySelectorAll('.MuiLineChart-line');
+const xTicks = (container: HTMLElement) =>
+  [...container.querySelectorAll('.MuiChartsAxis-directionX text')].map(
+    (tick) => tick.textContent
+  );
 const yTicks = (container: HTMLElement) =>
   [...container.querySelectorAll('.MuiChartsAxis-directionY text')].map(
     (tick) => tick.textContent
@@ -156,6 +161,63 @@ describe('TimeSeriesChart', () => {
     );
 
     expect(lines(container)).toHaveLength(2);
+  });
+
+  it('marks a series that has a single point, so it still shows', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[
+          oplog,
+          { label: 'New member', data: points([0, 0, 0, 2]).slice(-1) },
+        ]}
+        width={400}
+      />
+    );
+
+    expect(container.querySelectorAll('.MuiLineChart-mark')).toHaveLength(1);
+  });
+
+  it('lists a threshold that shares a series label as its own entry', () => {
+    renderInTheme(
+      <TimeSeriesChart
+        series={[{ ...oplog, label: 'Target' }]}
+        threshold={{ value: 1, label: 'Target' }}
+        width={400}
+      />
+    );
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('keeps float noise from adding an empty band to the value axis', () => {
+    expect(valueRange([[0.1, 0.30000000000000004]]).max).toBe(0.3);
+  });
+
+  it('labels the time axis and the default tooltip in UTC when asked', async () => {
+    const utc = (options: Intl.DateTimeFormatOptions) => (time: number) =>
+      new Intl.DateTimeFormat(undefined, {
+        ...options,
+        timeZone: 'UTC',
+      }).format(time);
+    const { container } = renderInTheme(
+      <TimeSeriesChart series={[oplog]} timeZone="utc" width={400} />
+    );
+
+    expect(xTicks(container)[0]).toBe(
+      utc({ hour: '2-digit', minute: '2-digit' })(0)
+    );
+    const proxy = container.querySelector(
+      '[role="group"] [tabindex="0"]'
+    ) as HTMLElement;
+    await act(async () => {
+      proxy.focus();
+      fireEvent.keyDown(proxy, { key: 'ArrowRight' });
+    });
+    expect(
+      await screen.findByText(
+        new Date(0).toLocaleString(undefined, { timeZone: 'UTC' })
+      )
+    ).toBeInTheDocument();
   });
 
   it('shows a placeholder and reports busy while loading', () => {
