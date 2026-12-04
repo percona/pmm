@@ -66,9 +66,9 @@ Use this to understand the workload being routed. A spike in any operation type 
 
 ### Queued Operations
 
-Shows the number of operations waiting to acquire a lock, broken down by read and write queues.
+Shows the number of operations waiting in a queue on the router. Up to MongoDB 8.0, this is the global lock queue, broken down by read and write queues. From MongoDB 8.1, mongos no longer reports global lock metrics, so the panel shows the ingress admission queue as **ingress** instead.
 
-Any value above zero means lock contention is occurring. A queue that stays elevated points to long-running write operations blocking other work.
+Any value above zero means operations are waiting. A queue that stays elevated points to long-running operations blocking other work.
 
 ### Operation Latencies
 
@@ -84,7 +84,7 @@ When current connections approach the maximum, the router is near its connection
 
 ### Reads & Writes
 
-Shows active readers, active writers, queued readers, and queued writers over time.
+Shows active readers, active writers, queued readers, and queued writers over time. From MongoDB 8.1, mongos reports no reader and writer counts, so the panel shows active and queued operations from the ingress admission queue instead.
 
 Use this alongside **Queued Operations** to understand whether contention is read-driven or write-driven. A growing queued writers count typically indicates write lock pressure being passed through from the shards.
 
