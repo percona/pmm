@@ -24,6 +24,8 @@ export const QueryBlock: FC<BlockProps> = ({
     window
   );
 
+  // QAN answers with an empty result when nothing matches, as when LBAC hides the service.
+  const empty = !data?.fingerprint || data.count === 0;
   const facts: [string, string][] = [];
   if (data) {
     facts.push(
@@ -44,7 +46,7 @@ export const QueryBlock: FC<BlockProps> = ({
       title={block.title}
       loading={isLoading}
       error={error}
-      empty={!isLoading && !data}
+      empty={empty}
       shared={shared}
       onEmptyChange={onEmptyChange}
     >

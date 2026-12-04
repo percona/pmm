@@ -11,6 +11,15 @@ describe('TextBlock', () => {
     expect(container.querySelector('b')).toBeNull();
   });
 
+  it('does not render images, which would load from outside servers', () => {
+    const { container } = render(
+      <TextBlock text="Look ![x](https://example.com/?d=secret) here" />
+    );
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(container).toHaveTextContent('Look here');
+  });
+
   it('renders markdown', () => {
     const { container } = render(<TextBlock text="**bold**" />);
 

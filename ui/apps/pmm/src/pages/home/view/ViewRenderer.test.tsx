@@ -132,7 +132,10 @@ describe('ViewRenderer', () => {
       expect(screen.getByText(title)).toBeInTheDocument();
     }
     expect(screen.getByText('Seq Scan on t')).toBeInTheDocument();
-    expect(screen.getByText('Nothing needs attention')).toBeInTheDocument();
+    expect(screen.getByText('No data in this range')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Nothing needs attention')
+    ).not.toBeInTheDocument();
     expect(await screen.findByText('SELECT 1')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Open EXPLAIN in QAN' })
@@ -198,6 +201,61 @@ describe('ViewRenderer', () => {
     });
 
     expect(screen.getByText('No data in this range')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['an empty QAN answer', {}],
+    ['a query that ran 0 times', { fingerprint: 'SELECT 1', count: 0 }],
+  ])('reports a query block with %s as empty', async (_, detail) => {
+    queryDetail.mockReturnValue(
+      ok({ fingerprint: '', avgLatency: 0, count: 0, load: 0, ...detail })
+    );
+    const onEmptyChange = vi.fn();
+    renderView(
+      { title: 'T', blocks: [all[5]] },
+      { shared: true, onEmptyChange }
+    );
+
+    expect(
+      screen.getByText('No data. You may not have access to this service.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/0 ms/)).not.toBeInTheDocument();
+    await waitFor(() => expect(onEmptyChange).toHaveBeenCalledWith('b6', true));
+  });
+
+  it('reports a problems block empty when no problem is of its service', async () => {
+    problems.mockReturnValue(
+      ok({
+        problems: [
+          {
+            severity: 'critical',
+            service: 'pg-1',
+            node: 'n1',
+            what: 'Too many connections',
+            source: 'health',
+            since: '',
+            url: '',
+          },
+        ],
+        skipped: [],
+      })
+    );
+    const onEmptyChange = vi.fn();
+    renderView(
+      {
+        title: 'T',
+        blocks: [
+          { id: 'p', type: 'problems', title: 'P', serviceName: 'mysql-1' },
+        ],
+      },
+      { shared: true, onEmptyChange }
+    );
+
+    expect(
+      screen.getByText('No data. You may not have access to this service.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Too many connections')).not.toBeInTheDocument();
+    await waitFor(() => expect(onEmptyChange).toHaveBeenCalledWith('p', true));
   });
 
   it('gives a half block six columns and a full block twelve', () => {

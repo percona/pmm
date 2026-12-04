@@ -118,9 +118,7 @@ describe('TimeseriesBlock', () => {
       />
     );
 
-    expect(instantQuery).toHaveBeenCalledWith('max_conns', w.to, {
-      enabled: true,
-    });
+    expect(instantQuery).toHaveBeenCalledWith('max_conns', w.to, true);
     expect(lastProps().threshold).toEqual({ value: 250, label: 'limit' });
   });
 });

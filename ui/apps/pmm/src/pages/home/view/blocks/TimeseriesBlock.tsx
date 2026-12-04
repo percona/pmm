@@ -27,9 +27,11 @@ export const TimeseriesBlock: FC<BlockProps> = ({
     window
   );
   const thresholdExpr = block.threshold?.expr;
-  const instant = useInstantQuery(thresholdExpr ?? '', window.to, {
-    enabled: !!thresholdExpr,
-  });
+  const instant = useInstantQuery(
+    thresholdExpr ?? '',
+    window.to,
+    !!thresholdExpr
+  );
 
   const series = results.flatMap((result, i) =>
     (result.data ?? []).map((s) => ({

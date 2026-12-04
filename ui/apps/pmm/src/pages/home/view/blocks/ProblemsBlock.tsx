@@ -20,6 +20,7 @@ export const ProblemsBlock: FC<BlockProps> = ({
       title={block.title}
       loading={isLoading}
       error={error}
+      empty={problems.length === 0}
       shared={shared}
       onEmptyChange={onEmptyChange}
     >
