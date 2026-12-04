@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { generatePath } from 'react-router-dom';
 import type { ChipProps } from '@mui/material/Chip';
 import type {
   OmBootstrapRunStatus,
@@ -47,6 +48,11 @@ export const OM_ROUTE_INSTALL = 'nodes/install';
 export const OM_ROUTE_AUTOMATIONS = 'automations';
 /** This app's own configuration. PMM's on/off switch stays in PMM's settings. */
 export const OM_ROUTE_SETTINGS = 'settings';
+/** One cluster, keyed by its server-issued id. */
+export const OM_ROUTE_CLUSTER = 'clusters/:clusterId';
+
+export const clusterPath = (base: string, clusterId: string) =>
+  `${base}/${generatePath(OM_ROUTE_CLUSTER, { clusterId })}`;
 
 /**
  * The routes that existed before the structure changed, kept only to redirect.
@@ -301,6 +307,8 @@ export const UNAVAILABLE_PHRASE: Record<OmUnavailableReason, string> = {
   // The fleet document answers in a tenth of a second while the scan results are a
   // second request that may still be in flight; reporting "not scanned yet" during
   // that window states a fact about them before they have answered.
+  metrics_unavailable:
+    'Metrics unavailable — Operations could not read them from VictoriaMetrics, so this says nothing about the value itself.',
   inventory_pending:
     'Loading scan results — Operations has not answered yet, so whether it has a row for this service is not known. The monitoring columns come from PMM and are already current.',
 };

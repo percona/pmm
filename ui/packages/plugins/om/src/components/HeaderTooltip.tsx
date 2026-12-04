@@ -15,9 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The Fired alerts page, under the shell's router basename. */
-export const FIRED_ALERTS_PATH = '/alerting/status';
+import Tooltip from '@mui/material/Tooltip';
 
-export const ALERT_RULES_LIST_PATH = '/graph/alerting/list';
-
-export const ALERT_RULE_TEMPLATES_PATH = '/graph/alerting/alert-rule-templates';
+/** A table column header with its definition on hover and on focus. */
+export const withTooltip = (label: string, tooltip: string) => () => (
+  <Tooltip title={tooltip}>
+    <span tabIndex={0}>{label}</span>
+  </Tooltip>
+);
