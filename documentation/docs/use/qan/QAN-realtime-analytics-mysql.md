@@ -373,6 +373,8 @@ When a session can't start, its status shows **Error**, and the Real-time view s
 
 ![Sessions list with a session in the Error status and its reason in the tooltip](../../images/RTA_MySQL_session_error.png)
 
+For a cluster, the row shows how many of its services are running, for example **1 of 3 running**. Hover over it to see the status of each service and the reason its agent reported. **Unspecified** means PMM can't reach that service's agent.
+
 To fix it:
 {.power-number}
 
