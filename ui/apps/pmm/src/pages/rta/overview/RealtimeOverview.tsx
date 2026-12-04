@@ -32,6 +32,7 @@ import IconButton from '@mui/material/IconButton';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Switch from '@mui/material/Switch';
 import Tooltip from '@mui/material/Tooltip';
+import Alert from '@mui/material/Alert';
 import { ExportButton } from 'components/export-button';
 import { ServicesAutocompleteInput } from '../components/services-autocomplete-input';
 import { AutoRefreshSelect } from './auto-refresh-select';
@@ -41,6 +42,7 @@ import {
   blockedOnlyTooltip,
   resolveSelection,
   sessionErrorsMessage,
+  sessionWarningsMessage,
 } from './RealtimeOverview.utils';
 
 const EMPTY_QUERIES: QueryData[] = [];
@@ -135,6 +137,10 @@ const RealtimeOverviewPage: FC = () => {
     () => sessionErrorsMessage(serviceIds, sessions),
     [serviceIds, sessions]
   );
+  const warningsMessage = useMemo(
+    () => sessionWarningsMessage(serviceIds, sessions),
+    [serviceIds, sessions]
+  );
   const blockedCount = blockedQueries.length;
 
   const handleQuerySelected = (query: QueryData) => {
@@ -203,6 +209,15 @@ const RealtimeOverviewPage: FC = () => {
 
   return (
     <RealtimePage>
+      {warningsMessage && (
+        <Alert
+          severity="warning"
+          data-testid="rta-session-warnings"
+          sx={{ whiteSpace: 'pre-line' }}
+        >
+          {warningsMessage}
+        </Alert>
+      )}
       <OverviewTable
         queries={tableQueries}
         serviceType={serviceType}

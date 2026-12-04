@@ -9,6 +9,7 @@ import {
   blockedOnlyTooltip,
   resolveSelection,
   sessionErrorsMessage,
+  sessionWarningsMessage,
 } from './RealtimeOverview.utils';
 import { Messages } from './RealtimeOverview.messages';
 
@@ -90,6 +91,40 @@ describe('sessionErrorsMessage', () => {
         [MYSQL_ID],
         [{ ...failed, statusMessage: undefined }]
       )
+    ).toBeUndefined();
+  });
+});
+
+describe('sessionWarningsMessage', () => {
+  const warned = {
+    ...TEST_REAL_TIME_SESSION_MYSQL,
+    status: RealtimeSessionStatus.running,
+    statusMessage:
+      "The monitoring user is not a member of pg_read_all_stats, so other users' sessions are not shown.",
+  };
+
+  it('names the service and the warning of a selected running session', () => {
+    expect(sessionWarningsMessage([MYSQL_ID], [warned])).toBe(
+      "Service 3: The monitoring user is not a member of pg_read_all_stats, so other users' sessions are not shown."
+    );
+  });
+
+  it('ignores sessions outside the selection', () => {
+    expect(sessionWarningsMessage([MONGO_ID], [warned])).toBeUndefined();
+  });
+
+  it('leaves a failed session to the error message', () => {
+    expect(
+      sessionWarningsMessage(
+        [MYSQL_ID],
+        [{ ...warned, status: RealtimeSessionStatus.error }]
+      )
+    ).toBeUndefined();
+  });
+
+  it('shows nothing for a running session without a message', () => {
+    expect(
+      sessionWarningsMessage([MYSQL_ID], [{ ...warned, statusMessage: '' }])
     ).toBeUndefined();
   });
 });

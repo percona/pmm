@@ -36,10 +36,13 @@ export const Messages = {
     row: 'Row lock (InnoDB)',
     metadata: 'Metadata lock (MDL)',
   },
-  idleInTransaction: (command: string, age: string) =>
+  // The age is the blocker's transaction's, not its statement's.
+  stateWithAge: (command: string, age: string) =>
     command === 'Sleep'
       ? `Sleep · idle in transaction ${age}`
-      : `${command} ${age}`,
+      : command.startsWith('idle in transaction')
+        ? `${command} ${age}`
+        : `${command} · transaction open ${age}`,
   otherBlockers: (count: number) =>
     count === 1
       ? '1 more transaction ahead'

@@ -60,6 +60,14 @@ const holdsSessionLock = (
 const durationText = (duration?: string | null): string =>
   duration ? formatDurationSeconds(parseDuration(duration) / 1000) : '';
 
+const blockerState = (blocker: BlockingTransaction): string => {
+  const age = durationText(blocker.blockerTransactionDuration);
+
+  return age
+    ? Messages.stateWithAge(blocker.blockingCommand, age)
+    : blocker.blockingCommand;
+};
+
 const Fact: FC<{ title: string; value?: string }> = ({ title, value }) =>
   value ? (
     <Grid size={{ xs: 6 }}>
@@ -88,7 +96,7 @@ const PanelFrame: FC<React.PropsWithChildren> = ({ children }) => (
   </Box>
 );
 
-// Shows each blocker's mode so a chain of mixed modes reads as a sequence.
+// Each link's mode, state and statement, so a chain of mixed modes reads as a sequence.
 const BlockerList: FC<{ title: string; blockers: BlockingTransaction[] }> = ({
   title,
   blockers,
@@ -97,31 +105,49 @@ const BlockerList: FC<{ title: string; blockers: BlockingTransaction[] }> = ({
     <Typography variant="caption" color="text.secondary">
       {title}
     </Typography>
-    <Stack gap={0.5}>
+    <Stack gap={1}>
       {blockers.map((blocker) => (
         <Stack
           key={String(blocker.blockingConnId)}
-          direction="row"
-          alignItems="center"
-          gap={1}
+          gap={0.25}
+          minWidth={0}
+          data-testid="blocker-list-item"
         >
-          <Typography
-            variant="body2"
-            fontFamily="Roboto Mono, monospace"
-            color="text.secondary"
-          >
-            {blocker.blockingConnId}
-          </Typography>
-          {blocker.blockingLockMode && (
+          <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
             <Typography
-              variant="caption"
+              variant="body2"
               fontFamily="Roboto Mono, monospace"
               color="text.secondary"
             >
-              {blocker.blockingLockMode}
+              {blocker.blockingConnId}
+            </Typography>
+            {blocker.blockingLockMode && (
+              <Typography
+                variant="caption"
+                fontFamily="Roboto Mono, monospace"
+                color="text.secondary"
+              >
+                {blocker.blockingLockMode}
+              </Typography>
+            )}
+            {blocker.root && <Chip color="warning" label={Messages.root} />}
+            {blocker.blockingCommand && (
+              <Typography variant="caption" color="text.secondary">
+                {blockerState(blocker)}
+              </Typography>
+            )}
+          </Stack>
+          {blocker.blockingQuery && (
+            <Typography
+              variant="caption"
+              fontFamily="Roboto Mono, monospace"
+              noWrap
+              title={blocker.blockingQuery}
+              data-testid="blocker-list-query"
+            >
+              {blocker.blockingQuery}
             </Typography>
           )}
-          {blocker.root && <Chip color="warning" label={Messages.root} />}
         </Stack>
       ))}
     </Stack>
@@ -282,14 +308,7 @@ const BlockedByPanel: FC<Props> = ({
         <Grid container spacing={2}>
           <Fact
             title={Messages.titles.blockerState}
-            value={
-              isIdle && blockerAge
-                ? Messages.idleInTransaction(
-                    primary.blockingCommand,
-                    blockerAge
-                  )
-                : primary.blockingCommand
-            }
+            value={blockerState(primary)}
           />
           <Fact
             title={Messages.titles.blockerUser}

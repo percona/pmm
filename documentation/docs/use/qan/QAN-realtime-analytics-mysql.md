@@ -45,7 +45,7 @@ You need:
 
 ### Get complete data on MySQL 5.7 and MariaDB
 
-On MySQL 5.7 and MariaDB, some Performance Schema settings are off by default, and RTA shows less data until you turn them on. To see which settings are off on your server, start a session and hover over its status in the sessions list.
+On MySQL 5.7 and MariaDB, some Performance Schema settings are off by default, and RTA shows less data until you turn them on. To see which settings are off on your server, start a session and read the warning above the live table, or hover over the session's status in the sessions list.
 
 To turn on all the settings RTA uses:
 {.power-number}
@@ -278,7 +278,7 @@ Before you end a blocking transaction, check what it's doing, so you know whethe
 {.power-number}
 
 1. Click the row of the blocked statement to open its **Details** tab.
-2. Check **Blocker state**. `Sleep` means that the blocker has an open transaction and is sitting idle.
+2. Check **Blocker state**. `Sleep` means that the blocker has an open transaction and is sitting idle. The state also shows how long the blocker's transaction has been open. Transactions queued ahead of the blocked statement are listed below, each with its state, transaction age and statement.
 3. Check **Blocker's statement** to see which statement took the lock. For an idle blocker, this is the last statement it ran. That's usually the one that took the lock, but an earlier statement in the same transaction may have taken it instead. On MariaDB, the field starts with **No current statement** unless the `events_statements_current` consumer is on.
 4. If you're investigating a deadlock, compare **Requested mode** and **Blocker's mode**. On MySQL 8.0 and later and Percona Server for MySQL 8.0 and later, the mode tells a wait on a row apart from a wait on the gap before it, for example `X,REC_NOT_GAP` and `X,GAP`. That difference can explain a deadlock that otherwise looks impossible. MySQL 5.7 and MariaDB report lock modes less precisely, so you can't always tell these waits apart.
 
@@ -408,7 +408,7 @@ To find out why:
 2. If the label is **Blocked by unknown**, turn on the metadata lock instrument, as described in [Get complete data on MySQL 5.7 and MariaDB](#get-complete-data-on-mysql-57-and-mariadb). It's off by default on MySQL 5.7 and MariaDB.
 3. If lock information is missing on every statement, check that the monitoring user has the `PROCESS` privilege, as described in [Check the service requirements](#check-the-service-requirements).
 
-To see which data RTA can't collect, hover over the session status in the sessions list. It shows what RTA found when the session started. Problems found later, such as a missing privilege, appear only in the [pmm-agent log](../commands/pmm-agent.md#logging) on the monitored host.
+To see which data RTA can't collect, read the warning above the live table, or hover over the session status in the sessions list. Both show what RTA found when the session started. Problems found later, such as a missing privilege, appear only in the [pmm-agent log](../commands/pmm-agent.md#logging) on the monitored host.
 
 ### Lock details are missing for some statements during a large pile-up
 
