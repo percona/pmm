@@ -112,6 +112,7 @@ import (
 	"github.com/percona/pmm/managed/utils/envvars"
 	"github.com/percona/pmm/managed/utils/interceptors"
 	platformClient "github.com/percona/pmm/managed/utils/platform"
+	"github.com/percona/pmm/managed/utils/secrets"
 	pmmerrors "github.com/percona/pmm/utils/errors"
 	"github.com/percona/pmm/utils/logger"
 	"github.com/percona/pmm/utils/sqlmetrics"
@@ -149,14 +150,6 @@ const (
 )
 
 var pprofSemaphore = semaphore.NewWeighted(1)
-
-// mEncryptionKeyMismatch makes the condition visible to monitoring, since standalone PMM keeps
-// running with a mismatched key.
-var mEncryptionKeyMismatch = prom.NewGauge(prom.GaugeOpts{
-	Namespace: "pmm_managed",
-	Name:      "encryption_key_mismatch",
-	Help:      "1 if the local encryption key does not match the key the database was encrypted with, 0 otherwise.",
-})
 
 func addLogsHandler(mux *http.ServeMux, logs *server.Logs) {
 	l := logrus.WithField("component", "logs.zip")
@@ -684,32 +677,17 @@ func migrateDB(ctx context.Context, sqlDB *sql.DB, params models.SetupDBParams) 
 			return
 		}
 		if errors.Is(err, models.ErrEncryptionKeyMismatch) {
-			// Only returned in HA: a standalone server migrates anyway and reports it later.
-			l.Fatalf("%s. Every PMM Server node in an HA cluster must use the same encryption key: "+
-				"copy %s from a node that works and restart this one.", err, encryption.KeyPath())
+			// Retrying cannot help, and nothing was written: stop until the right key is in place.
+			if params.HANodeID != "" {
+				l.Fatalf("%s. Every PMM Server node in an HA cluster must use the same encryption key: "+
+					"copy %s from a node that works and restart this one.", err, encryption.DefaultKeyPath())
+			}
+			l.Fatalf("%s.", err)
 		}
 
 		l.Warnf("Failed to migrate database: %s.", err)
 		time.Sleep(time.Second)
 	}
-}
-
-// checkEncryptionKey reports a standalone server whose encryption key does not match the
-// database. It keeps running, so that an upgrade cannot turn an installation whose key went
-// missing into one that no longer boots; HA nodes are stopped by migrateDB instead.
-func checkEncryptionKey(l *logrus.Entry, db *reform.DB) {
-	err := models.CheckEncryptionKey(db)
-	if err == nil {
-		return
-	}
-	if !errors.Is(err, models.ErrEncryptionKeyMismatch) {
-		l.Panicf("Failed to check encryption key: %+v", err)
-	}
-
-	mEncryptionKeyMismatch.Set(1)
-	l.Errorf("%s. Stored credentials cannot be decrypted, so monitoring will not work until the "+
-		"matching key is restored to %s, or the credentials of every affected Agent are re-entered "+
-		"and PMM Server is restarted.", err, encryption.KeyPath())
 }
 
 // newClickhouseDB return a new Clickhouse db.
@@ -724,6 +702,19 @@ func newClickhouseDB(dsn string, maxIdleConns, maxOpenConns int) (*sql.DB, error
 	db.SetMaxOpenConns(maxOpenConns)
 
 	return db, nil
+}
+
+// readCredential returns secrets.Value, warning when the default applies and exiting when a resolved credential can't
+// be read, because with the default pmm-managed would reset its database password.
+func readCredential(l *logrus.Entry, value string, name secrets.Name, defaultValue string) string {
+	v, err := secrets.Value(value, name, defaultValue)
+	switch {
+	case errors.Is(err, secrets.ErrNotResolved):
+		l.Warnf("Credential %s has no file in %s, so PMM Server uses the default value.", name, secrets.Dir)
+	case err != nil:
+		l.Fatalf("Cannot read credential %s: %s.", name, err)
+	}
+	return v
 }
 
 func main() { //nolint:gocognit,maintidx,cyclop
@@ -774,8 +765,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	postgresSSLCAPathF := kingpin.Flag("postgres-ssl-ca-path", "PostgreSQL SSL CA root certificate path").
 		Envar("PMM_POSTGRES_SSL_CA_PATH").
 		String()
-	postgresDBPasswordF := kingpin.Flag("postgres-password", "PostgreSQL database password").
-		Default("pmm-managed").
+	postgresDBPasswordF := kingpin.Flag("postgres-password", "PostgreSQL database password; read from "+secrets.Dir+" when unset").
 		Envar("PMM_POSTGRES_DBPASSWORD").
 		String()
 	postgresSSLKeyPathF := kingpin.Flag("postgres-ssl-key-path", "PostgreSQL SSL key path").
@@ -838,7 +828,8 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	clickHouseDatabaseF := kingpin.Flag("clickhouse-name", "Clickhouse database name").Default("pmm").Envar("PMM_CLICKHOUSE_DATABASE").String()
 	clickhouseAddrF := kingpin.Flag("clickhouse-addr", "Clickhouse database address").Default("127.0.0.1:9000").Envar("PMM_CLICKHOUSE_ADDR").String()
 	clickhouseUsernameF := kingpin.Flag("clickhouse-username", "Clickhouse database user").Default("default").Envar("PMM_CLICKHOUSE_USER").String()
-	clickhousePasswordF := kingpin.Flag("clickhouse-password", "Clickhouse database user password").Default("clickhouse").Envar("PMM_CLICKHOUSE_PASSWORD").String()
+	clickhousePasswordF := kingpin.Flag("clickhouse-password", "Clickhouse database user password; read from "+secrets.Dir+" when unset").
+		Envar("PMM_CLICKHOUSE_PASSWORD").String()
 
 	// Nomad garbage collection flags
 	nomadGCIntervalF := kingpin.Flag("nomad-gc-interval", "Interval at which Nomad attempts to garbage collect terminal allocation directories.").
@@ -899,6 +890,9 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	}
 	haService := ha.New(haParams)
 
+	*postgresDBPasswordF = readCredential(l, *postgresDBPasswordF, secrets.PostgresPassword, "pmm-managed")
+	*clickhousePasswordF = readCredential(l, *clickhousePasswordF, secrets.ClickHousePassword, "clickhouse")
+
 	cfg := config.NewService()
 	err := cfg.Load()
 	if err != nil {
@@ -926,6 +920,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	pmmdb.DSN.Params = q.Encode()
 
 	grafanadb := ds.GrafanaDBSelect
+	grafanadb.Credentials.Password = readCredential(l, os.Getenv("GF_DATABASE_PASSWORD"), secrets.GrafanaDBPassword, grafanadb.Credentials.Password)
 	grafanadb.DSN.Scheme = "postgres"
 	grafanadb.DSN.Host = *postgresAddrF
 	grafanadb.DSN.DB = "grafana"
@@ -992,9 +987,6 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	prom.MustRegister(reformL)
 	db := reform.NewDB(sqlDB, postgresql.Dialect, reformL)
 
-	prom.MustRegister(mEncryptionKeyMismatch)
-	checkEncryptionKey(l, db)
-
 	// Generate unique PMM Server ID if it's not already.
 	err = models.SetPMMServerID(db)
 	if err != nil {
@@ -1055,7 +1047,6 @@ func main() { //nolint:gocognit,maintidx,cyclop
 				Addr:        *postgresAddrF,
 				DBName:      *postgresDBNameF,
 				DBUsername:  *postgresDBUsernameF,
-				DBPassword:  *postgresDBPasswordF,
 				SSLMode:     *postgresSSLModeF,
 				SSLCAPath:   *postgresSSLCAPathF,
 				SSLKeyPath:  *postgresSSLKeyPathF,
