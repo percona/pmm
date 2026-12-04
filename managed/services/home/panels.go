@@ -23,10 +23,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/percona/pmm/managed/services/grafana"
+	"github.com/percona/pmm/managed/services/home/view"
 	"github.com/percona/pmm/managed/services/mcp"
 )
 
@@ -76,14 +76,9 @@ type createPanelResponse struct {
 	Preview      []mcp.QueryPreview `json:"preview"`
 }
 
-// isPlainText reports whether s has no angle brackets and no control characters.
-func isPlainText(s string) bool {
-	return !strings.ContainsAny(s, "<>") && !strings.ContainsFunc(s, unicode.IsControl)
-}
-
 func (d PanelDef) validate() error {
 	n := utf8.RuneCountInString(d.Title)
-	if n < 1 || n > maxTitleRunes || !isPlainText(d.Title) {
+	if n < 1 || n > maxTitleRunes || !view.IsPlainText(d.Title) {
 		return fmt.Errorf("title must be 1 to %d characters of plain text", maxTitleRunes)
 	}
 	if !slices.Contains(validPanelTypes, d.Type) {
@@ -97,14 +92,14 @@ func (d PanelDef) validate() error {
 		if strings.TrimSpace(q.Expr) == "" || n > maxExprRunes {
 			return fmt.Errorf("query %d: expr must be 1 to %d characters", i+1, maxExprRunes)
 		}
-		if utf8.RuneCountInString(q.Legend) > maxLegendRunes || !isPlainText(q.Legend) {
+		if utf8.RuneCountInString(q.Legend) > maxLegendRunes || !view.IsPlainText(q.Legend) {
 			return fmt.Errorf("query %d: legend must be at most %d characters of plain text", i+1, maxLegendRunes)
 		}
 	}
 	if !unitRE.MatchString(d.Unit) {
 		return errors.New("unit must be at most 32 characters of letters, digits and _.:/%-")
 	}
-	if utf8.RuneCountInString(d.Description) > maxDescRunes || !isPlainText(d.Description) {
+	if utf8.RuneCountInString(d.Description) > maxDescRunes || !view.IsPlainText(d.Description) {
 		return fmt.Errorf("description must be at most %d characters of plain text", maxDescRunes)
 	}
 	return nil
