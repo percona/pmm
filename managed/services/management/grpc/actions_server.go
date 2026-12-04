@@ -69,22 +69,21 @@ func (s *actionsServer) GetAction(ctx context.Context, req *actionsv1.GetActionR
 	}, nil
 }
 
-func (s *actionsServer) StartServiceAction(ctx context.Context, req *actionsv1.StartServiceActionRequest) (*actionsv1.StartServiceActionResponse, error) {
-	// Percona Toolkit summaries describe the host and its configuration, so unlike
-	// the QAN actions they need the Editor role, as pt-summary on a node does.
-	switch req.Action.(type) {
-	case *actionsv1.StartServiceActionRequest_PtMongodbSummary,
-		*actionsv1.StartServiceActionRequest_PtMysqlSummary,
-		*actionsv1.StartServiceActionRequest_PtPostgresSummary:
-		isEditor, err := s.grafanaClient.IsEditor(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("failed to get the user's role: %w", err)
-		}
-		if !isEditor {
-			return nil, status.Error(codes.PermissionDenied, "Access denied")
-		}
+// requireEditor returns PermissionDenied unless the caller has the Editor role or a higher one.
+func (s *actionsServer) requireEditor(ctx context.Context) error {
+	isEditor, err := s.grafanaClient.IsEditor(ctx)
+	if err != nil {
+		s.l.Warnf("Failed to get the user's role: %s.", err)
+		return status.Error(codes.Internal, "Failed to get the user's role")
+	}
+	if !isEditor {
+		return status.Error(codes.PermissionDenied, "Access denied")
 	}
 
+	return nil
+}
+
+func (s *actionsServer) StartServiceAction(ctx context.Context, req *actionsv1.StartServiceActionRequest) (*actionsv1.StartServiceActionResponse, error) {
 	switch req.Action.(type) {
 	case *actionsv1.StartServiceActionRequest_MysqlExplain:
 		return s.StartMySQLExplainAction(ctx, req.GetMysqlExplain())
@@ -104,11 +103,25 @@ func (s *actionsServer) StartServiceAction(ctx context.Context, req *actionsv1.S
 		return s.StartPostgreSQLShowIndexAction(ctx, req.GetPostgresShowIndex())
 	case *actionsv1.StartServiceActionRequest_MongodbExplain:
 		return s.StartMongoDBExplainAction(ctx, req.GetMongodbExplain())
+	// Percona Toolkit summaries describe the host and its configuration, so unlike
+	// the QAN actions they need the Editor role, as pt-summary on a node does.
 	case *actionsv1.StartServiceActionRequest_PtMongodbSummary:
+		err := s.requireEditor(ctx)
+		if err != nil {
+			return nil, err
+		}
 		return s.StartPTMongoDBSummaryAction(ctx, req.GetPtMongodbSummary())
 	case *actionsv1.StartServiceActionRequest_PtMysqlSummary:
+		err := s.requireEditor(ctx)
+		if err != nil {
+			return nil, err
+		}
 		return s.StartPTMySQLSummaryAction(ctx, req.GetPtMysqlSummary())
 	case *actionsv1.StartServiceActionRequest_PtPostgresSummary:
+		err := s.requireEditor(ctx)
+		if err != nil {
+			return nil, err
+		}
 		return s.StartPTPgSummaryAction(ctx, req.GetPtPostgresSummary())
 	default:
 		return nil, fmt.Errorf("invalid request %v", req.GetAction())

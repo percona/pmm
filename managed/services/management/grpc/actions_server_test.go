@@ -20,7 +20,6 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -97,7 +96,7 @@ func TestStartServiceActionRole(t *testing.T) {
 				s, _ := newTestActionsServer(t, gc)
 
 				_, err := s.StartServiceAction(t.Context(), req)
-				assert.EqualError(t, err, "failed to get the user's role: grafana is down")
+				tests.AssertGRPCError(t, status.New(codes.Internal, "Failed to get the user's role"), err)
 			})
 		})
 	}
