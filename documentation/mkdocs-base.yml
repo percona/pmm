@@ -194,6 +194,7 @@ nav:
               - Install from binaries: install-pmm/install-pmm-client/binary_package.md
               - Install on Docker: install-pmm/install-pmm-client/docker.md
               - Install on Kubernetes: install-pmm/install-pmm-client/kubernetes.md
+          - Service user and permissions: install-pmm/install-pmm-client/service-permissions.md
           - Configure monitoring:
               - Database monitoring:
                   - Overview: install-pmm/install-pmm-client/connect-database/index.md

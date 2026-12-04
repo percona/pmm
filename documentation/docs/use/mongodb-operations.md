@@ -67,7 +67,7 @@ PMM checks these requirements during scans and reports the results so you can fi
     | Requirement | Scans | Installs |
     |---|---|---|
     | PMM Client 3.2.0 or later, installed from the DEB or RPM package | Required | Required |
-    | `pmm-agent` running as root, which is the default for the package's systemd service | Required | Required |
+    | `pmm-agent` running as root. The package's systemd service runs as the `pmm-agent` user by default, so [run the service as root](../install-pmm/install-pmm-client/service-permissions.md#run-the-service-as-root) on the node | Required | Required |
     | Writable cgroups | Required | Required |
     | The `iproute` package | Required | Required |
     | Outbound TCP access to PMM Server on port `4647` | Required | Required |
@@ -84,7 +84,7 @@ To provide credentials:
 {.power-number}
 
 1. Choose a MongoDB user with the `clusterMonitor` role. You can reuse the PMM monitoring user, which already has this role.
-2. On every node that runs MongoDB, create the `.mongodb_uri` file in root's home directory (`/root/.mongodb_uri`), because pmm-agent runs as root. Give the file one line:
+2. On every node that runs MongoDB, create the `.mongodb_uri` file in root's home directory (`/root/.mongodb_uri`), because Operations need `pmm-agent` to [run as root](../install-pmm/install-pmm-client/service-permissions.md#run-the-service-as-root). Give the file one line:
 
     ```
     mongodb://<user>:<password>@<host>:<port>

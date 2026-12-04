@@ -27,7 +27,7 @@ Before creating MySQL backups:
 
 7. Verify that MySQL uses `/var/lib/mysql` for database storage.
 
-8. Grant `pmm-agent` read/write permissions to `/var/lib/mysql`.
+8. Grant `pmm-agent` read/write permissions to `/var/lib/mysql`. The `pmm-agent` service that the RPM and DEB packages install runs as the `pmm-agent` user, which doesn't have these permissions. On such a node, [run the service as root](../../install-pmm/install-pmm-client/service-permissions.md#run-the-service-as-root).
 
 9. Install the latest versions of the following packages and add them to `$PATH`. For XtraBackup version requirements, see [XtraBackup and MySQL version compatibility](#xtrabackup-and-mysql-version-compatibility):
 
