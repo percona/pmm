@@ -94,6 +94,18 @@ func TestCheckBlockTimeseries(t *testing.T) {
 		requireCheckError(t, s.checkBlock(t.Context(), h, b, w), "block b2: query 1 failed: query rejected\ncannot parse")
 	})
 
+	t.Run("ThresholdManySeries", func(t *testing.T) {
+		t.Parallel()
+
+		s, m, h, w := newCheckService(t)
+		m.On("PreviewQuery", mock.Anything, h, "up", w.To).Return(mcp.QueryPreview{Series: 1}, nil).Once()
+		m.On("PreviewQuery", mock.Anything, h, "limit", w.To).Return(mcp.QueryPreview{Series: 2}, nil).Once()
+
+		b := &view.Block{ID: "b4", Type: view.TypeTimeseries, Queries: []view.Query{{Expr: "up"}}, Threshold: &view.Threshold{Expr: "limit", Label: "x"}}
+		requireCheckError(t, s.checkBlock(t.Context(), h, b, w),
+			"block b4: the threshold query must return one series, it returned 2; aggregate it, for example with sum()")
+	})
+
 	t.Run("ThresholdNoData", func(t *testing.T) {
 		t.Parallel()
 

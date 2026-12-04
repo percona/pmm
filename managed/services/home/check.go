@@ -116,8 +116,13 @@ func (s *Service) checkTimeseries(ctx context.Context, h http.Header, b *view.Bl
 		}
 	}
 	if b.Threshold != nil && b.Threshold.Expr != "" {
-		_, err := s.runQuery(ctx, h, b, "threshold", b.Threshold.Expr, w)
-		return err
+		p, err := s.runQuery(ctx, h, b, "threshold", b.Threshold.Expr, w)
+		if err != nil {
+			return err
+		}
+		if p.Series != 1 {
+			return failBlock(b, "the threshold query must return one series, it returned %d; aggregate it, for example with sum()", p.Series)
+		}
 	}
 	return nil
 }
