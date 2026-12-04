@@ -84,7 +84,7 @@ When current connections approach the maximum, the router is near its connection
 
 ### Reads & Writes
 
-Shows active readers, active writers, queued readers, and queued writers over time. From MongoDB 8.1, mongos reports no reader and writer counts, so the panel shows active and queued operations from the ingress admission queue instead.
+Shows active and queued operations over time. Up to MongoDB 8.0, these are active readers, active writers, queued readers, and queued writers from the global lock. From MongoDB 8.1, mongos no longer reports global lock metrics, so the panel shows **Active Operations** and **Queued Operations** from the ingress admission queue instead, without a read/write split.
 
 Use this alongside **Queued Operations** to understand whether contention is read-driven or write-driven. A growing queued writers count typically indicates write lock pressure being passed through from the shards.
 
