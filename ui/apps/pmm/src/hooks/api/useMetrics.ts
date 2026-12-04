@@ -1,4 +1,4 @@
-import { useQuery, UseQueryOptions } from '@tanstack/react-query';
+import { useQueries, useQuery, UseQueryOptions } from '@tanstack/react-query';
 import { getMetricsDatasourceUid, queryInstant, queryRange } from 'api/metrics';
 import { ApiError } from 'types/api.types';
 import { Sample, Series, TimeWindow } from 'types/home.types';
@@ -39,5 +39,16 @@ export const useInstantQuery = (
     queryFn: () => queryInstant(uid ?? '', expr, at),
     enabled: !!uid,
     ...options,
+  });
+};
+
+export const useRangeQueries = (exprs: string[], w: TimeWindow) => {
+  const { data: uid } = useMetricsDatasourceUid();
+  return useQueries({
+    queries: exprs.map((expr) => ({
+      queryKey: ['metrics:range', uid, expr, w.from.getTime(), w.to.getTime()],
+      queryFn: () => queryRange(uid ?? '', expr, w, stepFor(w)),
+      enabled: !!uid,
+    })),
   });
 };

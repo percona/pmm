@@ -137,4 +137,8 @@ export interface QueryDetail {
   avgLatency: number;
   count: number;
   load: number;
+  example?: string;
+  rowsExamined?: number;
+  rowsSent?: number;
+  plan?: string;
 }
