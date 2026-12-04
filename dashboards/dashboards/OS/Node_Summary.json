@@ -5169,18 +5169,19 @@
             {
                 "current": {},
                 "datasource": "Metrics",
-                "definition": "query_result(topk(1, max by (node_id) (timestamp(up{node_name=~\"$node_name\"}))))",
+                "definition": "query_result(topk(1, max by (node_id) (timestamp(up{node_name=~\"$node_name\"} @ now()))))",
                 "hide": 2,
                 "includeAll": false,
                 "label": "Node ID",
                 "name": "node_id",
                 "options": [],
                 "query": {
-                    "query": "query_result(topk(1, max by (node_id) (timestamp(up{node_name=~\"$node_name\"}))))",
+                    "query": "query_result(topk(1, max by (node_id) (timestamp(up{node_name=~\"$node_name\"} @ now()))))",
                     "refId": "Metrics-node_id-Variable-Query"
                 },
                 "refresh": 2,
                 "regex": "/node_id=\"([^\"]+)\"/",
+                "skipUrlSync": true,
                 "sort": 5,
                 "type": "query"
             }
