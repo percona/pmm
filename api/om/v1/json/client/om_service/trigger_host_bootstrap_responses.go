@@ -241,6 +241,9 @@ type TriggerHostBootstrapBody struct {
 	// Administrator's password, valid under SASLprep; requires admin_username.
 	// Empty means PMM generates one and returns it in generated_admin_password.
 	AdminPassword string `json:"admin_password,omitempty"`
+
+	// The project to place the installed cluster in. Empty uses the default project.
+	ProjectID string `json:"project_id,omitempty"`
 }
 
 // Validate validates this trigger host bootstrap body
