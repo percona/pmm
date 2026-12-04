@@ -197,6 +197,7 @@ func (s *PostgresExporterConfigTestSuite) TestDisabledCollectors() {
 			"--collect.custom_query.mr",
 			"--collect.custom_query.mr.directory={{ .paths_base }}/collectors/custom-queries/postgresql/medium-resolution",
 			"--exclude-databases=template0,template1,cloudsqladmin,pmm-managed-dev,azure_maintenance,rdsadmin",
+			"--no-collector.database",
 			"--no-collector.locks",
 			"--web.listen-address=0.0.0.0:{{ .listen_port }}",
 			"--web.config={{ .TextFiles.webConfig }}",
@@ -429,6 +430,7 @@ func TestMaxConnections(t *testing.T) {
 			"--collect.custom_query.mr",
 			"--collect.custom_query.mr.directory=" + pathsBase(pmmAgentVersion, "{{", "}}") + "/collectors/custom-queries/postgresql/medium-resolution",
 			"--exclude-databases=template0,template1,cloudsqladmin,pmm-managed-dev,azure_maintenance,rdsadmin",
+			"--no-collector.database",
 			"--web.listen-address=0.0.0.0:{{ .listen_port }}",
 			"--web.config={{ .TextFiles.webConfig }}",
 		},
@@ -469,6 +471,45 @@ func TestMaxConnections(t *testing.T) {
 		res, err := postgresExporterConfig(node, nil, postgresql, exporter, redactSecrets, pmmAgentVersion, "")
 		require.NoError(t, err)
 		assert.Contains(t, res.Args, fmt.Sprintf("%s=%d", maxConnectionsFlag, 5))
+	})
+}
+
+func TestDatabaseCollector(t *testing.T) {
+	const noDatabaseCollector = "--no-collector.database"
+
+	node := &models.Node{Address: "1.2.3.4"}
+	postgresql := &models.Service{
+		Address:      new("1.2.3.4"),
+		Port:         new(uint16(5432)),
+		DatabaseName: "postgres",
+	}
+	exporter := func(disabledCollectors ...string) *models.Agent {
+		return &models.Agent{
+			AgentID:         "agent-id",
+			AgentType:       models.PostgresExporterType,
+			Username:        new(models.AgentUsername("username")),
+			ExporterOptions: models.ExporterOptions{DisabledCollectors: disabledCollectors},
+		}
+	}
+
+	t.Run("Disabled by default", func(t *testing.T) {
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter(), redactSecrets, version.MustParse("2.41.0"), "")
+		require.NoError(t, err)
+		assert.Contains(t, res.Args, noDatabaseCollector)
+	})
+
+	t.Run("Disabled once when the user disables it too", func(t *testing.T) {
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter("database", "locks"), redactSecrets, version.MustParse("3.12.0"), "")
+		require.NoError(t, err)
+		requireNoDuplicateFlags(t, res.Args)
+		assert.Contains(t, res.Args, noDatabaseCollector)
+		assert.Contains(t, res.Args, "--no-collector.locks")
+	})
+
+	t.Run("Not passed to an exporter without collector flags", func(t *testing.T) {
+		res, err := postgresExporterConfig(node, nil, postgresql, exporter(), redactSecrets, version.MustParse("2.40.1"), "")
+		require.NoError(t, err)
+		assert.NotContains(t, res.Args, noDatabaseCollector)
 	})
 }
 
@@ -613,6 +654,7 @@ func (s *PostgresExporterConfigTestSuite) TestSSLSni() {
 			"--collect.custom_query.mr",
 			"--collect.custom_query.mr.directory=" + pathsBase(s.pmmAgentVersion, "{{", "}}") + "/collectors/custom-queries/postgresql/medium-resolution",
 			"--exclude-databases=template0,template1,cloudsqladmin,pmm-managed-dev,azure_maintenance,rdsadmin",
+			"--no-collector.database",
 			"--web.listen-address=0.0.0.0:{{ .listen_port }}",
 			"--web.config={{ .TextFiles.webConfig }}",
 		},
