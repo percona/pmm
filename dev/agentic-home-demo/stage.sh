@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stages the problems the Home shows: a stopped replica, PostgreSQL near
-# max_connections, a QAN regression, a failing Advisor and, optionally, an
+# max_connections, a QAN regression, a failing Advisor and an
 # alert. Idempotent. Run it once the load has been running for 20+ minutes.
 set -euo pipefail
 
