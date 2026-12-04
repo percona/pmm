@@ -2,6 +2,7 @@ export const Messages = {
   blockedByOne: (connId: number | string) => `Blocked by ${connId}`,
   blockedByMany: (count: number) => `Blocked by ${count} transactions`,
   blockedUnknownHolder: 'Blocked on a lock',
+  blockedByPrepared: 'Blocked by a prepared transaction',
   waitingFor: (duration: string) => `waiting ${duration}`,
   blockerStatement: "Blocker's statement",
   // Only when a transaction is open: LOCK TABLES holds a metadata lock outside any.
@@ -17,6 +18,8 @@ export const Messages = {
   noStatementIdle:
     'No current statement: the connection is idle, and the server reported no last statement. To see the last statement of idle connections, enable the events_statements_current consumer.',
   noStatement: 'The server did not report a statement for this connection.',
+  noStatementPrepared:
+    'A prepared transaction belongs to no connection, so it runs no statement.',
   titles: {
     blockerState: 'Blocker state',
     blockerUser: 'Blocker user',
@@ -48,6 +51,8 @@ export const Messages = {
     'The transaction holding the lock was not in this snapshot. The next refresh should show it.',
   resolveHint: (connId: number | string) =>
     `Committing or rolling back the transaction of connection ${connId} releases this statement.`,
+  resolveHintPrepared:
+    'A transaction prepared with PREPARE TRANSACTION holds the lock. To release it, find the transaction in pg_prepared_xacts and run COMMIT PREPARED or ROLLBACK PREPARED with its gid.',
   resolveHintMetadata: (connId: number | string) =>
     `Connection ${connId} holds a metadata lock on this table. The lock is released when that statement or transaction ends.`,
   // A PostgreSQL session idle outside any transaction can only hold a session-level lock.

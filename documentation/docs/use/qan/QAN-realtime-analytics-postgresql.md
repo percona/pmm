@@ -17,7 +17,7 @@ RTA requires at least one PostgreSQL service monitored by PMM. If you haven't se
 
 You need:
 
-- **PMM Client 3.12.0 or later** on the monitored host. Run `pmm-admin status` to check.
+- **PMM Client 3.12.0 or later** on the host that monitors the service: the host where you ran `pmm-admin add` for it, or PMM Server for a service added in the PMM UI. Run `pmm-admin status` there to check.
 - **A monitoring user that can see every session.** RTA reuses the credentials of the service's PostgreSQL exporter or QAN agent. A superuser, which PMM recommends for the monitoring account, sees every session. Any other monitoring user must be a member of `pg_monitor` or `pg_read_all_stats`:
 
     ```sql
@@ -26,7 +26,17 @@ You need:
 
     Without it, PostgreSQL hides other users' sessions from the monitoring user, and RTA shows only the monitoring user's own sessions.
 
-RTA does not need `pg_stat_statements` or `pg_stat_monitor`. The PostgreSQL service that PMM Server uses for its own data, `pmm-server-postgresql`, is not offered for RTA.
+RTA does not need `pg_stat_statements` or `pg_stat_monitor`. The PostgreSQL service that PMM Server uses for its own data, `pmm-server-postgresql`, is not offered for RTA: it holds PMM's own sessions and queries, not your application's.
+
+### PostgreSQL versions
+
+RTA works with PostgreSQL 12 and later. Some details depend on the version:
+
+| Detail | PostgreSQL 12 | PostgreSQL 13 | PostgreSQL 14 and later |
+| ------ | ------------- | ------------- | ----------------------- |
+| **Query ID** in the **Details** tab | **Unavailable** | **Unavailable** | Shown when `compute_query_id` is enabled |
+| How long a blocked session has waited, in the **Blocked by** pane | Not shown | Not shown | Shown |
+| Lock waits of parallel workers, shown on the session that started the query | Not shown | Shown | Shown |
 
 ### Role requirements
 
@@ -110,7 +120,7 @@ This is what RTA is for. A session waiting on a lock carries a **Blocked by** ba
 | ----- | ------- |
 | **Blocked by** | The process ID of the session at the head of the chain, or the number of sessions holding the lock independently, and how long this session has been waiting |
 | **Blocker's statement** | What the blocking session is running. When the blocker is idle, this is the last query it ran, which is often, but not always, the query that took the lock: an earlier query in the same transaction may have taken it |
-| **Blocker state** | The blocker's state, such as `active` or `idle in transaction`, with how long its transaction has been open. For a background process that reports no state, its backend type |
+| **Blocker state** | The blocker's state, such as `active` or `idle in transaction`. For a session idle in transaction, also how long its transaction has been open. For a background process that reports no state, its backend type |
 | **Blocker user** | Who owns the blocking session |
 
 RTA asks PostgreSQL which sessions block each waiting session with `pg_blocking_pids()`, and follows the chain to its head. The **Blocked by** badge and the pane name the session at the head of the chain: it is not itself waiting on anything, and it is the one to resolve. Sessions queued for the same lock ahead of this one are listed under **more transactions ahead**, and they clear on their own once the head of the chain is resolved. When several sessions hold the lock independently, the badge shows a number of transactions instead of a process ID, and the pane shows one of them and lists the others under **more transactions holding it independently**, each marked **Root**. The waiting session stays blocked until all of them are resolved.
@@ -124,7 +134,7 @@ What releases the lock depends on the blocker's state:
 - **`active`** — the blocker is still running a query. A lock its transaction took is released when the transaction ends.
 - **`idle in transaction`** — the blocker opened a transaction and stopped sending queries. Committing or rolling back that transaction releases the locks it took. Until then, every lock the transaction took stays held.
 - **`idle`** — the blocker is outside any transaction, so it holds a session-level lock, such as an advisory lock from `pg_advisory_lock()`. Committing or rolling back does not release it. Calling `pg_advisory_unlock()` in that session, or ending the session, does.
-- **`prepared transaction`**, with process ID `0` — a transaction prepared with `PREPARE TRANSACTION` holds the lock and belongs to no session. Find it in `pg_prepared_xacts` and run `COMMIT PREPARED` or `ROLLBACK PREPARED` with its `gid`.
+- **`prepared transaction`** — a transaction prepared with `PREPARE TRANSACTION` holds the lock and belongs to no session, so the badge reads **Blocked by a prepared transaction** and the CSV export gives it process ID `0`. Find it in `pg_prepared_xacts` and run `COMMIT PREPARED` or `ROLLBACK PREPARED` with its `gid`.
 
 An `active` or `idle in transaction` session can hold a session-level lock too, such as an advisory lock. Ending its transaction does not release that lock: only releasing it in that session, for example with `pg_advisory_unlock()`, or ending the session does.
 
@@ -222,7 +232,7 @@ RTA displays what the server returns and exposes nothing beyond what `pg_stat_ac
 
 Check each requirement:
 
-- **PMM Client version**: 3.12.0 or later. Run `pmm-admin status` on the monitored host. A service monitored by an older PMM Client does not appear in the **Cluster/Service** drop-down.
+- **PMM Client version**: 3.12.0 or later. Run `pmm-admin status` on the host that monitors the service. A service monitored by an older PMM Client does not appear in the **Cluster/Service** drop-down.
 - **Connection**: RTA connects with the credentials of the service's PostgreSQL exporter or QAN agent, so the exporter must be able to connect.
 - **Admin role**: only users with the **Admin** [role](../../admin/roles/index.md) can start or stop sessions.
 
