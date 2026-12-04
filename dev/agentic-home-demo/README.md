@@ -115,7 +115,7 @@ In PMM they are the services `mysql-prod-01` (the replica, where the replication
    dev/agentic-home-demo/setup.sh
    ```
 
-   It also re-stores the credentials of PMM's own PostgreSQL monitoring, because the image's pmm-managed boots first on a new volume and stores them in a format the branch build cannot read. For the same reason it creates the table of pinned and shared answers (`home_views`) when it is missing: the image's pmm-managed, built from `main`, migrates the new volume past this branch's migration 130, which then never runs, and every `/v1/home/views` and `/v1/home/shares` call fails with HTTP 500.
+   It also re-stores the credentials of PMM's own PostgreSQL monitoring, because the image's pmm-managed boots first on a new volume and stores them in a format the branch build cannot read.
 
 8. Wait at least 20 minutes. The QAN regression compares the last 15 minutes with the previous hour and needs at least 10 calls in each window, so the load has to run before the index is dropped.
 
