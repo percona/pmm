@@ -32,6 +32,7 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/readpref"
 
 	"github.com/percona/pmm/agent/utils/mongofix"
+	"github.com/percona/pmm/agent/utils/tests"
 )
 
 const (
@@ -249,6 +250,121 @@ func TestCollectorStartCanceledContext(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Collector.Start did not return with a canceled context")
 	}
+}
+
+// TestCollectorSystemProfileCreatedLater checks that the collector picks up system.profile
+// when it doesn't exist yet at start, as on a secondary that hasn't profiled anything in the database.
+func TestCollectorSystemProfileCreatedLater(t *testing.T) {
+	dbName := "test_collector_profile_created_later"
+	docsCount := 10
+
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+
+	client, err := createSession(tests.GetTestMongoDBDSN(t), "pmm-agent")
+	require.NoError(t, err)
+	disconnectOnCleanup(t, client)
+
+	require.NoError(t, cleanUpDBs(t.Context(), t, client)) // Just in case there are old dbs with matching names
+	t.Cleanup(func() {
+		cleanupCtx, cancelCtx := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancelCtx()
+		assert.NoError(t, cleanUpDBs(cleanupCtx, t, client))
+	})
+
+	db := client.Database(dbName)
+	createDBWithoutSystemProfile(t, db)
+
+	ctr := New(client, dbName, logrus.WithField("component", "collector-test"))
+	docsChan, err := ctr.Start(ctx)
+	require.NoError(t, err)
+	t.Cleanup(ctr.Stop)
+
+	// Enabling the profiler creates an empty system.profile, which still gives a closed cursor.
+	require.NoError(t, db.RunCommand(ctx, bson.D{{Key: "profile", Value: 2}}).Err())
+	for i := range docsCount {
+		_, err = db.Collection("people").InsertOne(ctx, bson.M{"id": i})
+		require.NoError(t, err)
+	}
+
+	var inserts int
+	for inserts < docsCount {
+		select {
+		case doc := <-docsChan:
+			if doc.Ns == dbName+".people" && doc.Op == "insert" {
+				inserts++
+			}
+		case <-ctx.Done():
+			t.Fatalf("collected %d of %d inserts", inserts, docsCount)
+		}
+	}
+}
+
+// TestConnectAndCollectClosedCursor checks that a cursor the server closes because system.profile is missing
+// or empty ends the attempt, and the next attempt starts from the same time.
+func TestConnectAndCollectClosedCursor(t *testing.T) {
+	client, err := createSession(tests.GetTestMongoDBDSN(t), "pmm-agent-test")
+	require.NoError(t, err)
+	disconnectOnCleanup(t, client)
+
+	require.NoError(t, cleanUpDBs(t.Context(), t, client)) // Just in case there are old dbs with matching names
+	t.Cleanup(func() {
+		cleanupCtx, cancelCtx := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancelCtx()
+		assert.NoError(t, cleanUpDBs(cleanupCtx, t, client))
+	})
+
+	for name, createSystemProfile := range map[string]bool{"missing": false, "empty": true} {
+		t.Run(name, func(t *testing.T) {
+			dbName := "test_closed_cursor_" + name
+			db := client.Database(dbName)
+			createDBWithoutSystemProfile(t, db)
+			if createSystemProfile {
+				opts := options.CreateCollection().SetCapped(true).SetSizeInBytes(1 << 20)
+				require.NoError(t, db.CreateCollection(t.Context(), "system.profile", opts))
+			}
+
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			startTime := time.Now().Add(-time.Hour)
+			next := make(chan time.Time, 1)
+			go func() {
+				logger := logrus.WithField("component", "collector-test")
+				next <- connectAndCollect(ctx, db.Collection("system.profile"), dbName, make(chan proto.SystemProfile),
+					make(chan struct{}), sync.NewCond(&sync.Mutex{}), logger, startTime)
+			}()
+
+			select {
+			case actual := <-next:
+				assert.Equal(t, startTime, actual)
+			case <-time.After(5 * time.Second):
+				t.Fatal("connectAndCollect kept waiting on a closed cursor")
+			}
+		})
+	}
+}
+
+// createDBWithoutSystemProfile creates the database with the profiler disabled, so it has no system.profile,
+// and restores the profiling level when the test ends.
+func createDBWithoutSystemProfile(t *testing.T, db *mongo.Database) {
+	t.Helper()
+
+	var ps ProfilerStatus
+	require.NoError(t, db.RunCommand(t.Context(), bson.D{{Key: "profile", Value: -1}}).Decode(&ps))
+	require.NoError(t, db.RunCommand(t.Context(), bson.D{{Key: "profile", Value: 0}}).Err())
+	t.Cleanup(func() {
+		cmdCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		assert.NoError(t, db.RunCommand(cmdCtx, bson.D{{Key: "profile", Value: ps.Was}}).Err())
+	})
+
+	_, err := db.Collection("people").InsertOne(t.Context(), bson.M{})
+	require.NoError(t, err)
+
+	names, err := db.ListCollectionNames(t.Context(), bson.M{"name": "system.profile"})
+	require.NoError(t, err)
+	require.Empty(t, names)
 }
 
 func genData(ctx context.Context, client *mongo.Client, maxLoops, maxDocs int) {
