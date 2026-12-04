@@ -144,6 +144,10 @@ const RealtimeOverviewPage: FC = () => {
   };
 
   const handleCloseDetails = () => {
+    // Escape fires this even when the pane is closed
+    if (!selectedQuery) {
+      return;
+    }
     setSelectedQuery(undefined);
     // The selection may have been emptied while the pane was open.
     setFetching(previousFetchingState.current && serviceIds.length > 0);
