@@ -58,8 +58,8 @@ export const getTopQueries = async (
       columns: ['load', 'num_queries', 'query_time'],
       orderBy: ORDER_BY[orderBy] ?? ORDER_BY.load,
       mainMetric: 'load',
-      // Row 0 is the total, so ask for one more.
-      limit: limit + 1,
+      // QAN answers with the total in row 0, then up to limit rows.
+      limit,
       offset: 0,
     },
     { disableNotifications: true }

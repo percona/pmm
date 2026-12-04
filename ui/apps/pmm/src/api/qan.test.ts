@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
-import { getQueryDetail } from './qan';
+import { getQueryDetail, getTopQueries } from './qan';
 
 const w = { from: new Date(0), to: new Date(60000) };
 
@@ -85,5 +85,31 @@ describe('getQueryDetail', () => {
     expect(detail.plan).toBeUndefined();
     expect(detail.count).toBe(7);
     expect(api.get).not.toHaveBeenCalled();
+  });
+});
+
+describe('getTopQueries', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('asks QAN for the limit and drops the total row', async () => {
+    // QAN answers with the total row followed by up to `limit` rows.
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      data: {
+        rows: [
+          { dimension: '', load: 3 },
+          { dimension: 'q1', fingerprint: 'SELECT 1', load: 2, numQueries: 5 },
+          { dimension: 'q2', fingerprint: 'SELECT 2', load: 1, numQueries: 4 },
+        ],
+      },
+    });
+
+    const rows = await getTopQueries('svc', 'load', 2, w);
+
+    expect(post).toHaveBeenCalledWith(
+      '/qan/metrics:getReport',
+      expect.objectContaining({ limit: 2, orderBy: '-load' }),
+      expect.anything()
+    );
+    expect(rows.map((r) => r.queryid)).toEqual(['q1', 'q2']);
   });
 });
