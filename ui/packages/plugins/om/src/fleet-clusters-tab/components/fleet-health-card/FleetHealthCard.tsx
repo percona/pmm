@@ -47,8 +47,10 @@ export const FleetHealthCard = ({
 }) => {
   const byHealth = countValues(rows, (row) => row.health);
   const present = HEALTH_FILTER_VALUES.filter((health) => byHealth[health]);
-  const unhealthy = present.filter((health) => health !== 'healthy');
-  const unhealthyCount = unhealthy.reduce((sum, h) => sum + byHealth[h], 0);
+  const unhealthyCount = UNHEALTHY_STATES.reduce(
+    (sum, health) => sum + (byHealth[health] ?? 0),
+    0
+  );
 
   return (
     <Paper
