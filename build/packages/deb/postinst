@@ -28,6 +28,7 @@ case "$1" in
                  /^paths:/d
                  /^[^[:space:]]/!d
             }' "/usr/local/percona/pmm/config/pmm-agent.yaml" > "/usr/local/percona/pmm/config/pmm-agent.yaml.tmp" && mv "/usr/local/percona/pmm/config/pmm-agent.yaml.tmp" "/usr/local/percona/pmm/config/pmm-agent.yaml"
+            chown pmm-agent:pmm-agent /usr/local/percona/pmm/config/pmm-agent.yaml
 
             # Clean up old directories if empty
             if [ -d /usr/local/percona/pmm2/config ] && [ -z "$(ls -A /usr/local/percona/pmm2/config)" ]; then
