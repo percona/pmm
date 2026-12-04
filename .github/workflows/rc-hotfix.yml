@@ -147,7 +147,7 @@ jobs:
               rebase: `This PR was rebase-merged, so its ${process.env.COMMITS} commits are not one commit on main. `
                 + `Open a PR against \`${BRANCH}\` by hand with all of them.`,
             }[RESULT] || `The job failed before it could pick this PR (${process.env.RUN_URL}). `
-              + `Pick it by hand onto the release branch: \`git cherry-pick -x ${MAINLINE}${SHA}\`.`;
+              + `Pick it by hand onto the release branch: \`git cherry-pick -x ${SHA}\` (\`git cherry-pick -x -m 1 ${SHA}\` if it is a merge commit).`;
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
