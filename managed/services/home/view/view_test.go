@@ -24,6 +24,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const rangeMsg = "range must be whole minutes or hours, such as 15m or 6h, from 5m to 24h"
+
 func block(id, typ string) Block {
 	b := Block{ID: id, Type: typ, Title: "A title"}
 	switch typ {
@@ -93,7 +95,7 @@ func TestValidate(t *testing.T) {
 		},
 		{"bad title", View{Title: "<b>x</b>", Blocks: []Block{block("b1", TypeText)}}, "title must be 1 to 80 characters of plain text"},
 		{"empty title", View{Blocks: []Block{block("b1", TypeText)}}, "title must be 1 to 80 characters of plain text"},
-		{"bad range", View{Title: "A", Range: "1m", Blocks: []Block{block("b1", TypeText)}}, "range must be between 5m and 24h"},
+		{"bad range", View{Title: "A", Range: "1m", Blocks: []Block{block("b1", TypeText)}}, rangeMsg},
 		{"bad id", single(TypeStat, func(b *Block) { b.ID = "B 1" }), "block B 1: id must match ^[a-z0-9_-]{1,32}$"},
 		{"bad width", single(TypeStat, func(b *Block) { b.Width = "wide" }), "block b1: width must be full or half"},
 		{"no block title", single(TypeStat, func(b *Block) { b.Title = "" }), "block b1: title must be 1 to 80 characters of plain text"},
@@ -195,14 +197,18 @@ func TestBlockValidate(t *testing.T) {
 func TestParseRange(t *testing.T) {
 	t.Parallel()
 
-	for s, want := range map[string]time.Duration{"15m": 15 * time.Minute, "24h": 24 * time.Hour, "5m": 5 * time.Minute} {
+	for s, want := range map[string]time.Duration{
+		"15m": 15 * time.Minute, "24h": 24 * time.Hour, "5m": 5 * time.Minute, "90m": 90 * time.Minute, "1440m": 24 * time.Hour,
+	} {
 		got, err := ParseRange(s)
 		require.NoError(t, err, s)
 		assert.Equal(t, want, got, s)
 	}
-	for _, s := range []string{"4m", "25h", "1d", "abc", ""} {
+	for _, s := range []string{
+		"4m", "25h", "1d", "abc", "", "1h30m", "300s", "0.5h", "1.5h", " 15m", "15m ", "15M", "+15m", "-15m", "99999999999999999999h",
+	} {
 		_, err := ParseRange(s)
-		assert.EqualError(t, err, "range must be between 5m and 24h", s)
+		assert.EqualError(t, err, rangeMsg, s)
 	}
 }
 

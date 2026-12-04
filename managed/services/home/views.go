@@ -248,7 +248,8 @@ func (s *Service) handleCreateShare(w http.ResponseWriter, r *http.Request) {
 		writeMessage(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if !req.From.Before(req.To) || req.To.Sub(req.From) > maxShareWindow || req.To.After(s.now().Add(shareClockSkew)) {
+	from, to := req.From.UTC(), req.To.UTC()
+	if !from.Before(to) || to.Sub(from) > maxShareWindow || to.After(s.now().Add(shareClockSkew)) {
 		writeMessage(w, http.StatusBadRequest, msgShareWindow)
 		return
 	}
@@ -261,7 +262,7 @@ func (s *Service) handleCreateShare(w http.ResponseWriter, r *http.Request) {
 
 	created, err := s.createView(r, models.CreateHomeViewParams{
 		UserID: u.ID, UserLogin: u.Login, Kind: models.HomeViewShare, Title: req.Spec.Title, Spec: spec,
-		RangeFrom: &req.From, RangeTo: &req.To,
+		RangeFrom: &from, RangeTo: &to,
 	})
 	if err != nil {
 		s.writeStoreError(w, r, err)

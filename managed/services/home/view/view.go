@@ -63,13 +63,16 @@ var (
 	idRE        = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 	labelNameRE = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 	queryIDRE   = regexp.MustCompile(`^[0-9A-Za-z_-]{1,64}$`)
+	rangeRE     = regexp.MustCompile(`^[0-9]+[mh]$`)
+
+	errRange = errors.New("range must be whole minutes or hours, such as 15m or 6h, from 5m to 24h")
 )
 
 // View is a complete answer: a title and 1 to 8 blocks.
 type View struct {
 	Title     string     `json:"title" jsonschema:"Plain text, 1-80 characters"`
 	WrittenAt *time.Time `json:"written_at,omitempty" jsonschema:"When the answer was written, set by PMM"`
-	Range     string     `json:"range,omitempty" jsonschema:"Time range of the charts, from 5m to 24h, for example 6h. Defaults to 1h"`
+	Range     string     `json:"range,omitempty" jsonschema:"Time range of the charts in whole minutes or hours, from 5m to 24h, for example 15m or 6h. Defaults to 1h"`
 	Blocks    []Block    `json:"blocks" jsonschema:"1 to 8 blocks, shown in order"`
 }
 
@@ -109,11 +112,14 @@ func IsPlainText(s string) bool {
 	return !strings.ContainsAny(s, "<>") && !strings.ContainsFunc(s, unicode.IsControl)
 }
 
-// ParseRange parses a time range between MinRange and MaxRange.
+// ParseRange parses a time range of whole minutes or hours, such as 15m or 6h, between MinRange and MaxRange.
 func ParseRange(s string) (time.Duration, error) {
+	if !rangeRE.MatchString(s) {
+		return 0, errRange
+	}
 	d, err := time.ParseDuration(s)
 	if err != nil || d < MinRange || d > MaxRange {
-		return 0, errors.New("range must be between 5m and 24h")
+		return 0, errRange
 	}
 	return d, nil
 }

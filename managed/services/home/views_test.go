@@ -312,6 +312,25 @@ func TestCreateShare(t *testing.T) {
 	assert.Equal(t, "/pmm-ui/home/shared/"+resp["id"], resp["url"])
 }
 
+func TestCreateShare_StoresUTC(t *testing.T) {
+	t.Parallel()
+
+	f := newViewsFixture(t)
+	f.caller(7, "alice")
+	from := viewsNow.Add(-2 * time.Hour)
+	f.sql.ExpectBegin()
+	f.sql.ExpectQuery(insertSQL).
+		WithArgs(sqlmock.AnyArg(), 7, "alice", models.HomeViewShare, "T", sqlmock.AnyArg(), from, viewsNow, nil, sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("new-id"))
+	f.sql.ExpectCommit()
+
+	plusTwo := time.FixedZone("UTC+2", 2*60*60)
+	body := `{"spec":` + textSpec + `,"from":"` + from.In(plusTwo).Format(time.RFC3339) + `","to":"` + viewsNow.In(plusTwo).Format(time.RFC3339) + `"}`
+	rec := f.do(t, http.MethodPost, "/v1/home/shares", body)
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+}
+
 func TestCreateShare_WindowTooLong(t *testing.T) {
 	t.Parallel()
 

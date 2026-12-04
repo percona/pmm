@@ -35,8 +35,7 @@ var callerHeaders = []string{"Authorization", "Cookie", "X-Forwarded-Host", "X-F
 // connectFunc opens a session with PMM's MCP server as the caller whose request headers are h.
 type connectFunc func(ctx context.Context, h http.Header) (toolSession, error)
 
-// callerTransport sends the caller's headers and public host with every MCP request and marks it as made by the
-// Home assistant.
+// callerTransport sends the caller's headers and public host with every MCP request.
 type callerTransport struct {
 	header http.Header
 }

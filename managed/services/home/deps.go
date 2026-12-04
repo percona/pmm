@@ -28,7 +28,7 @@ import (
 	pmmmcp "github.com/percona/pmm/managed/services/mcp"
 )
 
-// pmmMCP lists the problems that need attention and runs the queries of new panels.
+// pmmMCP lists the problems that need attention and checks that the blocks of an answer have data.
 type pmmMCP interface {
 	Problems(ctx context.Context, h http.Header) (pmmmcp.ProblemsResult, error)
 	PreviewQuery(ctx context.Context, h http.Header, expr string, at time.Time) (pmmmcp.QueryPreview, error)

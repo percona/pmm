@@ -47,7 +47,7 @@ type setTitleInput struct {
 }
 
 type setRangeInput struct {
-	Range string `json:"range" jsonschema:"From 5m to 24h, for example 15m; an empty string removes the page's own range"`
+	Range string `json:"range" jsonschema:"Whole minutes or hours from 5m to 24h, for example 15m; an empty string removes the page's own range"`
 }
 
 type putBlockInput struct {

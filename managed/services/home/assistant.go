@@ -44,6 +44,8 @@ const (
 	maxPromptRunes      = 1000
 	maxTurnMessageRunes = 2000
 	maxStepSummaryRunes = 120
+	// The window of a request may be off its range expression and the server's clock by up to rangeTolerance.
+	rangeTolerance = time.Minute
 
 	msgTimeout   = "I ran out of time."
 	msgRefusal   = "The model declined this request."
@@ -127,17 +129,24 @@ type toolCall struct {
 	failed  bool
 }
 
-// validate checks a request before the assistant starts.
-func (req *assistantRequest) validate() error {
+// validate checks a request before the assistant starts; its window must span its range expression and end by now.
+func (req *assistantRequest) validate(now time.Time) error {
 	if strings.TrimSpace(req.Prompt) == "" || utf8.RuneCountInString(req.Prompt) > maxPromptRunes {
 		return fmt.Errorf("prompt must be 1 to %d characters", maxPromptRunes)
 	}
-	_, err := view.ParseRange(req.Range.Expr)
+	d, err := view.ParseRange(req.Range.Expr)
 	if err != nil {
 		return err
 	}
 	if !req.Range.From.Before(req.Range.To) {
 		return errors.New("range: from must be before to")
+	}
+	span := req.Range.To.Sub(req.Range.From)
+	if span < d-rangeTolerance || span > d+rangeTolerance {
+		return fmt.Errorf("range: from and to must be %s apart", req.Range.Expr)
+	}
+	if req.Range.To.After(now.Add(rangeTolerance)) {
+		return errors.New("range: to must not be later than now")
 	}
 	if len(req.Turns) > maxTurns {
 		return fmt.Errorf("turns must have at most %d items", maxTurns)
@@ -239,13 +248,18 @@ func writeNoModel(w http.ResponseWriter) {
 	writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "no model configured"})
 }
 
-// stepSummary is the start of the text of a tool result.
-func stepSummary(text string) string {
+// truncate returns the first n runes of text.
+func truncate(text string, n int) string {
 	runes := []rune(text)
-	if len(runes) <= maxStepSummaryRunes {
+	if len(runes) <= n {
 		return text
 	}
-	return string(runes[:maxStepSummaryRunes])
+	return string(runes[:n])
+}
+
+// stepSummary is the start of the text of a tool result.
+func stepSummary(text string) string {
+	return truncate(text, maxStepSummaryRunes)
 }
 
 func timedOut(ctx context.Context) bool {
@@ -275,7 +289,7 @@ func (s *Service) handleAssistant(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, &req) {
 		return
 	}
-	err := req.validate()
+	err := req.validate(s.now())
 	if err != nil {
 		writeMessage(w, http.StatusBadRequest, err.Error())
 		return
@@ -431,10 +445,11 @@ func (r *assistantRun) modelFailed(ctx context.Context, err error) {
 	}
 }
 
-// finish sends the final message, then the finished page, or an error when there is no valid page.
+// finish sends the final message, cut to the length a later turn may have, then the finished page, or an error
+// when there is no valid page.
 func (r *assistantRun) finish(message string) {
 	if message != "" {
-		r.send(eventMessage, messageEvent{Text: message})
+		r.send(eventMessage, messageEvent{Text: truncate(message, maxTurnMessageRunes)})
 	}
 
 	v := r.page.view

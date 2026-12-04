@@ -1215,7 +1215,7 @@
           ]
         },
         "range": {
-          "description": "Time range of the charts, from 5m to 24h, for example 6h. Defaults to 1h",
+          "description": "Time range of the charts in whole minutes or hours, from 5m to 24h, for example 15m or 6h. Defaults to 1h",
           "type": "string"
         },
         "title": {

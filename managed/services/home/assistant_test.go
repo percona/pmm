@@ -548,15 +548,33 @@ func TestAssistantRequest_Invalid(t *testing.T) {
 		},
 		"range too short": {
 			body: assistantBody(t, map[string]any{"range": map[string]any{"expr": "1m", "from": rangeTo.Add(-time.Minute), "to": rangeTo}}),
-			err:  "range must be between 5m and 24h",
+			err:  "range must be whole minutes or hours, such as 15m or 6h, from 5m to 24h",
+		},
+		"range not in minutes or hours": {
+			body: assistantBody(t, map[string]any{"range": map[string]any{"expr": "1h30m", "from": rangeTo.Add(-90 * time.Minute), "to": rangeTo}}),
+			err:  "range must be whole minutes or hours, such as 15m or 6h, from 5m to 24h",
 		},
 		"from not before to": {
 			body: assistantBody(t, map[string]any{"range": map[string]any{"expr": "1h", "from": rangeTo, "to": rangeTo}}),
 			err:  "range: from must be before to",
 		},
+		"window longer than the range": {
+			body: assistantBody(t, map[string]any{"range": map[string]any{"expr": "1h", "from": rangeTo.Add(-62 * time.Minute), "to": rangeTo}}),
+			err:  "range: from and to must be 1h apart",
+		},
+		"window shorter than the range": {
+			body: assistantBody(t, map[string]any{"range": map[string]any{"expr": "6h", "from": rangeFrom, "to": rangeTo}}),
+			err:  "range: from and to must be 6h apart",
+		},
+		"window in the future": {
+			body: assistantBody(t, map[string]any{"range": map[string]any{
+				"expr": "1h", "from": assistantNow.Add(-58 * time.Minute), "to": assistantNow.Add(2 * time.Minute),
+			}}),
+			err: "range: to must not be later than now",
+		},
 		"no range": {
 			body: `{"prompt": "hi"}`,
-			err:  "range must be between 5m and 24h",
+			err:  "range must be whole minutes or hours, such as 15m or 6h, from 5m to 24h",
 		},
 		"invalid view": {
 			body: assistantBody(t, map[string]any{"view": map[string]any{"title": "T", "blocks": []any{}}}),
@@ -1003,6 +1021,36 @@ func TestFallbackTitle(t *testing.T) {
 	} {
 		assert.Equal(t, title, fallbackTitle(prompt), prompt)
 	}
+}
+
+func TestAssistantRequest_WindowTolerance(t *testing.T) {
+	t.Parallel()
+
+	f := newAssistantFixture(t)
+	f.expectSession(toolList("pmm_list_metrics"))
+	f.model.On("New", mock.Anything, messagesLen(1)).Return(endTurn(t, "Which service do you mean?"), nil).Once()
+
+	// A window 30 s longer than its range that ends 30 s after the server's clock is still accepted.
+	to := assistantNow.Add(30 * time.Second)
+	body := assistantBody(t, map[string]any{"range": map[string]any{"expr": "1h", "from": to.Add(-time.Hour - 30*time.Second), "to": to}})
+	events := readEvents(t, f.post(t, body))
+
+	assert.Equal(t, []string{"message", "error"}, eventNames(events))
+}
+
+func TestAssistant_CapsFinalMessage(t *testing.T) {
+	t.Parallel()
+
+	f := newAssistantFixture(t)
+	f.expectSession(toolList(allowedTools...))
+	f.model.On("New", mock.Anything, messagesLen(1)).Return(endTurn(t, strings.Repeat("é", maxTurnMessageRunes+500)), nil).Once()
+
+	events := readEvents(t, f.post(t, assistantBody(t, nil)))
+
+	require.Equal(t, []string{"message", "error"}, eventNames(events))
+	var msg messageEvent
+	require.NoError(t, json.Unmarshal([]byte(events[0].data), &msg))
+	assert.Equal(t, strings.Repeat("é", maxTurnMessageRunes), msg.Text)
 }
 
 func TestStepSummary(t *testing.T) {

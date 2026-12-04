@@ -59,7 +59,7 @@ func TestNewPageBuilder_ViewRange(t *testing.T) {
 	assert.Equal(t, w, p.request)
 
 	_, err = s.newPageBuilder(&view.View{Title: "Orders", Range: "1m", Blocks: textBlocks("b1")}, w)
-	require.EqualError(t, err, "the range of the current page: range must be between 5m and 24h")
+	require.EqualError(t, err, "the range of the current page: range must be whole minutes or hours, such as 15m or 6h, from 5m to 24h")
 }
 
 func textBlocks(ids ...string) []view.Block {
@@ -129,7 +129,7 @@ func TestPageBuilder_SetRange(t *testing.T) {
 	assert.Equal(t, window{From: rangeTo.Add(-15 * time.Minute), To: rangeTo}, p.window)
 
 	got = callPage(t, p, h, "view_set_range", map[string]any{"range": "1m"})
-	assert.Equal(t, failedWith("range must be between 5m and 24h"), got)
+	assert.Equal(t, failedWith("range must be whole minutes or hours, such as 15m or 6h, from 5m to 24h"), got)
 	assert.Equal(t, "15m", p.view.Range)
 
 	got = callPage(t, p, h, "view_set_range", map[string]any{"range": ""})
