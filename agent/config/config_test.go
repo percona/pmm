@@ -612,6 +612,42 @@ func TestNodeNameGivenFromEnvironment(t *testing.T) {
 	assert.True(t, cfg.Setup.NodeNameGiven)
 }
 
+func TestGetIssuedToken(t *testing.T) {
+	issued := Server{Address: "127.0.0.1:443", Username: "service_token", Password: "pmmat_issued"}
+
+	load := func(t *testing.T, stored Server, args ...string) Server {
+		t.Helper()
+		t.Setenv("PMM_AGENT_SERVER_USERNAME", "admin")
+		t.Setenv("PMM_AGENT_SERVER_PASSWORD", "admin-password")
+		name := writeConfig(t, &Config{ID: "agent-id", Server: stored})
+
+		var cfg Config
+		_, err := get(append(args, "--config-file="+name), &cfg, logrus.WithField("test", t.Name()))
+		require.NoError(t, err)
+		return cfg.Server
+	}
+
+	t.Run("run keeps the token PMM Server issued over the credentials from the environment", func(t *testing.T) {
+		assert.Equal(t, issued, load(t, issued))
+	})
+
+	t.Run("run keeps the token PMM Server issued over the credentials from flags", func(t *testing.T) {
+		assert.Equal(t, issued, load(t, issued, "run", "--server-username=root", "--server-password=root-password"))
+	})
+
+	t.Run("setup registers with the credentials given", func(t *testing.T) {
+		actual := load(t, issued, "setup", "1.2.3.4", "generic", "node-name")
+		assert.Equal(t, "admin", actual.Username)
+		assert.Equal(t, "admin-password", actual.Password)
+	})
+
+	t.Run("run uses the credentials given over a token PMM Server did not issue", func(t *testing.T) {
+		actual := load(t, Server{Address: "127.0.0.1:443", Username: "service_token", Password: "glsa_grafana"})
+		assert.Equal(t, "admin", actual.Username)
+		assert.Equal(t, "admin-password", actual.Password)
+	})
+}
+
 func TestMergeFlags(t *testing.T) {
 	l := logrus.WithField("test", t.Name())
 

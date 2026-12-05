@@ -15,6 +15,8 @@ Taking the following precautions will ensure that you are truly secure:
 
 Each PMM Client holds a token that PMM Server issued to it when the node was registered. The token is stored in the PMM Client configuration file, so what an attacker gains from a compromised client host is exactly what that token can do.
 
+If you run PMM Client in a container and pass the PMM Server credentials in environment variables, such as `PMM_AGENT_SERVER_PASSWORD`, pmm-agent uses them only to register the node. It then runs with the token that PMM Server issued. The variables stay in the container's environment, so anyone who can read that environment also gets those credentials.
+
 ### What a client token can do
 
 A client token is scoped to the node it was issued for. It can:

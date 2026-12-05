@@ -26,12 +26,14 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
+
+	"github.com/percona/pmm/utils/agenttoken"
 )
 
 const (
 	// AgentTokenPrefix marks a token as issued by pmm-managed rather than by Grafana.
 	// AuthServer uses it to decide, with no round-trip, which credential store to consult.
-	AgentTokenPrefix = "pmmat_"
+	AgentTokenPrefix = agenttoken.Prefix
 
 	// Entropy behind a token, in bytes. Tokens are random secrets rather than passwords, so
 	// they are hashed with SHA-256: a slow KDF would only add latency to a check that runs on
