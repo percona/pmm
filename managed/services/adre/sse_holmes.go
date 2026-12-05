@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"regexp"
 	"strings"
@@ -91,6 +92,33 @@ type holmesStreamOutcome struct {
 	ConversationHistory json.RawMessage
 	// Paused is set when the stream ended waiting for frontend tool results (approval_required).
 	Paused bool
+	// SawError is set when HolmesGPT sent an error event; ErrorMessage is its text.
+	SawError     bool
+	ErrorMessage string
+}
+
+// holmesErrorText is the readable text of a HolmesGPT error event: msg, description and error_code.
+func holmesErrorText(raw []byte) string {
+	var e struct {
+		Msg         string `json:"msg"`
+		Description string `json:"description"`
+		ErrorCode   any    `json:"error_code"`
+	}
+	err := json.Unmarshal(raw, &e)
+	if err != nil {
+		return strings.TrimSpace(string(raw))
+	}
+	parts := make([]string, 0, 2) //nolint:mnd
+	for _, p := range []string{e.Msg, e.Description} {
+		if p = strings.TrimSpace(p); p != "" {
+			parts = append(parts, p)
+		}
+	}
+	text := strings.Join(parts, " — ")
+	if e.ErrorCode != nil {
+		text = strings.TrimSpace(fmt.Sprintf("%s (code %v)", text, e.ErrorCode))
+	}
+	return text
 }
 
 // parseHolmesSSEStream tees every line to forward (if non-nil), then parses events for persistence.
@@ -117,6 +145,7 @@ func parseHolmesSSEStream(src io.Reader, forward func([]byte) error) (out holmes
 		switch ev {
 		case holmesSSEEventError:
 			sawErrorEvent = true
+			out.ErrorMessage = holmesErrorText(raw)
 		case holmesSSEEventToolResult:
 			out.ToolResultJSONRows = append(out.ToolResultJSONRows, append([]byte(nil), raw...))
 		case holmesSSEEventAnswerEnd, holmesSSEEventApprovalRequired:

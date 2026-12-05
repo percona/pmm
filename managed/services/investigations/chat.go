@@ -36,10 +36,8 @@ type confidencePayload struct {
 	Evidence  []EvidenceEntry `json:"evidence"`
 }
 
-const (
-	investigationRunTimeout  = 5 * time.Minute
-	investigationChatTimeout = 5 * time.Minute
-)
+// investigationRunTimeout bounds a background run: two HolmesGPT answers (the report, then its formatting) and posting.
+const investigationRunTimeout = 2*adre.ChatMaxDuration + 5*time.Minute
 
 func (h *Handlers) requireHolmesURL(w http.ResponseWriter, settings *models.Settings) bool {
 	if settings.GetAdreURL() == "" {
@@ -105,9 +103,7 @@ func (h *Handlers) PostInvestigationChat(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), investigationChatTimeout)
-	defer cancel()
-
+	ctx := r.Context()
 	client := adre.NewClientFromSettings(settings, adre.ResolveHolmesAPIKey(h.db, h.l))
 	ctxStr := buildInvestigationContext(inv)
 	investigationPrompt := adre.WithKubernetesGuidance(h.db, adre.ResolveChatSystemPrompt(settings, "investigation"))
@@ -141,7 +137,6 @@ func (h *Handlers) PostInvestigationChat(w http.ResponseWriter, r *http.Request,
 		AdditionalSystemPrompt: systemWithContext,
 		BehaviorControls:       adre.ResolveBehaviorControlsForInvestigation(settings),
 		Model:                  strings.TrimSpace(settings.Adre.InvestigationModel),
-		Stream:                 false,
 	}
 	chatStart := time.Now()
 	resp, err := client.Chat(ctx, req)
@@ -287,7 +282,6 @@ func (h *Handlers) runInvestigationBackground(id string, _ *models.Investigation
 		AdditionalSystemPrompt: invPrompt + "\n\nCurrent investigation context:\n" + ctxStr,
 		BehaviorControls:       adre.ResolveBehaviorControlsForInvestigation(settings),
 		Model:                  strings.TrimSpace(settings.Adre.InvestigationModel),
-		Stream:                 false,
 	}
 	var lastContent string
 	var runErr error

@@ -16,6 +16,7 @@
 package slackbot
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -104,4 +105,16 @@ func TestPostMarkdownFallsBackToTextInThread(t *testing.T) {
 	require.Len(t, got, 2)
 	assert.Equal(t, "1.0", got[0].threadTS)
 	assert.Equal(t, slackCall{method: "chat.postMessage", text: "*Root cause:* disk full", threadTS: "1.0"}, got[1])
+}
+
+func TestPostTurnReplyAfterTurnTimeout(t *testing.T) {
+	api, calls := fakeSlack(t, false)
+	// The turn spent all of its time waiting for HolmesGPT.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	postTurnReply(ctx, api, logrus.NewEntry(logrus.New()), "C1", "1.0", "1.5", "", answerMD)
+
+	got := calls()
+	require.Len(t, got, 1)
+	assert.Equal(t, "chat.update", got[0].method)
 }

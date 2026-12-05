@@ -43,10 +43,7 @@ import (
 // Callers should fall back to requiring a container restart.
 var ErrReloadUnsupported = errors.New("HolmesGPT reload endpoint unavailable (admin API disabled or unsupported)")
 
-const (
-	defaultTimeout = 60 * time.Second
-	chatTimeout    = 5 * time.Minute
-)
+const defaultTimeout = 60 * time.Second
 
 // Client is an HTTP client for the HolmesGPT API.
 type Client struct {
@@ -54,7 +51,10 @@ type Client struct {
 	authHeader string // "Authorization: Basic xxx" or "Authorization: Bearer xxx", empty if no auth
 	apiKey     string // HOLMES_API_KEY, sent as "X-API-Key"; Holmes enforces it when set. Empty = not sent.
 	httpClient *http.Client
-	l          *logrus.Entry
+	// idle and maxDuration limit every chat: ChatIdleTimeout and ChatMaxDuration.
+	idle        time.Duration
+	maxDuration time.Duration
+	l           *logrus.Entry
 }
 
 // tlsSkipVerifyWarnOnce guards the per-process "TLS verification disabled" warning, since clients are
@@ -106,11 +106,13 @@ func newClient(baseURL string, tlsSkipVerify bool, apiKey string) *Client {
 		httpClient.Transport = transport
 	}
 	return &Client{
-		baseURL:    baseURL,
-		authHeader: authHeader,
-		apiKey:     apiKey,
-		httpClient: httpClient,
-		l:          l,
+		baseURL:     baseURL,
+		authHeader:  authHeader,
+		apiKey:      apiKey,
+		httpClient:  httpClient,
+		idle:        ChatIdleTimeout,
+		maxDuration: ChatMaxDuration,
+		l:           l,
 	}
 }
 
@@ -233,45 +235,46 @@ type ChatResponse struct {
 	Metadata            json.RawMessage `json:"metadata,omitempty"`
 }
 
-// Chat sends a chat request to HolmesGPT (non-streaming).
+// Chat asks HolmesGPT and returns the whole answer, under the same limits as a streamed chat.
 func (c *Client) Chat(ctx context.Context, req *ChatRequest) (*ChatResponse, error) {
-	body, err := json.Marshal(req)
+	out, err := c.streamChat(ctx, req, nil, nil)
+	answered := strings.TrimSpace(out.Analysis) != ""
+	switch {
+	case out.SawError:
+		return nil, fmt.Errorf("HolmesGPT: %s", out.ErrorMessage)
+	case err != nil && !answered:
+		return nil, err
+	case !answered && out.Paused:
+		return nil, errChatPaused
+	case !answered:
+		return nil, errChatNoAnswer
+	}
 	if err != nil {
-		return nil, err
+		c.l.Warnf("HolmesGPT chat stream broke after the answer: %v", err)
 	}
 
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url("/api/chat"), bytes.NewReader(body))
-	if err != nil {
-		return nil, err
+	resp := &ChatResponse{Analysis: out.Analysis, Metadata: out.Metadata}
+	if len(out.ConversationHistory) > 0 {
+		err = json.Unmarshal(out.ConversationHistory, &resp.ConversationHistory)
+		if err != nil {
+			return nil, fmt.Errorf("HolmesGPT conversation history: %w", err)
+		}
 	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Accept", "application/json")
-	c.setAuth(httpReq)
-
-	client := *c.httpClient
-	client.Timeout = chatTimeout
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		return nil, err
+	for _, row := range out.ToolResultJSONRows {
+		var call any
+		err = json.Unmarshal(row, &call)
+		if err != nil {
+			return nil, fmt.Errorf("HolmesGPT tool call result: %w", err)
+		}
+		resp.ToolCalls = append(resp.ToolCalls, call)
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		respBody, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("HolmesGPT /api/chat: %s: %s", resp.Status, string(respBody))
-	}
-
-	var out ChatResponse
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil { //nolint:noinlineerr
-		return nil, err
-	}
-	out.Analysis = stripHolmesEmbeds(out.Analysis)
-	return &out, nil
+	return resp, nil
 }
 
-// ChatStream sends a chat request and returns the response body for streaming (SSE), without Holmes graph embeds.
+// openChatStream sends a chat request and returns the response body for streaming (SSE), without Holmes graph embeds.
+// Callers go through streamChat, which bounds the stream.
 // Caller must close the returned ReadCloser.
-func (c *Client) ChatStream(ctx context.Context, req *ChatRequest) (io.ReadCloser, error) {
+func (c *Client) openChatStream(ctx context.Context, req *ChatRequest) (io.ReadCloser, error) {
 	// Copy request so we can set Stream=true without mutating the caller's req
 	streamReq := *req
 	streamReq.Stream = true
@@ -288,7 +291,7 @@ func (c *Client) ChatStream(ctx context.Context, req *ChatRequest) (io.ReadClose
 	httpReq.Header.Set("Accept", "text/event-stream")
 	c.setAuth(httpReq)
 
-	// The caller's context bounds the stream, which can run for many minutes while the model works.
+	// streamChat bounds the stream, which can run for many minutes while the model works.
 	client := *c.httpClient
 	client.Timeout = 0
 	resp, err := client.Do(httpReq)

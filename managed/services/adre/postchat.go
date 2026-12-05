@@ -16,12 +16,9 @@
 package adre
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -187,8 +184,7 @@ func (h *Handlers) postChatWithPersistence(w http.ResponseWriter, r *http.Reques
 		h.postChatStream(w, r, settings, client, req, conv, login, ask)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), h.reqTimeout)
-	defer cancel()
+	ctx := r.Context()
 	chatStart := time.Now()
 	resp, err := client.Chat(ctx, req)
 	if err != nil {
@@ -295,16 +291,13 @@ func (h *Handlers) maybeAutotitleConversation(convID int64, login, ask string) {
 	}
 }
 
-var (
-	errStreamIdle    = errors.New("no data from HolmesGPT within the idle limit")
-	errStreamTooLong = errors.New("chat stream reached its time limit")
-)
-
-// sseWriter serializes writes to the browser, so a keepalive comment never lands inside a line.
+// sseWriter streams to the browser. It sends the SSE headers with the first write and serializes writes,
+// so a keepalive comment never lands inside a line.
 type sseWriter struct {
 	mu          sync.Mutex
-	w           io.Writer
+	w           http.ResponseWriter
 	f           http.Flusher
+	started     bool
 	atLineStart bool
 	err         error
 }
@@ -315,10 +308,29 @@ func (s *sseWriter) write(p []byte) error {
 	return s.writeLocked(p)
 }
 
+// start sends the SSE response headers, so keepalives can flow before HolmesGPT's first event.
+func (s *sseWriter) start() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.startLocked()
+}
+
+func (s *sseWriter) startLocked() {
+	if s.started {
+		return
+	}
+	s.w.Header().Set("Content-Type", "text/event-stream")
+	s.w.Header().Set("Cache-Control", "no-cache")
+	s.w.Header().Set("Connection", "keep-alive")
+	s.started = true
+	s.f.Flush()
+}
+
 func (s *sseWriter) writeLocked(p []byte) error {
 	if s.err != nil || len(p) == 0 {
 		return s.err
 	}
+	s.startLocked()
 	_, s.err = s.w.Write(p)
 	if s.err == nil {
 		s.f.Flush()
@@ -327,11 +339,11 @@ func (s *sseWriter) writeLocked(p []byte) error {
 	return s.err
 }
 
-// keepalive sends an SSE comment, which the UI ignores, unless a line is half sent.
+// keepalive sends an SSE comment, which the UI ignores, once the stream started and unless a line is half sent.
 func (s *sseWriter) keepalive() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.atLineStart {
+	if s.started && s.atLineStart {
 		_ = s.writeLocked([]byte(": keepalive\n"))
 	}
 }
@@ -350,56 +362,20 @@ func (s *sseWriter) writeError(msg string) {
 	_ = s.write([]byte("\nevent: error\ndata: " + string(data) + "\n\n"))
 }
 
-// streamErrorMessage says, for the chat window, why an answer stopped.
-func (h *Handlers) streamErrorMessage(cause, err error) string {
-	switch {
-	case errors.Is(cause, errStreamIdle):
-		return fmt.Sprintf("HolmesGPT sent nothing for %d minutes, so the answer was stopped. "+
-			"The model may be too slow for this question: try a faster model or a narrower question.", int(h.streamIdle.Minutes()))
-	case errors.Is(cause, errStreamTooLong):
-		return fmt.Sprintf("The answer took longer than %d minutes and was stopped. "+
-			"Try a narrower question or a faster model.", int(h.streamMax.Minutes()))
-	default:
-		return fmt.Sprintf("The connection to HolmesGPT broke before the answer finished: %v", err)
-	}
-}
-
 func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *models.Settings, client *Client, req *ChatRequest, conv *models.AdreConversation, login, ask string) { //nolint:lll
 	convID := conv.ID
 	l := h.l.WithField("conversation_id", convID)
-	maxCtx, cancelMax := context.WithTimeoutCause(r.Context(), h.streamMax, errStreamTooLong)
-	defer cancelMax()
-	ctx, cancel := context.WithCancelCause(maxCtx)
-	defer cancel(nil)
-	unreg := h.streams.Register(convID, func() { cancel(context.Canceled) })
-	defer unreg()
-	idle := time.AfterFunc(h.streamIdle, func() { cancel(errStreamIdle) })
-	defer idle.Stop()
-
-	streamStart := time.Now()
-	streamBody, err := client.ChatStream(ctx, req)
-	if err != nil {
-		l.Warnf("HolmesGPT ChatStream: %v", err)
-		msg := err.Error()
-		cause := context.Cause(ctx)
-		if errors.Is(cause, errStreamIdle) || errors.Is(cause, errStreamTooLong) {
-			msg = h.streamErrorMessage(cause, err)
-		}
-		writeJSONError(w, http.StatusBadGateway, msg)
-		return
-	}
-	defer func() { _ = streamBody.Close() }()
-
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
 		return
 	}
-	sse := &sseWriter{w: w, f: flusher, atLineStart: true}
+	ctx, cancel := context.WithCancelCause(r.Context())
+	defer cancel(nil)
+	unreg := h.streams.Register(convID, func() { cancel(context.Canceled) })
+	defer unreg()
 
+	sse := &sseWriter{w: w, f: flusher, atLineStart: true}
 	var wg sync.WaitGroup
 	done := make(chan struct{})
 	wg.Go(func() {
@@ -415,58 +391,37 @@ func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *mod
 		}
 	})
 
-	var acc bytes.Buffer
-	buf := make([]byte, 32*1024) //nolint:mnd
-	var readErr error
-	for {
-		n, err := streamBody.Read(buf)
-		if n > 0 {
-			idle.Reset(h.streamIdle)
-			acc.Write(buf[:n])
-			if sse.write(buf[:n]) != nil {
-				break
-			}
-		}
-		if err != nil {
-			if !errors.Is(err, io.EOF) {
-				readErr = err
-			}
-			break
-		}
-	}
+	streamStart := time.Now()
+	out, err := client.streamChat(ctx, req, sse.start, sse.write)
 	close(done)
 	wg.Wait()
 
-	if sse.err != nil {
+	switch {
+	case sse.err != nil:
 		l.Debugf("Chat stream to the browser ended: %v; assistant message not persisted", sse.err)
 		return
-	}
-	cause := context.Cause(ctx)
-	if errors.Is(cause, context.Canceled) {
+	case errors.Is(err, context.Canceled):
 		l.Debug("Chat stream canceled; assistant message not persisted")
 		return
-	}
-
-	out, sawErr, parseErr := parseHolmesSSEStream(bytes.NewReader(acc.Bytes()), nil)
-	if parseErr != nil {
-		l.Warnf("parseHolmesSSEStream: %v", parseErr)
-	}
-	if sawErr {
+	case !sse.started:
+		if err == nil {
+			err = errChatNoAnswer
+		}
+		l.Warnf("HolmesGPT chat stream: %v", err)
+		writeJSONError(w, http.StatusBadGateway, err.Error())
+		return
+	case out.SawError:
 		l.Debug("Holmes stream ended with error event; assistant message not persisted")
 		return
 	}
 	answered := strings.TrimSpace(out.Analysis) != ""
-	if readErr != nil {
+	if err != nil {
 		if !answered {
-			reason := readErr
-			if cause != nil {
-				reason = cause
-			}
-			l.Warnf("HolmesGPT chat stream failed after %s: %v", time.Since(streamStart).Round(time.Second), reason)
-			sse.writeError(h.streamErrorMessage(cause, readErr))
+			l.Warnf("HolmesGPT chat stream failed after %s: %v", time.Since(streamStart).Round(time.Second), err)
+			sse.writeError(err.Error())
 			return
 		}
-		l.Warnf("HolmesGPT chat stream broke after the answer: %v", readErr)
+		l.Warnf("HolmesGPT chat stream broke after the answer: %v", err)
 	}
 	if len(out.ConversationHistory) > 0 {
 		h.saveHolmesHistory(convID, out.ConversationHistory)
@@ -477,7 +432,7 @@ func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *mod
 	}
 	if !answered {
 		l.Warnf("HolmesGPT chat stream ended without an answer after %s", time.Since(streamStart).Round(time.Second))
-		sse.writeError("HolmesGPT ended without an answer. The holmesgpt container log shows why.")
+		sse.writeError(errChatNoAnswer.Error())
 		return
 	}
 	asst := &models.AdreMessage{

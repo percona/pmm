@@ -44,9 +44,16 @@ type AlertProcessor interface {
 
 var mentionStripRE = regexp.MustCompile(`<@[^>]+>`)
 
-// slackTurnTimeout bounds a single Slack turn (investigation + posting). It must exceed the Holmes
-// client timeout (adre chatTimeout, 5m) so a completed investigation can still be posted back.
-const slackTurnTimeout = 10 * time.Minute
+// slackTurnTimeout bounds a Slack turn's wait for HolmesGPT: up to two answers (the graph retry) and chat slots.
+const slackTurnTimeout = 2*adre.ChatMaxDuration + 5*time.Minute
+
+// slackReplyTimeout bounds posting a turn's reply, which gets its own time so a turn that used up its own still answers.
+const slackReplyTimeout = 2 * time.Minute
+
+// replyContext keeps ctx's values but not its deadline, for posting a turn's reply.
+func replyContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), slackReplyTimeout)
+}
 
 // Run polls settings every 30s (and once at startup) and runs Slack Socket Mode while ADRE Slack is enabled.
 func Run(ctx context.Context, db *reform.DB, processor AlertProcessor, l *logrus.Entry) error {
@@ -478,7 +485,9 @@ func handleTurn(
 	if err != nil {
 		adreChatErrorsTotal.Inc()
 		log.Warnf("Slack ADRE chat: %v", err)
-		_, _, _, _ = api.UpdateMessageContext(ctx, channelID, thinkingTS, slack.MsgOptionText("Chat request failed; check PMM logs.", false))
+		replyCtx, cancelReply := replyContext(ctx)
+		defer cancelReply()
+		_, _, _, _ = api.UpdateMessageContext(replyCtx, channelID, thinkingTS, slack.MsgOptionText("Chat request failed; check PMM logs.", false))
 		return
 	}
 	analysis := resp.Analysis
@@ -494,7 +503,13 @@ func handleTurn(
 	}
 
 	store.AppendAssistant(key, analysis)
+	postTurnReply(ctx, api, log, channelID, threadTS, thinkingTS, settings.GetEffectiveSlackLinkBaseURL(), analysis)
+}
 
+// postTurnReply uploads the answer's panel images to the thread and replaces "Thinking…" with the answer.
+func postTurnReply(ctx context.Context, api *slack.Client, log *logrus.Entry, channelID, threadTS, thinkingTS, linkBase, analysis string) {
+	ctx, cancel := replyContext(ctx)
+	defer cancel()
 	hashes := ExtractBlobHashes(analysis)
 	uploaded := 0
 	for _, h := range hashes {
@@ -520,8 +535,7 @@ func handleTurn(
 	}
 
 	hideLinks := len(hashes) > 0 && uploaded == len(hashes)
-	formatted := FormatAnswerForSlack(analysis, settings.GetEffectiveSlackLinkBaseURL(), hideLinks)
-	postAnswer(ctx, api, log, channelID, threadTS, thinkingTS, formatted)
+	postAnswer(ctx, api, log, channelID, threadTS, thinkingTS, FormatAnswerForSlack(analysis, linkBase, hideLinks))
 }
 
 // postAnswer replaces the "Thinking…" placeholder with the answer as a Slack markdown block; a long

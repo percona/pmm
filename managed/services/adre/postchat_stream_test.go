@@ -18,7 +18,6 @@ package adre
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -32,25 +31,21 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// runChatStream runs postChatStream against a fake HolmesGPT and returns what the browser received.
+// runChatStream runs postChatStream with client and returns what the browser received.
 // The handlers have no database, so a test that reaches persistence panics.
-func runChatStream(t *testing.T, h *Handlers, holmes http.HandlerFunc) string {
+func runChatStream(t *testing.T, h *Handlers, client *Client) *httptest.ResponseRecorder {
 	t.Helper()
-	srv := httptest.NewServer(holmes)
-	t.Cleanup(srv.Close)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/adre/chat", nil)
-	h.postChatStream(rec, req, nil, NewClient(srv.URL), &ChatRequest{Ask: "q"}, &models.AdreConversation{ID: 1}, "admin", "q")
-	return rec.Body.String()
+	h.postChatStream(rec, req, nil, client, &ChatRequest{Ask: "q"}, &models.AdreConversation{ID: 1}, "admin", "q")
+	return rec
 }
 
-func streamTestHandlers(idle, maxDuration, keepalive time.Duration) *Handlers {
+func streamTestHandlers(keepalive time.Duration) *Handlers {
 	return &Handlers{
-		streams:    NewActiveChatStreams(),
-		streamIdle: idle,
-		streamMax:  maxDuration,
-		keepalive:  keepalive,
-		l:          logrus.WithField("component", "test"),
+		streams:   NewActiveChatStreams(),
+		keepalive: keepalive,
+		l:         logrus.WithField("component", "test"),
 	}
 }
 
@@ -62,31 +57,24 @@ func sseErrorEvent(t *testing.T, msg string) string {
 	return "\nevent: error\ndata: " + string(data) + "\n\n"
 }
 
-func writeToolEvent(w http.ResponseWriter, data string) {
-	_, _ = fmt.Fprintf(w, "event: start_tool_calling\ndata: %s\n\n", data)
-	w.(http.Flusher).Flush()
-}
-
 func TestPostChatStreamIdle(t *testing.T) {
-	h := streamTestHandlers(300*time.Millisecond, 10*time.Second, 50*time.Millisecond)
-	body := runChatStream(t, h, func(w http.ResponseWriter, r *http.Request) {
-		writeToolEvent(w, `{"id":"1","tool_name":"pmm_metrics_snapshot"}`)
-		select {
-		case <-r.Context().Done():
-		case <-time.After(10 * time.Second):
-		}
+	h := streamTestHandlers(50 * time.Millisecond)
+	c := fakeHolmes(t, 300*time.Millisecond, 10*time.Second, func(w http.ResponseWriter, r *http.Request) {
+		sendEvent(w, "start_tool_calling", `{"id":"1","tool_name":"pmm_metrics_snapshot"}`)
+		waitUntilDone(r)
 	})
+	body := runChatStream(t, h, c).Body.String()
 
 	assert.Contains(t, body, `"tool_name":"pmm_metrics_snapshot"`)
 	assert.Contains(t, body, ": keepalive\n")
-	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, h.streamErrorMessage(errStreamIdle, nil))), body)
+	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, stopMessage(t, c, errStreamIdle))), body)
 }
 
 func TestPostChatStreamTooLong(t *testing.T) {
-	h := streamTestHandlers(5*time.Second, 300*time.Millisecond, time.Hour)
-	body := runChatStream(t, h, func(w http.ResponseWriter, r *http.Request) {
+	h := streamTestHandlers(time.Hour)
+	c := fakeHolmes(t, 5*time.Second, 300*time.Millisecond, func(w http.ResponseWriter, r *http.Request) {
 		for {
-			writeToolEvent(w, `{"id":"1","tool_name":"x"}`)
+			sendEvent(w, "start_tool_calling", `{"id":"1","tool_name":"x"}`)
 			select {
 			case <-r.Context().Done():
 				return
@@ -94,79 +82,122 @@ func TestPostChatStreamTooLong(t *testing.T) {
 			}
 		}
 	})
+	body := runChatStream(t, h, c).Body.String()
 
-	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, h.streamErrorMessage(errStreamTooLong, nil))), body)
+	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, stopMessage(t, c, errStreamTooLong))), body)
 }
 
 func TestPostChatStreamDataResetsIdle(t *testing.T) {
-	h := streamTestHandlers(200*time.Millisecond, 10*time.Second, time.Hour)
-	body := runChatStream(t, h, func(w http.ResponseWriter, _ *http.Request) {
+	h := streamTestHandlers(time.Hour)
+	c := fakeHolmes(t, 200*time.Millisecond, 10*time.Second, func(w http.ResponseWriter, _ *http.Request) {
 		for range 12 {
-			writeToolEvent(w, `{"id":"1","tool_name":"x"}`)
+			sendEvent(w, "start_tool_calling", `{"id":"1","tool_name":"x"}`)
 			time.Sleep(50 * time.Millisecond)
 		}
 	})
+	body := runChatStream(t, h, c).Body.String()
 
-	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, "HolmesGPT ended without an answer. The holmesgpt container log shows why.")), body)
+	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, errChatNoAnswer.Error())), body)
 }
 
 func TestPostChatStreamStopIsSilent(t *testing.T) {
-	h := streamTestHandlers(10*time.Second, 10*time.Second, time.Hour)
-	body := runChatStream(t, h, func(w http.ResponseWriter, r *http.Request) {
-		writeToolEvent(w, `{"id":"1","tool_name":"x"}`)
+	h := streamTestHandlers(time.Hour)
+	c := fakeHolmes(t, 10*time.Second, 10*time.Second, func(w http.ResponseWriter, r *http.Request) {
+		sendEvent(w, "start_tool_calling", `{"id":"1","tool_name":"x"}`)
 		// Stop while the answer streams, after PMM has the response and the first event.
 		time.Sleep(200 * time.Millisecond)
 		h.streams.Abort(1)
-		select {
-		case <-r.Context().Done():
-		case <-time.After(10 * time.Second):
-		}
+		waitUntilDone(r)
 	})
+	body := runChatStream(t, h, c).Body.String()
 
 	assert.Contains(t, body, `"tool_name":"x"`)
 	assert.NotContains(t, body, "event: error")
 }
 
 func TestPostChatStreamPausedIsSilent(t *testing.T) {
-	h := streamTestHandlers(10*time.Second, 10*time.Second, time.Hour)
-	body := runChatStream(t, h, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = fmt.Fprint(w, "event: approval_required\ndata: {\"analysis\":\"\",\"pending_approvals\":[{\"tool_call_id\":\"1\",\"tool_name\":\"x\"}]}\n\n")
+	h := streamTestHandlers(time.Hour)
+	c := fakeHolmes(t, 10*time.Second, 10*time.Second, func(w http.ResponseWriter, _ *http.Request) {
+		sendEvent(w, "approval_required", `{"analysis":"","pending_approvals":[{"tool_call_id":"1","tool_name":"x"}]}`)
 	})
+	body := runChatStream(t, h, c).Body.String()
 
 	assert.Contains(t, body, "event: approval_required")
 	assert.NotContains(t, body, "event: error")
 }
 
 func TestPostChatStreamNoAnswer(t *testing.T) {
-	h := streamTestHandlers(5*time.Second, 10*time.Second, time.Hour)
-	body := runChatStream(t, h, func(w http.ResponseWriter, _ *http.Request) {
-		writeToolEvent(w, `{"id":"1","tool_name":"x"}`)
+	h := streamTestHandlers(time.Hour)
+	c := fakeHolmes(t, 5*time.Second, 10*time.Second, func(w http.ResponseWriter, _ *http.Request) {
+		sendEvent(w, "start_tool_calling", `{"id":"1","tool_name":"x"}`)
 	})
+	body := runChatStream(t, h, c).Body.String()
 
-	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, "HolmesGPT ended without an answer. The holmesgpt container log shows why.")), body)
+	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, errChatNoAnswer.Error())), body)
+}
+
+func TestPostChatStreamHolmesErrorEventOnce(t *testing.T) {
+	h := streamTestHandlers(time.Hour)
+	c := fakeHolmes(t, 5*time.Second, 10*time.Second, func(w http.ResponseWriter, _ *http.Request) {
+		sendEvent(w, "error", `{"msg":"rate limited","success":false}`)
+	})
+	body := runChatStream(t, h, c).Body.String()
+
+	assert.Equal(t, 1, strings.Count(body, "event: error"), body)
+	assert.Contains(t, body, `"msg":"rate limited"`)
+}
+
+func TestPostChatStreamHolmesHTTPError(t *testing.T) {
+	h := streamTestHandlers(time.Hour)
+	c := fakeHolmes(t, 5*time.Second, 10*time.Second, func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	})
+	rec := runChatStream(t, h, c)
+
+	assert.Equal(t, http.StatusBadGateway, rec.Code)
+	var body map[string]string
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "HolmesGPT /api/chat (stream): 500 Internal Server Error: boom\n", body["error"])
+}
+
+func TestPostChatStreamIdleBeforeResponse(t *testing.T) {
+	h := streamTestHandlers(20 * time.Millisecond)
+	c := fakeHolmes(t, 200*time.Millisecond, 10*time.Second, func(_ http.ResponseWriter, r *http.Request) {
+		waitUntilDone(r)
+	})
+	rec := runChatStream(t, h, c)
+
+	assert.Equal(t, http.StatusBadGateway, rec.Code)
+	var body map[string]string
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, stopMessage(t, c, errStreamIdle), body["error"])
 }
 
 func TestPostChatStreamKeepaliveBetweenLines(t *testing.T) {
-	h := streamTestHandlers(5*time.Second, 10*time.Second, time.Millisecond)
+	h := streamTestHandlers(time.Millisecond)
 	long := `{"x":"` + strings.Repeat("a", 200*1024) + `"}`
-	body := runChatStream(t, h, func(w http.ResponseWriter, _ *http.Request) {
+	c := fakeHolmes(t, 5*time.Second, 10*time.Second, func(w http.ResponseWriter, _ *http.Request) {
 		for range 5 {
-			writeToolEvent(w, long)
+			_, _ = fmt.Fprintf(w, "event: start_tool_calling\ndata: %s\n\n", long)
+			w.(http.Flusher).Flush()
 			time.Sleep(5 * time.Millisecond)
 		}
 	})
+	body := runChatStream(t, h, c).Body.String()
 
 	assert.Equal(t, 5, strings.Count(body, "data: "+long+"\n"))
 	assert.Contains(t, body, ": keepalive\n")
 }
 
-func TestStreamErrorMessage(t *testing.T) {
-	h := streamTestHandlers(15*time.Minute, 30*time.Minute, time.Second)
+func TestPostChatStreamKeepaliveBeforeFirstEvent(t *testing.T) {
+	h := streamTestHandlers(20 * time.Millisecond)
+	c := fakeHolmes(t, 5*time.Second, 10*time.Second, func(w http.ResponseWriter, _ *http.Request) {
+		// HolmesGPT accepts the request, then its first model call takes a while.
+		w.(http.Flusher).Flush()
+		time.Sleep(200 * time.Millisecond)
+	})
+	rec := runChatStream(t, h, c)
 
-	assert.Equal(t, "HolmesGPT sent nothing for 15 minutes, so the answer was stopped. "+
-		"The model may be too slow for this question: try a faster model or a narrower question.", h.streamErrorMessage(errStreamIdle, nil))
-	assert.Equal(t, "The answer took longer than 30 minutes and was stopped. Try a narrower question or a faster model.",
-		h.streamErrorMessage(errStreamTooLong, nil))
-	assert.Equal(t, "The connection to HolmesGPT broke before the answer finished: unexpected EOF",
-		h.streamErrorMessage(nil, io.ErrUnexpectedEOF))
+	assert.Equal(t, "text/event-stream", rec.Header().Get("Content-Type"))
+	assert.True(t, strings.HasPrefix(rec.Body.String(), ": keepalive\n"), rec.Body.String())
 }

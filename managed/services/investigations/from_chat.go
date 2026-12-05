@@ -325,8 +325,6 @@ func (h *Handlers) InvestigationFromChat(
 // formatChatInvestigation fills a chat's investigation with a formatted report: summary, root cause,
 // resolution, sections and timeline. Without one the investigation stays open with the chat alone.
 func (h *Handlers) formatChatInvestigation(ctx context.Context, id, transcript string, settings *models.Settings) {
-	ctx, cancel := context.WithTimeout(ctx, investigationRunTimeout)
-	defer cancel()
 	l := h.l.WithField("investigation_id", id)
 	client := adre.NewClientFromSettings(settings, adre.ResolveHolmesAPIKey(h.db, h.l))
 	start := time.Now()

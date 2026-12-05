@@ -82,10 +82,7 @@ type Handlers struct {
 	streams       *ActiveChatStreams
 	searchLimiter *SearchRateLimiter
 	reqTimeout    time.Duration
-	// A chat stream stops after streamIdle without data from HolmesGPT, or after streamMax in total.
-	streamIdle time.Duration
-	streamMax  time.Duration
-	// keepalive is how often an idle chat stream sends the browser a comment, so nginx keeps it open.
+	// keepalive is how often a chat stream sends the browser a comment while HolmesGPT is silent, so proxies keep it open.
 	keepalive time.Duration
 	l         *logrus.Entry
 
@@ -101,13 +98,9 @@ func NewHandlers(db *reform.DB, grafana GrafanaAuth, vm v1.API, clickhouse Click
 		clickhouse:    clickhouse,
 		streams:       NewActiveChatStreams(),
 		searchLimiter: NewSearchRateLimiter(),
-		reqTimeout:    5 * time.Minute, //nolint:mnd
-		// Above HolmesGPT's 10-minute model call timeout (LLM_REQUEST_TIMEOUT), so it reports a stuck call itself.
-		streamIdle: 15 * time.Minute, //nolint:mnd
-		streamMax:  30 * time.Minute, //nolint:mnd
-		// Well below nginx's 600 s proxy_read_timeout for /v1/adre/.
-		keepalive: 30 * time.Second, //nolint:mnd
-		l:         logrus.WithField("component", "adre-handlers"),
+		reqTimeout:    5 * time.Minute,  //nolint:mnd
+		keepalive:     30 * time.Second, //nolint:mnd
+		l:             logrus.WithField("component", "adre-handlers"),
 	}
 }
 
@@ -779,8 +772,7 @@ func (h *Handlers) PostQanInsights(w http.ResponseWriter, r *http.Request) {
 		"time_to":     body.TimeTo,
 	}
 	client := h.holmesClient(settings)
-	ctx, cancel := context.WithTimeout(r.Context(), h.reqTimeout)
-	defer cancel()
+	ctx := r.Context()
 	qanModel := strings.TrimSpace(settings.Adre.QanInsightsModel)
 	qanStart := time.Now()
 	chatResp, err := client.Chat(ctx, &ChatRequest{
@@ -788,7 +780,6 @@ func (h *Handlers) PostQanInsights(w http.ResponseWriter, r *http.Request) {
 		Model:                  qanModel,
 		AdditionalSystemPrompt: ResolveQanInsightsSystemPrompt(settings),
 		PageContext:            pageContext,
-		Stream:                 false,
 	})
 	if err != nil {
 		h.l.Warnf("QanInsights Chat: %v", err)

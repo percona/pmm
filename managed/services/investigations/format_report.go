@@ -27,8 +27,6 @@ import (
 	"github.com/percona/pmm/managed/services/adre"
 )
 
-const formatReportTimeout = 120 * time.Second
-
 // FormattedReport is the parsed output from the format step.
 type FormattedReport struct {
 	Summary             string          `json:"summary"`
@@ -73,15 +71,11 @@ type Section struct {
 // FormatInvestigationReport calls Holmes Chat to convert raw markdown into structured JSON.
 // Metadata is the Holmes response metadata for usage tracking (may be nil).
 func FormatInvestigationReport(ctx context.Context, client *adre.Client, settings *models.Settings, rawMarkdown string) ([]byte, json.RawMessage, error) {
-	ctx, cancel := context.WithTimeout(ctx, formatReportTimeout)
-	defer cancel()
-
 	ask := "Convert the following investigation report into JSON:\n\n```\n" + rawMarkdown + "\n```"
 	req := &adre.ChatRequest{
 		Ask:                    ask,
 		AdditionalSystemPrompt: adre.InvestigationFormatPrompt,
 		BehaviorControls:       adre.ResolveBehaviorControlsForFormatReport(settings),
-		Stream:                 false,
 	}
 
 	resp, err := client.Chat(ctx, req)

@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -59,28 +60,23 @@ func TestClient_Models_LegacyEncodedString(t *testing.T) {
 }
 
 func TestClient_Chat(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	client := fakeHolmes(t, time.Minute, time.Minute, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/api/chat", r.URL.Path)
 		assert.Equal(t, http.MethodPost, r.Method)
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"analysis": "Hello!", "conversation_history": []}`))
-	}))
-	defer server.Close()
+		sendEvent(w, "ai_answer_end", `{"analysis": "Hello!", "conversation_history": []}`)
+	})
 
-	client := NewClient(server.URL)
-	resp, err := client.Chat(context.Background(), &ChatRequest{Ask: "Hi"})
+	resp, err := client.Chat(t.Context(), &ChatRequest{Ask: "Hi"})
 	require.NoError(t, err)
 	assert.Equal(t, "Hello!", resp.Analysis)
 }
 
 func TestClient_Chat_StripsEmbeds(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"analysis": "Graph: << {\"type\": \"promql\", \"tool_call_id\": \"t1\"} >>end"}`))
-	}))
-	defer server.Close()
+	client := fakeHolmes(t, time.Minute, time.Minute, func(w http.ResponseWriter, _ *http.Request) {
+		sendEvent(w, "ai_answer_end", `{"analysis": "Graph: << {\"type\": \"promql\", \"tool_call_id\": \"t1\"} >>end"}`)
+	})
 
-	resp, err := NewClient(server.URL).Chat(t.Context(), &ChatRequest{Ask: "Hi"})
+	resp, err := client.Chat(t.Context(), &ChatRequest{Ask: "Hi"})
 	require.NoError(t, err)
 	assert.Equal(t, "Graph: end", resp.Analysis)
 }
