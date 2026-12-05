@@ -71,9 +71,12 @@ vi.mock('./table/OverviewTable', () => {
 
     return (
       <>
-        {/* The toolbar, so the pause state can be read. Only the export reads the table. */}
+        {/* The toolbar, so the pause state can be read; it reads the table's filters and rows. */}
         {actions?.({
-          table: { getPrePaginationRowModel: () => ({ rows: [] }) },
+          table: {
+            getPrePaginationRowModel: () => ({ rows: [] }),
+            getState: () => ({ columnFilters: [] }),
+          },
         })}
         <button
           type="button"

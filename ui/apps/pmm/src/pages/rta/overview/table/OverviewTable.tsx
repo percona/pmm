@@ -8,7 +8,10 @@ import { EmptyState, Table, useNavigableRows } from '@percona/peak-ui';
 import { useMemo, useState, type FC } from 'react';
 import type { QueryData } from 'types/rta.types';
 import { ServiceType } from 'types/services.types';
-import { getOverviewTableColumns } from './OverviewTable.constants';
+import {
+  getOverviewTableColumns,
+  TOGGLE_FILTER_COLUMN_IDS,
+} from './OverviewTable.constants';
 import { RealtimeTableWrapper } from 'pages/rta/components/rta-table-wrapper';
 import Box, { boxClasses } from '@mui/material/Box';
 import { Messages } from './OverviewTable.messages';
@@ -28,6 +31,11 @@ const DEFAULT_COLUMN_VISIBILITY: MRT_VisibilityState = {
   databaseName: false,
   username: false,
 };
+
+// Merged over the user's choice, so "Show all" cannot reveal the toolbar toggles' columns.
+const TOGGLE_FILTER_COLUMNS_HIDDEN: MRT_VisibilityState = Object.fromEntries(
+  TOGGLE_FILTER_COLUMN_IDS.map((id) => [id, false])
+);
 
 // MRT draws a pinned column's background only with pinning on, so it stays on
 // but nothing is pinnable by hand. Hoisted: MRT memoizes the default column on it.
@@ -119,7 +127,10 @@ const OverviewTable: FC<Props> = ({
         state={{
           ...navigableTableProps.state,
           ...urlStateTableProps.state,
-          columnVisibility,
+          columnVisibility: {
+            ...columnVisibility,
+            ...TOGGLE_FILTER_COLUMNS_HIDDEN,
+          },
           columnPinning: COLUMN_PINNING,
         }}
         onColumnVisibilityChange={setColumnVisibility}

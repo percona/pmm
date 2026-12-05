@@ -297,10 +297,19 @@ func TestSlowLogMakeBucketsSkipsRealTimeAnalyticsQueries(t *testing.T) {
 				Fingerprint: "SELECT c FROM sbtest1 WHERE id = 1",
 				Example:     &event.Example{Query: "SELECT c FROM sbtest1 WHERE id = 1"},
 			},
+			// An application query that mentions the tag is the monitored workload.
+			"app": {
+				Metrics:     &event.Metrics{},
+				Fingerprint: "SELECT c AS pmm_agent_rta FROM t WHERE note = 'pmm_agent_rta'",
+				Example:     &event.Example{Query: "SELECT c AS pmm_agent_rta FROM t WHERE note = 'pmm_agent_rta'"},
+			},
 		},
 	}
 
 	buckets := makeBuckets("agent-id", parsingResult, time.Unix(1557137220, 0), 60, false, false, truncate.GetDefaultMaxQueryLength(), logrus.NewEntry(logrus.New()))
-	require.Len(t, buckets, 1)
-	assert.Equal(t, "select c from sbtest1 where id = ?", buckets[0].Common.Fingerprint)
+	fingerprints := make([]string, 0, len(buckets))
+	for _, bucket := range buckets {
+		fingerprints = append(fingerprints, bucket.Common.Fingerprint)
+	}
+	assert.ElementsMatch(t, []string{"select c from sbtest1 where id = ?", "select c as pmm_agent_rta from t where note = ?"}, fingerprints)
 }

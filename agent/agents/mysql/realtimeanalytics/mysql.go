@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,7 +70,7 @@ const (
 // The view is not used, nor its current_memory column: the per-thread memory aggregate costs ~10x.
 // LIMIT sits in the derived table so the outer joins run only for the rows kept.
 // PROCESSLIST_TIME orders rows when statement latency is NULL (events_statements_current off, the
-// MariaDB default); the connection id keeps the order stable between collections.
+// MariaDB default) or belongs to a finished statement; the connection id keeps the order stable.
 // The outer PROCESSLIST_INFO filter drops statements that finished between the two threads reads.
 const currentQueriesSQLTemplate = `
 SELECT /* pmm-agent:rta */
@@ -118,7 +119,7 @@ FROM (
       AND t.PROCESSLIST_ID <> CONNECTION_ID()
       AND t.PROCESSLIST_INFO IS NOT NULL
       AND t.PROCESSLIST_COMMAND NOT IN ('Sleep', 'Daemon')
-    ORDER BY COALESCE(s.TIMER_WAIT, 0) DESC, COALESCE(t.PROCESSLIST_TIME, 0) DESC, t.PROCESSLIST_ID
+    ORDER BY IF(s.END_EVENT_ID IS NULL, COALESCE(s.TIMER_WAIT, 0), 0) DESC, COALESCE(t.PROCESSLIST_TIME, 0) DESC, t.PROCESSLIST_ID
     LIMIT {{limit}}
 ) sel
 JOIN performance_schema.threads pps ON pps.THREAD_ID = sel.THREAD_ID
@@ -249,12 +250,13 @@ LIMIT 5000`
 // metadataLockWaitsSQL reads the metadata-lock wait graph (e.g. a DDL behind an open transaction),
 // which data_lock_waits never shows; sys.schema_table_lock_waits needs EXECUTE on sys too.
 //
-// MDL waits are not recorded as such, so edges pair PENDING requests with GRANTED holders of
-// the same object; STRAIGHT_JOIN drives from the PENDING side, empty on a healthy server.
+// MDL waits are not recorded, so each PENDING request is paired with the GRANTED and higher-priority
+// PENDING locks on its object, for metadataLockHoldsUp to judge.
+// STRAIGHT_JOIN drives from the PENDING side, empty on a healthy server.
 // Objects compare NULL-safely: GLOBAL, COMMIT and BACKUP LOCK rows have no schema or name.
-// A holder with a compatible mode is still a blocker: MDL grants queue behind a pending EXCLUSIVE.
+// ORDER BY puts a connection's granted lock before its pending one, so the held mode is reported.
 // The transaction timer is read only while ACTIVE: its row keeps the final value after commit.
-const metadataLockWaitsSQL = `
+var metadataLockWaitsSQL = strings.Replace(`
 SELECT /* pmm-agent:rta */ STRAIGHT_JOIN
     NULL AS pmm_agent_rta,
     tw.PROCESSLIST_ID AS waiting_conn_id,
@@ -272,6 +274,8 @@ SELECT /* pmm-agent:rta */ STRAIGHT_JOIN
         WHEN w.OBJECT_SCHEMA IS NOT NULL THEN w.OBJECT_SCHEMA
         ELSE w.OBJECT_TYPE
     END AS locked_table,
+    w.OBJECT_TYPE AS object_type,
+    g.LOCK_STATUS = 'PENDING' AS blocking_pending,
     IF(ws.END_EVENT_ID IS NULL, ws.EVENT_ID, NULL) AS waiting_event_id,
     tw.PROCESSLIST_INFO AS waiting_query
 FROM performance_schema.metadata_locks w
@@ -279,7 +283,7 @@ JOIN performance_schema.metadata_locks g
   ON g.OBJECT_TYPE <=> w.OBJECT_TYPE
   AND g.OBJECT_SCHEMA <=> w.OBJECT_SCHEMA
   AND g.OBJECT_NAME <=> w.OBJECT_NAME
-  AND g.LOCK_STATUS = 'GRANTED'
+  AND (g.LOCK_STATUS = 'GRANTED' OR (g.LOCK_STATUS = 'PENDING' AND {{pending_priority}}))
   AND g.OWNER_THREAD_ID <> w.OWNER_THREAD_ID
 JOIN performance_schema.threads tw ON tw.THREAD_ID = w.OWNER_THREAD_ID
 JOIN performance_schema.threads tg ON tg.THREAD_ID = g.OWNER_THREAD_ID
@@ -288,8 +292,8 @@ LEFT JOIN performance_schema.events_transactions_current tx ON tx.THREAD_ID = tg
 LEFT JOIN performance_schema.events_statements_current ws ON ws.THREAD_ID = w.OWNER_THREAD_ID
 WHERE w.LOCK_STATUS = 'PENDING'
   AND tw.PROCESSLIST_ID IS NOT NULL
-ORDER BY waiting_conn_id, blocking_conn_id
-LIMIT 5000`
+ORDER BY waiting_conn_id, blocking_conn_id, blocking_pending
+LIMIT 5000`, "{{pending_priority}}", mdlPendingPriorityCondition(), 1)
 
 // MySQLRTA extracts Real-Time Analytics data (currently running DB queries) from MySQL.
 type MySQLRTA struct {
@@ -315,10 +319,16 @@ type MySQLRTA struct {
 	// The two lock sources fail independently, so each keeps its own state.
 	rowLocks      lockSourceState
 	metadataLocks lockSourceState
+	// metadataLockProbePending is set while the metadata lock instrument's state is unknown.
+	metadataLockProbePending bool
+	// metadataLockProbeFailing keeps a failing instrument probe's warning to once per outage.
+	metadataLockProbeFailing bool
 	// sqlTextMaxLength is performance_schema_max_sql_text_length, zero when it could not be read.
 	sqlTextMaxLength int
-	// warnings are startup findings reported in the RUNNING status message.
+	// warnings are findings reported in the RUNNING status message.
 	warnings []string
+	// reportedWarnings counts the warnings already sent, so a finding made later is sent too.
+	reportedWarnings int
 	// rowLockSource stays empty until selectRowLockSource finds this server's wait table.
 	rowLockSource lockSource
 }
@@ -423,10 +433,7 @@ func (m *MySQLRTA) Run(ctx context.Context) {
 		return
 	}
 
-	m.changes <- agents.Change{
-		Status:        inventoryv1.AgentStatus_AGENT_STATUS_RUNNING,
-		StatusMessage: strings.Join(m.warnings, "\n"),
-	}
+	m.changes <- *m.runningChange()
 
 	ticker := time.NewTicker(m.collectInterval)
 	defer ticker.Stop()
@@ -450,6 +457,16 @@ func (m *MySQLRTA) Run(ctx context.Context) {
 				defer collecting.Store(false)
 
 				rtaQueryBucket, err := m.collectProcessList(curCtx)
+
+				// A probe retried during collection can add a finding.
+				if change := m.newWarningsChange(); change != nil {
+					select {
+					case <-curCtx.Done():
+						return
+					case m.changes <- *change:
+					}
+				}
+
 				if err != nil {
 					m.l.Warnf("processlist collection failed: %v", err)
 					return
@@ -576,7 +593,26 @@ func enableRemedy(consumer string, consumerOn bool, instrument string, instrumen
 	return fmt.Sprintf("Enable %s (%s, or %s in the config)", pronoun, strings.Join(statements, "; "), strings.Join(config, " and "))
 }
 
-// warnUserf logs a startup finding and keeps it for the RUNNING status message.
+// runningChange reports RUNNING with every finding so far.
+func (m *MySQLRTA) runningChange() *agents.Change {
+	m.reportedWarnings = len(m.warnings)
+
+	return &agents.Change{
+		Status:        inventoryv1.AgentStatus_AGENT_STATUS_RUNNING,
+		StatusMessage: strings.Join(m.warnings, "\n"),
+	}
+}
+
+// newWarningsChange returns a RUNNING change when a finding was made since the last one, else nil.
+func (m *MySQLRTA) newWarningsChange() *agents.Change {
+	if len(m.warnings) == m.reportedWarnings {
+		return nil
+	}
+
+	return m.runningChange()
+}
+
+// warnUserf logs a finding and keeps it for the RUNNING status message.
 func (m *MySQLRTA) warnUserf(format string, args ...any) {
 	message := fmt.Sprintf(format, args...)
 	m.l.Warn(message)
@@ -718,18 +754,36 @@ func (m *MySQLRTA) checkMetadataLockInstrument(ctx context.Context) {
 	err := m.db.QueryRowContext(ctx,
 		"SELECT ENABLED FROM performance_schema.setup_instruments WHERE NAME = ?", metadataLockInstrument).Scan(&enabled)
 	if errors.Is(err, sql.ErrNoRows) {
+		m.metadataLockProbePending = false
 		m.metadataLocks.unsupported = true
 		m.warnUserf("This server has no %s instrument, so metadata lock waits cannot be detected", metadataLockInstrument)
 
 		return
 	}
-	if err != nil {
+
+	var mysqlErr *mysql.MySQLError
+	if errors.As(err, &mysqlErr) && permanentBlockingError(mysqlErr.Number) {
+		m.metadataLockProbePending = false
 		m.metadataLocks.unsupported = true
 		m.warnUserf("Could not read the %s instrument state, so metadata lock waits will not be collected: %v",
 			metadataLockInstrument, err)
 
 		return
 	}
+
+	// A possibly transient error leaves the source off until a later collection reads the instrument.
+	if err != nil {
+		m.metadataLockProbePending = true
+		if !m.metadataLockProbeFailing {
+			m.metadataLockProbeFailing = true
+			m.l.Warnf("Could not read the %s instrument state; will try again: %v", metadataLockInstrument, err)
+		}
+
+		return
+	}
+
+	m.metadataLockProbePending = false
+	m.metadataLockProbeFailing = false
 
 	if !strings.EqualFold(enabled, "YES") {
 		m.metadataLocks.unsupported = true
@@ -916,6 +970,10 @@ type lockEdge struct {
 	blockingMode       string
 	waitingEventID     sql.NullInt64
 	waitingQuery       string
+	// blockingPending marks blockingMode as a metadata lock the blocker is still waiting for.
+	blockingPending bool
+	// compatible marks a lock that does not hold the waiter up; the row still identifies the waiter.
+	compatible bool
 }
 
 // lockSource is one of the two independent ways a MySQL statement can be stuck.
@@ -996,15 +1054,17 @@ var metadataLockSource = lockSource{
 	scan: func(rows *sql.Rows) (*lockEdge, error) {
 		var edge lockEdge
 		var blockerTrxPicos sql.NullInt64
-		var requestedMode, blockingMode sql.NullString
+		var requestedMode, blockingMode, objectType sql.NullString
 		var blockingCommand, blockingUser, blockingQuery, lockedTable, waitingQuery sql.NullString
 
 		err := rows.Scan(new(sql.RawBytes), &edge.waitingConnID, &edge.blockingConnID, &requestedMode, &blockingMode,
 			&blockingCommand, &blockingUser, &blockerTrxPicos, &blockingQuery, &lockedTable,
-			&edge.waitingEventID, &waitingQuery)
+			&objectType, &edge.blockingPending, &edge.waitingEventID, &waitingQuery)
 		if err != nil {
 			return nil, err
 		}
+
+		edge.compatible = !metadataLockHoldsUp(objectType.String, requestedMode.String, blockingMode.String, edge.blockingPending)
 
 		edge.waitingQuery = waitingQuery.String
 
@@ -1031,9 +1091,14 @@ func (m *MySQLRTA) collectBlockingTransactionsOrWarn(ctx context.Context) *block
 		m.selectRowLockSource(ctx)
 	}
 
+	if m.metadataLockProbePending {
+		m.checkMetadataLockInstrument(ctx)
+	}
+
 	rowOK := m.rowLockSource.sql != "" &&
 		m.readLockSource(ctx, m.rowLockSource, &m.rowLocks, graph, waiting)
-	metadataOK := m.readLockSource(ctx, metadataLockSource, &m.metadataLocks, graph, waiting)
+	metadataOK := !m.metadataLockProbePending &&
+		m.readLockSource(ctx, metadataLockSource, &m.metadataLocks, graph, waiting)
 
 	if !rowOK && !metadataOK {
 		return nil
@@ -1169,7 +1234,7 @@ func (m *MySQLRTA) readLockEdges(ctx context.Context, source lockSource) (*sourc
 		}
 
 		// A background thread holding a metadata lock has no connection id; the waiter still counts.
-		if !edge.blockingConnID.Valid {
+		if edge.compatible || !edge.blockingConnID.Valid {
 			continue
 		}
 
@@ -1277,6 +1342,7 @@ func scanRow(rows *sql.Rows, columns []string) (map[string]any, error) {
 
 // coerceValue turns a raw value into nil, int64, float64 or string for native JSON types. Any
 // numeric-looking string becomes a number, so it is unfit for zero-padded ids or wide integers.
+// NaN and infinities stay strings: JSON has no number for them.
 func coerceValue(b sql.RawBytes) any {
 	if b == nil {
 		return nil
@@ -1290,7 +1356,7 @@ func coerceValue(b sql.RawBytes) any {
 	}
 
 	f, floatErr := strconv.ParseFloat(s, 64)
-	if floatErr == nil {
+	if floatErr == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
 		return f
 	}
 
@@ -1380,7 +1446,7 @@ func (m *MySQLRTA) buildQueryData(row map[string]any, graph *blockingGraph) *rta
 }
 
 // waitingStatementMatches reports whether row is the statement the lock graph saw waiting: by event
-// id when both have one, else by text prefix (the sources truncate differently), else assumed true.
+// id, else by text, else true.
 func waitingStatementMatches(row map[string]any, lock waiterLock) bool {
 	if row["statement_event_id"] != nil && lock.waitingEventID.Valid {
 		return mapInt(row, "statement_event_id") == lock.waitingEventID.Int64
@@ -1391,7 +1457,38 @@ func waitingStatementMatches(row map[string]any, lock waiterLock) bool {
 		return true
 	}
 
-	return strings.HasPrefix(statement, lock.waitingQuery) || strings.HasPrefix(lock.waitingQuery, statement)
+	if statement == lock.waitingQuery {
+		return true
+	}
+
+	shorter, longer := statement, lock.waitingQuery
+	if len(shorter) > len(longer) {
+		shorter, longer = longer, shorter
+	}
+
+	if !strings.HasPrefix(longer, shorter) {
+		return false
+	}
+
+	// Both sources cut at 1024 bytes, and one may drop a multibyte character split by the cut; any
+	// other shorter text is whole, and as a prefix would match WHERE id=1 against WHERE id=12.
+	if len(shorter) >= processlistInfoMaxLength {
+		return true
+	}
+
+	if len(shorter) <= processlistInfoMaxLength-utf8.UTFMax {
+		return false
+	}
+
+	// The longer text may itself end inside that character.
+	rest := longer[len(shorter):]
+	if !utf8.FullRuneInString(rest) {
+		return true
+	}
+
+	_, size := utf8.DecodeRuneInString(rest)
+
+	return size > 1 && len(shorter)+size > processlistInfoMaxLength
 }
 
 // mapString reads a column from the row as a string regardless of its scanned type.

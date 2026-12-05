@@ -14,7 +14,7 @@ export interface RealtimeSession {
   clusterName: string;
   startTime: string;
   status: RealtimeSessionStatus;
-  // Why the session failed to start, or what it cannot collect; never sent by older agents.
+  // Why the session failed to start or cannot run on its pmm-agent, or what it cannot collect.
   statusMessage?: string;
 }
 

@@ -29,9 +29,11 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
   ...props
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  // MUI does not expose its highlighted option to the row, where the cluster toggle lives.
-  const [highlightedOption, setHighlightedOption] =
-    useState<ServiceOption | null>(null);
+  // MUI reports only highlights the user makes, so this holds the cluster toggle's Space to them; the
+  // highlighted row itself is read from aria-activedescendant, which MUI also moves on its own.
+  const [keyboardHighlightId, setKeyboardHighlightId] = useState<string | null>(
+    null
+  );
   const services = 'sessions' in props ? props.sessions : props.services;
   const serviceOptions = useMemo(() => getServiceOptions(services), [services]);
   const selectedServices = useMemo(
@@ -71,19 +73,36 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
     onServiceIdsChange(serviceIds);
   };
 
-  // The keyboard never reaches the cluster row's onClick: MUI's Enter selection drops cluster
-  // options (see getServiceIds), and Space types into the input.
+  // The keyboard never reaches the cluster row's onClick (MUI's Enter drops cluster options, see
+  // getServiceIds); Space toggles an arrow-key row only while the search is empty, else types a space.
   const handleKeyDown = (
-    event: React.KeyboardEvent & { defaultMuiPrevented?: boolean }
+    event: React.KeyboardEvent<HTMLDivElement> & {
+      defaultMuiPrevented?: boolean;
+    }
   ) => {
     if (event.key !== 'Enter' && event.key !== ' ') {
       return;
     }
 
+    const input = event.target as HTMLInputElement;
+    const activeId = input.getAttribute('aria-activedescendant');
+    const optionId = activeId
+      ? input.ownerDocument.getElementById(activeId)?.dataset.optionId
+      : undefined;
+    const option = serviceOptions.find(({ id }) => id === optionId);
+
     if (
-      !highlightedOption ||
-      highlightedOption.type !== 'cluster' ||
-      isOptionDisabled(highlightedOption)
+      !isOpen ||
+      !option ||
+      option.type !== 'cluster' ||
+      isOptionDisabled(option)
+    ) {
+      return;
+    }
+
+    if (
+      event.key === ' ' &&
+      (keyboardHighlightId !== option.id || input.value !== '')
     ) {
       return;
     }
@@ -92,7 +111,7 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
     event.defaultMuiPrevented = true;
     event.preventDefault();
 
-    handleClusterToggle(highlightedOption);
+    handleClusterToggle(option);
   };
 
   return (
@@ -100,11 +119,18 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
       multiple
       open={isOpen}
       onOpen={() => setIsOpen(true)}
-      onClose={() => setIsOpen(false)}
+      onClose={() => {
+        setIsOpen(false);
+        setKeyboardHighlightId(null);
+      }}
       options={serviceOptions}
       value={selectedServices}
       onChange={handleServiceChange}
-      onHighlightChange={(_event, option) => setHighlightedOption(option)}
+      onHighlightChange={(_event, option, reason) =>
+        setKeyboardHighlightId(
+          option && reason === 'keyboard' ? option.id : null
+        )
+      }
       onKeyDown={handleKeyDown}
       getOptionLabel={(option) => option.label}
       // A cluster spanning technologies has no serviceType to derive its group from.
@@ -137,6 +163,7 @@ const ServicesAutocompleteInput: FC<ServicesAutocompleteInputProps> = ({
         <ServiceOptionComponent
           {...props}
           key={option.id}
+          data-option-id={option.id}
           option={option}
           selected={selected}
           disabled={isOptionDisabled(option)}

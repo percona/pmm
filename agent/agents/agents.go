@@ -30,9 +30,24 @@ import (
 // because perfschema digests strip comments and are cut at max_digest_length.
 const RTAQueryTag = "pmm_agent_rta"
 
-// IsRTAQuery reports whether a query or digest text is a MySQL Real-Time Analytics polling query.
+// rtaQueryPrefixes start the perfschema digest texts and slowlog fingerprints of the polling queries.
+var rtaQueryPrefixes = []string{
+	"SELECT ? AS `" + RTAQueryTag + "`",
+	"SELECT STRAIGHT_JOIN ? AS `" + RTAQueryTag + "`",
+	"select ? as " + RTAQueryTag,
+	"select straight_join ? as " + RTAQueryTag,
+}
+
+// IsRTAQuery reports whether a perfschema digest text or a slowlog query fingerprint is a MySQL
+// Real-Time Analytics polling query.
 func IsRTAQuery(query string) bool {
-	return strings.Contains(query, RTAQueryTag)
+	for _, prefix := range rtaQueryPrefixes {
+		if len(query) >= len(prefix) && strings.EqualFold(query[:len(prefix)], prefix) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Change represents built-in Agent status change and/or QAN collect request.

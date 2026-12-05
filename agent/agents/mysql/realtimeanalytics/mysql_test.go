@@ -28,7 +28,9 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/go-sql-driver/mysql"
+	"github.com/percona/go-mysql/query"
 	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -51,6 +53,23 @@ func TestCoerceValue(t *testing.T) {
 	emptyValue := coerceValue(sql.RawBytes(""))
 	assert.NotNil(t, emptyValue)
 	assert.Empty(t, emptyValue)
+
+	// ParseFloat accepts these, but JSON has no number for them.
+	for _, text := range []string{"NaN", "nan", "inf", "-Inf", "Infinity", "+infinity", "1e400"} {
+		assert.Equal(t, text, coerceValue(sql.RawBytes(text)), text)
+	}
+}
+
+func TestBuildQueryDataKeepsNonFiniteTextInRawJSON(t *testing.T) {
+	t.Parallel()
+
+	qd := (&MySQLRTA{l: logrus.NewEntry(logrus.New())}).buildQueryData(map[string]any{
+		"conn_id":           int64(1),
+		"current_statement": "SELECT 1",
+		"program_name":      coerceValue(sql.RawBytes("NaN")),
+	}, nil)
+	assert.Contains(t, qd.QueryRawJson, `"program_name": "NaN"`)
+	assert.Equal(t, "NaN", qd.GetMySqlPayload().GetProgramName())
 }
 
 func TestMapHelpers(t *testing.T) {
@@ -309,7 +328,7 @@ func metadataRows() *sqlmock.Rows {
 	return sqlmock.NewRows([]string{
 		"pmm_agent_rta", "waiting_conn_id", "blocking_conn_id", "requested_mode", "blocking_mode",
 		"blocking_command", "blocking_user", "blocker_trx_picos", "blocking_query", "locked_table",
-		"waiting_event_id", "waiting_query",
+		"object_type", "blocking_pending", "waiting_event_id", "waiting_query",
 	})
 }
 
@@ -426,7 +445,7 @@ func TestCollectBlockingTransactionsOrWarnStopsOnMissingTable(t *testing.T) {
 		Message: "Table 'performance_schema.data_lock_waits' doesn't exist",
 	})
 	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
-		AddRow(nil, 411, 409, "EXCLUSIVE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT 1", "db.t", nil, nil))
+		AddRow(nil, 411, 409, "EXCLUSIVE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT 1", "db.t", "TABLE", false, nil, nil))
 
 	graph := m.collectBlockingTransactionsOrWarn(t.Context())
 	require.NotNil(t, graph, "one dead source must not discard what the other found")
@@ -541,11 +560,14 @@ func TestCollectMetadataLockWaits(t *testing.T) {
 
 	m, mock := newMockedRTA(t)
 	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
-	// 409 holds SHARED_READ in an open transaction, 411's ALTER waits on it, 412 queues behind.
+	// 409 holds SHARED_READ; 411's ALTER holds SHARED_UPGRADABLE and waits for EXCLUSIVE; 412's
+	// SELECT queues behind that pending EXCLUSIVE, and its own request does not hold up the ALTER.
 	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
-		AddRow(nil, 411, 409, "EXCLUSIVE", "SHARED_READ", "Sleep", "u@h", 154_000_000_000_000, "SELECT COUNT(*) FROM t", "db.t", nil, nil).
-		AddRow(nil, 412, 409, "SHARED_READ", "SHARED_READ", "Sleep", "u@h", 154_000_000_000_000, "SELECT COUNT(*) FROM t", "db.t", nil, nil).
-		AddRow(nil, 412, 411, "SHARED_READ", "SHARED_UPGRADABLE", "Query", "u@h", 20_000_000_000_000, "ALTER TABLE t ADD COLUMN c INT", "db.t", nil, nil))
+		AddRow(nil, 411, 409, "EXCLUSIVE", "SHARED_READ", "Sleep", "u@h", 154_000_000_000_000, "SELECT COUNT(*) FROM t", "db.t", "TABLE", false, nil, nil).
+		AddRow(nil, 411, 412, "EXCLUSIVE", "SHARED_READ", "Query", "u@h", nil, "SELECT c FROM t", "db.t", "TABLE", true, nil, nil).
+		AddRow(nil, 412, 409, "SHARED_READ", "SHARED_READ", "Sleep", "u@h", 154_000_000_000_000, "SELECT COUNT(*) FROM t", "db.t", "TABLE", false, nil, nil).
+		AddRow(nil, 412, 411, "SHARED_READ", "SHARED_UPGRADABLE", "Query", "u@h", 20_000_000_000_000, "ALTER TABLE t ADD COLUMN c INT", "db.t", "TABLE", false, nil, nil).
+		AddRow(nil, 412, 411, "SHARED_READ", "EXCLUSIVE", "Query", "u@h", 20_000_000_000_000, "ALTER TABLE t ADD COLUMN c INT", "db.t", "TABLE", true, nil, nil))
 
 	graph := m.collectBlockingTransactionsOrWarn(t.Context())
 	require.NotNil(t, graph)
@@ -563,12 +585,49 @@ func TestCollectMetadataLockWaits(t *testing.T) {
 	assert.Equal(t, 154*time.Second, graph.blockers["411"][0].BlockerTransactionDuration.AsDuration())
 	assert.Equal(t, "SHARED_READ", graph.blockers["411"][0].BlockingLockMode)
 
-	// Only the head of the chain is a root: ending it is what frees the queue.
-	require.Len(t, graph.blockers["412"], 2)
-	assert.Equal(t, int64(409), graph.blockers["412"][0].BlockingConnId)
-	assert.True(t, graph.blockers["412"][0].Root)
-	assert.Equal(t, int64(411), graph.blockers["412"][1].BlockingConnId)
-	assert.False(t, graph.blockers["412"][1].Root, "the ALTER is itself waiting, so it is not the cause")
+	// The queued SELECT names the pending ALTER, not the compatible holder; the ALTER names 409,
+	// the root.
+	assert.True(t, graph.blockers["411"][0].Root)
+	require.Len(t, graph.blockers["412"], 1)
+	assert.Equal(t, int64(411), graph.blockers["412"][0].BlockingConnId)
+	assert.Equal(t, "EXCLUSIVE", graph.blockers["412"][0].BlockingLockMode, "the mode the ALTER waits for")
+	assert.False(t, graph.blockers["412"][0].Root, "the ALTER is itself waiting, so it is not the cause")
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestCollectMetadataLockWaitsSkipsCompatibleHolders(t *testing.T) {
+	t.Parallel()
+
+	m, mock := newMockedRTA(t)
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	// 409 runs LOCK TABLES t READ, 410 reads t in an open transaction, 411's UPDATE waits for
+	// SHARED_WRITE: only the LOCK TABLES conflicts with it.
+	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
+		AddRow(nil, 411, 409, "SHARED_WRITE", "SHARED_READ_ONLY", "Sleep", "u@h", nil, "LOCK TABLES t READ", "db.t", "TABLE", false, nil, nil).
+		AddRow(nil, 411, 410, "SHARED_WRITE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT c FROM t", "db.t", "TABLE", false, nil, nil))
+
+	graph := m.collectBlockingTransactionsOrWarn(t.Context())
+	require.NotNil(t, graph)
+	assert.Equal(t, "SHARED_WRITE", graph.waiters["411"].requestedMode)
+	require.Len(t, graph.blockers["411"], 1)
+	assert.Equal(t, int64(409), graph.blockers["411"][0].BlockingConnId)
+	assert.True(t, graph.blockers["411"][0].Root)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestCollectMetadataLockWaitsKeepsAWaiterWithOnlyCompatibleLocks(t *testing.T) {
+	t.Parallel()
+
+	m, mock := newMockedRTA(t)
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	// The lock that held 411 up was released between the server's check and this read.
+	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
+		AddRow(nil, 411, 410, "SHARED_WRITE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT c FROM t", "db.t", "TABLE", false, nil, nil))
+
+	graph := m.collectBlockingTransactionsOrWarn(t.Context())
+	require.NotNil(t, graph)
+	assert.Contains(t, graph.waiters, "411", "a pending request still marks its statement as waiting")
+	assert.Empty(t, graph.blockers["411"])
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -581,7 +640,7 @@ func TestCollectBlockingTransactionsKeepsLockTypesApart(t *testing.T) {
 	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows().
 		AddRow(nil, 411, 409, 1_000_000, 2_000_000, "Sleep", "u@h", "SELECT 1", "db.t", "PRIMARY", "X,REC_NOT_GAP", "X,REC_NOT_GAP", nil, nil))
 	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
-		AddRow(nil, 411, 500, "EXCLUSIVE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT 2", "db.t", nil, nil))
+		AddRow(nil, 411, 500, "EXCLUSIVE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT 2", "db.t", "TABLE", false, nil, nil))
 
 	graph := m.collectBlockingTransactionsOrWarn(t.Context())
 	require.NotNil(t, graph)
@@ -760,9 +819,10 @@ func TestCurrentQueriesSQLIsBounded(t *testing.T) {
 	assert.Less(t, limitAt, selAt, "the limit must sit inside the derived table, not after the whole query")
 	assert.Equal(t, 1, strings.Count(query, "LIMIT "), "exactly one limit, and it is the derived table's")
 	// Latency is NULL on stock MariaDB, so PROCESSLIST_TIME must come before the connection id:
-	// sorting by id alone would truncate away the newest connections of a pile-up.
+	// sorting by id alone would truncate away the newest connections of a pile-up. A finished
+	// statement's timer is stale, so it must not rank a long-running statement low.
 	assert.Contains(t, query,
-		"ORDER BY COALESCE(s.TIMER_WAIT, 0) DESC, COALESCE(t.PROCESSLIST_TIME, 0) DESC, t.PROCESSLIST_ID")
+		"ORDER BY IF(s.END_EVENT_ID IS NULL, COALESCE(s.TIMER_WAIT, 0), 0) DESC, COALESCE(t.PROCESSLIST_TIME, 0) DESC, t.PROCESSLIST_ID")
 	// The outer query repeats the filter in case a statement finishes between the two reads.
 	assert.Contains(t, query, "WHERE pps.PROCESSLIST_INFO IS NOT NULL")
 }
@@ -841,7 +901,7 @@ func TestBlockerWithoutConnectionIdStillReportsTheWait(t *testing.T) {
 	// A metadata lock held by a background thread has no connection id to report.
 	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
 	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
-		AddRow(nil, 411, nil, "EXCLUSIVE", "SHARED_READ", "Daemon", "sql/main", nil, nil, "db.t", nil, nil))
+		AddRow(nil, 411, nil, "EXCLUSIVE", "SHARED_READ", "Daemon", "sql/main", nil, nil, "db.t", "TABLE", false, nil, nil))
 
 	graph := m.collectBlockingTransactionsOrWarn(t.Context())
 	require.NotNil(t, graph)
@@ -864,7 +924,7 @@ func TestFailedSourceLeavesNothingBehind(t *testing.T) {
 		AddRow(nil, 412, 409, 1_000_000, 2_000_000, "Sleep", "u@h", "SELECT 1", "db.t", "PRIMARY", "X", "X", nil, nil).
 		RowError(1, errors.New("connection reset")))
 	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
-		AddRow(nil, 411, 500, "EXCLUSIVE", "SHARED_READ", "Query", "u@h", nil, "ALTER TABLE t", "db.t", nil, nil))
+		AddRow(nil, 411, 500, "EXCLUSIVE", "SHARED_READ", "Query", "u@h", nil, "ALTER TABLE t", "db.t", "TABLE", false, nil, nil))
 
 	graph := m.collectBlockingTransactionsOrWarn(t.Context())
 	require.NotNil(t, graph)
@@ -907,6 +967,105 @@ func TestMetadataLockInstrumentUnreadableDoesNotStopTheAgent(t *testing.T) {
 
 	m.checkMetadataLockInstrument(t.Context())
 	assert.True(t, m.metadataLocks.unsupported)
+
+	// A missing grant stays missing, so collections neither probe again nor read metadata_locks.
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	assert.NotNil(t, m.collectBlockingTransactionsOrWarn(t.Context()))
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestMetadataLockInstrumentProbeRetriesATransientError(t *testing.T) {
+	t.Parallel()
+
+	m, mock := newMockedRTA(t)
+	// The startup probes share one budget; running out of it says nothing about the instrument.
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnError(context.DeadlineExceeded)
+
+	m.checkMetadataLockInstrument(t.Context())
+	assert.False(t, m.metadataLocks.unsupported, "a transient error must not disable the source for good")
+	assert.Empty(t, m.warnings)
+
+	// The next collection probes again before the metadata source is trusted; it fails once more.
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnError(context.DeadlineExceeded)
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	graph := m.collectBlockingTransactionsOrWarn(t.Context())
+	require.NotNil(t, graph)
+	assert.False(t, graph.complete, "with the instrument state unknown, absence proves nothing")
+
+	// Once the probe answers, metadata locks are read in the same collection.
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnRows(sqlmock.NewRows([]string{"ENABLED"}).AddRow("YES"))
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows())
+	graph = m.collectBlockingTransactionsOrWarn(t.Context())
+	require.NotNil(t, graph)
+	assert.True(t, graph.complete)
+
+	// After that the instrument is not probed again.
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows())
+	assert.NotNil(t, m.collectBlockingTransactionsOrWarn(t.Context()))
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestMetadataLockQueryFailureAfterAProbeOutageIsWarned(t *testing.T) {
+	t.Parallel()
+
+	m, mock := newMockedRTA(t)
+	logger, hook := logrustest.NewNullLogger()
+	m.l = logrus.NewEntry(logger)
+
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnError(context.DeadlineExceeded)
+	m.checkMetadataLockInstrument(t.Context())
+
+	// The probe recovers, then metadata_locks itself fails: that outage is warned on its own.
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnRows(sqlmock.NewRows([]string{"ENABLED"}).AddRow("YES"))
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	mock.ExpectQuery("metadata_locks").WillReturnError(errors.New("invalid connection"))
+	hook.Reset()
+	graph := m.collectBlockingTransactionsOrWarn(t.Context())
+	require.NotNil(t, graph)
+	assert.False(t, graph.complete)
+	require.NoError(t, mock.ExpectationsWereMet())
+
+	entry := hook.LastEntry()
+	require.NotNil(t, entry)
+	assert.Equal(t, logrus.WarnLevel, entry.Level)
+	assert.Equal(t, "metadata lock details are unavailable: failed to query the metadata lock wait graph: invalid connection", entry.Message)
+}
+
+func TestMetadataLockInstrumentProbeRetryCanFindItDisabled(t *testing.T) {
+	t.Parallel()
+
+	m, mock := newMockedRTA(t)
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnError(errors.New("invalid connection"))
+	m.checkMetadataLockInstrument(t.Context())
+	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, m.runningChange().Status)
+	assert.Nil(t, m.newWarningsChange(), "a transient error is not a finding")
+
+	mock.ExpectQuery("setup_instruments").WithArgs(metadataLockInstrument).
+		WillReturnRows(sqlmock.NewRows([]string{"ENABLED"}).AddRow("NO"))
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	graph := m.collectBlockingTransactionsOrWarn(t.Context())
+	require.NotNil(t, graph)
+	assert.False(t, graph.complete)
+	assert.True(t, m.metadataLocks.unsupported)
+
+	// The finding reaches the session's status message, once.
+	change := m.newWarningsChange()
+	require.NotNil(t, change)
+	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, change.Status)
+	assert.Contains(t, change.StatusMessage, "The "+metadataLockInstrument+" instrument is disabled")
+	assert.Nil(t, m.newWarningsChange())
+
+	// Disabled is permanent: neither the probe nor metadata_locks runs again.
+	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows())
+	assert.NotNil(t, m.collectBlockingTransactionsOrWarn(t.Context()))
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -1614,6 +1773,9 @@ func TestWaitIsAttachedOnlyToTheStatementThatWaited(t *testing.T) {
 	t.Parallel()
 
 	const update = "UPDATE sbtest1 SET k=k+1 WHERE id=1"
+	// Offset by one byte so that an "é" straddles the 1024-byte cut.
+	longUpdate := "UPDATE sbtest1 SET c='x" + strings.Repeat("é", 600) + "' WHERE id=1"
+	longASCII := "UPDATE sbtest1 SET c='" + strings.Repeat("x", 1000) + "' WHERE id=1"
 
 	for _, tc := range []struct {
 		name     string
@@ -1655,11 +1817,58 @@ func TestWaitIsAttachedOnlyToTheStatementThatWaited(t *testing.T) {
 			expected: rtav1.BlockedStatus_BLOCKED_STATUS_BLOCKED,
 		},
 		{
-			// The processlist and INNODB_TRX cut a long statement at different lengths.
+			// Both sources cut a long statement at 1024 bytes.
 			name:     "TruncatedText",
-			row:      map[string]any{"conn_id": int64(411), "current_statement": update},
-			graph:    waitOnConnection411(sql.NullInt64{}, update[:12]),
+			row:      map[string]any{"conn_id": int64(411), "current_statement": longUpdate[:1024]},
+			graph:    waitOnConnection411(sql.NullInt64{}, longUpdate[:1024]),
 			expected: rtav1.BlockedStatus_BLOCKED_STATUS_BLOCKED,
+		},
+		{
+			// A cut through a multibyte character can leave one source a few bytes shorter.
+			name:     "TruncatedTextSplitCharacter",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": longUpdate[:1024]},
+			graph:    waitOnConnection411(sql.NullInt64{}, longUpdate[:1023]),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_BLOCKED,
+		},
+		{
+			name:     "TruncatedTextSplitCharacterAgainstTheWholeStatement",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": longUpdate},
+			graph:    waitOnConnection411(sql.NullInt64{}, longUpdate[:1023]),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_BLOCKED,
+		},
+		{
+			// Within a character of the limit, but the next byte is ASCII, so nothing was dropped.
+			name:     "WholeStatementNearTheLimit",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": longASCII[:1021]},
+			graph:    waitOnConnection411(sql.NullInt64{}, longASCII),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_UNATTRIBUTED,
+		},
+		{
+			// A whole statement that happens to start another is a different statement.
+			name:     "PrefixOfADifferentStatement",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": update},
+			graph:    waitOnConnection411(sql.NullInt64{}, update+"2"),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_UNATTRIBUTED,
+		},
+		{
+			name:     "PrefixOfADifferentStatementReversed",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": update + "2"},
+			graph:    waitOnConnection411(sql.NullInt64{}, update),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_UNATTRIBUTED,
+		},
+		{
+			// Far from the limit, so a text ending inside a character was not cut by it.
+			name:     "ShortPrefixOfAnIncompleteCharacter",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": update},
+			graph:    waitOnConnection411(sql.NullInt64{}, update+"\xc3"),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_UNATTRIBUTED,
+		},
+		{
+			// Short of the limit by more than a split character, so the text is whole.
+			name:     "ShortPrefixOfALongStatement",
+			row:      map[string]any{"conn_id": int64(411), "current_statement": longUpdate[:1024]},
+			graph:    waitOnConnection411(sql.NullInt64{}, longUpdate[:1000]),
+			expected: rtav1.BlockedStatus_BLOCKED_STATUS_UNATTRIBUTED,
 		},
 		{
 			// The source that answered saw this connection wait, even with the other one missing.
@@ -1703,7 +1912,7 @@ func TestLockEdgesCarryTheWaitingStatement(t *testing.T) {
 	mock.ExpectQuery("data_lock_waits").WillReturnRows(blockingRows().
 		AddRow(nil, 411, 409, 1_500_000, 2_000_000, "Sleep", "u@h", "SELECT 1 FOR UPDATE", "db.t", "PRIMARY", "X", "X", 900, "UPDATE t SET v=1"))
 	mock.ExpectQuery("metadata_locks").WillReturnRows(metadataRows().
-		AddRow(nil, 412, 409, "SHARED_WRITE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT 1", "db.t", 950, "INSERT INTO t VALUES (1)"))
+		AddRow(nil, 412, 409, "SHARED_WRITE", "SHARED_READ", "Sleep", "u@h", nil, "SELECT 1", "db.t", "TABLE", false, 950, "INSERT INTO t VALUES (1)"))
 
 	graph := m.collectBlockingTransactionsOrWarn(t.Context())
 	require.NotNil(t, graph)
@@ -1733,17 +1942,23 @@ func TestEveryPollingQueryIsTagged(t *testing.T) {
 	// perfschema digests strip comments, so the tag must survive as an identifier.
 	digestLike := regexp.MustCompile(`/\*.*?\*/`)
 
-	for name, query := range map[string]string{
+	for name, text := range map[string]string{
 		"statements": currentQueriesSQLTemplate,
 		"row locks":  blockingTransactionsSQL,
 		"innodb":     innodbLockWaitsSQL,
 		"metadata":   metadataLockWaitsSQL,
 	} {
-		assert.Contains(t, query, "/* pmm-agent:rta */", name)
-		assert.True(t, agents.IsRTAQuery(digestLike.ReplaceAllString(query, "")), "%s must stay recognisable without its comment", name)
+		assert.Contains(t, text, "/* pmm-agent:rta */", name)
+		// TestIsRTAQuery covers the digest texts MySQL records for these heads.
+		head := strings.Join(strings.Fields(digestLike.ReplaceAllString(text, "")), " ")
+		assert.True(t, strings.HasPrefix(head, "SELECT NULL AS pmm_agent_rta,") ||
+			strings.HasPrefix(head, "SELECT STRAIGHT_JOIN NULL AS pmm_agent_rta,"), "%s must start like a recognised digest", name)
+		// The slowlog QAN agent checks the fingerprint.
+		assert.True(t, agents.IsRTAQuery(query.Fingerprint(text)), "%s must stay recognisable as a fingerprint", name)
 	}
 
 	assert.False(t, agents.IsRTAQuery("SELECT THREAD_ID FROM performance_schema.threads t"))
+	assert.False(t, agents.IsRTAQuery("SELECT pmm_agent_rta FROM t"), "an application query may use the tag as an identifier")
 }
 
 func TestQueryTagIsTheFirstColumn(t *testing.T) {

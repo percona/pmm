@@ -61,6 +61,7 @@ const StatusMessageTooltip: FC<{
       direction="row"
       alignItems="center"
       gap={0.5}
+      tabIndex={0}
       data-testid="session-status-message"
     >
       {children}
