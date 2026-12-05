@@ -323,10 +323,8 @@ func SaveAdreProvisioning(q reform.DBTX, p *AdreProvisioning) error {
 		lastRender = *p.LastRenderAt
 	}
 	// Order matches the placeholders $1..$7 below.
-	enc, err := encryptSecrets("adre_provisioning", []string{
-		"holmes_api_key", "pmm_sa_token", "servicenow_api_key", "servicenow_client_token", "slack_bot_token", "slack_app_token",
-		"alert_webhook_secret",
-	}, p.HolmesAPIKey, p.PMMSAToken, p.ServiceNowAPIKey, p.ServiceNowClientToken, p.SlackBotToken, p.SlackAppToken,
+	enc, err := encryptSecrets("adre_provisioning", adreProvisioningSecretColumns,
+		p.HolmesAPIKey, p.PMMSAToken, p.ServiceNowAPIKey, p.ServiceNowClientToken, p.SlackBotToken, p.SlackAppToken,
 		p.AlertWebhookSecret)
 	if err != nil {
 		return errors.Wrap(err, "failed to encrypt adre_provisioning secrets")

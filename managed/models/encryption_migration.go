@@ -442,6 +442,15 @@ func migrateEncryption(q *reform.Querier, params migrationParams) error {
 			len(lost), errors.Join(lost...), encryption.LegacyBackupKeyPath(encryption.DefaultKeyPath()))
 	}
 
+	// on the first start after an upgrade the cipher still reads legacy ciphertext, see initDefaultCipher
+	n, err := reencryptAdreSecrets(q, cipher)
+	if err != nil {
+		return err
+	}
+	if n != 0 {
+		logrus.Infof("Re-encrypted %d stored Assistant secret(s).", n)
+	}
+
 	if writeCheck {
 		return writeKeyCheck(q, cipher)
 	}
