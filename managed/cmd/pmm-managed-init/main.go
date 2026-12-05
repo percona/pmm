@@ -41,6 +41,17 @@ func main() {
 	if on, _ := strconv.ParseBool(os.Getenv("PMM_TRACE")); on {
 		logrus.SetLevel(logrus.TraceLevel)
 	}
+
+	// The entrypoint runs this step before supervisord starts; see runSecrets.
+	if len(os.Args) > 1 && os.Args[1] == "secrets" {
+		err := runSecrets()
+		if err != nil {
+			logrus.Errorf("Credentials error: %s", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	envSettings, errs, warns := envvars.ParseEnvVars(os.Environ())
 	disableInternalClickhouse, _ := strconv.ParseBool(os.Getenv("PMM_DISABLE_BUILTIN_CLICKHOUSE"))
 	clickHouseConfig, err := clickhouse.GetClickHouseConfig(os.Getenv(env.ClickHouseConfig))
@@ -98,7 +109,7 @@ func main() {
 // All nodes of an HA cluster share one PostgreSQL database but keep their own key file, so
 // letting a node generate its own key leaves it unable to decrypt rows written by the others.
 func checkHAEncryptionKey() error {
-	path := encryption.KeyPath()
+	path := encryption.DefaultKeyPath()
 
 	info, err := os.Stat(path)
 	switch {

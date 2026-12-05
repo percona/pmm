@@ -54,8 +54,8 @@ func TestConnectionRequestUsesExporterConnectionTimeout(t *testing.T) {
 	agent := &models.Agent{
 		AgentType:  models.MySQLdExporterType,
 		PMMAgentID: new("pmm-agent-id"),
-		Username:   new("pmm-agent"),
-		Password:   new("password"),
+		Username:   new(models.AgentUsername("pmm-agent")),
+		Password:   new(models.AgentPassword("password")),
 		ExporterOptions: models.ExporterOptions{
 			ConnectionTimeout: new(connectionTimeout),
 		},
@@ -131,8 +131,7 @@ func TestConnectionRequestDialTimeoutPostgreSQLCloudDefaults(t *testing.T) {
 		expectNodeQuery(mock, "node-id", models.RemoteRDSNodeType)
 
 		service := &models.Service{
-			ServiceType: models.PostgreSQLServiceType,
-			NodeID:      "node-id",
+			NodeID: "node-id",
 		}
 		agent := &models.Agent{
 			AgentType: models.PostgresExporterType,
@@ -175,8 +174,8 @@ func TestConnectionRequestDialTimeoutMySQLCloudDefaults(t *testing.T) {
 			agent := &models.Agent{
 				AgentType:  models.MySQLdExporterType,
 				PMMAgentID: new("pmm-agent-id"),
-				Username:   new("pmm-agent"),
-				Password:   new("password"),
+				Username:   new(models.AgentUsername("pmm-agent")),
+				Password:   new(models.AgentPassword("password")),
 			}
 
 			request, err := connectionRequest(db.Querier, service, agent)
@@ -259,8 +258,8 @@ func newValkeyTLSRequestFixture(t *testing.T) valkeyTLSRequestFixture {
 		agent: &models.Agent{
 			AgentType:     models.ValkeyExporterType,
 			PMMAgentID:    new("pmm-agent-id"),
-			Username:      new("pmm-agent"),
-			Password:      new("password"),
+			Username:      new(models.AgentUsername("pmm-agent")),
+			Password:      new(models.AgentPassword("password")),
 			TLS:           true,
 			TLSSkipVerify: true,
 			ValkeyOptions: models.ValkeyOptions{SSLCa: "ca-pem"},

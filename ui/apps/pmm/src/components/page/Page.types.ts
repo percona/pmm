@@ -15,10 +15,13 @@ export interface PageProps extends PropsWithChildren {
    */
   maxWidth?: PageContainerMaxWidth;
   /**
-   * @deprecated Use `maxWidth="full"` instead. Kept as an alias that maps to
-   * `maxWidth="full"` when `maxWidth` is not set.
+   * Full-height app layout for pages that scroll their own content (Assistant, Logs, native QAN):
+   * full width, little padding, no page scroll and no footer.
    */
   fullWidth?: boolean;
+  // caps the page to the viewport height so its content scrolls internally
+  // (instead of the whole page scrolling); for full-height table pages
+  fillViewport?: boolean;
   /**
    * Background the page paints behind its content. A plain content page sits
    * on `'paper'`. A page composed of cards opts out with `'canvas'`, where

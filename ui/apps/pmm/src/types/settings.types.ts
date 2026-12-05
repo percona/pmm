@@ -1,8 +1,11 @@
+import { Severity } from './severity.types';
+
 export interface ReadonlySettings {
   updatesEnabled: boolean;
   telemetryEnabled: boolean;
   advisorEnabled: boolean;
   alertingEnabled: boolean;
+  nativeQanEnabled: boolean;
   pmmPublicAddress: string;
   backupManagementEnabled: boolean;
   azurediscoverEnabled: boolean;
@@ -17,10 +20,9 @@ export interface MetricsResolutions {
   lr: string;
 }
 
-export interface AdvisorRunIntervals {
-  rareInterval: string;
-  standardInterval: string;
-  frequentInterval: string;
+/** common.StringArray — lets the API tell an unset list from one cleared to empty. */
+export interface StringArray {
+  values: string[];
 }
 
 export interface GetReadonlySettingsResponse {
@@ -28,14 +30,30 @@ export interface GetReadonlySettingsResponse {
 }
 
 export interface Settings extends ReadonlySettings {
+  updateSnoozeDuration?: string;
   metricsResolutions?: MetricsResolutions;
   dataRetention?: string;
   sshKey?: string;
   awsPartitions?: string[];
-  advisorRunIntervals?: AdvisorRunIntervals;
+  advisorHistoryRetention?: string;
+  advisorNotificationsEnabled?: boolean;
+  advisorNotificationSeverities?: Severity[];
+  advisorNotificationEmailAddresses?: string[];
   telemetrySummaries?: string[];
   enableInternalPgQan?: boolean;
   defaultRoleId?: number;
+  otel?: OtelSettings;
+}
+
+export interface OtelSettings {
+  collectorEnabled?: boolean;
+  collector_enabled?: boolean;
+  logsRetentionDays?: number;
+  logs_retention_days?: number;
+  tracesRetentionDays?: number;
+  traces_retention_days?: number;
+  metricsRetentionDays?: number;
+  metrics_retention_days?: number;
 }
 
 /** Payload for PUT /server/settings - partial updates supported */
@@ -47,13 +65,23 @@ export interface UpdateSettingsPayload {
   enableTelemetry?: boolean;
   enableAlerting?: boolean;
   enableAdvisor?: boolean;
-  advisorRunIntervals?: AdvisorRunIntervals;
+  advisorHistoryRetention?: string;
+  enableAdvisorNotifications?: boolean;
+  advisorNotificationSeverities?: Severity[];
+  advisorNotificationEmailAddresses?: StringArray;
   enableBackupManagement?: boolean;
   enableAzurediscover?: boolean;
   enableUpdates?: boolean;
   enableAccessControl?: boolean;
   enableInternalPgQan?: boolean;
+  enableNativeQan?: boolean;
   awsPartitions?: string[];
+  otel?: {
+    collectorEnabled?: boolean;
+    logsRetentionDays?: number;
+    tracesRetentionDays?: number;
+    metricsRetentionDays?: number;
+  };
   enableOm?: boolean;
 }
 

@@ -13,13 +13,44 @@ import {
   PMM_SERVICENOW_SETTINGS_PATH,
   EXTENSIONS_ATW_PATH,
   EXTENSIONS_MYSQL_BACKUPS_PATH,
+  EXTENSIONS_PATH,
   OM_PATH,
 } from 'lib/constants';
 import { RealtimeSessionsPage } from 'pages/rta/sessions';
-import { Redirect, SettingsRedirect } from 'components/redirect';
+import {
+  EditServiceRedirect,
+  InventoryRedirect,
+  Redirect,
+  SettingsRedirect,
+  advisorsRedirects,
+} from 'components/redirect';
+import {
+  Agents,
+  EditService,
+  Inventory,
+  Nodes,
+  Services,
+} from 'pages/inventory';
 import RealtimeOverviewPage from 'pages/rta/overview/RealtimeOverview';
 import RealtimeTab from 'pages/rta/tab/RealtimeTab';
+import AdrePage from 'pages/adre/AdrePage';
+import AdreUsagePage from 'pages/adre/AdreUsagePage';
+import AdreSettingsPage from 'pages/configuration/AdreSettingsPage';
+import AdreDeploymentPage from 'pages/configuration/AdreDeploymentPage';
+import InvestigationsListPage from 'pages/investigations/InvestigationsListPage';
+import InvestigationDetailPage from 'pages/investigations/InvestigationDetailPage';
+import QanPage from 'pages/qan/QanPage';
+import QanAiInsightsPage from 'pages/qan/QanAiInsightsPage';
+import { PersistedFilters } from 'components/persisted-filters';
+import { AdvisorsList } from 'pages/advisors';
+import { CHECK_FILTER_PARAMS } from 'pages/advisors/AdvisorsList.constants';
+import { AdvisorInsights } from 'pages/advisors/insights';
+import { INSIGHT_FILTER_PARAMS } from 'pages/advisors/insights/AdvisorInsights.filters';
+import { AdvisorRuns } from 'pages/advisors/runs';
+import { RUN_FILTER_PARAMS } from 'pages/advisors/runs/AdvisorRuns.filters';
+import { AdvisorScheduler } from 'pages/advisors/scheduler';
 import { AlertsPage } from 'pages/alerting/status';
+import { LogsPage } from 'pages/logs/LogsPage';
 import { AtwApp } from '@pmm-extensions/plugins-atw';
 import { OmApp } from '@pmm/plugins-om';
 import { OmPage } from 'om/OmPage';
@@ -29,6 +60,8 @@ import {
   isMysqlRestorePluginName,
 } from './extensions/mysql-backups/restoreExecuteConfirm';
 import { ExtensionsPage } from './extensions/ExtensionsPage';
+import { ExtensionsAppRoute } from './extensions/ExtensionsAppRoute';
+import { ExtensionsAppGuard } from './extensions/ExtensionsAppGuard';
 
 // Route paths below are relative to the `PMM_NEW_NAV_PATH` parent, while the
 // shared PMM Extensions constants are absolute (the nav and each plugin's `routeBase` need
@@ -75,6 +108,97 @@ const router = createBrowserRouter(
               element: <Settings />,
             },
             {
+              path: 'assistant',
+              element: <AdrePage />,
+            },
+            {
+              path: 'configuration/assistant/configuration',
+              element: <AdreSettingsPage />,
+            },
+            {
+              path: 'configuration/assistant/deployment',
+              element: <AdreDeploymentPage />,
+            },
+            {
+              path: 'configuration/assistant/usage',
+              element: <AdreUsagePage />,
+            },
+            // Earlier paths, kept so bookmarks and links keep working.
+            {
+              path: 'adre',
+              element: <Navigate to="/assistant" replace />,
+            },
+            {
+              path: 'adre/usage',
+              element: <Navigate to="/configuration/assistant/usage" replace />,
+            },
+            {
+              path: 'configuration/ai-assistant',
+              element: (
+                <Navigate to="/configuration/assistant/configuration" replace />
+              ),
+            },
+            {
+              path: 'configuration/ai-deployment',
+              element: (
+                <Navigate to="/configuration/assistant/deployment" replace />
+              ),
+            },
+            {
+              path: 'investigations',
+              element: <InvestigationsListPage />,
+            },
+            {
+              path: 'investigations/:id',
+              element: <InvestigationDetailPage />,
+            },
+            {
+              path: 'qan',
+              element: <QanPage />,
+            },
+            {
+              path: 'logs/:tab?',
+              element: <LogsPage />,
+            },
+            {
+              path: 'qan/ai-insights',
+              element: <QanAiInsightsPage />,
+            },
+            {
+              path: 'inventory',
+              children: [
+                {
+                  path: '',
+                  element: <Navigate to="services" replace />,
+                },
+                {
+                  element: <Inventory />,
+                  children: [
+                    {
+                      path: 'services',
+                      element: <Services />,
+                    },
+                    {
+                      path: 'nodes',
+                      element: <Nodes />,
+                    },
+                  ],
+                },
+                {
+                  path: 'services/:serviceId/agents',
+                  element: <Agents />,
+                },
+                {
+                  path: 'services/:serviceId/edit',
+                  element: <EditService />,
+                },
+                {
+                  path: 'nodes/:nodeId/agents',
+                  element: <Agents />,
+                },
+              ],
+            },
+            {
               path: 'rta',
               children: [
                 {
@@ -95,8 +219,51 @@ const router = createBrowserRouter(
                 },
               ],
             },
-            // PMM Extensions apps mounted as native routes. Both plugins compose their own
-            // <Routes>, so the paths are splats.
+            {
+              path: 'advisors',
+              children: [
+                {
+                  path: '',
+                  element: (
+                    <PersistedFilters
+                      storageKey="pmm-ui.advisors.catalog.filters"
+                      params={CHECK_FILTER_PARAMS}
+                    >
+                      <AdvisorsList />
+                    </PersistedFilters>
+                  ),
+                },
+                {
+                  path: 'insights',
+                  element: (
+                    <PersistedFilters
+                      storageKey="pmm-ui.advisors.insights.filters"
+                      params={INSIGHT_FILTER_PARAMS}
+                    >
+                      <AdvisorInsights />
+                    </PersistedFilters>
+                  ),
+                },
+                {
+                  path: 'runs',
+                  element: (
+                    <PersistedFilters
+                      storageKey="pmm-ui.advisors.runs.filters"
+                      params={RUN_FILTER_PARAMS}
+                    >
+                      <AdvisorRuns />
+                    </PersistedFilters>
+                  ),
+                },
+                {
+                  path: 'scheduler',
+                  element: <AdvisorScheduler />,
+                },
+              ],
+            },
+            // PMM Extensions apps mounted as native routes. Every plugin composes its own
+            // <Routes>, so the paths are splats. ExtensionsAppGuard keeps a disabled
+            // app's plugin from mounting.
             {
               // ATW ("Support diagnostics") is now incident-first: AtwApp
               // composes its own <Routes> (incident list at index, workspace at
@@ -110,7 +277,11 @@ const router = createBrowserRouter(
               path: `${relativeToNav(EXTENSIONS_ATW_PATH)}/*`,
               element: (
                 <ExtensionsPage>
-                  <AtwApp deliverySettingsPath={PMM_SERVICENOW_SETTINGS_PATH} />
+                  <ExtensionsAppGuard appKey="atw">
+                    <AtwApp
+                      deliverySettingsPath={PMM_SERVICENOW_SETTINGS_PATH}
+                    />
+                  </ExtensionsAppGuard>
                 </ExtensionsPage>
               ),
             },
@@ -142,12 +313,27 @@ const router = createBrowserRouter(
               // full path below the /pmm-ui basename.
               element: (
                 <ExtensionsPage>
-                  <SchemaDrivenPlugin
-                    pluginName="mysql_backups"
-                    routeBase={EXTENSIONS_MYSQL_BACKUPS_PATH}
-                    getTaskExecuteActions={getMysqlBackupsTaskExecuteActions}
-                    disableScheduling={isMysqlRestorePluginName}
-                  />
+                  <ExtensionsAppGuard appKey="mysql_backups">
+                    <SchemaDrivenPlugin
+                      pluginName="mysql_backups"
+                      routeBase={EXTENSIONS_MYSQL_BACKUPS_PATH}
+                      getTaskExecuteActions={getMysqlBackupsTaskExecuteActions}
+                      disableScheduling={isMysqlRestorePluginName}
+                    />
+                  </ExtensionsAppGuard>
+                </ExtensionsPage>
+              ),
+            },
+            {
+              // Any other schema-driven app the side-car lists, by slug. The
+              // dedicated routes above are static segments, so the router ranks
+              // them first and this never sees `atw` or `mysql-backups`.
+              path: `${relativeToNav(EXTENSIONS_PATH)}/:appSlug/*`,
+              element: (
+                <ExtensionsPage>
+                  <ExtensionsAppGuard>
+                    <ExtensionsAppRoute />
+                  </ExtensionsAppGuard>
                 </ExtensionsPage>
               ),
             },
@@ -160,6 +346,19 @@ const router = createBrowserRouter(
               path: 'graph/alerting/alerts',
               element: <Navigate to="/alerting/status" replace />,
             },
+            {
+              path: 'graph/inventory/*',
+              element: <InventoryRedirect />,
+            },
+            {
+              path: 'graph/edit-instance/:serviceId',
+              element: <EditServiceRedirect />,
+            },
+            {
+              path: 'edit-instance/:serviceId',
+              element: <EditServiceRedirect />,
+            },
+            ...advisorsRedirects,
             // Grafana routes are handled at the Main component level
             {
               path: 'graph/*',

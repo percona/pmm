@@ -14,6 +14,7 @@ import (
 	"github.com/go-openapi/runtime"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/swag"
+	"github.com/go-openapi/validate"
 )
 
 // ChangeSettingsReader is a Reader for the ChangeSettings structure.
@@ -222,24 +223,43 @@ type ChangeSettingsBody struct {
 	// Enable Query Analytics for PMM's internal PG database.
 	EnableInternalPgQAN *bool `json:"enable_internal_pg_qan,omitempty"`
 
-	// Enable OpenManager.
+	// Enable Operations for MongoDB.
 	EnableOM *bool `json:"enable_om,omitempty"`
 
-	// advisor run intervals
-	AdvisorRunIntervals *ChangeSettingsParamsBodyAdvisorRunIntervals `json:"advisor_run_intervals,omitempty"`
+	// A number of full days for Advisor check results history retention, i.e. a multiple of 24h: 2592000s, 43200m, 720h.
+	AdvisorHistoryRetention string `json:"advisor_history_retention,omitempty"`
+
+	// Enable Advisor email notifications.
+	EnableAdvisorNotifications *bool `json:"enable_advisor_notifications,omitempty"`
+
+	// Severities of the Advisor insights that are emailed. Empty leaves them unchanged.
+	AdvisorNotificationSeverities []*string `json:"advisor_notification_severities"`
+
+	// Enable native Query Analytics UI (Technical Preview).
+	EnableNativeQAN *bool `json:"enable_native_qan,omitempty"`
+
+	// advisor notification email addresses
+	AdvisorNotificationEmailAddresses *ChangeSettingsParamsBodyAdvisorNotificationEmailAddresses `json:"advisor_notification_email_addresses,omitempty"`
 
 	// aws partitions
 	AWSPartitions *ChangeSettingsParamsBodyAWSPartitions `json:"aws_partitions,omitempty"`
 
 	// metrics resolutions
 	MetricsResolutions *ChangeSettingsParamsBodyMetricsResolutions `json:"metrics_resolutions,omitempty"`
+
+	// otel
+	Otel *ChangeSettingsParamsBodyOtel `json:"otel,omitempty"`
 }
 
 // Validate validates this change settings body
 func (o *ChangeSettingsBody) Validate(formats strfmt.Registry) error {
 	var res []error
 
-	if err := o.validateAdvisorRunIntervals(formats); err != nil {
+	if err := o.validateAdvisorNotificationSeverities(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateAdvisorNotificationEmailAddresses(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -251,26 +271,69 @@ func (o *ChangeSettingsBody) Validate(formats strfmt.Registry) error {
 		res = append(res, err)
 	}
 
+	if err := o.validateOtel(formats); err != nil {
+		res = append(res, err)
+	}
+
 	if len(res) > 0 {
 		return errors.CompositeValidationError(res...)
 	}
 	return nil
 }
 
-func (o *ChangeSettingsBody) validateAdvisorRunIntervals(formats strfmt.Registry) error {
-	if swag.IsZero(o.AdvisorRunIntervals) { // not required
+var changeSettingsBodyAdvisorNotificationSeveritiesItemsEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["SEVERITY_UNSPECIFIED","SEVERITY_EMERGENCY","SEVERITY_ALERT","SEVERITY_CRITICAL","SEVERITY_ERROR","SEVERITY_WARNING","SEVERITY_NOTICE","SEVERITY_INFO","SEVERITY_DEBUG"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		changeSettingsBodyAdvisorNotificationSeveritiesItemsEnum = append(changeSettingsBodyAdvisorNotificationSeveritiesItemsEnum, v)
+	}
+}
+
+func (o *ChangeSettingsBody) validateAdvisorNotificationSeveritiesItemsEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, changeSettingsBodyAdvisorNotificationSeveritiesItemsEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *ChangeSettingsBody) validateAdvisorNotificationSeverities(formats strfmt.Registry) error {
+	if swag.IsZero(o.AdvisorNotificationSeverities) { // not required
 		return nil
 	}
 
-	if o.AdvisorRunIntervals != nil {
-		if err := o.AdvisorRunIntervals.Validate(formats); err != nil {
+	for i := 0; i < len(o.AdvisorNotificationSeverities); i++ {
+		if swag.IsZero(o.AdvisorNotificationSeverities[i]) { // not required
+			continue
+		}
+
+		// value enum
+		if err := o.validateAdvisorNotificationSeveritiesItemsEnum("body"+"."+"advisor_notification_severities"+"."+strconv.Itoa(i), "body", *o.AdvisorNotificationSeverities[i]); err != nil {
+			return err
+		}
+
+	}
+
+	return nil
+}
+
+func (o *ChangeSettingsBody) validateAdvisorNotificationEmailAddresses(formats strfmt.Registry) error {
+	if swag.IsZero(o.AdvisorNotificationEmailAddresses) { // not required
+		return nil
+	}
+
+	if o.AdvisorNotificationEmailAddresses != nil {
+		if err := o.AdvisorNotificationEmailAddresses.Validate(formats); err != nil {
 			ve := new(errors.Validation)
 			if stderrors.As(err, &ve) {
-				return ve.ValidateName("body" + "." + "advisor_run_intervals")
+				return ve.ValidateName("body" + "." + "advisor_notification_email_addresses")
 			}
 			ce := new(errors.CompositeError)
 			if stderrors.As(err, &ce) {
-				return ce.ValidateName("body" + "." + "advisor_run_intervals")
+				return ce.ValidateName("body" + "." + "advisor_notification_email_addresses")
 			}
 
 			return err
@@ -326,11 +389,34 @@ func (o *ChangeSettingsBody) validateMetricsResolutions(formats strfmt.Registry)
 	return nil
 }
 
+func (o *ChangeSettingsBody) validateOtel(formats strfmt.Registry) error {
+	if swag.IsZero(o.Otel) { // not required
+		return nil
+	}
+
+	if o.Otel != nil {
+		if err := o.Otel.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "otel")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "otel")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
 // ContextValidate validate this change settings body based on the context it is used
 func (o *ChangeSettingsBody) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
 	var res []error
 
-	if err := o.contextValidateAdvisorRunIntervals(ctx, formats); err != nil {
+	if err := o.contextValidateAdvisorNotificationEmailAddresses(ctx, formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -342,27 +428,31 @@ func (o *ChangeSettingsBody) ContextValidate(ctx context.Context, formats strfmt
 		res = append(res, err)
 	}
 
+	if err := o.contextValidateOtel(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
 	if len(res) > 0 {
 		return errors.CompositeValidationError(res...)
 	}
 	return nil
 }
 
-func (o *ChangeSettingsBody) contextValidateAdvisorRunIntervals(ctx context.Context, formats strfmt.Registry) error {
-	if o.AdvisorRunIntervals != nil {
+func (o *ChangeSettingsBody) contextValidateAdvisorNotificationEmailAddresses(ctx context.Context, formats strfmt.Registry) error {
+	if o.AdvisorNotificationEmailAddresses != nil {
 
-		if swag.IsZero(o.AdvisorRunIntervals) { // not required
+		if swag.IsZero(o.AdvisorNotificationEmailAddresses) { // not required
 			return nil
 		}
 
-		if err := o.AdvisorRunIntervals.ContextValidate(ctx, formats); err != nil {
+		if err := o.AdvisorNotificationEmailAddresses.ContextValidate(ctx, formats); err != nil {
 			ve := new(errors.Validation)
 			if stderrors.As(err, &ve) {
-				return ve.ValidateName("body" + "." + "advisor_run_intervals")
+				return ve.ValidateName("body" + "." + "advisor_notification_email_addresses")
 			}
 			ce := new(errors.CompositeError)
 			if stderrors.As(err, &ce) {
-				return ce.ValidateName("body" + "." + "advisor_run_intervals")
+				return ce.ValidateName("body" + "." + "advisor_notification_email_addresses")
 			}
 
 			return err
@@ -411,6 +501,30 @@ func (o *ChangeSettingsBody) contextValidateMetricsResolutions(ctx context.Conte
 			ce := new(errors.CompositeError)
 			if stderrors.As(err, &ce) {
 				return ce.ValidateName("body" + "." + "metrics_resolutions")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (o *ChangeSettingsBody) contextValidateOtel(ctx context.Context, formats strfmt.Registry) error {
+	if o.Otel != nil {
+
+		if swag.IsZero(o.Otel) { // not required
+			return nil
+		}
+
+		if err := o.Otel.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "otel")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "otel")
 			}
 
 			return err
@@ -674,8 +788,8 @@ type ChangeSettingsDefaultBodyDetailsItems0 struct {
 	// used with implementation specific semantics.
 	AtType string `json:"@type,omitempty"`
 
-	// change settings default body details items0
-	ChangeSettingsDefaultBodyDetailsItems0 map[string]any `json:"-"`
+	// change settings default body details items0 additional properties
+	ChangeSettingsDefaultBodyDetailsItems0AdditionalProperties map[string]any `json:"-"`
 }
 
 // UnmarshalJSON unmarshals this object with additional properties from JSON
@@ -737,7 +851,7 @@ func (o *ChangeSettingsDefaultBodyDetailsItems0) UnmarshalJSON(data []byte) erro
 			}
 			result[k] = toadd
 		}
-		o.ChangeSettingsDefaultBodyDetailsItems0 = result
+		o.ChangeSettingsDefaultBodyDetailsItems0AdditionalProperties = result
 	}
 
 	return nil
@@ -785,12 +899,12 @@ func (o ChangeSettingsDefaultBodyDetailsItems0) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 
-	if len(o.ChangeSettingsDefaultBodyDetailsItems0) == 0 { // no additional properties
+	if len(o.ChangeSettingsDefaultBodyDetailsItems0AdditionalProperties) == 0 { // no additional properties
 		return props, nil
 	}
 
 	// make JSON object for the additional properties
-	additional, err := json.Marshal(o.ChangeSettingsDefaultBodyDetailsItems0)
+	additional, err := json.Marshal(o.ChangeSettingsDefaultBodyDetailsItems0AdditionalProperties)
 	if err != nil {
 		return nil, err
 	}
@@ -990,25 +1104,44 @@ type ChangeSettingsOKBodySettings struct {
 	// Server process was started, and cannot be changed through ChangeSettings.
 	ExtensionsEnabled bool `json:"extensions_enabled,omitempty"`
 
-	// True if OpenManager is enabled.
+	// True if Operations for MongoDB is enabled.
 	OMEnabled bool `json:"om_enabled,omitempty"`
 
-	// advisor run intervals
-	AdvisorRunIntervals *ChangeSettingsOKBodySettingsAdvisorRunIntervals `json:"advisor_run_intervals,omitempty"`
+	// True if Advisor email notifications are enabled.
+	AdvisorNotificationsEnabled bool `json:"advisor_notifications_enabled,omitempty"`
+
+	// Severities of the Advisor insights that are emailed.
+	AdvisorNotificationSeverities []*string `json:"advisor_notification_severities"`
+
+	// Email addresses Advisor notifications are sent to.
+	AdvisorNotificationEmailAddresses []string `json:"advisor_notification_email_addresses"`
+
+	// Advisor check results history retention.
+	AdvisorHistoryRetention string `json:"advisor_history_retention,omitempty"`
+
+	// True if native Query Analytics UI is enabled (Technical Preview).
+	NativeQANEnabled bool `json:"native_qan_enabled,omitempty"`
 
 	// metrics resolutions
 	MetricsResolutions *ChangeSettingsOKBodySettingsMetricsResolutions `json:"metrics_resolutions,omitempty"`
+
+	// otel
+	Otel *ChangeSettingsOKBodySettingsOtel `json:"otel,omitempty"`
 }
 
 // Validate validates this change settings OK body settings
 func (o *ChangeSettingsOKBodySettings) Validate(formats strfmt.Registry) error {
 	var res []error
 
-	if err := o.validateAdvisorRunIntervals(formats); err != nil {
+	if err := o.validateAdvisorNotificationSeverities(formats); err != nil {
 		res = append(res, err)
 	}
 
 	if err := o.validateMetricsResolutions(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateOtel(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -1018,24 +1151,40 @@ func (o *ChangeSettingsOKBodySettings) Validate(formats strfmt.Registry) error {
 	return nil
 }
 
-func (o *ChangeSettingsOKBodySettings) validateAdvisorRunIntervals(formats strfmt.Registry) error {
-	if swag.IsZero(o.AdvisorRunIntervals) { // not required
+var changeSettingsOkBodySettingsAdvisorNotificationSeveritiesItemsEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["SEVERITY_UNSPECIFIED","SEVERITY_EMERGENCY","SEVERITY_ALERT","SEVERITY_CRITICAL","SEVERITY_ERROR","SEVERITY_WARNING","SEVERITY_NOTICE","SEVERITY_INFO","SEVERITY_DEBUG"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		changeSettingsOkBodySettingsAdvisorNotificationSeveritiesItemsEnum = append(changeSettingsOkBodySettingsAdvisorNotificationSeveritiesItemsEnum, v)
+	}
+}
+
+func (o *ChangeSettingsOKBodySettings) validateAdvisorNotificationSeveritiesItemsEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, changeSettingsOkBodySettingsAdvisorNotificationSeveritiesItemsEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *ChangeSettingsOKBodySettings) validateAdvisorNotificationSeverities(formats strfmt.Registry) error {
+	if swag.IsZero(o.AdvisorNotificationSeverities) { // not required
 		return nil
 	}
 
-	if o.AdvisorRunIntervals != nil {
-		if err := o.AdvisorRunIntervals.Validate(formats); err != nil {
-			ve := new(errors.Validation)
-			if stderrors.As(err, &ve) {
-				return ve.ValidateName("changeSettingsOk" + "." + "settings" + "." + "advisor_run_intervals")
-			}
-			ce := new(errors.CompositeError)
-			if stderrors.As(err, &ce) {
-				return ce.ValidateName("changeSettingsOk" + "." + "settings" + "." + "advisor_run_intervals")
-			}
+	for i := 0; i < len(o.AdvisorNotificationSeverities); i++ {
+		if swag.IsZero(o.AdvisorNotificationSeverities[i]) { // not required
+			continue
+		}
 
+		// value enum
+		if err := o.validateAdvisorNotificationSeveritiesItemsEnum("changeSettingsOk"+"."+"settings"+"."+"advisor_notification_severities"+"."+strconv.Itoa(i), "body", *o.AdvisorNotificationSeverities[i]); err != nil {
 			return err
 		}
+
 	}
 
 	return nil
@@ -1064,45 +1213,44 @@ func (o *ChangeSettingsOKBodySettings) validateMetricsResolutions(formats strfmt
 	return nil
 }
 
-// ContextValidate validate this change settings OK body settings based on the context it is used
-func (o *ChangeSettingsOKBodySettings) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
-	var res []error
-
-	if err := o.contextValidateAdvisorRunIntervals(ctx, formats); err != nil {
-		res = append(res, err)
+func (o *ChangeSettingsOKBodySettings) validateOtel(formats strfmt.Registry) error {
+	if swag.IsZero(o.Otel) { // not required
+		return nil
 	}
 
-	if err := o.contextValidateMetricsResolutions(ctx, formats); err != nil {
-		res = append(res, err)
-	}
-
-	if len(res) > 0 {
-		return errors.CompositeValidationError(res...)
-	}
-	return nil
-}
-
-func (o *ChangeSettingsOKBodySettings) contextValidateAdvisorRunIntervals(ctx context.Context, formats strfmt.Registry) error {
-	if o.AdvisorRunIntervals != nil {
-
-		if swag.IsZero(o.AdvisorRunIntervals) { // not required
-			return nil
-		}
-
-		if err := o.AdvisorRunIntervals.ContextValidate(ctx, formats); err != nil {
+	if o.Otel != nil {
+		if err := o.Otel.Validate(formats); err != nil {
 			ve := new(errors.Validation)
 			if stderrors.As(err, &ve) {
-				return ve.ValidateName("changeSettingsOk" + "." + "settings" + "." + "advisor_run_intervals")
+				return ve.ValidateName("changeSettingsOk" + "." + "settings" + "." + "otel")
 			}
 			ce := new(errors.CompositeError)
 			if stderrors.As(err, &ce) {
-				return ce.ValidateName("changeSettingsOk" + "." + "settings" + "." + "advisor_run_intervals")
+				return ce.ValidateName("changeSettingsOk" + "." + "settings" + "." + "otel")
 			}
 
 			return err
 		}
 	}
 
+	return nil
+}
+
+// ContextValidate validate this change settings OK body settings based on the context it is used
+func (o *ChangeSettingsOKBodySettings) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.contextValidateMetricsResolutions(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.contextValidateOtel(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
 	return nil
 }
 
@@ -1130,6 +1278,30 @@ func (o *ChangeSettingsOKBodySettings) contextValidateMetricsResolutions(ctx con
 	return nil
 }
 
+func (o *ChangeSettingsOKBodySettings) contextValidateOtel(ctx context.Context, formats strfmt.Registry) error {
+	if o.Otel != nil {
+
+		if swag.IsZero(o.Otel) { // not required
+			return nil
+		}
+
+		if err := o.Otel.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("changeSettingsOk" + "." + "settings" + "." + "otel")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("changeSettingsOk" + "." + "settings" + "." + "otel")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
 // MarshalBinary interface implementation
 func (o *ChangeSettingsOKBodySettings) MarshalBinary() ([]byte, error) {
 	if o == nil {
@@ -1141,49 +1313,6 @@ func (o *ChangeSettingsOKBodySettings) MarshalBinary() ([]byte, error) {
 // UnmarshalBinary interface implementation
 func (o *ChangeSettingsOKBodySettings) UnmarshalBinary(b []byte) error {
 	var res ChangeSettingsOKBodySettings
-	if err := swag.ReadJSON(b, &res); err != nil {
-		return err
-	}
-	*o = res
-	return nil
-}
-
-/*
-ChangeSettingsOKBodySettingsAdvisorRunIntervals AdvisorRunIntervals represents intervals between each run of Advisor checks.
-swagger:model ChangeSettingsOKBodySettingsAdvisorRunIntervals
-*/
-type ChangeSettingsOKBodySettingsAdvisorRunIntervals struct {
-	// Standard check interval.
-	StandardInterval string `json:"standard_interval,omitempty"`
-
-	// Interval for rare check runs.
-	RareInterval string `json:"rare_interval,omitempty"`
-
-	// Interval for frequent check runs.
-	FrequentInterval string `json:"frequent_interval,omitempty"`
-}
-
-// Validate validates this change settings OK body settings advisor run intervals
-func (o *ChangeSettingsOKBodySettingsAdvisorRunIntervals) Validate(formats strfmt.Registry) error {
-	return nil
-}
-
-// ContextValidate validates this change settings OK body settings advisor run intervals based on context it is used
-func (o *ChangeSettingsOKBodySettingsAdvisorRunIntervals) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
-	return nil
-}
-
-// MarshalBinary interface implementation
-func (o *ChangeSettingsOKBodySettingsAdvisorRunIntervals) MarshalBinary() ([]byte, error) {
-	if o == nil {
-		return nil, nil
-	}
-	return swag.WriteJSON(o)
-}
-
-// UnmarshalBinary interface implementation
-func (o *ChangeSettingsOKBodySettingsAdvisorRunIntervals) UnmarshalBinary(b []byte) error {
-	var res ChangeSettingsOKBodySettingsAdvisorRunIntervals
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}
@@ -1235,6 +1364,52 @@ func (o *ChangeSettingsOKBodySettingsMetricsResolutions) UnmarshalBinary(b []byt
 }
 
 /*
+ChangeSettingsOKBodySettingsOtel OtelSettings configures the server-side OTEL receiver and ClickHouse retention.
+swagger:model ChangeSettingsOKBodySettingsOtel
+*/
+type ChangeSettingsOKBodySettingsOtel struct {
+	// True if the OTEL collector on PMM Server is enabled (OTLP receiver → ClickHouse).
+	CollectorEnabled bool `json:"collector_enabled,omitempty"`
+
+	// TTL in days for otel.logs in ClickHouse.
+	LogsRetentionDays int32 `json:"logs_retention_days,omitempty"`
+
+	// TTL in days for otel.otel_traces in ClickHouse.
+	TracesRetentionDays int32 `json:"traces_retention_days,omitempty"`
+
+	// TTL in days for otel.otel_metrics_sum in ClickHouse.
+	MetricsRetentionDays int32 `json:"metrics_retention_days,omitempty"`
+}
+
+// Validate validates this change settings OK body settings otel
+func (o *ChangeSettingsOKBodySettingsOtel) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this change settings OK body settings otel based on context it is used
+func (o *ChangeSettingsOKBodySettingsOtel) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ChangeSettingsOKBodySettingsOtel) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ChangeSettingsOKBodySettingsOtel) UnmarshalBinary(b []byte) error {
+	var res ChangeSettingsOKBodySettingsOtel
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
 ChangeSettingsParamsBodyAWSPartitions A wrapper for a string array. This type allows to distinguish between an empty array and a null value.
 swagger:model ChangeSettingsParamsBodyAWSPartitions
 */
@@ -1272,32 +1447,26 @@ func (o *ChangeSettingsParamsBodyAWSPartitions) UnmarshalBinary(b []byte) error 
 }
 
 /*
-ChangeSettingsParamsBodyAdvisorRunIntervals AdvisorRunIntervals represents intervals between each run of Advisor checks.
-swagger:model ChangeSettingsParamsBodyAdvisorRunIntervals
+ChangeSettingsParamsBodyAdvisorNotificationEmailAddresses A wrapper for a string array. This type allows to distinguish between an empty array and a null value.
+swagger:model ChangeSettingsParamsBodyAdvisorNotificationEmailAddresses
 */
-type ChangeSettingsParamsBodyAdvisorRunIntervals struct {
-	// Standard check interval.
-	StandardInterval string `json:"standard_interval,omitempty"`
-
-	// Interval for rare check runs.
-	RareInterval string `json:"rare_interval,omitempty"`
-
-	// Interval for frequent check runs.
-	FrequentInterval string `json:"frequent_interval,omitempty"`
+type ChangeSettingsParamsBodyAdvisorNotificationEmailAddresses struct {
+	// values
+	Values []string `json:"values"`
 }
 
-// Validate validates this change settings params body advisor run intervals
-func (o *ChangeSettingsParamsBodyAdvisorRunIntervals) Validate(formats strfmt.Registry) error {
+// Validate validates this change settings params body advisor notification email addresses
+func (o *ChangeSettingsParamsBodyAdvisorNotificationEmailAddresses) Validate(formats strfmt.Registry) error {
 	return nil
 }
 
-// ContextValidate validates this change settings params body advisor run intervals based on context it is used
-func (o *ChangeSettingsParamsBodyAdvisorRunIntervals) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+// ContextValidate validates this change settings params body advisor notification email addresses based on context it is used
+func (o *ChangeSettingsParamsBodyAdvisorNotificationEmailAddresses) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
 	return nil
 }
 
 // MarshalBinary interface implementation
-func (o *ChangeSettingsParamsBodyAdvisorRunIntervals) MarshalBinary() ([]byte, error) {
+func (o *ChangeSettingsParamsBodyAdvisorNotificationEmailAddresses) MarshalBinary() ([]byte, error) {
 	if o == nil {
 		return nil, nil
 	}
@@ -1305,8 +1474,8 @@ func (o *ChangeSettingsParamsBodyAdvisorRunIntervals) MarshalBinary() ([]byte, e
 }
 
 // UnmarshalBinary interface implementation
-func (o *ChangeSettingsParamsBodyAdvisorRunIntervals) UnmarshalBinary(b []byte) error {
-	var res ChangeSettingsParamsBodyAdvisorRunIntervals
+func (o *ChangeSettingsParamsBodyAdvisorNotificationEmailAddresses) UnmarshalBinary(b []byte) error {
+	var res ChangeSettingsParamsBodyAdvisorNotificationEmailAddresses
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}
@@ -1350,6 +1519,52 @@ func (o *ChangeSettingsParamsBodyMetricsResolutions) MarshalBinary() ([]byte, er
 // UnmarshalBinary interface implementation
 func (o *ChangeSettingsParamsBodyMetricsResolutions) UnmarshalBinary(b []byte) error {
 	var res ChangeSettingsParamsBodyMetricsResolutions
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+ChangeSettingsParamsBodyOtel OtelSettings configures the server-side OTEL receiver and ClickHouse retention.
+swagger:model ChangeSettingsParamsBodyOtel
+*/
+type ChangeSettingsParamsBodyOtel struct {
+	// True if the OTEL collector on PMM Server is enabled (OTLP receiver → ClickHouse).
+	CollectorEnabled bool `json:"collector_enabled,omitempty"`
+
+	// TTL in days for otel.logs in ClickHouse.
+	LogsRetentionDays int32 `json:"logs_retention_days,omitempty"`
+
+	// TTL in days for otel.otel_traces in ClickHouse.
+	TracesRetentionDays int32 `json:"traces_retention_days,omitempty"`
+
+	// TTL in days for otel.otel_metrics_sum in ClickHouse.
+	MetricsRetentionDays int32 `json:"metrics_retention_days,omitempty"`
+}
+
+// Validate validates this change settings params body otel
+func (o *ChangeSettingsParamsBodyOtel) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this change settings params body otel based on context it is used
+func (o *ChangeSettingsParamsBodyOtel) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *ChangeSettingsParamsBodyOtel) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *ChangeSettingsParamsBodyOtel) UnmarshalBinary(b []byte) error {
+	var res ChangeSettingsParamsBodyOtel
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}

@@ -74,6 +74,21 @@ func TestEnvVarValidator(t *testing.T) {
 		assert.Equal(t, expectedWarns, gotWarns)
 	})
 
+	t.Run("Credential file variables", func(t *testing.T) {
+		t.Parallel()
+
+		envs := []string{
+			"PMM_SECRETS_DIR=/etc/pmm/secrets",
+			"PMM_CLICKHOUSE_PASSWORD_FILE=/etc/pmm/ch",
+			"PMM_GRAFANA_SECRET_KEY_FILE=/etc/pmm/key",
+		}
+
+		gotEnvVars, gotErrs, gotWarns := ParseEnvVars(envs)
+		assert.Equal(t, &models.ChangeSettingsParams{}, gotEnvVars)
+		assert.Nil(t, gotErrs)
+		assert.Nil(t, gotWarns)
+	})
+
 	t.Run("AWS SDK env variables", func(t *testing.T) {
 		t.Parallel()
 
@@ -135,6 +150,7 @@ func TestEnvVarValidator(t *testing.T) {
 			"HTTP_PROXY=http://localhost",
 			"HTTPS_PROXY=http://localhost",
 			"PMM_INSTALL_METHOD=Helm",
+			"PMM_ENCRYPTION_ACCEPT_KEY_LOSS=1234567890",
 		}
 		expectedEnvVars := &models.ChangeSettingsParams{}
 
@@ -142,6 +158,64 @@ func TestEnvVarValidator(t *testing.T) {
 		assert.Equal(t, expectedEnvVars, gotEnvVars)
 		assert.Nil(t, gotErrs)
 		assert.Nil(t, gotWarns)
+	})
+
+	t.Run("PMM_ADRE_URL valid", func(t *testing.T) {
+		t.Parallel()
+
+		envs := []string{"PMM_ADRE_URL=http://holmesgpt:8080"}
+		gotEnvVars, gotErrs, gotWarns := ParseEnvVars(envs)
+		assert.Nil(t, gotErrs)
+		assert.Nil(t, gotWarns)
+		assert.NotNil(t, gotEnvVars.AdreURL)
+		assert.Equal(t, "http://holmesgpt:8080", *gotEnvVars.AdreURL)
+		assert.NotNil(t, gotEnvVars.EnableAdre)
+		assert.True(t, *gotEnvVars.EnableAdre)
+	})
+
+	t.Run("PMM_ADRE_TLS_SKIP_VERIFY valid", func(t *testing.T) {
+		t.Parallel()
+
+		envs := []string{"PMM_ADRE_TLS_SKIP_VERIFY=true"}
+		gotEnvVars, gotErrs, gotWarns := ParseEnvVars(envs)
+		assert.Nil(t, gotErrs)
+		assert.Nil(t, gotWarns)
+		require.NotNil(t, gotEnvVars.AdreTLSSkipVerify)
+		assert.True(t, *gotEnvVars.AdreTLSSkipVerify)
+	})
+
+	t.Run("PMM_ADRE_URL invalid", func(t *testing.T) {
+		t.Parallel()
+
+		envs := []string{"PMM_ADRE_URL=not-a-url"}
+		gotEnvVars, gotErrs, _ := ParseEnvVars(envs)
+		assert.Len(t, gotErrs, 1)
+		assert.Contains(t, gotErrs[0].Error(), "PMM_ADRE_URL")
+		assert.Nil(t, gotEnvVars.AdreURL)
+	})
+
+	t.Run("PMM_ADRE_URL plaintext public rejected", func(t *testing.T) {
+		t.Parallel()
+
+		envs := []string{"PMM_ADRE_URL=http://holmes.example.com"}
+		gotEnvVars, gotErrs, _ := ParseEnvVars(envs)
+		assert.Len(t, gotErrs, 1)
+		assert.Contains(t, gotErrs[0].Error(), "PMM_ADRE_URL")
+		assert.Nil(t, gotEnvVars.AdreURL)
+	})
+
+	t.Run("PMM_ADRE_URL plaintext public allowed with dev flag", func(t *testing.T) {
+		t.Parallel()
+
+		envs := []string{
+			"PMM_ADRE_URL=http://holmes.example.com",
+			"PMM_DEV_ADRE_ALLOW_INSECURE_URL=true",
+		}
+		gotEnvVars, gotErrs, gotWarns := ParseEnvVars(envs)
+		assert.Nil(t, gotErrs)
+		assert.Nil(t, gotWarns)
+		require.NotNil(t, gotEnvVars.AdreURL)
+		assert.Equal(t, "http://holmes.example.com", *gotEnvVars.AdreURL)
 	})
 
 	t.Run("Skipped clickhouse env vars", func(t *testing.T) {

@@ -56,6 +56,7 @@ const (
 // RunBootstrapStepper drives bootstrap runs forward until ctx is cancelled; it must run on the HA leader only.
 // Each tick re-reads run state from PMM Extensions, so a new leader after a failover resumes where the last stopped.
 func (s *Service) RunBootstrapStepper(ctx context.Context) {
+	ctx = asService(ctx)
 	ticker := time.NewTicker(bootstrapPollInterval)
 	defer ticker.Stop()
 
@@ -237,8 +238,8 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 			s.l.Warnf("bootstrap run %s: executor %s has no row in the inventory app yet", run.ID, host.Host)
 			continue
 		}
-		err = s.registerBootstrapHost(ctx, inventoryHost.NodeID, host.Host, run.ReplicaSetName, environment, cluster,
-			secret.MongoDBUsername, secret.MongoDBPassword)
+		err = s.registerBootstrapHost(ctx, inventoryHost.NodeID, host.Host, run.ReplicaSetName, run.Port, environment, cluster,
+			secret.MongoDBUsername.Reveal(), secret.MongoDBPassword.Reveal())
 		if err != nil {
 			s.l.Warnf("bootstrap run %s: failed to register %s with PMM: %s", run.ID, host.Host, err)
 			continue
@@ -276,13 +277,13 @@ func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (ma
 		if err != nil {
 			return nil, err
 		}
-		return map[string]string{"key_file_content": secret.KeyFile}, nil
+		return map[string]string{"key_file_content": secret.KeyFile.Reveal()}, nil
 	case "create_pmm_monitoring_user":
 		secret, err := s.ensureBootstrapSecret(ctx, runID)
 		if err != nil {
 			return nil, err
 		}
-		return map[string]string{"username": secret.MongoDBUsername, "password": secret.MongoDBPassword}, nil
+		return map[string]string{"username": secret.MongoDBUsername.Reveal(), "password": secret.MongoDBPassword.Reveal()}, nil
 	case createAdminUserStep:
 		secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, runID)
 		if errors.Is(err, models.ErrNotFound) {
@@ -291,10 +292,10 @@ func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (ma
 		if err != nil {
 			return nil, fmt.Errorf("failed to look up the stored secret: %w", err)
 		}
-		if secret.AdminPassword == "" {
+		if secret.AdminPassword.Reveal() == "" {
 			return nil, errAdminPasswordGone
 		}
-		return map[string]string{"username": secret.AdminUsername, "password": secret.AdminPassword}, nil
+		return map[string]string{"username": secret.AdminUsername.Reveal(), "password": secret.AdminPassword.Reveal()}, nil
 	default:
 		return nil, nil //nolint:nilnil // "no params needed" is not an error
 	}
@@ -339,8 +340,8 @@ func newBootstrapSecret() (*models.OmBootstrapSecret, error) {
 	}
 	return &models.OmBootstrapSecret{
 		MongoDBUsername: bootstrapMongoDBUsername,
-		MongoDBPassword: password,
-		KeyFile:         keyFile,
+		MongoDBPassword: models.OmMongoDBPassword(password),
+		KeyFile:         models.OmKeyFile(keyFile),
 	}, nil
 }
 

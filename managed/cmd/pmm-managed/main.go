@@ -71,15 +71,18 @@ import (
 	dumpv1beta1 "github.com/percona/pmm/api/dump/v1beta1"
 	hav1 "github.com/percona/pmm/api/ha/v1"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
+	logsv1 "github.com/percona/pmm/api/logs/v1"
 	managementv1 "github.com/percona/pmm/api/management/v1"
 	omv1 "github.com/percona/pmm/api/om/v1"
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
 	serverv1 "github.com/percona/pmm/api/server/v1"
 	userv1 "github.com/percona/pmm/api/user/v1"
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/services/adre"
 	"github.com/percona/pmm/managed/services/agents"
 	agentgrpc "github.com/percona/pmm/managed/services/agents/grpc"
 	"github.com/percona/pmm/managed/services/alerting"
+	"github.com/percona/pmm/managed/services/autoinvestigate"
 	"github.com/percona/pmm/managed/services/backup"
 	"github.com/percona/pmm/managed/services/checks"
 	"github.com/percona/pmm/managed/services/config" //nolint:staticcheck
@@ -88,6 +91,8 @@ import (
 	"github.com/percona/pmm/managed/services/ha"
 	"github.com/percona/pmm/managed/services/inventory"
 	inventorygrpc "github.com/percona/pmm/managed/services/inventory/grpc"
+	"github.com/percona/pmm/managed/services/investigations"
+	logsservice "github.com/percona/pmm/managed/services/logs"
 	"github.com/percona/pmm/managed/services/management"
 	managementbackup "github.com/percona/pmm/managed/services/management/backup"
 	"github.com/percona/pmm/managed/services/management/common"
@@ -100,6 +105,7 @@ import (
 	"github.com/percona/pmm/managed/services/realtimeanalytics"
 	"github.com/percona/pmm/managed/services/scheduler"
 	"github.com/percona/pmm/managed/services/server"
+	"github.com/percona/pmm/managed/services/slackbot"
 	"github.com/percona/pmm/managed/services/supervisord"
 	"github.com/percona/pmm/managed/services/telemetry"
 	"github.com/percona/pmm/managed/services/user"
@@ -112,6 +118,7 @@ import (
 	"github.com/percona/pmm/managed/utils/envvars"
 	"github.com/percona/pmm/managed/utils/interceptors"
 	platformClient "github.com/percona/pmm/managed/utils/platform"
+	"github.com/percona/pmm/managed/utils/secrets"
 	pmmerrors "github.com/percona/pmm/utils/errors"
 	"github.com/percona/pmm/utils/logger"
 	"github.com/percona/pmm/utils/sqlmetrics"
@@ -135,6 +142,8 @@ const (
 	cleanInterval  = 10 * time.Minute
 	cleanOlderThan = 30 * time.Minute
 
+	advisorHistoryCleanInterval = time.Hour
+
 	defaultContextTimeout = 10 * time.Second
 	pProfProfileDuration  = 30 * time.Second
 	pProfTraceDuration    = 10 * time.Second
@@ -147,14 +156,6 @@ const (
 )
 
 var pprofSemaphore = semaphore.NewWeighted(1)
-
-// mEncryptionKeyMismatch makes the condition visible to monitoring, since standalone PMM keeps
-// running with a mismatched key.
-var mEncryptionKeyMismatch = prom.NewGauge(prom.GaugeOpts{
-	Namespace: "pmm_managed",
-	Name:      "encryption_key_mismatch",
-	Help:      "1 if the local encryption key does not match the key the database was encrypted with, 0 otherwise.",
-})
 
 func addLogsHandler(mux *http.ServeMux, logs *server.Logs) {
 	l := logrus.WithField("component", "logs.zip")
@@ -213,6 +214,67 @@ func addLogsHandler(mux *http.ServeMux, logs *server.Logs) {
 	})
 }
 
+func addAdreHandlers(ctx context.Context, mux *http.ServeMux, db *reform.DB, grafanaClient adre.GrafanaAuth, vm v1.API, ch adre.ClickHousePools) {
+	h := adre.NewHandlers(db, grafanaClient, vm, ch)
+	h.SetChatInvestigator(investigations.NewHandlers(db))
+	go h.SyncShippedDeployment(ctx)
+	mux.HandleFunc("/v1/adre/settings", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			h.GetSettings(w, r)
+		case http.MethodPost:
+			h.PostSettings(w, r)
+		default:
+			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	mux.HandleFunc("/v1/adre/models", h.GetModels)
+	mux.HandleFunc("/v1/adre/chat", h.PostChat)
+	mux.HandleFunc("/v1/adre/alerts", h.GetAlerts)
+	mux.HandleFunc("/v1/adre/qan-insights", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			h.GetQanInsights(w, r)
+		case http.MethodPost:
+			h.PostQanInsights(w, r)
+		default:
+			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	mux.HandleFunc("/v1/adre/qan-insights/servicenow", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		h.PostQanInsightsServiceNow(w, r)
+	})
+	mux.HandleFunc("/v1/adre/conversations", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			h.ListConversations(w, r)
+		case http.MethodPost:
+			h.CreateConversation(w, r)
+		default:
+			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	mux.HandleFunc("/v1/adre/conversations/", h.ServeConversationSubroutes)
+	mux.HandleFunc("/v1/adre/deployment", h.ServeDeploymentSubroutes)
+	mux.HandleFunc("/v1/adre/deployment/", h.ServeDeploymentSubroutes)
+	mux.HandleFunc("/v1/adre/messages/search", h.SearchMessages)
+	mux.HandleFunc("/v1/adre/usage/summary", h.GetUsageSummary)
+	mux.HandleFunc("/v1/adre/usage/events", h.GetUsageEvents)
+	mux.HandleFunc("/v1/adre/usage/", h.ServeUsageSubroutes)
+	mux.HandleFunc("/v1/adre/metrics/snapshot", h.PostMetricsSnapshot)
+	mux.HandleFunc("/v1/adre/clickhouse/query", h.PostClickHouseQuery)
+}
+
+func addInvestigationsHandlers(mux *http.ServeMux, db *reform.DB) {
+	h := investigations.NewHandlers(db)
+	mux.Handle("/v1/investigations", h)
+	mux.Handle("/v1/investigations/", h)
+}
+
 type gRPCServerDeps struct {
 	db                        *reform.DB
 	ha                        *ha.Service
@@ -244,6 +306,7 @@ type gRPCServerDeps struct {
 	versionCache              *versioncache.Service
 	vmdb                      *victoriametrics.Service
 	vmalert                   *vmalert.Service
+	otelClickhouse            *sql.DB
 	internalNodePrefixes      []string
 
 	omService *om.Service
@@ -329,7 +392,7 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 	managementSvc := management.NewManagementService(
 		deps.db, deps.agentsRegistry, deps.agentsStateUpdater,
 		deps.connectionCheck, deps.serviceInfoBroker, deps.vmdb,
-		deps.versionCache, deps.grafanaClient, v1.NewAPI(*deps.vmClient),
+		deps.versionCache, deps.grafanaClient, v1.NewAPI(*deps.vmClient), mgmtServices,
 		deps.internalNodePrefixes,
 		deps.ha.Params().Enabled,
 	)
@@ -359,6 +422,8 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 	rtaSvc := realtimeanalytics.NewService(deps.db, deps.agentsRegistry, deps.agentsStateUpdater, rtaStore)
 	rtav1.RegisterRealtimeAnalyticsServiceServer(gRPCServer, rtaSvc)
 	rtav1.RegisterCollectorServiceServer(gRPCServer, rtaSvc)
+
+	logsv1.RegisterLogsServiceServer(gRPCServer, logsservice.New(deps.otelClickhouse, deps.db))
 
 	// Start RTA store cleanup goroutine
 	go rtaStore.Run(ctx)
@@ -392,9 +457,12 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 }
 
 type http1ServerDeps struct {
-	logs               *server.Logs
-	authServer         *grafana.AuthServer
-	currentUserHandler http.Handler
+	logs          *server.Logs
+	authServer    *grafana.AuthServer
+	db            *reform.DB
+	grafanaClient *grafana.Client
+	vmClient      *metrics.Client
+	clickhouse    adre.ClickHousePools
 }
 
 // runHTTP1Server runs grpc-gateway and other HTTP 1.1 APIs (like auth_request and logs.zip)
@@ -415,6 +483,13 @@ func runHTTP1Server(ctx context.Context, deps *http1ServerDeps) {
 		grpc_gateway.WithMarshalerOption(grpc_gateway.MIMEWildcard, marshaller),
 		grpc_gateway.WithErrorHandler(pmmerrors.PMMHTTPErrorHandler),
 		grpc_gateway.WithRoutingErrorHandler(pmmerrors.PMMRoutingErrorHandler),
+		grpc_gateway.WithIncomingHeaderMatcher(func(key string) (string, bool) {
+			// nginx sets X-Proxy-Filter for users with label-based access filters (see auth_server.go).
+			if strings.EqualFold(key, "X-Proxy-Filter") {
+				return "x-proxy-filter", true
+			}
+			return grpc_gateway.DefaultHeaderMatcher(key)
+		}),
 	)
 
 	opts := []grpc.DialOption{
@@ -461,6 +536,8 @@ func runHTTP1Server(ctx context.Context, deps *http1ServerDeps) {
 
 		rtav1.RegisterRealtimeAnalyticsServiceHandler,
 
+		logsv1.RegisterLogsServiceHandler,
+
 		userv1.RegisterUserServiceHandler,
 
 		hav1.RegisterHAServiceHandler,
@@ -473,9 +550,14 @@ func runHTTP1Server(ctx context.Context, deps *http1ServerDeps) {
 
 	mux := http.NewServeMux()
 	addLogsHandler(mux, deps.logs)
+	addAdreHandlers(ctx, mux, deps.db, deps.grafanaClient, v1.NewAPI(*deps.vmClient), deps.clickhouse)
+	go adre.RunAdreChatRetentionLoop(ctx, deps.db, logrus.WithField("component", "adre-retention"), 24*time.Hour) //nolint:mnd
+	mux.Handle("/v1/grafana/render", grafana.NewLegacyGETRenderGoneHandler())
+	mux.Handle("/v1/grafana/render/resolve", grafana.NewResolveHandler(deps.grafanaClient))
+	mux.Handle("/v1/grafana/observability-map", grafana.NewObservabilityMapHandler(deps.grafanaClient))
+	mux.Handle("/v1/grafana/render/blob/", grafana.NewBlobHandler())
+	addInvestigationsHandlers(mux, deps.db)
 	mux.Handle("/auth_request", deps.authServer)
-	mux.Handle("/v1/users/current/orgs", deps.currentUserHandler)
-	mux.Handle("/v1/users/current", deps.currentUserHandler)
 	mux.Handle("/", proxyMux)
 
 	server := &http.Server{ //nolint:gosec
@@ -685,32 +767,17 @@ func migrateDB(ctx context.Context, sqlDB *sql.DB, params models.SetupDBParams) 
 			return
 		}
 		if errors.Is(err, models.ErrEncryptionKeyMismatch) {
-			// Only returned in HA: a standalone server migrates anyway and reports it later.
-			l.Fatalf("%s. Every PMM Server node in an HA cluster must use the same encryption key: "+
-				"copy %s from a node that works and restart this one.", err, encryption.KeyPath())
+			// Retrying cannot help, and nothing was written: stop until the right key is in place.
+			if params.HANodeID != "" {
+				l.Fatalf("%s. Every PMM Server node in an HA cluster must use the same encryption key: "+
+					"copy %s from a node that works and restart this one.", err, encryption.DefaultKeyPath())
+			}
+			l.Fatalf("%s.", err)
 		}
 
 		l.Warnf("Failed to migrate database: %s.", err)
 		time.Sleep(time.Second)
 	}
-}
-
-// checkEncryptionKey reports a standalone server whose encryption key does not match the
-// database. It keeps running, so that an upgrade cannot turn an installation whose key went
-// missing into one that no longer boots; HA nodes are stopped by migrateDB instead.
-func checkEncryptionKey(l *logrus.Entry, db *reform.DB) {
-	err := models.CheckEncryptionKey(db)
-	if err == nil {
-		return
-	}
-	if !errors.Is(err, models.ErrEncryptionKeyMismatch) {
-		l.Panicf("Failed to check encryption key: %+v", err)
-	}
-
-	mEncryptionKeyMismatch.Set(1)
-	l.Errorf("%s. Stored credentials cannot be decrypted, so monitoring will not work until the "+
-		"matching key is restored to %s, or the credentials of every affected Agent are re-entered "+
-		"and PMM Server is restarted.", err, encryption.KeyPath())
 }
 
 // newClickhouseDB return a new Clickhouse db.
@@ -727,6 +794,19 @@ func newClickhouseDB(dsn string, maxIdleConns, maxOpenConns int) (*sql.DB, error
 	return db, nil
 }
 
+// readCredential returns secrets.Value, warning when the default applies and exiting when a resolved credential can't
+// be read, because with the default pmm-managed would reset its database password.
+func readCredential(l *logrus.Entry, value string, name secrets.Name, defaultValue string) string {
+	v, err := secrets.Value(value, name, defaultValue)
+	switch {
+	case errors.Is(err, secrets.ErrNotResolved):
+		l.Warnf("Credential %s has no file in %s, so PMM Server uses the default value.", name, secrets.Dir)
+	case err != nil:
+		l.Fatalf("Cannot read credential %s: %s.", name, err)
+	}
+	return v
+}
+
 func main() { //nolint:gocognit,maintidx,cyclop
 	// empty version breaks much of pmm-managed logic
 	if version.Version == "" {
@@ -740,7 +820,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	kingpin.HelpFlag.Short('h')
 
 	// Base URL only: each consumer appends its own /api/apps/<module> path.
-	// Optional; without it OM builds its document from PMM's own inventory and metrics alone.
+	// When unset, om.ResolveExtensions fills both in for the side-car PMM_ENABLE_EXTENSIONS provisions.
 	extensionsURLF := kingpin.Flag("extensions-url", "Base URL of the PMM Extensions API, e.g. http://127.0.0.1:8000").
 		Envar("PMM_EXTENSIONS_URL").String()
 	extensionsTokenF := kingpin.Flag("extensions-token", "Bearer token for the PMM Extensions API").
@@ -775,8 +855,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	postgresSSLCAPathF := kingpin.Flag("postgres-ssl-ca-path", "PostgreSQL SSL CA root certificate path").
 		Envar("PMM_POSTGRES_SSL_CA_PATH").
 		String()
-	postgresDBPasswordF := kingpin.Flag("postgres-password", "PostgreSQL database password").
-		Default("pmm-managed").
+	postgresDBPasswordF := kingpin.Flag("postgres-password", "PostgreSQL database password; read from "+secrets.Dir+" when unset").
 		Envar("PMM_POSTGRES_DBPASSWORD").
 		String()
 	postgresSSLKeyPathF := kingpin.Flag("postgres-ssl-key-path", "PostgreSQL SSL key path").
@@ -839,7 +918,8 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	clickHouseDatabaseF := kingpin.Flag("clickhouse-name", "Clickhouse database name").Default("pmm").Envar("PMM_CLICKHOUSE_DATABASE").String()
 	clickhouseAddrF := kingpin.Flag("clickhouse-addr", "Clickhouse database address").Default("127.0.0.1:9000").Envar("PMM_CLICKHOUSE_ADDR").String()
 	clickhouseUsernameF := kingpin.Flag("clickhouse-username", "Clickhouse database user").Default("default").Envar("PMM_CLICKHOUSE_USER").String()
-	clickhousePasswordF := kingpin.Flag("clickhouse-password", "Clickhouse database user password").Default("clickhouse").Envar("PMM_CLICKHOUSE_PASSWORD").String()
+	clickhousePasswordF := kingpin.Flag("clickhouse-password", "Clickhouse database user password; read from "+secrets.Dir+" when unset").
+		Envar("PMM_CLICKHOUSE_PASSWORD").String()
 
 	// Nomad garbage collection flags
 	nomadGCIntervalF := kingpin.Flag("nomad-gc-interval", "Interval at which Nomad attempts to garbage collect terminal allocation directories.").
@@ -900,6 +980,9 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	}
 	haService := ha.New(haParams)
 
+	*postgresDBPasswordF = readCredential(l, *postgresDBPasswordF, secrets.PostgresPassword, "pmm-managed")
+	*clickhousePasswordF = readCredential(l, *clickhousePasswordF, secrets.ClickHousePassword, "clickhouse")
+
 	cfg := config.NewService()
 	err := cfg.Load()
 	if err != nil {
@@ -927,6 +1010,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	pmmdb.DSN.Params = q.Encode()
 
 	grafanadb := ds.GrafanaDBSelect
+	grafanadb.Credentials.Password = readCredential(l, os.Getenv("GF_DATABASE_PASSWORD"), secrets.GrafanaDBPassword, grafanadb.Credentials.Password)
 	grafanadb.DSN.Scheme = "postgres"
 	grafanadb.DSN.Host = *postgresAddrF
 	grafanadb.DSN.DB = "grafana"
@@ -993,9 +1077,6 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	prom.MustRegister(reformL)
 	db := reform.NewDB(sqlDB, postgresql.Dialect, reformL)
 
-	prom.MustRegister(mEncryptionKeyMismatch)
-	checkEncryptionKey(l, db)
-
 	// Generate unique PMM Server ID if it's not already.
 	err = models.SetPMMServerID(db)
 	if err != nil {
@@ -1003,6 +1084,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	}
 
 	cleaner := clean.New(db)
+	advisorHistoryCleaner := clean.NewInsights(db)
 	externalRules := vmalert.NewExternalRules()
 	vmdb, err := victoriametrics.NewVictoriaMetrics(*victoriaMetricsConfigF, db, vmParams, chParams, haService)
 	if err != nil {
@@ -1055,7 +1137,6 @@ func main() { //nolint:gocognit,maintidx,cyclop
 				Addr:        *postgresAddrF,
 				DBName:      *postgresDBNameF,
 				DBUsername:  *postgresDBUsernameF,
-				DBPassword:  *postgresDBPasswordF,
 				SSLMode:     *postgresSSLModeF,
 				SSLCAPath:   *postgresSSLCAPathF,
 				SSLKeyPath:  *postgresSSLKeyPathF,
@@ -1063,6 +1144,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 			},
 			HAParams: haParams,
 		},
+		db,
 	)
 
 	// Keep the agent always running, even on follower nodes.
@@ -1114,6 +1196,13 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	if err != nil {
 		l.Fatalf("Could not create Clickhouse client: %s", err)
 	}
+	otelChURI := chParams.URL()
+	otelChURI.Path = "otel"
+	clickhouseOTelClient, err := newClickhouseDB(otelChURI.String(), clickhouseMaxIdleConns, clickhouseMaxOpenConns)
+	if err != nil {
+		l.Fatalf("Could not create Clickhouse otel client: %s", err)
+	}
+	adreClickHouse := adre.ClickHousePools{PMM: clickhouseClient, OTel: clickhouseOTelClient}
 	externalExporterStatusSvc := agents.NewExternalExporterStatusService(db, v1.NewAPI(vmClient))
 
 	checksService := checks.New(db, actionsService, v1.NewAPI(vmClient), clickhouseClient)
@@ -1159,8 +1248,9 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	// Constructed ahead of serverParams so server.Server can hold it for the OpenManager enable/disable switch.
 	omService := om.New(db, v1.NewAPI(vmClient), haService, logrus.WithField("component", "om"))
-	omService.WithProbeSource(*extensionsURLF, *extensionsTokenF)
-	omService.WithBootstrapSource(*extensionsURLF, *extensionsTokenF)
+	extensionsURL, extensionsToken := om.ResolveExtensions(*extensionsURLF, *extensionsTokenF, logrus.WithField("component", "om"))
+	omService.WithProbeSource(extensionsURL, extensionsToken)
+	omService.WithBootstrapSource(extensionsURL, extensionsToken)
 	omService.WithAgentRegistry(agentsRegistry)
 	omService.WithStateUpdater(agentsStateUpdater)
 	prom.MustRegister(om.NewMetricsCollector(omService))
@@ -1348,14 +1438,27 @@ func main() { //nolint:gocognit,maintidx,cyclop
 				omService:                 omService,
 				vmClient:                  &vmClient,
 				vmdb:                      vmdb,
+				otelClickhouse:            clickhouseOTelClient,
 			})
 	})
 
+	// Auto-investigate: authoritative, idempotent investigations driven solely by the Slack alert scrape.
+	// The Service holds the episode dedup state and runs inside the leader-only adre-slack service below.
+	adreAutoL := logrus.WithField("component", "adre-auto-investigate")
+	adreSlackNotifier := slackbot.NewSlackNotifier(db, adreAutoL)
+	adreInvRunner := investigations.NewHandlers(db)
+	// Post finished auto-investigations back into the alert's Slack thread (scrape path); no-op otherwise.
+	adreInvRunner.SetReportNotifier(adreSlackNotifier)
+	autoInvestigateSvc := autoinvestigate.New(db, adreInvRunner, adreSlackNotifier, adreAutoL)
+
 	wg.Go(func() {
 		runHTTP1Server(ctx, &http1ServerDeps{
-			logs:               logs,
-			authServer:         authServer,
-			currentUserHandler: user.NewCurrentHTTPHandler(grafanaClient),
+			logs:          logs,
+			authServer:    authServer,
+			db:            db,
+			grafanaClient: grafanaClient,
+			vmClient:      &vmClient,
+			clickhouse:    adreClickHouse,
 		})
 	})
 
@@ -1366,6 +1469,16 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	haService.AddLeaderService(ha.NewContextService("cleaner", func(ctx context.Context) error {
 		cleaner.Run(ctx, cleanInterval, cleanOlderThan)
 		return nil
+	}))
+
+	haService.AddLeaderService(ha.NewContextService("advisor-history-cleaner", func(ctx context.Context) error {
+		advisorHistoryCleaner.Run(ctx, advisorHistoryCleanInterval)
+		return nil
+	}))
+
+	adreSlackL := logrus.WithField("component", "adre-slack")
+	haService.AddLeaderService(ha.NewContextService("adre-slack", func(ctx context.Context) error {
+		return slackbot.Run(ctx, db, autoInvestigateSvc, adreSlackL)
 	}))
 
 	wg.Go(func() {

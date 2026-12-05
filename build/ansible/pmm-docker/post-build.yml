@@ -12,6 +12,11 @@
       become_user: pmm
       become_method: su
 
+    - name: Remove the credential files the build resolved
+      file:
+        path: /run/pmm/secrets
+        state: absent
+
     - name: Cleanup dnf cache
       command: dnf clean all
 
@@ -66,6 +71,14 @@
         - absent
         - directory
       no_log: true
+
+    - name: Create '/srv/otelcol' directory for otel-collector config
+      file:
+        path: /srv/otelcol
+        state: directory
+        owner: pmm
+        group: root
+        mode: 0775
 
     - name: Create empty log directory for nginx
       file:
