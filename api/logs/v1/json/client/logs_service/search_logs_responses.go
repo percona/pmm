@@ -418,8 +418,8 @@ type SearchLogsDefaultBodyDetailsItems0 struct {
 	// at type
 	AtType string `json:"@type,omitempty"`
 
-	// search logs default body details items0
-	SearchLogsDefaultBodyDetailsItems0 map[string]any `json:"-"`
+	// search logs default body details items0 additional properties
+	SearchLogsDefaultBodyDetailsItems0AdditionalProperties map[string]any `json:"-"`
 }
 
 // UnmarshalJSON unmarshals this object with additional properties from JSON
@@ -454,7 +454,7 @@ func (o *SearchLogsDefaultBodyDetailsItems0) UnmarshalJSON(data []byte) error {
 			}
 			result[k] = toadd
 		}
-		o.SearchLogsDefaultBodyDetailsItems0 = result
+		o.SearchLogsDefaultBodyDetailsItems0AdditionalProperties = result
 	}
 
 	return nil
@@ -475,12 +475,12 @@ func (o SearchLogsDefaultBodyDetailsItems0) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 
-	if len(o.SearchLogsDefaultBodyDetailsItems0) == 0 { // no additional properties
+	if len(o.SearchLogsDefaultBodyDetailsItems0AdditionalProperties) == 0 { // no additional properties
 		return props, nil
 	}
 
 	// make JSON object for the additional properties
-	additional, err := json.Marshal(o.SearchLogsDefaultBodyDetailsItems0)
+	additional, err := json.Marshal(o.SearchLogsDefaultBodyDetailsItems0AdditionalProperties)
 	if err != nil {
 		return nil, err
 	}

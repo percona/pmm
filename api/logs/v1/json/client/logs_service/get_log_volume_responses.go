@@ -412,8 +412,8 @@ type GetLogVolumeDefaultBodyDetailsItems0 struct {
 	// at type
 	AtType string `json:"@type,omitempty"`
 
-	// get log volume default body details items0
-	GetLogVolumeDefaultBodyDetailsItems0 map[string]any `json:"-"`
+	// get log volume default body details items0 additional properties
+	GetLogVolumeDefaultBodyDetailsItems0AdditionalProperties map[string]any `json:"-"`
 }
 
 // UnmarshalJSON unmarshals this object with additional properties from JSON
@@ -448,7 +448,7 @@ func (o *GetLogVolumeDefaultBodyDetailsItems0) UnmarshalJSON(data []byte) error 
 			}
 			result[k] = toadd
 		}
-		o.GetLogVolumeDefaultBodyDetailsItems0 = result
+		o.GetLogVolumeDefaultBodyDetailsItems0AdditionalProperties = result
 	}
 
 	return nil
@@ -469,12 +469,12 @@ func (o GetLogVolumeDefaultBodyDetailsItems0) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 
-	if len(o.GetLogVolumeDefaultBodyDetailsItems0) == 0 { // no additional properties
+	if len(o.GetLogVolumeDefaultBodyDetailsItems0AdditionalProperties) == 0 { // no additional properties
 		return props, nil
 	}
 
 	// make JSON object for the additional properties
-	additional, err := json.Marshal(o.GetLogVolumeDefaultBodyDetailsItems0)
+	additional, err := json.Marshal(o.GetLogVolumeDefaultBodyDetailsItems0AdditionalProperties)
 	if err != nil {
 		return nil, err
 	}

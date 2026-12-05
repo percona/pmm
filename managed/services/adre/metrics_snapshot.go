@@ -114,7 +114,7 @@ func (h *Handlers) PostMetricsSnapshot(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), h.reqTimeout)
 	defer cancel()
 
-	matrix, warns, err := h.vm.QueryRange(ctx, req.Query, v1.Range{
+	matrix, warns, _, err := h.vm.QueryRange(ctx, req.Query, v1.Range{
 		Start: start,
 		End:   end,
 		Step:  step,

@@ -153,8 +153,7 @@ func (e LogFilterValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = LogFilterValidationError{}
@@ -301,8 +300,7 @@ func (e LogLineValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = LogLineValidationError{}
@@ -438,8 +436,7 @@ func (e VolumeBucketValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = VolumeBucketValidationError{}
@@ -610,8 +607,7 @@ func (e LogPatternValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = LogPatternValidationError{}
@@ -713,8 +709,7 @@ func (e FacetValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = FacetValidationError{}
@@ -869,8 +864,7 @@ func (e SearchLogsRequestValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = SearchLogsRequestValidationError{}
@@ -1008,8 +1002,7 @@ func (e SearchLogsResponseValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = SearchLogsResponseValidationError{}
@@ -1151,8 +1144,7 @@ func (e GetLogVolumeRequestValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = GetLogVolumeRequestValidationError{}
@@ -1317,8 +1309,7 @@ func (e GetLogVolumeResponseValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = GetLogVolumeResponseValidationError{}
@@ -1460,8 +1451,7 @@ func (e GetLogPatternsRequestValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = GetLogPatternsRequestValidationError{}
@@ -1597,8 +1587,7 @@ func (e GetLogPatternsResponseValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = GetLogPatternsResponseValidationError{}
@@ -1737,8 +1726,7 @@ func (e GetLogContextRequestValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = GetLogContextRequestValidationError{}
@@ -1876,8 +1864,7 @@ func (e GetLogContextResponseValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = GetLogContextResponseValidationError{}
@@ -2019,8 +2006,7 @@ func (e GetLogFacetsRequestValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = GetLogFacetsRequestValidationError{}
@@ -2326,8 +2312,7 @@ func (e GetLogFacetsResponseValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = GetLogFacetsResponseValidationError{}
@@ -2464,8 +2449,7 @@ func (e FindLogQueryRequestValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = FindLogQueryRequestValidationError{}
@@ -2575,8 +2559,7 @@ func (e FindLogQueryResponseValidationError) Error() string {
 		key,
 		e.field,
 		e.reason,
-		cause,
-	)
+		cause)
 }
 
 var _ error = FindLogQueryResponseValidationError{}

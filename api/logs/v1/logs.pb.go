@@ -1454,6 +1454,7 @@ var (
 		(*durationpb.Duration)(nil),    // 20: google.protobuf.Duration
 	}
 )
+
 var file_logs_v1_logs_proto_depIdxs = []int32{
 	19, // 0: logs.v1.LogFilter.start:type_name -> google.protobuf.Timestamp
 	19, // 1: logs.v1.LogFilter.end:type_name -> google.protobuf.Timestamp

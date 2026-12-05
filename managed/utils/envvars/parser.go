@@ -31,6 +31,7 @@ import (
 
 	"github.com/percona/pmm/managed/models"
 	pkgenv "github.com/percona/pmm/managed/utils/env"
+	"github.com/percona/pmm/managed/utils/secrets"
 	"github.com/percona/pmm/managed/utils/validators"
 )
 
@@ -80,6 +81,7 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 	envSettings := &models.ChangeSettingsParams{}
 	var errs []error
 	var warns []string
+	credentialVars := secrets.EnvVarNames()
 
 	// Resolved up front so it applies regardless of where it sits relative to PMM_ADRE_URL in the list.
 	allowInsecureAdreURL := envFlagEnabled(envs, pkgenv.AdreAllowInsecureURL)
@@ -295,6 +297,10 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		case "PMM_ENCRYPTION_KEY_PATH", "PMM_ADMIN_PASSWORD":
 			continue
 
+		// read when the encryption key is loaded, see models.SetupDB
+		case "PMM_ENCRYPTION_ACCEPT_KEY_LOSS":
+			continue
+
 		case pkgenv.EnableAccessControl:
 			b, err := strconv.ParseBool(v)
 			if err != nil {
@@ -314,6 +320,11 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 			continue
 
 		default:
+			// credential files are resolved by pmm-managed-init before this runs
+			if slices.Contains(credentialVars, k) {
+				continue
+			}
+
 			// handle prefixes
 
 			// skip Grafana's environment variables

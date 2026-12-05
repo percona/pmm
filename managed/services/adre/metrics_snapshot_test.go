@@ -35,85 +35,15 @@ import (
 	"github.com/percona/pmm/managed/utils/testdb"
 )
 
+// mockVMAPI answers QueryRange; any other v1.API method panics on the nil embedded interface.
 type mockVMAPI struct {
+	v1.API
+
 	matrix model.Matrix
 }
 
-func (m *mockVMAPI) QueryRange(_ context.Context, _ string, _ v1.Range, _ ...v1.Option) (model.Value, v1.Warnings, error) {
-	return m.matrix, nil, nil
-}
-
-func (m *mockVMAPI) Alerts(context.Context) (v1.AlertsResult, error) { panic("unexpected Alerts") }
-func (m *mockVMAPI) AlertManagers(context.Context) (v1.AlertManagersResult, error) {
-	panic("unexpected AlertManagers")
-}
-
-func (m *mockVMAPI) CleanTombstones(context.Context) error           { panic("unexpected CleanTombstones") }
-func (m *mockVMAPI) Config(context.Context) (v1.ConfigResult, error) { panic("unexpected Config") }
-func (m *mockVMAPI) DeleteSeries(context.Context, []string, time.Time, time.Time) error {
-	panic("unexpected DeleteSeries")
-}
-func (m *mockVMAPI) Flags(context.Context) (v1.FlagsResult, error) { panic("unexpected Flags") }
-func (m *mockVMAPI) LabelNames(context.Context, []string, time.Time, time.Time, ...v1.Option) (model.LabelNames, v1.Warnings, error) {
-	panic("unexpected LabelNames")
-}
-
-func (m *mockVMAPI) LabelValues(context.Context, string, []string, time.Time, time.Time, ...v1.Option) (model.LabelValues, v1.Warnings, error) {
-	panic("unexpected LabelValues")
-}
-
-func (m *mockVMAPI) Query(context.Context, string, time.Time, ...v1.Option) (model.Value, v1.Warnings, error) {
-	panic("unexpected Query")
-}
-
-func (m *mockVMAPI) QueryExemplars(context.Context, string, time.Time, time.Time) ([]v1.ExemplarQueryResult, error) {
-	panic("unexpected QueryExemplars")
-}
-
-func (m *mockVMAPI) Buildinfo(context.Context) (v1.BuildinfoResult, error) {
-	panic("unexpected Buildinfo")
-}
-
-func (m *mockVMAPI) Runtimeinfo(context.Context) (v1.RuntimeinfoResult, error) {
-	panic("unexpected Runtimeinfo")
-}
-
-func (m *mockVMAPI) Series(context.Context, []string, time.Time, time.Time, ...v1.Option) ([]model.LabelSet, v1.Warnings, error) {
-	panic("unexpected Series")
-}
-
-func (m *mockVMAPI) Snapshot(context.Context, bool) (v1.SnapshotResult, error) {
-	panic("unexpected Snapshot")
-}
-
-func (m *mockVMAPI) Rules(context.Context, []string) (v1.RulesResult, error) {
-	panic("unexpected Rules")
-}
-
-func (m *mockVMAPI) Targets(context.Context) (v1.TargetsResult, error) { panic("unexpected Targets") }
-
-func (m *mockVMAPI) TargetsMetadata(context.Context, string, string, string) ([]v1.MetricMetadata, error) {
-	panic("unexpected TargetsMetadata")
-}
-
-func (m *mockVMAPI) Metadata(context.Context, string, string) (map[string][]v1.Metadata, error) {
-	panic("unexpected Metadata")
-}
-
-func (m *mockVMAPI) TSDB(context.Context, ...v1.Option) (v1.TSDBResult, error) {
-	panic("unexpected TSDB")
-}
-
-func (m *mockVMAPI) WalReplay(context.Context) (v1.WalReplayStatus, error) {
-	panic("unexpected WalReplay")
-}
-
-func (m *mockVMAPI) TSDBBlocks(context.Context) (v1.TSDBBlocksResult, error) {
-	panic("unexpected TSDBBlocks")
-}
-
-func (m *mockVMAPI) FormatQuery(context.Context, string) (string, error) {
-	panic("unexpected FormatQuery")
+func (m *mockVMAPI) QueryRange(_ context.Context, _ string, _ v1.Range, _ ...v1.Option) (model.Value, v1.Warnings, v1.Infos, error) {
+	return m.matrix, nil, nil, nil
 }
 
 func TestParseSnapshotBounds(t *testing.T) {

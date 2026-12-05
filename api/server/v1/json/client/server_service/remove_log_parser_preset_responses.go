@@ -418,8 +418,8 @@ type RemoveLogParserPresetDefaultBodyDetailsItems0 struct {
 	// used with implementation specific semantics.
 	AtType string `json:"@type,omitempty"`
 
-	// remove log parser preset default body details items0
-	RemoveLogParserPresetDefaultBodyDetailsItems0 map[string]any `json:"-"`
+	// remove log parser preset default body details items0 additional properties
+	RemoveLogParserPresetDefaultBodyDetailsItems0AdditionalProperties map[string]any `json:"-"`
 }
 
 // UnmarshalJSON unmarshals this object with additional properties from JSON
@@ -481,7 +481,7 @@ func (o *RemoveLogParserPresetDefaultBodyDetailsItems0) UnmarshalJSON(data []byt
 			}
 			result[k] = toadd
 		}
-		o.RemoveLogParserPresetDefaultBodyDetailsItems0 = result
+		o.RemoveLogParserPresetDefaultBodyDetailsItems0AdditionalProperties = result
 	}
 
 	return nil
@@ -529,12 +529,12 @@ func (o RemoveLogParserPresetDefaultBodyDetailsItems0) MarshalJSON() ([]byte, er
 		return nil, err
 	}
 
-	if len(o.RemoveLogParserPresetDefaultBodyDetailsItems0) == 0 { // no additional properties
+	if len(o.RemoveLogParserPresetDefaultBodyDetailsItems0AdditionalProperties) == 0 { // no additional properties
 		return props, nil
 	}
 
 	// make JSON object for the additional properties
-	additional, err := json.Marshal(o.RemoveLogParserPresetDefaultBodyDetailsItems0)
+	additional, err := json.Marshal(o.RemoveLogParserPresetDefaultBodyDetailsItems0AdditionalProperties)
 	if err != nil {
 		return nil, err
 	}

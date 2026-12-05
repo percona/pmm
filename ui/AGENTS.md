@@ -9,19 +9,27 @@ The `/ui` directory contains the PMM web frontend — a React/TypeScript applica
 
 ### Monorepo Structure
 
-The UI uses a **pnpm workspaces + Turborepo** monorepo with three packages:
+The UI uses a **pnpm workspaces + Turborepo** monorepo:
 
-| Package         | Path                  | Purpose                                                       |
-| --------------- | --------------------- | ------------------------------------------------------------- |
-| **pmm**         | `ui/apps/pmm/`        | Main PMM UI application (Vite + React)                        |
-| **pmm-compat**  | `ui/apps/pmm-compat/` | Grafana plugin for PMM ↔ Grafana integration (Webpack)        |
-| **@pmm/shared** | `ui/packages/shared/` | Shared code: cross-frame messaging, types, utilities (Rollup) |
+| Package                         | Path                                | Purpose                                                                         |
+| ------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- |
+| **ui**                          | `ui/apps/pmm/`                      | Main PMM UI application (Vite + React)                                          |
+| **pmm-compat**                  | `ui/apps/pmm-compat/`               | Grafana plugin for PMM ↔ Grafana integration (Webpack)                          |
+| **@pmm/shared**                 | `ui/packages/shared/`               | Shared code: cross-frame messaging, types, utilities (Rollup)                   |
+| **@percona/peak-ui**            | `ui/packages/peak-ui/`              | Percona's component library and theme; published to npm on every PMM release    |
+| **@pmm/plugins-om**             | `ui/packages/plugins/om/`           | MongoDB Operations app (`OmApp`), mounted by `pmm` under its own routes         |
+| **@pmm-extensions/plugins-atw** | `ui/packages/plugins/atw/`          | Support diagnostics app (`AtwApp`), mounted by `pmm` under its own routes       |
+| **@pmm-extensions/framework**   | `ui/packages/extensions/framework/` | Building blocks for PMM Extensions pages: schema-driven forms, lists, selectors |
+| **@pmm-extensions/api**         | `ui/packages/extensions/api/`       | HTTP client, React Query setup and OpenAPI types for the Extensions backend     |
+| **@pmm-extensions/shared**      | `ui/packages/extensions/shared/`    | Route constants and small utilities shared by the Extensions packages           |
+
+The plugin and extension packages are part of PMM and follow this guide like `pmm` does. Their own code may predate a pattern here, so before copying a neighbouring page in a plugin, check how `apps/pmm` solves the same problem.
 
 ### Key Technology Choices
 
 | Technology                       | Role                                                 |
 | -------------------------------- | ---------------------------------------------------- |
-| **React 18**                     | UI framework                                         |
+| **React 19**                     | UI framework                                         |
 | **TypeScript**                   | Type-safe development                                |
 | **Vite**                         | Dev server and production build (main app)           |
 | **MUI (Material UI)**            | Component library                                    |
@@ -55,10 +63,19 @@ Routes are defined in `ui/apps/pmm/src/router.tsx` using React Router's `createB
 | `/updates`                                                  | PMM Server updates                                                |
 | `/updates/clients`                                          | Client updates                                                    |
 | `/help`                                                     | Help center                                                       |
+| `/alerting/status`                                          | Fired alerts                                                      |
+| `/settings/:tab?`                                           | PMM Server settings                                               |
+| `/inventory/services`, `/inventory/nodes`                   | Inventory                                                         |
+| `/inventory/{services,nodes}/:id/agents`                    | Agents of a service or node                                       |
+| `/inventory/services/:id/edit`                              | Edit a service's labels, monitoring settings and RDS credentials  |
 | `/rta`                                                      | Real-Time Analytics tab                                           |
 | `/rta/selection`                                            | RTA service selection                                             |
 | `/rta/sessions`                                             | RTA sessions list                                                 |
 | `/rta/overview`                                             | RTA overview                                                      |
+| `/advisors`                                                 | Advisors                                                          |
+| `/advisors/insights`                                        | Advisor insights                                                  |
+| `/advisors/runs`                                            | Advisor runs                                                      |
+| `/advisors/scheduler`                                       | Advisor schedules                                                 |
 | `/qan`                                                      | Native Query Analytics (when `nativeQanEnabled`)                  |
 | `/qan/ai-insights`                                          | QAN AI Insights (redirects to `/qan?tab=aiInsights` when flag on) |
 | `/assistant`                                                | PMM Assistant chat (`/adre` redirects here)                       |
@@ -67,6 +84,8 @@ Routes are defined in `ui/apps/pmm/src/router.tsx` using React Router's `createB
 | `/logs`, `/logs/patterns`                                   | Logs: volume, lines and patterns from `/v1/logs`                  |
 | `/graph/*`                                                  | Grafana iframe                                                    |
 | `*`                                                         | Page not found (`NotFoundPage`)                                   |
+
+Pages migrated from Grafana keep their old `/graph/...` URLs working: a fallback route in `router.tsx` redirects them to the native page, and `isMigratedPage` (`src/contexts/grafana/grafana.utils.ts`) keeps the iframe hidden when Grafana navigates there.
 
 ## State Management
 
@@ -104,10 +123,29 @@ API calls are organized in `src/api/` using axios. Each API module provides type
 
 `@percona/peak-ui` ("Peak Design") is PMM's shared component library — MUI v7-based themed components, design tokens, and `react-hook-form`-integrated inputs, exposing a `pmmThemeOptions` theme variant. **Browse the catalog before hand-rolling a component:**
 
-- **Storybook (component catalog):** https://percona.github.io/peak-ui
-- **Source & theme options:** https://github.com/percona/peak-ui
+- **Storybook (component catalog):** https://main--6a31152ea29e3a78e1060595.chromatic.com/
+- **Source & theme options:** `packages/peak-ui/` in this workspace, published to npm as `@percona/peak-ui` on every PMM release
+- **Agent guide:** `packages/peak-ui/AGENTS.md` (usage rules) and `packages/peak-ui/llms.txt` (every export, one line each)
+- **Changing a component:** edit it in `packages/peak-ui/`; one PR can change Peak UI and the code that uses it
 
 The app is wrapped in `ThemeContextProvider` (see `App.tsx`); style with the theme-aware `sx` prop rather than ad-hoc CSS.
+
+`@percona/percona-ui` is peak-ui's former name. Import from `@percona/peak-ui`; lint rejects the old name.
+
+## Tables
+
+Every data table follows the pattern of Inventory's Nodes page (`apps/pmm/src/pages/inventory/nodes/Nodes.tsx`):
+
+- **Component:** peak-ui `Table`, which wraps Material React Table (MRT) with PMM's theme, empty states (`noDataMessage`, `emptyFilterResultsMessage`) and column visibility persisted under `tableName`. Don't build a table with MRT's `useMaterialReactTable` or `MaterialReactTable`; lint rejects them. MRT types and toolbar components are fine to import.
+- **URL state:** filters, search, sorting and pagination live in the URL through `useTableUrlState` (`apps/pmm/src/hooks/utils/useTableUrlState.ts`); outside `apps/pmm`, call peak-ui's `usePerconaTableUrlState` with React Router's `useSearchParams`. Give each table on a page its own `paramPrefix`, spread `tableProps` into `Table`, and pass other controlled state, such as `rowSelection`, through `additionalState`. Don't hand-roll URL parameters for table state.
+- **Filters:** column filters on the table, not rows filtered before they reach `data`: `filterVariant: 'select'` with `filterFn: 'equals'`, or `'multi-select'` for several values. Search is the table's global filter; set `enableGlobalFilter: false` on columns it shouldn't match.
+- **Toolbar toggles** (such as Nodes' "PMM Server only"): a column filter on a hidden column, toggled through `tableProps.onColumnFiltersChange`.
+- **Links into a filtered table:** build the parameter names with `buildTableUrlParamKeys`, as `getFilteredTabUrl` in `apps/pmm/src/pages/inventory/Inventory.utils.ts` does.
+
+Two traps:
+
+- `multi-select` defaults to `arrIncludesSome`, which matches substrings on a string column (`prod` matches `preprod`). Give such columns an exact-match `filterFn`.
+- The URL state treats an empty string as no filter, so a "none" or "unassigned" option needs a non-empty value.
 
 ## Patterns and Conventions
 
@@ -115,7 +153,7 @@ The app is wrapped in `ThemeContextProvider` (see `App.tsx`); style with the the
 
 - Use TanStack Query (`useQuery`, `useMutation`) for all server state
 - Create custom hooks per API domain in `src/hooks/`
-- Use MUI and `@percona/peak-ui` components for consistent styling — browse the [Storybook catalog](https://percona.github.io/peak-ui) before building a component from scratch
+- Use MUI and `@percona/peak-ui` components for consistent styling — browse the [Storybook catalog](https://main--6a31152ea29e3a78e1060595.chromatic.com/) before building a component from scratch
 - Use TypeScript strict mode — define types in `src/types/`
 - Co-locate test files next to components (`*.test.tsx`)
 - Use `CrossFrameMessenger` for communication with the Grafana iframe
@@ -131,10 +169,10 @@ The app is wrapped in `ThemeContextProvider` (see `App.tsx`); style with the the
 
 ## Testing
 
-- **Framework**: Vitest (main app), Jest (shared package)
+- **Framework**: Vitest (`pmm`, plugin and extension packages), Jest (`pmm-compat`, `@pmm/shared`)
 - **Libraries**: `@testing-library/react`, `@testing-library/jest-dom`
-- **Setup**: `src/setupTests.ts` provides global mocks (clipboard, `navigator.isSecureContext`)
-- **Config**: `vitest.config.ts` — jsdom environment, `globals: true`
+- **Setup**: `src/setupTests.ts` in `pmm` provides global mocks (clipboard, `navigator.isSecureContext`); the plugin and extension packages use `tests/setup.ts`, and `pmm-compat` uses `jest-setup.js`
+- **Config**: each package's `vitest.config.ts` (jsdom environment, `globals: true`) or `jest.config.js`
 - **Pattern**: co-located `*.test.tsx` / `*.test.ts` files next to components
 - **Run**: `make test` or via Turborepo (`turbo test`)
 
@@ -143,6 +181,9 @@ The app is wrapped in `ThemeContextProvider` (see `App.tsx`); style with the the
 - **Linter**: oxlint, configured in `ui/oxlintrc.json`. `plugins` lists every
   built-in plugin the rules rely on — setting it replaces oxlint's default set,
   and a rule whose plugin is missing is silently inert.
+- **Restricted imports**: `no-restricted-imports` enforces the peak-ui rules
+  above. Files that predate it are exempted in the config's `overrides`; drop an
+  entry once its file moves to peak-ui, and don't add new ones.
 - **Formatter**: oxfmt, configured in `ui/.oxfmtrc.json`. It owns formatting;
   there is no Prettier and no formatting rule in the linter.
 - **Scope**: build/test config files (`vite.config.ts`, `vitest.config.ts`,
@@ -175,6 +216,9 @@ make test
 # Lint (oxlint) and format (oxfmt)
 make lint
 make format        # make format-check in CI
+
+# Type-check (tsc)
+make check-types
 ```
 
 Inside the PMM devcontainer (`make env-up` then `make env` from the repo root), `make run-ui` (main UI HMR via Vite on port 5173) and `make run-qan-ui` (QAN livereload on port 35730) replace `make dev` and wire the dev servers into the bundled Grafana automatically. See `ui/README.md` for details.

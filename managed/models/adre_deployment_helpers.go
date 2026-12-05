@@ -144,7 +144,7 @@ func ListAdreModels(q reform.DBTX) ([]*AdreModel, error) {
 		if err := rows.Scan(&m.ID, &m.Name, &m.LitellmModel, &m.APIBase, &m.APIKey, &m.ExtraParams, &m.CreatedAt, &m.UpdatedAt); err != nil { //nolint:noinlineerr
 			return nil, errors.Wrap(err, "failed to scan adre_models")
 		}
-		m.APIKey = decryptField("api_key", m.APIKey)
+		m.APIKey = decryptField("adre_models.api_key", m.APIKey)
 		out = append(out, &m)
 	}
 	return out, errors.Wrap(rows.Err(), "failed to iterate adre_models")
@@ -162,7 +162,7 @@ func UpsertAdreModel(q reform.DBTX, m *AdreModel) error {
 		)
 		return errors.Wrap(err, "failed to upsert adre_models")
 	}
-	apiKey, err := encryption.Encrypt(m.APIKey)
+	apiKey, err := encryptSecret("adre_models.api_key", m.APIKey)
 	if err != nil {
 		return errors.Wrap(err, "failed to encrypt adre_models api_key")
 	}
@@ -291,13 +291,13 @@ func GetAdreProvisioning(q reform.DBTX) (*AdreProvisioning, error) {
 	if lastRender.Valid {
 		p.LastRenderAt = &lastRender.Time
 	}
-	p.HolmesAPIKey = decryptField("holmes_api_key", p.HolmesAPIKey)
-	p.PMMSAToken = decryptField("pmm_sa_token", p.PMMSAToken)
-	p.ServiceNowAPIKey = decryptField("servicenow_api_key", p.ServiceNowAPIKey)
-	p.ServiceNowClientToken = decryptField("servicenow_client_token", p.ServiceNowClientToken)
-	p.SlackBotToken = decryptField("slack_bot_token", p.SlackBotToken)
-	p.SlackAppToken = decryptField("slack_app_token", p.SlackAppToken)
-	p.AlertWebhookSecret = decryptField("alert_webhook_secret", p.AlertWebhookSecret)
+	p.HolmesAPIKey = decryptField("adre_provisioning.holmes_api_key", p.HolmesAPIKey)
+	p.PMMSAToken = decryptField("adre_provisioning.pmm_sa_token", p.PMMSAToken)
+	p.ServiceNowAPIKey = decryptField("adre_provisioning.servicenow_api_key", p.ServiceNowAPIKey)
+	p.ServiceNowClientToken = decryptField("adre_provisioning.servicenow_client_token", p.ServiceNowClientToken)
+	p.SlackBotToken = decryptField("adre_provisioning.slack_bot_token", p.SlackBotToken)
+	p.SlackAppToken = decryptField("adre_provisioning.slack_app_token", p.SlackAppToken)
+	p.AlertWebhookSecret = decryptField("adre_provisioning.alert_webhook_secret", p.AlertWebhookSecret)
 	return &p, nil
 }
 
@@ -313,7 +313,7 @@ func GetAdreHolmesAPIKey(q reform.DBTX) (string, error) {
 	if err != nil {
 		return "", errors.Wrap(err, "failed to select adre_provisioning holmes_api_key")
 	}
-	return decryptField("holmes_api_key", enc), nil
+	return decryptField("adre_provisioning.holmes_api_key", enc), nil
 }
 
 // SaveAdreProvisioning upserts the singleton provisioning row.
@@ -323,10 +323,11 @@ func SaveAdreProvisioning(q reform.DBTX, p *AdreProvisioning) error {
 		lastRender = *p.LastRenderAt
 	}
 	// Order matches the placeholders $1..$7 below.
-	enc, err := encryptSecrets(
-		p.HolmesAPIKey, p.PMMSAToken, p.ServiceNowAPIKey, p.ServiceNowClientToken, p.SlackBotToken, p.SlackAppToken,
-		p.AlertWebhookSecret,
-	)
+	enc, err := encryptSecrets("adre_provisioning", []string{
+		"holmes_api_key", "pmm_sa_token", "servicenow_api_key", "servicenow_client_token", "slack_bot_token", "slack_app_token",
+		"alert_webhook_secret",
+	}, p.HolmesAPIKey, p.PMMSAToken, p.ServiceNowAPIKey, p.ServiceNowClientToken, p.SlackBotToken, p.SlackAppToken,
+		p.AlertWebhookSecret)
 	if err != nil {
 		return errors.Wrap(err, "failed to encrypt adre_provisioning secrets")
 	}
@@ -348,13 +349,12 @@ func SaveAdreProvisioning(q reform.DBTX, p *AdreProvisioning) error {
 	return errors.Wrap(err, "failed to save adre_provisioning")
 }
 
-// encryptSecrets encrypts each value for at-rest storage, aborting on the first error so a secret is
-// never persisted in plaintext. The returned slice is in the same order as the arguments.
-// encryption.Encrypt is a no-op on the empty string.
-func encryptSecrets(values ...string) ([]string, error) {
+// encryptSecrets encrypts each value for the column of the same index in table, aborting on the first error so
+// a secret is never persisted in plaintext. The returned slice is in the order of values.
+func encryptSecrets(table string, columns []string, values ...string) ([]string, error) {
 	out := make([]string, len(values))
 	for i, v := range values {
-		enc, err := encryption.Encrypt(v)
+		enc, err := encryptSecret(table+"."+columns[i], v)
 		if err != nil {
 			return nil, err
 		}
@@ -363,15 +363,35 @@ func encryptSecrets(values ...string) ([]string, error) {
 	return out, nil
 }
 
-// decryptField decrypts an at-rest secret. On error (e.g. a legacy plaintext value) it returns the
-// original value so reads degrade gracefully, logging only the field name — never the encryption.Decrypt
-// error, which embeds the raw input. encryption.Decrypt is a no-op on the empty string.
-func decryptField(field, s string) string {
-	out, err := encryption.Decrypt(s)
-	if err != nil {
-		logrus.Warnf("adre: failed to decrypt %s", field)
+// encryptSecret encrypts a secret bound to its "table.column"; the empty string stays empty, so an unset secret
+// is visible without decrypting it.
+func encryptSecret(column, value string) (string, error) {
+	if value == "" {
+		return "", nil
 	}
-	return out
+	cipher, err := encryption.DefaultCipher()
+	if err != nil {
+		return "", err
+	}
+	return cipher.Encrypt(value, []byte(column))
+}
+
+// decryptField decrypts a secret of "table.column", returning "" when it cannot, so an unreadable secret reads as
+// unset; it logs only the column name, never the error, which may embed the stored value.
+func decryptField(column, stored string) string {
+	if stored == "" {
+		return ""
+	}
+	cipher, err := encryption.DefaultCipher()
+	if err == nil {
+		var out string
+		out, err = cipher.Decrypt(stored, []byte(column))
+		if err == nil {
+			return out
+		}
+	}
+	logrus.Warnf("adre: failed to decrypt %s", column)
+	return ""
 }
 
 // AdreSecretsConfigured reports whether the ServiceNow tokens and the Slack tokens are set, checking

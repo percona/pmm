@@ -464,8 +464,8 @@ type ChangeLogParserPresetDefaultBodyDetailsItems0 struct {
 	// used with implementation specific semantics.
 	AtType string `json:"@type,omitempty"`
 
-	// change log parser preset default body details items0
-	ChangeLogParserPresetDefaultBodyDetailsItems0 map[string]any `json:"-"`
+	// change log parser preset default body details items0 additional properties
+	ChangeLogParserPresetDefaultBodyDetailsItems0AdditionalProperties map[string]any `json:"-"`
 }
 
 // UnmarshalJSON unmarshals this object with additional properties from JSON
@@ -527,7 +527,7 @@ func (o *ChangeLogParserPresetDefaultBodyDetailsItems0) UnmarshalJSON(data []byt
 			}
 			result[k] = toadd
 		}
-		o.ChangeLogParserPresetDefaultBodyDetailsItems0 = result
+		o.ChangeLogParserPresetDefaultBodyDetailsItems0AdditionalProperties = result
 	}
 
 	return nil
@@ -575,12 +575,12 @@ func (o ChangeLogParserPresetDefaultBodyDetailsItems0) MarshalJSON() ([]byte, er
 		return nil, err
 	}
 
-	if len(o.ChangeLogParserPresetDefaultBodyDetailsItems0) == 0 { // no additional properties
+	if len(o.ChangeLogParserPresetDefaultBodyDetailsItems0AdditionalProperties) == 0 { // no additional properties
 		return props, nil
 	}
 
 	// make JSON object for the additional properties
-	additional, err := json.Marshal(o.ChangeLogParserPresetDefaultBodyDetailsItems0)
+	additional, err := json.Marshal(o.ChangeLogParserPresetDefaultBodyDetailsItems0AdditionalProperties)
 	if err != nil {
 		return nil, err
 	}

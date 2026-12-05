@@ -412,8 +412,8 @@ type GetLogPatternsDefaultBodyDetailsItems0 struct {
 	// at type
 	AtType string `json:"@type,omitempty"`
 
-	// get log patterns default body details items0
-	GetLogPatternsDefaultBodyDetailsItems0 map[string]any `json:"-"`
+	// get log patterns default body details items0 additional properties
+	GetLogPatternsDefaultBodyDetailsItems0AdditionalProperties map[string]any `json:"-"`
 }
 
 // UnmarshalJSON unmarshals this object with additional properties from JSON
@@ -448,7 +448,7 @@ func (o *GetLogPatternsDefaultBodyDetailsItems0) UnmarshalJSON(data []byte) erro
 			}
 			result[k] = toadd
 		}
-		o.GetLogPatternsDefaultBodyDetailsItems0 = result
+		o.GetLogPatternsDefaultBodyDetailsItems0AdditionalProperties = result
 	}
 
 	return nil
@@ -469,12 +469,12 @@ func (o GetLogPatternsDefaultBodyDetailsItems0) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 
-	if len(o.GetLogPatternsDefaultBodyDetailsItems0) == 0 { // no additional properties
+	if len(o.GetLogPatternsDefaultBodyDetailsItems0AdditionalProperties) == 0 { // no additional properties
 		return props, nil
 	}
 
 	// make JSON object for the additional properties
-	additional, err := json.Marshal(o.GetLogPatternsDefaultBodyDetailsItems0)
+	additional, err := json.Marshal(o.GetLogPatternsDefaultBodyDetailsItems0AdditionalProperties)
 	if err != nil {
 		return nil, err
 	}

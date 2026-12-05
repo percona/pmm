@@ -57,7 +57,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -161,7 +161,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -288,7 +288,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -397,7 +397,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -529,7 +529,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -586,7 +586,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -686,7 +686,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -780,42 +780,20 @@
                       "type": "string",
                       "x-order": 9
                     },
-                    "advisor_run_intervals": {
-                      "description": "AdvisorRunIntervals represents intervals between each run of Advisor checks.",
-                      "type": "object",
-                      "properties": {
-                        "standard_interval": {
-                          "description": "Standard check interval.",
-                          "type": "string",
-                          "x-order": 0
-                        },
-                        "rare_interval": {
-                          "description": "Interval for rare check runs.",
-                          "type": "string",
-                          "x-order": 1
-                        },
-                        "frequent_interval": {
-                          "description": "Interval for frequent check runs.",
-                          "type": "string",
-                          "x-order": 2
-                        }
-                      },
-                      "x-order": 10
-                    },
                     "backup_management_enabled": {
                       "description": "True if Backup Management is enabled.",
                       "type": "boolean",
-                      "x-order": 11
+                      "x-order": 10
                     },
                     "azurediscover_enabled": {
                       "description": "True if Azure Discover is enabled.",
                       "type": "boolean",
-                      "x-order": 12
+                      "x-order": 11
                     },
                     "connected_to_platform": {
                       "type": "boolean",
                       "title": "True if the PMM instance is connected to Platform",
-                      "x-order": 13
+                      "x-order": 12
                     },
                     "telemetry_summaries": {
                       "type": "array",
@@ -823,33 +801,72 @@
                       "items": {
                         "type": "string"
                       },
-                      "x-order": 14
+                      "x-order": 13
                     },
                     "enable_access_control": {
                       "description": "True if Access Control is enabled.",
                       "type": "boolean",
-                      "x-order": 15
+                      "x-order": 14
                     },
                     "default_role_id": {
                       "description": "Default Access Control role ID for new users.",
                       "type": "integer",
                       "format": "int64",
-                      "x-order": 16
+                      "x-order": 15
                     },
                     "enable_internal_pg_qan": {
                       "description": "True if Query Analytics for PMM's internal PG database is enabled.",
                       "type": "boolean",
-                      "x-order": 17
+                      "x-order": 16
                     },
                     "extensions_enabled": {
                       "description": "True if PMM Extensions is enabled. Read-only: it reports how this PMM\nServer process was started, and cannot be changed through ChangeSettings.",
                       "type": "boolean",
-                      "x-order": 18
+                      "x-order": 17
                     },
                     "om_enabled": {
-                      "description": "True if OpenManager is enabled.",
+                      "description": "True if Operations for MongoDB is enabled.",
+                      "type": "boolean",
+                      "x-order": 18
+                    },
+                    "advisor_notifications_enabled": {
+                      "description": "True if Advisor email notifications are enabled.",
                       "type": "boolean",
                       "x-order": 19
+                    },
+                    "advisor_notification_severities": {
+                      "description": "Severities of the Advisor insights that are emailed.",
+                      "type": "array",
+                      "items": {
+                        "description": "Severity represents severity level of the check result or alert.",
+                        "type": "string",
+                        "default": "SEVERITY_UNSPECIFIED",
+                        "enum": [
+                          "SEVERITY_UNSPECIFIED",
+                          "SEVERITY_EMERGENCY",
+                          "SEVERITY_ALERT",
+                          "SEVERITY_CRITICAL",
+                          "SEVERITY_ERROR",
+                          "SEVERITY_WARNING",
+                          "SEVERITY_NOTICE",
+                          "SEVERITY_INFO",
+                          "SEVERITY_DEBUG"
+                        ]
+                      },
+                      "x-order": 20
+                    },
+                    "advisor_notification_email_addresses": {
+                      "description": "Email addresses Advisor notifications are sent to.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 21
+                    },
+                    "advisor_history_retention": {
+                      "description": "Advisor check results history retention.",
+                      "type": "string",
+                      "x-order": 22
                     },
                     "otel": {
                       "description": "OtelSettings configures the server-side OTEL receiver and ClickHouse retention.",
@@ -879,12 +896,12 @@
                           "x-order": 3
                         }
                       },
-                      "x-order": 20
+                      "x-order": 23
                     },
                     "native_qan_enabled": {
                       "description": "True if native Query Analytics UI is enabled (Technical Preview).",
                       "type": "boolean",
-                      "x-order": 21
+                      "x-order": 24
                     }
                   },
                   "x-order": 0
@@ -918,7 +935,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -1017,57 +1034,82 @@
                   "x-nullable": true,
                   "x-order": 8
                 },
-                "advisor_run_intervals": {
-                  "description": "AdvisorRunIntervals represents intervals between each run of Advisor checks.",
-                  "type": "object",
-                  "properties": {
-                    "standard_interval": {
-                      "description": "Standard check interval.",
-                      "type": "string",
-                      "x-order": 0
-                    },
-                    "rare_interval": {
-                      "description": "Interval for rare check runs.",
-                      "type": "string",
-                      "x-order": 1
-                    },
-                    "frequent_interval": {
-                      "description": "Interval for frequent check runs.",
-                      "type": "string",
-                      "x-order": 2
-                    }
-                  },
-                  "x-order": 9
-                },
                 "enable_azurediscover": {
                   "description": "Enable Azure Discover.",
                   "type": "boolean",
                   "x-nullable": true,
-                  "x-order": 10
+                  "x-order": 9
                 },
                 "enable_backup_management": {
                   "description": "Enable Backup Management.",
                   "type": "boolean",
                   "x-nullable": true,
-                  "x-order": 11
+                  "x-order": 10
                 },
                 "enable_access_control": {
                   "type": "boolean",
                   "title": "Enable Access Control",
                   "x-nullable": true,
-                  "x-order": 12
+                  "x-order": 11
                 },
                 "enable_internal_pg_qan": {
                   "description": "Enable Query Analytics for PMM's internal PG database.",
                   "type": "boolean",
                   "x-nullable": true,
-                  "x-order": 13
+                  "x-order": 12
                 },
                 "enable_om": {
-                  "description": "Enable OpenManager.",
+                  "description": "Enable Operations for MongoDB.",
                   "type": "boolean",
                   "x-nullable": true,
+                  "x-order": 13
+                },
+                "advisor_history_retention": {
+                  "description": "A number of full days for Advisor check results history retention, i.e. a multiple of 24h: 2592000s, 43200m, 720h.",
+                  "type": "string",
                   "x-order": 14
+                },
+                "enable_advisor_notifications": {
+                  "description": "Enable Advisor email notifications.",
+                  "type": "boolean",
+                  "x-nullable": true,
+                  "x-order": 15
+                },
+                "advisor_notification_severities": {
+                  "description": "Severities of the Advisor insights that are emailed. Empty leaves them unchanged.",
+                  "type": "array",
+                  "items": {
+                    "description": "Severity represents severity level of the check result or alert.",
+                    "type": "string",
+                    "default": "SEVERITY_UNSPECIFIED",
+                    "enum": [
+                      "SEVERITY_UNSPECIFIED",
+                      "SEVERITY_EMERGENCY",
+                      "SEVERITY_ALERT",
+                      "SEVERITY_CRITICAL",
+                      "SEVERITY_ERROR",
+                      "SEVERITY_WARNING",
+                      "SEVERITY_NOTICE",
+                      "SEVERITY_INFO",
+                      "SEVERITY_DEBUG"
+                    ]
+                  },
+                  "x-order": 16
+                },
+                "advisor_notification_email_addresses": {
+                  "description": "A wrapper for a string array. This type allows to distinguish between an empty array and a null value.",
+                  "type": "object",
+                  "properties": {
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 0
+                    }
+                  },
+                  "x-nullable": true,
+                  "x-order": 17
                 },
                 "otel": {
                   "description": "OtelSettings configures the server-side OTEL receiver and ClickHouse retention.",
@@ -1098,13 +1140,13 @@
                     }
                   },
                   "x-nullable": true,
-                  "x-order": 15
+                  "x-order": 18
                 },
                 "enable_native_qan": {
                   "description": "Enable native Query Analytics UI (Technical Preview).",
                   "type": "boolean",
                   "x-nullable": true,
-                  "x-order": 16
+                  "x-order": 19
                 }
               }
             }
@@ -1186,42 +1228,20 @@
                       "type": "string",
                       "x-order": 9
                     },
-                    "advisor_run_intervals": {
-                      "description": "AdvisorRunIntervals represents intervals between each run of Advisor checks.",
-                      "type": "object",
-                      "properties": {
-                        "standard_interval": {
-                          "description": "Standard check interval.",
-                          "type": "string",
-                          "x-order": 0
-                        },
-                        "rare_interval": {
-                          "description": "Interval for rare check runs.",
-                          "type": "string",
-                          "x-order": 1
-                        },
-                        "frequent_interval": {
-                          "description": "Interval for frequent check runs.",
-                          "type": "string",
-                          "x-order": 2
-                        }
-                      },
-                      "x-order": 10
-                    },
                     "backup_management_enabled": {
                       "description": "True if Backup Management is enabled.",
                       "type": "boolean",
-                      "x-order": 11
+                      "x-order": 10
                     },
                     "azurediscover_enabled": {
                       "description": "True if Azure Discover is enabled.",
                       "type": "boolean",
-                      "x-order": 12
+                      "x-order": 11
                     },
                     "connected_to_platform": {
                       "type": "boolean",
                       "title": "True if the PMM instance is connected to Platform",
-                      "x-order": 13
+                      "x-order": 12
                     },
                     "telemetry_summaries": {
                       "type": "array",
@@ -1229,33 +1249,72 @@
                       "items": {
                         "type": "string"
                       },
-                      "x-order": 14
+                      "x-order": 13
                     },
                     "enable_access_control": {
                       "description": "True if Access Control is enabled.",
                       "type": "boolean",
-                      "x-order": 15
+                      "x-order": 14
                     },
                     "default_role_id": {
                       "description": "Default Access Control role ID for new users.",
                       "type": "integer",
                       "format": "int64",
-                      "x-order": 16
+                      "x-order": 15
                     },
                     "enable_internal_pg_qan": {
                       "description": "True if Query Analytics for PMM's internal PG database is enabled.",
                       "type": "boolean",
-                      "x-order": 17
+                      "x-order": 16
                     },
                     "extensions_enabled": {
                       "description": "True if PMM Extensions is enabled. Read-only: it reports how this PMM\nServer process was started, and cannot be changed through ChangeSettings.",
                       "type": "boolean",
-                      "x-order": 18
+                      "x-order": 17
                     },
                     "om_enabled": {
-                      "description": "True if OpenManager is enabled.",
+                      "description": "True if Operations for MongoDB is enabled.",
+                      "type": "boolean",
+                      "x-order": 18
+                    },
+                    "advisor_notifications_enabled": {
+                      "description": "True if Advisor email notifications are enabled.",
                       "type": "boolean",
                       "x-order": 19
+                    },
+                    "advisor_notification_severities": {
+                      "description": "Severities of the Advisor insights that are emailed.",
+                      "type": "array",
+                      "items": {
+                        "description": "Severity represents severity level of the check result or alert.",
+                        "type": "string",
+                        "default": "SEVERITY_UNSPECIFIED",
+                        "enum": [
+                          "SEVERITY_UNSPECIFIED",
+                          "SEVERITY_EMERGENCY",
+                          "SEVERITY_ALERT",
+                          "SEVERITY_CRITICAL",
+                          "SEVERITY_ERROR",
+                          "SEVERITY_WARNING",
+                          "SEVERITY_NOTICE",
+                          "SEVERITY_INFO",
+                          "SEVERITY_DEBUG"
+                        ]
+                      },
+                      "x-order": 20
+                    },
+                    "advisor_notification_email_addresses": {
+                      "description": "Email addresses Advisor notifications are sent to.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 21
+                    },
+                    "advisor_history_retention": {
+                      "description": "Advisor check results history retention.",
+                      "type": "string",
+                      "x-order": 22
                     },
                     "otel": {
                       "description": "OtelSettings configures the server-side OTEL receiver and ClickHouse retention.",
@@ -1285,12 +1344,12 @@
                           "x-order": 3
                         }
                       },
-                      "x-order": 20
+                      "x-order": 23
                     },
                     "native_qan_enabled": {
                       "description": "True if native Query Analytics UI is enabled (Technical Preview).",
                       "type": "boolean",
-                      "x-order": 21
+                      "x-order": 24
                     }
                   },
                   "x-order": 0
@@ -1324,7 +1383,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -1398,7 +1457,7 @@
                       "x-order": 8
                     },
                     "om_enabled": {
-                      "description": "True if OpenManager is enabled.",
+                      "description": "True if Operations for MongoDB is enabled.",
                       "type": "boolean",
                       "x-order": 9
                     },
@@ -1439,7 +1498,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -1577,7 +1636,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -1672,7 +1731,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -1767,7 +1826,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }
@@ -1893,7 +1952,7 @@
                         "x-order": 0
                       }
                     },
-                    "additionalProperties": {}
+                    "additionalProperties": true
                   },
                   "x-order": 2
                 }

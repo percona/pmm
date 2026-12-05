@@ -9,6 +9,7 @@ import { useSettings } from 'hooks/api/useSettings';
 import { SshKeyForm } from './components/ssh-key/SshKeyForm';
 import { MetricsResolutionForm } from './components/metrics-resolution/MetricsResolutionForm';
 import { AdvancedSettingsForm } from './components/advanced/AdvancedSettingsForm';
+import { AdvisorsForm } from './components/advisors/AdvisorsForm';
 import { OtelSettingsTab } from './components/otel/OtelSettingsTab';
 import { ServiceNowConnectionTab } from './components/servicenow';
 import { Messages } from './Settings.messages';
@@ -79,6 +80,11 @@ export const Settings: FC = () => {
             label={Messages.tabs.advanced}
           />
           <Tab
+            data-testid="settings-tab-advisors"
+            value="advisors"
+            label={Messages.tabs.advisors}
+          />
+          <Tab
             data-testid="settings-tab-otel"
             value="otel"
             label={Messages.tabs.otel}
@@ -115,6 +121,7 @@ export const Settings: FC = () => {
           {tab === 'advanced-settings' && (
             <AdvancedSettingsForm settings={settings!} />
           )}
+          {tab === 'advisors' && <AdvisorsForm settings={settings!} />}
           {tab === 'otel' && <OtelSettingsTab settings={settings!} />}
           {tab === 'ssh-key' && <SshKeyForm settings={settings!} />}
           {tab === 'servicenow-connection' && <ServiceNowConnectionTab />}
