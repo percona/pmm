@@ -41,6 +41,7 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 ## ✅ Fixed issues
 
+- [PMM-12779](https://perconadev.atlassian.net/browse/PMM-12779): Fixed an issue where built-in and file-based templates on the **Alert rule templates** page showed a creation date of `0001-01-01`. These templates no longer show a creation date, while templates created in PMM still show theirs. For more information, see [List of available alert templates](../alert/templates_list.md).
 - [PMM-15773](https://perconadev.atlassian.net/browse/PMM-15773): Fixed an issue where a node could stop sending metrics when another `vmagent` process held the metrics queue of PMM Client. PMM Client now stops a `vmagent` that was left running from before it started. If another process takes the queue later, PMM Client logs which process holds it. PMM Server load no longer rises while a `vmagent` keeps failing to start.
 
 - [PMM-15364](https://perconadev.atlassian.net/browse/PMM-15364): Fixed an issue where, on a PMM Server without internet access, the Home dashboard took up to a minute to load and PMM showed **Internal server error.** The Home dashboard now loads right away. The update check stops after 10 seconds, and PMM shows **Failed to check for PMM Server updates.** To skip the check in an air-gapped environment, turn off [Check for updates](../configure-pmm/advanced_settings.md#check-for-updates).
