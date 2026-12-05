@@ -32,6 +32,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -639,6 +640,10 @@ func TestAssistantRequest(t *testing.T) {
 	assert.Equal(t, "default", body["fallbacks"])
 	assert.NotContains(t, body, "thinking")
 	assert.Equal(t, []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01}, got.Betas)
+	assert.Equal(t, map[string]any{"type": "ephemeral"}, body["cache_control"])
+	system := body["system"].([]any)
+	require.Len(t, system, 1)
+	assert.Equal(t, map[string]any{"type": "ephemeral"}, system[0].(map[string]any)["cache_control"])
 
 	messages, err := json.Marshal(body["messages"])
 	require.NoError(t, err)
@@ -844,6 +849,45 @@ func TestAssistantTimeout(t *testing.T) {
 		assert.JSONEq(t, `{"tool": "pmm_list_metrics", "ok": false, "summary": "context deadline exceeded"}`, events[0].data)
 		assert.JSONEq(t, `{"text": "I ran out of time."}`, events[1].data)
 	})
+}
+
+// withUsage sets the token usage of a response of the model.
+func withUsage(t *testing.T, msg *anthropic.BetaMessage, usage string) *anthropic.BetaMessage {
+	t.Helper()
+
+	require.NoError(t, json.Unmarshal([]byte(usage), &msg.Usage))
+	return msg
+}
+
+func TestAssistantLogsUsage(t *testing.T) {
+	t.Parallel()
+
+	f := newAssistantFixture(t)
+	logger, hook := logtest.NewNullLogger()
+	f.s.l = logrus.NewEntry(logger)
+	f.expectSession(toolList(allowedTools...))
+	f.model.On("New", mock.Anything, messagesLen(1)).Return(withUsage(t,
+		toolUseMessage(t, toolUse("toolu_01", "view_set_title", map[string]any{"title": "Connections"})),
+		`{"input_tokens": 120, "cache_creation_input_tokens": 5000, "cache_read_input_tokens": 0, "output_tokens": 40}`,
+	), nil).Once()
+	f.model.On("New", mock.Anything, messagesLen(3)).Return(withUsage(t,
+		endTurn(t, "Which service do you mean?"),
+		`{"input_tokens": 30, "cache_creation_input_tokens": 200, "cache_read_input_tokens": 5100, "output_tokens": 15}`,
+	), nil).Once()
+
+	readEvents(t, f.post(t, assistantBody(t, nil)))
+
+	require.Len(t, hook.AllEntries(), 1)
+	entry := hook.LastEntry()
+	assert.Equal(t, logrus.InfoLevel, entry.Level)
+	assert.Equal(t, "The Home assistant finished.", entry.Message)
+	assert.Equal(t, logrus.Fields{
+		"requests":           2,
+		"input_tokens":       int64(150),
+		"cache_write_tokens": int64(5200),
+		"cache_read_tokens":  int64(5100),
+		"output_tokens":      int64(55),
+	}, entry.Data)
 }
 
 func TestAssistantRefusal(t *testing.T) {

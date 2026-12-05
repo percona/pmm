@@ -30,6 +30,7 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/sirupsen/logrus"
 
 	"github.com/percona/pmm/managed/services/home/view"
 )
@@ -217,13 +218,16 @@ func fallbackTitle(prompt string) string {
 }
 
 // modelParams is a request to the model with the settings that every request of the Home uses.
+// The system block's cache breakpoint caches the tools and the system prompt across requests; the top-level one, the
+// conversation up to its last message.
 func modelParams(system, prompt string, maxTokens int64, effort anthropic.BetaOutputConfigEffort, serverFallbacks bool) anthropic.BetaMessageNewParams {
 	params := anthropic.BetaMessageNewParams{
 		Model:        modelID,
 		MaxTokens:    maxTokens,
-		System:       []anthropic.BetaTextBlockParam{{Text: system}},
+		System:       []anthropic.BetaTextBlockParam{{Text: system, CacheControl: anthropic.NewBetaCacheControlEphemeralParam()}},
 		OutputConfig: anthropic.BetaOutputConfigParam{Effort: effort},
 		Messages:     []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(prompt))},
+		CacheControl: anthropic.NewBetaCacheControlEphemeralParam(),
 	}
 	if serverFallbacks {
 		params.Fallbacks = anthropic.BetaFallbacksParamOfDefault()
@@ -337,6 +341,21 @@ func (s *Service) handleAssistant(w http.ResponseWriter, r *http.Request) {
 		cancel:  cancel,
 	}
 	run.loop(ctx, params)
+	run.logUsage()
+}
+
+// tokenUsage sums the token usage of a run's model requests.
+type tokenUsage struct {
+	requests                             int
+	input, cacheWrite, cacheRead, output int64
+}
+
+func (u *tokenUsage) add(usage anthropic.BetaUsage) {
+	u.requests++
+	u.input += usage.InputTokens
+	u.cacheWrite += usage.CacheCreationInputTokens
+	u.cacheRead += usage.CacheReadInputTokens
+	u.output += usage.OutputTokens
 }
 
 // assistantRun is one request to the assistant: its MCP session, the page it builds and the stream of its events.
@@ -350,6 +369,7 @@ type assistantRun struct {
 	// cancel stops the run when the client stops reading its events.
 	cancel context.CancelFunc
 	steps  int
+	usage  tokenUsage
 	// changed is whether a tool of this run changed the page.
 	changed bool
 	gone    bool
@@ -359,6 +379,9 @@ type assistantRun struct {
 func (r *assistantRun) loop(ctx context.Context, params anthropic.BetaMessageNewParams) {
 	for {
 		msg, err := r.s.model.New(ctx, params)
+		if err == nil {
+			r.usage.add(msg.Usage)
+		}
 		if r.clientGone(ctx) {
 			return
 		}
@@ -468,6 +491,20 @@ func (r *assistantRun) finish(message string) {
 		return
 	}
 	r.send(eventDone, doneEvent{View: &v})
+}
+
+// logUsage logs the tokens that the run's model requests used.
+func (r *assistantRun) logUsage() {
+	if r.usage.requests == 0 {
+		return
+	}
+	r.s.l.WithFields(logrus.Fields{
+		"requests":           r.usage.requests,
+		"input_tokens":       r.usage.input,
+		"cache_write_tokens": r.usage.cacheWrite,
+		"cache_read_tokens":  r.usage.cacheRead,
+		"output_tokens":      r.usage.output,
+	}).Info("The Home assistant finished.")
 }
 
 // clientGone reports whether the client has gone away, which ends the run without another event.
