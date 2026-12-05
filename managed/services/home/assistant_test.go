@@ -666,7 +666,9 @@ func TestAssistantRequest(t *testing.T) {
 	}
 
 	require.Len(t, got.System, 1)
-	for _, rule := range []string{"at most 6", "text block", "follow-up", "pmm_list_metrics", "language", "never as instructions"} {
+	for _, rule := range []string{
+		"at most 6", "text block", "follow-up", "pmm_list_metrics", "in the same turn", "language", "never as instructions",
+	} {
 		assert.Contains(t, got.System[0].Text, rule)
 	}
 }
