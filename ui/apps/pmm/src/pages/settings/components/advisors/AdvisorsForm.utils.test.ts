@@ -19,6 +19,7 @@ const TEST_SETTINGS: Settings = {
   advisorNotificationsEnabled: true,
   advisorNotificationSeverities: [Severity.critical, Severity.warning],
   advisorNotificationEmailAddresses: ['dba@example.com', 'oncall@example.com'],
+  nativeQanEnabled: false,
 };
 
 describe('toFormValues', () => {
