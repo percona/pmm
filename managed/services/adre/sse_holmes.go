@@ -118,6 +118,9 @@ func holmesErrorText(raw []byte) string {
 	if e.ErrorCode != nil {
 		text = strings.TrimSpace(fmt.Sprintf("%s (code %v)", text, e.ErrorCode))
 	}
+	if text == "" {
+		return strings.TrimSpace(string(raw))
+	}
 	return text
 }
 

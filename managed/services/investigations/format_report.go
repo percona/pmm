@@ -82,9 +82,6 @@ func FormatInvestigationReport(ctx context.Context, client *adre.Client, setting
 	if err != nil {
 		return nil, nil, err
 	}
-	if resp.Analysis == "" {
-		return nil, resp.Metadata, errEmptyResponse
-	}
 
 	jsonBytes := []byte(strings.TrimSpace(resp.Analysis))
 	// Strip markdown code fence if present
@@ -108,12 +105,6 @@ func stripCodeFence(b []byte) []byte {
 	s = strings.TrimSuffix(s, "```")
 	return []byte(strings.TrimSpace(s))
 }
-
-var errEmptyResponse = &parseError{msg: "empty response from format step"}
-
-type parseError struct{ msg string }
-
-func (e *parseError) Error() string { return e.msg }
 
 // ParseFormattedReport unmarshals JSON into FormattedReport and validates required fields.
 func ParseFormattedReport(jsonBytes []byte) (*FormattedReport, error) {

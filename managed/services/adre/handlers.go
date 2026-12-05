@@ -82,7 +82,7 @@ type Handlers struct {
 	streams       *ActiveChatStreams
 	searchLimiter *SearchRateLimiter
 	reqTimeout    time.Duration
-	// keepalive is how often a chat stream sends the browser a comment while HolmesGPT is silent, so proxies keep it open.
+	// keepalive is how often a chat stream sends the browser a comment between SSE lines, so proxies keep it open.
 	keepalive time.Duration
 	l         *logrus.Entry
 

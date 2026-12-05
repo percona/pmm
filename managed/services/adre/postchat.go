@@ -291,8 +291,7 @@ func (h *Handlers) maybeAutotitleConversation(convID int64, login, ask string) {
 	}
 }
 
-// sseWriter streams to the browser. It sends the SSE headers with the first write and serializes writes,
-// so a keepalive comment never lands inside a line.
+// sseWriter serializes writes of an SSE stream to the browser, so a keepalive comment never lands inside a line.
 type sseWriter struct {
 	mu          sync.Mutex
 	w           http.ResponseWriter
@@ -404,9 +403,6 @@ func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *mod
 		l.Debug("Chat stream canceled; assistant message not persisted")
 		return
 	case !sse.started:
-		if err == nil {
-			err = errChatNoAnswer
-		}
 		l.Warnf("HolmesGPT chat stream: %v", err)
 		writeJSONError(w, http.StatusBadGateway, err.Error())
 		return

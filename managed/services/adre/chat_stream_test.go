@@ -198,3 +198,8 @@ func TestClientLimitMessages(t *testing.T) {
 	assert.Equal(t, "HolmesGPT's answer took longer than 30 minutes and was stopped. Try a narrower question or a faster model.",
 		stopMessage(t, c, errStreamTooLong))
 }
+
+func TestHolmesErrorTextWithoutMessage(t *testing.T) {
+	assert.Equal(t, `{"success":false}`, holmesErrorText([]byte(`{"success":false}`)))
+	assert.Equal(t, "rate limited — try later (code 429)", holmesErrorText([]byte(`{"msg":"rate limited","description":"try later","error_code":429}`)))
+}

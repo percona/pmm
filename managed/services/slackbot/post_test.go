@@ -118,3 +118,15 @@ func TestPostTurnReplyAfterTurnTimeout(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, "chat.update", got[0].method)
 }
+
+func TestUpdateThinkingAfterTurnContextEnds(t *testing.T) {
+	api, calls := fakeSlack(t, false)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	updateThinking(ctx, api, logrus.NewEntry(logrus.New()), "C1", "1.5", "Chat request failed; check PMM logs.")
+
+	got := calls()
+	require.Len(t, got, 1)
+	assert.Equal(t, "chat.update", got[0].method)
+	assert.Equal(t, "Chat request failed; check PMM logs.", got[0].text)
+}

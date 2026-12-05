@@ -25,8 +25,7 @@ import (
 )
 
 const (
-	// ChatIdleTimeout stops an answer when HolmesGPT sends nothing for this long. It is above HolmesGPT's
-	// 10-minute model call timeout (LLM_REQUEST_TIMEOUT), so HolmesGPT reports a stuck call itself.
+	// ChatIdleTimeout stops an answer when HolmesGPT sends nothing for this long, above its 10-minute model call timeout.
 	ChatIdleTimeout = 15 * time.Minute
 	// ChatMaxDuration stops an answer that takes longer than this in total.
 	ChatMaxDuration = 30 * time.Minute
@@ -49,10 +48,8 @@ func (e *chatStopError) Error() string { return e.msg }
 
 func (e *chatStopError) Unwrap() error { return e.err }
 
-// streamChat runs one chat over HolmesGPT's stream under the client's idle and total limits.
-// A non-nil opened runs once HolmesGPT has accepted the request, before any chunk arrives.
-// A non-nil forward gets every chunk as it arrives; its error stops the stream and is returned with an empty outcome.
-// Otherwise the outcome holds what arrived, also when the error is not nil.
+// streamChat runs one chat over HolmesGPT's stream under the client's limits, calling opened (if set) once HolmesGPT
+// accepts it and forward (if set) with every chunk; a forward error returns an empty outcome.
 func (c *Client) streamChat(ctx context.Context, req *ChatRequest, opened func(), forward func([]byte) error) (holmesStreamOutcome, error) {
 	maxCtx, cancelMax := context.WithTimeoutCause(ctx, c.maxDuration, errStreamTooLong)
 	defer cancelMax()

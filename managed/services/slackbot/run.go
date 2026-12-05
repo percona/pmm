@@ -44,13 +44,10 @@ type AlertProcessor interface {
 
 var mentionStripRE = regexp.MustCompile(`<@[^>]+>`)
 
-// slackTurnTimeout bounds a Slack turn's wait for HolmesGPT: up to two answers (the graph retry) and chat slots.
-const slackTurnTimeout = 2*adre.ChatMaxDuration + 5*time.Minute
-
-// slackReplyTimeout bounds posting a turn's reply, which gets its own time so a turn that used up its own still answers.
+// slackReplyTimeout bounds each Slack call of a turn.
 const slackReplyTimeout = 2 * time.Minute
 
-// replyContext keeps ctx's values but not its deadline, for posting a turn's reply.
+// replyContext keeps ctx's values but not its deadline or cancellation, for one Slack call.
 func replyContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(ctx), slackReplyTimeout)
 }
@@ -374,6 +371,8 @@ func stripMentions(s string) string {
 var adreChatSem = make(chan struct{}, maxConcurrentAdreChatSlots)
 
 func postThreadLine(ctx context.Context, log *logrus.Entry, api *slack.Client, channelID, threadTS, msg string) {
+	ctx, cancel := replyContext(ctx)
+	defer cancel()
 	_, _, err := api.PostMessageContext(
 		ctx, channelID,
 		slack.MsgOptionText(msg, false),
@@ -407,10 +406,10 @@ func handleTurn(
 		userText = userText[:cut] + "\n…[truncated]"
 	}
 
-	// Detach from the socket/supervisor context so a websocket reconnect or settings reload mid-turn
-	// cannot cancel the Holmes call or the final Slack post; bound the whole turn with a timeout.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), slackTurnTimeout)
-	defer cancel()
+	// Detach from the socket/supervisor context so a websocket reconnect or settings reload mid-turn cannot cancel
+	// the turn. Each HolmesGPT answer has its own limits and each Slack call its own context (replyContext), so
+	// waiting for the thread lock or a chat slot uses up no time of the turn.
+	ctx = context.WithoutCancel(ctx)
 
 	settings, err := models.GetSettings(db)
 	if err != nil {
@@ -440,11 +439,13 @@ func handleTurn(
 	store.AppendUser(key, userText)
 	history := store.Snapshot(key)
 
+	thinkingCtx, cancelThinking := replyContext(ctx)
 	_, thinkingTS, err := api.PostMessageContext(
-		ctx, channelID,
+		thinkingCtx, channelID,
 		slack.MsgOptionText("Thinking…", false),
 		slack.MsgOptionTS(threadTS),
 	)
+	cancelThinking()
 	if err != nil {
 		log.Warnf("PostMessage: %v", err)
 		store.UndoLastUserMessage(key, userText)
@@ -485,9 +486,7 @@ func handleTurn(
 	if err != nil {
 		adreChatErrorsTotal.Inc()
 		log.Warnf("Slack ADRE chat: %v", err)
-		replyCtx, cancelReply := replyContext(ctx)
-		defer cancelReply()
-		_, _, _, _ = api.UpdateMessageContext(replyCtx, channelID, thinkingTS, slack.MsgOptionText("Chat request failed; check PMM logs.", false))
+		updateThinking(ctx, api, log, channelID, thinkingTS, "Chat request failed; check PMM logs.")
 		return
 	}
 	analysis := resp.Analysis
@@ -497,7 +496,7 @@ func handleTurn(
 		if err != nil {
 			adreChatErrorsTotal.Inc()
 			log.Warnf("Slack ADRE chat (graph retry): %v", err)
-		} else if resp2 != nil && strings.TrimSpace(resp2.Analysis) != "" {
+		} else {
 			analysis = resp2.Analysis
 		}
 	}
@@ -508,8 +507,8 @@ func handleTurn(
 
 // postTurnReply uploads the answer's panel images to the thread and replaces "Thinking…" with the answer.
 func postTurnReply(ctx context.Context, api *slack.Client, log *logrus.Entry, channelID, threadTS, thinkingTS, linkBase, analysis string) {
-	ctx, cancel := replyContext(ctx)
-	defer cancel()
+	uploadCtx, cancelUploads := replyContext(ctx)
+	defer cancelUploads()
 	hashes := ExtractBlobHashes(analysis)
 	uploaded := 0
 	for _, h := range hashes {
@@ -518,7 +517,7 @@ func postTurnReply(ctx context.Context, api *slack.Client, log *logrus.Entry, ch
 			log.Debugf("LoadBlobPNG %s: %v", h, err)
 			continue
 		}
-		_, err = api.UploadFileContext(ctx, slack.UploadFileParameters{
+		_, err = api.UploadFileContext(uploadCtx, slack.UploadFileParameters{
 			Filename:        h + ".png",
 			FileSize:        len(png),
 			Reader:          bytes.NewReader(png),
@@ -538,10 +537,23 @@ func postTurnReply(ctx context.Context, api *slack.Client, log *logrus.Entry, ch
 	postAnswer(ctx, api, log, channelID, threadTS, thinkingTS, FormatAnswerForSlack(analysis, linkBase, hideLinks))
 }
 
+// updateThinking replaces the "Thinking…" placeholder with text.
+func updateThinking(ctx context.Context, api *slack.Client, log *logrus.Entry, channelID, thinkingTS, text string) {
+	ctx, cancel := replyContext(ctx)
+	defer cancel()
+	//nolint:dogsled // slack-go returns (channelID, ts, text, error); we only need err
+	_, _, _, err := api.UpdateMessageContext(ctx, channelID, thinkingTS, slack.MsgOptionText(text, false))
+	if err != nil {
+		log.Warnf("UpdateMessage: %v", err)
+	}
+}
+
 // postAnswer replaces the "Thinking…" placeholder with the answer as a Slack markdown block; a long
 // answer continues in further thread replies. If Slack refuses the block, the answer goes out as
 // mrkdwn text instead, so it is never stuck on "Thinking…".
 func postAnswer(ctx context.Context, api *slack.Client, log *logrus.Entry, channelID, threadTS, thinkingTS, answer string) {
+	ctx, cancel := replyContext(ctx)
+	defer cancel()
 	chunks := chunkMarkdownForSlack(answer)
 	if len(chunks) == 0 {
 		postTextAnswer(ctx, api, log, channelID, threadTS, thinkingTS, answer)
