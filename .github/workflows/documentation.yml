@@ -141,7 +141,10 @@ jobs:
           need() { grep -Fq -- "$1" "$2" || { echo "::error::$2 has no line with: $1"; exit 1; }; }
           need "release_date: $date" variables.yml
           need "cover_subtitle: $subtitle" mkdocs-pdf.yml
-          need "\"PMM $VERSION ($date)\": release-notes/$VERSION.md" mkdocs-base.yml
+          # An entry dated before (by hand, or a first run) is kept as it is, so accept any date there.
+          v=${VERSION//./\\.}
+          grep -Eq "\"PMM $v \([0-9]{4}-[0-9]{2}-[0-9]{2}\)\": release-notes/$v\.md" mkdocs-base.yml ||
+            { echo "::error::mkdocs-base.yml has no dated \"PMM $VERSION (YYYY-MM-DD)\" release notes entry"; exit 1; }
 
       # Builds Material-themed static web site in 'publish' branch
       - name: Build a themed site (3.x)
