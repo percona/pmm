@@ -137,9 +137,11 @@ jobs:
           sed -i -E "s/^release: .*/release: '$VERSION'/; s/^version: .*/version: '$VERSION'/; s/^release_date: .*/release_date: $date/" variables.yml
           sed -i -E "s|^(    output_path: ).*|\1\"pdf/PerconaMonitoringAndManagement-$VERSION.pdf\"|; s|^(    cover_subtitle: ).*|\1$subtitle|" mkdocs-pdf.yml
           sed -i "s|\"PMM $VERSION\": release-notes/$VERSION.md|\"PMM $VERSION ($date)\": release-notes/$VERSION.md|" mkdocs-base.yml
-          grep -E '^(release|version|release_date):' variables.yml
-          grep -E 'output_path|cover_subtitle' mkdocs-pdf.yml
-          grep -F "release-notes/$VERSION.md" mkdocs-base.yml
+          # A sed that matches nothing exits 0, so check each result: a changed file format fails here, not in the docs.
+          need() { grep -Fq -- "$1" "$2" || { echo "::error::$2 has no line with: $1"; exit 1; }; }
+          need "release_date: $date" variables.yml
+          need "cover_subtitle: $subtitle" mkdocs-pdf.yml
+          need "\"PMM $VERSION ($date)\": release-notes/$VERSION.md" mkdocs-base.yml
 
       # Builds Material-themed static web site in 'publish' branch
       - name: Build a themed site (3.x)
