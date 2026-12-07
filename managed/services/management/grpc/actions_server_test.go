@@ -31,6 +31,7 @@ import (
 
 	actionsv1 "github.com/percona/pmm/api/actions/v1"
 	"github.com/percona/pmm/managed/models"
+	"github.com/percona/pmm/managed/utils/testdb"
 )
 
 const (
@@ -58,6 +59,8 @@ func rowValues(t *testing.T, r reform.Record) []driver.Value {
 // setupActionsServer returns an actions server whose database holds one Service on a Node of the given type.
 func setupActionsServer(t *testing.T, serviceType models.ServiceType, nodeType models.NodeType) (*actionsServer, sqlmock.Sqlmock) {
 	t.Helper()
+	// Agent rows encrypt and decrypt their credentials with the default cipher.
+	testdb.SetupEncryption(t)
 
 	sqlDB, mock, err := sqlmock.New()
 	require.NoError(t, err)
