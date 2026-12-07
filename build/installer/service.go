@@ -54,6 +54,8 @@ EnvironmentFile=/etc/pmm-server/pmm-server.env
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=LD_LIBRARY_PATH=` + ldLibraryPath + `
 Environment=LANG=en_US.utf8
+# The host Python of pmm-init loads the bundled OpenSSL, which has no legacy provider module next to it.
+Environment=CRYPTOGRAPHY_OPENSSL_NO_LEGACY=1
 # pmm-init runs the initialization playbook of /opt/ansible with the inventory shipped there, so a host's own Ansible setup is left alone.
 Environment=ANSIBLE_INVENTORY=` + ansibleDir + `/hosts
 WorkingDirectory=/srv
