@@ -14,7 +14,8 @@ export type MessageType =
   | 'FRONTEND_SETTINGS_CHANGED'
   | 'SERVICE_ADDED'
   | 'SERVICE_DELETED'
-  | 'TIMEZONE_CHANGED';
+  | 'TIMEZONE_CHANGED'
+  | 'DASHBOARD_STARS_CHANGED';
 
 export type LocationState = { fromGrafana?: boolean } | null;
 
