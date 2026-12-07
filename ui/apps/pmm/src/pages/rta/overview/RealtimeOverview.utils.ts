@@ -56,8 +56,7 @@ const statusMessages = (
   return messages.length > 0 ? messages.join('\n') : undefined;
 };
 
-// The agent's reasons, so an empty view of failed sessions does not read as an
-// idle server.
+// The agent's reasons, so a failed session does not read as an idle server.
 export const sessionErrorsMessage = (
   serviceIds: string[],
   sessions: RealtimeSession[]

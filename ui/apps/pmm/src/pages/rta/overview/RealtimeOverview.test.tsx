@@ -1040,10 +1040,34 @@ describe('RealtimeOverview', () => {
 
     expect(
       await screen.findByText(
-        /Real-Time Analytics could not start for Service 3: .*performance_schema is disabled/
+        /Real-Time Analytics failed for Service 3: .*performance_schema is disabled/
       )
     ).toBeInTheDocument();
     expect(screen.queryByText('No queries available')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('rta-session-errors')).not.toBeInTheDocument();
+  });
+
+  it('shows why a session failed above the rows of the other services', async () => {
+    getRunningSessions.mockResolvedValue([
+      { ...TEST_REAL_TIME_SESSION, status: RealtimeSessionStatus.running },
+      {
+        ...TEST_REAL_TIME_SESSION_2,
+        status: RealtimeSessionStatus.error,
+        statusMessage:
+          'Cannot collect sessions from MongoDB: connection refused',
+      },
+    ]);
+
+    renderComponent({
+      initialEntry: `/rta/overview?serviceIds=${TEST_REAL_TIME_SESSION.serviceId}&serviceIds=${TEST_REAL_TIME_SESSION_2.serviceId}`,
+    });
+
+    expect(await screen.findByTestId('rta-session-errors')).toHaveTextContent(
+      'Real-Time Analytics failed for Service 2: Cannot collect sessions from MongoDB: connection refused'
+    );
+    expect(
+      screen.queryByTestId('overview-table-empty-state')
+    ).not.toBeInTheDocument();
   });
 
   it('marks a statement whose text MySQL cut short in the table', async () => {

@@ -52,6 +52,7 @@ type MongoDBRTA struct {
 	mongoDSN string
 	// collectInterval is how often to collect data from MongoDB.
 	collectInterval time.Duration
+	failures        agents.RTAFailures
 	// currentOpsPipeline is the aggregation pipeline used to fetch current operations from MongoDB.
 	// We can keep it as a field to avoid reconstructing it on every collection cycle.
 	currentOpsPipeline mongo.Pipeline
@@ -141,8 +142,18 @@ func (m *MongoDBRTA) Run(ctx context.Context) {
 			go func(curCtx context.Context) {
 				rtaQueryBucket, err := m.collectCurrentOps(curCtx)
 				if err != nil {
-					m.l.Warnf("CurrentOp collection failed: %v", err)
+					if curCtx.Err() != nil {
+						return
+					}
+
+					if m.failures.Failed(curCtx, m.changes, fmt.Sprintf("Cannot collect operations from MongoDB: %v", err)) {
+						m.l.Warnf("CurrentOp collection failed: %v", err)
+					}
 					return
+				}
+
+				if m.failures.Succeeded(curCtx, m.changes, "") {
+					m.l.Info("CurrentOp collection works again")
 				}
 
 				select {

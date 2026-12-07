@@ -209,6 +209,16 @@ const RealtimeOverviewPage: FC = () => {
 
   return (
     <RealtimePage>
+      {/* With no rows, the table's empty state carries the errors instead. */}
+      {noDataMessage && tableQueries.length > 0 && (
+        <Alert
+          severity="error"
+          data-testid="rta-session-errors"
+          sx={{ whiteSpace: 'pre-line' }}
+        >
+          {noDataMessage}
+        </Alert>
+      )}
       {warningsMessage && (
         <Alert
           severity="warning"

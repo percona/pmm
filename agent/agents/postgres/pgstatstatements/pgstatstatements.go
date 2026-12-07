@@ -35,6 +35,7 @@ import (
 
 	"github.com/percona/pmm/agent/agents"
 	"github.com/percona/pmm/agent/agents/cache"
+	"github.com/percona/pmm/agent/agents/postgres/redact"
 	"github.com/percona/pmm/agent/queryparser"
 	"github.com/percona/pmm/agent/utils/truncate"
 	agentv1 "github.com/percona/pmm/api/agent/v1"
@@ -277,6 +278,8 @@ func (m *PGStatStatementsQAN) getStatStatementsExtended(
 			break
 		}
 		totalN++
+		// pg_stat_statements keeps a statement such as ALTER ROLE ... PASSWORD as it was sent.
+		row.Query = redact.Passwords(row.Query)
 		c := &pgStatStatementsExtended{
 			pgStatStatements: *row,
 			Database:         databases[row.DBID],

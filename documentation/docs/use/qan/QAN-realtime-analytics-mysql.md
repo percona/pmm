@@ -103,7 +103,7 @@ RTA displays statement text as MySQL reports it, which may include:
 - credentials passed inside a statement
 - personal or confidential data used in query conditions
 
-Any PMM user who can open the **Query Analytics > Real-time** page can see this data. Consider your security requirements before you use RTA in production.
+Any PMM user who can open the **Query Analytics > Real-time** page can see this data. If you use [access control](../../admin/roles/access-control/intro.md), a user sees only the services that match their roles. Consider your security requirements before you use RTA in production.
 
 RTA displays what the server returns and exposes nothing beyond what `SHOW PROCESSLIST` and the Performance Schema already provide. Connection credentials and TLS material are redacted.
 
@@ -369,7 +369,7 @@ RTA reads what MySQL exposes while a statement runs, which has these limits:
 
 ### Session won't start
 
-When a session can't start, its status shows **Error**, and the Real-time view shows the reason instead of an empty table:
+When a session can't start, or stops collecting while it runs, its status shows **Error** until it can collect again. The Real-time view shows the reason in place of the empty table. If other services in the view have queries, the reason appears in a banner above the live table instead:
 
 ![Sessions list with a session in the Error status and its reason in the tooltip](../../images/RTA_MySQL_session_error.png)
 

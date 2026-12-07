@@ -72,6 +72,11 @@ func (s *Service) ListServices(ctx context.Context, req *rtav1.ListServicesReque
 
 	dbWithCtx := s.db.WithContext(ctx)
 
+	access, err := newAccessFilter(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	requestedFilterModelServiceType := services.ProtoToModelServiceType(req.GetServiceType())
 	if requestedFilterModelServiceType != nil {
 		// Request is filtered by service type - validate that the service type
@@ -125,6 +130,14 @@ func (s *Service) ListServices(ctx context.Context, req *rtav1.ListServicesReque
 
 		// Not offered for PMM Server's own database, as getRTAAgentTypeForService refuses it.
 		if svc.ServiceName == models.PMMServerPostgreSQLServiceName {
+			continue
+		}
+
+		visible, err := access.allows(dbWithCtx, svc)
+		if err != nil {
+			return nil, err
+		}
+		if !visible {
 			continue
 		}
 
@@ -185,6 +198,12 @@ func (s *Service) ListSessions(ctx context.Context, req *rtav1.ListSessionsReque
 	}
 
 	dbWithCtx := s.db.WithContext(ctx)
+
+	access, err := newAccessFilter(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	for _, at := range models.GetRTAAgentTypes() {
 		// Fetch all RTA agents of this type
 		agents, err := models.FindAgents(dbWithCtx, models.AgentFilters{
@@ -219,6 +238,14 @@ func (s *Service) ListSessions(ctx context.Context, req *rtav1.ListSessionsReque
 
 			// Apply cluster filter if specified
 			if req.ClusterName != "" && service.Cluster != req.ClusterName {
+				continue
+			}
+
+			visible, err := access.allows(dbWithCtx, service)
+			if err != nil {
+				return nil, err
+			}
+			if !visible {
 				continue
 			}
 
@@ -257,24 +284,25 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 		rtaAgent *models.Agent
 		// Contains pmm-agent ID to be updated after the change with RTA agent.
 		pmmAgentIDToUpdate string
-		err                error
 	)
 
-	// Validate that the service exists and is of a supported type for RTA
-	dbWithCtx := s.db.WithContext(ctx)
+	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		// Concurrent starts for the Service wait for each other, so only one creates an Agent.
+		err := models.LockRTASessions(tx.Querier, req.ServiceId)
+		if err != nil {
+			return err
+		}
 
-	service, err = models.FindServiceByID(dbWithCtx, req.ServiceId)
-	if err != nil {
-		return nil, err
-	}
+		service, err = models.FindServiceByID(tx.Querier, req.ServiceId)
+		if err != nil {
+			return err
+		}
 
-	rtaAgentType, err := getRTAAgentTypeForService(service)
-	if err != nil {
-		return nil, err
-	}
+		rtaAgentType, err := getRTAAgentTypeForService(service)
+		if err != nil {
+			return err
+		}
 
-	// Try to find and start an existing RTA agent for this service if exists.
-	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		existingRTAAgents, err := models.FindAgents(tx.Querier, models.AgentFilters{
 			ServiceID: req.ServiceId,
 			AgentType: &rtaAgentType,
@@ -283,60 +311,65 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 			return status.Errorf(codes.Internal, "Failed to find Real-Time Analytics agents for service %s: %v", req.ServiceId, err)
 		}
 
-		if len(existingRTAAgents) == 0 {
-			return nil
+		if len(existingRTAAgents) != 0 {
+			rtaAgent = existingRTAAgents[0]
+			pmmAgentIDToUpdate, err = enableRTAAgent(tx.Querier, service, rtaAgent)
+			return err
 		}
 
-		// RTA Agent exists - update its state if required
-		rtaAgent = existingRTAAgents[0]
-
-		// An inventory-created agent may sit on a pmm-agent too old for RTA on this service type.
-		pmmAgent, err := models.FindAgentByID(tx.Querier, pointer.GetString(rtaAgent.PMMAgentID))
+		rtaAgent, err = createRTAAgent(tx.Querier, service, rtaAgentType)
 		if err != nil {
 			return err
 		}
-		if !models.IsRTASupported(pointer.GetString(pmmAgent.Version), service.ServiceType) {
-			return models.RTANotSupportedError(service.ServiceName, service.ServiceID, pointer.GetString(pmmAgent.Version), service.ServiceType)
-		}
 
-		if !rtaAgent.Disabled {
-			return nil // Already enabled, nothing to do
-		}
-
-		rtaAgent.Disabled = false
-		// Need to update CreatedAt to reflect the new session start time.
-		rtaAgent.CreatedAt = time.Now()
-
-		err = models.UpdateAgent(tx.Querier, rtaAgent)
-		if err != nil {
-			return status.Errorf(codes.Internal, "Failed to update Real-Time Analytics agent %s: %v", rtaAgent.AgentID, err)
-		}
-
-		// Request state update to pmm-agent
 		pmmAgentIDToUpdate = *rtaAgent.PMMAgentID
-
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	// If RTA agent was found and enabled - return session info.
 	if pmmAgentIDToUpdate != "" {
 		// Request state update to pmm-agent
 		s.stateUpdater.RequestStateUpdate(ctx, pmmAgentIDToUpdate)
 	}
 
-	if rtaAgent != nil {
-		return &rtav1.StartSessionResponse{Session: s.convertAgentToSession(rtaAgent, service)}, nil
+	return &rtav1.StartSessionResponse{Session: s.convertAgentToSession(rtaAgent, service)}, nil
+}
+
+// enableRTAAgent enables the existing RTA agent and returns the ID of the pmm-agent to update, or "" if it was enabled.
+func enableRTAAgent(q *reform.Querier, service *models.Service, rtaAgent *models.Agent) (string, error) {
+	// An inventory-created agent may sit on a pmm-agent too old for RTA on this service type.
+	pmmAgent, err := models.FindAgentByID(q, pointer.GetString(rtaAgent.PMMAgentID))
+	if err != nil {
+		return "", err
+	}
+	if !models.IsRTASupported(pointer.GetString(pmmAgent.Version), service.ServiceType) {
+		return "", models.RTANotSupportedError(service.ServiceName, service.ServiceID, pointer.GetString(pmmAgent.Version), service.ServiceType)
 	}
 
-	// Create new RTA agent for the requested service
+	if !rtaAgent.Disabled {
+		return "", nil
+	}
 
-	// In this context we do not have any credentials for connecting to the service.
-	// So we need to copy them from existing agents for this service.
-	// Retrieve credentials and pmm-agent ID from existing MongoDB agents for this service
-	// Try to find from QAN or exporter agents
+	rtaAgent.Disabled = false
+	// Need to update CreatedAt to reflect the new session start time.
+	rtaAgent.CreatedAt = time.Now()
+
+	// Only the columns of the session, so that the credentials a concurrent change of the Service set stay.
+	err = q.UpdateColumns(rtaAgent, "disabled", "created_at", "updated_at")
+	if err != nil {
+		return "", status.Errorf(codes.Internal, "Failed to update Real-Time Analytics agent %s: %v", rtaAgent.AgentID, err)
+	}
+
+	return *rtaAgent.PMMAgentID, nil
+}
+
+// errNoCredentialsAgent means that the service has no exporter or QAN agent on a pmm-agent.
+var errNoCredentialsAgent = errors.New("no exporter or QAN agent")
+
+// findCredentialsAgent returns the exporter or QAN agent of the service whose credentials and pmm-agent RTA uses.
+func findCredentialsAgent(q *reform.Querier, service *models.Service) (*models.Agent, error) {
 	var agentTypes []models.AgentType
 
 	switch service.ServiceType {
@@ -362,13 +395,11 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 	default:
 		return nil, status.Errorf(codes.InvalidArgument,
 			"Service %s of type %s does not support Real-Time Analytics",
-			req.ServiceId, service.ServiceType)
+			service.ServiceID, service.ServiceType)
 	}
 
-	var existingAgent *models.Agent
-
 	for _, agentType := range agentTypes {
-		agents, err := models.FindAgents(dbWithCtx, models.AgentFilters{
+		agents, err := models.FindAgents(q, models.AgentFilters{
 			ServiceID: service.ServiceID,
 			AgentType: &agentType,
 		})
@@ -376,24 +407,27 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 			return nil, err
 		}
 
-		if len(agents) != 0 {
-			if agents[0].PMMAgentID == nil {
-				continue // skip agents not linked to a pmm-agent
-			}
-
-			existingAgent = agents[0]
-
-			break
+		if len(agents) != 0 && agents[0].PMMAgentID != nil {
+			return agents[0], nil
 		}
 	}
 
-	if existingAgent == nil {
+	return nil, errNoCredentialsAgent
+}
+
+// createRTAAgent creates the RTA agent of the service with the credentials and pmm-agent of its other agents.
+func createRTAAgent(q *reform.Querier, service *models.Service, rtaAgentType models.AgentType) (*models.Agent, error) {
+	existingAgent, err := findCredentialsAgent(q, service)
+	if errors.Is(err, errNoCredentialsAgent) {
 		return nil, status.Errorf(codes.FailedPrecondition,
 			"Service %s of type %s doesn't have agents to retrieve credentials and pmm-agent ID",
 			service.ServiceID, service.ServiceType)
 	}
+	if err != nil {
+		return nil, err
+	}
 
-	pmmAgent, err := models.FindAgentByID(dbWithCtx, *existingAgent.PMMAgentID)
+	pmmAgent, err := models.FindAgentByID(q, *existingAgent.PMMAgentID)
 	if err != nil {
 		return nil, err
 	}
@@ -404,64 +438,52 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 		return nil, models.RTANotSupportedError(service.ServiceName, service.ServiceID, pointer.GetString(pmmAgent.Version), service.ServiceType)
 	}
 
-	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		// Create the RTA agent with credentials and pmm-agent ID from existing agent for the requested service.
-		rtaAgent, err = models.CreateAgent(tx.Querier, rtaAgentType, &models.CreateAgentParams{
-			PMMAgentID:        pmmAgent.AgentID,
-			ServiceID:         service.ServiceID,
-			Username:          existingAgent.Username.Reveal(),
-			Password:          existingAgent.Password.Reveal(),
-			TLS:               existingAgent.TLS,
-			TLSSkipVerify:     existingAgent.TLSSkipVerify,
-			MongoDBOptions:    existingAgent.MongoDBOptions,
-			MySQLOptions:      existingAgent.MySQLOptions,
-			PostgreSQLOptions: existingAgent.PostgreSQLOptions,
-			ValkeyOptions:     existingAgent.ValkeyOptions,
-			LogLevel:          services.SpecifyLogLevel(inventoryv1.LogLevel_LOG_LEVEL_UNSPECIFIED, inventoryv1.LogLevel_LOG_LEVEL_FATAL),
-			Disabled:          false,
-		})
-		if err != nil {
-			return status.Errorf(codes.Internal, "Failed to create Real-Time Analytics agent for service %s: %v", req.ServiceId, err)
-		}
-
-		pmmAgentIDToUpdate = *rtaAgent.PMMAgentID
-		return nil
+	rtaAgent, err := models.CreateAgent(q, rtaAgentType, &models.CreateAgentParams{
+		PMMAgentID:        pmmAgent.AgentID,
+		ServiceID:         service.ServiceID,
+		Username:          existingAgent.Username.Reveal(),
+		Password:          existingAgent.Password.Reveal(),
+		TLS:               existingAgent.TLS,
+		TLSSkipVerify:     existingAgent.TLSSkipVerify,
+		MongoDBOptions:    existingAgent.MongoDBOptions,
+		MySQLOptions:      existingAgent.MySQLOptions,
+		PostgreSQLOptions: existingAgent.PostgreSQLOptions,
+		ValkeyOptions:     existingAgent.ValkeyOptions,
+		LogLevel:          services.SpecifyLogLevel(inventoryv1.LogLevel_LOG_LEVEL_UNSPECIFIED, inventoryv1.LogLevel_LOG_LEVEL_FATAL),
+		Disabled:          false,
 	})
 	if err != nil {
-		return nil, err
+		return nil, status.Errorf(codes.Internal, "Failed to create Real-Time Analytics agent for service %s: %v", service.ServiceID, err)
 	}
 
-	if pmmAgentIDToUpdate != "" {
-		// Request state update to pmm-agent
-		s.stateUpdater.RequestStateUpdate(ctx, pmmAgentIDToUpdate)
-	}
-
-	return &rtav1.StartSessionResponse{Session: s.convertAgentToSession(rtaAgent, service)}, nil
+	return rtaAgent, nil
 }
 
 // StopSession stops Real-Time Analytics Session for a specified service (gRPC handler).
 func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest) (*rtav1.StopSessionResponse, error) {
-	// Contains pmm-agent ID to be updated after the change with RTA agent.
-	var (
-		pmmAgentIDToUpdate string
-		agentType          models.AgentType
-	)
+	// Contains pmm-agent IDs to be updated after the change with RTA agents.
+	var pmmAgentIDsToUpdate []string
 
-	// Validate that the service exists and is of a supported type for RTA
-	service, err := models.FindServiceByID(s.db.Querier, req.ServiceId)
-	if err != nil {
-		return nil, err
-	}
+	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		// Waits for a concurrent start for the Service, so the Agent it creates is stopped too.
+		err := models.LockRTASessions(tx.Querier, req.ServiceId)
+		if err != nil {
+			return err
+		}
 
-	// Check that service type supports RTA
-	agentType, err = getRTAAgentTypeForServiceType(service.ServiceType)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument,
-			"Service %s of type %s does not support Real-Time Analytics",
-			req.ServiceId, service.ServiceType)
-	}
+		service, err := models.FindServiceByID(tx.Querier, req.ServiceId)
+		if err != nil {
+			return err
+		}
 
-	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		// Check that service type supports RTA
+		agentType, err := getRTAAgentTypeForServiceType(service.ServiceType)
+		if err != nil {
+			return status.Errorf(codes.InvalidArgument,
+				"Service %s of type %s does not support Real-Time Analytics",
+				req.ServiceId, service.ServiceType)
+		}
+
 		// Find existing RTA agents for this service
 		existingRTAAgents, err := models.FindAgents(tx.Querier, models.AgentFilters{
 			ServiceID: req.ServiceId,
@@ -472,21 +494,19 @@ func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest
 			return status.Errorf(codes.Internal, "Failed to find Real-Time Analytics agents for service %s: %v", req.ServiceId, err)
 		}
 
-		if len(existingRTAAgents) == 0 {
-			// No RTA Agent exists for this service or already disabled - nothing to do
-			return nil
+		for _, rtaAgent := range existingRTAAgents {
+			rtaAgent.Disabled = true
+
+			// Only the columns of the session, which BeforeUpdate sets the status of, so a concurrent change of the agent stays.
+			err = tx.UpdateColumns(rtaAgent, "disabled", "status", "updated_at")
+			if err != nil {
+				return status.Errorf(codes.Internal, "Failed to update Real-Time Analytics agent %s: %v", rtaAgent.AgentID, err)
+			}
+
+			if !slices.Contains(pmmAgentIDsToUpdate, *rtaAgent.PMMAgentID) {
+				pmmAgentIDsToUpdate = append(pmmAgentIDsToUpdate, *rtaAgent.PMMAgentID)
+			}
 		}
-
-		// RTA Agent exists - update its state
-		rtaAgent := existingRTAAgents[0]
-		rtaAgent.Disabled = true
-
-		err = models.UpdateAgent(tx.Querier, rtaAgent)
-		if err != nil {
-			return status.Errorf(codes.Internal, "Failed to update Real-Time Analytics agent %s: %v", rtaAgent.AgentID, err)
-		}
-
-		pmmAgentIDToUpdate = *rtaAgent.PMMAgentID
 
 		return nil
 	})
@@ -494,9 +514,12 @@ func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest
 		return nil, err
 	}
 
-	if pmmAgentIDToUpdate != "" {
+	for _, pmmAgentID := range pmmAgentIDsToUpdate {
 		// Request state update to pmm-agent
-		s.stateUpdater.RequestStateUpdate(ctx, pmmAgentIDToUpdate)
+		s.stateUpdater.RequestStateUpdate(ctx, pmmAgentID)
+	}
+
+	if len(pmmAgentIDsToUpdate) != 0 {
 		// Clear query data from store
 		s.store.Clear(req.ServiceId)
 	}
@@ -506,18 +529,21 @@ func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest
 
 // SearchQueries returns the list of currently running Database Queries for specified services. (gRPC handler).
 func (s *Service) SearchQueries(ctx context.Context, req *rtav1.SearchQueriesRequest) (*rtav1.SearchQueriesResponse, error) {
-	// Validate that all the requested services exist
+	access, err := newAccessFilter(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	// A removed service is skipped, so it does not stop the view of the others; the store may still hold its queries.
 	dbWithCtx := s.db.WithContext(ctx)
-	for _, serviceID := range req.ServiceIds {
-		_, err := models.FindServiceByID(dbWithCtx, serviceID)
-		if err != nil {
-			return nil, err
-		}
+	existingServices, err := models.FindServicesByIDs(dbWithCtx, req.ServiceIds)
+	if err != nil {
+		return nil, err
 	}
 
 	headers := metadata.Pairs("Cache-Control", "no-store")
 
-	err := grpc.SetHeader(ctx, headers)
+	err = grpc.SetHeader(ctx, headers)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "Failed to set response headers: %v", err)
 	}
@@ -527,6 +553,27 @@ func (s *Service) SearchQueries(ctx context.Context, req *rtav1.SearchQueriesReq
 	}
 
 	for _, serviceID := range req.ServiceIds {
+		service := existingServices[serviceID]
+		if service == nil {
+			continue
+		}
+
+		visible, err := access.allows(dbWithCtx, service)
+		if err != nil {
+			return nil, err
+		}
+		if !visible {
+			continue
+		}
+
+		stopped, err := collectionStopped(dbWithCtx, service)
+		if err != nil {
+			return nil, err
+		}
+		if stopped {
+			continue
+		}
+
 		// Queries for a particular service requested
 		resp.Queries = append(resp.Queries, s.store.Get(serviceID)...)
 	}
@@ -604,9 +651,9 @@ func (s *Service) Collect(stream grpc.ClientStreamingServer[rtav1.CollectRequest
 		if l.Logger.IsLevelEnabled(logrus.DebugLevel) {
 			// do not use default compact representation for large/complex messages
 			if size := proto.Size(msg); size < 100 { //nolint:mnd
-				l.Debugf("Received message (%d bytes): %s.", size, msg)
+				l.Debugf("Received message (%d bytes): %s.", size, logger.RedactMessage(msg))
 			} else {
-				l.Debugf("Received message (%d bytes):\n%s\n", proto.Size(msg), prototext.Format(msg))
+				l.Debugf("Received message (%d bytes):\n%s\n", proto.Size(msg), prototext.Format(logger.RedactMessage(msg)))
 			}
 		}
 
@@ -668,6 +715,39 @@ func (s *Service) convertAgentToSession(agent *models.Agent, service *models.Ser
 		Status:          sessionStatus,
 		StatusMessage:   statusMessage,
 	}
+}
+
+// collectionStopped reports whether the RTA agents of the service stopped collecting, so that the queries of their last
+// collection, which stay in the store until they expire, no longer run.
+func collectionStopped(q *reform.Querier, service *models.Service) (bool, error) {
+	agents, err := models.FindAgents(q, models.AgentFilters{ServiceID: service.ServiceID})
+	if status.Code(err) == codes.NotFound {
+		// Removed since it was looked up, as a removed Service is skipped.
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+
+	agents = slices.DeleteFunc(agents, func(agent *models.Agent) bool {
+		return !slices.Contains(models.GetRTAAgentTypes(), agent.AgentType)
+	})
+	for _, agent := range agents {
+		if agent.Disabled {
+			continue
+		}
+
+		switch inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]) {
+		case inventoryv1.AgentStatus_AGENT_STATUS_WAITING,
+			inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR,
+			inventoryv1.AgentStatus_AGENT_STATUS_STOPPING,
+			inventoryv1.AgentStatus_AGENT_STATUS_DONE:
+		default:
+			return false, nil
+		}
+	}
+
+	return len(agents) != 0, nil
 }
 
 func getProtoServiceType(serviceType models.ServiceType) inventoryv1.ServiceType {

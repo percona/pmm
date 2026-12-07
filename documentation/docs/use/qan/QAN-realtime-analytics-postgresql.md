@@ -185,7 +185,7 @@ PostgreSQL keeps only the first `track_activity_query_size` bytes of a query, 10
 
 ### View raw data
 
-The **Raw data** tab shows the complete `pg_stat_activity` row for the session, exactly as the server reported it — including fields not surfaced in **Details**, such as `backend_start`, `state_change` and `backend_xid`. Use it when you need something RTA does not display, or to confirm what the server actually said.
+The **Raw data** tab shows the complete `pg_stat_activity` row for the session, exactly as the server reported it — including fields not surfaced in **Details**, such as `backend_start`, `state_change` and `backend_xid`. Use it when you need something RTA does not display, or to confirm what the server actually said. The one exception is a password in the query, which RTA hides here as in the table.
 
 ## Export RTA data
 
@@ -219,12 +219,15 @@ RTA for PostgreSQL has the following limits:
     RTA displays query text as PostgreSQL reports it, which may include:
 
     - literal values in `WHERE` clauses and `INSERT`/`UPDATE` statements
-    - credentials passed inside a query, such as a password in `ALTER ROLE`
+    - credentials passed inside a query in a form that RTA doesn't recognize, such as a secret passed to a function
     - personal or confidential data used in query conditions
 
-    This data is visible to any PMM user who can access the QAN Real-time page. Consider your security requirements before enabling RTA in production.
+    This data is visible to any PMM user who can access the QAN Real-time page. If you use [access control](../../admin/roles/access-control/intro.md), a user sees only the services that match their roles. Consider your security requirements before enabling RTA in production.
 
-RTA displays what the server returns and exposes nothing beyond what `pg_stat_activity` already provides to the monitoring user. Connection credentials and TLS material are redacted.
+RTA displays what the server returns and exposes nothing beyond what `pg_stat_activity` already provides to the monitoring user. Connection credentials and TLS material are redacted. PMM Client also replaces these passwords with `***` before it sends a query to PMM Server:
+
+- the string constant after `PASSWORD`, as in `CREATE ROLE`, `ALTER ROLE` and user mapping options
+- the password of a connection string inside a string constant, as `password=` or in a `postgresql://` URI, which `dblink` and `CREATE SUBSCRIPTION` take
 
 ## Troubleshooting
 
@@ -236,7 +239,7 @@ Check each requirement:
 - **Connection**: RTA connects with the credentials of the service's PostgreSQL exporter or QAN agent, so the exporter must be able to connect.
 - **Admin role**: only users with the **Admin** [role](../../admin/roles/index.md) can start or stop sessions.
 
-If a session can't start, its status shows **Error**. Hover over the status in the sessions list to see the reason: PMM could not connect to PostgreSQL, or the server could not run the RTA query. The Real-time view shows the same reason instead of an empty table.
+If a session can't start, or stops collecting while it runs, its status shows **Error**. Hover over the status in the sessions list to see the reason: PMM could not connect to PostgreSQL, or the server could not run the RTA query. The Real-time view shows the same reason in place of the empty table. If other services in the view have queries, the reason appears in a banner above the live table instead. When the session can collect again, its status returns to **Running**.
 
 ### Other users' sessions are missing
 
