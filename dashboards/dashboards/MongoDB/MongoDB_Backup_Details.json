@@ -1759,10 +1759,6 @@
                                 },
                                 "properties": [
                                     {
-                                        "id": "custom.minWidth",
-                                        "value": 300
-                                    },
-                                    {
                                         "id": "filterable",
                                         "value": false
                                     }
@@ -1868,6 +1864,22 @@
                     ],
                     "title": "PBM agents",
                     "transformations": [
+                        {
+                            "id": "merge",
+                            "options": {}
+                        },
+                        {
+                            "id": "partitionByValues",
+                            "options": {
+                                "fields": [
+                                    "Value #A"
+                                ],
+                                "keepFields": true,
+                                "naming": {
+                                    "asLabels": false
+                                }
+                            }
+                        },
                         {
                             "id": "merge",
                             "options": {}
