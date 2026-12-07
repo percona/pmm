@@ -35,6 +35,9 @@ download_cache=${DOWNLOAD_CACHE:-${TMPDIR:-/tmp}/pmm-installer-cache}
 : "${PMM_SERVER_BINARIES:?set PMM_SERVER_BINARIES to the output of build-server-binaries}"
 : "${PMM_CLIENT_TARBALL:?set PMM_CLIENT_TARBALL to the PMM Client binary tarball}"
 
+[ -e "${PMM_SERVER_BINARIES}" ] || { echo "PMM_SERVER_BINARIES does not exist: ${PMM_SERVER_BINARIES}" >&2; exit 1; }
+[ -f "${PMM_CLIENT_TARBALL}" ] || { echo "PMM_CLIENT_TARBALL is not a file: ${PMM_CLIENT_TARBALL}" >&2; exit 1; }
+
 if [ -z "${ARCH:-}" ]; then
     case $(uname -m) in
         x86_64) ARCH=amd64 ;;
