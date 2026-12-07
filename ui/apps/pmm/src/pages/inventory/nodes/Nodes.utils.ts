@@ -15,5 +15,7 @@ export const toNodeRows = (
     }))
     .sort((a, b) => a.nodeName.localeCompare(b.nodeName));
 
-// PMM Server refuses to remove its own nodes
-export const canRemoveNode = (node: ManagedNode) => !node.isPmmServerNode;
+// PMM Server refuses to remove its own nodes, and the nodes a PMM deployment
+// provisioned for itself while their pmm-agent is connected
+export const canRemoveNode = (node: ManagedNode) =>
+  !node.isPmmServerNode && !node.isPmmProtectedNode;
