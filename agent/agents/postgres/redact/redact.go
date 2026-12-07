@@ -62,10 +62,6 @@ func passwords(query string, depth int) string {
 			n = literalLength(rest)
 			if n > 0 {
 				if afterPassword {
-					// A connection string value can escape its quote with a backslash; hiding more is safe.
-					if rest[0] == '\'' {
-						n = quotedLength(rest, len("'"), '\'', true)
-					}
 					res.WriteString("'***'")
 				} else {
 					res.WriteString(literal(rest[:n], depth+1))
@@ -114,10 +110,7 @@ func literal(constant string, depth int) string {
 		content, suffix = content[:len(content)-1], "'"
 	}
 
-	unquoted := strings.ReplaceAll(content, "''", "'")
-	if prefix != "'" && prefix != "U&'" && prefix != "u&'" {
-		unquoted = strings.ReplaceAll(unquoted, `\'`, "'")
-	}
+	unquoted := unquote(content, prefix == "E'" || prefix == "e'")
 
 	redacted := connString(passwords(unquoted, depth))
 	if redacted == unquoted {
@@ -125,6 +118,30 @@ func literal(constant string, depth int) string {
 	}
 
 	return prefix + strings.ReplaceAll(redacted, "'", "''") + suffix
+}
+
+// unquote turns the doubled quotes of a string constant's content, and in an escape string its backslash-escaped ones,
+// into quotes; any other backslash escape stays as it is.
+func unquote(content string, backslashEscapes bool) string {
+	var res strings.Builder
+	for i := 0; i < len(content); i++ {
+		switch {
+		case backslashEscapes && content[i] == '\\' && i+1 < len(content):
+			if content[i+1] == '\'' {
+				res.WriteByte('\'')
+			} else {
+				res.WriteString(content[i : i+2])
+			}
+			i++
+		case content[i] == '\'' && i+1 < len(content) && content[i+1] == '\'':
+			res.WriteByte('\'')
+			i++
+		default:
+			res.WriteByte(content[i])
+		}
+	}
+
+	return res.String()
 }
 
 // connString hides the unquoted password values of a connection string; Passwords hides the quoted ones.

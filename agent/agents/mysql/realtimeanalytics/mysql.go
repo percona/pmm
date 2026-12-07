@@ -458,24 +458,14 @@ func (m *MySQLRTA) Run(ctx context.Context) {
 						return
 					}
 
-					change := m.failures.Failed(fmt.Sprintf("Cannot collect statements from MySQL: %v", err))
-					if change != nil {
+					if m.failures.Failed(curCtx, m.changes, fmt.Sprintf("Cannot collect statements from MySQL: %v", err)) {
 						m.l.Warnf("processlist collection failed: %v", err)
-						select {
-						case <-curCtx.Done():
-						case m.changes <- *change:
-						}
 					}
 					return
 				}
 
-				change := m.failures.Succeeded(strings.Join(m.warnings, "\n"))
-				if change != nil {
+				if m.failures.Succeeded(curCtx, m.changes, strings.Join(m.warnings, "\n")) {
 					m.l.Info("processlist collection works again")
-					select {
-					case <-curCtx.Done():
-					case m.changes <- *change:
-					}
 				}
 
 				if len(rtaQueryBucket) == 0 {

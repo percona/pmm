@@ -2163,7 +2163,9 @@ func (as *AgentsService) executeAgentChange(ctx context.Context, agentID string,
 // changeRTACredentials gives the new username and password of the agent to the RTA agents of its service that use its
 // old ones, which starting a session copied; an RTA agent added with credentials of its own keeps them.
 func changeRTACredentials(q *reform.Querier, agent *models.Agent, oldUsername, oldPassword string, params *models.ChangeAgentParams) error {
-	if (params.Username == nil && params.Password == nil) || agent.ServiceID == nil || slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) {
+	// An external exporter's credentials are for its HTTP endpoint, not for the database.
+	if (params.Username == nil && params.Password == nil) || agent.ServiceID == nil ||
+		agent.AgentType == models.ExternalExporterType || slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) {
 		return nil
 	}
 
@@ -2203,6 +2205,22 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 	var agent inventoryv1.Agent
 
 	err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		// A credentials change can reach the RTA agents of the Service, so their lock is taken first, as starting a
+		// session and updating the Service take it.
+		if params.Username != nil || params.Password != nil {
+			agent, err := models.FindAgentByID(tx.Querier, agentID)
+			if err != nil {
+				return err
+			}
+
+			if agent.ServiceID != nil {
+				err = models.LockRTASessions(tx.Querier, *agent.ServiceID)
+				if err != nil {
+					return err
+				}
+			}
+		}
+
 		findAgent := models.FindAgentByID
 		if check != nil {
 			findAgent = models.FindAgentByIDForUpdate

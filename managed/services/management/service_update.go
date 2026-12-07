@@ -143,7 +143,12 @@ type serviceUpdate struct {
 }
 
 func (u *serviceUpdate) run(ctx context.Context, serviceID string) error {
-	var err error
+	// Before the Service row, as starting a session takes only this lock: a session started meanwhile gets the new credentials.
+	err := models.LockRTASessions(u.q, serviceID)
+	if err != nil {
+		return err
+	}
+
 	u.service, err = models.FindServiceByIDForUpdate(u.q, serviceID)
 	if err != nil {
 		return err
@@ -250,6 +255,8 @@ func (u *serviceUpdate) changeAgents() error {
 		}
 	}
 
+	oldUsername, oldPassword := u.exporter.Username.Reveal(), u.exporter.Password.Reveal()
+
 	exporter, err := models.ApplyAgentChange(u.q, u.exporter, exporterParams)
 	if err != nil {
 		return err
@@ -258,6 +265,12 @@ func (u *serviceUpdate) changeAgents() error {
 
 	for _, agent := range u.agents {
 		if agent.AgentID == u.exporter.AgentID {
+			continue
+		}
+
+		// An RTA agent added with credentials of its own keeps them; starting a session copied the exporter's otherwise.
+		if slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) &&
+			(agent.Username.Reveal() != oldUsername || agent.Password.Reveal() != oldPassword) {
 			continue
 		}
 

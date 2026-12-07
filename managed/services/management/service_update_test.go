@@ -271,11 +271,12 @@ func TestUpdateService(t *testing.T) {
 
 	t.Run("CredentialsReachStoppedRTAAgent", func(t *testing.T) {
 		for _, tc := range []struct {
-			name        string
-			serviceName string
-			add         *managementv1.AddServiceRequest
-			update      func(serviceID string) *managementv1.UpdateServiceRequest
-			rtaType     models.AgentType
+			name         string
+			serviceName  string
+			add          *managementv1.AddServiceRequest
+			update       func(serviceID string) *managementv1.UpdateServiceRequest
+			exporterType models.AgentType
+			rtaType      models.AgentType
 		}{
 			{
 				name:        "MySQL",
@@ -289,7 +290,8 @@ func TestUpdateService(t *testing.T) {
 						Mysql: &managementv1.UpdateMySQLServiceParams{Password: new("new_pass"), SkipConnectionCheck: true},
 					}}
 				},
-				rtaType: models.RTAMySQLAgentType,
+				exporterType: models.MySQLdExporterType,
+				rtaType:      models.RTAMySQLAgentType,
 			},
 			{
 				name:        "PostgreSQL",
@@ -303,7 +305,8 @@ func TestUpdateService(t *testing.T) {
 						Postgresql: &managementv1.UpdatePostgreSQLServiceParams{Password: new("new_pass"), SkipConnectionCheck: true},
 					}}
 				},
-				rtaType: models.RTAPostgreSQLAgentType,
+				exporterType: models.PostgresExporterType,
+				rtaType:      models.RTAPostgreSQLAgentType,
 			},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
@@ -317,12 +320,13 @@ func TestUpdateService(t *testing.T) {
 				require.NoError(t, err)
 				serviceID := service.ServiceID
 
-				// A stopped session: Start re-enables this Agent with the credentials it holds.
+				// A stopped session: Start re-enables this Agent with the credentials it holds, copied from the exporter.
+				exporter := serviceAgents(t, s.db.Querier, serviceID)[tc.exporterType]
 				_, err = models.CreateAgent(s.db.Querier, tc.rtaType, &models.CreateAgentParams{
 					PMMAgentID: models.PMMServerAgentID,
 					ServiceID:  serviceID,
-					Username:   "root",
-					Password:   "old_pass",
+					Username:   exporter.Username.Reveal(),
+					Password:   exporter.Password.Reveal(),
 					Disabled:   true,
 				})
 				require.NoError(t, err)
@@ -334,6 +338,34 @@ func TestUpdateService(t *testing.T) {
 				assert.Equal(t, "new_pass", serviceAgents(t, s.db.Querier, serviceID)[tc.rtaType].Password.Reveal())
 			})
 		}
+	})
+
+	t.Run("OwnRTACredentialsStay", func(t *testing.T) {
+		ctx, s, m := setupUpdateService(t)
+		serviceID := addTestMySQL(ctx, t, s, m, &managementv1.AddMySQLServiceParams{Address: "127.0.0.1", Port: 3306})
+
+		// Added with pmm-admin inventory add agent and a user of its own.
+		_, err := models.CreateAgent(s.db.Querier, models.RTAMySQLAgentType, &models.CreateAgentParams{
+			PMMAgentID: models.PMMServerAgentID,
+			ServiceID:  serviceID,
+			Username:   "rta",
+			Password:   "rta_pass",
+		})
+		require.NoError(t, err)
+
+		m.expectConnectionCheck()
+		m.expectApplied()
+		_, err = s.UpdateService(ctx, &managementv1.UpdateServiceRequest{
+			ServiceId: serviceID,
+			Service: &managementv1.UpdateServiceRequest_Mysql{
+				Mysql: &managementv1.UpdateMySQLServiceParams{Password: new("new_pass")},
+			},
+		})
+		require.NoError(t, err)
+
+		rta := serviceAgents(t, s.db.Querier, serviceID)[models.RTAMySQLAgentType]
+		assert.Equal(t, "rta", rta.Username.Reveal())
+		assert.Equal(t, "rta_pass", rta.Password.Reveal())
 	})
 
 	t.Run("FailedConnectionCheckChangesNothing", func(t *testing.T) {

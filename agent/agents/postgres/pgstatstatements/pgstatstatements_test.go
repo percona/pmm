@@ -199,7 +199,7 @@ func TestPGStatStatementsQAN(t *testing.T) {
 		_, err := db.Exec(`ALTER ROLE "pmm-agent" PASSWORD 'pmm-agent-password'`)
 		require.NoError(t, err)
 
-		buckets, err := m.getNewBuckets(context.Background(), time.Date(2019, 4, 1, 10, 59, 0, 0, time.UTC), 60)
+		buckets, err := m.getNewBuckets(t.Context(), time.Date(2019, 4, 1, 10, 59, 0, 0, time.UTC), 60)
 		require.NoError(t, err)
 
 		var found bool

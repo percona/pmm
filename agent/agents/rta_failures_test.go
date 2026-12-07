@@ -26,18 +26,19 @@ import (
 func TestRTAFailures(t *testing.T) {
 	t.Parallel()
 
+	changes := make(chan Change, 10)
 	var f RTAFailures
-	assert.Nil(t, f.Succeeded("warning"), "a success after successes changes nothing")
+	assert.False(t, f.Succeeded(t.Context(), changes, "warning"), "a success after successes changes nothing")
 
-	failed := f.Failed("Cannot collect operations from MongoDB: connection refused")
-	require.NotNil(t, failed)
-	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_WAITING, failed.Status)
-	assert.Equal(t, "Cannot collect operations from MongoDB: connection refused", failed.StatusMessage)
-	assert.Nil(t, f.Failed("Cannot collect operations from MongoDB: connection refused"), "a failure is reported once")
+	assert.True(t, f.Failed(t.Context(), changes, "Cannot collect operations from MongoDB: connection refused"))
+	assert.False(t, f.Failed(t.Context(), changes, "Cannot collect operations from MongoDB: connection refused"), "a failure is reported once")
+	assert.True(t, f.Succeeded(t.Context(), changes, "warning"))
+	assert.False(t, f.Succeeded(t.Context(), changes, "warning"))
 
-	recovered := f.Succeeded("warning")
-	require.NotNil(t, recovered)
-	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, recovered.Status)
-	assert.Equal(t, "warning", recovered.StatusMessage)
-	assert.Nil(t, f.Succeeded("warning"))
+	require.Len(t, changes, 2)
+	assert.Equal(t, Change{
+		Status:        inventoryv1.AgentStatus_AGENT_STATUS_WAITING,
+		StatusMessage: "Cannot collect operations from MongoDB: connection refused",
+	}, <-changes)
+	assert.Equal(t, Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, StatusMessage: "warning"}, <-changes)
 }

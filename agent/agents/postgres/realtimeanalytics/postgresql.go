@@ -212,24 +212,14 @@ func (m *PostgreSQLRTA) collectAndSend(ctx context.Context, warning string) {
 			return
 		}
 
-		change := m.failures.Failed(fmt.Sprintf("Cannot collect sessions from PostgreSQL: %v", err))
-		if change != nil {
+		if m.failures.Failed(ctx, m.changes, fmt.Sprintf("Cannot collect sessions from PostgreSQL: %v", err)) {
 			m.l.Warnf("pg_stat_activity collection failed: %v", err)
-			select {
-			case <-ctx.Done():
-			case m.changes <- *change:
-			}
 		}
 		return
 	}
 
-	change := m.failures.Succeeded(warning)
-	if change != nil {
+	if m.failures.Succeeded(ctx, m.changes, warning) {
 		m.l.Info("pg_stat_activity collection works again")
-		select {
-		case <-ctx.Done():
-		case m.changes <- *change:
-		}
 	}
 
 	if len(queries) == 0 {

@@ -15,7 +15,8 @@
 package agents
 
 import (
-	"sync/atomic"
+	"context"
+	"sync"
 
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 )
@@ -23,24 +24,34 @@ import (
 // RTAFailures reports a Real-Time Analytics agent whose collections fail as WAITING once, and RUNNING after the next
 // one that succeeds, so that a session that stopped collecting does not look healthy; collections may overlap.
 type RTAFailures struct {
-	failing atomic.Bool
+	// Held while a status is sent, so that overlapping collections send them in the order they change.
+	m       sync.Mutex
+	failing bool
 }
 
-// Failed returns the change to send for a failed collection, or nil if the failure is already reported.
-func (f *RTAFailures) Failed(message string) *Change {
-	if !f.failing.CompareAndSwap(false, true) {
-		return nil
-	}
-
-	return &Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_WAITING, StatusMessage: message}
+// Failed sends WAITING with the message unless the failure is already reported, and reports whether it did.
+func (f *RTAFailures) Failed(ctx context.Context, changes chan<- Change, message string) bool {
+	return f.report(ctx, changes, true, Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_WAITING, StatusMessage: message})
 }
 
-// Succeeded returns the change to send for a successful collection, with the RUNNING status message, or nil if the
-// collections did not fail.
-func (f *RTAFailures) Succeeded(message string) *Change {
-	if !f.failing.CompareAndSwap(true, false) {
-		return nil
+// Succeeded sends RUNNING with the message if the collections failed, and reports whether it did.
+func (f *RTAFailures) Succeeded(ctx context.Context, changes chan<- Change, message string) bool {
+	return f.report(ctx, changes, false, Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, StatusMessage: message})
+}
+
+func (f *RTAFailures) report(ctx context.Context, changes chan<- Change, failing bool, change Change) bool {
+	f.m.Lock()
+	defer f.m.Unlock()
+
+	if f.failing == failing {
+		return false
 	}
 
-	return &Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, StatusMessage: message}
+	f.failing = failing
+	select {
+	case <-ctx.Done():
+	case changes <- change:
+	}
+
+	return true
 }

@@ -146,24 +146,14 @@ func (m *MongoDBRTA) Run(ctx context.Context) {
 						return
 					}
 
-					change := m.failures.Failed(fmt.Sprintf("Cannot collect operations from MongoDB: %v", err))
-					if change != nil {
+					if m.failures.Failed(curCtx, m.changes, fmt.Sprintf("Cannot collect operations from MongoDB: %v", err)) {
 						m.l.Warnf("CurrentOp collection failed: %v", err)
-						select {
-						case <-curCtx.Done():
-						case m.changes <- *change:
-						}
 					}
 					return
 				}
 
-				change := m.failures.Succeeded("")
-				if change != nil {
+				if m.failures.Succeeded(curCtx, m.changes, "") {
 					m.l.Info("CurrentOp collection works again")
-					select {
-					case <-curCtx.Done():
-					case m.changes <- *change:
-					}
 				}
 
 				select {

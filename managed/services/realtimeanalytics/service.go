@@ -287,9 +287,13 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 	)
 
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		var err error
-		// The lock makes concurrent starts for the Service wait for each other, so only one creates an Agent.
-		service, err = models.FindServiceByIDForUpdate(tx.Querier, req.ServiceId)
+		// Concurrent starts for the Service wait for each other, so only one creates an Agent.
+		err := models.LockRTASessions(tx.Querier, req.ServiceId)
+		if err != nil {
+			return err
+		}
+
+		service, err = models.FindServiceByID(tx.Querier, req.ServiceId)
 		if err != nil {
 			return err
 		}
@@ -462,7 +466,12 @@ func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest
 
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		// Waits for a concurrent start for the Service, so the Agent it creates is stopped too.
-		service, err := models.FindServiceByIDForUpdate(tx.Querier, req.ServiceId)
+		err := models.LockRTASessions(tx.Querier, req.ServiceId)
+		if err != nil {
+			return err
+		}
+
+		service, err := models.FindServiceByID(tx.Querier, req.ServiceId)
 		if err != nil {
 			return err
 		}
@@ -711,6 +720,10 @@ func (s *Service) convertAgentToSession(agent *models.Agent, service *models.Ser
 // collection, which stay in the store until they expire, no longer run.
 func collectionStopped(q *reform.Querier, service *models.Service) (bool, error) {
 	agents, err := models.FindAgents(q, models.AgentFilters{ServiceID: service.ServiceID})
+	if status.Code(err) == codes.NotFound {
+		// Removed since it was looked up, as a removed Service is skipped.
+		return true, nil
+	}
 	if err != nil {
 		return false, err
 	}
