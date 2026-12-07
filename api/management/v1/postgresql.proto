@@ -68,7 +68,7 @@ message AddPostgreSQLServiceParams {
   bool disable_comments_parsing = 21;
   // Use TLS for database connections.
   bool tls = 22;
-  // Skip TLS certificate validation: sslmode=require instead of verify-ca. Neither mode validates the hostname.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   bool tls_skip_verify = 23;
   // Defines metrics flow model for this exporter.
   // Metrics could be pushed to the server with vmagent,
@@ -130,7 +130,7 @@ message UpdatePostgreSQLServiceParams {
   optional string agent_password = 11 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
   // Use TLS for database connections.
   optional bool tls = 12;
-  // Skip TLS certificate validation: sslmode=require instead of verify-ca. Neither mode validates the hostname.
+  // Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
   optional bool tls_skip_verify = 13;
   // TLS CA certificate.
   optional string tls_ca = 14;

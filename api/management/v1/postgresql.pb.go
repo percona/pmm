@@ -80,7 +80,7 @@ type AddPostgreSQLServiceParams struct {
 	DisableCommentsParsing bool `protobuf:"varint,21,opt,name=disable_comments_parsing,json=disableCommentsParsing,proto3" json:"disable_comments_parsing,omitempty"`
 	// Use TLS for database connections.
 	Tls bool `protobuf:"varint,22,opt,name=tls,proto3" json:"tls,omitempty"`
-	// Skip TLS certificate validation: sslmode=require instead of verify-ca. Neither mode validates the hostname.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify bool `protobuf:"varint,23,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3" json:"tls_skip_verify,omitempty"`
 	// Defines metrics flow model for this exporter.
 	// Metrics could be pushed to the server with vmagent,
@@ -406,7 +406,7 @@ type UpdatePostgreSQLServiceParams struct {
 	AgentPassword *string `protobuf:"bytes,11,opt,name=agent_password,json=agentPassword,proto3,oneof" json:"agent_password,omitempty"`
 	// Use TLS for database connections.
 	Tls *bool `protobuf:"varint,12,opt,name=tls,proto3,oneof" json:"tls,omitempty"`
-	// Skip TLS certificate validation: sslmode=require instead of verify-ca. Neither mode validates the hostname.
+	// Skip TLS certificate validation unless a CA is given: sslmode=require instead of verify-ca. Neither mode validates the hostname.
 	TlsSkipVerify *bool `protobuf:"varint,13,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3,oneof" json:"tls_skip_verify,omitempty"`
 	// TLS CA certificate.
 	TlsCa *string `protobuf:"bytes,14,opt,name=tls_ca,json=tlsCa,proto3,oneof" json:"tls_ca,omitempty"`
