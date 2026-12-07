@@ -69,8 +69,9 @@ jobs:
           git config user.name "GitHub Action"
           git config user.email "github-action@users.noreply.github.com"
           git fetch --depth=2 origin "$SHA"
-          # The release branch keeps its own next.md, so a release-note line in this PR is not carried over.
-          if [ -n "$(git diff --name-only "${SHA}^1" "$SHA" -- "$NEXT_MD")" ]; then
+          # The release branch keeps its own next.md, so a line this PR adds there is not carried over.
+          # Only added lines count: the follow-up PR that moves the line out of next.md must not be flagged again.
+          if git diff --numstat "${SHA}^1" "$SHA" -- "$NEXT_MD" | awk '$1 > 0 {f=1} END {exit !f}'; then
             echo "notes=dropped" >> "$GITHUB_OUTPUT"
           fi
           # A merge commit (not squash or rebase) is picked against its main-line parent.
@@ -104,7 +105,7 @@ jobs:
               fi
               git checkout HEAD -- "$NEXT_MD" 2>/dev/null || true
               if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
-                git cherry-pick --abort || git reset --hard
+                git reset --hard
                 echo "result=conflict" >> "$GITHUB_OUTPUT"
                 exit 1
               fi
@@ -115,7 +116,7 @@ jobs:
               exit 0
             fi
             git commit --author="$(git log -1 --format='%an <%ae>' "$SHA")" \
-              -m "$(git log -1 --format=%s "$SHA")" \
+              -m "$(git log -1 --format=%B "$SHA")" \
               -m "(cherry picked from commit $SHA)"
             if git push origin "HEAD:$BRANCH"; then
               echo "result=pushed" >> "$GITHUB_OUTPUT"
@@ -142,7 +143,7 @@ jobs:
           script: |
             const { BRANCH, RESULT, COMMIT, SHA, MAINLINE, NOTES } = process.env;
             const manual = `Open a PR against \`${BRANCH}\` by hand: \`git cherry-pick -x ${MAINLINE}${SHA}\` on a branch from \`${BRANCH}\`, `
-              + `resolve the conflicts, and label it for the release.`;
+              + `resolve the conflicts, and keep \`next.md\` as it is on \`${BRANCH}\`.`;
             const body = {
               pushed: `Cherry-picked to \`${BRANCH}\` as ${COMMIT}; the next RC build has it.`,
               present: `\`${BRANCH}\` already has these changes; nothing was picked.`,
@@ -154,8 +155,8 @@ jobs:
             }[RESULT] || `The job failed before it could pick this PR (${process.env.RUN_URL}). `
               + `Pick it by hand onto the release branch: \`git cherry-pick -x ${SHA}\` (\`git cherry-pick -x -m 1 ${SHA}\` if it is a merge commit).`;
             const notes = NOTES === 'dropped' && BRANCH
-              ? `\n\nIts release-note line in \`next.md\` was not carried over: add it to `
-                + `\`documentation/docs/release-notes/${BRANCH.replace(/^pmm-/, '')}.md\` on \`${BRANCH}\` (the release notes PR).`
+              ? `\n\nIts release-note line in \`next.md\` was not carried over. Move it to `
+                + `\`documentation/docs/release-notes/${BRANCH.replace(/^pmm-/, '')}.md\` on \`main\` in a PR labeled \`rc-hotfix\`, which picks it to \`${BRANCH}\`.`
               : '';
             await github.rest.issues.createComment({
               owner: context.repo.owner,
