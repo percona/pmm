@@ -1403,6 +1403,511 @@
             ],
             "title": "Backup Duration",
             "type": "barchart"
+        },
+        {
+            "collapsed": true,
+            "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 47
+            },
+            "id": 15,
+            "panels": [
+                {
+                    "description": "PBM agents per version, newest first. Each agent is counted once, even when both its own node and mongos report it. **Unknown**: the node's PMM Client is older than 3.11.0, so it doesn't report its PBM agent version. Arbiters aren't counted.",
+                    "fieldConfig": {
+                        "defaults": {
+                            "color": {
+                                "fixedColor": "blue",
+                                "mode": "fixed"
+                            },
+                            "custom": {
+                                "axisBorderShow": false,
+                                "axisCenteredZero": false,
+                                "axisColorMode": "text",
+                                "axisLabel": "",
+                                "axisPlacement": "left",
+                                "fillOpacity": 80,
+                                "gradientMode": "none",
+                                "hideFrom": {
+                                    "legend": false,
+                                    "tooltip": false,
+                                    "viz": false
+                                },
+                                "lineWidth": 0,
+                                "scaleDistribution": {
+                                    "type": "linear"
+                                },
+                                "thresholdsStyle": {
+                                    "mode": "off"
+                                }
+                            },
+                            "decimals": 0,
+                            "mappings": [],
+                            "min": 0,
+                            "thresholds": {
+                                "mode": "absolute",
+                                "steps": [
+                                    {
+                                        "color": "green"
+                                    }
+                                ]
+                            },
+                            "unit": "none"
+                        },
+                        "overrides": []
+                    },
+                    "gridPos": {
+                        "h": 8,
+                        "w": 18,
+                        "x": 0,
+                        "y": 48
+                    },
+                    "id": 16,
+                    "options": {
+                        "barRadius": 0,
+                        "barWidth": 0.75,
+                        "fullHighlight": false,
+                        "groupWidth": 1,
+                        "legend": {
+                            "calcs": [],
+                            "displayMode": "list",
+                            "placement": "bottom",
+                            "showLegend": false
+                        },
+                        "orientation": "horizontal",
+                        "showValue": "always",
+                        "stacking": "none",
+                        "text": {
+                            "valueSize": 14
+                        },
+                        "tooltip": {
+                            "hideZeros": false,
+                            "mode": "single",
+                            "sort": "asc"
+                        },
+                        "xField": "Version",
+                        "xTickLabelRotation": 0,
+                        "xTickLabelSpacing": -200
+                    },
+                    "pluginVersion": "11.6.4",
+                    "targets": [
+                        {
+                            "editorMode": "code",
+                            "exemplar": false,
+                            "expr": "with (\n  agents = max by (environment, cluster, replica_set, host, version) (mongodb_pbm_agent_version_info{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"})\n    or on (environment, cluster, host)\n    max by (environment, cluster, replica_set, host, version) (mongodb_pbm_agent_version_info{environment=~\"$environment\", cluster=~\"$cluster\", self=\"0\"}),\n  unknown = max by (environment, cluster, replica_set, host) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", role!=\"A\"})\n    unless on (environment, cluster, host) mongodb_pbm_agent_version_info,\n)\ncount by (version) (agents) or label_set(count(unknown), \"version\", \"Unknown\")",
+                            "format": "table",
+                            "instant": true,
+                            "range": false,
+                            "refId": "A"
+                        },
+                        {
+                            "editorMode": "code",
+                            "exemplar": false,
+                            "expr": "with (\n  part(q, n, re) = label_del(label_value(label_replace(q, n, \"$1\", \"version\", re), n), n),\n  vnum(q) = part(q, \"v1\", \"([0-9]+)\\\\..*\") * 1e6 + part(q, \"v2\", \"[0-9]+\\\\.([0-9]+).*\") * 1e3 + part(q, \"v3\", \"[0-9]+\\\\.[0-9]+\\\\.([0-9]+).*\"),\n  agents = max by (environment, cluster, replica_set, host, version) (mongodb_pbm_agent_version_info{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"})\n    or on (environment, cluster, host)\n    max by (environment, cluster, replica_set, host, version) (mongodb_pbm_agent_version_info{environment=~\"$environment\", cluster=~\"$cluster\", self=\"0\"}),\n  unknown = max by (environment, cluster, replica_set, host) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", role!=\"A\"})\n    unless on (environment, cluster, host) mongodb_pbm_agent_version_info,\n)\nmax by (version) (vnum(agents)) or label_set(count(unknown) * 0 - 1, \"version\", \"Unknown\")",
+                            "format": "table",
+                            "instant": true,
+                            "range": false,
+                            "refId": "B"
+                        }
+                    ],
+                    "title": "PBM agents by version",
+                    "transformations": [
+                        {
+                            "id": "merge",
+                            "options": {}
+                        },
+                        {
+                            "id": "sortBy",
+                            "options": {
+                                "fields": {},
+                                "sort": [
+                                    {
+                                        "desc": true,
+                                        "field": "Value #B"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "id": "organize",
+                            "options": {
+                                "excludeByName": {
+                                    "Time": true,
+                                    "Value #B": true
+                                },
+                                "includeByName": {},
+                                "indexByName": {
+                                    "Value #A": 1,
+                                    "version": 0
+                                },
+                                "renameByName": {
+                                    "Value #A": "Agents",
+                                    "version": "Version"
+                                }
+                            }
+                        }
+                    ],
+                    "type": "barchart"
+                },
+                {
+                    "description": "PBM agents whose version is lower than the newest PBM agent version in the same environment. The Cluster filter doesn't change what counts as newest.",
+                    "fieldConfig": {
+                        "defaults": {
+                            "color": {
+                                "mode": "thresholds"
+                            },
+                            "decimals": 0,
+                            "mappings": [],
+                            "thresholds": {
+                                "mode": "absolute",
+                                "steps": [
+                                    {
+                                        "color": "green"
+                                    },
+                                    {
+                                        "color": "orange",
+                                        "value": 1
+                                    }
+                                ]
+                            },
+                            "unit": "none"
+                        },
+                        "overrides": []
+                    },
+                    "gridPos": {
+                        "h": 8,
+                        "w": 6,
+                        "x": 18,
+                        "y": 48
+                    },
+                    "id": 17,
+                    "options": {
+                        "colorMode": "value",
+                        "graphMode": "none",
+                        "justifyMode": "center",
+                        "orientation": "auto",
+                        "percentChangeColorMode": "standard",
+                        "reduceOptions": {
+                            "calcs": [
+                                "lastNotNull"
+                            ],
+                            "fields": "",
+                            "values": false
+                        },
+                        "showPercentChange": false,
+                        "textMode": "value",
+                        "wideLayout": true
+                    },
+                    "pluginVersion": "11.6.4",
+                    "targets": [
+                        {
+                            "editorMode": "code",
+                            "exemplar": false,
+                            "expr": "with (\n  part(q, n, re) = label_del(label_value(label_replace(q, n, \"$1\", \"version\", re), n), n),\n  vnum(q) = part(q, \"v1\", \"([0-9]+)\\\\..*\") * 1e6 + part(q, \"v2\", \"[0-9]+\\\\.([0-9]+).*\") * 1e3 + part(q, \"v3\", \"[0-9]+\\\\.[0-9]+\\\\.([0-9]+).*\"),\n  agents = max by (environment, cluster, replica_set, host, version) (mongodb_pbm_agent_version_info{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"})\n    or on (environment, cluster, host)\n    max by (environment, cluster, replica_set, host, version) (mongodb_pbm_agent_version_info{environment=~\"$environment\", cluster=~\"$cluster\", self=\"0\"}),\n  newest = max by (environment) (vnum(mongodb_pbm_agent_version_info{environment=~\"$environment\"})),\n  behind = vnum(agents) < on (environment) group_left newest,\n)\ncount(behind) or vector(0)",
+                            "format": "table",
+                            "instant": true,
+                            "range": false,
+                            "refId": "A"
+                        }
+                    ],
+                    "title": "Not the newest",
+                    "type": "stat"
+                },
+                {
+                    "description": "Every PBM agent, one row per agent; agents that aren't on the newest version in their environment come first. Filter the Version column to list the agents on one version. **PMM service** opens the node's MongoDB Instance Summary. It's empty for an agent seen only through mongos, when PMM Client doesn't run on its node.",
+                    "fieldConfig": {
+                        "defaults": {
+                            "color": {
+                                "mode": "thresholds"
+                            },
+                            "custom": {
+                                "align": "auto",
+                                "cellOptions": {
+                                    "type": "auto"
+                                },
+                                "inspect": false
+                            },
+                            "mappings": [],
+                            "noValue": "No PBM agents",
+                            "thresholds": {
+                                "mode": "absolute",
+                                "steps": [
+                                    {
+                                        "color": "green"
+                                    }
+                                ]
+                            }
+                        },
+                        "overrides": [
+                            {
+                                "matcher": {
+                                    "id": "byName",
+                                    "options": "Status"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "mappings",
+                                        "value": [
+                                            {
+                                                "options": {
+                                                    "0": {
+                                                        "color": "transparent",
+                                                        "index": 2,
+                                                        "text": "Newest"
+                                                    },
+                                                    "1": {
+                                                        "color": "text",
+                                                        "index": 1,
+                                                        "text": "Unknown"
+                                                    },
+                                                    "2": {
+                                                        "color": "orange",
+                                                        "index": 0,
+                                                        "text": "Not the newest"
+                                                    }
+                                                },
+                                                "type": "value"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "id": "custom.cellOptions",
+                                        "value": {
+                                            "type": "color-background"
+                                        }
+                                    },
+                                    {
+                                        "id": "custom.width",
+                                        "value": 140
+                                    },
+                                    {
+                                        "id": "custom.filterable",
+                                        "value": true
+                                    },
+                                    {
+                                        "id": "filterable",
+                                        "value": false
+                                    }
+                                ]
+                            },
+                            {
+                                "matcher": {
+                                    "id": "byName",
+                                    "options": "Version"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "custom.width",
+                                        "value": 120
+                                    },
+                                    {
+                                        "id": "custom.filterable",
+                                        "value": true
+                                    },
+                                    {
+                                        "id": "filterable",
+                                        "value": false
+                                    }
+                                ]
+                            },
+                            {
+                                "matcher": {
+                                    "id": "byName",
+                                    "options": "Environment"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "filterable",
+                                        "value": false
+                                    }
+                                ]
+                            },
+                            {
+                                "matcher": {
+                                    "id": "byName",
+                                    "options": "Cluster"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "filterable",
+                                        "value": false
+                                    }
+                                ]
+                            },
+                            {
+                                "matcher": {
+                                    "id": "byName",
+                                    "options": "Replica set"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "custom.width",
+                                        "value": 150
+                                    },
+                                    {
+                                        "id": "filterable",
+                                        "value": false
+                                    }
+                                ]
+                            },
+                            {
+                                "matcher": {
+                                    "id": "byName",
+                                    "options": "Host"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "custom.minWidth",
+                                        "value": 300
+                                    },
+                                    {
+                                        "id": "filterable",
+                                        "value": false
+                                    }
+                                ]
+                            },
+                            {
+                                "matcher": {
+                                    "id": "byName",
+                                    "options": "PMM service"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "filterable",
+                                        "value": false
+                                    },
+                                    {
+                                        "id": "links",
+                                        "value": [
+                                            {
+                                                "title": "MongoDB Instance Summary",
+                                                "url": "/graph/d/mongodb-instance-summary/mongodb-instance-summary?var-service_name=${__data.fields.service_name:percentencode}&${__url_time_range}"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "matcher": {
+                                    "id": "byName",
+                                    "options": "PMM node"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "filterable",
+                                        "value": false
+                                    }
+                                ]
+                            },
+                            {
+                                "matcher": {
+                                    "id": "byType",
+                                    "options": "string"
+                                },
+                                "properties": [
+                                    {
+                                        "id": "noValue",
+                                        "value": ""
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    "gridPos": {
+                        "h": 12,
+                        "w": 24,
+                        "x": 0,
+                        "y": 56
+                    },
+                    "id": 18,
+                    "options": {
+                        "cellHeight": "sm",
+                        "footer": {
+                            "countRows": false,
+                            "enablePagination": true,
+                            "fields": "",
+                            "reducer": [
+                                "sum"
+                            ],
+                            "show": false
+                        },
+                        "showHeader": true,
+                        "sortBy": [
+                            {
+                                "desc": true,
+                                "displayName": "Status"
+                            },
+                            {
+                                "desc": false,
+                                "displayName": "Host"
+                            }
+                        ]
+                    },
+                    "pluginVersion": "11.6.4",
+                    "targets": [
+                        {
+                            "editorMode": "code",
+                            "exemplar": false,
+                            "expr": "with (\n  part(q, n, re) = label_del(label_value(label_replace(q, n, \"$1\", \"version\", re), n), n),\n  vnum(q) = part(q, \"v1\", \"([0-9]+)\\\\..*\") * 1e6 + part(q, \"v2\", \"[0-9]+\\\\.([0-9]+).*\") * 1e3 + part(q, \"v3\", \"[0-9]+\\\\.[0-9]+\\\\.([0-9]+).*\"),\n  agents = max by (environment, cluster, replica_set, host, version) (mongodb_pbm_agent_version_info{environment=~\"$environment\", cluster=~\"$cluster\", self=\"1\"})\n    or on (environment, cluster, host)\n    max by (environment, cluster, replica_set, host, version) (mongodb_pbm_agent_version_info{environment=~\"$environment\", cluster=~\"$cluster\", self=\"0\"}),\n  newest = max by (environment) (vnum(mongodb_pbm_agent_version_info{environment=~\"$environment\"})),\n  behind = vnum(agents) < on (environment) group_left newest,\n  unknown = max by (environment, cluster, replica_set, host) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", role!=\"A\"})\n    unless on (environment, cluster, host) mongodb_pbm_agent_version_info,\n)\nbehind * 0 + 2 or agents * 0 or label_set(unknown * 0 + 1, \"version\", \"Unknown\")",
+                            "format": "table",
+                            "instant": true,
+                            "range": false,
+                            "refId": "A"
+                        },
+                        {
+                            "editorMode": "code",
+                            "exemplar": false,
+                            "expr": "max by (environment, cluster, host, service_name, node_name) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", role!=\"A\", self=\"1\"})",
+                            "format": "table",
+                            "instant": true,
+                            "range": false,
+                            "refId": "B"
+                        }
+                    ],
+                    "title": "PBM agents",
+                    "transformations": [
+                        {
+                            "id": "merge",
+                            "options": {}
+                        },
+                        {
+                            "id": "organize",
+                            "options": {
+                                "excludeByName": {
+                                    "Time": true,
+                                    "Value #B": true
+                                },
+                                "includeByName": {},
+                                "indexByName": {
+                                    "Value #A": 1,
+                                    "cluster": 3,
+                                    "environment": 2,
+                                    "host": 5,
+                                    "node_name": 7,
+                                    "replica_set": 4,
+                                    "service_name": 6,
+                                    "version": 0
+                                },
+                                "renameByName": {
+                                    "Value #A": "Status",
+                                    "cluster": "Cluster",
+                                    "environment": "Environment",
+                                    "host": "Host",
+                                    "node_name": "PMM node",
+                                    "replica_set": "Replica set",
+                                    "service_name": "PMM service",
+                                    "version": "Version"
+                                }
+                            }
+                        }
+                    ],
+                    "type": "table"
+                }
+            ],
+            "title": "PBM agent versions",
+            "type": "row"
         }
     ],
     "preload": false,
