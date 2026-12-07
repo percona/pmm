@@ -365,7 +365,7 @@ func TestBuiltinVersionChecks(t *testing.T) {
 			check:        "mysql_version",
 			today:        today,
 			docs:         [][]map[string]any{mysqlVariables("8.4.3-3.1", "Percona XtraDB Cluster (GPL), Release rel3, Revision 2a2b6d2, WSREP version 26.1.4.3", "/usr/", "/var/lib/mysql/")},
-			want:         []finding{newerMySQL("Percona XtraDB Cluster", "8.4.3-3.1", "8.4.12")},
+			want:         []finding{newerMySQL("Percona XtraDB Cluster", "8.4.3-3.1", "8.4.11")},
 			descContains: []string{"security fixes", "Release notes: https://docs.percona.com/percona-xtradb-cluster/8.4/release-notes/release-notes_index.html."},
 		},
 		{
