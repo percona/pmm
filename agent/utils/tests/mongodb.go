@@ -53,7 +53,7 @@ func GetTestMongoDBReplicatedSecondaryDSN(tb testing.TB) string {
 	if testing.Short() {
 		tb.Skip("-short flag is passed, skipping test with real database.")
 	}
-	return "mongodb://127.0.0.1:27021/admin"
+	return "mongodb://127.0.0.1:27021/admin?directConnection=true"
 }
 
 // GetTestMongoDBArbiterDSN returns DNS for the arbiter of the MongoDB test replica set with authentication.

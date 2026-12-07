@@ -28,10 +28,14 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"github.com/percona/pmm/agent/utils/backoff"
 )
 
 const (
 	collectorChanCapacity = 100
+	backoffMinDelay       = time.Second
+	backoffMaxDelay       = 30 * time.Second
 )
 
 var cursorTimeout = 3 * time.Second
@@ -136,10 +140,11 @@ func start(ctx context.Context, wg *sync.WaitGroup, client *mongo.Client, dbName
 	collection := client.Database(dbName).Collection("system.profile")
 
 	startTime := time.Now()
+	b := backoff.New(backoffMinDelay, backoffMaxDelay)
 	firstTry := true
 	for {
 		// make a connection and collect data
-		startTime = connectAndCollect(
+		nextStartTime := connectAndCollect(
 			ctx,
 			collection,
 			dbName,
@@ -149,6 +154,14 @@ func start(ctx context.Context, wg *sync.WaitGroup, client *mongo.Client, dbName
 			logger,
 			startTime,
 		)
+		retryWait := time.Second
+		// Only a cursor closed with nothing collected keeps startTime: back off while system.profile stays missing or empty.
+		if nextStartTime.Equal(startTime) {
+			retryWait = b.Delay()
+		} else {
+			b.Reset()
+		}
+		startTime = nextStartTime
 
 		// After first failure in connection we signal that we are ready anyway
 		// this way service starts, and will automatically connect when db is available.
@@ -166,7 +179,7 @@ func start(ctx context.Context, wg *sync.WaitGroup, client *mongo.Client, dbName
 		case <-doneChan:
 			return
 		// wait some time before reconnecting
-		case <-time.After(1 * time.Second):
+		case <-time.After(retryWait):
 		}
 	}
 }
@@ -243,10 +256,8 @@ func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName
 			return time.Now()
 		}
 
-		// The server closes a tailable cursor at once while system.profile is missing or empty, as on a secondary.
-		// Nothing was missed if nothing was collected, so the next cursor starts from the same time.
+		// The server closes a tailable cursor on a missing or empty collection; nothing was sent, so keep startTime.
 		if cursor.ID() == 0 {
-			logger.Traceln("system.profile cursor is closed by the server")
 			if count == 0 {
 				return startTime
 			}

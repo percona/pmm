@@ -195,8 +195,7 @@ func testProfiler(t *testing.T, url string) {
 	assert.InDelta(t, docsCount, findBucket.Mongodb.MDocsReturnedSum, 0.0001)
 }
 
-// TestProfilerSecondaryWithoutSystemProfile covers a member that becomes primary after a failover:
-// its databases were replicated to it before anything was profiled there, so they have no system.profile.
+// TestProfilerSecondaryWithoutSystemProfile checks that the profiler collects queries on a secondary whose database has no system.profile yet.
 func TestProfilerSecondaryWithoutSystemProfile(t *testing.T) {
 	defaultInterval := aggregator.DefaultInterval
 	aggregator.DefaultInterval = time.Second
@@ -249,7 +248,8 @@ func TestProfilerSecondaryWithoutSystemProfile(t *testing.T) {
 		require.NoError(t, cursor.Close(t.Context()))
 	}
 
-	<-time.After(aggregator.DefaultInterval * 6) // give it some time to catch all metrics
+	// Give it some time to catch all metrics
+	<-time.After(aggregator.DefaultInterval * 6)
 
 	require.NoError(t, prof.Stop())
 

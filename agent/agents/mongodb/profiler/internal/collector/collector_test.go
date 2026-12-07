@@ -18,6 +18,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/event"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 	"go.mongodb.org/mongo-driver/mongo/readpref"
@@ -252,8 +254,7 @@ func TestCollectorStartCanceledContext(t *testing.T) {
 	}
 }
 
-// TestCollectorSystemProfileCreatedLater checks that the collector picks up system.profile
-// when it doesn't exist yet at start, as on a secondary that hasn't profiled anything in the database.
+// TestCollectorSystemProfileCreatedLater checks that the collector picks up system.profile when it doesn't exist yet at start.
 func TestCollectorSystemProfileCreatedLater(t *testing.T) {
 	dbName := "test_collector_profile_created_later"
 	docsCount := 10
@@ -265,7 +266,8 @@ func TestCollectorSystemProfileCreatedLater(t *testing.T) {
 	require.NoError(t, err)
 	disconnectOnCleanup(t, client)
 
-	require.NoError(t, cleanUpDBs(t.Context(), t, client)) // Just in case there are old dbs with matching names
+	// Just in case there are old dbs with matching names
+	require.NoError(t, cleanUpDBs(t.Context(), t, client))
 	t.Cleanup(func() {
 		cleanupCtx, cancelCtx := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelCtx()
@@ -307,7 +309,8 @@ func TestConnectAndCollectClosedCursor(t *testing.T) {
 	require.NoError(t, err)
 	disconnectOnCleanup(t, client)
 
-	require.NoError(t, cleanUpDBs(t.Context(), t, client)) // Just in case there are old dbs with matching names
+	// Just in case there are old dbs with matching names
+	require.NoError(t, cleanUpDBs(t.Context(), t, client))
 	t.Cleanup(func() {
 		cleanupCtx, cancelCtx := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelCtx()
@@ -343,6 +346,48 @@ func TestConnectAndCollectClosedCursor(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestCollectorBacksOffWithoutSystemProfile checks that the collector retries less often while system.profile stays missing.
+func TestCollectorBacksOffWithoutSystemProfile(t *testing.T) {
+	dbName := "test_collector_backoff"
+
+	client, err := createSession(tests.GetTestMongoDBDSN(t), "pmm-agent-test")
+	require.NoError(t, err)
+	disconnectOnCleanup(t, client)
+
+	// Just in case there are old dbs with matching names
+	require.NoError(t, cleanUpDBs(t.Context(), t, client))
+	t.Cleanup(func() {
+		cleanupCtx, cancelCtx := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancelCtx()
+		assert.NoError(t, cleanUpDBs(cleanupCtx, t, client))
+	})
+
+	createDBWithoutSystemProfile(t, client.Database(dbName))
+
+	var finds atomic.Int32
+	opts, err := mongofix.ClientOptionsForDSN(tests.GetTestMongoDBDSN(t))
+	require.NoError(t, err)
+	opts.SetMonitor(&event.CommandMonitor{
+		Started: func(_ context.Context, e *event.CommandStartedEvent) {
+			if e.CommandName == "find" {
+				finds.Add(1)
+			}
+		},
+	})
+	monitored, err := mongo.Connect(t.Context(), opts)
+	require.NoError(t, err)
+	disconnectOnCleanup(t, monitored)
+
+	ctr := New(monitored, dbName, logrus.WithField("component", "collector-test"))
+	_, err = ctr.Start(t.Context())
+	require.NoError(t, err)
+	<-time.After(8 * time.Second)
+	ctr.Stop()
+
+	// The shortest backoff delays, 0.5, 0.75, 1.125, 1.69 and 2.53 s, fit at most 6 attempts in 8 s.
+	assert.LessOrEqual(t, finds.Load(), int32(6))
 }
 
 // createDBWithoutSystemProfile creates the database with the profiler disabled, so it has no system.profile,
