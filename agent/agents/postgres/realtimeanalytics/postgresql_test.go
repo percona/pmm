@@ -183,6 +183,13 @@ func TestBlockingChains(t *testing.T) {
 	})
 }
 
+// activityColumns are the columns of activityQuery.
+var activityColumns = []string{
+	"pid", "listed", "raw", "datname", "usename", "application_name", "state", "backend_type",
+	"wait_event_type", "wait_event", "client", "query", "query_id", "xact_start", "query_start",
+	"duration", "xact_age", "truncated", "blk", "waited",
+}
+
 func TestCollect(t *testing.T) {
 	t.Parallel()
 
@@ -190,13 +197,8 @@ func TestCollect(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	columns := []string{
-		"pid", "listed", "raw", "datname", "usename", "application_name", "state", "backend_type",
-		"wait_event_type", "wait_event", "client", "query", "query_id", "xact_start", "query_start",
-		"duration", "xact_age", "truncated", "blk", "waited",
-	}
 	started := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
-	rows := sqlmock.NewRows(columns).
+	rows := sqlmock.NewRows(activityColumns).
 		// idle in transaction, holding the row 8 waits for
 		AddRow(7, true, `{"pid": 7}`, "db", "app", "", "idle in transaction", "client backend",
 			"Client", "ClientRead", "10.0.0.1:5000", "UPDATE t SET v = 1", "", started, started,
@@ -249,6 +251,59 @@ func TestCollect(t *testing.T) {
 	assert.Equal(t, int64(50), behindWorker.BlockedBy[0].BlockingConnId)
 	assert.Equal(t, "autovacuum worker", behindWorker.BlockedBy[0].BlockingCommand)
 	assert.True(t, behindWorker.BlockedBy[0].Root)
+}
+
+func TestRedactPasswords(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		query string
+		want  string
+	}{
+		{"ALTER ROLE app PASSWORD 'secret'", "ALTER ROLE app PASSWORD '***'"},
+		{"alter user app with encrypted password 'it''s secret' valid until 'infinity'", "alter user app with encrypted password '***' valid until 'infinity'"},
+		{`CREATE ROLE app LOGIN PASSWORD E'sec\'ret'`, "CREATE ROLE app LOGIN PASSWORD '***'"},
+		{"CREATE ROLE app PASSWORD $pw$secret$pw$ LOGIN", "CREATE ROLE app PASSWORD '***' LOGIN"},
+		{"CREATE ROLE app PASSWORD $$secret$$", "CREATE ROLE app PASSWORD '***'"},
+		{"CREATE USER MAPPING FOR app SERVER s OPTIONS (user 'app', password 'secret')", "CREATE USER MAPPING FOR app SERVER s OPTIONS (user 'app', password '***')"},
+		{"SELECT dblink_connect('host=db password=secret dbname=app')", "SELECT dblink_connect('host=db password=*** dbname=app')"},
+		// Cut short by track_activity_query_size.
+		{"ALTER ROLE app PASSWORD 'secr", "ALTER ROLE app PASSWORD '***'"},
+		{"ALTER ROLE app PASSWORD NULL", "ALTER ROLE app PASSWORD NULL"},
+		{"SELECT * FROM users WHERE password_hash = $1", "SELECT * FROM users WHERE password_hash = $1"},
+		{"SELECT 1", "SELECT 1"},
+	} {
+		assert.Equal(t, tc.want, redactPasswords(tc.query), tc.query)
+	}
+}
+
+func TestCollectRedactsPasswords(t *testing.T) {
+	t.Parallel()
+
+	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	started := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+	rows := sqlmock.NewRows(activityColumns).
+		AddRow(7, true, "{\n    \"pid\": 7,\n    \"query\": \"ALTER ROLE app PASSWORD 'secret'\"\n}", "db", "app", "",
+			"idle in transaction", "client backend", "Client", "ClientRead", "", "ALTER ROLE app PASSWORD 'secret'", "",
+			started, started, 30.0, 30.0, false, nil, nil).
+		AddRow(8, true, `{"pid": 8}`, "db", "app", "", "active", "client backend",
+			"Lock", "relation", "", "SELECT 1", "", started, started, 5.0, 5.0, false, "{7}", 4.0)
+	mock.ExpectQuery(activityQuery).WillReturnRows(rows)
+
+	m := &PostgreSQLRTA{db: db, l: logrus.NewEntry(logrus.New()), collectInterval: time.Second}
+	res, err := m.collect(t.Context())
+	require.NoError(t, err)
+	require.Len(t, res, 2)
+
+	assert.Equal(t, "ALTER ROLE app PASSWORD '***'", res[0].QueryText)
+	assert.Equal(t, "{\n    \"pid\": 7,\n    \"query\": \"ALTER ROLE app PASSWORD '***'\"\n}", res[0].QueryRawJson)
+	assert.Equal(t, `{"pid": 8}`, res[1].QueryRawJson)
+	blockedBy := res[1].GetPostgresqlPayload().BlockedBy
+	require.Len(t, blockedBy, 1)
+	assert.Equal(t, "ALTER ROLE app PASSWORD '***'", blockedBy[0].BlockingQuery)
 }
 
 func TestCollectAndSendFailure(t *testing.T) {

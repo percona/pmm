@@ -29,6 +29,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
+	"github.com/percona/pmm/utils/logger"
 )
 
 const (
@@ -154,9 +155,9 @@ func (c *RTAChannel) Send(msg *rtav1.CollectRequest) {
 	if c.l.Logger.IsLevelEnabled(logrus.DebugLevel) {
 		// do not use default compact representation for large/complex messages
 		if size := proto.Size(msg); size < 100 { //nolint:mnd
-			c.l.Debugf("Sending message (%d bytes): %s.", size, msg)
+			c.l.Debugf("Sending message (%d bytes): %s.", size, logger.RedactMessage(msg))
 		} else {
-			c.l.Debugf("Sending message (%d bytes):\n%s\n", size, prototext.Format(msg))
+			c.l.Debugf("Sending message (%d bytes):\n%s\n", size, prototext.Format(logger.RedactMessage(msg)))
 		}
 	}
 

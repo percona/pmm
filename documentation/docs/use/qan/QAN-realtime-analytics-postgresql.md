@@ -185,7 +185,7 @@ PostgreSQL keeps only the first `track_activity_query_size` bytes of a query, 10
 
 ### View raw data
 
-The **Raw data** tab shows the complete `pg_stat_activity` row for the session, exactly as the server reported it — including fields not surfaced in **Details**, such as `backend_start`, `state_change` and `backend_xid`. Use it when you need something RTA does not display, or to confirm what the server actually said.
+The **Raw data** tab shows the complete `pg_stat_activity` row for the session, exactly as the server reported it — including fields not surfaced in **Details**, such as `backend_start`, `state_change` and `backend_xid`. Use it when you need something RTA does not display, or to confirm what the server actually said. The one exception is a password in the query, which RTA hides here as in the table.
 
 ## Export RTA data
 
@@ -219,12 +219,11 @@ RTA for PostgreSQL has the following limits:
     RTA displays query text as PostgreSQL reports it, which may include:
 
     - literal values in `WHERE` clauses and `INSERT`/`UPDATE` statements
-    - credentials passed inside a query, such as a password in `ALTER ROLE`
     - personal or confidential data used in query conditions
 
     This data is visible to any PMM user who can access the QAN Real-time page. Consider your security requirements before enabling RTA in production.
 
-RTA displays what the server returns and exposes nothing beyond what `pg_stat_activity` already provides to the monitoring user. Connection credentials and TLS material are redacted.
+RTA displays what the server returns and exposes nothing beyond what `pg_stat_activity` already provides to the monitoring user. Connection credentials and TLS material are redacted. PMM Client also replaces passwords in queries with `***` before it sends them to PMM Server: the `PASSWORD` of `CREATE ROLE`, `ALTER ROLE` and user mapping options, and `password=` in a connection string, such as `dblink` takes.
 
 ## Troubleshooting
 

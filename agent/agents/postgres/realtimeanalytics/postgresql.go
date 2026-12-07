@@ -19,10 +19,13 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/lib/pq"
@@ -291,6 +294,12 @@ func (m *PostgreSQLRTA) collect(ctx context.Context) ([]*rtav1.QueryData, error)
 			return nil, err
 		}
 
+		// Before blockers copies the query, so the query of a blocker is redacted too.
+		if redacted := redactPasswords(q.QueryText); redacted != q.QueryText {
+			q.QueryText = redacted
+			rawJSON.String = rawWithQuery(rawJSON.String, redacted)
+		}
+
 		pid := int64(p.Pid)
 		blk[pid] = blockedBy
 		blockers[pid] = &rtav1.BlockingTransaction{
@@ -524,3 +533,108 @@ func (m *PostgreSQLRTA) Collect(_ chan<- prometheus.Metric) {}
 
 // check interfaces.
 var _ prometheus.Collector = (*PostgreSQLRTA)(nil)
+
+var (
+	// passwordRE matches what precedes a password: PASSWORD 'secret' of CREATE and ALTER ROLE and of user mapping
+	// options, and password=secret of a connection string, such as dblink takes.
+	passwordRE = regexp.MustCompile(`(?i)\bpassword(\s+|\s*=\s*)`)
+	// dollarTagRE matches the opening tag of a dollar-quoted string constant.
+	dollarTagRE = regexp.MustCompile(`^\$([A-Za-z_][A-Za-z_0-9]*)?\$`)
+	// connValueRE matches an unquoted value of a connection string.
+	connValueRE = regexp.MustCompile(`^[^\s'"$,;)]+`)
+)
+
+// redactPasswords hides the passwords in a statement, which pg_stat_activity shows as it was sent.
+func redactPasswords(query string) string {
+	if !passwordRE.MatchString(query) {
+		return query
+	}
+
+	var res strings.Builder
+	for {
+		loc := passwordRE.FindStringSubmatchIndex(query)
+		if loc == nil {
+			res.WriteString(query)
+			return res.String()
+		}
+
+		connString := strings.Contains(query[loc[2]:loc[3]], "=")
+		res.WriteString(query[:loc[1]])
+		query = query[loc[1]:]
+
+		if n := literalLength(query); n > 0 {
+			res.WriteString("'***'")
+			query = query[n:]
+			continue
+		}
+
+		if n := len(connValueRE.FindString(query)); connString && n > 0 {
+			res.WriteString("***")
+			query = query[n:]
+		}
+	}
+}
+
+// rawWithQuery returns the raw data with its query replaced, or "" if the raw data cannot be read.
+func rawWithQuery(raw, query string) string {
+	var row map[string]any
+	d := json.NewDecoder(strings.NewReader(raw))
+	d.UseNumber()
+	err := d.Decode(&row)
+	if err != nil {
+		return ""
+	}
+
+	row["query"] = query
+
+	var res strings.Builder
+	e := json.NewEncoder(&res)
+	e.SetEscapeHTML(false)
+	e.SetIndent("", "    ")
+	err = e.Encode(row)
+	if err != nil {
+		return ""
+	}
+
+	return strings.TrimSuffix(res.String(), "\n")
+}
+
+// literalLength returns the length of the string constant that s starts with, or 0. A constant that
+// track_activity_query_size cut short runs to the end of s.
+func literalLength(s string) int {
+	switch {
+	case strings.HasPrefix(s, "'"):
+		return quotedLength(s, 1, false)
+	case strings.HasPrefix(s, "E'"), strings.HasPrefix(s, "e'"):
+		return quotedLength(s, 2, true)
+	}
+
+	tag := dollarTagRE.FindString(s)
+	if tag == "" {
+		return 0
+	}
+
+	end := strings.Index(s[len(tag):], tag)
+	if end < 0 {
+		return len(s)
+	}
+
+	return len(tag) + end + len(tag)
+}
+
+// quotedLength returns the length of the quoted string constant in s whose content starts at start.
+func quotedLength(s string, start int, backslashEscapes bool) int {
+	for i := start; i < len(s); i++ {
+		switch {
+		case backslashEscapes && s[i] == '\\':
+			i++
+		case s[i] != '\'':
+		case i+1 < len(s) && s[i+1] == '\'':
+			i++
+		default:
+			return i + 1
+		}
+	}
+
+	return len(s)
+}
