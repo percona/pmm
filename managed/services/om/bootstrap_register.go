@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 
 	"github.com/AlekSi/pointer"
 	"google.golang.org/grpc/codes"
@@ -49,7 +50,7 @@ func hasBootstrapService(host extensionsHost, executorHost string, port uint32) 
 	})
 }
 
-// registerBootstrapHost is idempotent.
+// registerBootstrapHost is idempotent: it adds the install's service unless it exists, then its exporter unless it has one.
 func (s *Service) registerBootstrapHost(
 	ctx context.Context, nodeID, host, replicaSetName string, port uint32, environment, cluster, username, password string,
 ) error {
@@ -68,47 +69,53 @@ func (s *Service) registerBootstrapHost(
 	pmmAgentID := agents[0].AgentID
 
 	name := bootstrapServiceName(host)
-	existing, err := models.FindServiceByName(s.db.Querier, name)
-	if err != nil && status.Code(err) != codes.NotFound {
-		return fmt.Errorf("failed to look up service %s: %w", name, err)
-	}
-	if err == nil {
-		existingPort := pointer.GetUint16(existing.Port)
-		if existing.NodeID != nodeID || existing.ServiceType != models.MongoDBServiceType || existingPort != servicePort {
-			return fmt.Errorf("service %s already exists as a %s service on node %s, port %d, not this install's mongod on node %s, port %d",
-				name, existing.ServiceType, existing.NodeID, existingPort, nodeID, servicePort)
-		}
-		// Request a state update anyway: pmm-agent starts the exporter only on one, and an earlier
-		// registration may have missed it.
-		if s.stateUpdater != nil {
-			s.stateUpdater.RequestStateUpdate(ctx, pmmAgentID)
-		}
-		return nil
-	}
-
-	address := nodeID
-	node, findErr := models.FindNodeByID(s.db.Querier, nodeID)
-	if findErr == nil && node.Address != "" {
-		address = node.Address
-	}
-
 	e := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		service, err := models.AddNewService(tx.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
-			ServiceName:    name,
-			NodeID:         nodeID,
-			Environment:    environment,
-			Cluster:        cluster,
-			ReplicationSet: replicaSetName,
-			Address:        &address,
-			Port:           &servicePort,
-		})
-		if err != nil {
-			return fmt.Errorf("failed to add the MongoDB service: %w", err)
+		var serviceID string
+		existing, err := models.FindServiceByName(tx.Querier, name)
+		switch {
+		case status.Code(err) == codes.NotFound:
+			address := nodeID
+			node, findErr := models.FindNodeByID(tx.Querier, nodeID)
+			if findErr == nil && node.Address != "" {
+				address = node.Address
+			}
+			service, err := models.AddNewService(tx.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+				ServiceName:    name,
+				NodeID:         nodeID,
+				Environment:    environment,
+				Cluster:        cluster,
+				ReplicationSet: replicaSetName,
+				Address:        &address,
+				Port:           &servicePort,
+			})
+			if err != nil {
+				return fmt.Errorf("failed to add the MongoDB service: %w", err)
+			}
+			serviceID = service.ServiceID
+		case err != nil:
+			return fmt.Errorf("failed to look up service %s: %w", name, err)
+		case existing.NodeID != nodeID || existing.ServiceType != models.MongoDBServiceType || pointer.GetUint16(existing.Port) != servicePort:
+			endpoint := "port " + strconv.Itoa(int(pointer.GetUint16(existing.Port)))
+			if existing.Port == nil && existing.Socket != nil {
+				endpoint = "socket " + *existing.Socket
+			}
+			return fmt.Errorf("service %s already exists as a %s service on node %s, %s; this install's mongod is on node %s, port %d",
+				name, existing.ServiceType, bootstrapNodeName(tx.Querier, existing.NodeID), endpoint,
+				bootstrapNodeName(tx.Querier, nodeID), servicePort)
+		default:
+			serviceID = existing.ServiceID
 		}
 
+		exporters, err := models.FindAgents(tx.Querier, models.AgentFilters{ServiceID: serviceID, AgentType: new(models.MongoDBExporterType)})
+		if err != nil {
+			return fmt.Errorf("failed to look up the mongodb_exporter of service %s: %w", serviceID, err)
+		}
+		if len(exporters) > 0 {
+			return nil
+		}
 		_, err = models.CreateAgent(tx.Querier, models.MongoDBExporterType, &models.CreateAgentParams{
 			PMMAgentID:          pmmAgentID,
-			ServiceID:           service.ServiceID,
+			ServiceID:           serviceID,
 			Username:            username,
 			Password:            password,
 			MongoDBOptions:      models.MongoDBOptions{},
@@ -125,8 +132,18 @@ func (s *Service) registerBootstrapHost(
 	if e != nil {
 		return e
 	}
+	// pmm-agent starts an exporter only on a state update, and an earlier registration may have missed it.
 	if s.stateUpdater != nil {
 		s.stateUpdater.RequestStateUpdate(ctx, pmmAgentID)
 	}
 	return nil
+}
+
+// bootstrapNodeName returns the node's name, or its ID when the node cannot be read.
+func bootstrapNodeName(q *reform.Querier, nodeID string) string {
+	node, err := models.FindNodeByID(q, nodeID)
+	if err != nil {
+		return nodeID
+	}
+	return node.NodeName
 }

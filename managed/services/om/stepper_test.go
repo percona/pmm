@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AlekSi/pointer"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -189,6 +190,61 @@ func TestCompleteSucceededRun(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotContains(t, registered, "run-abc",
 			"an accepted sync and refresh do not mean the host is confirmed; the run must stay for the next tick")
+	})
+
+	t.Run("registers the other hosts of a run with a host it cannot register, and records that host once the window has passed", func(t *testing.T) {
+		db := storeTestDB(t)
+		node00, _ := registerTestNode(t, db, "node00")
+		node01, _ := registerTestNode(t, db, "node01")
+		addTestService(t, db, models.MongoDBServiceType, node01, "node01-mongod", "rs-other", new(uint16(27018)))
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+			RunID:           "run-abc",
+			MongoDBUsername: "admin",
+			MongoDBPassword: "secret",
+			KeyFile:         "keyfile-content",
+		}))
+
+		stub := newSEPStub(t, http.StatusOK,
+			fmt.Sprintf(`{"items": [
+				{"node_id": %q, "executor_host": "node00", "services": [{"service_id": "s1", "name": "node00-mongod", "port": 27017}]},
+				{"node_id": %q, "executor_host": "node01", "services": [{"service_id": "s2", "name": "node01-mongod", "port": 27018}]}
+			], "total": 2, "offset": 0, "limit": 200}`, node00, node01))
+		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+			WithProbeSource(stub.server.URL, "test-token")
+
+		finished := time.Now()
+		run := &extensionsBootstrapRun{
+			ID:             "run-abc",
+			Status:         bootstrapRunSucceeded,
+			ReplicaSetName: "rs-test",
+			Port:           27017,
+			FinishedAt:     &finished,
+			Hosts:          []extensionsBootstrapHost{{Host: "node00"}, {Host: "node01"}},
+		}
+		svc.completeSucceededRun(asService(t.Context()), run)
+
+		own, err := models.FindServiceByName(db.Querier, "node00-mongod")
+		require.NoError(t, err)
+		assert.Equal(t, node00, own.NodeID)
+		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: node01})
+		require.NoError(t, err)
+		require.Len(t, services, 1, "node01 keeps only the colliding service")
+		assert.Equal(t, uint16(27018), pointer.GetUint16(services[0].Port))
+
+		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.NotContains(t, registered, "run-abc", "inside the window, a host that could not be registered keeps the run in the sweep")
+
+		finished = time.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute)
+		svc.completeSucceededRun(asService(t.Context()), run)
+
+		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.NotNil(t, config.RegisteredAt)
+		assert.Equal(t, models.OmRegistrationErrors{
+			"node01": "service node01-mongod already exists as a mongodb service on node node01, port 27018; " +
+				"this install's mongod is on node node01, port 27017",
+		}, config.RegistrationErrors)
 	})
 
 	t.Run("debounces the sync, so one bootstrap does not cause a pull per tick", func(t *testing.T) {

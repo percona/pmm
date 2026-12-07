@@ -20,6 +20,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/AlekSi/pointer"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -173,15 +174,49 @@ func TestRegisterBootstrapHost(t *testing.T) {
 	t.Run("takes a service with the install's name, node and port as its own whatever its replica set", func(t *testing.T) {
 		// The replica set is a label users can edit, so it does not identify the service.
 		db := storeTestDB(t)
-		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
-		nodeID, _ := registerTestNode(t, db, "node00")
+		updater := &fakeStateUpdater{}
+		svc := &Service{db: db, l: logrus.WithField("test", t.Name()), stateUpdater: updater}
+		nodeID, pmmAgentID := registerTestNode(t, db, "node00")
 		addTestService(t, db, models.MongoDBServiceType, nodeID, "node00-mongod", "rs-relabelled", new(uint16(27017)))
 
 		require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
 
 		services, err := models.FindServices(db.Querier, models.ServiceFilters{})
 		require.NoError(t, err)
-		assert.Len(t, services, 1)
+		require.Len(t, services, 1)
+		assert.Equal(t, "rs-relabelled", services[0].ReplicationSet)
+		agents, err := models.FindAgents(db.Querier, models.AgentFilters{ServiceID: services[0].ServiceID})
+		require.NoError(t, err)
+		require.Len(t, agents, 1, "a service the install takes as its own gets the exporter it lacks")
+		assert.Equal(t, models.MongoDBExporterType, agents[0].AgentType)
+		assert.Equal(t, pmmAgentID, pointer.GetString(agents[0].PMMAgentID))
+		assert.Equal(t, []string{pmmAgentID}, updater.requested)
+	})
+
+	t.Run("keeps the exporter a service it takes as its own already has", func(t *testing.T) {
+		db := storeTestDB(t)
+		updater := &fakeStateUpdater{}
+		svc := &Service{db: db, l: logrus.WithField("test", t.Name()), stateUpdater: updater}
+		nodeID, pmmAgentID := registerTestNode(t, db, "node00")
+		addTestService(t, db, models.MongoDBServiceType, nodeID, "node00-mongod", "rs-test", new(uint16(27017)))
+		service, err := models.FindServiceByName(db.Querier, "node00-mongod")
+		require.NoError(t, err)
+		existing, err := models.CreateAgent(db.Querier, models.MongoDBExporterType, &models.CreateAgentParams{
+			PMMAgentID:          pmmAgentID,
+			ServiceID:           service.ServiceID,
+			Username:            "someone",
+			SkipConnectionCheck: true,
+		})
+		require.NoError(t, err)
+
+		require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
+
+		agents, err := models.FindAgents(db.Querier, models.AgentFilters{ServiceID: service.ServiceID})
+		require.NoError(t, err)
+		require.Len(t, agents, 1)
+		assert.Equal(t, existing.AgentID, agents[0].AgentID)
+		assert.Equal(t, "someone", pointer.GetString(agents[0].Username))
+		assert.Equal(t, []string{pmmAgentID}, updater.requested)
 	})
 
 	t.Run("refuses a service with the install's name that is not the install's", func(t *testing.T) {
@@ -190,11 +225,28 @@ func TestRegisterBootstrapHost(t *testing.T) {
 			serviceType models.ServiceType
 			onOtherNode bool
 			port        *uint16
+			wantErr     string
 		}{
-			{name: "on another node", serviceType: models.MongoDBServiceType, onOtherNode: true, port: new(uint16(27017))},
-			{name: "on another port", serviceType: models.MongoDBServiceType, port: new(uint16(27018))},
-			{name: "socket-only", serviceType: models.MongoDBServiceType},
-			{name: "of another type", serviceType: models.MySQLServiceType, port: new(uint16(27017))},
+			{
+				name: "on another node", serviceType: models.MongoDBServiceType, onOtherNode: true, port: new(uint16(27017)),
+				wantErr: "service node00-mongod already exists as a mongodb service on node node01, port 27017; " +
+					"this install's mongod is on node node00, port 27017",
+			},
+			{
+				name: "on another port", serviceType: models.MongoDBServiceType, port: new(uint16(27018)),
+				wantErr: "service node00-mongod already exists as a mongodb service on node node00, port 27018; " +
+					"this install's mongod is on node node00, port 27017",
+			},
+			{
+				name: "socket-only", serviceType: models.MongoDBServiceType,
+				wantErr: "service node00-mongod already exists as a mongodb service on node node00, socket /tmp/mongodb-27017.sock; " +
+					"this install's mongod is on node node00, port 27017",
+			},
+			{
+				name: "of another type", serviceType: models.MySQLServiceType, port: new(uint16(27017)),
+				wantErr: "service node00-mongod already exists as a mysql service on node node00, port 27017; " +
+					"this install's mongod is on node node00, port 27017",
+			},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				db := storeTestDB(t)
@@ -208,7 +260,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 				addTestService(t, db, tc.serviceType, existingNodeID, "node00-mongod", "rs-test", tc.port)
 
 				err := svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret")
-				require.ErrorContains(t, err, "service node00-mongod already exists")
+				require.EqualError(t, err, tc.wantErr)
 				assert.Empty(t, updater.requested)
 
 				services, err := models.FindServices(db.Querier, models.ServiceFilters{})
