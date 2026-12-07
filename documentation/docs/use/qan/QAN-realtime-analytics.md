@@ -37,7 +37,7 @@ RTA displays operations as MongoDB reports them, which may include:
 - credentials passed in queries
 - personal or confidential data used in query conditions
 
-Any PMM user who can open the **Query Analytics > Real-time** page can see this data. Consider your security requirements before you use RTA in production.
+Any PMM user who can open the **Query Analytics > Real-time** page can see this data. If you use [access control](../../admin/roles/access-control/intro.md), a user sees only the services that match their roles. Consider your security requirements before you use RTA in production.
 
 RTA displays what MongoDB returns and exposes nothing beyond what `db.currentOp()` already provides.
 

@@ -269,8 +269,18 @@ func TestRedactPasswords(t *testing.T) {
 		{"SELECT dblink_connect('host=db password=secret dbname=app')", "SELECT dblink_connect('host=db password=*** dbname=app')"},
 		// Cut short by track_activity_query_size.
 		{"ALTER ROLE app PASSWORD 'secr", "ALTER ROLE app PASSWORD '***'"},
+		{"CREATE ROLE app PASSWORD'secret'", "CREATE ROLE app PASSWORD'***'"},
+		{"ALTER ROLE app PASSWORD U&'secr\\0065t'", "ALTER ROLE app PASSWORD '***'"},
+		{"ALTER ROLE app PASSWORD /* new */ 'secret'", "ALTER ROLE app PASSWORD /* new */ '***'"},
+		{"SELECT * FROM users WHERE password = 'secret'", "SELECT * FROM users WHERE password = '***'"},
+		{"SELECT dblink_connect('host=db password = secret dbname=app')", "SELECT dblink_connect('host=db password = *** dbname=app')"},
+		{"SELECT dblink_connect('host=db password=''my secret'' dbname=app')", "SELECT dblink_connect('host=db password=''***'' dbname=app')"},
+		{"CREATE SUBSCRIPTION s CONNECTION 'postgresql://app:secret@db/app' PUBLICATION p", "CREATE SUBSCRIPTION s CONNECTION 'postgresql://app:***@db/app' PUBLICATION p"},
 		{"ALTER ROLE app PASSWORD NULL", "ALTER ROLE app PASSWORD NULL"},
 		{"SELECT * FROM users WHERE password_hash = $1", "SELECT * FROM users WHERE password_hash = $1"},
+		{"UPDATE users SET password=crypt($1, gen_salt('bf'))", "UPDATE users SET password=crypt($1, gen_salt('bf'))"},
+		{"SELECT * FROM users WHERE password=col", "SELECT * FROM users WHERE password=col"},
+		{"SELECT 'reset password ''abc'' now'", "SELECT 'reset password ''abc'' now'"},
 		{"SELECT 1", "SELECT 1"},
 	} {
 		assert.Equal(t, tc.want, redactPasswords(tc.query), tc.query)
@@ -286,7 +296,7 @@ func TestCollectRedactsPasswords(t *testing.T) {
 
 	started := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	rows := sqlmock.NewRows(activityColumns).
-		AddRow(7, true, "{\n    \"pid\": 7,\n    \"query\": \"ALTER ROLE app PASSWORD 'secret'\"\n}", "db", "app", "",
+		AddRow(7, true, "{\n    \"pid\": 7,\n    \"query\": \"ALTER ROLE app PASSWORD 'secret'\",\n    \"datname\": \"db\"\n}", "db", "app", "",
 			"idle in transaction", "client backend", "Client", "ClientRead", "", "ALTER ROLE app PASSWORD 'secret'", "",
 			started, started, 30.0, 30.0, false, nil, nil).
 		AddRow(8, true, `{"pid": 8}`, "db", "app", "", "active", "client backend",
@@ -299,7 +309,9 @@ func TestCollectRedactsPasswords(t *testing.T) {
 	require.Len(t, res, 2)
 
 	assert.Equal(t, "ALTER ROLE app PASSWORD '***'", res[0].QueryText)
-	assert.JSONEq(t, `{"pid": 7, "query": "ALTER ROLE app PASSWORD '***'"}`, res[0].QueryRawJson)
+	assert.JSONEq(t, `{"pid": 7, "query": "ALTER ROLE app PASSWORD '***'", "datname": "db"}`, res[0].QueryRawJson)
+	// The row keeps the order the server gave its fields in.
+	assert.Less(t, strings.Index(res[0].QueryRawJson, `"query"`), strings.Index(res[0].QueryRawJson, `"datname"`))
 	assert.Equal(t, `{"pid": 8}`, res[1].QueryRawJson)
 	blockedBy := res[1].GetPostgresqlPayload().BlockedBy
 	require.Len(t, blockedBy, 1)
@@ -338,6 +350,19 @@ func TestCollectAndSendFailure(t *testing.T) {
 	recovered := <-m.changes
 	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, recovered.Status)
 	assert.Equal(t, "The monitoring user is not a member of pg_read_all_stats.", recovered.StatusMessage)
+}
+
+func TestCollectTimeout(t *testing.T) {
+	t.Parallel()
+
+	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	mock.ExpectQuery(activityQuery).WillDelayFor(time.Hour).WillReturnRows(sqlmock.NewRows(activityColumns))
+
+	m := &PostgreSQLRTA{db: db, l: logrus.NewEntry(logrus.New()), collectInterval: 10 * time.Millisecond}
+	_, err = m.collect(t.Context())
+	require.EqualError(t, err, "pg_stat_activity did not answer within the collect interval, 10ms")
 }
 
 func TestRunProbe(t *testing.T) {

@@ -103,7 +103,7 @@ RTA displays statement text as MySQL reports it, which may include:
 - credentials passed inside a statement
 - personal or confidential data used in query conditions
 
-Any PMM user who can open the **Query Analytics > Real-time** page can see this data. Consider your security requirements before you use RTA in production.
+Any PMM user who can open the **Query Analytics > Real-time** page can see this data. If you use [access control](../../admin/roles/access-control/intro.md), a user sees only the services that match their roles. Consider your security requirements before you use RTA in production.
 
 RTA displays what the server returns and exposes nothing beyond what `SHOW PROCESSLIST` and the Performance Schema already provide. Connection credentials and TLS material are redacted.
 

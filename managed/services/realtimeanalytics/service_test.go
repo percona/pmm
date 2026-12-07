@@ -536,6 +536,43 @@ func TestStartSession(t *testing.T) {
 		assert.False(t, agents[0].Disabled)
 	})
 
+	t.Run("restart takes the current credentials of the service", func(t *testing.T) {
+		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "mongodb-new-password",
+			NodeID:      node.NodeID,
+			Address:     new("127.0.0.6"),
+			Port:        new(uint16(27017)),
+		})
+		require.NoError(t, err)
+		// The exporter's password was changed, as pmm-admin inventory change agent does, while the session was stopped.
+		_, err = models.CreateAgent(db.Querier, models.MongoDBExporterType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.AgentID,
+			ServiceID:  service.ServiceID,
+			Username:   "user",
+			Password:   "new-pass",
+		})
+		require.NoError(t, err)
+		_, err = models.CreateAgent(db.Querier, models.RTAMongoDBAgentType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.AgentID,
+			ServiceID:  service.ServiceID,
+			Username:   "user",
+			Password:   "old-pass",
+			Disabled:   true,
+		})
+		require.NoError(t, err)
+
+		_, err = svc.StartSession(t.Context(), &rtav1.StartSessionRequest{ServiceId: service.ServiceID})
+		require.NoError(t, err)
+
+		agents, err := models.FindAgents(db.Querier, models.AgentFilters{
+			ServiceID: service.ServiceID,
+			AgentType: new(models.RTAMongoDBAgentType),
+		})
+		require.NoError(t, err)
+		require.Len(t, agents, 1)
+		assert.Equal(t, "new-pass", agents[0].Password.Reveal())
+	})
+
 	t.Run("concurrent starts create one agent", func(t *testing.T) {
 		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
 			ServiceName: "mongodb-concurrent",

@@ -574,8 +574,12 @@ func TestAuthServerAddVMGatewayToken(t *testing.T) {
 			"/v1/qan:explainFingerprint": true,
 			"/v1/qanx":                   false,
 			// Real-Time Analytics shows the live queries of the services the user can see.
-			"/v1/realtimeanalytics/queries:search":                         true,
-			"/v1/realtimeanalytics/sessions":                               true,
+			"/v1/realtimeanalytics/queries:search": true,
+			"/v1/realtimeanalytics/sessions":       true,
+			"/v1/realtimeanalytics/services":       true,
+			// Starting and stopping a session returns nothing of other services.
+			"/v1/realtimeanalytics/sessions:start":                         false,
+			"/v1/realtimeanalytics/sessions:stop":                          false,
 			"/realtimeanalytics.v1.RealtimeAnalyticsService/SearchQueries": true,
 			"/realtimeanalytics.v1.CollectorService/Collect":               false,
 			// Every route to a data source must be filtered, whatever the id and sub-path.

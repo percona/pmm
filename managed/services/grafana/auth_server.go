@@ -183,8 +183,14 @@ var lbacPrefixes = []string{
 	"/v1/qan/",
 	// Query details sit at /v1/qan:<method>, beside the /v1/qan/ tree; see PMM-15697.
 	"/v1/qan:",
-	"/v1/realtimeanalytics/",
-	"/realtimeanalytics.v1.RealtimeAnalyticsService/",
+	// Real-Time Analytics reads; starting and stopping a session returns nothing of other services.
+	"/v1/realtimeanalytics/services",
+	"/v1/realtimeanalytics/queries:search",
+	// The trailing slash keeps sessions:start and sessions:stop out; the list itself matches exactly.
+	"/v1/realtimeanalytics/sessions/",
+	"/realtimeanalytics.v1.RealtimeAnalyticsService/ListServices",
+	"/realtimeanalytics.v1.RealtimeAnalyticsService/ListSessions",
+	"/realtimeanalytics.v1.RealtimeAnalyticsService/SearchQueries",
 	// Grafana reaches the same data source under four route shapes -- proxy/<id>/,
 	// proxy/uid/<uid>/, <id>/resources/ and uid/<uid>/resources/ -- so match the whole
 	// tree instead of enumerating them: every shape left out is served unfiltered, and

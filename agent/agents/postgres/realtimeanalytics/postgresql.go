@@ -20,6 +20,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -27,6 +28,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/lib/pq"
 	"github.com/prometheus/client_golang/prometheus"
@@ -263,6 +266,10 @@ func (m *PostgreSQLRTA) collect(ctx context.Context) ([]*rtav1.QueryData, error)
 
 	rows, err := m.db.QueryContext(ctx, activityQuery)
 	if err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, fmt.Errorf("pg_stat_activity did not answer within the collect interval, %s", m.collectInterval)
+		}
+
 		return nil, fmt.Errorf("pg_stat_activity not available or permission denied: %w", err)
 	}
 	defer rows.Close() //nolint:errcheck
@@ -533,69 +540,141 @@ func (m *PostgreSQLRTA) Collect(_ chan<- prometheus.Metric) {}
 // check interfaces.
 var _ prometheus.Collector = (*PostgreSQLRTA)(nil)
 
-// passwordRE matches what precedes a password: PASSWORD 'secret' of CREATE and ALTER ROLE and of user mapping
-// options, and password=secret of a connection string, such as dblink takes.
-var passwordRE = regexp.MustCompile(`(?i)\bpassword(\s+|\s*=\s*)`)
+// connPasswordRE matches the password key of a libpq connection string, such as dblink and CREATE SUBSCRIPTION take.
+var connPasswordRE = regexp.MustCompile(`(?i)\bpassword\s*=\s*`)
+
+// connURIPasswordRE matches the password of a libpq connection URI.
+var connURIPasswordRE = regexp.MustCompile(`(?i)(\bpostgres(?:ql)?://[^:/@\s']*:)[^@\s']*@`)
 
 // dollarTagRE matches the opening tag of a dollar-quoted string constant.
 var dollarTagRE = regexp.MustCompile(`^\$([A-Za-z_][A-Za-z_0-9]*)?\$`)
 
-// connValueRE matches an unquoted value of a connection string.
-var connValueRE = regexp.MustCompile(`^[^\s'"$,;)]+`)
-
-// redactPasswords hides the passwords in a statement, which pg_stat_activity shows as it was sent.
+// redactPasswords hides the passwords in a statement, which pg_stat_activity shows as it was sent: the string constant
+// after PASSWORD, and the password of a connection string inside a string constant.
 func redactPasswords(query string) string {
-	if !passwordRE.MatchString(query) {
+	lower := strings.ToLower(query)
+	if !strings.Contains(lower, "password") && !strings.Contains(lower, "://") {
 		return query
 	}
 
 	var res strings.Builder
+	// afterPassword is set after the word PASSWORD, which a comment, white space or = can follow before the password.
+	var afterPassword bool
+	for i := 0; i < len(query); {
+		rest := query[i:]
+		n := commentLength(rest)
+		switch {
+		case n > 0:
+			res.WriteString(rest[:n])
+		case isSpace(rest[0]), afterPassword && rest[0] == '=':
+			n = 1
+			res.WriteByte(rest[0])
+		default:
+			n = literalLength(rest)
+			if n > 0 {
+				if afterPassword {
+					res.WriteString("'***'")
+				} else {
+					res.WriteString(redactConnString(rest[:n]))
+				}
+				afterPassword = false
+				break
+			}
+
+			n = wordLength(rest)
+			word := strings.Trim(rest[:n], `"`)
+			res.WriteString(rest[:n])
+			afterPassword = strings.EqualFold(word, "password")
+		}
+
+		i += n
+	}
+
+	return res.String()
+}
+
+// redactConnString hides the password of a connection string in a string constant.
+func redactConnString(literal string) string {
+	literal = connURIPasswordRE.ReplaceAllString(literal, "${1}***@")
+
+	var res strings.Builder
 	for {
-		loc := passwordRE.FindStringSubmatchIndex(query)
+		loc := connPasswordRE.FindStringIndex(literal)
 		if loc == nil {
-			res.WriteString(query)
+			res.WriteString(literal)
 			return res.String()
 		}
 
-		connString := strings.Contains(query[loc[2]:loc[3]], "=")
-		res.WriteString(query[:loc[1]])
-		query = query[loc[1]:]
+		res.WriteString(literal[:loc[1]])
+		literal = literal[loc[1]:]
 
-		if n := literalLength(query); n > 0 {
-			res.WriteString("'***'")
-			query = query[n:]
+		// A quoted value has its quotes doubled inside the string constant.
+		if strings.HasPrefix(literal, "''") {
+			end := strings.Index(literal[len("''"):], "''")
+			if end < 0 {
+				res.WriteString("''***")
+				return res.String()
+			}
+
+			res.WriteString("''***''")
+			literal = literal[len("''")+end+len("''"):]
 			continue
 		}
 
-		if n := len(connValueRE.FindString(query)); connString && n > 0 {
+		n := strings.IndexFunc(literal, func(r rune) bool { return unicode.IsSpace(r) || r == '\'' })
+		if n < 0 {
+			n = len(literal)
+		}
+		if n > 0 {
 			res.WriteString("***")
-			query = query[n:]
+			literal = literal[n:]
 		}
 	}
 }
 
-// rawWithQuery returns the raw data with its query replaced, or "" if the raw data cannot be read.
+// rawWithQuery returns the raw data with its query replaced in place, or "" if it cannot be replaced.
 func rawWithQuery(raw, query string) string {
-	var row map[string]any
-	d := json.NewDecoder(strings.NewReader(raw))
-	d.UseNumber()
-	err := d.Decode(&row)
+	var row map[string]json.RawMessage
+	err := json.Unmarshal([]byte(raw), &row)
 	if err != nil {
 		return ""
 	}
 
-	row["query"] = query
-
-	var res strings.Builder
-	e := json.NewEncoder(&res)
+	var value strings.Builder
+	e := json.NewEncoder(&value)
 	e.SetEscapeHTML(false)
-	e.SetIndent("", "    ")
-	err = e.Encode(row)
+	err = e.Encode(query)
 	if err != nil {
 		return ""
 	}
 
-	return strings.TrimSuffix(res.String(), "\n")
+	// The raw bytes of the old value find it in the row, whose formatting and field order stay as the server gave them.
+	field := `"query": ` + string(row["query"])
+	if row["query"] == nil || strings.Count(raw, field) != 1 {
+		return ""
+	}
+
+	return strings.Replace(raw, field, `"query": `+strings.TrimSuffix(value.String(), "\n"), 1)
+}
+
+// commentLength returns the length of the comment that s starts with, or 0.
+func commentLength(s string) int {
+	switch {
+	case strings.HasPrefix(s, "--"):
+		end := strings.IndexByte(s, '\n')
+		if end < 0 {
+			return len(s)
+		}
+		return end + 1
+	case strings.HasPrefix(s, "/*"):
+		end := strings.Index(s[len("/*"):], "*/")
+		if end < 0 {
+			return len(s)
+		}
+		return len("/*") + end + len("*/")
+	default:
+		return 0
+	}
 }
 
 // literalLength returns the length of the string constant that s starts with, or 0; one that
@@ -603,9 +682,11 @@ func rawWithQuery(raw, query string) string {
 func literalLength(s string) int {
 	switch {
 	case strings.HasPrefix(s, "'"):
-		return quotedLength(s, len("'"), false)
+		return quotedLength(s, len("'"), '\'', false)
 	case strings.HasPrefix(s, "E'"), strings.HasPrefix(s, "e'"):
-		return quotedLength(s, len("E'"), true)
+		return quotedLength(s, len("E'"), '\'', true)
+	case strings.HasPrefix(s, "U&'"), strings.HasPrefix(s, "u&'"):
+		return quotedLength(s, len("U&'"), '\'', false)
 	}
 
 	tag := dollarTagRE.FindString(s)
@@ -621,14 +702,33 @@ func literalLength(s string) int {
 	return len(tag) + end + len(tag)
 }
 
-// quotedLength returns the length of the quoted string constant in s whose content starts at start.
-func quotedLength(s string, start int, backslashEscapes bool) int {
+// wordLength returns the length of the identifier, keyword or quoted identifier that s starts with, or 1 for any other
+// character.
+func wordLength(s string) int {
+	if s[0] == '"' {
+		return quotedLength(s, len(`"`), '"', false)
+	}
+
+	n := strings.IndexFunc(s, func(r rune) bool { return r != '_' && r != '$' && !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	switch {
+	case n < 0:
+		return len(s)
+	case n == 0:
+		_, size := utf8.DecodeRuneInString(s)
+		return size
+	default:
+		return n
+	}
+}
+
+// quotedLength returns the length of the quoted text in s whose content starts at start; a doubled quote is part of it.
+func quotedLength(s string, start int, quote byte, backslashEscapes bool) int {
 	for i := start; i < len(s); i++ {
 		switch {
 		case backslashEscapes && s[i] == '\\':
 			i++
-		case s[i] != '\'':
-		case i+1 < len(s) && s[i+1] == '\'':
+		case s[i] != quote:
+		case i+1 < len(s) && s[i+1] == quote:
 			i++
 		default:
 			return i + 1
@@ -636,4 +736,8 @@ func quotedLength(s string, start int, backslashEscapes bool) int {
 	}
 
 	return len(s)
+}
+
+func isSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'
 }

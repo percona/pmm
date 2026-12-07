@@ -287,9 +287,13 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 	)
 
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		var err error
-		// The lock makes concurrent starts for the Service wait for each other, so only one creates an Agent.
-		service, err = models.FindServiceByIDForUpdate(tx.Querier, req.ServiceId)
+		// Concurrent starts for the Service wait for each other, so only one creates an Agent.
+		err := lockSessions(tx.Querier, req.ServiceId)
+		if err != nil {
+			return err
+		}
+
+		service, err = models.FindServiceByID(tx.Querier, req.ServiceId)
 		if err != nil {
 			return err
 		}
@@ -348,6 +352,23 @@ func enableRTAAgent(q *reform.Querier, service *models.Service, rtaAgent *models
 		return "", nil
 	}
 
+	// The credentials may have changed while the session was stopped, as pmm-admin inventory change agent changes them.
+	credentialsAgent, err := findCredentialsAgent(q, service)
+	switch {
+	case errors.Is(err, errNoCredentialsAgent):
+	case err != nil:
+		return "", err
+	default:
+		rtaAgent.Username = credentialsAgent.Username
+		rtaAgent.Password = credentialsAgent.Password
+		rtaAgent.TLS = credentialsAgent.TLS
+		rtaAgent.TLSSkipVerify = credentialsAgent.TLSSkipVerify
+		rtaAgent.MongoDBOptions = credentialsAgent.MongoDBOptions
+		rtaAgent.MySQLOptions = credentialsAgent.MySQLOptions
+		rtaAgent.PostgreSQLOptions = credentialsAgent.PostgreSQLOptions
+		rtaAgent.ValkeyOptions = credentialsAgent.ValkeyOptions
+	}
+
 	rtaAgent.Disabled = false
 	// Need to update CreatedAt to reflect the new session start time.
 	rtaAgent.CreatedAt = time.Now()
@@ -360,8 +381,11 @@ func enableRTAAgent(q *reform.Querier, service *models.Service, rtaAgent *models
 	return *rtaAgent.PMMAgentID, nil
 }
 
-// createRTAAgent creates the RTA agent of the service with the credentials and pmm-agent of its other agents.
-func createRTAAgent(q *reform.Querier, service *models.Service, rtaAgentType models.AgentType) (*models.Agent, error) {
+// errNoCredentialsAgent means that the service has no exporter or QAN agent on a pmm-agent.
+var errNoCredentialsAgent = errors.New("no exporter or QAN agent")
+
+// findCredentialsAgent returns the exporter or QAN agent of the service whose credentials and pmm-agent RTA uses.
+func findCredentialsAgent(q *reform.Querier, service *models.Service) (*models.Agent, error) {
 	var agentTypes []models.AgentType
 
 	switch service.ServiceType {
@@ -390,8 +414,6 @@ func createRTAAgent(q *reform.Querier, service *models.Service, rtaAgentType mod
 			service.ServiceID, service.ServiceType)
 	}
 
-	var existingAgent *models.Agent
-
 	for _, agentType := range agentTypes {
 		agents, err := models.FindAgents(q, models.AgentFilters{
 			ServiceID: service.ServiceID,
@@ -401,21 +423,24 @@ func createRTAAgent(q *reform.Querier, service *models.Service, rtaAgentType mod
 			return nil, err
 		}
 
-		if len(agents) != 0 {
-			if agents[0].PMMAgentID == nil {
-				continue // skip agents not linked to a pmm-agent
-			}
-
-			existingAgent = agents[0]
-
-			break
+		if len(agents) != 0 && agents[0].PMMAgentID != nil {
+			return agents[0], nil
 		}
 	}
 
-	if existingAgent == nil {
+	return nil, errNoCredentialsAgent
+}
+
+// createRTAAgent creates the RTA agent of the service with the credentials and pmm-agent of its other agents.
+func createRTAAgent(q *reform.Querier, service *models.Service, rtaAgentType models.AgentType) (*models.Agent, error) {
+	existingAgent, err := findCredentialsAgent(q, service)
+	if errors.Is(err, errNoCredentialsAgent) {
 		return nil, status.Errorf(codes.FailedPrecondition,
 			"Service %s of type %s doesn't have agents to retrieve credentials and pmm-agent ID",
 			service.ServiceID, service.ServiceType)
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	pmmAgent, err := models.FindAgentByID(q, *existingAgent.PMMAgentID)
@@ -457,7 +482,12 @@ func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest
 
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		// Waits for a concurrent start for the Service, so the Agent it creates is stopped too.
-		service, err := models.FindServiceByIDForUpdate(tx.Querier, req.ServiceId)
+		err := lockSessions(tx.Querier, req.ServiceId)
+		if err != nil {
+			return err
+		}
+
+		service, err := models.FindServiceByID(tx.Querier, req.ServiceId)
 		if err != nil {
 			return err
 		}
@@ -692,6 +722,20 @@ func (s *Service) convertAgentToSession(agent *models.Agent, service *models.Ser
 		Status:          sessionStatus,
 		StatusMessage:   statusMessage,
 	}
+}
+
+// rtaSessionsLockClass is the first key of the advisory locks that lockSessions takes, "RTA" in ASCII.
+const rtaSessionsLockClass = 0x525441
+
+// lockSessions makes the session changes for the service wait for each other until the transaction ends; unlike its row
+// lock, it cannot deadlock with removing the service, which deletes the agents before the service.
+func lockSessions(q *reform.Querier, serviceID string) error {
+	_, err := q.Exec("SELECT pg_advisory_xact_lock($1, hashtext($2))", rtaSessionsLockClass, serviceID)
+	if err != nil {
+		return fmt.Errorf("failed to lock the sessions of service %s: %w", serviceID, err)
+	}
+
+	return nil
 }
 
 func getProtoServiceType(serviceType models.ServiceType) inventoryv1.ServiceType {
