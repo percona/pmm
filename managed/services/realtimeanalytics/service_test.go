@@ -17,6 +17,8 @@ package realtimeanalytics
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net"
 	"sync"
@@ -32,6 +34,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -1317,4 +1320,69 @@ func TestPostgreSQLSession(t *testing.T) {
 		assert.Equal(t, "pmm", agents[0].Username.Reveal())
 		assert.Equal(t, 2*time.Second, *agents[0].RTAOptions.CollectInterval)
 	})
+}
+
+func TestAccessRoles(t *testing.T) {
+	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+
+	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "test-node"})
+	require.NoError(t, err)
+	pmmAgent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
+	require.NoError(t, err)
+	pmmAgent.Version = new("3.7.0")
+	require.NoError(t, db.Update(pmmAgent))
+
+	services := make(map[string]*models.Service)
+	store := NewStore()
+	for _, env := range []string{"prod", "dev"} {
+		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "mongodb-" + env,
+			NodeID:      node.NodeID,
+			Environment: env,
+			Address:     new("127.0.0.1"),
+			Port:        new(uint16(27017)),
+		})
+		require.NoError(t, err)
+		_, err = models.CreateAgent(db.Querier, models.RTAMongoDBAgentType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.AgentID,
+			ServiceID:  service.ServiceID,
+		})
+		require.NoError(t, err)
+		store.Set(service.ServiceID, getServiceQueries(service.ServiceID, service.ServiceName, 1))
+		services[env] = service
+	}
+
+	registry := newMockAgentsRegistry(t)
+	registry.On("IsConnected", pmmAgent.AgentID).Return(true)
+	svc := NewService(db, registry, newMockAgentsStateUpdater(t), store)
+
+	// A Viewer whose access role is limited to the prod environment, as the auth server passes it on.
+	filters, err := json.Marshal([]string{`{environment="prod"}`})
+	require.NoError(t, err)
+	ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("x-proxy-filter", base64.StdEncoding.EncodeToString(filters)))
+	ctx = grpc.NewContextWithServerTransportStream(ctx, &grpc_gateway.ServerTransportStream{})
+
+	listed, err := svc.ListServices(ctx, &rtav1.ListServicesRequest{})
+	require.NoError(t, err)
+	require.Len(t, listed.Mongodb, 1)
+	assert.Equal(t, services["prod"].ServiceID, listed.Mongodb[0].ServiceId)
+
+	sessions, err := svc.ListSessions(ctx, &rtav1.ListSessionsRequest{})
+	require.NoError(t, err)
+	require.Len(t, sessions.Sessions, 1)
+	assert.Equal(t, services["prod"].ServiceID, sessions.Sessions[0].ServiceId)
+
+	queries, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
+		ServiceIds: []string{services["prod"].ServiceID, services["dev"].ServiceID},
+	})
+	require.NoError(t, err)
+	require.Len(t, queries.Queries, 1)
+	assert.Equal(t, services["prod"].ServiceID, queries.Queries[0].ServiceId)
+
+	// Without the header the caller has full access.
+	queries, err = svc.SearchQueries(grpc.NewContextWithServerTransportStream(t.Context(), &grpc_gateway.ServerTransportStream{}),
+		&rtav1.SearchQueriesRequest{ServiceIds: []string{services["prod"].ServiceID, services["dev"].ServiceID}})
+	require.NoError(t, err)
+	assert.Len(t, queries.Queries, 2)
 }

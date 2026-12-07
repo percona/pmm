@@ -221,7 +221,7 @@ RTA for PostgreSQL has the following limits:
     - literal values in `WHERE` clauses and `INSERT`/`UPDATE` statements
     - personal or confidential data used in query conditions
 
-    This data is visible to any PMM user who can access the QAN Real-time page. Consider your security requirements before enabling RTA in production.
+    This data is visible to any PMM user who can access the QAN Real-time page. If you use [access control](../../admin/roles/access-control/intro.md), a user sees only the services that match their roles. Consider your security requirements before enabling RTA in production.
 
 RTA displays what the server returns and exposes nothing beyond what `pg_stat_activity` already provides to the monitoring user. Connection credentials and TLS material are redacted. PMM Client also replaces passwords in queries with `***` before it sends them to PMM Server: the `PASSWORD` of `CREATE ROLE`, `ALTER ROLE` and user mapping options, and `password=` in a connection string, such as `dblink` takes.
 

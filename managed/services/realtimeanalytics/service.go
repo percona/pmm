@@ -72,6 +72,11 @@ func (s *Service) ListServices(ctx context.Context, req *rtav1.ListServicesReque
 
 	dbWithCtx := s.db.WithContext(ctx)
 
+	access, err := newAccessFilter(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	requestedFilterModelServiceType := services.ProtoToModelServiceType(req.GetServiceType())
 	if requestedFilterModelServiceType != nil {
 		// Request is filtered by service type - validate that the service type
@@ -125,6 +130,14 @@ func (s *Service) ListServices(ctx context.Context, req *rtav1.ListServicesReque
 
 		// Not offered for PMM Server's own database, as getRTAAgentTypeForService refuses it.
 		if svc.ServiceName == models.PMMServerPostgreSQLServiceName {
+			continue
+		}
+
+		visible, err := access.allows(dbWithCtx, svc)
+		if err != nil {
+			return nil, err
+		}
+		if !visible {
 			continue
 		}
 
@@ -185,6 +198,12 @@ func (s *Service) ListSessions(ctx context.Context, req *rtav1.ListSessionsReque
 	}
 
 	dbWithCtx := s.db.WithContext(ctx)
+
+	access, err := newAccessFilter(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	for _, at := range models.GetRTAAgentTypes() {
 		// Fetch all RTA agents of this type
 		agents, err := models.FindAgents(dbWithCtx, models.AgentFilters{
@@ -219,6 +238,14 @@ func (s *Service) ListSessions(ctx context.Context, req *rtav1.ListSessionsReque
 
 			// Apply cluster filter if specified
 			if req.ClusterName != "" && service.Cluster != req.ClusterName {
+				continue
+			}
+
+			visible, err := access.allows(dbWithCtx, service)
+			if err != nil {
+				return nil, err
+			}
+			if !visible {
 				continue
 			}
 
@@ -487,8 +514,14 @@ func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest
 
 // SearchQueries returns the list of currently running Database Queries for specified services. (gRPC handler).
 func (s *Service) SearchQueries(ctx context.Context, req *rtav1.SearchQueriesRequest) (*rtav1.SearchQueriesResponse, error) {
+	access, err := newAccessFilter(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	// A removed service is skipped, so it does not stop the view of the others; the store may still hold its queries.
-	existingServices, err := models.FindServicesByIDs(s.db.WithContext(ctx), req.ServiceIds)
+	dbWithCtx := s.db.WithContext(ctx)
+	existingServices, err := models.FindServicesByIDs(dbWithCtx, req.ServiceIds)
 	if err != nil {
 		return nil, err
 	}
@@ -505,7 +538,16 @@ func (s *Service) SearchQueries(ctx context.Context, req *rtav1.SearchQueriesReq
 	}
 
 	for _, serviceID := range req.ServiceIds {
-		if existingServices[serviceID] == nil {
+		service := existingServices[serviceID]
+		if service == nil {
+			continue
+		}
+
+		visible, err := access.allows(dbWithCtx, service)
+		if err != nil {
+			return nil, err
+		}
+		if !visible {
 			continue
 		}
 
