@@ -97,7 +97,7 @@ To switch such an installation to the `pmm-agent` user:
     sudo chown -R pmm-agent:pmm-agent /usr/local/percona/pmm/config /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
     ```
 
-    If `paths.tempdir` in `pmm-agent.yaml` points to a directory outside the installation directory, make the `pmm-agent` user the owner of that directory as well. Otherwise, the exporters don't start:
+    If `paths.tempdir` in `pmm-agent.yaml` sets a temporary directory other than the default `tmp`, make the `pmm-agent` user the owner of that directory as well. Otherwise, the exporters don't start. Replace `<tempdir>` with the path of the directory:
 
     ```sh
     sudo chown -R pmm-agent:pmm-agent <tempdir>

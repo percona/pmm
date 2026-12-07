@@ -280,7 +280,7 @@ Run these checks after you upgrade PMM Client from a version that ran the servic
 
 The service must be able to read and write `/usr/local/percona/pmm/config/pmm-agent.yaml`. If you replace this file, keep `pmm-agent` as its owner.
 
-The upgrade gives the `pmm-agent` user only directories inside `/usr/local/percona/pmm`. If `paths.tempdir` in `pmm-agent.yaml` points to another directory, the exporters don't start after the upgrade. The `pmm-agent` log shows `Failed to start Agent` with `permission denied`. Make the `pmm-agent` user the owner of that directory, then restart the service:
+The upgrade changes the owner of the default temporary directory, `/usr/local/percona/pmm/tmp`, and of no other temporary directory. If `paths.tempdir` in `pmm-agent.yaml` sets another directory, the exporters don't start after the upgrade. The `pmm-agent` log shows `Failed to start Agent` with `permission denied`. Make the `pmm-agent` user the owner of that directory, then restart the service. Replace `<tempdir>` with the path of the directory:
 
 ```sh
 sudo chown -R pmm-agent:pmm-agent <tempdir>
