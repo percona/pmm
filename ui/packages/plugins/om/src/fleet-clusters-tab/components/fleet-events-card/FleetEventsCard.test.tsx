@@ -152,6 +152,27 @@ describe('FleetEventsCard', () => {
     );
   });
 
+  it('says when the week has more install runs than one page holds', () => {
+    hooks.useOmBootstrapRuns.mockReturnValue(
+      loaded(
+        Array.from({ length: 100 }, (_, i) => ({
+          run_id: `install-${i}`,
+          status: 'succeeded',
+          replica_set_name: 'rs-other',
+          mongodb_version: '8.0',
+          started_at: new Date(NOW - (i + 1) * 3600e3).toISOString(),
+          hosts: [],
+        }))
+      )
+    );
+
+    renderCard();
+
+    expect(card()).toHaveTextContent(
+      'Installs counted from the last 100 install runs only, back to 4d 4h ago'
+    );
+  });
+
   it('says it needs PMM Extensions when pmm-managed has none set up', () => {
     hooks.useOmInventoryServices.mockReturnValue({
       data: undefined,

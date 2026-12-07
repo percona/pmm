@@ -50,7 +50,7 @@ vi.mock('../alertHooks', () => ({
 vi.mock('../inventoryHooks', () => ({
   useOmInventoryServices,
   useLastScanFinishedAt: () => ({ status: 'ready', finishedAt: null }),
-  useOmInventoryRuns: () => ({ data: [] }),
+  useOmInventoryRuns: () => ({ data: [], dataUpdatedAt: 0 }),
   useOmBootstrapRuns: () => ({ data: [] }),
 }));
 

@@ -23,7 +23,7 @@ import {
   memberInventory,
   pendingRestarts,
 } from '../../../cluster-events';
-import { WINDOWED_RUN_LIMIT, isFailing } from '../../../inventory';
+import { WINDOWED_RUN_LIMIT, isFailing, periodSince } from '../../../inventory';
 import type {
   OmClusterRow,
   OmGetBootstrapRunResponse,
@@ -31,6 +31,7 @@ import type {
   OmInventoryService,
 } from '../../../types';
 import { clusterDisplayName } from '../../FleetClustersTab.utils';
+import { INSTALL_RUN_LIMIT } from './FleetEventsCard.constants';
 
 export interface FleetEventsSummary {
   events: number;
@@ -42,7 +43,22 @@ export interface FleetEventsSummary {
   latest?: ClusterEvent & { cluster: string };
   /** When the oldest scan read started, if the scan limit cut the week short. */
   scansCutShortAt?: string;
+  /** When the oldest install run read started, if the run limit cut the week short. */
+  installsCutShortAt?: string;
 }
+
+const installsCutShortAt = (
+  installs: OmGetBootstrapRunResponse[],
+  now: number
+) => {
+  const oldest = installs.at(-1);
+  const since = Date.parse(periodSince('week', new Date(now)) ?? '');
+  return installs.length >= INSTALL_RUN_LIMIT &&
+    oldest &&
+    Date.parse(oldest.started_at) >= since
+    ? oldest.started_at
+    : undefined;
+};
 
 /** The fleet's events over the window, and the members that need a look now. */
 export const summarizeFleetEvents = (
@@ -56,6 +72,7 @@ export const summarizeFleetEvents = (
     /** Newest first. */
     scans: OmInventoryRun[];
     inventoryServices: OmInventoryService[];
+    /** Newest first. */
     installs: OmGetBootstrapRunResponse[];
     now: number;
   }
@@ -69,6 +86,7 @@ export const summarizeFleetEvents = (
     pendingRestart: 0,
     scansCutShortAt:
       scans.length >= WINDOWED_RUN_LIMIT ? scans.at(-1)?.start_time : undefined,
+    installsCutShortAt: installsCutShortAt(installs, now),
   };
   for (const row of rows) {
     const members = memberInventory(row, byId);

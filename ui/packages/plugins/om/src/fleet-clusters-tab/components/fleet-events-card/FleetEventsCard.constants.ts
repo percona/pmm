@@ -20,7 +20,7 @@ import type { OmGetBootstrapRunResponse } from '../../../types';
 
 export const CATEGORY_ORDER = Object.keys(CATEGORY_COLOR) as EventCategory[];
 
-/** pmm-managed's maximum, so a busy week's installs are all there. */
+/** pmm-managed's maximum; the card says when a busy week has more. */
 export const INSTALL_RUN_LIMIT = 100;
 
 export const NO_INSTALLS: OmGetBootstrapRunResponse[] = [];

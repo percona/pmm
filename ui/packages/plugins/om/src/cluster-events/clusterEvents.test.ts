@@ -125,6 +125,20 @@ describe('clusterEvents', () => {
     ]);
   });
 
+  it('matches an install without a cluster label by its replica set', () => {
+    const listed = events({
+      cluster: rs({ name: 'rs-reporting' }),
+      installs: [
+        run({ cluster: null }),
+        run({ run_id: 'labelled', cluster: 'billing' }),
+      ],
+    });
+
+    expect(listed.map((event) => event.text)).toEqual([
+      'MongoDB 8.0 install succeeded',
+    ]);
+  });
+
   describe('failed inventory scans', () => {
     const scan = (
       hour: number,
@@ -194,6 +208,20 @@ describe('clusterEvents', () => {
           ],
         }).map((event) => [event.at, event.text])
       ).toEqual([['2026-11-30T04:05:00Z', 'Inventory scan failed']]);
+    });
+
+    it('keeps a streak ongoing past a newer failed run that never reached the node', () => {
+      expect(
+        events({
+          scans: [
+            scan(11, { status: 'RUN_STATUS_FAILED', error: 'nomad down' }),
+            scan(10, failingOn('n1')),
+          ],
+          inventoryServices: [
+            inventory({ service_id: 'rpt-1-id', node_id: 'n1' }),
+          ],
+        })
+      ).toEqual([]);
     });
 
     it('leaves out other clusters’ nodes and scans older than a week', () => {

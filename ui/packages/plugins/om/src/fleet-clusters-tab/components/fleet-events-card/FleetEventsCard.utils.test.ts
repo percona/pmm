@@ -17,7 +17,11 @@
 
 import { describe, expect, it } from 'vitest';
 import { toClusterRows } from '../../../topology';
-import type { OmInventoryRun, OmInventoryService } from '../../../types';
+import type {
+  OmGetBootstrapRunResponse,
+  OmInventoryRun,
+  OmInventoryService,
+} from '../../../types';
 import {
   cluster,
   inventoryService,
@@ -90,6 +94,21 @@ const SCANS: OmInventoryRun[] = [
   } as unknown as OmInventoryRun,
 ];
 
+/** 100 install runs, newest first, one every `hours` hours. */
+const installRuns = (hours: number) =>
+  Array.from(
+    { length: 100 },
+    (_, i) =>
+      ({
+        run_id: `install-${i}`,
+        status: 'succeeded',
+        replica_set_name: 'rs-other',
+        mongodb_version: '8.0',
+        started_at: new Date(NOW - (i + 1) * hours * 3600e3).toISOString(),
+        hosts: [],
+      }) as unknown as OmGetBootstrapRunResponse
+  );
+
 const summarize = (overrides = {}) =>
   summarizeFleetEvents(ROWS, {
     scans: SCANS,
@@ -122,6 +141,15 @@ describe('summarizeFleetEvents', () => {
 
     expect(summary.failingMembers).toBe(2);
     expect(summary.pendingRestart).toBe(1);
+  });
+
+  it('says how far back installs were read when the run limit cuts the week short', () => {
+    expect(summarize({ installs: installRuns(1) }).installsCutShortAt).toBe(
+      '2026-11-26T08:00:00.000Z'
+    );
+    expect(
+      summarize({ installs: installRuns(2) }).installsCutShortAt
+    ).toBeUndefined();
   });
 
   it('reads an empty fleet, and members PMM Extensions has not probed', () => {

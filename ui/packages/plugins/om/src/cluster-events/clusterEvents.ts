@@ -71,16 +71,17 @@ const scanFailureEvents = (
       const failed = !!scan.failing_nodes?.some(
         (node) => node.node_id === nodeId
       );
+      if (!failed && scan.status === 'RUN_STATUS_FAILED') {
+        continue;
+      }
       open ??= failed;
-      if (failed) {
-        if (streak) {
-          streak.count++;
-        } else {
-          streak = { latest: scan, count: 1 };
-          streaks.push(streak);
-        }
-      } else if (scan.status !== 'RUN_STATUS_FAILED') {
+      if (!failed) {
         streak = undefined;
+      } else if (streak) {
+        streak.count++;
+      } else {
+        streak = { latest: scan, count: 1 };
+        streaks.push(streak);
       }
     }
     // A run lists a node when any service on it failed; while that is still the case,
@@ -151,7 +152,8 @@ export const clusterEvents = ({
       .filter(
         (run) =>
           !!cluster.cluster_name &&
-          run.cluster === cluster.cluster_name &&
+          // Services installed without a cluster label are grouped under their replica set.
+          (run.cluster || run.replica_set_name) === cluster.cluster_name &&
           (run.environment ?? '') === (cluster.env_name ?? '')
       )
       .map(installEvent),

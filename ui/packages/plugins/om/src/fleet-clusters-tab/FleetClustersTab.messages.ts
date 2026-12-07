@@ -83,6 +83,8 @@ export const Messages = {
       `Latest: ${cluster} · ${text} · ${age}`,
     scansCutShort: (scans: number, age: string) =>
       `Failed scans counted from the last ${scans} scans only, back to ${age}`,
+    installsCutShort: (runs: number, age: string) =>
+      `Installs counted from the last ${runs} install runs only, back to ${age}`,
     installsUnavailable: 'Installs not counted: install history unavailable',
     needsExtensions: 'Scan history needs PMM Extensions',
     unavailable: 'Scan history unavailable',
