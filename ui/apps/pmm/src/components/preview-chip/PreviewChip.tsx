@@ -7,7 +7,7 @@ import {
   PREVIEW_CHIP_LABEL,
   PREVIEW_LEVEL_TOOLTIP,
 } from './PreviewChip.constants';
-import { visuallyHidden } from './PreviewChip.styles';
+import { visuallyHidden } from 'utils/styles.utils';
 import type { PreviewChipProps } from './PreviewChip.types';
 
 const PreviewChip: FC<PreviewChipProps> = ({ level }) => (
