@@ -1415,7 +1415,7 @@
             "id": 15,
             "panels": [
                 {
-                    "description": "PBM agents per version, newest first. Each agent is counted once, even when both its own node and mongos report it. **Unknown**: the node's PMM Client is older than 3.11.0, so it doesn't report its PBM agent version. Arbiters aren't counted.",
+                    "description": "PBM agents per version, newest first. Each agent is counted once, even when both its own node and mongos report it. **Unknown**: PMM can't read the version, because neither the node nor a mongos of its cluster is monitored with PMM Client 3.11.0 or later, or no PBM agent is registered on the node. Arbiters aren't counted.",
                     "fieldConfig": {
                         "defaults": {
                             "color": {
@@ -1552,7 +1552,7 @@
                     "type": "barchart"
                 },
                 {
-                    "description": "PBM agents whose version is lower than the newest PBM agent version in the same environment. The Cluster filter doesn't change what counts as newest.",
+                    "description": "PBM agents whose version is lower than the newest PBM agent version in the same environment. The Cluster/Replica Set filter doesn't change what counts as newest.",
                     "fieldConfig": {
                         "defaults": {
                             "color": {
