@@ -2160,6 +2160,32 @@ func (as *AgentsService) executeAgentChange(ctx context.Context, agentID string,
 	return as.executeAgentChangeChecked(ctx, agentID, expectedType, params, nil)
 }
 
+// lockForCredentialsChange takes the locks that a change of the agent's credentials needs before its row: a credentials
+// change can reach the RTA agents of its Service, so their lock comes first, then the Service row, in the order that
+// starting a session, and updating and removing the Service take them.
+func lockForCredentialsChange(q *reform.Querier, agentID string, params *models.ChangeAgentParams) error {
+	if params.Username == nil && params.Password == nil {
+		return nil
+	}
+
+	agent, err := models.FindAgentByID(q, agentID)
+	if err != nil {
+		return err
+	}
+
+	if agent.ServiceID == nil {
+		return nil
+	}
+
+	err = models.LockRTASessions(q, *agent.ServiceID)
+	if err != nil {
+		return err
+	}
+
+	_, err = models.FindServiceByIDForUpdate(q, *agent.ServiceID)
+	return err
+}
+
 // changeRTACredentials gives the new username and password of the agent to the RTA agents of its service that use its
 // old ones, which starting a session copied; an RTA agent added with credentials of its own keeps them.
 func changeRTACredentials(q *reform.Querier, agent *models.Agent, oldUsername, oldPassword string, params *models.ChangeAgentParams) error {
@@ -2205,26 +2231,9 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 	var agent inventoryv1.Agent
 
 	err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		// A credentials change can reach the RTA agents of the Service, so their lock is taken first, as starting a
-		// session and updating the Service take it.
-		if params.Username != nil || params.Password != nil {
-			agent, err := models.FindAgentByID(tx.Querier, agentID)
-			if err != nil {
-				return err
-			}
-
-			if agent.ServiceID != nil {
-				err = models.LockRTASessions(tx.Querier, *agent.ServiceID)
-				if err != nil {
-					return err
-				}
-
-				// Then the Service row before its Agents, as updating and removing the Service lock them.
-				_, err = models.FindServiceByIDForUpdate(tx.Querier, *agent.ServiceID)
-				if err != nil {
-					return err
-				}
-			}
+		err := lockForCredentialsChange(tx.Querier, agentID, params)
+		if err != nil {
+			return err
 		}
 
 		findAgent := models.FindAgentByID

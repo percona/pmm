@@ -35,8 +35,8 @@ import (
 
 	"github.com/percona/pmm/agent/agents"
 	"github.com/percona/pmm/agent/agents/cache"
-	"github.com/percona/pmm/agent/agents/postgres/redact"
 	"github.com/percona/pmm/agent/queryparser"
+	"github.com/percona/pmm/agent/utils/redact"
 	"github.com/percona/pmm/agent/utils/truncate"
 	agentv1 "github.com/percona/pmm/api/agent/v1"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"

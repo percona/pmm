@@ -16,7 +16,10 @@ package agents
 
 import (
 	"context"
+	"fmt"
 	"sync"
+
+	"github.com/sirupsen/logrus"
 
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 )
@@ -29,14 +32,26 @@ type RTAFailures struct {
 	failing bool
 }
 
-// Failed sends WAITING with the message unless the failure is already reported, and reports whether it did.
-func (f *RTAFailures) Failed(ctx context.Context, changes chan<- Change, message string) bool {
-	return f.report(ctx, changes, true, Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_WAITING, StatusMessage: message})
-}
+// Report reports the outcome of a collection, and whether it succeeded: when collections start failing, WAITING with
+// the failure and err, and when they work again, RUNNING with the running message. A failure because ctx ended is not one.
+func (f *RTAFailures) Report(ctx context.Context, changes chan<- Change, l *logrus.Entry, err error, failure, running string) bool {
+	if err == nil {
+		if f.report(ctx, changes, false, Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, StatusMessage: running}) {
+			l.Info("Collection works again.")
+		}
+		return true
+	}
 
-// Succeeded sends RUNNING with the message if the collections failed, and reports whether it did.
-func (f *RTAFailures) Succeeded(ctx context.Context, changes chan<- Change, message string) bool {
-	return f.report(ctx, changes, false, Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, StatusMessage: message})
+	if ctx.Err() != nil {
+		return false
+	}
+
+	message := fmt.Sprintf("%s: %v", failure, err)
+	if f.report(ctx, changes, true, Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_WAITING, StatusMessage: message}) {
+		l.Warn(message)
+	}
+
+	return false
 }
 
 func (f *RTAFailures) report(ctx context.Context, changes chan<- Change, failing bool, change Change) bool {

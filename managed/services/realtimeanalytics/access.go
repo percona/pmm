@@ -53,6 +53,26 @@ func newAccessFilter(ctx context.Context) (accessFilter, error) {
 	return res, nil
 }
 
+// offers reports whether RTA is offered to the caller for the Service: not for PMM Server's own database, which
+// getRTAAgentTypeForService refuses, and only for a Service the caller can see.
+func (f accessFilter) offers(q *reform.Querier, service *models.Service) (bool, error) {
+	if service.ServiceName == models.PMMServerPostgreSQLServiceName {
+		return false, nil
+	}
+
+	return f.allows(q, service)
+}
+
+// listsSession reports whether the session of the Service is listed: it is in the requested cluster, if any, and the
+// caller can see the Service.
+func (f accessFilter) listsSession(q *reform.Querier, service *models.Service, clusterName string) (bool, error) {
+	if clusterName != "" && service.Cluster != clusterName {
+		return false, nil
+	}
+
+	return f.allows(q, service)
+}
+
 // allows reports whether the caller can see the Service: its labels match every matcher of any role, as its metrics do.
 func (f accessFilter) allows(q *reform.Querier, service *models.Service) (bool, error) {
 	if f == nil {

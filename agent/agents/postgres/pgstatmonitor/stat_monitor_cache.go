@@ -27,7 +27,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"gopkg.in/reform.v1"
 
-	"github.com/percona/pmm/agent/agents/postgres/redact"
+	"github.com/percona/pmm/agent/utils/redact"
 	"github.com/percona/pmm/agent/utils/truncate"
 )
 
