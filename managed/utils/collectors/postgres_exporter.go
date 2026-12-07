@@ -24,16 +24,16 @@ import (
 	"github.com/percona/pmm/version"
 )
 
-// PostgresExporterCollectorsVersion is the first pmm-agent version whose postgres_exporter takes the
+// postgresExporterCollectorsVersion is the first pmm-agent version whose postgres_exporter takes the
 // --collector.<name> and --no-collector.<name> flags of its built-in collectors.
-var PostgresExporterCollectorsVersion = version.MustParse("2.41.0-0")
+var postgresExporterCollectorsVersion = version.MustParse("2.41.0-0")
 
 // postgresExporterCollector is a built-in collector of postgres_exporter.
 type postgresExporterCollector struct {
 	// enabledByDefault is true when the exporter runs the collector unless it gets --no-collector.<name>.
 	enabledByDefault bool
 	// since is the first pmm-agent version whose postgres_exporter has the collector, if later than
-	// PostgresExporterCollectorsVersion.
+	// postgresExporterCollectorsVersion.
 	since *version.Parsed
 }
 
@@ -62,7 +62,7 @@ var postgresExporterCollectors = map[string]postgresExporterCollector{
 
 // supported reports whether the postgres_exporter of the given pmm-agent version has the collector.
 func (c postgresExporterCollector) supported(pmmAgentVersion *version.Parsed) bool {
-	if pmmAgentVersion.Less(PostgresExporterCollectorsVersion) {
+	if pmmAgentVersion.Less(postgresExporterCollectorsVersion) {
 		return false
 	}
 
@@ -75,11 +75,11 @@ func (c postgresExporterCollector) minVersion() *version.Parsed {
 		return c.since
 	}
 
-	return PostgresExporterCollectorsVersion
+	return postgresExporterCollectorsVersion
 }
 
-// ValidatePostgresExporterCollectors checks that each collector to enable is a built-in one of postgres_exporter that
-// isn't also disabled and, unless pmmAgentVersion is nil, that the exporter of that pmm-agent version has.
+// ValidatePostgresExporterCollectors checks that each collector to enable is a known postgres_exporter collector, is
+// not also disabled and, when pmmAgentVersion is set, exists in that pmm-agent's exporter.
 func ValidatePostgresExporterCollectors(enabled, disabled []string, pmmAgentVersion *version.Parsed) error {
 	for _, name := range enabled {
 		c, ok := postgresExporterCollectors[name]
@@ -101,8 +101,8 @@ func ValidatePostgresExporterCollectors(enabled, disabled []string, pmmAgentVers
 	return nil
 }
 
-// PostgresExporterCollectorArgs returns --no-collector.<name> for each disabled collector that runs by default and
-// --collector.<name> for each other enabled one that doesn't, leaving out the ones this pmm-agent's exporter lacks.
+// PostgresExporterCollectorArgs returns --no-collector.<name> for disabled collectors that run by default and
+// --collector.<name> for enabled ones that don't, skipping those the pmm-agent's exporter lacks.
 func PostgresExporterCollectorArgs(enabled, disabled []string, pmmAgentVersion *version.Parsed) []string {
 	var args []string
 	for _, name := range slices.Sorted(maps.Keys(postgresExporterCollectors)) {
