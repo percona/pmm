@@ -19,9 +19,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -209,20 +211,57 @@ func (i *installer) waitReady() error {
 	return fmt.Errorf("PMM Server did not become ready within %s, see: journalctl -u %s and /srv/logs", readyWait, serviceName)
 }
 
-func (i *installer) printSummary() {
-	address := "<this-host>"
-	host, err := os.Hostname()
+// hostAddresses lists the IPv4 addresses users can reach this host on, the one of the default route first.
+func hostAddresses() []string {
+	var addrs []string
+
+	// Connecting a UDP socket sends nothing, it only makes the kernel pick the route's source address.
+	conn, err := (&net.Dialer{}).DialContext(context.Background(), "udp4", "192.0.2.1:9")
 	if err == nil {
-		address = host
+		udp, ok := conn.LocalAddr().(*net.UDPAddr)
+		if ok {
+			addrs = append(addrs, udp.IP.String())
+		}
+		_ = conn.Close()
 	}
 
-	url := "https://" + address
-	if i.opts.httpsPort != defaultHTTPSPort {
-		url += fmt.Sprintf(":%d", i.opts.httpsPort)
+	ifaceAddrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return addrs
+	}
+
+	for _, a := range ifaceAddrs {
+		ipNet, ok := a.(*net.IPNet)
+		if !ok {
+			continue
+		}
+
+		ip := ipNet.IP.To4()
+		if ip == nil || !ip.IsGlobalUnicast() || slices.Contains(addrs, ip.String()) {
+			continue
+		}
+		addrs = append(addrs, ip.String())
+	}
+
+	return addrs
+}
+
+func (i *installer) printSummary() {
+	addresses := hostAddresses()
+	if len(addresses) == 0 {
+		addresses = []string{"<this-host>"}
 	}
 
 	i.l.Info("PMM Server is up and running")
-	i.l.Infof("Open %s in a browser (the certificate is self-signed)", url)
+	i.l.Info("Open one of these URLs in a browser (the certificate is self-signed):")
+
+	for _, address := range addresses {
+		url := "https://" + address
+		if i.opts.httpsPort != defaultHTTPSPort {
+			url += fmt.Sprintf(":%d", i.opts.httpsPort)
+		}
+		i.l.Infof("  %s", url)
+	}
 
 	switch {
 	case !i.freshEnv:
