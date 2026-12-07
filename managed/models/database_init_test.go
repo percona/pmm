@@ -38,6 +38,16 @@ func TestProvisionDBAndRole(t *testing.T) {
 		countDatabasesQuery = `SELECT COUNT(*) FROM pg_database WHERE datname = $1`
 	)
 
+	// expectRoleStatement expects stmt in a transaction that keeps pg_stat_statements from recording the password.
+	expectRoleStatement := func(mock sqlmock.Sqlmock, stmt string) {
+		mock.ExpectBegin()
+		mock.ExpectExec(regexp.QuoteMeta(`SET LOCAL pg_stat_statements.track_utility = off`)).
+			WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectExec(regexp.QuoteMeta(stmt)).
+			WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+	}
+
 	t.Run("creates role and database when both are missing", func(t *testing.T) {
 		t.Parallel()
 
@@ -48,8 +58,7 @@ func TestProvisionDBAndRole(t *testing.T) {
 		mock.ExpectQuery(regexp.QuoteMeta(countRolesQuery)).
 			WithArgs(params.Username).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
-		mock.ExpectExec(regexp.QuoteMeta(`CREATE USER "pmm-managed" LOGIN PASSWORD 'pmm-managed'`)).
-			WillReturnResult(sqlmock.NewResult(0, 0))
+		expectRoleStatement(mock, `CREATE USER "pmm-managed" LOGIN PASSWORD 'pmm-managed'`)
 		mock.ExpectQuery(regexp.QuoteMeta(countDatabasesQuery)).
 			WithArgs(params.Name).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
@@ -71,8 +80,7 @@ func TestProvisionDBAndRole(t *testing.T) {
 		mock.ExpectQuery(regexp.QuoteMeta(countRolesQuery)).
 			WithArgs(params.Username).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-		mock.ExpectExec(regexp.QuoteMeta(`ALTER USER "pmm-managed" WITH PASSWORD 'pmm-managed'`)).
-			WillReturnResult(sqlmock.NewResult(0, 0))
+		expectRoleStatement(mock, `ALTER USER "pmm-managed" WITH PASSWORD 'pmm-managed'`)
 		mock.ExpectQuery(regexp.QuoteMeta(countDatabasesQuery)).
 			WithArgs(params.Name).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
@@ -99,8 +107,7 @@ func TestProvisionDBAndRole(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 		// pq.QuoteLiteral doubles the single quote, escapes the backslash and switches to the
 		// C-style escape syntax, which is where the extra leading space in front of E comes from.
-		mock.ExpectExec(regexp.QuoteMeta(`CREATE USER "pmm""user" LOGIN PASSWORD  E'p''wd\\n'`)).
-			WillReturnResult(sqlmock.NewResult(0, 0))
+		expectRoleStatement(mock, `CREATE USER "pmm""user" LOGIN PASSWORD  E'p''wd\\n'`)
 		mock.ExpectQuery(regexp.QuoteMeta(countDatabasesQuery)).
 			WithArgs(special.Name).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
