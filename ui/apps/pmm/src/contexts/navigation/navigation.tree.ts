@@ -1,6 +1,8 @@
+import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import type { ColorMode } from '@pmm/shared';
 import type { CombinedSettings } from 'contexts/settings';
 import { PMM_NEW_NAV_GRAFANA_PATH } from 'lib/constants';
+import type { StarredDashboard } from 'types/dashboards.types';
 import type { DashboardFolder } from 'types/folders.types';
 import type { HAInfo } from 'types/ha.types';
 import type { NavItem } from 'types/navigation.types';
@@ -60,6 +62,17 @@ const technology = (item: NavItem, folders: DashboardFolder[]): NavItem => {
     ],
   };
 };
+
+export const starredDashboard = ({
+  uid,
+  title,
+  url,
+}: StarredDashboard): NavItem => ({
+  id: `starred-dashboard-${uid}`,
+  icon: DashboardOutlined,
+  text: title,
+  url,
+});
 
 // Listed only while PMM monitors a service of that type; the OS is always there.
 const TECHNOLOGIES: [ServiceType | undefined, NavItem][] = [

@@ -37,6 +37,15 @@ vi.mock('hooks/api/useHA', () => ({
   useHaInfo: () => ({ data: { enabled: false, nodes: [] } }),
 }));
 
+// Answers even when disabled, as a query cached before signing out would.
+vi.mock('hooks/api/useStarredDashboards', () => ({
+  useStarredDashboards: () => ({
+    data: [
+      { uid: 'abc', title: 'Starred one', url: '/graph/d/abc/starred-one' },
+    ],
+  }),
+}));
+
 vi.mock('hooks/theme', () => ({
   useColorMode: () => ({ colorMode: 'light', toggleColorMode: () => {} }),
 }));
@@ -47,7 +56,7 @@ const ANONYMOUS_AUTH: AuthContextProps = {
   isAnonymous: true,
 };
 
-const renderNavTree = (
+const renderNavigation = (
   user: User | null = TEST_USER_ADMIN,
   authContext?: AuthContextProps
 ) => {
@@ -67,8 +76,11 @@ const renderNavTree = (
     ),
   });
 
-  return result.current.navTree.map((item) => item.id);
+  return result.current;
 };
+
+const renderNavTree = (...args: Parameters<typeof renderNavigation>) =>
+  renderNavigation(...args).navTree.map((item) => item.id);
 
 describe('NavigationProvider', () => {
   afterEach(() => {
@@ -96,6 +108,21 @@ describe('NavigationProvider', () => {
     expect(ids).toContain('system');
   });
 
+  it('lists the dashboards a signed-in user starred, apart from the tree', () => {
+    const { navTree, starred } = renderNavigation();
+
+    expect(starred).toEqual([
+      expect.objectContaining({
+        id: 'starred-dashboard-abc',
+        text: 'Starred one',
+        url: '/graph/d/abc/starred-one',
+      }),
+    ]);
+    expect(navTree.map((item) => item.id)).not.toContain(
+      'starred-dashboard-abc'
+    );
+  });
+
   it('withholds administration from a viewer', () => {
     const ids = renderNavTree(TEST_USER_VIEWER);
 
@@ -118,6 +145,10 @@ describe('NavigationProvider', () => {
           NAV_OS.id,
         ])
       );
+    });
+
+    it('has no starred dashboards, since only a signed-in user can star one', () => {
+      expect(renderNavigation(null, ANONYMOUS_AUTH).starred).toBeUndefined();
     });
 
     it('offers sign in and nothing that needs PMM APIs', () => {
