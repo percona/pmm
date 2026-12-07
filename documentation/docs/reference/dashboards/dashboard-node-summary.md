@@ -1,10 +1,24 @@
 # Node Summary
 
+This dashboard shows the system details, monitored services and resource usage of the node that you select in the **Node Name** list.
+
 ![!image](../../images/PMM_Node_Summary.jpg)
+
+## Load Average
+
+The average number of processes that are running or waiting for CPU. The value turns orange when the load reaches the number of virtual CPUs, and red at twice that number.
 
 ## System Summary
 
-The output from ``pt-summary``, one of the [Percona Toolkit utilities](https://www.percona.com/doc/percona-toolkit/LATEST/pt-summary.html).
+The output from ``pt-summary``, one of the [Percona Toolkit utilities](https://www.percona.com/doc/percona-toolkit/LATEST/pt-summary.html). It shows the report for the node that you select in the **Node Name** list.
+
+## Service Types
+
+The number of monitored services on the node, by type. Arbiters and services that are down are counted too.
+
+## Services
+
+Whether each monitored service on the node is running. The **Status** column shows **UP** when the service is reachable, and **DOWN** when it isn't or when PMM can't reach its exporter. For external services and HAProxy, **UP** means that PMM can collect metrics from their exporter. If the node has no monitored services, the panel shows **No services monitored on this node**.
 
 ## CPU Usage
 
@@ -29,14 +43,25 @@ Swap Activity is memory management that involves swapping sections of memory to 
 
 Disk I/O includes read or write or input/output operations involving a physical disk. It is the speed with which the data transfer takes place between the hard disk drive and RAM.
 
+## Disk Operations
+
+The number of read and write operations per second on the node's disks. Reads are shown above the axis and writes below it. Sudden spikes often mean that the disks are overloaded. Logical Volume Manager (LVM) and software RAID devices (`dm-*` and `md*`) aren't included, so the same operation isn't counted twice.
 
 ## Disk IO Latency
 
 Shows average latency for Reads and Writes IO Devices.  Higher than typical latency for highly loaded storage indicates saturation (overload) and is frequent cause of performance problems.  Higher than normal latency also can indicate internal storage problems.
 
+## Disk IO Utilization
+
+The percentage of time that each disk was busy with at least one I/O request. It's the same value as `%util` in `iostat`. The higher it is, the more likely requests are to wait in a queue, so check it together with **Disk IO Latency** and **Disk IO Load**.
+
 ## Disk IO Load
 
 Shows how much disk was loaded for reads or writes as average number of outstanding requests at different period of time.  High disk load is a good measure of actual storage utilization. Different storage types handle load differently - some will show latency increases on low loads others can handle higher load with no problems.
+
+## Global File Descriptors Usage
+
+The number of files open on the node. If the system has no real limit, the limit isn't shown, so the chart stays readable.
 
 ## Network Traffic
 

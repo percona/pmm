@@ -43,6 +43,7 @@ import { useGroupedExpansion } from '../../useGroupedExpansion';
 import { ClusterFilterBar } from '../cluster-filter-bar';
 import { ClusterMembersTable } from '../cluster-members-table';
 import { FleetAlertsCard } from '../fleet-alerts-card';
+import { FleetEventsCard } from '../fleet-events-card';
 import { FleetHealthCard } from '../fleet-health-card';
 import { GroupByBar } from '../group-by-bar';
 import { GroupHeader } from '../group-header';
@@ -115,9 +116,10 @@ export const ClustersTable = ({
       // Above the table rather than in its toolbar row, as the design has them.
       renderTopToolbar={({ table }) => (
         <Stack gap={2} sx={{ pb: 2 }}>
-          <Stack direction={{ xs: 'column', md: 'row' }} gap={2}>
+          <Stack direction="row" flexWrap="wrap" gap={2}>
             <FleetHealthCard table={table} rows={rows} />
             <FleetAlertsCard rows={rows} />
+            <FleetEventsCard rows={rows} />
           </Stack>
           <ClusterFilterBar table={table} rows={rows} />
           <GroupByBar

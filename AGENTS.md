@@ -32,7 +32,7 @@ A component guide covers only what is specific to its area. Global conventions �
 Keep them accurate. Update this file, and the matching component guide, when you:
 
 - Add, remove, or rename a top-level directory or component
-- Add or remove a component `AGENTS.md` — every directory with one also carries a `CLAUDE.md` whose only line is `@AGENTS.md`; add or remove both together
+- Add or remove a component `AGENTS.md` — every directory with one also carries a `CLAUDE.md` whose only line is `@AGENTS.md`; add or remove both together. The exception is `ui/packages/peak-ui`: its `AGENTS.md` is the consumer guide published to npm, so its `CLAUDE.md` imports the contributor guide, `CONTRIBUTING.md`
 - Change the tech stack, the build targets in `Makefile` / `Makefile.include`, global conventions, architecture or data flow, or the development environment (`docker-compose*.yml`, `.devcontainer/`)
 
 Don't update them for routine code changes. This file summarizes and links the process docs; copy a rule here only when agents routinely get it wrong.

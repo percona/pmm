@@ -96,12 +96,14 @@ const (
 	NomadAgentType                      AgentType = "nomad-agent"
 	ValkeyExporterType                  AgentType = "valkey_exporter"
 	RTAMongoDBAgentType                 AgentType = "rta-mongodb-agent"
+	RTAMySQLAgentType                   AgentType = "rta-mysql-agent"
 )
 
 // GetRTAAgentTypes returns all Real-Time Analytics Agent types.
 func GetRTAAgentTypes() []AgentType {
 	return []AgentType{
 		RTAMongoDBAgentType,
+		RTAMySQLAgentType,
 		// Add more types here once they are implemented.
 	}
 }
@@ -532,6 +534,8 @@ type Agent struct {
 	Version         *string `reform:"version"`
 	ProcessExecPath *string `reform:"process_exec_path"`
 	IsConnected     bool    `reform:"is_connected"`
+	// StatusMessage is the agent's own explanation of Status, e.g. why it failed to initialize.
+	StatusMessage *string `reform:"status_message"`
 
 	Username      *AgentUsername      `reform:"username"`
 	Password      *AgentPassword      `reform:"password"`
@@ -795,7 +799,7 @@ func (a *Agent) DSN(service *Service, dsnParams DSNParams, tdp *DelimiterPair, p
 
 		return cfg.FormatDSN()
 
-	case QANMySQLPerfSchemaAgentType, QANMySQLSlowlogAgentType:
+	case QANMySQLPerfSchemaAgentType, QANMySQLSlowlogAgentType, RTAMySQLAgentType:
 		cfg := mysql.NewConfig()
 		cfg.User = username
 		cfg.Passwd = password
@@ -1107,7 +1111,7 @@ func (a *Agent) IsMySQLTablestatsGroupEnabled() bool {
 // Files returns files map required to connect to DB.
 func (a Agent) Files() map[string]string { //nolint:gocognit
 	switch a.AgentType {
-	case MySQLdExporterType, QANMySQLPerfSchemaAgentType, QANMySQLSlowlogAgentType:
+	case MySQLdExporterType, QANMySQLPerfSchemaAgentType, QANMySQLSlowlogAgentType, RTAMySQLAgentType:
 		files := make(map[string]string)
 		if a.MySQLOptions.TLSCa != "" {
 			files[TLSCaFileName] = a.MySQLOptions.TLSCa

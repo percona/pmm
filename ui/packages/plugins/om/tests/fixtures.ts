@@ -17,6 +17,7 @@
 
 import type {
   OmCluster,
+  OmInventoryService,
   OmService,
   OmServiceStatus,
   OmTopologyResponse,
@@ -164,6 +165,21 @@ export const shardedCluster = (overrides: Partial<OmCluster> = {}) =>
     ],
     ...overrides,
   });
+
+/** A member's inventory row, probed at 11:00 on 30 November 2026 and first seen that month. */
+export const inventoryService = (
+  overrides: Partial<OmInventoryService> = {}
+): OmInventoryService => ({
+  service_id: 'rpt-1-id',
+  node_id: 'n1',
+  observed: {},
+  freshness: {
+    first_seen_at: '2026-11-01T00:00:00Z',
+    last_success_at: '2026-11-30T11:00:00Z',
+    consecutive_failures: 0,
+  },
+  ...overrides,
+});
 
 /**
  * One environment holding a healthy cluster named first and a degraded one named

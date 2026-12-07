@@ -17,10 +17,7 @@
 
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import NotificationsOutlinedIcon from '@mui/icons-material/NotificationsOutlined';
-import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Divider from '@mui/material/Divider';
-import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -39,14 +36,9 @@ import {
   summarizeFiring,
   summarizeRules,
 } from './FleetAlertsCard.utils';
+import { FleetCard, FleetCardLine } from '../fleet-card';
 
 const { alertsCard } = Messages;
-
-const Line = ({ children }: { children: ReactNode }) => (
-  <Typography variant="body2" color="text.secondary">
-    {children}
-  </Typography>
-);
 
 /** The firing alerts on the fleet's members, or why there are none. */
 export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
@@ -65,9 +57,7 @@ export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
   let lines: ReactNode[] = [];
   let link: { to: string; text: string } | undefined;
 
-  if (alerts.isError || rules.isError) {
-    lines = [alertsCard.unavailable];
-  } else if (firing && firing.firing > 0) {
+  if (firing && firing.firing > 0) {
     count = firing.firing;
     label = alertsCard.firing(firing.firing);
     lines = [
@@ -76,6 +66,8 @@ export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
       firing.lastHour > 0 && alertsCard.lastHour(firing.lastHour),
     ];
     link = { to: FIRED_ALERTS_PATH, text: alertsCard.reviewAlerts };
+  } else if (alerts.isLoadingError || rules.isLoadingError) {
+    lines = [alertsCard.unavailable];
   } else if (ruled && ruled.rules > 0) {
     count = 0;
     label = alertsCard.firing(0);
@@ -94,49 +86,38 @@ export const FleetAlertsCard = ({ rows }: { rows: OmClusterRow[] }) => {
   }
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{ p: 2, width: { xs: '100%', md: 1 / 3 }, minWidth: 320 }}
-      data-testid="om-fleet-alerts-card"
+    <FleetCard
+      title={alertsCard.title}
+      icon={<NotificationsOutlinedIcon fontSize="small" color="action" />}
+      testId="om-fleet-alerts-card"
+      action={
+        link && (
+          <Button
+            size="small"
+            component={RouterLink}
+            to={link.to}
+            endIcon={<ArrowForwardIcon />}
+          >
+            {link.text}
+          </Button>
+        )
+      }
     >
-      <Stack gap={1.5}>
-        <Stack direction="row" justifyContent="space-between">
-          <Typography variant="overline" color="text.secondary">
-            {alertsCard.title}
+      {count !== undefined && (
+        <Stack direction="row" alignItems="baseline" gap={1}>
+          <Typography variant="h4" component="span">
+            {count}
           </Typography>
-          <NotificationsOutlinedIcon fontSize="small" color="action" />
+          <Typography variant="body2" color="text.secondary">
+            {label}
+          </Typography>
         </Stack>
-        {count !== undefined && (
-          <Stack direction="row" alignItems="baseline" gap={1}>
-            <Typography variant="h4" component="span">
-              {count}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {label}
-            </Typography>
-          </Stack>
-        )}
-        <Stack gap={0.5}>
-          {lines.filter(Boolean).map((line) => (
-            <Line key={String(line)}>{line}</Line>
-          ))}
-        </Stack>
-        {link && (
-          <>
-            <Divider />
-            <Box>
-              <Button
-                size="small"
-                component={RouterLink}
-                to={link.to}
-                endIcon={<ArrowForwardIcon />}
-              >
-                {link.text}
-              </Button>
-            </Box>
-          </>
-        )}
+      )}
+      <Stack gap={0.5}>
+        {lines.filter(Boolean).map((line) => (
+          <FleetCardLine key={String(line)}>{line}</FleetCardLine>
+        ))}
       </Stack>
-    </Paper>
+    </FleetCard>
   );
 };
