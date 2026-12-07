@@ -160,6 +160,13 @@ func extractEntry(tr *tar.Reader, hdr *tar.Header, target, root string) error {
 		if err == nil && st.IsDir() {
 			return nil
 		}
+		// A symlink an earlier install made in place of a directory is made again by the configuration step.
+		if err == nil && st.Mode()&os.ModeSymlink != 0 {
+			err = os.Remove(target)
+			if err != nil {
+				return err //nolint:wrapcheck
+			}
+		}
 		return os.MkdirAll(target, hdr.FileInfo().Mode().Perm()|modeOwnerDir) //nolint:wrapcheck
 
 	case tar.TypeReg:

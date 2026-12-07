@@ -105,6 +105,29 @@ func TestExtractTarGz(t *testing.T) {
 	assert.FileExists(t, filepath.Join(root, "escape"))
 }
 
+func TestExtractTarGzReplacesSymlinkedDirectory(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	root := filepath.Join(dir, "root")
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "srv/data"), 0o750))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "usr/share"), 0o750))
+	require.NoError(t, os.Symlink(filepath.Join(root, "srv/data"), filepath.Join(root, "usr/share/alerting")))
+
+	tarball := filepath.Join(dir, "c.tar.gz")
+	writeTarGz(t, tarball, []tarEntry{
+		{name: "./usr/share/alerting/", typeflag: tar.TypeDir, mode: 0o755},
+	})
+
+	_, err := extractTarGz(tarball, root)
+	require.NoError(t, err)
+
+	info, err := os.Lstat(filepath.Join(root, "usr/share/alerting"))
+	require.NoError(t, err)
+	assert.True(t, info.IsDir())
+	assert.DirExists(t, filepath.Join(root, "srv/data"))
+}
+
 func TestExtractTarGzRejectsOtherTypes(t *testing.T) {
 	t.Parallel()
 
