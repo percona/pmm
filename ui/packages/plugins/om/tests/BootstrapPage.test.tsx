@@ -50,7 +50,12 @@ const HOSTS = [host(1), host(2), host(3)];
  * `vi.mock`'s factory is hoisted and evaluated once, so the hook has to read this on
  * every call rather than closing over a value fixed at mock time.
  */
-const triggerState: { isError: boolean; error?: { message: string } } = {
+const triggerState: {
+  isError: boolean;
+  error?: { message: string };
+  // The request PMM refused, as useMutation keeps it in `variables`.
+  variables?: Record<string, unknown>;
+} = {
   isError: false,
 };
 
@@ -134,6 +139,7 @@ vi.mock('../src/inventoryHooks', () => ({
       isSuccess: data !== undefined,
       isError: triggerState.isError,
       error: triggerState.error,
+      variables: triggerState.variables,
     };
   },
 }));
@@ -282,6 +288,9 @@ describe('BootstrapPage install refusal', () => {
   afterEach(() => {
     triggerState.isError = false;
     triggerState.error = undefined;
+    triggerState.variables = undefined;
+    nameCheckState.inUse = null;
+    nameCheckState.calls.length = 0;
   });
 
   it('links every node the refusal names to that node and its scan', () => {
@@ -318,6 +327,57 @@ describe('BootstrapPage install refusal', () => {
     );
     // db02 is in the selection but not in the refusal, so it is not blamed.
     expect(screen.queryByRole('link', { name: 'db02' })).toBeNull();
+  });
+
+  it('stays on Review with the refusal while the name check would count the refused run', () => {
+    const page = () => (
+      <MemoryRouter initialEntries={['/operations/nodes/install?nodes=node-1']}>
+        <Routes>
+          <Route path="/operations/nodes/install" element={<BootstrapPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(page());
+    fireEvent.click(screen.getByRole('button', { name: 'Configure' }));
+    fireEvent.change(screen.getByLabelText(/Replica set name/), {
+      target: { value: 'rs-orders' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+
+    triggerState.isError = true;
+    triggerState.error = {
+      message:
+        'PMM Extensions accepted the run but did not apply port, so it would come up on its own defaults instead of the settings you chose; its om_bootstrap app is older than this PMM. The run has been cancelled',
+    };
+    triggerState.variables = {
+      replicaSetName: 'rs-orders',
+      environment: undefined,
+      cluster: 'rs-orders',
+    };
+    nameCheckState.inUse =
+      'Replica set name rs-orders is already used in this environment and cluster by an install that is still running. Choose another name.';
+    rerender(page());
+
+    expect(
+      screen.getByRole('button', { name: 'Install MongoDB' })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('om-error')).toHaveTextContent(
+      'PMM Extensions accepted the run but did not apply port'
+    );
+    expect(screen.queryAllByText(/still running/)).toHaveLength(0);
+    expect(nameCheckState.calls.at(-1)?.enabled).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.change(screen.getByLabelText(/Replica set name/), {
+      target: { value: 'rs-orders2' },
+    });
+
+    expect(nameCheckState.calls.at(-1)).toEqual({
+      name: 'rs-orders2',
+      environment: '',
+      cluster: '',
+      enabled: true,
+    });
   });
 
   it('lists each kind of problem PMM reports on its own line', () => {

@@ -1732,6 +1732,23 @@ func TestTriggerHostBootstrap(t *testing.T) {
 		assert.Equal(t, "run-abc", response.GetRunId())
 	})
 
+	t.Run("refuses a node whose service PMM has deleted while its mongod still runs there", func(t *testing.T) {
+		t.Parallel()
+
+		stub := newSEPStub(t, http.StatusOK,
+			`{"node_id": "n1", "address": "10.0.0.1", "name": "db-01", "executor_host": "exec-n1",
+			  "observed": {"package_manager": "apt", "os_id": "ubuntu", "os_version_id": "22.04", "installed_version": "7.0.8-5",
+			    "executor": {"reachable": true, "driver_healthy": true}},
+			  "services": [{"service_id": "deleted-from-pmm", "port": 27017, "observed": {"server_running": true}}]}`)
+
+		_, err := stub.readyService(t).TriggerHostBootstrap(callerContext(t),
+			&omv1.TriggerHostBootstrapRequest{NodeIds: []string{"n1"}, ReplicaSetName: "rs-orders-prod", MongodbVersion: "7.0.8"})
+
+		require.Error(t, err)
+		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+		assert.Contains(t, status.Convert(err).Message(), "db-01: a scan found MongoDB 7.0.8-5 already installed on this node")
+	})
+
 	t.Run("falls back to the node id when the host has no name", func(t *testing.T) {
 		t.Parallel()
 
@@ -2430,17 +2447,21 @@ func TestCheckReplicaSetName(t *testing.T) {
 		{ServiceID: "s3", ServiceName: "billing-1", NodeID: "n3", Environment: "prod", ReplicationSet: "billing"},
 	}
 	registered := time.Now()
+	justFinished := time.Now().UTC().Format(time.RFC3339)
+	longFinished := time.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute).UTC().Format(time.RFC3339)
 	runs := `[
 	  {"id": "run-running", "status": "running", "replica_set_name": "rs-new", "hosts": [], "run_steps": []},
-	  {"id": "run-unregistered", "status": "succeeded", "replica_set_name": "rs-done", "hosts": [], "run_steps": []},
-	  {"id": "run-registered", "status": "succeeded", "replica_set_name": "rs-moved", "hosts": [], "run_steps": []},
+	  {"id": "run-unregistered", "status": "succeeded", "replica_set_name": "rs-done", "finished_at": "` + justFinished + `", "hosts": [], "run_steps": []},
+	  {"id": "run-unregistrable", "status": "succeeded", "replica_set_name": "rs-stuck", "finished_at": "` + longFinished + `", "hosts": [], "run_steps": []},
+	  {"id": "run-registered", "status": "succeeded", "replica_set_name": "rs-moved", "finished_at": "` + justFinished + `", "hosts": [], "run_steps": []},
 	  {"id": "run-failed", "status": "failed", "replica_set_name": "rs-failed", "hosts": [], "run_steps": []},
 	  {"id": "run-unlabelled", "status": "running", "replica_set_name": "rs-api", "hosts": [], "run_steps": []}
 	]`
 	configs := map[string]*models.OmBootstrapRunConfig{
-		"run-running":      {RunID: "run-running", Environment: "prod", Cluster: "rs-new"},
-		"run-unregistered": {RunID: "run-unregistered", Environment: "prod", Cluster: "payments"},
-		"run-registered":   {RunID: "run-registered", Environment: "prod", Cluster: "rs-moved", RegisteredAt: &registered},
+		"run-running":       {RunID: "run-running", Environment: "prod", Cluster: "rs-new"},
+		"run-unregistered":  {RunID: "run-unregistered", Environment: "prod", Cluster: "payments"},
+		"run-unregistrable": {RunID: "run-unregistrable", Environment: "prod", Cluster: "payments"},
+		"run-registered":    {RunID: "run-registered", Environment: "prod", Cluster: "rs-moved", RegisteredAt: &registered},
 	}
 
 	check := func(t *testing.T, environment, cluster, name string) string {
@@ -2450,7 +2471,7 @@ func TestCheckReplicaSetName(t *testing.T) {
 		stub.serveRuns(runs)
 		svc := stub.service(t)
 		db, mock := pmmInventoryDB(t, nil, services...)
-		for _, runID := range []string{"run-running", "run-unregistered", "run-registered", "run-unlabelled"} {
+		for _, runID := range []string{"run-running", "run-unregistered", "run-unregistrable", "run-registered", "run-unlabelled"} {
 			rows := sqlmock.NewRows(models.OmBootstrapRunConfigTable.Columns())
 			config, ok := configs[runID]
 			if ok {
@@ -2494,6 +2515,7 @@ func TestCheckReplicaSetName(t *testing.T) {
 			"Replica set name rs-done is already used in this environment and cluster by an install that has " +
 				"finished, but PMM has not registered its members yet. Choose another name.",
 		},
+		{"an install PMM has not registered once the registration window has passed", "prod", "payments", "rs-stuck", ""},
 		{"an install PMM has registered is judged by its services instead", "prod", "", "rs-moved", ""},
 		{"an install that failed", "prod", "", "rs-failed", ""},
 		{

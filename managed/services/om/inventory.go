@@ -723,9 +723,14 @@ func (s *Service) replicaSetNameInUse(ctx context.Context, environment, cluster,
 		}
 		runs = append(runs, listed...)
 	}
+	now := time.Now()
 	for _, run := range runs {
 		// Checked here too: an om_bootstrap older than the name filter ignores it.
 		if run.ReplicaSetName != name {
+			continue
+		}
+		// A finished run holds its name only while PMM registers it, so a member PMM cannot register does not hold it for good.
+		if run.Status == bootstrapRunSucceeded && !refreshRetryWindowOpen(&run, now) {
 			continue
 		}
 		config := &models.OmBootstrapRunConfig{}

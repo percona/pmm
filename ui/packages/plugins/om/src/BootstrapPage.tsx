@@ -444,13 +444,23 @@ export const BootstrapPage = () => {
       ? lowDiskHosts
       : [];
   const nameError = replicaSetNameError(replicaSetName);
+  // Sent as the cluster label, so the Fleet page shows a value the user saw here
+  // rather than its own fallback to the replica set name.
+  const effectiveCluster = cluster.trim() || replicaSetName;
+  // A refused run can hold its name while it rolls back; the refusal already says what went wrong.
+  const refusedRequest = bootstrap.isError ? bootstrap.variables : undefined;
+  const nameRefused =
+    refusedRequest?.replicaSetName === replicaSetName &&
+    refusedRequest.environment === (environment.trim() || undefined) &&
+    refusedRequest.cluster === effectiveCluster;
   // Stopped once the install is requested, since from then on the install itself holds the name.
   const nameCheckEnabled =
     activeStep > 0 &&
     replicaSetName !== '' &&
     nameError === null &&
     !bootstrap.isPending &&
-    !bootstrap.isSuccess;
+    !bootstrap.isSuccess &&
+    !nameRefused;
   const nameCheck = useReplicaSetNameCheck(
     replicaSetName,
     environment.trim(),
@@ -503,10 +513,6 @@ export const BootstrapPage = () => {
       ? adminPasswordMismatchError(adminPassword, adminPasswordConfirmation)
       : null;
   const generatedPassword = bootstrap.data?.generated_admin_password;
-  // Sent as the cluster label, so the Fleet page shows a value the user saw here
-  // rather than its own fallback to the replica set name.
-  const effectiveCluster = cluster.trim() || replicaSetName;
-
   // The PMM Server's own node is refused on its own, and its OS is not a choice to compare.
   const distributions = new Map<string, string[]>();
   for (const host of hosts) {
