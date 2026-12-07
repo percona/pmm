@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import { addService } from 'api/services';
 import { MetricsMode } from 'types/services.types';
 import { InventoryNodeType } from 'types/nodes.types';
 import {
@@ -59,20 +60,33 @@ describe('HAProxyForm', () => {
   it('adds an HAProxy exporter running on a picked client node', async () => {
     renderServiceForm(HAProxyForm);
 
+    type('text-input-address', 'haproxy.example.com');
     await pickNode('client');
+    expect(screen.queryByTestId('text-input-address')).not.toBeInTheDocument();
+    type('text-input-service-name', 'haproxy');
     submit();
 
     const haproxy = await sentPayload('haproxy');
     expect(haproxy).toEqual(
       expect.objectContaining({
-        serviceName: 'localhost',
-        address: 'localhost',
+        serviceName: 'haproxy',
         nodeId: 'client',
         listenPort: 8404,
       })
     );
+    expect(haproxy).not.toHaveProperty('address');
     expect(haproxy).not.toHaveProperty('addNode');
     expect(haproxy).not.toHaveProperty('metricsMode');
+  });
+
+  it('requires a service name on a picked node', async () => {
+    renderServiceForm(HAProxyForm);
+
+    await pickNode('client');
+    submit();
+
+    expect(await screen.findByText('Required field')).toBeInTheDocument();
+    expect(addService).not.toHaveBeenCalled();
   });
 
   it('adds a remote node again once the picked node is cleared', async () => {

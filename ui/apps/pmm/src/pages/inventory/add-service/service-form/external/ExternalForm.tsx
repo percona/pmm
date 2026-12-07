@@ -31,9 +31,9 @@ const { labels, placeholders, tooltips } = Messages;
 
 export const ExternalForm: FC = () => {
   const form = useServiceForm(externalSchema, EXTERNAL_DEFAULTS);
-  const [metricsParameters, url, scheme] = useWatch({
+  const [metricsParameters, url, scheme, nodeId] = useWatch({
     control: form.control,
-    name: ['metricsParameters', 'url', 'scheme'],
+    name: ['metricsParameters', 'url', 'scheme', 'nodeId'],
   });
   const isHttps =
     getEndpointScheme({ metricsParameters, url, scheme }) === Scheme.https;
@@ -79,7 +79,11 @@ export const ExternalForm: FC = () => {
             name="serviceName"
             label={ConnectionMessages.labels.serviceName}
             tooltip={ConnectionMessages.tooltips.serviceName}
-            placeholder={ConnectionMessages.placeholders.serviceName}
+            // On a picked node there is no hostname to default to.
+            placeholder={
+              nodeId ? undefined : ConnectionMessages.placeholders.serviceName
+            }
+            required={!!nodeId}
           />
           <TextField
             name="group"
@@ -123,12 +127,14 @@ export const ExternalForm: FC = () => {
               }}
             />
             <FieldGrid>
-              <TextField
-                name="address"
-                label={labels.address}
-                tooltip={ConnectionMessages.tooltips.address}
-                required
-              />
+              {!nodeId && (
+                <TextField
+                  name="address"
+                  label={labels.address}
+                  tooltip={ConnectionMessages.tooltips.address}
+                  required
+                />
+              )}
               <TextField
                 name="metricsPath"
                 label={labels.metricsPath}

@@ -76,8 +76,6 @@ export const nodeSchema = z.object({
 // For exporters PMM can scrape without a pmm-agent (HAProxy, External), where no node is a choice.
 export const optionalNodeSchema = z.object({
   nodeId: z.string(),
-  pmmAgentId: z.string(),
-  isPmmServerNode: z.boolean(),
 });
 
 export const labelsSchema = z.object({

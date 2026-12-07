@@ -295,7 +295,8 @@ export interface AddValkeyServiceParams extends ServiceConnection {
 
 interface ScrapedServiceParams extends ServiceLabels, ServicePlacement {
   serviceName: string;
-  address: string;
+  // Sent together with addNode.
+  address?: string;
   listenPort: number;
   username?: string;
   password?: string;

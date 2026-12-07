@@ -1,5 +1,6 @@
 import { useAddService } from 'hooks/api/useServices';
 import type { FC } from 'react';
+import { useWatch } from 'react-hook-form';
 import { PasswordField, TextField } from 'components/fields';
 import { Messages as PageMessages } from '../../AddServicePage.messages';
 import { AdditionalOptions } from '../../components/additional-options';
@@ -20,6 +21,7 @@ const { labels, placeholders, tooltips } = ConnectionMessages;
 export const HAProxyForm: FC = () => {
   const form = useServiceForm(haproxySchema, HAPROXY_DEFAULTS);
   const { mutateAsync: addService } = useAddService();
+  const nodeId = useWatch({ control: form.control, name: 'nodeId' });
 
   return (
     <ServiceForm
@@ -33,17 +35,21 @@ export const HAProxyForm: FC = () => {
             name="serviceName"
             label={labels.serviceName}
             tooltip={tooltips.serviceName}
-            placeholder={placeholders.serviceName}
+            // On a picked node there is no hostname to default to.
+            placeholder={nodeId ? undefined : placeholders.serviceName}
+            required={!!nodeId}
           />
         </FieldGrid>
         <NodesAgents optional />
         <FieldGrid>
-          <TextField
-            name="address"
-            label={labels.address}
-            tooltip={tooltips.address}
-            required
-          />
+          {!nodeId && (
+            <TextField
+              name="address"
+              label={labels.address}
+              tooltip={tooltips.address}
+              required
+            />
+          )}
           <TextField
             name="port"
             label={labels.port}

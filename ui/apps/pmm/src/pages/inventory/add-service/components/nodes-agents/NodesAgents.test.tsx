@@ -7,6 +7,7 @@ import { NodeType, type ManagedNode } from 'types/nodes.types';
 import { ServiceStatus } from 'types/services.types';
 import { TestWrapper } from 'utils/testWrapper';
 import { NodesAgents } from './NodesAgents';
+import { Messages } from './NodesAgents.messages';
 
 vi.mock('hooks/api/useNodes', () => ({ useNodes: vi.fn() }));
 
@@ -202,21 +203,30 @@ describe('NodesAgents', () => {
       expect(screen.getByTestId('values')).toHaveTextContent(/^\|\|$/);
     });
 
-    it('clears the node, its agent and the localhost it filled in', async () => {
+    it('picks only a node, without an agent picker or an address', async () => {
+      mockNodes(NODES);
+      renderPicker(true);
+
+      expect(screen.getAllByRole('combobox')).toHaveLength(1);
+      await pickNode('client');
+      await waitFor(() =>
+        expect(screen.getByTestId('values')).toHaveTextContent(/^client\|\|$/)
+      );
+      expect(screen.getByText(Messages.scrapedOnNode)).toBeInTheDocument();
+    });
+
+    it('clears the node when None is picked', async () => {
       mockNodes(NODES);
       renderPicker(true);
 
       await pickNode('client');
-      await waitFor(() =>
-        expect(screen.getByTestId('values')).toHaveTextContent(
-          'client|client-agent|localhost'
-        )
-      );
-
       await pickNode('None');
       await waitFor(() =>
         expect(screen.getByTestId('values')).toHaveTextContent(/^\|\|$/)
       );
+      expect(
+        screen.queryByText(Messages.scrapedOnNode)
+      ).not.toBeInTheDocument();
     });
   });
 

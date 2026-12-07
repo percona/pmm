@@ -196,15 +196,17 @@ export const toDatabaseService = (values: DatabaseServiceFormValues) => {
   };
 };
 
-// On a picked node the server chooses the metrics mode, since push needs exactly one pmm-agent there;
-// without a node the exporter gets a remote node PMM Server pulls from.
+// On a picked node the server scrapes that node and chooses the metrics mode, since push needs exactly one
+// pmm-agent there; without a node the exporter gets a remote node at the address, which PMM Server pulls from.
 const toScrapedPlacement = (
   values: OptionalNodeFormValues & Pick<LabelsFormValues, 'region' | 'az'>,
-  serviceName: string
+  serviceName: string,
+  address: string
 ) =>
   values.nodeId
     ? { nodeId: values.nodeId }
     : {
+        address,
         addNode: toRemoteNode(serviceName, values),
         metricsMode: MetricsMode.pull,
       };
@@ -224,9 +226,8 @@ export const toScrapedService = (
 
   return {
     serviceName,
-    address,
     ...toLabels(values),
-    ...toScrapedPlacement(values, serviceName),
+    ...toScrapedPlacement(values, serviceName, address),
     skipConnectionCheck: values.skipConnectionCheck,
     tlsSkipVerify: values.tlsSkipVerify,
   };

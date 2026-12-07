@@ -35,38 +35,26 @@ export const NodesAgents: FC<NodesAgentsProps> = ({ optional }) => {
     [getValues, setValue]
   );
 
-  // localhost away from a client node points inside PMM Server's container, so only a typed one stays.
-  const dropPrefilledAddress = useCallback(() => {
-    if (
-      isAddressPrefilled.current &&
-      getValues('address') === CLIENT_NODE_ADDRESS
-    ) {
-      setValue('address', '');
-      isAddressPrefilled.current = false;
-    }
-  }, [getValues, setValue]);
-
   // A node running several pmm-agents is ambiguous, so the agent is left for the user to pick.
   const selectNode = useCallback(
     (node: NodeOption) => {
       setValue('nodeId', node.nodeId, { shouldValidate: true });
       setValue('isPmmServerNode', node.isPmmServerNode);
 
-      if (node.isPmmServerNode) {
-        dropPrefilledAddress();
+      // localhost on the PMM Server node points inside its container, so only a typed one stays.
+      if (
+        node.isPmmServerNode &&
+        isAddressPrefilled.current &&
+        getValues('address') === CLIENT_NODE_ADDRESS
+      ) {
+        setValue('address', '');
+        isAddressPrefilled.current = false;
       }
 
       selectAgent(node, node.agentIds.length === 1 ? node.agentIds[0] : '');
     },
-    [dropPrefilledAddress, selectAgent, setValue]
+    [getValues, selectAgent, setValue]
   );
-
-  const clearNode = useCallback(() => {
-    setValue('nodeId', '');
-    setValue('isPmmServerNode', false);
-    setValue('pmmAgentId', '');
-    dropPrefilledAddress();
-  }, [dropPrefilledAddress, setValue]);
 
   useEffect(() => {
     const preselected = getPreselectedNode(nodes);
@@ -82,16 +70,20 @@ export const NodesAgents: FC<NodesAgentsProps> = ({ optional }) => {
         name="nodeId"
         label={Messages.nodes}
         loading={isLoading}
-        helperText={errors.nodeId?.message}
+        helperText={
+          errors.nodeId?.message ??
+          (optional && nodeId ? Messages.scrapedOnNode : undefined)
+        }
         formControlProps={{ fullWidth: true, error: !!errors.nodeId }}
         selectFieldProps={{
           onChange: (event) => {
             const node = nodes.find((n) => n.nodeId === event.target.value);
 
-            if (node) {
+            // The exporter is placed on the node itself, so no agent is picked.
+            if (optional) {
+              setValue('nodeId', node?.nodeId ?? '');
+            } else if (node) {
               selectNode(node);
-            } else if (optional) {
-              clearNode();
             }
           },
         }}
@@ -107,26 +99,28 @@ export const NodesAgents: FC<NodesAgentsProps> = ({ optional }) => {
           </MenuItem>
         ))}
       </SelectInput>
-      <SelectInput
-        name="pmmAgentId"
-        label={Messages.agents}
-        helperText={errors.pmmAgentId?.message}
-        formControlProps={{ fullWidth: true, error: !!errors.pmmAgentId }}
-        selectFieldProps={{
-          disabled: (selectedNode?.agentIds.length ?? 0) <= 1,
-          onChange: (event) => {
-            if (selectedNode) {
-              selectAgent(selectedNode, String(event.target.value));
-            }
-          },
-        }}
-      >
-        {selectedNode?.agentIds.map((agentId) => (
-          <MenuItem key={agentId} value={agentId}>
-            {agentId}
-          </MenuItem>
-        ))}
-      </SelectInput>
+      {!optional && (
+        <SelectInput
+          name="pmmAgentId"
+          label={Messages.agents}
+          helperText={errors.pmmAgentId?.message}
+          formControlProps={{ fullWidth: true, error: !!errors.pmmAgentId }}
+          selectFieldProps={{
+            disabled: (selectedNode?.agentIds.length ?? 0) <= 1,
+            onChange: (event) => {
+              if (selectedNode) {
+                selectAgent(selectedNode, String(event.target.value));
+              }
+            },
+          }}
+        >
+          {selectedNode?.agentIds.map((agentId) => (
+            <MenuItem key={agentId} value={agentId}>
+              {agentId}
+            </MenuItem>
+          ))}
+        </SelectInput>
+      )}
     </FieldGrid>
   );
 };

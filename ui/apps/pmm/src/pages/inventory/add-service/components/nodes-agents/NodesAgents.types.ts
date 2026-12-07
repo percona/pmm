@@ -8,6 +8,6 @@ export interface NodeOption extends Pick<
 }
 
 export interface NodesAgentsProps {
-  // No node is preselected and None can be picked; the caller decides what no node means.
+  // Only a node is picked, none by default, and None can be picked; the caller decides what no node means.
   optional?: boolean;
 }
