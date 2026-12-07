@@ -119,6 +119,44 @@ Use this to catch performance problems early. If a backup that normally takes a 
 
 Tracking duration trends also helps you schedule maintenance windows accurately.
 
+## PBM agent versions
+
+Shows which version of the PBM agent each node runs, across the environments and clusters that you select in the filters. Available starting with PMM 3.12.0.
+
+The section is collapsed when you open the dashboard. Expand it to find the agents that are behind and the nodes to upgrade.
+
+Each agent is counted once, even when both its own node and `mongos` report it. Arbiters aren't counted, because the PBM agent can't run on arbiters.
+
+### PBM agents by version
+
+Shows how many PBM agents run each version, with the newest version at the top.
+
+Use this to see how far an upgrade has progressed across your fleet. Versions are compared as numbers, so 2.10 is newer than 2.9, and a pre-release such as 2.12.0-rc1 counts as 2.12.0.
+
+**Unknown** counts the agents whose version PMM can't read. This happens when the node runs PMM Client older than 3.11.0 and no `mongos` monitored with PMM Client 3.11.0 or later reports the agent. To see their versions, upgrade PMM Client on those nodes.
+
+### Not the newest
+
+Shows how many PBM agents run a lower version than the newest version in their environment.
+
+PMM compares each agent only with the agents in the same environment, so a test environment that runs a newer PBM version doesn't flag your production agents. Agents without an environment are compared with each other. The **Cluster** filter doesn't change what counts as newest: if you select one cluster, PMM still compares its agents with the whole environment.
+
+This panel doesn't compare your agents with the latest PBM release. If every agent in an environment runs the same old version, none of them is counted. To check the latest release, see the [PBM release notes](https://docs.percona.com/percona-backup-mongodb/latest/release-notes.html).
+
+### PBM agents
+
+Lists every PBM agent, one row per agent, with its version, environment, cluster, replica set, and host. Agents that aren't on the newest version come first, then agents with an unknown version.
+
+The **Status** column shows how each agent compares with its environment:
+
+- **Not the newest**: The agent runs a lower version than the newest version in its environment.
+- **Unknown**: PMM can't read the agent's version.
+- **Newest**: The agent runs the newest version in its environment.
+
+To list the agents that run one version, open the filter in the **Version** column header and select that version.
+
+To look into a node, open its [MongoDB Instance Summary](dashboard-mongodb-instance-summary.md) dashboard from the **PMM service** column. The column is empty when the node's own PMM Client isn't reporting, for example when PMM doesn't monitor the node or the node is down.
+
 ## PBM metrics for custom dashboards and alerts
 
 The panels on this dashboard cover backup configuration, PITR status, agent status, backup sizes, and backup durations. You might want to go beyond them with your own dashboards and alert rules, for example to catch a failed restore, a PITR recovery point that falls behind, or PBM agents that run different versions. 
