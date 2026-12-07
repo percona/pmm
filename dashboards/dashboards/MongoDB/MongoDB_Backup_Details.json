@@ -1658,7 +1658,7 @@
                                                         "text": "Newest"
                                                     },
                                                     "1": {
-                                                        "color": "text",
+                                                        "color": "rgba(128, 128, 128, 0.25)",
                                                         "index": 1,
                                                         "text": "Unknown"
                                                     },
