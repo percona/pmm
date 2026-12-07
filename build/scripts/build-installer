@@ -17,6 +17,7 @@
 #   PMM_CLIENT_TARBALL   PMM Client binary tarball, as built by build-client-binary. Required.
 #   ARCH                 amd64 or arm64. Default: that of this machine.
 #   PMM_VERSION          Version to embed. Default: the VERSION file inside the PMM Client tarball.
+#   SUPERVISOR_VERSION   Supervisor to bundle. Default: 4.3.0, which also runs on Python 3.12 and later.
 #   DOWNLOAD_CACHE       Directory that keeps the downloaded packages between builds.
 #                        Default: ${TMPDIR:-/tmp}/pmm-installer-cache.
 
@@ -67,7 +68,8 @@ role_default() {
 }
 clickhouse_version=$(role_default clickhouse clickhouse_version)
 nginx_version=$(role_default nginx nginx_version)
-supervisor_version=$(awk '/supervisor==/ { sub(/.*supervisor==/, ""); print $1 }' "${repo_dir}/build/ansible/roles/supervisord/tasks/main.yml")
+# Not the version of the Docker image: 4.2.x imports asynchat, which Python 3.12 (Ubuntu 24.04, Fedora) removed.
+supervisor_version=${SUPERVISOR_VERSION:-4.3.0}
 for v in "${clickhouse_version}" "${nginx_version}" "${supervisor_version}"; do
     [ -n "$v" ] || { echo "Could not read a component version from build/ansible" >&2; exit 1; }
 done
