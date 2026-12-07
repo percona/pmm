@@ -107,6 +107,7 @@ func TestAddPostgreSQL(t *testing.T) {
 				PMMAgentID:             pmmAgentID,
 				Username:               "username",
 				DisabledCollectors:     []string{"custom_query.ml", "custom_query.mr.directory"},
+				EnabledCollectors:      make([]string, 0),
 				PushMetricsEnabled:     true,
 				Status:                 &AgentStatusUnknown,
 				AutoDiscoveryLimit:     0,
@@ -199,6 +200,7 @@ func TestAddPostgreSQL(t *testing.T) {
 				AutoDiscoveryLimit:     15,
 				CustomLabels:           make(map[string]string),
 				DisabledCollectors:     make([]string, 0),
+				EnabledCollectors:      make([]string, 0),
 				LogLevel:               new("LOG_LEVEL_UNSPECIFIED"),
 				MaxExporterConnections: 10,
 			},
@@ -479,6 +481,7 @@ func TestAddPostgreSQL(t *testing.T) {
 					AutoDiscoveryLimit: 5,
 					CustomLabels:       make(map[string]string),
 					DisabledCollectors: make([]string, 0),
+					EnabledCollectors:  make([]string, 0),
 					LogLevel:           new(agents.ListAgentsOKBodyPostgresExporterItems0LogLevelLOGLEVELUNSPECIFIED),
 				},
 			}, listAgents.Payload.PostgresExporter)
@@ -768,6 +771,7 @@ func TestAddPostgreSQL(t *testing.T) {
 				AutoDiscoveryLimit: 0,
 				CustomLabels:       make(map[string]string),
 				DisabledCollectors: make([]string, 0),
+				EnabledCollectors:  make([]string, 0),
 				LogLevel:           new(agents.ListAgentsOKBodyPostgresExporterItems0LogLevelLOGLEVELUNSPECIFIED),
 			},
 		}, listAgents.Payload.PostgresExporter)
@@ -845,6 +849,7 @@ func TestAddPostgreSQL(t *testing.T) {
 				AutoDiscoveryLimit: 0,
 				CustomLabels:       make(map[string]string),
 				DisabledCollectors: make([]string, 0),
+				EnabledCollectors:  make([]string, 0),
 				LogLevel:           new(agents.ListAgentsOKBodyPostgresExporterItems0LogLevelLOGLEVELUNSPECIFIED),
 			},
 		}, listAgents.Payload.PostgresExporter)
@@ -923,6 +928,7 @@ func TestAddPostgreSQL(t *testing.T) {
 				AutoDiscoveryLimit:     0,
 				CustomLabels:           make(map[string]string),
 				DisabledCollectors:     make([]string, 0),
+				EnabledCollectors:      make([]string, 0),
 				LogLevel:               new(agents.ListAgentsOKBodyPostgresExporterItems0LogLevelLOGLEVELUNSPECIFIED),
 				MaxExporterConnections: 0,
 			},
