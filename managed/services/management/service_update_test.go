@@ -794,6 +794,42 @@ func TestUpdateService(t *testing.T) {
 		})
 		require.NotEqual(t, -1, i)
 		assert.Equal(t, []string{"wal", "locks"}, updated.After.Agents[i].EnabledCollectors)
+
+		_, err = s.db.Exec(`UPDATE agents SET version = '3.6.0' WHERE agent_id = $1`, models.PMMServerAgentID)
+		require.NoError(t, err)
+		_, err = s.UpdateService(ctx, &managementv1.UpdateServiceRequest{
+			ServiceId: serviceID,
+			Service: &managementv1.UpdateServiceRequest_Postgresql{
+				Postgresql: &managementv1.UpdatePostgreSQLServiceParams{
+					EnableCollectors: &common.StringArray{Values: []string{"stat_io"}},
+				},
+			},
+		})
+		require.NoError(t, err)
+
+		// A stored collector that the pmm-agent's exporter lacks doesn't block a change of the disable list alone.
+		_, err = s.db.Exec(`UPDATE agents SET version = '3.5.0' WHERE agent_id = $1`, models.PMMServerAgentID)
+		require.NoError(t, err)
+		_, err = s.UpdateService(ctx, &managementv1.UpdateServiceRequest{
+			ServiceId: serviceID,
+			Service: &managementv1.UpdateServiceRequest_Postgresql{
+				Postgresql: &managementv1.UpdatePostgreSQLServiceParams{
+					DisableCollectors: &common.StringArray{Values: []string{"locks"}},
+				},
+			},
+		})
+		require.NoError(t, err)
+
+		// The new list is checked against the stored one of enabled collectors.
+		_, err = s.UpdateService(ctx, &managementv1.UpdateServiceRequest{
+			ServiceId: serviceID,
+			Service: &managementv1.UpdateServiceRequest_Postgresql{
+				Postgresql: &managementv1.UpdatePostgreSQLServiceParams{
+					DisableCollectors: &common.StringArray{Values: []string{"stat_io"}},
+				},
+			},
+		})
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, `collector stat_io is both enabled and disabled`), err)
 	})
 
 	t.Run("ExternalListenPort", func(t *testing.T) {

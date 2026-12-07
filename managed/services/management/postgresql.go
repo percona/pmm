@@ -193,24 +193,26 @@ func (s *ManagementService) addPostgreSQL(ctx context.Context, req *managementv1
 	return res, nil
 }
 
-// validateEnabledCollectors checks the postgres_exporter collectors to enable against the exporter of the pmm-agent,
-// without the version check while the pmm-agent hasn't reported its version.
+// validateEnabledCollectors checks the postgres_exporter collectors to enable and, when pmmAgentID is set and that
+// pmm-agent has reported its version, that its exporter has them.
 func validateEnabledCollectors(q *reform.Querier, pmmAgentID string, enabled, disabled []string) error {
 	if len(enabled) == 0 {
 		return nil
 	}
 
-	pmmAgent, err := models.FindAgentByID(q, pmmAgentID)
-	if err != nil {
-		return err
-	}
-
 	var pmmAgentVersion *version.Parsed
-	if pmmAgent.Version != nil {
-		pmmAgentVersion, _ = version.Parse(*pmmAgent.Version)
+	if pmmAgentID != "" {
+		pmmAgent, err := models.FindAgentByID(q, pmmAgentID)
+		if err != nil {
+			return err
+		}
+
+		if pmmAgent.Version != nil {
+			pmmAgentVersion, _ = version.Parse(*pmmAgent.Version)
+		}
 	}
 
-	err = collectors.ValidatePostgresExporterCollectors(enabled, disabled, pmmAgentVersion)
+	err := collectors.ValidatePostgresExporterCollectors(enabled, disabled, pmmAgentVersion)
 	if err != nil {
 		return status.Error(codes.InvalidArgument, err.Error())
 	}

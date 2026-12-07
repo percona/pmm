@@ -256,10 +256,16 @@ func (u *serviceUpdate) changeAgents() error {
 	}
 	u.exporter = exporter
 
-	// The lists are checked as stored, so a change of one of them can't leave a collector both enabled and disabled.
+	// Both lists are checked as stored after a change of either, so no collector ends up both enabled and disabled; the
+	// pmm-agent's version is checked only for a new enable list, as the exporter config skips collectors it doesn't have.
 	if exporter.AgentType == models.PostgresExporterType &&
 		(u.c.exporter.EnabledCollectors != nil || u.c.exporter.DisabledCollectors != nil) {
-		err = validateEnabledCollectors(u.q, pointer.GetString(exporter.PMMAgentID),
+		var pmmAgentID string
+		if u.c.exporter.EnabledCollectors != nil {
+			pmmAgentID = pointer.GetString(exporter.PMMAgentID)
+		}
+
+		err = validateEnabledCollectors(u.q, pmmAgentID,
 			exporter.ExporterOptions.EnabledCollectors, exporter.ExporterOptions.DisabledCollectors)
 		if err != nil {
 			return err
