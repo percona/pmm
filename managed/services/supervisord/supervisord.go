@@ -218,13 +218,19 @@ func (s *Service) RestartSupervisedService(ctx context.Context, serviceName stri
 	return err
 }
 
+// SignalSupervisedService sends the given signal, such as HUP, to the given service.
+func (s *Service) SignalSupervisedService(ctx context.Context, serviceName, signal string) error {
+	_, err := s.supervisorctl(ctx, "signal", signal, serviceName)
+	return err
+}
+
 var templates = template.Must(template.New("").Option("missingkey=error").Parse(`
 
 {{define "victoriametrics"}}
 [program:victoriametrics]
 priority = 7
 command =
-	/usr/sbin/victoriametrics
+	/usr/sbin/pmm-managed-init exec-env /usr/sbin/victoriametrics
 		--promscrape.config=/etc/victoriametrics-promscrape.yml
 		--retentionPeriod={{ .DataRetentionDays }}d
 		--storageDataPath=/srv/victoriametrics/data
@@ -263,6 +269,14 @@ command =
 		--datasource.url={{ .VMURL }}
 		--remoteRead.url={{ .VMURL }}
 		--remoteWrite.url={{ .VMURL }}
+{{- if .VMPasswordFile }}
+		--datasource.basicAuth.usernameFile={{ .VMUsernameFile }}
+		--datasource.basicAuth.passwordFile={{ .VMPasswordFile }}
+		--remoteRead.basicAuth.usernameFile={{ .VMUsernameFile }}
+		--remoteRead.basicAuth.passwordFile={{ .VMPasswordFile }}
+		--remoteWrite.basicAuth.usernameFile={{ .VMUsernameFile }}
+		--remoteWrite.basicAuth.passwordFile={{ .VMPasswordFile }}
+{{- end }}
 		--rule=/srv/prometheus/rules/*.yml
 		--httpListenAddr={{ .InterfaceToBind }}:8880
 {{- range $index, $param := .VMAlertFlags }}
@@ -286,6 +300,10 @@ priority = 9
 command =
     /usr/sbin/vmproxy
       --target-url={{ .VMURL }}
+{{- if .VMPasswordFile }}
+      --target-username-file={{ .VMUsernameFile }}
+      --target-password-file={{ .VMPasswordFile }}
+{{- end }}
       --listen-port=8430
       --listen-address={{ .InterfaceToBind }}
       --header-name=X-Proxy-Filter
@@ -305,7 +323,7 @@ redirect_stderr = true
 [program:qan-api2]
 priority = 13
 command =
-	/usr/sbin/percona-qan-api2
+	/usr/sbin/pmm-managed-init exec-env /usr/sbin/percona-qan-api2
 		--data-retention={{ .DataRetentionDays }}
 environment =
 	PMM_CLICKHOUSE_ADDR="{{ .ClickhouseAddr }}",
@@ -313,7 +331,7 @@ environment =
 	PMM_CLICKHOUSE_USER="{{ .ClickhouseUser }}",
 {{- if .ClickhousePasswordFile }}
 	PMM_CLICKHOUSE_PASSWORD_FILE="{{ .ClickhousePasswordFile }}",
-{{- else }}
+{{- else if .ClickhousePassword }}
 	PMM_CLICKHOUSE_PASSWORD="{{ .ClickhousePassword }}",
 {{- end }}
 
@@ -334,7 +352,7 @@ redirect_stderr = true
 [program:grafana]
 priority = 3
 command =
-    /usr/sbin/grafana server
+    /usr/sbin/pmm-managed-init exec-env /usr/sbin/grafana server
         --homepath=/usr/share/grafana
         --config=/etc/grafana/grafana.ini
         {{- if .GrafanaSecretKeyFile }}
@@ -351,7 +369,7 @@ environment =
     PMM_CLICKHOUSE_HOST="{{ .ClickhouseHost }}",
     PMM_CLICKHOUSE_PORT="{{ .ClickhousePort }}",
     PMM_CLICKHOUSE_DATASOURCE_USER="{{ .ClickhouseDatasourceUser }}",
-    {{- if not .DatasourcePasswordFile }}
+    {{- if and (not .DatasourcePasswordFile) .ClickhouseDatasourcePassword }}
     PMM_CLICKHOUSE_DATASOURCE_PASSWORD="{{ .ClickhouseDatasourcePassword }}",
     {{- end }}
     {{- if .AdminPasswordFile }}
@@ -429,15 +447,27 @@ func (s *Service) reload(name string) error {
 	return err
 }
 
+// defaultUnlessInherited returns def unless the environment variable name is set, and an empty string,
+// which leaves the variable out of the configuration, if it is. The programs inherit the environment of
+// supervisord, so a credential set there is not to be written to a configuration file on disk as well:
+// it may come from Vault, see pmm-managed-init vault-env.
+func defaultUnlessInherited(name, def string) string {
+	_, ok := os.LookupEnv(name)
+	if ok {
+		return ""
+	}
+	return def
+}
+
 // marshalConfig marshals supervisord program configuration.
 func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settings) ([]byte, error) {
 	clickhouseDatabase := envvars.GetEnv("PMM_CLICKHOUSE_DATABASE", defaultClickhouseDatabase)
 	clickhouseAddr := envvars.GetEnv("PMM_CLICKHOUSE_ADDR", defaultClickhouseAddr)
 	clickhouseAddrPair := strings.SplitN(clickhouseAddr, ":", 2) //nolint:mnd
 	clickhouseUser := envvars.GetEnv("PMM_CLICKHOUSE_USER", defaultClickhouseUser)
-	clickhousePassword := envvars.GetEnv("PMM_CLICKHOUSE_PASSWORD", defaultClickhousePassword)
+	clickhousePassword := defaultUnlessInherited("PMM_CLICKHOUSE_PASSWORD", defaultClickhousePassword)
 	clickhouseDatasourceUser := envvars.GetEnv("PMM_CLICKHOUSE_DATASOURCE_USER", defaultClickhouseDatasourceUser)
-	clickhouseDatasourcePassword := envvars.GetEnv("PMM_CLICKHOUSE_DATASOURCE_PASSWORD", defaultClickhouseDatasourcePassword)
+	clickhouseDatasourcePassword := defaultUnlessInherited("PMM_CLICKHOUSE_DATASOURCE_PASSWORD", defaultClickhouseDatasourcePassword)
 	vmSearchDisableCache := envvars.GetEnv("VM_search_disableCache", strconv.FormatBool(!settings.IsVictoriaMetricsCacheEnabled()))
 	vmSearchMaxQueryLen := envvars.GetEnv("VM_search_maxQueryLen", defaultVMSearchMaxQueryLen)
 	vmSearchLatencyOffset := envvars.GetEnv("VM_search_latencyOffset", defaultVMSearchLatencyOffset)
@@ -448,6 +478,7 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 	vmSearchLogSlowQueryDuration := envvars.GetEnv("VM_search_logSlowQueryDuration", defaultVMSearchLogSlowQueryDuration)
 	vmPromscrapeStreamParse := envvars.GetEnv("VM_promscrape_streamParse", defaultVMPromscrapeStreamParse)
 	vmMaxIngestionRate := envvars.GetEnv("VM_maxIngestionRate", defaultVMMaxIngestionRate)
+	vmURL, vmUsernameFile, vmPasswordFile := vmURLWithoutCredentials(s.vmParams.ParsedURL())
 
 	templateParams := map[string]any{
 		"DataRetentionDays":            settings.DataRetentionDays(),
@@ -462,7 +493,9 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 		"VMSearchLogSlowQueryDuration": vmSearchLogSlowQueryDuration,
 		"VMPromscrapeStreamParse":      vmPromscrapeStreamParse,
 		"VMMaxIngestionRate":           vmMaxIngestionRate,
-		"VMURL":                        s.vmParams.URL(),
+		"VMURL":                        vmURL,
+		"VMUsernameFile":               vmUsernameFile,
+		"VMPasswordFile":               vmPasswordFile,
 		"ExternalVM":                   s.vmParams.ExternalVM(),
 		"NomadEnabled":                 settings.IsNomadEnabled(),
 		"InterfaceToBind":              envvars.GetInterfaceToBind(),

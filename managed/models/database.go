@@ -1379,6 +1379,9 @@ var databaseSchema = [][]string{
 	130: {
 		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
 	},
+	131: {
+		`ALTER TABLE agents ADD COLUMN vault_path VARCHAR`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
@@ -1399,16 +1402,25 @@ func OpenDB(params SetupDBParams) (*sql.DB, error) {
 		q.Set("sslkey", params.SSLKeyPath)
 	}
 
+	host := params.Address
+	if strings.HasPrefix(host, "/") {
+		// The directory of a Unix socket, which libpq takes as the host parameter.
+		q.Set("host", host)
+		host = ""
+	}
+
 	uri := url.URL{
 		Scheme:   "postgres",
 		User:     url.UserPassword(params.Username, params.Password),
-		Host:     params.Address,
+		Host:     host,
 		Path:     params.Name,
 		RawQuery: q.Encode(),
 	}
 	if uri.Path == "" {
 		uri.Path = "postgres"
 	}
+	// Without a host, the path is not separated from the authority otherwise.
+	uri.Path = "/" + strings.TrimPrefix(uri.Path, "/")
 	dsn := uri.String()
 
 	db, err := sql.Open("postgres", dsn)
@@ -1473,7 +1485,7 @@ func SetupDB(ctx context.Context, sqlDB *sql.DB, params SetupDBParams) (*reform.
 		// See https://www.postgresql.org/docs/current/errcodes-appendix.html
 		//
 		// In HA mode the external PostgreSQL must be pre-provisioned; auto-provisioning via the
-		// embedded superuser password file is not available and must not be attempted.
+		// superuser of the embedded PostgreSQL is not available and must not be attempted.
 		if params.HANodeID != "" {
 			return nil, fmt.Errorf("cannot auto-provision database in HA mode: %w", errCV)
 		}
@@ -1517,21 +1529,18 @@ func checkVersion(ctx context.Context, db reform.DBTXContext) error {
 	return nil
 }
 
+// embeddedPostgreSQLSocketDir is the directory of the Unix socket of the embedded PostgreSQL.
+const embeddedPostgreSQLSocketDir = "/run/postgresql"
+
 // initWithRoot tries to create the user and the database.
 func initWithRoot(ctx context.Context, params SetupDBParams) error {
 	if params.Logf != nil {
 		params.Logf("Creating database %s and role %s", params.Name, params.Username)
 	}
 
-	// Read postgres password from the secure file
-	passwordFile := "/srv/.postgres_password" //nolint:gosec
-	passwordBytes, err := os.ReadFile(passwordFile)
-	if err != nil {
-		return fmt.Errorf("failed to read postgres password from %s: %w", passwordFile, err)
-	}
-
-	// we use postgres user for creating database
-	db, err := OpenDB(SetupDBParams{Address: params.Address, Username: "postgres", Password: string(passwordBytes)})
+	// The postgres superuser has no password: it connects over the Unix socket of the embedded
+	// PostgreSQL, which pg_hba trusts, so that no superuser password has to be kept anywhere.
+	db, err := OpenDB(SetupDBParams{Address: embeddedPostgreSQLSocketDir, Username: "postgres"})
 	if err != nil {
 		return fmt.Errorf("failed to open the database: %w", err)
 	}
@@ -1912,6 +1921,46 @@ func setupPMMServerHAAgents(q *reform.Querier, params SetupDBParams) error {
 	return nil
 }
 
+// updatePMMServerAgentsCredentials gives the Agents that monitor PMM Server's own database as pmm-managed's user the
+// password pmm-managed connects with, which changes when it is rotated in Vault; Agents with other credentials stay.
+func updatePMMServerAgentsCredentials(q *reform.Querier, params SetupDBParams) error {
+	service, err := FindServiceByName(q, PMMServerPostgreSQLServiceName)
+	if status.Code(err) == codes.NotFound {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	address, port, err := parsePGAddress(params.Address)
+	if err != nil {
+		return err
+	}
+	if pointer.GetString(service.Address) != address || pointer.GetUint16(service.Port) != port {
+		return nil
+	}
+
+	agents, err := FindAgents(q, AgentFilters{PMMAgentID: PMMServerAgentID, ServiceID: service.ServiceID})
+	if err != nil {
+		return err
+	}
+
+	for _, agent := range agents {
+		if agent.AgentType != PostgresExporterType && agent.AgentType != QANPostgreSQLPgStatementsAgentType {
+			continue
+		}
+		if agent.Username.Reveal() != params.Username || agent.Password.Reveal() == params.Password {
+			continue
+		}
+
+		agent.Password = EncryptedStringOrNil[AgentPassword](params.Password)
+		err = UpdateAgent(q, agent)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func setupPMMServerAgents(q *reform.Querier, params SetupDBParams) error {
 	// create PMM Server Node and associated Agents
 	node, err := createNodeWithID(q, PMMServerNodeID, ContainerNodeType, &CreateNodeParams{
@@ -1922,7 +1971,7 @@ func setupPMMServerAgents(q *reform.Querier, params SetupDBParams) error {
 	if err != nil {
 		if status.Code(err) == codes.AlreadyExists {
 			// this fixture was already added previously
-			return nil
+			return updatePMMServerAgentsCredentials(q, params)
 		}
 		return err
 	}

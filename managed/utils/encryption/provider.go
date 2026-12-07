@@ -88,18 +88,23 @@ func (p *FileKeyProvider) Load() (*keyset.Handle, error) {
 		return nil, fmt.Errorf("failed to read encryption keyset: %w", err)
 	}
 
-	encoded := strings.TrimSpace(string(data))
+	return parseKeyset(string(data), p.path)
+}
+
+// parseKeyset parses a keyset in the key-file format; source names where it was read from.
+func parseKeyset(data, source string) (*keyset.Handle, error) {
+	encoded := strings.TrimSpace(data)
 	if encoded == "" {
-		return nil, fmt.Errorf("%w: %s is empty", ErrInvalidKeyset, p.path)
+		return nil, fmt.Errorf("%w: %s is empty", ErrInvalidKeyset, source)
 	}
 	serialized, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
-		return nil, fmt.Errorf("%w: failed to decode %s: %w", ErrInvalidKeyset, p.path, err)
+		return nil, fmt.Errorf("%w: failed to decode %s: %w", ErrInvalidKeyset, source, err)
 	}
 
 	handle, err := insecurecleartextkeyset.Read(keyset.NewBinaryReader(bytes.NewReader(serialized)))
 	if err != nil {
-		return nil, fmt.Errorf("%w: failed to parse %s: %w", ErrInvalidKeyset, p.path, err)
+		return nil, fmt.Errorf("%w: failed to parse %s: %w", ErrInvalidKeyset, source, err)
 	}
 
 	return handle, nil

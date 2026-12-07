@@ -171,6 +171,7 @@ func (s *ManagementService) agentToAPI(agent *models.Agent) (*managementv1.Unive
 		TlsSkipVerify:            agent.TLSSkipVerify,
 		Username:                 agent.Username.Reveal(),
 		UpdatedAt:                timestamppb.New(agent.UpdatedAt),
+		VaultPath:                pointer.GetString(agent.VaultPath),
 		Version:                  pointer.GetString(agent.Version),
 	}
 

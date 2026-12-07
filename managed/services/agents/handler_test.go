@@ -85,7 +85,7 @@ func TestCheckEnteredRunning(t *testing.T) {
 		return sqlmock.NewRows(agentColumns).AddRow(
 			agentID, string(models.PMMAgentType), "test-node", nil, nil, nil, nil, nil,
 			time.Now(), time.Now(), disabled, status, listenPort, nil, nil, false, nil,
-			nil, nil, nil, false, false, nil,
+			nil, nil, nil, false, false, nil, nil,
 			exporterOptions, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`,
 		)
 	}
@@ -243,6 +243,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil,                         // agent_password
 				false,                       // tls
 				false,                       // tls_skip_verify
+				nil,                         // vault_path
 				nil,                         // log_level
 				`{}`,                        // exporter_options
 				`{}`,                        // qan_options
@@ -299,6 +300,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil,                         // agent_password
 				false,                       // tls
 				false,                       // tls_skip_verify
+				nil,                         // vault_path
 				nil,                         // log_level
 				`{}`,                        // exporter_options
 				`{}`,                        // qan_options
@@ -355,6 +357,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil,                         // agent_password
 				false,                       // tls
 				false,                       // tls_skip_verify
+				nil,                         // vault_path
 				nil,                         // log_level
 				`{}`,                        // exporter_options
 				`{}`,                        // qan_options
@@ -411,6 +414,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil,                         // agent_password
 				false,                       // tls
 				false,                       // tls_skip_verify
+				nil,                         // vault_path
 				nil,                         // log_level
 				`{}`,                        // exporter_options
 				`{}`,                        // qan_options
@@ -437,7 +441,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil, nil, nil, nil, nil,
 				time.Now(), time.Now(),
 				false, "", 42000, nil, nil, false, nil,
-				nil, nil, nil, false, false, nil,
+				nil, nil, nil, false, false, nil, nil,
 				`{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`,
 			))
 
@@ -469,7 +473,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil, nil, nil, nil, nil,
 				time.Now(), time.Now(),
 				false, "", 42000, nil, nil, false, nil,
-				nil, nil, nil, false, false, nil,
+				nil, nil, nil, false, false, nil, nil,
 				`{"push_metrics": true}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`,
 			))
 
@@ -500,7 +504,7 @@ func TestCheckPortChanged(t *testing.T) {
 				nil, nil, nil, nil, nil,
 				time.Now(), time.Now(),
 				true, "", 42000, nil, nil, false, nil,
-				nil, nil, nil, false, false, nil,
+				nil, nil, nil, false, false, nil, nil,
 				`{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`,
 			))
 
@@ -559,7 +563,7 @@ func TestStateChanged(t *testing.T) {
 		return sqlmock.NewRows(agentColumns).AddRow(
 			agentID, string(agentType), nil, nil, "test-node", nil, nil, nil,
 			time.Now(), time.Now(), false, s.status.String(), s.listenPort, nil, nil, false, nil,
-			nil, nil, nil, false, false, nil,
+			nil, nil, nil, false, false, nil, nil,
 			s.exporterOptions, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`, `{}`,
 		)
 	}

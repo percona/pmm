@@ -398,6 +398,7 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 			ServiceID:         service.ServiceID,
 			Username:          existingAgent.Username.Reveal(),
 			Password:          existingAgent.Password.Reveal(),
+			VaultPath:         pointer.GetString(existingAgent.VaultPath),
 			TLS:               existingAgent.TLS,
 			TLSSkipVerify:     existingAgent.TLSSkipVerify,
 			MongoDBOptions:    existingAgent.MongoDBOptions,

@@ -73,15 +73,22 @@ type RotationParams struct {
 //
 // In HA, every other node must be stopped first (OtherHANodesStopped): only
 // this node's pmm-managed is restarted, and the other nodes cannot read values
-// encrypted with the new key until the key file is copied to them.
+// encrypted with the new key until they load the new keyset: from the key file
+// copied to them, or from Vault when encryption.KeyEnvVar gives it.
 func RotateEncryptionKey(sqlDB *sql.DB, params RotationParams) (int, error) {
 	keyPath := encryption.DefaultKeyPath()
+	inVault := os.Getenv(encryption.KeyEnvVar) != ""
+	keyset := keyPath
+	startOthers := fmt.Sprintf("copy %s to every other node and start them", keyPath)
+	if inVault {
+		keyset = "the keyset that " + encryption.KeyEnvVar + " gives"
+		startOthers = "then start the other nodes, which read the new keyset from Vault"
+	}
 	ha, _ := strconv.ParseBool(os.Getenv("PMM_HA_ENABLE"))
 	if ha && !params.OtherHANodesStopped {
 		return codeRotationFailed, fmt.Errorf("in HA mode, stop PMM Server on every other node first: rotation restarts only "+
 			"this node's pmm-managed, and the other nodes could not read values encrypted with the new key. "+
-			"Then run pmm-encryption-rotation --ha-other-nodes-stopped on this node, copy %s to every other node and start them",
-			keyPath)
+			"Then run pmm-encryption-rotation --ha-other-nodes-stopped on this node, %s", startOthers)
 	}
 
 	// sql.Open does not connect: fail on a wrong address or credentials before the keyset changes
@@ -96,17 +103,17 @@ func RotateEncryptionKey(sqlDB *sql.DB, params RotationParams) (int, error) {
 	if params.Prune && len(backups) != 0 && !params.MigrationBackupKeySaved {
 		return codeRotationFailed, fmt.Errorf("refusing to prune: it removes the keys that the migration backups %s are encrypted with. "+
 			"Copy %s somewhere safe first, then run pmm-encryption-rotation --prune --migration-backup-key-saved",
-			strings.Join(backups, ", "), keyPath)
+			strings.Join(backups, ", "), keyset)
 	}
 
-	provider := encryption.NewFileKeyProvider(keyPath)
+	provider := encryption.DefaultKeyProvider()
 
 	newKeyID, err := encryption.AddNewPrimaryKey(provider)
 	if err != nil {
 		return codeRotationFailed, fmt.Errorf("failed to add new encryption key: %w", err)
 	}
 	logrus.Infof("Added new primary encryption key %d", newKeyID)
-	if ha {
+	if ha && !inVault {
 		// whatever fails later, the restarted pmm-managed encrypts with the new key
 		defer logrus.Warnf("Copy %s to every other PMM Server node before starting them: they cannot read values encrypted with the new key.",
 			keyPath)
