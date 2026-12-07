@@ -10,17 +10,17 @@ PMM3 enables you to generate datasets straight from PMM UI. PMM 2.41 or older us
 
 PMM Dump access is restricted based on user roles:
 
-| User role | Can access PMM Dump | Can create datasets |
-|-----------|---------------------|---------------------|
-| Admin (with or without Grafana Admin) | Yes | Yes |
-| Editor with Grafana Admin | Yes | Yes  |
-| Editor without Grafana Admin | No | No |
-| Viewer with Grafana Admin | Yes | Yes  |
-| Viewer without Grafana Admin | No | No |
+| User role | Can access PMM Dump | Can create datasets | Can download datasets |
+|-----------|---------------------|---------------------|-----------------------|
+| Admin, with or without Grafana Admin | Yes | Yes | Yes |
+| Editor with Grafana Admin | Yes | Yes | Yes |
+| Editor without Grafana Admin | No | No | No |
+| Viewer with Grafana Admin | Yes | Yes | Yes |
+| Viewer without Grafana Admin | No | No | No |
 
 If you cannot see the **PMM Dump** option under **Help > Help Center** or receive access errors when trying to access it directly, check that your user account has the necessary permissions.
 
-When [label-based access control](../admin/roles/access-control/intro.md) is on, users whose roles limit the data they can see can't download datasets. A dataset holds all the data of the services it covers, whatever those roles allow. Service account tokens can't download datasets either while access control is on, because they have no user whose roles PMM can check.
+When [label-based access control](../admin/roles/access-control/intro.md) is on, you can download datasets only if none of your roles filter the data you see. A dataset includes all the data of its services, so it would show you data that your roles hide. Service account tokens can't download datasets either while access control is on, because they aren't linked to a user whose roles PMM can check.
 
 ## Dump contents
 
@@ -82,7 +82,11 @@ Enable the **Ignore load** option on the **PMM Dump > Export new datasheet** pag
 
 ### Access denied messages appear
 
-Your account lacks the permissions required for PMM Dump. Contact your administrator to request access.
+Your account doesn't have the permissions PMM Dump needs. What to do depends on what fails:
+
+- **You can't open PMM Dump:** ask your administrator for the Admin role or for Grafana Admin.
+- **You can create datasets but can't download them:** label-based access control is on and one of your roles filters the data you see. Ask your administrator for a role without label filters, or ask someone who has one to download the dataset.
+- **You use a service account token:** sign in as a user to download the dataset.
 
 ### Password prompt appears when importing a non-encrypted dump
 
