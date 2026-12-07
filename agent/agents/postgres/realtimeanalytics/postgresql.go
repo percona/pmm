@@ -36,7 +36,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/percona/pmm/agent/agents"
-	"github.com/percona/pmm/agent/agents/postgres/redact"
+	"github.com/percona/pmm/agent/utils/redact"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
 )
@@ -207,19 +207,8 @@ func (m *PostgreSQLRTA) Run(ctx context.Context) {
 // collectAndSend sends the collected sessions, and reports WAITING with the reason while collecting fails.
 func (m *PostgreSQLRTA) collectAndSend(ctx context.Context, warning string) {
 	queries, err := m.collect(ctx)
-	if err != nil {
-		if ctx.Err() != nil {
-			return
-		}
-
-		if m.failures.Failed(ctx, m.changes, fmt.Sprintf("Cannot collect sessions from PostgreSQL: %v", err)) {
-			m.l.Warnf("pg_stat_activity collection failed: %v", err)
-		}
+	if !m.failures.Report(ctx, m.changes, m.l, err, "Cannot collect sessions from PostgreSQL", warning) {
 		return
-	}
-
-	if m.failures.Succeeded(ctx, m.changes, warning) {
-		m.l.Info("pg_stat_activity collection works again")
 	}
 
 	if len(queries) == 0 {

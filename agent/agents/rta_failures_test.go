@@ -15,8 +15,11 @@
 package agents
 
 import (
+	"context"
+	"errors"
 	"testing"
 
+	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -27,18 +30,27 @@ func TestRTAFailures(t *testing.T) {
 	t.Parallel()
 
 	changes := make(chan Change, 10)
+	l := logrus.NewEntry(logrus.New())
+	failure := errors.New("connection refused")
 	var f RTAFailures
-	assert.False(t, f.Succeeded(t.Context(), changes, "warning"), "a success after successes changes nothing")
 
-	assert.True(t, f.Failed(t.Context(), changes, "Cannot collect operations from MongoDB: connection refused"))
-	assert.False(t, f.Failed(t.Context(), changes, "Cannot collect operations from MongoDB: connection refused"), "a failure is reported once")
-	assert.True(t, f.Succeeded(t.Context(), changes, "warning"))
-	assert.False(t, f.Succeeded(t.Context(), changes, "warning"))
+	assert.True(t, f.Report(t.Context(), changes, l, nil, "Cannot collect operations from MongoDB", "warning"))
+	assert.False(t, f.Report(t.Context(), changes, l, failure, "Cannot collect operations from MongoDB", "warning"))
+	assert.False(t, f.Report(t.Context(), changes, l, failure, "Cannot collect operations from MongoDB", "warning"))
+	assert.True(t, f.Report(t.Context(), changes, l, nil, "Cannot collect operations from MongoDB", "warning"))
+	assert.True(t, f.Report(t.Context(), changes, l, nil, "Cannot collect operations from MongoDB", "warning"))
 
+	// One change when collections start failing, one when they work again.
 	require.Len(t, changes, 2)
 	assert.Equal(t, Change{
 		Status:        inventoryv1.AgentStatus_AGENT_STATUS_WAITING,
 		StatusMessage: "Cannot collect operations from MongoDB: connection refused",
 	}, <-changes)
 	assert.Equal(t, Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, StatusMessage: "warning"}, <-changes)
+
+	// A collection that failed because the agent stops is not a failure.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	assert.False(t, f.Report(ctx, changes, l, failure, "Cannot collect operations from MongoDB", "warning"))
+	assert.Empty(t, changes)
 }

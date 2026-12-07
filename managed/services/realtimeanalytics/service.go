@@ -128,16 +128,11 @@ func (s *Service) ListServices(ctx context.Context, req *rtav1.ListServicesReque
 		default:
 		}
 
-		// Not offered for PMM Server's own database, as getRTAAgentTypeForService refuses it.
-		if svc.ServiceName == models.PMMServerPostgreSQLServiceName {
-			continue
-		}
-
-		visible, err := access.allows(dbWithCtx, svc)
+		offered, err := access.offers(dbWithCtx, svc)
 		if err != nil {
 			return nil, err
 		}
-		if !visible {
+		if !offered {
 			continue
 		}
 
@@ -236,34 +231,18 @@ func (s *Service) ListSessions(ctx context.Context, req *rtav1.ListSessionsReque
 				return nil, err
 			}
 
-			// Apply cluster filter if specified
-			if req.ClusterName != "" && service.Cluster != req.ClusterName {
-				continue
-			}
-
-			visible, err := access.allows(dbWithCtx, service)
+			listed, err := access.listsSession(dbWithCtx, service, req.ClusterName)
 			if err != nil {
 				return nil, err
 			}
-			if !visible {
+			if !listed {
 				continue
 			}
 
 			session := s.convertAgentToSession(agent, service)
-
-			// An RTA agent added through the inventory API before its pmm-agent reported a version can
-			// sit on a pmm-agent without the collector, which never reports a status for it.
-			if agent.PMMAgentID != nil {
-				pmmAgent, err := models.FindAgentByID(dbWithCtx, *agent.PMMAgentID)
-				if err != nil {
-					return nil, err
-				}
-
-				pmmAgentVersion := pointer.GetString(pmmAgent.Version)
-				if pmmAgentVersion != "" && !models.IsRTASupported(pmmAgentVersion, service.ServiceType) {
-					session.Status = rtav1.SessionStatus_SESSION_STATUS_ERROR
-					session.StatusMessage = models.RTANotSupportedMessage(service.ServiceName, service.ServiceID, pmmAgentVersion, service.ServiceType)
-				}
+			err = markUnsupported(dbWithCtx, session, agent, service)
+			if err != nil {
+				return nil, err
 			}
 
 			response.Sessions = append(response.Sessions, session)
@@ -275,6 +254,27 @@ func (s *Service) ListSessions(ctx context.Context, req *rtav1.ListSessionsReque
 	})
 
 	return response, nil
+}
+
+// markUnsupported marks the session as failed when its pmm-agent has no collector for the service type: an RTA agent
+// added through the inventory API before its pmm-agent reported a version can sit on one, which never reports a status.
+func markUnsupported(q *reform.Querier, session *rtav1.Session, agent *models.Agent, service *models.Service) error {
+	if agent.PMMAgentID == nil {
+		return nil
+	}
+
+	pmmAgent, err := models.FindAgentByID(q, *agent.PMMAgentID)
+	if err != nil {
+		return err
+	}
+
+	pmmAgentVersion := pointer.GetString(pmmAgent.Version)
+	if pmmAgentVersion != "" && !models.IsRTASupported(pmmAgentVersion, service.ServiceType) {
+		session.Status = rtav1.SessionStatus_SESSION_STATUS_ERROR
+		session.StatusMessage = models.RTANotSupportedMessage(service.ServiceName, service.ServiceID, pmmAgentVersion, service.ServiceType)
+	}
+
+	return nil
 }
 
 // StartSession starts Real-Time Analytics Session for a specified service (gRPC handler).
