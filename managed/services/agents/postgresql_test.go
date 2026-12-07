@@ -255,6 +255,23 @@ func (s *PostgresExporterConfigTestSuite) TestEnabledCollectors() {
 	s.Require().NotContains(actual.Args, "--no-collector.wal")
 }
 
+func (s *PostgresExporterConfigTestSuite) TestPMMServerPostgreSQLCollectors() {
+	s.pmmAgentVersion = version.MustParse("3.6.0")
+	s.postgresql.ServiceName = models.PMMServerPostgreSQLServiceName
+	s.exporter.PMMAgentID = new(models.PMMServerAgentID)
+	s.exporter.ExporterOptions = models.ExporterOptions{EnabledCollectors: []string{"stat_io"}}
+
+	actual, err := postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
+	s.Require().NotContains(actual.Args, "--collector.wal")
+	s.Require().Contains(actual.Args, "--collector.stat_io")
+
+	s.exporter.ExporterOptions.EnabledCollectors = []string{"wal"}
+	actual, err = postgresExporterConfig(s.node, nil, s.postgresql, s.exporter, exposeSecrets, s.pmmAgentVersion, "")
+	s.Require().NoError(err, "Failed to create exporter config")
+	s.Require().Contains(actual.Args, "--collector.wal")
+}
+
 func (s *PostgresExporterConfigTestSuite) TestDialTimeoutRemoteRDSDefault() {
 	s.exporter.ExporterOptions = models.ExporterOptions{}
 	s.exporter.AzureOptions = models.AzureOptions{}

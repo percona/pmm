@@ -39,8 +39,8 @@ var (
 	postgresMaxExporterConnsVersion      = version.MustParse("2.41.2-0")
 )
 
-// pmmEnabledPostgresExporterCollectors are the collectors that PMM runs, unless disabled, although postgres_exporter
-// doesn't by default.
+// pmmEnabledPostgresExporterCollectors are the collectors that PMM runs, unless disabled or on PMM Server's own
+// PostgreSQL, although postgres_exporter doesn't by default.
 var pmmEnabledPostgresExporterCollectors = []string{
 	// pg_wal_segments and pg_wal_size_bytes; pg_ls_waldir needs a superuser or a member of pg_monitor.
 	"wal",
@@ -115,9 +115,18 @@ func postgresExporterConfig(node, serviceNode *models.Node, service *models.Serv
 		args = append(args, "--web.telemetry-path="+exporter.ExporterOptions.MetricsPath)
 	}
 
+	pmmServerPostgreSQL := service.ServiceName == models.PMMServerPostgreSQLServiceName &&
+		pointer.GetString(exporter.PMMAgentID) == models.PMMServerAgentID
+
+	enabledCollectors := exporter.ExporterOptions.EnabledCollectors
+	// PMM Server's own PostgreSQL user is neither a superuser nor a member of pg_monitor.
+	if !pmmServerPostgreSQL {
+		enabledCollectors = slices.Concat(pmmEnabledPostgresExporterCollectors, enabledCollectors)
+	}
+
 	args = collectors.FilterOutCollectors("--collect.", args, exporter.ExporterOptions.DisabledCollectors)
 	args = append(args, collectors.PostgresExporterCollectorArgs(
-		slices.Concat(pmmEnabledPostgresExporterCollectors, exporter.ExporterOptions.EnabledCollectors),
+		enabledCollectors,
 		exporter.ExporterOptions.DisabledCollectors,
 		pmmAgentVersion,
 	)...)
@@ -134,8 +143,7 @@ func postgresExporterConfig(node, serviceNode *models.Node, service *models.Serv
 	dsnParams.DialTimeout = dbExporterDialTimeout(serviceNode, exporter)
 
 	env := []string{"DATA_SOURCE_NAME=" + exporter.DSN(service, dsnParams, nil, pmmAgentVersion)}
-	if passwordFile != "" && service.ServiceName == models.PMMServerPostgreSQLServiceName &&
-		pointer.GetString(exporter.PMMAgentID) == models.PMMServerAgentID {
+	if passwordFile != "" && pmmServerPostgreSQL {
 		env = passwordFileEnv(service, exporter, dsnParams, tdp, pmmAgentVersion, passwordFile)
 	}
 
