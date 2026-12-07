@@ -155,6 +155,7 @@ func TestConfigInheritedCredentials(t *testing.T) {
 	require.NoError(t, err)
 	pgParams := &models.PGParams{Addr: "127.0.0.1:5432", DBName: "pmm-managed", DBUsername: "pmm-managed"}
 	s := New("/etc/supervisord.d", &models.Params{VMParams: vmParams, PGParams: pgParams, HAParams: &models.HAParams{}})
+	s.secretExists = func(secrets.Name) bool { return false }
 	settings := &models.Settings{DataRetention: 30 * 24 * time.Hour}
 
 	// The programs inherit these from supervisord, so the files on disk must not hold them too.
