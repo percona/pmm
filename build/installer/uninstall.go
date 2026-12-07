@@ -12,6 +12,7 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 package main
 
 import (
@@ -60,19 +61,21 @@ func (i *installer) uninstall() error {
 		_ = i.run("systemctl", "disable", "--now", serviceName)
 	}
 
-	if err := os.Remove(unitPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	err := os.Remove(unitPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("removing %s: %w", unitPath, err)
 	}
 	_ = i.run("systemctl", "daemon-reload")
 
-	list, err := os.ReadFile(filepath.Join(stateDir, filesList)) //nolint:gosec
+	list, err := os.ReadFile(filepath.Join(stateDir, filesList))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("reading the installed files list: %w", err)
 	}
 
 	i.l.Info("Removing installed files")
-	for _, f := range strings.Fields(string(list)) {
-		if err = os.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	for f := range strings.FieldsSeq(string(list)) {
+		err = os.Remove(f)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			i.l.Warnf("Could not remove %s: %s", f, err)
 		}
 	}
@@ -83,7 +86,8 @@ func (i *installer) uninstall() error {
 	}, uninstallDirectories...)
 
 	for _, p := range paths {
-		if err = os.RemoveAll(p); err != nil {
+		err = os.RemoveAll(p)
+		if err != nil {
 			i.l.Warnf("Could not remove %s: %s", p, err)
 		}
 	}
@@ -94,11 +98,13 @@ func (i *installer) uninstall() error {
 	}
 
 	i.l.Warnf("Deleting %s", dataDir)
-	if err = os.RemoveAll(dataDir); err != nil {
+	err = os.RemoveAll(dataDir)
+	if err != nil {
 		return fmt.Errorf("removing %s: %w", dataDir, err)
 	}
 
-	if _, err = user.Lookup(pmmUser); err == nil {
+	_, err = user.Lookup(pmmUser)
+	if err == nil {
 		return i.run("userdel", pmmUser)
 	}
 

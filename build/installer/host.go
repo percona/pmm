@@ -12,6 +12,7 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 package main
 
 import (
@@ -19,6 +20,17 @@ import (
 	"io"
 	"strconv"
 	"strings"
+)
+
+// Oldest releases that ship glibc 2.34.
+const (
+	minUbuntu = 22
+	minDebian = 12
+	minAmazon = 2023
+	minFedora = 35
+	minEL     = 9
+	kib       = 1024
+	bufferKiB = 64
 )
 
 const (
@@ -89,16 +101,16 @@ func (o osInfo) major() int {
 func (o osInfo) minimumSupported() bool {
 	switch o.ID {
 	case "ubuntu":
-		return o.major() >= 22
+		return o.major() >= minUbuntu
 	case "debian":
-		return o.major() >= 12
+		return o.major() >= minDebian
 	case "amzn":
-		return o.major() >= 2023
+		return o.major() >= minAmazon
 	case "fedora":
-		return o.major() >= 35
+		return o.major() >= minFedora
 	default:
 		if o.family() == familyRHEL {
-			return o.major() >= 9
+			return o.major() >= minEL
 		}
 
 		return o.family() == familyDebian
@@ -133,7 +145,7 @@ func parseMemTotalKiB(r io.Reader) uint64 {
 // cpuHasFlag reports whether the first CPU listed in /proc/cpuinfo advertises the flag.
 func cpuHasFlag(r io.Reader, flag string) bool {
 	scanner := bufio.NewScanner(r)
-	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	scanner.Buffer(make([]byte, 0, bufferKiB*kib), kib*kib)
 
 	for scanner.Scan() {
 		key, value, ok := strings.Cut(scanner.Text(), ":")

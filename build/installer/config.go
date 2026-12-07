@@ -12,6 +12,7 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 package main
 
 import (
@@ -84,25 +85,30 @@ func (i *installer) installConfiguration() error {
 	i.l.Info("Installing configuration")
 
 	// The ansible tree is not packed into the component tarballs: the entrypoint runs scripts from it.
-	if err := copyTree(filepath.Join(i.opts.payloadDir, "assets", "ansible"), ansibleDir); err != nil {
+	err := copyTree(filepath.Join(i.opts.payloadDir, "assets", "ansible"), ansibleDir)
+	if err != nil {
 		return fmt.Errorf("installing %s: %w", ansibleDir, err)
 	}
 
-	if err := copyFile(filepath.Join(i.opts.payloadDir, "assets", "entrypoint.sh"), entrypointPath, 0o755); err != nil {
+	err = copyFile(filepath.Join(i.opts.payloadDir, "assets", "entrypoint.sh"), entrypointPath, modeDir)
+	if err != nil {
 		return err
 	}
 
 	for _, f := range roleFiles {
-		if err := copyFile(filepath.Join(ansibleDir, f.src), f.dst, f.mode); err != nil {
+		err := copyFile(filepath.Join(ansibleDir, f.src), f.dst, f.mode)
+		if err != nil {
 			return err
 		}
 	}
 
-	if err := os.WriteFile("/etc/supervisord.conf", []byte(supervisordConf), 0o644); err != nil { //nolint:gosec
+	err = os.WriteFile("/etc/supervisord.conf", []byte(supervisordConf), modeFile)
+	if err != nil {
 		return fmt.Errorf("writing supervisord.conf: %w", err)
 	}
 
-	if err := i.exposeNginx(); err != nil {
+	err = i.exposeNginx()
+	if err != nil {
 		return err
 	}
 
@@ -115,14 +121,16 @@ func (i *installer) installConfiguration() error {
 	}
 
 	for target, link := range links {
-		if err := replaceSymlink(target, link); err != nil {
+		err := replaceSymlink(target, link)
+		if err != nil {
 			return err
 		}
 	}
 
 	// An existing file is kept: pmm-managed fills it in.
 	if !fileExists("/etc/victoriametrics-promscrape.yml") {
-		if err := os.WriteFile("/etc/victoriametrics-promscrape.yml", nil, 0o664); err != nil { //nolint:gosec
+		err = os.WriteFile("/etc/victoriametrics-promscrape.yml", nil, modeGroupFile)
+		if err != nil {
 			return fmt.Errorf("creating the VictoriaMetrics scrape config: %w", err)
 		}
 	}
@@ -165,7 +173,8 @@ func (i *installer) exposeNginx() error {
 		return err
 	}
 
-	if err = os.WriteFile(confPath, []byte(conf), 0o644); err != nil { //nolint:gosec
+	err = os.WriteFile(confPath, []byte(conf), modeFile) //nolint:gosec
+	if err != nil {
 		return fmt.Errorf("writing %s: %w", confPath, err)
 	}
 
@@ -179,11 +188,13 @@ func copyFile(src, dst string, mode os.FileMode) error {
 	}
 	defer in.Close() //nolint:errcheck
 
-	if err = os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+	err = os.MkdirAll(filepath.Dir(dst), modeDir)
+	if err != nil {
 		return fmt.Errorf("creating the directory of %s: %w", dst, err)
 	}
 
-	if err = writeFile(in, dst, mode); err != nil {
+	err = writeFile(in, dst, mode)
+	if err != nil {
 		return fmt.Errorf("writing %s: %w", dst, err)
 	}
 
@@ -191,7 +202,8 @@ func copyFile(src, dst string, mode os.FileMode) error {
 }
 
 func copyTree(src, dst string) error {
-	if err := os.RemoveAll(dst); err != nil {
+	err := os.RemoveAll(dst)
+	if err != nil {
 		return err //nolint:wrapcheck
 	}
 
@@ -207,7 +219,7 @@ func copyTree(src, dst string) error {
 
 		target := filepath.Join(dst, rel)
 		if d.IsDir() {
-			return os.MkdirAll(target, 0o755) //nolint:wrapcheck
+			return os.MkdirAll(target, modeDir) //nolint:wrapcheck
 		}
 
 		info, err := d.Info()
@@ -220,15 +232,18 @@ func copyTree(src, dst string) error {
 }
 
 func replaceSymlink(target, link string) error {
-	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+	err := os.MkdirAll(filepath.Dir(link), modeDir)
+	if err != nil {
 		return fmt.Errorf("creating the directory of %s: %w", link, err)
 	}
 
-	if err := os.RemoveAll(link); err != nil {
+	err = os.RemoveAll(link)
+	if err != nil {
 		return fmt.Errorf("replacing %s: %w", link, err)
 	}
 
-	if err := os.Symlink(target, link); err != nil {
+	err = os.Symlink(target, link)
+	if err != nil {
 		return fmt.Errorf("linking %s: %w", link, err)
 	}
 

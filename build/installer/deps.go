@@ -12,9 +12,11 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 package main
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"slices"
@@ -32,9 +34,25 @@ var rhelPackages = []string{
 // Each entry lists the names a package has across Debian and Ubuntu releases, the first one the
 // release has is installed. The time_t transition renamed several of them (libssl3 to libssl3t64).
 var debianPackages = [][]string{
-	{"ansible-core"}, {"ca-certificates"}, {"curl"}, {"libgssapi-krb5-2"}, {"liblz4-1"}, {"libpam0g"}, {"libpcre2-8-0"},
-	{"libsystemd0"}, {"libuuid1"}, {"libxslt1.1"}, {"libzstd1"}, {"locales"}, {"openssl"}, {"passwd"},
-	{"procps"}, {"python3"}, {"tar"}, {"uuid-runtime"}, {"zlib1g"},
+	{"ansible-core"},
+	{"ca-certificates"},
+	{"curl"},
+	{"libgssapi-krb5-2"},
+	{"liblz4-1"},
+	{"libpam0g"},
+	{"libpcre2-8-0"},
+	{"libsystemd0"},
+	{"libuuid1"},
+	{"libxslt1.1"},
+	{"libzstd1"},
+	{"locales"},
+	{"openssl"},
+	{"passwd"},
+	{"procps"},
+	{"python3"},
+	{"tar"},
+	{"uuid-runtime"},
+	{"zlib1g"},
 	{"libldap2", "libldap-2.5-0"},
 	{"libreadline8", "libreadline8t64"},
 	{"libselinux1", "libselinux1t64"},
@@ -46,14 +64,16 @@ func (i *installer) installHostPackages() error {
 	switch i.facts.os.family() {
 	case familyRHEL:
 		tool := "dnf"
-		if _, err := exec.LookPath(tool); err != nil {
+		_, err := exec.LookPath(tool)
+		if err != nil {
 			tool = "yum"
 		}
 
 		return i.run(tool, append([]string{"-y", "install"}, withoutCurlIfPresent(rhelPackages)...)...)
 
 	case familyDebian:
-		if err := i.run("apt-get", "update"); err != nil {
+		err := i.run("apt-get", "update")
+		if err != nil {
 			return err
 		}
 
@@ -64,7 +84,8 @@ func (i *installer) installHostPackages() error {
 		packages = withoutCurlIfPresent(packages)
 
 		args := append([]string{"-y", "--no-install-recommends", "install"}, packages...)
-		if err = i.runEnv([]string{"DEBIAN_FRONTEND=noninteractive"}, "apt-get", args...); err != nil {
+		err = i.runEnv([]string{"DEBIAN_FRONTEND=noninteractive"}, "apt-get", args...)
+		if err != nil {
 			return err
 		}
 
@@ -76,7 +97,8 @@ func (i *installer) installHostPackages() error {
 
 // withoutCurlIfPresent leaves curl out when the host has one. On RHEL the stock curl-minimal conflicts with the curl package.
 func withoutCurlIfPresent(packages []string) []string {
-	if _, err := exec.LookPath("curl"); err != nil {
+	_, err := exec.LookPath("curl")
+	if err != nil {
 		return packages
 	}
 
@@ -84,7 +106,7 @@ func withoutCurlIfPresent(packages []string) []string {
 }
 
 func aptHasCandidate(name string) bool {
-	out, err := exec.Command("apt-cache", "policy", name).Output() //nolint:gosec
+	out, err := exec.CommandContext(context.Background(), "apt-cache", "policy", name).Output() //nolint:gosec
 	if err != nil {
 		return false
 	}
@@ -116,7 +138,7 @@ func resolveDebianPackages(choices [][]string, available func(string) bool) ([]s
 
 // ensureEnglishLocale generates en_US.UTF-8, which the PostgreSQL cluster is created with, as in the Docker image.
 func (i *installer) ensureEnglishLocale() error {
-	out, err := exec.Command("locale", "-a").Output()
+	out, err := exec.CommandContext(context.Background(), "locale", "-a").Output()
 	if err == nil && strings.Contains(strings.ToLower(string(out)), "en_us.utf8") {
 		return nil
 	}
@@ -128,7 +150,7 @@ func (i *installer) ensureEnglishLocale() error {
 
 // missingLibraries lists the shared libraries the dynamic linker cannot resolve for a binary.
 func (i *installer) missingLibraries(binary string) ([]string, error) {
-	cmd := exec.Command("ldd", binary) //nolint:gosec
+	cmd := exec.CommandContext(context.Background(), "ldd", binary) //nolint:gosec
 	cmd.Env = append(cmd.Environ(), "LD_LIBRARY_PATH="+ldLibraryPath)
 
 	out, err := cmd.CombinedOutput()

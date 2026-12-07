@@ -12,9 +12,12 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -25,13 +28,16 @@ import (
 )
 
 const (
-	serviceName = "pmm-server"
-	unitPath    = "/etc/systemd/system/pmm-server.service"
-	envDir      = "/etc/pmm-server"
-	envPath     = envDir + "/pmm-server.env"
-	readyURL    = "http://127.0.0.1:8080/v1/server/readyz"
-	readyWait   = 15 * time.Minute
-	maxRestarts = 3
+	defaultHTTPSPort = 443
+	serviceName      = "pmm-server"
+	unitPath         = "/etc/systemd/system/pmm-server.service"
+	envDir           = "/etc/pmm-server"
+	envPath          = envDir + "/pmm-server.env"
+	readyURL         = "http://127.0.0.1:8080/v1/server/readyz"
+	readyWait        = 15 * time.Minute
+	maxRestarts      = 3
+	pollInterval     = 5 * time.Second
+	requestTimeout   = 3 * time.Second
 )
 
 const unitTemplate = `[Unit]
@@ -83,7 +89,8 @@ PMM_ENABLE_UPDATES=false
 func (i *installer) installService() error {
 	i.l.Info("Installing the systemd service")
 
-	if err := os.MkdirAll(envDir, 0o755); err != nil {
+	err := os.MkdirAll(envDir, modeDir)
+	if err != nil {
 		return fmt.Errorf("creating %s: %w", envDir, err)
 	}
 
@@ -96,18 +103,20 @@ func (i *installer) installService() error {
 		content := envTemplate
 		if password := os.Getenv("PMM_ADMIN_PASSWORD"); password != "" {
 			if strings.ContainsAny(password, "\n\r") {
-				return fmt.Errorf("PMM_ADMIN_PASSWORD must not contain line breaks")
+				return errors.New("PMM_ADMIN_PASSWORD must not contain line breaks")
 			}
 			content += "PMM_ADMIN_PASSWORD=" + password + "\n"
 		}
 
 		// Holds the admin password, so only root reads it.
-		if err := os.WriteFile(envPath, []byte(content), 0o600); err != nil {
+		err = os.WriteFile(envPath, []byte(content), modeOwnerFile) //nolint:gosec
+		if err != nil {
 			return fmt.Errorf("writing %s: %w", envPath, err)
 		}
 	}
 
-	if err := os.WriteFile(unitPath, []byte(unitTemplate), 0o644); err != nil { //nolint:gosec
+	err = os.WriteFile(unitPath, []byte(unitTemplate), modeFile)
+	if err != nil {
 		return fmt.Errorf("writing %s: %w", unitPath, err)
 	}
 
@@ -118,10 +127,12 @@ func (i *installer) installService() error {
 func (i *installer) configureFirewall() {
 	port := fmt.Sprintf("%d/tcp", i.opts.httpsPort)
 
-	if _, err := exec.LookPath("firewall-cmd"); err == nil && exec.Command("firewall-cmd", "--state").Run() == nil { //nolint:gosec
+	_, err := exec.LookPath("firewall-cmd")
+	if err == nil && exec.CommandContext(context.Background(), "firewall-cmd", "--state").Run() == nil {
 		i.l.Infof("Opening %s in firewalld", port)
 
-		if err = i.run("firewall-cmd", "--permanent", "--add-port="+port); err == nil {
+		err = i.run("firewall-cmd", "--permanent", "--add-port="+port)
+		if err == nil {
 			err = i.run("firewall-cmd", "--reload")
 		}
 		if err != nil {
@@ -131,12 +142,14 @@ func (i *installer) configureFirewall() {
 		return
 	}
 
-	if _, err := exec.LookPath("ufw"); err == nil {
-		out, err := exec.Command("ufw", "status").Output() //nolint:gosec
+	_, err = exec.LookPath("ufw")
+	if err == nil {
+		out, err := exec.CommandContext(context.Background(), "ufw", "status").Output()
 		if err == nil && strings.Contains(string(out), "Status: active") {
 			i.l.Infof("Opening %s in ufw", port)
 
-			if err = i.run("ufw", "allow", port); err != nil {
+			err = i.run("ufw", "allow", port)
+			if err != nil {
 				i.l.Warnf("Could not open %s in ufw, open it manually: %s", port, err)
 			}
 
@@ -148,13 +161,13 @@ func (i *installer) configureFirewall() {
 }
 
 func serviceState() string {
-	out, _ := exec.Command("systemctl", "is-active", serviceName).Output() //nolint:gosec
+	out, _ := exec.CommandContext(context.Background(), "systemctl", "is-active", serviceName).Output()
 	return strings.TrimSpace(string(out))
 }
 
 // serviceRestarts is how often systemd restarted the service after a failure since it was started.
 func serviceRestarts() int {
-	out, err := exec.Command("systemctl", "show", serviceName, "--property=NRestarts", "--value").Output() //nolint:gosec
+	out, err := exec.CommandContext(context.Background(), "systemctl", "show", serviceName, "--property=NRestarts", "--value").Output()
 	if err != nil {
 		return 0
 	}
@@ -168,7 +181,7 @@ func serviceRestarts() int {
 }
 
 func (i *installer) waitReady() error {
-	client := &http.Client{Timeout: 3 * time.Second}
+	client := &http.Client{Timeout: requestTimeout}
 	deadline := time.Now().Add(readyWait)
 
 	for time.Now().Before(deadline) {
@@ -188,7 +201,7 @@ func (i *installer) waitReady() error {
 			return fmt.Errorf("the %s service keeps failing and was restarted %d times, see: journalctl -u %s", serviceName, restarts, serviceName)
 		}
 
-		time.Sleep(5 * time.Second)
+		time.Sleep(pollInterval)
 	}
 
 	return fmt.Errorf("PMM Server did not become ready within %s, see: journalctl -u %s and /srv/logs", readyWait, serviceName)
@@ -196,12 +209,13 @@ func (i *installer) waitReady() error {
 
 func (i *installer) printSummary() {
 	address := "<this-host>"
-	if host, err := os.Hostname(); err == nil {
+	host, err := os.Hostname()
+	if err == nil {
 		address = host
 	}
 
 	url := "https://" + address
-	if i.opts.httpsPort != 443 {
+	if i.opts.httpsPort != defaultHTTPSPort {
 		url += fmt.Sprintf(":%d", i.opts.httpsPort)
 	}
 

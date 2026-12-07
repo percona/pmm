@@ -12,9 +12,11 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -36,7 +38,7 @@ const (
 	stateDir      = "/var/lib/pmm-installer"
 	filesList     = "files.txt"
 	bundledLibDir = "/usr/lib/pmm-server"
-	// libpq and the extensions live with PostgreSQL, the rest of the libraries with the bundle.
+	// The path holds libpq and the extensions, which live with PostgreSQL, and the rest of the libraries.
 	ldLibraryPath  = "/usr/pgsql-18/lib:" + bundledLibDir
 	ansibleDir     = "/opt/ansible"
 	entrypointPath = "/opt/entrypoint.sh"
@@ -70,12 +72,13 @@ func (i *installer) run(name string, args ...string) error {
 func (i *installer) runEnv(env []string, name string, args ...string) error {
 	i.l.Debugf("Running %s %s", name, strings.Join(args, " "))
 
-	cmd := exec.Command(name, args...) //nolint:gosec
+	cmd := exec.CommandContext(context.Background(), name, args...) //nolint:gosec
 	cmd.Env = append(os.Environ(), env...)
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 
-	if err := cmd.Run(); err != nil {
+	err := cmd.Run()
+	if err != nil {
 		return fmt.Errorf("running %s: %w", name, err)
 	}
 
@@ -101,50 +104,60 @@ func (i *installer) install() error {
 	upgrading := fileExists(unitPath)
 	i.facts = gatherFacts(dataDir, ports, !upgrading)
 
-	if err = i.preflight(); err != nil {
+	err = i.preflight()
+	if err != nil {
 		return err
 	}
 
 	i.l.Info("Verifying the bundled components")
-	if err = i.m.verify(i.opts.payloadDir); err != nil {
+	err = i.m.verify(i.opts.payloadDir)
+	if err != nil {
 		return err
 	}
 
 	if !i.opts.skipDeps {
 		i.l.Info("Installing host packages")
-		if err = i.installHostPackages(); err != nil {
+		err = i.installHostPackages()
+		if err != nil {
 			return fmt.Errorf("installing host packages: %w", err)
 		}
 	}
 
 	if upgrading {
 		i.l.Info("Existing installation found, stopping PMM Server for the upgrade")
-		if err = i.run("systemctl", "stop", serviceName); err != nil {
+		err = i.run("systemctl", "stop", serviceName)
+		if err != nil {
 			return err
 		}
 	}
 
-	if err = i.ensureUser(); err != nil {
+	err = i.ensureUser()
+	if err != nil {
 		return err
 	}
 
-	if err = i.installComponents(); err != nil {
+	err = i.installComponents()
+	if err != nil {
 		return err
 	}
 
-	if err = i.installConfiguration(); err != nil {
+	err = i.installConfiguration()
+	if err != nil {
 		return err
 	}
 
-	if err = i.prepareDirectories(); err != nil {
+	err = i.prepareDirectories()
+	if err != nil {
 		return err
 	}
 
-	if err = i.verifyLibraries(); err != nil {
+	err = i.verifyLibraries()
+	if err != nil {
 		return err
 	}
 
-	if err = i.installService(); err != nil {
+	err = i.installService()
+	if err != nil {
 		return err
 	}
 
@@ -158,11 +171,13 @@ func (i *installer) install() error {
 	}
 
 	i.l.Info("Starting PMM Server, the first start initializes the databases and takes a few minutes")
-	if err = i.run("systemctl", "enable", "--now", serviceName); err != nil {
+	err = i.run("systemctl", "enable", "--now", serviceName)
+	if err != nil {
 		return err
 	}
 
-	if err = i.waitReady(); err != nil {
+	err = i.waitReady()
+	if err != nil {
 		return err
 	}
 
@@ -198,7 +213,8 @@ func (i *installer) preflight() error {
 }
 
 func (i *installer) ensureUser() error {
-	if _, err := user.Lookup(pmmUser); err == nil {
+	_, err := user.Lookup(pmmUser)
+	if err == nil {
 		return nil
 	}
 
@@ -248,7 +264,8 @@ func (i *installer) installClient(tarball string) ([]string, error) {
 	}
 	defer os.RemoveAll(tmp) //nolint:errcheck
 
-	if _, err = extractTarGz(tarball, tmp); err != nil {
+	_, err = extractTarGz(tarball, tmp)
+	if err != nil {
 		return nil, err
 	}
 
@@ -257,18 +274,21 @@ func (i *installer) installClient(tarball string) ([]string, error) {
 		return nil, fmt.Errorf("the client tarball must contain exactly one install_tarball script, found %d", len(script))
 	}
 
-	if err = i.runEnv([]string{"PMM_USER=" + pmmUser, "PMM_GROUP=root"}, script[0]); err != nil {
+	err = i.runEnv([]string{"PMM_USER=" + pmmUser, "PMM_GROUP=root"}, script[0])
+	if err != nil {
 		return nil, err
 	}
 
 	var files []string
 	for _, name := range []string{"pmm-admin", "pmm-agent"} {
 		link := filepath.Join("/usr/sbin", name)
-		if err = os.RemoveAll(link); err != nil {
+		err = os.RemoveAll(link)
+		if err != nil {
 			return nil, fmt.Errorf("replacing %s: %w", link, err)
 		}
 
-		if err = os.Symlink("/usr/local/percona/pmm/bin/"+name, link); err != nil {
+		err = os.Symlink("/usr/local/percona/pmm/bin/"+name, link)
+		if err != nil {
 			return nil, fmt.Errorf("linking %s: %w", link, err)
 		}
 		files = append(files, link)
@@ -292,18 +312,21 @@ func (i *installer) installClient(tarball string) ([]string, error) {
 func (i *installer) recordFiles(written []string) error {
 	list := filepath.Join(stateDir, filesList)
 
-	if err := os.MkdirAll(stateDir, 0o755); err != nil {
+	err := os.MkdirAll(stateDir, modeDir)
+	if err != nil {
 		return fmt.Errorf("creating %s: %w", stateDir, err)
 	}
 
-	if previous, err := os.ReadFile(list); err == nil { //nolint:gosec
+	previous, err := os.ReadFile(list) //nolint:gosec
+	if err == nil {
 		written = append(written, strings.Fields(string(previous))...)
 	}
 
 	slices.Sort(written)
 	written = slices.Compact(written)
 
-	if err := os.WriteFile(list, []byte(strings.Join(written, "\n")+"\n"), 0o644); err != nil { //nolint:gosec
+	err = os.WriteFile(list, []byte(strings.Join(written, "\n")+"\n"), modeFile) //nolint:gosec
+	if err != nil {
 		return fmt.Errorf("writing the installed files list: %w", err)
 	}
 
@@ -322,15 +345,18 @@ func (i *installer) prepareDirectories() error {
 	}
 
 	for _, d := range dataDirectories {
-		if err = os.MkdirAll(d.path, d.mode); err != nil {
+		err = os.MkdirAll(d.path, d.mode)
+		if err != nil {
 			return fmt.Errorf("creating %s: %w", d.path, err)
 		}
 
-		if err = os.Chmod(d.path, d.mode); err != nil {
+		err = os.Chmod(d.path, d.mode)
+		if err != nil {
 			return fmt.Errorf("setting the mode of %s: %w", d.path, err)
 		}
 
-		if err = os.Lchown(d.path, uid, 0); err != nil {
+		err = os.Lchown(d.path, uid, 0)
+		if err != nil {
 			return fmt.Errorf("changing the owner of %s: %w", d.path, err)
 		}
 	}
@@ -346,7 +372,7 @@ func (i *installer) prepareDirectories() error {
 				return err
 			}
 
-			return os.Lchown(path, uid, 0)
+			return os.Lchown(path, uid, 0) //nolint:gosec
 		})
 		if err != nil {
 			return fmt.Errorf("changing the owner of %s: %w", p, err)

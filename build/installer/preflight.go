@@ -12,9 +12,11 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 package main
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"os"
@@ -26,7 +28,7 @@ import (
 const (
 	minCPUCores = 4
 	// A machine sold as 8 GB reports somewhat less than 8 GiB.
-	minMemoryKiB = 7 * 1024 * 1024
+	minMemoryKiB = 7 * kib * kib
 	minDiskBytes = 100 << 30
 	gib          = 1 << 30
 )
@@ -68,22 +70,25 @@ func gatherFacts(dataDir string, ports []int, checkPorts bool) hostFacts {
 		cpuCores: runtime.NumCPU(),
 	}
 
-	if f, err := os.Open("/etc/os-release"); err == nil {
+	f, err := os.Open("/etc/os-release")
+	if err == nil {
 		facts.os = parseOSRelease(f)
 		_ = f.Close()
 	}
 
-	if f, err := os.Open("/proc/meminfo"); err == nil {
+	f, err = os.Open("/proc/meminfo")
+	if err == nil {
 		facts.memTotalKiB = parseMemTotalKiB(f)
 		_ = f.Close()
 	}
 
-	if f, err := os.Open("/proc/cpuinfo"); err == nil {
+	f, err = os.Open("/proc/cpuinfo")
+	if err == nil {
 		facts.sse42 = cpuHasFlag(f, "sse4_2")
 		_ = f.Close()
 	}
 
-	_, err := os.Stat("/run/systemd/system")
+	_, err = os.Stat("/run/systemd/system")
 	facts.systemd = err == nil
 
 	facts.freeDiskBytes = freeBytes(dataDir)
@@ -103,18 +108,20 @@ func gatherFacts(dataDir string, ports []int, checkPorts bool) hostFacts {
 // or on its closest existing parent when path does not exist yet.
 func freeBytes(path string) uint64 {
 	for path != "/" && path != "." {
-		if _, err := os.Stat(path); err == nil {
+		_, err := os.Stat(path)
+		if err == nil {
 			break
 		}
 		path = parentDir(path)
 	}
 
 	var st syscall.Statfs_t
-	if err := syscall.Statfs(path, &st); err != nil {
+	err := syscall.Statfs(path, &st)
+	if err != nil {
 		return 0
 	}
 
-	return uint64(st.Bavail) * uint64(st.Bsize) //nolint:gosec,unconvert
+	return uint64(st.Bavail) * uint64(st.Bsize) //nolint:unconvert
 }
 
 func parentDir(path string) string {
@@ -128,7 +135,7 @@ func parentDir(path string) string {
 }
 
 func portBusy(port int) bool {
-	ln, err := net.Listen("tcp", ":"+strconv.Itoa(port))
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", ":"+strconv.Itoa(port))
 	if err != nil {
 		return true
 	}
@@ -181,9 +188,9 @@ func runChecks(facts hostFacts, bundleArch string) []checkResult {
 	}
 
 	if facts.memTotalKiB >= minMemoryKiB {
-		add("Memory", statusOK, "%.1f GiB", float64(facts.memTotalKiB)/(1024*1024))
+		add("Memory", statusOK, "%.1f GiB", float64(facts.memTotalKiB)/(kib*kib))
 	} else {
-		add("Memory", statusWarn, "%.1f GiB found, 8 GiB recommended", float64(facts.memTotalKiB)/(1024*1024))
+		add("Memory", statusWarn, "%.1f GiB found, 8 GiB recommended", float64(facts.memTotalKiB)/(kib*kib))
 	}
 
 	if facts.freeDiskBytes >= minDiskBytes {

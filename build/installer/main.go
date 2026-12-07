@@ -17,6 +17,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -40,7 +41,8 @@ func main() {
 	l.Logger.SetOutput(os.Stderr)
 	l.Logger.SetFormatter(plainFormatter{})
 
-	if err := execute(l, os.Args[1:]); err != nil {
+	err := execute(l, os.Args[1:])
+	if err != nil {
 		l.Error(err)
 		os.Exit(1)
 	}
@@ -82,11 +84,11 @@ func execute(l *logrus.Entry, args []string) error {
 
 	fs := flag.NewFlagSet(command, flag.ContinueOnError)
 	fs.Usage = func() {
-		fmt.Fprintf(fs.Output(), usage, filepath.Base(exe))
+		_, _ = fmt.Fprintf(fs.Output(), usage, filepath.Base(exe))
 		fs.PrintDefaults()
 	}
 	fs.StringVar(&opts.payloadDir, "payload-dir", filepath.Dir(exe), "directory holding the manifest and the components")
-	fs.IntVar(&opts.httpsPort, "https-port", 443, "port PMM Server listens on for HTTPS, 443 or 8443 are the usual choices")
+	fs.IntVar(&opts.httpsPort, "https-port", defaultHTTPSPort, "port PMM Server listens on for HTTPS, 443 or 8443 are the usual choices")
 	fs.BoolVar(&opts.force, "force", false, "continue even if the system requirements are not met")
 	fs.BoolVar(&opts.skipDeps, "skip-deps", false, "do not install host packages, they must be present already")
 	fs.BoolVar(&opts.skipFW, "skip-firewall", false, "do not open the HTTPS port in an active firewall")
@@ -95,7 +97,8 @@ func execute(l *logrus.Entry, args []string) error {
 	fs.BoolVar(&opts.yes, "yes", false, "confirm --purge")
 	fs.BoolVar(&verbose, "verbose", false, "print the commands that are run")
 
-	if err = fs.Parse(args); err != nil {
+	err = fs.Parse(args)
+	if err != nil {
 		return err //nolint:wrapcheck
 	}
 
@@ -116,7 +119,7 @@ func execute(l *logrus.Entry, args []string) error {
 		return i.check()
 	case "uninstall":
 		if os.Geteuid() != 0 {
-			return fmt.Errorf("administrator access is required, run the installer with sudo")
+			return errors.New("administrator access is required, run the installer with sudo")
 		}
 		return i.uninstall()
 	default:

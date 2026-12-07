@@ -12,6 +12,7 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 package main
 
 import (
@@ -144,7 +145,7 @@ func TestManifest(t *testing.T) {
 
 	write(manifest{Version: "3.9.0"})
 	_, err = loadManifest(dir)
-	assert.EqualError(t, err, "bundle manifest is incomplete")
+	require.EqualError(t, err, "bundle manifest is incomplete")
 
 	_, err = loadManifest(t.TempDir())
 	assert.ErrorContains(t, err, "reading bundle manifest")

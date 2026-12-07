@@ -12,6 +12,7 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 package main
 
 import (
@@ -58,7 +59,8 @@ func loadManifest(dir string) (manifest, error) {
 		return m, fmt.Errorf("reading bundle manifest: %w", err)
 	}
 
-	if err = json.Unmarshal(data, &m); err != nil {
+	err = json.Unmarshal(data, &m)
+	if err != nil {
 		return m, fmt.Errorf("parsing bundle manifest: %w", err)
 	}
 
@@ -77,7 +79,8 @@ func fileSHA256(file string) (string, error) {
 	defer f.Close() //nolint:errcheck
 
 	h := sha256.New()
-	if _, err = io.Copy(h, f); err != nil {
+	_, err = io.Copy(h, f)
+	if err != nil {
 		return "", err //nolint:wrapcheck
 	}
 
@@ -134,7 +137,8 @@ func extractTarGz(file, root string) ([]string, error) {
 		}
 
 		target := filepath.Join(root, filepath.FromSlash(rel))
-		if err = extractEntry(tr, hdr, target, root); err != nil {
+		err = extractEntry(tr, hdr, target, root)
+		if err != nil {
 			return nil, fmt.Errorf("extracting '%s': %w", rel, err)
 		}
 
@@ -145,35 +149,39 @@ func extractTarGz(file, root string) ([]string, error) {
 }
 
 func extractEntry(tr *tar.Reader, hdr *tar.Header, target, root string) error {
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+	err := os.MkdirAll(filepath.Dir(target), modeDir)
+	if err != nil {
 		return err //nolint:wrapcheck
 	}
 
 	switch hdr.Typeflag {
 	case tar.TypeDir:
-		if st, err := os.Lstat(target); err == nil && st.IsDir() {
+		st, err := os.Lstat(target)
+		if err == nil && st.IsDir() {
 			return nil
 		}
-		return os.MkdirAll(target, hdr.FileInfo().Mode().Perm()|0o700) //nolint:wrapcheck
+		return os.MkdirAll(target, hdr.FileInfo().Mode().Perm()|modeOwnerDir) //nolint:wrapcheck
 
 	case tar.TypeReg:
 		return writeFile(tr, target, hdr.FileInfo().Mode()) //nolint:wrapcheck
 
 	case tar.TypeSymlink:
-		if err := os.RemoveAll(target); err != nil {
+		err := os.RemoveAll(target)
+		if err != nil {
 			return err //nolint:wrapcheck
 		}
 		return os.Symlink(hdr.Linkname, target) //nolint:wrapcheck
 
 	case tar.TypeLink:
 		source := filepath.Join(root, filepath.FromSlash(path.Clean("/"+hdr.Linkname)))
-		if err := os.RemoveAll(target); err != nil {
+		err := os.RemoveAll(target)
+		if err != nil {
 			return err //nolint:wrapcheck
 		}
 		return os.Link(source, target) //nolint:wrapcheck
 
 	default:
-		return fmt.Errorf("unsupported entry type %q", hdr.Typeflag)
+		return fmt.Errorf("unsupported entry type %d", hdr.Typeflag)
 	}
 }
 
@@ -184,16 +192,19 @@ func writeFile(r io.Reader, target string, mode os.FileMode) error {
 	}
 	defer os.Remove(tmp.Name()) //nolint:errcheck
 
-	if _, err = io.Copy(tmp, r); err != nil { //nolint:gosec
+	_, err = io.Copy(tmp, r)
+	if err != nil {
 		_ = tmp.Close()
 		return err //nolint:wrapcheck
 	}
 
-	if err = tmp.Close(); err != nil {
+	err = tmp.Close()
+	if err != nil {
 		return err //nolint:wrapcheck
 	}
 
-	if err = os.Chmod(tmp.Name(), mode.Perm()|(mode&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky))); err != nil {
+	err = os.Chmod(tmp.Name(), mode.Perm()|(mode&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky)))
+	if err != nil {
 		return err //nolint:wrapcheck
 	}
 

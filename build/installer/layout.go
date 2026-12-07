@@ -12,9 +12,18 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 package main
 
 import "os"
+
+const (
+	modeDir       os.FileMode = 0o755
+	modeFile      os.FileMode = 0o644
+	modeGroupFile os.FileMode = 0o664
+	modeOwnerDir  os.FileMode = 0o700
+	modeOwnerFile os.FileMode = 0o600
+)
 
 type dirSpec struct {
 	path string
