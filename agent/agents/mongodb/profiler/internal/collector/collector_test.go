@@ -386,8 +386,8 @@ func TestCollectorBacksOffWithoutSystemProfile(t *testing.T) {
 	<-time.After(8 * time.Second)
 	ctr.Stop()
 
-	// The shortest backoff delays, 0.5, 0.75, 1.125, 1.69 and 2.53 s, fit at most 6 attempts in 8 s.
-	assert.LessOrEqual(t, finds.Load(), int32(6))
+	// Waits of 1, 2 and 4 s fit 4 attempts in 8 s, one more is timing slack; a fixed 1 s wait makes 8.
+	assert.LessOrEqual(t, finds.Load(), int32(5))
 }
 
 // createDBWithoutSystemProfile creates the database with the profiler disabled, so it has no system.profile,

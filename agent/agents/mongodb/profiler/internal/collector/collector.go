@@ -28,14 +28,13 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
-
-	"github.com/percona/pmm/agent/utils/backoff"
 )
 
 const (
 	collectorChanCapacity = 100
-	backoffMinDelay       = time.Second
-	backoffMaxDelay       = 30 * time.Second
+	minRetryWait          = time.Second
+	maxRetryWait          = 30 * time.Second
+	retryWaitGrowth       = 2
 )
 
 var cursorTimeout = 3 * time.Second
@@ -140,7 +139,7 @@ func start(ctx context.Context, wg *sync.WaitGroup, client *mongo.Client, dbName
 	collection := client.Database(dbName).Collection("system.profile")
 
 	startTime := time.Now()
-	b := backoff.New(backoffMinDelay, backoffMaxDelay)
+	nextRetryWait := minRetryWait
 	firstTry := true
 	for {
 		// make a connection and collect data
@@ -154,12 +153,13 @@ func start(ctx context.Context, wg *sync.WaitGroup, client *mongo.Client, dbName
 			logger,
 			startTime,
 		)
-		retryWait := time.Second
+		retryWait := minRetryWait
 		// Only a cursor closed with nothing collected keeps startTime: back off while system.profile stays missing or empty.
 		if nextStartTime.Equal(startTime) {
-			retryWait = b.Delay()
+			retryWait = nextRetryWait
+			nextRetryWait = min(retryWaitGrowth*nextRetryWait, maxRetryWait)
 		} else {
-			b.Reset()
+			nextRetryWait = minRetryWait
 		}
 		startTime = nextStartTime
 
