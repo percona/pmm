@@ -16,7 +16,7 @@
 #   PMM_SERVER_BINARIES  Output of build-server-binaries: a tree rooted at / (directory or .tar.gz). Required.
 #   PMM_CLIENT_TARBALL   PMM Client binary tarball, as built by build-client-binary. Required.
 #   ARCH                 amd64 or arm64. Default: that of this machine.
-#   PMM_VERSION          Version to embed. Default: contents of the VERSION file.
+#   PMM_VERSION          Version to embed. Default: the VERSION file inside the PMM Client tarball.
 #   DOWNLOAD_CACHE       Directory that keeps the downloaded packages between builds.
 #                        Default: ${TMPDIR:-/tmp}/pmm-installer-cache.
 
@@ -47,7 +47,15 @@ case ${ARCH} in
     *) echo "ARCH must be amd64 or arm64, got ${ARCH}" >&2; exit 1 ;;
 esac
 
-version=${PMM_VERSION:-$(< "${repo_dir}/VERSION")}
+# The pmm repository has no VERSION file; the client tarball carries one.
+version=${PMM_VERSION:-}
+if [ -z "${version}" ]; then
+    version=$(tar -xzOf "${PMM_CLIENT_TARBALL}" --wildcards '*/VERSION' 2> /dev/null | head -n 1 || true)
+fi
+if [ -z "${version}" ]; then
+    echo "Cannot tell the version: set PMM_VERSION, for example PMM_VERSION=3.8.0" >&2
+    exit 1
+fi
 version=${version//\//-}
 
 # One source of truth for the versions: the Ansible roles the Docker image is built from.
