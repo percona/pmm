@@ -41,8 +41,10 @@ func refreshRetryWindowOpen(run *extensionsBootstrapRun, now time.Time) bool {
 }
 
 const (
-	bootstrapMongoDBUsername = "pmm"
-	createAdminUserStep      = "create_admin_user"
+	bootstrapMongoDBUsername    = "pmm"
+	automationMongoDBUsername   = "pmm_automation"
+	createAdminUserStep         = "create_admin_user"
+	createPmmAutomationUserStep = "create_pmm_automation_user"
 )
 
 var errAdminPasswordGone = errors.New("the administrator password is not stored")
@@ -288,6 +290,12 @@ func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (ma
 			return nil, err
 		}
 		return map[string]string{"username": secret.MongoDBUsername.Reveal(), "password": secret.MongoDBPassword.Reveal()}, nil
+	case createPmmAutomationUserStep:
+		secret, err := s.ensureBootstrapSecret(ctx, runID)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"username": secret.AutomationUsername.Reveal(), "password": secret.AutomationPassword.Reveal()}, nil
 	case createAdminUserStep:
 		secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, runID)
 		if errors.Is(err, models.ErrNotFound) {
@@ -332,20 +340,26 @@ func (s *Service) ensureBootstrapSecret(_ context.Context, runID string) (*model
 	return created, nil
 }
 
-// newBootstrapSecret generates a run's monitoring user password and keyFile.
+// newBootstrapSecret generates a run's monitoring and automation user passwords and keyFile.
 func newBootstrapSecret() (*models.OmBootstrapSecret, error) {
 	password, err := generateBootstrapSecret(bootstrapPasswordBytes)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate a password: %w", err)
+	}
+	automationPassword, err := generateBootstrapSecret(bootstrapPasswordBytes)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate the automation password: %w", err)
 	}
 	keyFile, err := generateBootstrapSecret(bootstrapKeyFileBytes)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate a keyFile: %w", err)
 	}
 	return &models.OmBootstrapSecret{
-		MongoDBUsername: bootstrapMongoDBUsername,
-		MongoDBPassword: models.OmMongoDBPassword(password),
-		KeyFile:         models.OmKeyFile(keyFile),
+		MongoDBUsername:    bootstrapMongoDBUsername,
+		MongoDBPassword:    models.OmMongoDBPassword(password),
+		AutomationUsername: automationMongoDBUsername,
+		AutomationPassword: models.OmAutomationPassword(automationPassword),
+		KeyFile:            models.OmKeyFile(keyFile),
 	}, nil
 }
 

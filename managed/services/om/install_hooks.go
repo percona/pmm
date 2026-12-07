@@ -95,7 +95,54 @@ func installOnSucceeded(tx *reform.TX, op *models.OmOperation) error {
 	if err != nil {
 		return err
 	}
+	err = recordInstallAutomationUser(tx, op, clusterID, runID)
+	if err != nil {
+		return err
+	}
 	return models.InsertInstallMarker(tx, installRecordID(op.ID, "marker"), clusterID, op.ID, runID)
+}
+
+// installAutomationPurpose is the om_secrets and om_owned_items purpose of the durable automation user
+// install creates, matching what import records so release and uninstall drop it the same way.
+const installAutomationPurpose = "automation"
+
+// recordInstallAutomationUser copies the run's automation credential into the durable om_secrets store and
+// records the automation user as an owned item a later release removes; idempotent on the owned item's id.
+func recordInstallAutomationUser(tx *reform.TX, op *models.OmOperation, clusterID, runID string) error {
+	if runID == "" {
+		return nil
+	}
+	itemID := installRecordID(op.ID, "automation_user")
+	existing := 0
+	err := tx.QueryRow("SELECT count(*) FROM om_owned_items WHERE id = $1", itemID).Scan(&existing)
+	if err != nil {
+		return err
+	}
+	if existing > 0 {
+		return nil
+	}
+	secret, err := models.FindOmBootstrapSecretByRunID(tx.Querier, runID)
+	if err != nil {
+		return fmt.Errorf("failed to read the bootstrap secret: %w", err)
+	}
+	replicaSetRef := installRecordID(op.ID, "replica_set")
+	clusterRef := clusterID
+	username := automationMongoDBUsername
+	automationSecret := &models.OmSecret{
+		Purpose: installAutomationPurpose, ClusterID: &clusterRef, ReplicaSetRef: &replicaSetRef,
+		Username: &username, Payload: models.OmSecretPayload(secret.AutomationPassword), Generation: models.OmSecretCurrent,
+	}
+	err = models.CreateOmSecret(tx.Querier, automationSecret)
+	if err != nil {
+		return err
+	}
+	item := &models.OmOwnedItem{
+		ID: itemID, ClusterID: clusterID, ReplicaSetRef: &replicaSetRef, Kind: "user",
+		NaturalKey: username, Action: models.OmOwnedCreated, Purpose: installAutomationPurpose,
+		State: models.OmOwnedPresent, OnRelease: models.OmOnReleaseRemove,
+		SecretID: &automationSecret.ID, CreatedByOperation: op.ID,
+	}
+	return tx.Insert(item)
 }
 
 // installRunID reads the om_bootstrap run id the bootstrap step recorded, for the install marker.
