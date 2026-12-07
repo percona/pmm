@@ -51,6 +51,10 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 - [PMM-15964](https://perconadev.atlassian.net/browse/PMM-15964): Fixed an issue where, on slow storage, PMM Server could stop with `pg_ctl: server does not shut down` on first start or during the PostgreSQL 14 to 18 upgrade. PMM Server now waits up to 10 minutes for its built-in PostgreSQL to start or stop.
 
+- [PMM-15901](https://perconadev.atlassian.net/browse/PMM-15901): Fixed an issue where the [Node Summary](../reference/dashboards/dashboard-node-summary.md) dashboard could show information about the wrong node, or miss some of its services. The dashboard now correctly shows the system details of the node you select instead of PMM Server, and lists all its monitored services, including arbiters, ProxySQL and Valkey, with whether each one is up or down. It also has new **Disk Operations** and **Disk IO Utilization** panels, so you can spot when the node's disks are overloaded.
+
+- [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed the **Queued Operations** and **Reads & Writes** panels on the [MongoDB Router Summary](../reference/dashboards/dashboard-mongodb-router-summary.md) dashboard showing no data for mongos routers on MongoDB 8.1 and later. On these versions, the panels now show the operations queued and running at the router's normal-priority ingress admission queue.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
