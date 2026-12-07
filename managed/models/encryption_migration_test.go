@@ -76,8 +76,8 @@ func TestMigrateEncryption(t *testing.T) {
 	now := time.Now()
 	_, err = sqlDB.ExecContext(
 		t.Context(),
-		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) "+
-			"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2)",
+		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, environment, created_at, updated_at) "+
+			"VALUES ('N1', 'generic', 'name', '', '', '', '', '', $1, $2)",
 		now, now,
 	)
 	require.NoError(t, err)
@@ -198,8 +198,8 @@ func TestMigrateEncryptionWrongKey(t *testing.T) {
 
 	now := time.Now()
 	_, err = sqlDB.ExecContext(t.Context(),
-		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) "+
-			"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2)", now, now)
+		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, environment, created_at, updated_at) "+
+			"VALUES ('N1', 'generic', 'name', '', '', '', '', '', $1, $2)", now, now)
 	require.NoError(t, err)
 	// PMM 3.x wrote pmm-agent rows back decrypted, so only other agent types
 	// are known to hold ciphertext in recorded columns
@@ -304,8 +304,8 @@ func TestMigrateEncryptionStackedLayers(t *testing.T) {
 
 	now := time.Now()
 	_, err = sqlDB.ExecContext(t.Context(),
-		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) "+
-			"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2)", now, now)
+		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, environment, created_at, updated_at) "+
+			"VALUES ('N1', 'generic', 'name', '', '', '', '', '', $1, $2)", now, now)
 	require.NoError(t, err)
 	for id, stored := range map[string]string{
 		"repairable": layer(current, layer(oldKey, tlsKey)),
@@ -355,8 +355,8 @@ func TestMigrateEncryptionConcurrency(t *testing.T) {
 
 	updatedAt := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
 	_, err := sqlDB.ExecContext(t.Context(),
-		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) "+
-			"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2)", updatedAt, updatedAt)
+		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, environment, created_at, updated_at) "+
+			"VALUES ('N1', 'generic', 'name', '', '', '', '', '', $1, $2)", updatedAt, updatedAt)
 	require.NoError(t, err)
 	//nolint:dupword
 	_, err = sqlDB.ExecContext(t.Context(),
@@ -413,8 +413,8 @@ func TestMigrateEncryptionBackup(t *testing.T) {
 
 	now := time.Now()
 	_, err := sqlDB.ExecContext(t.Context(),
-		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) "+
-			"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2)", now, now)
+		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, environment, created_at, updated_at) "+
+			"VALUES ('N1', 'generic', 'name', '', '', '', '', '', $1, $2)", now, now)
 	require.NoError(t, err)
 	//nolint:dupword
 	_, err = sqlDB.ExecContext(t.Context(),
@@ -494,8 +494,8 @@ func TestMigrateEncryptionAfterOlderVersion(t *testing.T) {
 
 	now := time.Now()
 	_, err = sqlDB.ExecContext(t.Context(),
-		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) "+
-			"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2)", now, now)
+		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, environment, created_at, updated_at) "+
+			"VALUES ('N1', 'generic', 'name', '', '', '', '', '', $1, $2)", now, now)
 	require.NoError(t, err)
 	//nolint:dupword
 	_, err = sqlDB.ExecContext(t.Context(),
@@ -560,8 +560,8 @@ func TestMigrateEncryptionAfterKeyLoss(t *testing.T) {
 	require.NoError(t, err)
 	now := time.Now()
 	_, err = sqlDB.ExecContext(t.Context(),
-		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) "+
-			"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2)", now, now)
+		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, environment, created_at, updated_at) "+
+			"VALUES ('N1', 'generic', 'name', '', '', '', '', '', $1, $2)", now, now)
 	require.NoError(t, err)
 	_, err = sqlDB.ExecContext(t.Context(),
 		`INSERT INTO agents (agent_id, agent_type, runs_on_node_id, disabled, status, created_at, updated_at, tls, tls_skip_verify) `+
@@ -628,8 +628,8 @@ func TestMigrateEncryptionValkeyTLS(t *testing.T) {
 
 	now := time.Now()
 	_, err = sqlDB.ExecContext(t.Context(),
-		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) "+
-			"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2)", now, now)
+		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, environment, created_at, updated_at) "+
+			"VALUES ('N1', 'generic', 'name', '', '', '', '', '', $1, $2)", now, now)
 	require.NoError(t, err)
 	_, err = sqlDB.ExecContext(t.Context(),
 		`INSERT INTO agents (agent_id, agent_type, runs_on_node_id, disabled, status, created_at, updated_at, tls, tls_skip_verify) `+
@@ -810,8 +810,8 @@ func TestMigrateEncryptionEnvelopeLookAlike(t *testing.T) {
 			`UPDATE settings SET settings = settings || '{"encrypted_items": ["pmm-managed.agents.password"]}'::jsonb`)
 		require.NoError(t, err)
 		_, err = sqlDB.ExecContext(t.Context(),
-			"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) "+
-				"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2)", now, now)
+			"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, environment, created_at, updated_at) "+
+				"VALUES ('N1', 'generic', 'name', '', '', '', '', '', $1, $2)", now, now)
 		require.NoError(t, err)
 		_, err = sqlDB.ExecContext(t.Context(),
 			`INSERT INTO agents (agent_id, agent_type, runs_on_node_id, disabled, status, created_at, updated_at, tls, tls_skip_verify) `+

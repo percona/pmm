@@ -68,10 +68,20 @@ func setupDB(t *testing.T, sqlDB *sql.DB) error {
 func insertExporter(t *testing.T, sqlDB *sql.DB, id, password, mysqlOptions string) {
 	t.Helper()
 
+	// The environment column has no default, and the schemas of older versions have no such column.
+	var withEnvironment bool
+	err := sqlDB.QueryRowContext(t.Context(),
+		"SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'nodes' AND column_name = 'environment')").Scan(&withEnvironment)
+	require.NoError(t, err)
+	query := "INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) " +
+		"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2) ON CONFLICT DO NOTHING"
+	if withEnvironment {
+		query = "INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, environment, created_at, updated_at) " +
+			"VALUES ('N1', 'generic', 'name', '', '', '', '', '', $1, $2) ON CONFLICT DO NOTHING"
+	}
+
 	now := time.Now()
-	_, err := sqlDB.ExecContext(t.Context(),
-		"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) "+
-			"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2) ON CONFLICT DO NOTHING", now, now)
+	_, err = sqlDB.ExecContext(t.Context(), query, now, now)
 	require.NoError(t, err)
 	_, err = sqlDB.ExecContext(t.Context(),
 		`INSERT INTO agents (agent_id, agent_type, runs_on_node_id, disabled, status, created_at, updated_at, tls, tls_skip_verify) `+

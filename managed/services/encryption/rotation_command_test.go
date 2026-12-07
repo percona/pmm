@@ -156,8 +156,8 @@ func TestRotateEncryptionKeyCommand(t *testing.T) {
 		require.NoError(t, err)
 		now := time.Now()
 		_, err = sqlDB.ExecContext(t.Context(),
-			"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, created_at, updated_at) "+
-				"VALUES ('N1', 'generic', 'name', '', '', '', '', $1, $2)", now, now)
+			"INSERT INTO nodes (node_id, node_type, node_name, distro, node_model, az, address, environment, created_at, updated_at) "+
+				"VALUES ('N1', 'generic', 'name', '', '', '', '', '', $1, $2)", now, now)
 		require.NoError(t, err)
 		_, err = sqlDB.ExecContext(t.Context(),
 			`INSERT INTO agents (agent_id, agent_type, password, runs_on_node_id, disabled, status, created_at, updated_at, tls, tls_skip_verify) `+
