@@ -19,6 +19,7 @@ const pmmAgentNode = (
   address: '',
   isPmmServerNode,
   isPmmInternalNode: false,
+  isPmmProtectedNode: false,
   status: ServiceStatus.up,
   customLabels: {},
   services: [],

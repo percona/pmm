@@ -24,6 +24,7 @@ const NODE: Omit<ManagedNode, 'nodeId' | 'nodeName' | 'agents'> = {
   address: '',
   isPmmServerNode: false,
   isPmmInternalNode: false,
+  isPmmProtectedNode: false,
   status: ServiceStatus.up,
   customLabels: {},
   services: [],

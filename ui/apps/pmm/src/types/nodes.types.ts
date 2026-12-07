@@ -37,6 +37,8 @@ export interface ManagedNode {
   isPmmServerNode: boolean;
   // Nodes PMM Server runs for itself; the add-service node picker leaves them out
   isPmmInternalNode?: boolean;
+  // Provisioned by a PMM deployment for itself, e.g. an HA PMM Client pod
+  isPmmProtectedNode: boolean;
   agents: ManagedAgent[];
   services: NodeService[];
   // The node's other scalar attributes, keyed as the API names them

@@ -1,4 +1,7 @@
-import { buildTableUrlParamKeys } from '@percona/peak-ui';
+import {
+  buildTableUrlParamKeys,
+  type MRT_RowSelectionState,
+} from '@percona/peak-ui';
 import {
   PMM_INVENTORY_PATH,
   PMM_INVENTORY_SERVICES_PATH,
@@ -34,14 +37,22 @@ export const isAgentFailed = (agent: ManagedAgent) =>
   !isAgentRunning(agent) &&
   !(agent.disabled && agent.status === AgentStatus.done);
 
-export const getAgentsMonitoringStatus = (agents: ManagedAgent[]) => {
+// RTA agents run only during an on-demand session, which reports its own status
+const RTA_AGENT_TYPES: AgentType[] = [
+  AgentType.rtaMongodbAgent,
+  AgentType.rtaMysqlAgent,
+];
+
+export const getAgentsMonitoringStatus = (allAgents: ManagedAgent[]) => {
+  const agents = allAgents.filter(
+    (agent) => !RTA_AGENT_TYPES.includes(agent.agentType)
+  );
+
   if (agents.some(isAgentFailed)) {
     return MonitoringStatus.failed;
   }
 
-  const disabledAgents = agents.filter(
-    (agent) => agent.disabled && agent.agentType !== AgentType.rtaMongodbAgent
-  );
+  const disabledAgents = agents.filter((agent) => agent.disabled);
 
   // pg_stat_statements is disabled on purpose when pg_stat_monitor is used
   if (
@@ -106,6 +117,25 @@ export const getServiceQanUrl = ({
 
 export const getEditServiceUrl = (serviceId: string) =>
   `${PMM_INVENTORY_SERVICES_PATH}/${serviceId}/edit`;
+
+// The table keeps a selected row once it can't be selected, e.g. after a
+// refetch reports that PMM protects a node; returns the same selection if none
+export const keepSelectableRows = <T>(
+  selection: MRT_RowSelectionState,
+  rows: T[],
+  getRowId: (row: T) => string,
+  canSelect: (row: T) => boolean
+): MRT_RowSelectionState => {
+  const unselectable = new Set(
+    rows.filter((row) => !canSelect(row)).map(getRowId)
+  );
+
+  return Object.keys(selection).some((rowId) => unselectable.has(rowId))
+    ? Object.fromEntries(
+        Object.entries(selection).filter(([rowId]) => !unselectable.has(rowId))
+      )
+    : selection;
+};
 
 export const toLabelTags = (labels: Record<string, string>) =>
   Object.entries(labels)

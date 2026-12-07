@@ -14,6 +14,7 @@ const node = (
   address: '',
   isPmmServerNode: false,
   isPmmInternalNode: false,
+  isPmmProtectedNode: false,
   status: ServiceStatus.up,
   customLabels: {},
   services: [],
