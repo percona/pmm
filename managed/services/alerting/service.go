@@ -620,8 +620,8 @@ func convertTemplate(l *logrus.Entry, template models.Template, at *alert.Templa
 }
 
 // applyMultiExpressionFields fills the multi-query fields (queries/expressions/condition)
-// from a template that was parsed at collect time. A nil or single-expression at has
-// nothing to fill.
+// and the override scopes from a template that was parsed at collect time. A nil or
+// single-expression at has nothing to fill.
 func applyMultiExpressionFields(t *alerting.Template, at *alert.Template) {
 	if at == nil || !at.UsesMultipleExpressions() {
 		return
@@ -645,6 +645,15 @@ func applyMultiExpressionFields(t *alerting.Template, at *alert.Template) {
 	t.Queries = queries
 	t.Expressions = expressions
 	t.Condition = at.Condition
+
+	// Override scopes are kept only in the template's YAML, not in its stored params.
+	for _, param := range at.OverridableParams() {
+		for _, def := range t.Params {
+			if def.Name == param.Name {
+				def.AllowedScopes = thresholdScopesToAPI(param.GetOverrideScopes())
+			}
+		}
+	}
 }
 
 func convertParamDefinitions(l *logrus.Entry, params models.AlertExprParamsDefinitions) []*alerting.ParamDefinition {

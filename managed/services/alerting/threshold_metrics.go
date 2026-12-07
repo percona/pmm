@@ -242,10 +242,9 @@ func loadThresholdInventory(q *reform.Querier, overrides []*models.AlertRuleThre
 		case models.ThresholdScopeService:
 			serviceIDs = append(serviceIDs, override.Target)
 		case models.ThresholdScopeCluster:
-			// Cluster scope needs services looked up by cluster label, which arrives
-			// with the service/cluster increment. Until then such a row cannot be
-			// created through the API, and one inserted directly resolves to nothing
-			// and is simply inert.
+			// Cluster scope needs services looked up by cluster label, which is not
+			// done yet. Such a row cannot be created through the API, and one inserted
+			// directly resolves to nothing and is simply inert.
 		}
 
 		// do not add `default:` to make exhaustive linter do its job

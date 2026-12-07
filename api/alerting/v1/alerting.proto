@@ -50,9 +50,11 @@ message ParamDefinition {
     StringParamDefinition string = 7;
   }
   // Whether this parameter's threshold can be overridden per target without editing the
-  // rule. Only set for templates that support it; the scopes it may be set at are
-  // reported per rule by ListThresholds.
+  // rule. Only set for templates that support it.
   bool overridable = 8;
+  // Scopes a rule created from this template accepts overrides at. Empty when the
+  // parameter is not overridable.
+  repeated ThresholdScope allowed_scopes = 9;
 }
 
 // TemplateSource defines template source.
@@ -235,14 +237,13 @@ message CreateRuleResponse {
 
 // ThresholdScope says what a threshold override's target refers to.
 //
-// Only THRESHOLD_SCOPE_NODE is implemented. The schema and the resolver carry service and
-// cluster already, but every RPC rejects them with Unimplemented for now.
+// Node and service are implemented. Every RPC rejects cluster with Unimplemented for now.
 enum ThresholdScope {
   // Treated as node.
   THRESHOLD_SCOPE_UNSPECIFIED = 0;
   // Target is a Node ID.
   THRESHOLD_SCOPE_NODE = 1;
-  // Target is a Service ID. Not implemented yet.
+  // Target is a Service ID.
   THRESHOLD_SCOPE_SERVICE = 2;
   // Target is a cluster label value. Not implemented yet.
   THRESHOLD_SCOPE_CLUSTER = 3;
@@ -271,6 +272,8 @@ message Threshold {
   ThresholdScope scope = 8;
   // Target the effective override was set on. Empty when not overridden.
   string target = 9;
+  // Scopes this parameter of this rule accepts overrides at.
+  repeated ThresholdScope allowed_scopes = 10;
 }
 
 message ListThresholdsRequest {

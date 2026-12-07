@@ -385,6 +385,43 @@ func TestConvertTemplate(t *testing.T) {
 		assert.Equal(t, "C", dto.Condition)
 	})
 
+	t.Run("reports the scopes an overridable parameter accepts", func(t *testing.T) {
+		t.Parallel()
+
+		for _, tc := range []struct {
+			file   string
+			scopes []alerting.ThresholdScope
+		}{
+			{
+				file: "postgresql_too_many_connections.yml",
+				scopes: []alerting.ThresholdScope{
+					alerting.ThresholdScope_THRESHOLD_SCOPE_SERVICE,
+					alerting.ThresholdScope_THRESHOLD_SCOPE_CLUSTER,
+				},
+			},
+			{
+				// No override_scopes means node.
+				file:   "node_high_cpu_load.yml",
+				scopes: []alerting.ThresholdScope{alerting.ThresholdScope_THRESHOLD_SCOPE_NODE},
+			},
+			{file: "mongodb_dbpath_disk_space.yml"},
+		} {
+			b, err := os.ReadFile(filepath.Join("..", "..", "data", "alerting-templates", tc.file))
+			require.NoError(t, err)
+
+			tm := parse(t, string(b))
+			at, err := parseAlertTemplate(tm.Yaml)
+			require.NoError(t, err)
+
+			dto, err := convertTemplate(logrus.WithField("test", t.Name()), tm, at)
+			require.NoError(t, err)
+
+			require.Len(t, dto.Params, 1, tc.file)
+			assert.Equal(t, tc.scopes != nil, dto.Params[0].Overridable, tc.file)
+			assert.Equal(t, tc.scopes, dto.Params[0].AllowedScopes, tc.file)
+		}
+	})
+
 	t.Run("exposes ClickHouse datasource and reducer", func(t *testing.T) {
 		t.Parallel()
 

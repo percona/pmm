@@ -287,9 +287,9 @@ func TestCollectOverridableParams(t *testing.T) {
 func TestBuiltInOverridableTemplates(t *testing.T) {
 	t.Parallel()
 
-	// Only node scope resolves so far, so a template qualifies when it is
-	// multi-expression and its result carries a node_name label.
-	want := []string{"pmm_node_high_cpu_load", "pmm_qan_slow_queries"}
+	// A template qualifies when it is multi-expression and its result carries the label
+	// its scopes join on: node_name for node, service_name for service and cluster.
+	want := []string{"pmm_node_high_cpu_load", "pmm_postgresql_too_many_connections", "pmm_qan_slow_queries"}
 
 	files, err := filepath.Glob(filepath.Join("..", "..", "data", "alerting-templates", "*.yml"))
 	require.NoError(t, err)

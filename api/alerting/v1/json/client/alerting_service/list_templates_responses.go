@@ -1024,9 +1024,12 @@ type ListTemplatesOKBodyTemplatesItems0ParamsItems0 struct {
 	Type *string `json:"type,omitempty"`
 
 	// Whether this parameter's threshold can be overridden per target without editing the
-	// rule. Only set for templates that support it; the scopes it may be set at are
-	// reported per rule by ListThresholds.
+	// rule. Only set for templates that support it.
 	Overridable bool `json:"overridable,omitempty"`
+
+	// Scopes a rule created from this template accepts overrides at. Empty when the
+	// parameter is not overridable.
+	AllowedScopes []*string `json:"allowed_scopes"`
 
 	// bool
 	Bool *ListTemplatesOKBodyTemplatesItems0ParamsItems0Bool `json:"bool,omitempty"`
@@ -1047,6 +1050,10 @@ func (o *ListTemplatesOKBodyTemplatesItems0ParamsItems0) Validate(formats strfmt
 	}
 
 	if err := o.validateType(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateAllowedScopes(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -1156,6 +1163,45 @@ func (o *ListTemplatesOKBodyTemplatesItems0ParamsItems0) validateType(formats st
 	// value enum
 	if err := o.validateTypeEnum("type", "body", *o.Type); err != nil {
 		return err
+	}
+
+	return nil
+}
+
+var listTemplatesOkBodyTemplatesItems0ParamsItems0AllowedScopesItemsEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["THRESHOLD_SCOPE_UNSPECIFIED","THRESHOLD_SCOPE_NODE","THRESHOLD_SCOPE_SERVICE","THRESHOLD_SCOPE_CLUSTER"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		listTemplatesOkBodyTemplatesItems0ParamsItems0AllowedScopesItemsEnum = append(listTemplatesOkBodyTemplatesItems0ParamsItems0AllowedScopesItemsEnum, v)
+	}
+}
+
+func (o *ListTemplatesOKBodyTemplatesItems0ParamsItems0) validateAllowedScopesItemsEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, listTemplatesOkBodyTemplatesItems0ParamsItems0AllowedScopesItemsEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *ListTemplatesOKBodyTemplatesItems0ParamsItems0) validateAllowedScopes(formats strfmt.Registry) error {
+	if swag.IsZero(o.AllowedScopes) { // not required
+		return nil
+	}
+
+	for i := 0; i < len(o.AllowedScopes); i++ {
+		if swag.IsZero(o.AllowedScopes[i]) { // not required
+			continue
+		}
+
+		// value enum
+		if err := o.validateAllowedScopesItemsEnum("allowed_scopes"+"."+strconv.Itoa(i), "body", *o.AllowedScopes[i]); err != nil {
+			return err
+		}
+
 	}
 
 	return nil
