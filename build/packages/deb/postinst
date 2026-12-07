@@ -9,6 +9,7 @@ fi
 
 case "$1" in
     configure)
+        chown root:pmm-agent /usr/local/percona
         chown root:root /usr/local/percona/pmm
         chown -R root:root /usr/local/percona/pmm/bin /usr/local/percona/pmm/exporters /usr/local/percona/pmm/tools
         install -d -m 0755 -o pmm-agent -g pmm-agent /usr/local/percona/pmm/config
