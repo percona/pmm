@@ -165,8 +165,8 @@ func TestAgent(t *testing.T) {
 
 	t.Run("DSN", func(t *testing.T) {
 		agent := &models.Agent{
-			Username:          new("username"),
-			Password:          new("s3cur3 p@$$w0r4."),
+			Username:          new(models.AgentUsername("username")),
+			Password:          new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 			ExporterOptions:   models.ExporterOptions{},
 			QANOptions:        models.QANOptions{},
 			MongoDBOptions:    models.MongoDBOptions{},
@@ -202,8 +202,8 @@ func TestAgent(t *testing.T) {
 
 	t.Run("DSN socket", func(t *testing.T) {
 		agent := &models.Agent{
-			Username:        new("username"),
-			Password:        new("s3cur3 p@$$w0r4."),
+			Username:        new(models.AgentUsername("username")),
+			Password:        new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 			ExporterOptions: models.ExporterOptions{},
 			QANOptions:      models.QANOptions{},
 			MySQLOptions:    models.MySQLOptions{},
@@ -226,8 +226,8 @@ func TestAgent(t *testing.T) {
 
 	t.Run("DSN timeout", func(t *testing.T) {
 		agent := &models.Agent{
-			Username:        new("username"),
-			Password:        new("s3cur3 p@$$w0r4."),
+			Username:        new(models.AgentUsername("username")),
+			Password:        new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 			ExporterOptions: models.ExporterOptions{},
 			QANOptions:      models.QANOptions{},
 			MongoDBOptions:  models.MongoDBOptions{},
@@ -264,8 +264,8 @@ func TestAgent(t *testing.T) {
 			SSLKey:  "key",
 		}
 		agent := &models.Agent{
-			Username:          new("username"),
-			Password:          new("s3cur3 p@$$w0r4."),
+			Username:          new(models.AgentUsername("username")),
+			Password:          new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 			TLS:               true,
 			ExporterOptions:   models.ExporterOptions{},
 			MongoDBOptions:    mongoDBOptions,
@@ -326,8 +326,8 @@ func TestAgent(t *testing.T) {
 
 	t.Run("DSN ssl-skip-verify", func(t *testing.T) {
 		agent := &models.Agent{
-			Username:          new("username"),
-			Password:          new("s3cur3 p@$$w0r4."),
+			Username:          new(models.AgentUsername("username")),
+			Password:          new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 			TLS:               true,
 			TLSSkipVerify:     true,
 			ExporterOptions:   models.ExporterOptions{},
@@ -366,8 +366,8 @@ func TestAgent(t *testing.T) {
 
 func TestPostgresAgentTLS(t *testing.T) {
 	agent := &models.Agent{
-		Username:          new("username"),
-		Password:          new("s3cur3 p@$$w0r4."),
+		Username:          new(models.AgentUsername("username")),
+		Password:          new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 		AgentType:         models.PostgresExporterType,
 		ExporterOptions:   models.ExporterOptions{},
 		PostgreSQLOptions: models.PostgreSQLOptions{},
@@ -409,8 +409,8 @@ func TestValkey(t *testing.T) {
 		t.Parallel()
 
 		agent := &models.Agent{
-			Username:        new("username"),
-			Password:        new("s3cur3 p@$$w0r4."),
+			Username:        new(models.AgentUsername("username")),
+			Password:        new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 			AgentType:       models.ValkeyExporterType,
 			ExporterOptions: models.ExporterOptions{},
 			ValkeyOptions:   models.ValkeyOptions{},
@@ -429,8 +429,8 @@ func TestValkey(t *testing.T) {
 		t.Parallel()
 
 		agent := &models.Agent{
-			Username:        new("username"),
-			Password:        new("s3cur3 p@$$w0r4."),
+			Username:        new(models.AgentUsername("username")),
+			Password:        new(models.AgentPassword("s3cur3 p@$$w0r4.")),
 			AgentType:       models.ValkeyExporterType,
 			ExporterOptions: models.ExporterOptions{},
 			TLS:             true,
@@ -530,7 +530,7 @@ func TestValkey(t *testing.T) {
 func TestPostgresWithSocket(t *testing.T) {
 	t.Run("empty-password", func(t *testing.T) {
 		agent := &models.Agent{
-			Username:          new("username"),
+			Username:          new(models.AgentUsername("username")),
 			AgentType:         models.PostgresExporterType,
 			TLS:               true,
 			TLSSkipVerify:     false,
@@ -574,7 +574,7 @@ func TestPostgresWithSocket(t *testing.T) {
 func TestMongoWithSocket(t *testing.T) {
 	t.Run("empty-password", func(t *testing.T) {
 		agent := &models.Agent{
-			Username:        new("username"),
+			Username:        new(models.AgentUsername("username")),
 			AgentType:       models.MongoDBExporterType,
 			TLS:             true,
 			TLSSkipVerify:   false,
@@ -732,8 +732,8 @@ func TestExporterURL(t *testing.T) {
 				ServiceID:    new("external"),
 				RunsOnNodeID: new("ExporterNodeID"),
 				ListenPort:   new(uint16(9121)),
-				Username:     new("user"),
-				Password:     new("secret"),
+				Username:     new(models.AgentUsername("user")),
+				Password:     new(models.AgentPassword("secret")),
 				ExporterOptions: models.ExporterOptions{
 					PushMetrics:   false,
 					MetricsPath:   "/metrics",
@@ -747,8 +747,8 @@ func TestExporterURL(t *testing.T) {
 				RunsOnNodeID: new("ExporterServerlessNodeID"),
 				ServiceID:    new("redis_exporter-external"),
 				ListenPort:   new(uint16(9121)),
-				Username:     new("user"),
-				Password:     new("secret"),
+				Username:     new(models.AgentUsername("user")),
+				Password:     new(models.AgentPassword("secret")),
 				ExporterOptions: models.ExporterOptions{
 					PushMetrics:   false,
 					MetricsPath:   "/metrics",
@@ -762,8 +762,8 @@ func TestExporterURL(t *testing.T) {
 				RunsOnNodeID: new("ExporterServerlessNodeID2"),
 				ServiceID:    new("nomad_exporter-external"),
 				ListenPort:   new(uint16(9121)),
-				Username:     new("user"),
-				Password:     new("secret"),
+				Username:     new(models.AgentUsername("user")),
+				Password:     new(models.AgentPassword("secret")),
 				ExporterOptions: models.ExporterOptions{
 					PushMetrics:   false,
 					MetricsPath:   "/metrics?format=prometheus&output=json",
@@ -777,8 +777,8 @@ func TestExporterURL(t *testing.T) {
 				RunsOnNodeID: new("ExporterServerlessNodeID2"),
 				ServiceID:    new("nomad_exporter-external"),
 				ListenPort:   new(uint16(9121)),
-				Username:     new("user"),
-				Password:     new("secret"),
+				Username:     new(models.AgentUsername("user")),
+				Password:     new(models.AgentPassword("secret")),
 				ExporterOptions: models.ExporterOptions{
 					PushMetrics:   false,
 					MetricsPath:   "/",
@@ -786,11 +786,6 @@ func TestExporterURL(t *testing.T) {
 				},
 			},
 		} {
-			if v, ok := str.(*models.Agent); ok {
-				encrypted, err := models.EncryptAgent(*v)
-				require.NoError(t, err)
-				str = new(encrypted)
-			}
 			require.NoError(t, q.Insert(str), "failed to INSERT %+v", str)
 		}
 
@@ -1019,7 +1014,7 @@ func TestDBCredentialsFromVault(t *testing.T) {
 		t.Run(string(agentType), func(t *testing.T) {
 			t.Parallel()
 
-			agent := &models.Agent{AgentType: agentType, Username: new("given"), VaultPath: new("secret/data/pmm")}
+			agent := &models.Agent{AgentType: agentType, Username: new(models.AgentUsername("given")), VaultPath: new("secret/data/pmm")}
 			dsn := agent.DSN(service, models.DSNParams{DialTimeout: time.Second, Database: "db"}, nil, nil)
 			assert.NotContains(t, dsn, "given", "the username must travel inside its token")
 
@@ -1056,7 +1051,7 @@ func TestDBCredentialsFromVault(t *testing.T) {
 	t.Run("NoVault", func(t *testing.T) {
 		t.Parallel()
 
-		agent := &models.Agent{AgentType: models.MySQLdExporterType, Username: new("u"), Password: new("p")}
+		agent := &models.Agent{AgentType: models.MySQLdExporterType, Username: new(models.AgentUsername("u")), Password: new(models.AgentPassword("p"))}
 		username, password := agent.DBCredentials(vault.EncodingRaw)
 		assert.Equal(t, "u", username)
 		assert.Equal(t, "p", password)
@@ -1190,7 +1185,7 @@ func TestServerSecretsFromVault(t *testing.T) {
 	agent := &models.Agent{
 		AgentID:       "agent-id",
 		AgentType:     models.RDSExporterType,
-		AgentPassword: new("vault:secret/data/pmm#agent_password"),
+		AgentPassword: new(models.AgentAgentPassword("vault:secret/data/pmm#agent_password")),
 		AWSOptions:    models.AWSOptions{AWSAccessKey: "AKIA", AWSSecretKey: "vault:secret/data/pmm#aws_secret_key"},
 		AzureOptions:  models.AzureOptions{ClientSecret: "vault:secret/data/pmm#client_secret"},
 	}
@@ -1203,7 +1198,7 @@ func TestServerSecretsFromVault(t *testing.T) {
 	assert.Equal(t, "AKIA", resolved.AWSOptions.AWSAccessKey)
 	assert.Equal(t, "aws-secret", resolved.AWSOptions.AWSSecretKey)
 	assert.Equal(t, "azure-secret", resolved.AzureOptions.ClientSecret)
-	assert.Equal(t, "vault:secret/data/pmm#agent_password", *agent.AgentPassword, "the Agent itself is not changed")
+	assert.Equal(t, "vault:secret/data/pmm#agent_password", agent.AgentPassword.Reveal(), "the Agent itself is not changed")
 	assert.Equal(t, "vault:secret/data/pmm#aws_secret_key", agent.AWSOptions.AWSSecretKey)
 
 	// A rotated secret changes the fingerprint.
@@ -1214,18 +1209,18 @@ func TestServerSecretsFromVault(t *testing.T) {
 	assert.NotEqual(t, before, resolved.ServerSecretsFingerprint())
 
 	t.Run("ExternalExporterPassword", func(t *testing.T) {
-		external := &models.Agent{AgentType: models.ExternalExporterType, Username: new("u"), Password: new("vault:secret/data/pmm#exporter")}
+		external := &models.Agent{AgentType: models.ExternalExporterType, Username: new(models.AgentUsername("u")), Password: new(models.AgentPassword("vault:secret/data/pmm#exporter"))}
 		assert.True(t, external.HasServerSecrets())
 		assert.False(t, external.UsesVault(), "PMM Server scrapes the exporter with it")
 
 		resolved, err := external.WithServerSecrets(t.Context())
 		require.NoError(t, err)
-		assert.Equal(t, "exporter-pw", pointer.GetString(resolved.Password))
+		assert.Equal(t, "exporter-pw", resolved.Password.Reveal())
 	})
 
 	t.Run("DatabasePassword", func(t *testing.T) {
 		// pmm-agent reads it, as it does for a Vault path, and PMM Server never does.
-		db := &models.Agent{AgentType: models.MySQLdExporterType, Username: new("pmm"), Password: new("vault:secret/data/db#password")}
+		db := &models.Agent{AgentType: models.MySQLdExporterType, Username: new(models.AgentUsername("pmm")), Password: new(models.AgentPassword("vault:secret/data/db#password"))}
 		assert.True(t, db.UsesVault())
 		assert.False(t, db.HasServerSecrets())
 

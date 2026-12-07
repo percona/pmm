@@ -21,6 +21,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -135,9 +136,9 @@ type Watcher struct {
 	// keyRef is the reference of the encryption key, which PMM Server reads itself, rather than vault-env. It cannot
 	// be applied while PMM Server runs, nor at all without its data, so a change is reported instead, see checkKey.
 	keyRef string
-	// keyInUse returns the fingerprint of the encryption key that PMM Server uses.
-	keyInUse func() (string, error)
-	// keyReported is the fingerprint of the key in Vault that was reported as not the one in use.
+	// keyInUse returns the ID of the primary key of the keyset that PMM Server uses.
+	keyInUse func() (uint32, error)
+	// keyReported is the primary key ID of the keyset in Vault that was reported as not the one in use.
 	keyReported string
 }
 
@@ -155,7 +156,7 @@ func New(environ []string, sup *supervisord.Service) *Watcher {
 		rotated: make(map[string]string),
 
 		clickHouseWait: clickHouseReloadWait,
-		keyInUse:       encryption.Fingerprint,
+		keyInUse:       primaryKeyInUse,
 	}
 
 	env := make(map[string]string)
@@ -205,8 +206,8 @@ func (w *Watcher) Run(ctx context.Context, interval time.Duration) {
 	}
 }
 
-// checkKey reports, once for each, an encryption key in Vault that is not the one PMM Server uses. The secrets that
-// PMM Server stores are encrypted with the one it uses: it keeps using that one, and would not start with another.
+// checkKey reports, once for each, an encryption keyset in Vault whose primary key is not the one PMM Server loaded at
+// start and goes on encrypting with.
 func (w *Watcher) checkKey(ctx context.Context) {
 	if w.keyRef == "" {
 		return
@@ -217,8 +218,11 @@ func (w *Watcher) checkKey(ctx context.Context) {
 		w.l.Warnf("Cannot check %s for a change in Vault: %s.", encryption.KeyEnvVar, err)
 		return
 	}
-	inVault, err := encryption.KeyFingerprint(key)
-	if err != nil {
+	var inVault string
+	id, err := encryption.PrimaryKeyIDOf(key)
+	if err == nil {
+		inVault = strconv.FormatUint(uint64(id), 10)
+	} else {
 		inVault = "invalid: " + err.Error()
 	}
 	inUse, err := w.keyInUse()
@@ -228,17 +232,27 @@ func (w *Watcher) checkKey(ctx context.Context) {
 	}
 
 	switch {
-	case inVault == inUse:
+	case inVault == strconv.FormatUint(uint64(inUse), 10):
 		if w.keyReported != "" {
-			w.l.Infof("%s in Vault is the key that PMM Server uses again.", encryption.KeyEnvVar)
+			w.l.Infof("%s in Vault is the keyset that PMM Server uses again.", encryption.KeyEnvVar)
 		}
 		w.keyReported = ""
 	case inVault != w.keyReported:
-		w.l.Errorf("%s in Vault is not the key that PMM Server uses, and encrypted the secrets it stores with: "+
-			"PMM Server keeps using the one it has, and would not start with the one in Vault. Put the key back in "+
-			"Vault, or change it with pmm-encryption-rotation, which encrypts the secrets with the new one.", encryption.KeyEnvVar)
+		w.l.Errorf("%s in Vault is not the keyset that PMM Server uses: PMM Server keeps using the one it loaded at "+
+			"start, which encrypts the secrets it stores. Put the keyset back in Vault, or change it with "+
+			"pmm-encryption-rotation, which re-encrypts the secrets with the new key.", encryption.KeyEnvVar)
 		w.keyReported = inVault
 	}
+}
+
+// primaryKeyInUse returns the ID of the primary key of the keyset that PMM Server uses.
+func primaryKeyInUse() (uint32, error) {
+	cipher, err := encryption.DefaultCipher()
+	if err != nil {
+		return 0, err
+	}
+
+	return cipher.PrimaryKeyID(), nil
 }
 
 // check reads the variables from Vault, and applies those that changed.

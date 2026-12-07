@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -48,49 +49,90 @@ func (s keyStore) WriteRef(_ context.Context, ref, value string) error {
 	return nil
 }
 
-// Not parallel: it sets the environment and the process-wide key and Vault client.
-func TestKeyFromVault(t *testing.T) {
-	const ref = "vault:secret/data/pmm/server#encryption_key"
-	key, err := (&Encryption{}).GenerateKey()
-	require.NoError(t, err)
+// Not parallel: it sets the process-wide Vault client and the environment.
+func TestVaultKeyProvider(t *testing.T) {
+	const (
+		ref      = "vault:secret/data/pmm/server#encryption_key"
+		storeKey = "secret/data/pmm/server#encryption_key"
+	)
+	ad := []byte("agents.password")
 
-	store := keyStore{"secret/data/pmm/server#encryption_key": key + "\n"}
-	secrets.Configure(store, time.Minute)
-	t.Setenv(KeyEnvVar, ref)
-	t.Cleanup(func() {
+	keyPath := filepath.Join(t.TempDir(), "pmm-encryption.key")
+	t.Setenv(CustomEncryptionKeyPathEnvVar, keyPath)
+	t.Cleanup(func() { secrets.Configure(nil, 0) })
+
+	t.Run("LoadAndRotate", func(t *testing.T) {
+		key, err := GenerateKeyset()
+		require.NoError(t, err)
+		store := keyStore{storeKey: key + "\n"}
+		secrets.Configure(store, time.Minute)
+
+		p := NewVaultKeyProvider(ref)
+		cipher, err := LoadCipher(p)
+		require.NoError(t, err, "a trailing newline is not part of the keyset")
+		oldKeyID, err := PrimaryKeyIDOf(key)
+		require.NoError(t, err)
+		assert.Equal(t, oldKeyID, cipher.PrimaryKeyID())
+		encrypted, err := cipher.Encrypt("s3cr3t", ad)
+		require.NoError(t, err)
+
+		newKeyID, err := AddNewPrimaryKey(p)
+		require.NoError(t, err)
+		inVault, err := PrimaryKeyIDOf(store[storeKey])
+		require.NoError(t, err)
+		assert.Equal(t, newKeyID, inVault, "the rotated keyset is stored in Vault")
+
+		rotated, err := LoadCipher(p)
+		require.NoError(t, err)
+		assert.Equal(t, newKeyID, rotated.PrimaryKeyID())
+		decrypted, err := rotated.Decrypt(encrypted, ad)
+		require.NoError(t, err, "the previous key stays in the keyset")
+		assert.Equal(t, "s3cr3t", decrypted)
+
+		_, err = os.Stat(keyPath)
+		require.ErrorIs(t, err, os.ErrNotExist, "no key file is written")
+	})
+
+	t.Run("InvalidKeyset", func(t *testing.T) {
+		secrets.Configure(keyStore{storeKey: "not a keyset"}, time.Minute)
+
+		_, err := NewVaultKeyProvider(ref).Load()
+		require.ErrorIs(t, err, ErrInvalidKeyset)
+		assert.ErrorContains(t, err, "the keyset given by PMM_ENCRYPTION_KEY")
+	})
+
+	t.Run("NotInVault", func(t *testing.T) {
+		secrets.Configure(keyStore{}, time.Minute)
+
+		_, err := NewVaultKeyProvider(ref).Load()
+		require.EqualError(t, err, "cannot read the encryption keyset given by PMM_ENCRYPTION_KEY: "+
+			"cannot read vault:secret/data/pmm/server#encryption_key from Vault: no such secret")
+	})
+
+	t.Run("KeysetGivenAsValue", func(t *testing.T) {
 		secrets.Configure(nil, 0)
-		defaultEncryptionMtx.Lock()
-		defaultEncryption = nil
-		defaultEncryptionMtx.Unlock()
+		key, err := GenerateKeyset()
+		require.NoError(t, err)
+
+		p := NewVaultKeyProvider(key)
+		_, err = LoadCipher(p)
+		require.NoError(t, err)
+		_, err = AddNewPrimaryKey(p)
+		require.EqualError(t, err, "PMM_ENCRYPTION_KEY gives the encryption keyset itself: store it in Vault to change it")
 	})
-	defaultEncryptionMtx.Lock()
-	defaultEncryption = nil
-	defaultEncryptionMtx.Unlock()
 
-	e := New()
-	assert.Equal(t, key, e.Key, "a trailing newline is not part of the key")
-	assert.Empty(t, e.Path)
-	_, err = os.Stat(KeyPath())
-	require.ErrorIs(t, err, os.ErrNotExist, "no key file is written")
+	t.Run("DefaultKeyProvider", func(t *testing.T) {
+		t.Setenv(KeyEnvVar, "")
+		assert.Equal(t, NewFileKeyProvider(keyPath), DefaultKeyProvider())
 
-	encrypted, err := Encrypt("s3cr3t")
-	require.NoError(t, err)
-
-	// Rotation stores the new key in Vault, and a failed one puts the old key back there.
-	require.NoError(t, RotateEncryptionKey())
-	rotated := store["secret/data/pmm/server#encryption_key"]
-	assert.NotEqual(t, key+"\n", rotated)
-	assert.Equal(t, rotated, getDefaultEncryption().Key)
-
-	_, err = Decrypt(encrypted)
-	require.Error(t, err, "the new key does not decrypt what the old one encrypted")
-
-	require.NoError(t, RestoreOldEncryptionKey())
-	assert.Equal(t, key, store["secret/data/pmm/server#encryption_key"])
-
-	t.Run("KeyNotInVault", func(t *testing.T) {
-		t.Setenv(KeyEnvVar, key)
-		assert.Equal(t, key, New().Key)
-		require.ErrorContains(t, RotateEncryptionKey(), "store it in Vault to rotate it")
+		t.Setenv(KeyEnvVar, ref)
+		assert.Equal(t, NewVaultKeyProvider(ref), DefaultKeyProvider())
 	})
+}
+
+func TestPrimaryKeyIDOf(t *testing.T) {
+	t.Parallel()
+
+	_, err := PrimaryKeyIDOf("")
+	require.EqualError(t, err, "invalid encryption keyset: the keyset is empty")
 }

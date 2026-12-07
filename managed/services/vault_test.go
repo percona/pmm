@@ -57,7 +57,7 @@ func TestStoreCredentialsInVault(t *testing.T) {
 		AgentID:    "agent-id",
 		AgentType:  models.MySQLdExporterType,
 		PMMAgentID: new("pmm-agent-id"),
-		Username:   new("fallback"),
+		Username:   new(models.AgentUsername("fallback")),
 		VaultPath:  new("secret/data/pmm/mysql"),
 	}
 
@@ -99,7 +99,7 @@ func TestWithCheckSecrets(t *testing.T) {
 
 	agent := &models.Agent{
 		AgentType:    models.MySQLdExporterType,
-		Username:     new("fallback"),
+		Username:     new(models.AgentUsername("fallback")),
 		VaultPath:    new("secret/data/pmm/mysql"),
 		MySQLOptions: models.MySQLOptions{TLSKey: "vault:secret/data/pmm/mysql#tls_key", TLSCa: "vault:secret/data/other#tls_ca"},
 	}

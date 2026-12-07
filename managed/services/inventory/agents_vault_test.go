@@ -34,7 +34,7 @@ func TestVaultChange(t *testing.T) {
 
 	const ref = "vault:secret/data/pmm/mysql#tls_key"
 	vaultBacked := &models.Agent{VaultPath: new("secret/data/pmm/mysql")}
-	stored := &models.Agent{Password: new("old")}
+	stored := &models.Agent{Password: new(models.AgentPassword("old"))}
 
 	for name, tc := range map[string]struct {
 		current       *models.Agent
@@ -139,7 +139,7 @@ func TestAgentsCredentialsInVault(t *testing.T) {
 	row, err := models.FindAgentByID(as.db.Querier, agentID)
 	require.NoError(t, err)
 	assert.Nil(t, row.Password)
-	assert.Equal(t, "pmm", pointer.GetString(row.Username))
+	assert.Equal(t, "pmm", row.Username.Reveal())
 
 	// A new password is checked with the plaintext, then stored in Vault; the Agent keeps its path.
 	cc.On("CheckConnectionToService", mock.Anything, mock.Anything, mock.Anything, checkedWith("rotated")).Return(nil).Once()
@@ -170,7 +170,7 @@ func TestAgentsCredentialsInVault(t *testing.T) {
 
 	row, err = models.FindAgentByID(as.db.Querier, agentID)
 	require.NoError(t, err)
-	assert.Equal(t, "plain", pointer.GetString(row.Password))
+	assert.Equal(t, "plain", row.Password.Reveal())
 	assert.Nil(t, row.VaultPath)
 
 	r.AssertNumberOfCalls(t, "StoreSecret", 2)

@@ -280,15 +280,15 @@ func TestWatcherEncryptionKey(t *testing.T) {
 	keys := make([]string, 3)
 	for i := range keys {
 		var err error
-		keys[i], err = (&encryption.Encryption{}).GenerateKey()
+		keys[i], err = encryption.GenerateKeyset()
 		require.NoError(t, err)
 	}
-	inUse, err := encryption.KeyFingerprint(keys[0])
+	inUse, err := encryption.PrimaryKeyIDOf(keys[0])
 	require.NoError(t, err)
 
 	vault := map[string]string{"vault:pmm#key": keys[0]}
 	w, f := newTestWatcher(t, []string{"PMM_ENCRYPTION_KEY=vault:pmm#key"}, vault)
-	w.keyInUse = func() (string, error) { return inUse, nil }
+	w.keyInUse = func() (uint32, error) { return inUse, nil }
 	logger, hook := logtest.NewNullLogger()
 	w.l = logrus.NewEntry(logger)
 	errorsLogged := func() int {
@@ -320,5 +320,5 @@ func TestWatcherEncryptionKey(t *testing.T) {
 	vault["vault:pmm#key"] = keys[0]
 	w.check(t.Context())
 	assert.Equal(t, logrus.InfoLevel, hook.LastEntry().Level)
-	assert.Contains(t, hook.LastEntry().Message, "is the key that PMM Server uses again")
+	assert.Contains(t, hook.LastEntry().Message, "is the keyset that PMM Server uses again")
 }

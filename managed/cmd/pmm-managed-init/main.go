@@ -165,7 +165,7 @@ func checkHAEncryptionKey() error {
 		return nil
 	}
 
-	path := encryption.KeyPath()
+	path := encryption.DefaultKeyPath()
 
 	info, err := os.Stat(path)
 	switch {

@@ -17,11 +17,13 @@
 package models_test
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
+	"strconv"
 	"testing"
+	"time"
 
-	"github.com/AlekSi/pointer"
 	"github.com/lib/pq"
 	"github.com/lib/pq/pqerror"
 	"github.com/stretchr/testify/assert"
@@ -608,8 +610,24 @@ func TestPMMServerAgentsFollowTheDatabaseCredentials(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
 	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
 
-	// A later start with other credentials, such as a password rotated in Vault.
-	_, err := models.SetupDB(t.Context(), sqlDB, models.SetupDBParams{
+	service, err := models.FindServiceByName(db.Querier, models.PMMServerPostgreSQLServiceName)
+	require.NoError(t, err)
+	agents, err := models.FindAgents(db.Querier, models.AgentFilters{ServiceID: service.ServiceID})
+	require.NoError(t, err)
+	require.Len(t, agents, 2)
+	// One Agent connects as pmm-managed does, the other with credentials of its own.
+	credentials := map[string][2]string{
+		agents[0].AgentID: {"pmm-managed", "before"},
+		agents[1].AgentID: {"custom-user", "custom-password"},
+	}
+	for _, agent := range agents {
+		agent.Username = new(models.AgentUsername(credentials[agent.AgentID][0]))
+		agent.Password = new(models.AgentPassword(credentials[agent.AgentID][1]))
+		require.NoError(t, db.Update(agent))
+	}
+
+	// A later start with the password rotated, in Vault for example.
+	_, err = models.SetupDB(t.Context(), sqlDB, models.SetupDBParams{
 		Address:       models.DefaultPostgreSQLAddr,
 		Name:          "pmm-managed-dev",
 		Username:      "pmm-managed",
@@ -618,14 +636,16 @@ func TestPMMServerAgentsFollowTheDatabaseCredentials(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	service, err := models.FindServiceByName(db.Querier, models.PMMServerPostgreSQLServiceName)
-	require.NoError(t, err)
-	agents, err := models.FindAgents(db.Querier, models.AgentFilters{ServiceID: service.ServiceID})
+	agents, err = models.FindAgents(db.Querier, models.AgentFilters{ServiceID: service.ServiceID})
 	require.NoError(t, err)
 	require.Len(t, agents, 2)
 	for _, agent := range agents {
-		assert.Equal(t, "pmm-managed", pointer.GetString(agent.Username), agent.AgentType)
-		assert.Equal(t, "rotated", pointer.GetString(agent.Password), agent.AgentType)
+		want := credentials[agent.AgentID]
+		if want[0] == "pmm-managed" {
+			want[1] = "rotated"
+		}
+		assert.Equal(t, want[0], agent.Username.Reveal(), agent.AgentType)
+		assert.Equal(t, want[1], agent.Password.Reveal(), agent.AgentType)
 	}
 }
 
@@ -640,4 +660,55 @@ func TestOpenDBOverUnixSocket(t *testing.T) {
 	// No server listens there: the error shows the socket that was dialed.
 	err = db.PingContext(t.Context())
 	require.ErrorContains(t, err, "dial unix "+dir+"/.s.PGSQL.5432")
+}
+
+func TestSetupDBKeepsRolePasswordOutOfPgStatStatements(t *testing.T) {
+	root := testdb.Open(t, models.SkipFixtures, nil)
+
+	_, err := root.ExecContext(t.Context(), `CREATE EXTENSION IF NOT EXISTS pg_stat_statements`)
+	require.NoError(t, err)
+	_, err = root.ExecContext(t.Context(), `SELECT 1 FROM pg_stat_statements LIMIT 1`)
+	if err != nil {
+		t.Skipf("pg_stat_statements is not loaded: %s", err)
+	}
+
+	for _, tc := range []struct {
+		name       string
+		roleExists bool
+	}{
+		{name: "creates the role", roleExists: false},
+		{name: "resets the password of an existing role", roleExists: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
+			params := models.SetupDBParams{
+				Address:       models.DefaultPostgreSQLAddr,
+				Name:          "pmm-test-" + suffix,
+				Username:      "pmm-test-" + suffix,
+				Password:      "secret-" + suffix,
+				SetupFixtures: models.SkipFixtures,
+			}
+			t.Cleanup(func() {
+				ctx := context.WithoutCancel(t.Context())
+				_, _ = root.ExecContext(ctx, `DROP DATABASE IF EXISTS `+pq.QuoteIdentifier(params.Name)+` WITH (FORCE)`)
+				_, _ = root.ExecContext(ctx, `DROP ROLE IF EXISTS `+pq.QuoteIdentifier(params.Username))
+			})
+			if tc.roleExists {
+				_, err := root.ExecContext(t.Context(), `CREATE ROLE `+pq.QuoteIdentifier(params.Username)+` LOGIN PASSWORD 'another'`)
+				require.NoError(t, err)
+			}
+
+			// The role can't log in with this password yet, so SetupDB sets it through the superuser connection.
+			sqlDB, err := models.OpenDB(params)
+			require.NoError(t, err)
+			_, err = models.SetupDB(t.Context(), sqlDB, params)
+			require.NoError(t, err)
+			require.NoError(t, sqlDB.Close())
+
+			var recorded int
+			err = root.QueryRowContext(t.Context(), `SELECT count(*) FROM pg_stat_statements WHERE query LIKE '%' || $1 || '%'`, params.Password).Scan(&recorded)
+			require.NoError(t, err)
+			assert.Zero(t, recorded, "pg_stat_statements recorded the role's password")
+		})
+	}
 }
