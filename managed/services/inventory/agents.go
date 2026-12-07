@@ -18,6 +18,7 @@ package inventory
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -2159,6 +2160,33 @@ func (as *AgentsService) executeAgentChange(ctx context.Context, agentID string,
 	return as.executeAgentChangeChecked(ctx, agentID, expectedType, params, nil)
 }
 
+// changeRTACredentials gives the new username and password of the agent to the RTA agents of its service that use its
+// old ones, which starting a session copied; an RTA agent added with credentials of its own keeps them.
+func changeRTACredentials(q *reform.Querier, agent *models.Agent, oldUsername, oldPassword string, params *models.ChangeAgentParams) error {
+	if (params.Username == nil && params.Password == nil) || agent.ServiceID == nil || slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) {
+		return nil
+	}
+
+	agents, err := models.FindAgents(q, models.AgentFilters{ServiceID: *agent.ServiceID})
+	if err != nil {
+		return err
+	}
+
+	for _, rtaAgent := range agents {
+		if !slices.Contains(models.GetRTAAgentTypes(), rtaAgent.AgentType) ||
+			rtaAgent.Username.Reveal() != oldUsername || rtaAgent.Password.Reveal() != oldPassword {
+			continue
+		}
+
+		_, err = models.ApplyAgentChange(q, rtaAgent, &models.ChangeAgentParams{Username: params.Username, Password: params.Password})
+		if err != nil {
+			return fmt.Errorf("failed to change the credentials of Real-Time Analytics agent %s: %w", rtaAgent.AgentID, err)
+		}
+	}
+
+	return nil
+}
+
 // executeAgentChangeChecked behaves like executeAgentChange, but if check is non-nil, it is called
 // with the agent's current row, locked (SELECT ... FOR UPDATE) for the rest of the transaction,
 // before the change is applied. Use this when a check's outcome depends on the row's current state
@@ -2202,7 +2230,14 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 			}
 		}
 
+		oldUsername, oldPassword := currentAgent.Username.Reveal(), currentAgent.Password.Reveal()
+
 		updatedAgent, err := models.ApplyAgentChange(tx.Querier, currentAgent, params)
+		if err != nil {
+			return err
+		}
+
+		err = changeRTACredentials(tx.Querier, updatedAgent, oldUsername, oldPassword, params)
 		if err != nil {
 			return err
 		}

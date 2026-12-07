@@ -536,27 +536,27 @@ func TestStartSession(t *testing.T) {
 		assert.False(t, agents[0].Disabled)
 	})
 
-	t.Run("restart takes the current credentials of the service", func(t *testing.T) {
+	t.Run("restart keeps the credentials of the agent", func(t *testing.T) {
 		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
-			ServiceName: "mongodb-new-password",
+			ServiceName: "mongodb-own-user",
 			NodeID:      node.NodeID,
 			Address:     new("127.0.0.6"),
 			Port:        new(uint16(27017)),
 		})
 		require.NoError(t, err)
-		// The exporter's password was changed, as pmm-admin inventory change agent does, while the session was stopped.
 		_, err = models.CreateAgent(db.Querier, models.MongoDBExporterType, &models.CreateAgentParams{
 			PMMAgentID: pmmAgent.AgentID,
 			ServiceID:  service.ServiceID,
-			Username:   "user",
-			Password:   "new-pass",
+			Username:   "exporter",
+			Password:   "exporter-pass",
 		})
 		require.NoError(t, err)
+		// An RTA agent added with pmm-admin inventory add agent and a user of its own.
 		_, err = models.CreateAgent(db.Querier, models.RTAMongoDBAgentType, &models.CreateAgentParams{
 			PMMAgentID: pmmAgent.AgentID,
 			ServiceID:  service.ServiceID,
-			Username:   "user",
-			Password:   "old-pass",
+			Username:   "rta",
+			Password:   "rta-pass",
 			Disabled:   true,
 		})
 		require.NoError(t, err)
@@ -570,7 +570,9 @@ func TestStartSession(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.Len(t, agents, 1)
-		assert.Equal(t, "new-pass", agents[0].Password.Reveal())
+		assert.False(t, agents[0].Disabled)
+		assert.Equal(t, "rta", agents[0].Username.Reveal())
+		assert.Equal(t, "rta-pass", agents[0].Password.Reveal())
 	})
 
 	t.Run("concurrent starts create one agent", func(t *testing.T) {
@@ -1110,6 +1112,40 @@ func TestSearchQueries(t *testing.T) {
 		assert.Equal(t, "static-query-0", resp.Queries[2].QueryId)
 		assert.Equal(t, service2.ServiceID, resp.Queries[2].ServiceId)
 		assert.Equal(t, service2.ServiceName, resp.Queries[2].ServiceName)
+	})
+
+	t.Run("skips a service whose session failed", func(t *testing.T) {
+		t.Parallel()
+
+		node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "failed-node"})
+		require.NoError(t, err)
+		pmmAgent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
+		require.NoError(t, err)
+		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "mongodb-failed",
+			NodeID:      node.NodeID,
+			Address:     new("127.0.0.7"),
+			Port:        new(uint16(27017)),
+		})
+		require.NoError(t, err)
+		rtaAgent, err := models.CreateAgent(db.Querier, models.RTAMongoDBAgentType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.AgentID,
+			ServiceID:  service.ServiceID,
+		})
+		require.NoError(t, err)
+		// The queries of the last collection before it failed stay in the store until they expire.
+		store.Set(service.ServiceID, getServiceQueries(service.ServiceID, service.ServiceName, 1))
+		rtaAgent.Status = inventoryv1.AgentStatus_AGENT_STATUS_WAITING.String()
+		require.NoError(t, db.Update(rtaAgent))
+
+		ctx := grpc.NewContextWithServerTransportStream(t.Context(), &grpc_gateway.ServerTransportStream{})
+		resp, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
+			ServiceIds: []string{service1.ServiceID, service.ServiceID},
+		})
+		require.NoError(t, err)
+		require.Len(t, resp.Queries, 2)
+		assert.Equal(t, service1.ServiceID, resp.Queries[0].ServiceId)
+		assert.Equal(t, service1.ServiceID, resp.Queries[1].ServiceId)
 	})
 
 	t.Run("search all queries for absent service", func(t *testing.T) {

@@ -23,13 +23,10 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/lib/pq"
 	"github.com/prometheus/client_golang/prometheus"
@@ -39,6 +36,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/percona/pmm/agent/agents"
+	"github.com/percona/pmm/agent/agents/postgres/redact"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
 )
@@ -112,8 +110,7 @@ type PostgreSQLRTA struct {
 	changes           chan agents.Change
 	// sessionsTruncated is set while activityQuery hits sessionLimit, so that is logged once per episode.
 	sessionsTruncated bool
-	// collectFailing is set while activityQuery fails, so that is reported once per episode.
-	collectFailing bool
+	failures          agents.RTAFailures
 }
 
 // Params represent Agent parameters.
@@ -211,28 +208,27 @@ func (m *PostgreSQLRTA) Run(ctx context.Context) {
 func (m *PostgreSQLRTA) collectAndSend(ctx context.Context, warning string) {
 	queries, err := m.collect(ctx)
 	if err != nil {
-		if m.collectFailing || ctx.Err() != nil {
+		if ctx.Err() != nil {
 			return
 		}
 
-		m.collectFailing = true
-		m.l.Warnf("pg_stat_activity collection failed: %v", err)
-		select {
-		case <-ctx.Done():
-		case m.changes <- agents.Change{
-			Status:        inventoryv1.AgentStatus_AGENT_STATUS_WAITING,
-			StatusMessage: fmt.Sprintf("Cannot collect sessions from PostgreSQL: %v", err),
-		}:
+		change := m.failures.Failed(fmt.Sprintf("Cannot collect sessions from PostgreSQL: %v", err))
+		if change != nil {
+			m.l.Warnf("pg_stat_activity collection failed: %v", err)
+			select {
+			case <-ctx.Done():
+			case m.changes <- *change:
+			}
 		}
 		return
 	}
 
-	if m.collectFailing {
-		m.collectFailing = false
+	change := m.failures.Succeeded(warning)
+	if change != nil {
 		m.l.Info("pg_stat_activity collection works again")
 		select {
 		case <-ctx.Done():
-		case m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, StatusMessage: warning}:
+		case m.changes <- *change:
 		}
 	}
 
@@ -301,7 +297,7 @@ func (m *PostgreSQLRTA) collect(ctx context.Context) ([]*rtav1.QueryData, error)
 		}
 
 		// Before blockers copies the query, so the query of a blocker is redacted too.
-		if redacted := redactPasswords(q.QueryText); redacted != q.QueryText {
+		if redacted := redact.Passwords(q.QueryText); redacted != q.QueryText {
 			q.QueryText = redacted
 			rawJSON.String = rawWithQuery(rawJSON.String, redacted)
 		}
@@ -540,98 +536,6 @@ func (m *PostgreSQLRTA) Collect(_ chan<- prometheus.Metric) {}
 // check interfaces.
 var _ prometheus.Collector = (*PostgreSQLRTA)(nil)
 
-// connPasswordRE matches the password key of a libpq connection string, such as dblink and CREATE SUBSCRIPTION take.
-var connPasswordRE = regexp.MustCompile(`(?i)\bpassword\s*=\s*`)
-
-// connURIPasswordRE matches the password of a libpq connection URI.
-var connURIPasswordRE = regexp.MustCompile(`(?i)(\bpostgres(?:ql)?://[^:/@\s']*:)[^@\s']*@`)
-
-// dollarTagRE matches the opening tag of a dollar-quoted string constant.
-var dollarTagRE = regexp.MustCompile(`^\$([A-Za-z_][A-Za-z_0-9]*)?\$`)
-
-// redactPasswords hides the passwords in a statement, which pg_stat_activity shows as it was sent: the string constant
-// after PASSWORD, and the password of a connection string inside a string constant.
-func redactPasswords(query string) string {
-	lower := strings.ToLower(query)
-	if !strings.Contains(lower, "password") && !strings.Contains(lower, "://") {
-		return query
-	}
-
-	var res strings.Builder
-	// afterPassword is set after the word PASSWORD, which a comment, white space or = can follow before the password.
-	var afterPassword bool
-	for i := 0; i < len(query); {
-		rest := query[i:]
-		n := commentLength(rest)
-		switch {
-		case n > 0:
-			res.WriteString(rest[:n])
-		case isSpace(rest[0]), afterPassword && rest[0] == '=':
-			n = 1
-			res.WriteByte(rest[0])
-		default:
-			n = literalLength(rest)
-			if n > 0 {
-				if afterPassword {
-					res.WriteString("'***'")
-				} else {
-					res.WriteString(redactConnString(rest[:n]))
-				}
-				afterPassword = false
-				break
-			}
-
-			n = wordLength(rest)
-			word := strings.Trim(rest[:n], `"`)
-			res.WriteString(rest[:n])
-			afterPassword = strings.EqualFold(word, "password")
-		}
-
-		i += n
-	}
-
-	return res.String()
-}
-
-// redactConnString hides the password of a connection string in a string constant.
-func redactConnString(literal string) string {
-	literal = connURIPasswordRE.ReplaceAllString(literal, "${1}***@")
-
-	var res strings.Builder
-	for {
-		loc := connPasswordRE.FindStringIndex(literal)
-		if loc == nil {
-			res.WriteString(literal)
-			return res.String()
-		}
-
-		res.WriteString(literal[:loc[1]])
-		literal = literal[loc[1]:]
-
-		// A quoted value has its quotes doubled inside the string constant.
-		if strings.HasPrefix(literal, "''") {
-			end := strings.Index(literal[len("''"):], "''")
-			if end < 0 {
-				res.WriteString("''***")
-				return res.String()
-			}
-
-			res.WriteString("''***''")
-			literal = literal[len("''")+end+len("''"):]
-			continue
-		}
-
-		n := strings.IndexFunc(literal, func(r rune) bool { return unicode.IsSpace(r) || r == '\'' })
-		if n < 0 {
-			n = len(literal)
-		}
-		if n > 0 {
-			res.WriteString("***")
-			literal = literal[n:]
-		}
-	}
-}
-
 // rawWithQuery returns the raw data with its query replaced in place, or "" if it cannot be replaced.
 func rawWithQuery(raw, query string) string {
 	var row map[string]json.RawMessage
@@ -655,89 +559,4 @@ func rawWithQuery(raw, query string) string {
 	}
 
 	return strings.Replace(raw, field, `"query": `+strings.TrimSuffix(value.String(), "\n"), 1)
-}
-
-// commentLength returns the length of the comment that s starts with, or 0.
-func commentLength(s string) int {
-	switch {
-	case strings.HasPrefix(s, "--"):
-		end := strings.IndexByte(s, '\n')
-		if end < 0 {
-			return len(s)
-		}
-		return end + 1
-	case strings.HasPrefix(s, "/*"):
-		end := strings.Index(s[len("/*"):], "*/")
-		if end < 0 {
-			return len(s)
-		}
-		return len("/*") + end + len("*/")
-	default:
-		return 0
-	}
-}
-
-// literalLength returns the length of the string constant that s starts with, or 0; one that
-// track_activity_query_size cut short runs to the end of s.
-func literalLength(s string) int {
-	switch {
-	case strings.HasPrefix(s, "'"):
-		return quotedLength(s, len("'"), '\'', false)
-	case strings.HasPrefix(s, "E'"), strings.HasPrefix(s, "e'"):
-		return quotedLength(s, len("E'"), '\'', true)
-	case strings.HasPrefix(s, "U&'"), strings.HasPrefix(s, "u&'"):
-		return quotedLength(s, len("U&'"), '\'', false)
-	}
-
-	tag := dollarTagRE.FindString(s)
-	if tag == "" {
-		return 0
-	}
-
-	end := strings.Index(s[len(tag):], tag)
-	if end < 0 {
-		return len(s)
-	}
-
-	return len(tag) + end + len(tag)
-}
-
-// wordLength returns the length of the identifier, keyword or quoted identifier that s starts with, or 1 for any other
-// character.
-func wordLength(s string) int {
-	if s[0] == '"' {
-		return quotedLength(s, len(`"`), '"', false)
-	}
-
-	n := strings.IndexFunc(s, func(r rune) bool { return r != '_' && r != '$' && !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-	switch {
-	case n < 0:
-		return len(s)
-	case n == 0:
-		_, size := utf8.DecodeRuneInString(s)
-		return size
-	default:
-		return n
-	}
-}
-
-// quotedLength returns the length of the quoted text in s whose content starts at start; a doubled quote is part of it.
-func quotedLength(s string, start int, quote byte, backslashEscapes bool) int {
-	for i := start; i < len(s); i++ {
-		switch {
-		case backslashEscapes && s[i] == '\\':
-			i++
-		case s[i] != quote:
-		case i+1 < len(s) && s[i+1] == quote:
-			i++
-		default:
-			return i + 1
-		}
-	}
-
-	return len(s)
-}
-
-func isSpace(c byte) bool {
-	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'
 }

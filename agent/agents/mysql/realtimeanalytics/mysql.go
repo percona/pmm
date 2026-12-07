@@ -321,6 +321,7 @@ type MySQLRTA struct {
 	sqlTextMaxLength int
 	// warnings are startup findings reported in the RUNNING status message.
 	warnings []string
+	failures agents.RTAFailures
 	// rowLockSource stays empty until selectRowLockSource finds this server's wait table.
 	rowLockSource lockSource
 }
@@ -453,8 +454,28 @@ func (m *MySQLRTA) Run(ctx context.Context) {
 
 				rtaQueryBucket, err := m.collectProcessList(curCtx)
 				if err != nil {
-					m.l.Warnf("processlist collection failed: %v", err)
+					if curCtx.Err() != nil {
+						return
+					}
+
+					change := m.failures.Failed(fmt.Sprintf("Cannot collect statements from MySQL: %v", err))
+					if change != nil {
+						m.l.Warnf("processlist collection failed: %v", err)
+						select {
+						case <-curCtx.Done():
+						case m.changes <- *change:
+						}
+					}
 					return
+				}
+
+				change := m.failures.Succeeded(strings.Join(m.warnings, "\n"))
+				if change != nil {
+					m.l.Info("processlist collection works again")
+					select {
+					case <-curCtx.Done():
+					case m.changes <- *change:
+					}
 				}
 
 				if len(rtaQueryBucket) == 0 {

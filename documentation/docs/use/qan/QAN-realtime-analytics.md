@@ -278,7 +278,7 @@ Each running session adds load to the monitored database and to PMM Server, so s
 
 ### Session won't start
 
-When a session can't start, its status shows **Error**.
+When a session can't start, or stops collecting while it runs, its status shows **Error** until it can collect again.
 
 To fix it:
 {.power-number}

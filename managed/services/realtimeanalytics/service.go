@@ -287,13 +287,9 @@ func (s *Service) StartSession(ctx context.Context, req *rtav1.StartSessionReque
 	)
 
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		// Concurrent starts for the Service wait for each other, so only one creates an Agent.
-		err := lockSessions(tx.Querier, req.ServiceId)
-		if err != nil {
-			return err
-		}
-
-		service, err = models.FindServiceByID(tx.Querier, req.ServiceId)
+		var err error
+		// The lock makes concurrent starts for the Service wait for each other, so only one creates an Agent.
+		service, err = models.FindServiceByIDForUpdate(tx.Querier, req.ServiceId)
 		if err != nil {
 			return err
 		}
@@ -352,28 +348,12 @@ func enableRTAAgent(q *reform.Querier, service *models.Service, rtaAgent *models
 		return "", nil
 	}
 
-	// The credentials may have changed while the session was stopped, as pmm-admin inventory change agent changes them.
-	credentialsAgent, err := findCredentialsAgent(q, service)
-	switch {
-	case errors.Is(err, errNoCredentialsAgent):
-	case err != nil:
-		return "", err
-	default:
-		rtaAgent.Username = credentialsAgent.Username
-		rtaAgent.Password = credentialsAgent.Password
-		rtaAgent.TLS = credentialsAgent.TLS
-		rtaAgent.TLSSkipVerify = credentialsAgent.TLSSkipVerify
-		rtaAgent.MongoDBOptions = credentialsAgent.MongoDBOptions
-		rtaAgent.MySQLOptions = credentialsAgent.MySQLOptions
-		rtaAgent.PostgreSQLOptions = credentialsAgent.PostgreSQLOptions
-		rtaAgent.ValkeyOptions = credentialsAgent.ValkeyOptions
-	}
-
 	rtaAgent.Disabled = false
 	// Need to update CreatedAt to reflect the new session start time.
 	rtaAgent.CreatedAt = time.Now()
 
-	err = models.UpdateAgent(q, rtaAgent)
+	// Only the columns of the session, so that the credentials a concurrent change of the Service set stay.
+	err = q.UpdateColumns(rtaAgent, "disabled", "created_at", "updated_at")
 	if err != nil {
 		return "", status.Errorf(codes.Internal, "Failed to update Real-Time Analytics agent %s: %v", rtaAgent.AgentID, err)
 	}
@@ -482,12 +462,7 @@ func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest
 
 	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		// Waits for a concurrent start for the Service, so the Agent it creates is stopped too.
-		err := lockSessions(tx.Querier, req.ServiceId)
-		if err != nil {
-			return err
-		}
-
-		service, err := models.FindServiceByID(tx.Querier, req.ServiceId)
+		service, err := models.FindServiceByIDForUpdate(tx.Querier, req.ServiceId)
 		if err != nil {
 			return err
 		}
@@ -578,6 +553,14 @@ func (s *Service) SearchQueries(ctx context.Context, req *rtav1.SearchQueriesReq
 			return nil, err
 		}
 		if !visible {
+			continue
+		}
+
+		stopped, err := collectionStopped(dbWithCtx, service)
+		if err != nil {
+			return nil, err
+		}
+		if stopped {
 			continue
 		}
 
@@ -724,18 +707,33 @@ func (s *Service) convertAgentToSession(agent *models.Agent, service *models.Ser
 	}
 }
 
-// rtaSessionsLockClass is the first key of the advisory locks that lockSessions takes, "RTA" in ASCII.
-const rtaSessionsLockClass = 0x525441
-
-// lockSessions makes the session changes for the service wait for each other until the transaction ends; unlike its row
-// lock, it cannot deadlock with removing the service, which deletes the agents before the service.
-func lockSessions(q *reform.Querier, serviceID string) error {
-	_, err := q.Exec("SELECT pg_advisory_xact_lock($1, hashtext($2))", rtaSessionsLockClass, serviceID)
+// collectionStopped reports whether the RTA agents of the service stopped collecting, so that the queries of their last
+// collection, which stay in the store until they expire, no longer run.
+func collectionStopped(q *reform.Querier, service *models.Service) (bool, error) {
+	agents, err := models.FindAgents(q, models.AgentFilters{ServiceID: service.ServiceID})
 	if err != nil {
-		return fmt.Errorf("failed to lock the sessions of service %s: %w", serviceID, err)
+		return false, err
 	}
 
-	return nil
+	agents = slices.DeleteFunc(agents, func(agent *models.Agent) bool {
+		return !slices.Contains(models.GetRTAAgentTypes(), agent.AgentType)
+	})
+	for _, agent := range agents {
+		if agent.Disabled {
+			continue
+		}
+
+		switch inventoryv1.AgentStatus(inventoryv1.AgentStatus_value[agent.Status]) {
+		case inventoryv1.AgentStatus_AGENT_STATUS_WAITING,
+			inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR,
+			inventoryv1.AgentStatus_AGENT_STATUS_STOPPING,
+			inventoryv1.AgentStatus_AGENT_STATUS_DONE:
+		default:
+			return false, nil
+		}
+	}
+
+	return len(agents) != 0, nil
 }
 
 func getProtoServiceType(serviceType models.ServiceType) inventoryv1.ServiceType {

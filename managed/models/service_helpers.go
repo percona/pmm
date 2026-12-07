@@ -374,6 +374,11 @@ func RemoveService(q *reform.Querier, id string, mode RemoveMode) error { //noli
 	if err != nil {
 		return err
 	}
+	// Locked before its Agents, in the order that changing a Service and its Agents locks them, so they cannot deadlock.
+	_, err = FindServiceByIDForUpdate(q, id)
+	if err != nil {
+		return err
+	}
 	// find agents and artifacts
 	agents, err := FindAgents(q, AgentFilters{ServiceID: id})
 	if err != nil {

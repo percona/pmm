@@ -27,6 +27,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"gopkg.in/reform.v1"
 
+	"github.com/percona/pmm/agent/agents/postgres/redact"
 	"github.com/percona/pmm/agent/utils/truncate"
 )
 
@@ -132,6 +133,8 @@ func (ssc *statMonitorCache) getStatMonitorExtended(
 			break
 		}
 		totalN++
+		// pg_stat_monitor keeps a statement such as ALTER ROLE ... PASSWORD as it was sent.
+		row.Query = redact.Passwords(row.Query)
 
 		var c pgStatMonitorExtended
 		switch vPGSM {

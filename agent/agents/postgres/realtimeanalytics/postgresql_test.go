@@ -253,40 +253,6 @@ func TestCollect(t *testing.T) {
 	assert.True(t, behindWorker.BlockedBy[0].Root)
 }
 
-func TestRedactPasswords(t *testing.T) {
-	t.Parallel()
-
-	for _, tc := range []struct {
-		query string
-		want  string
-	}{
-		{"ALTER ROLE app PASSWORD 'secret'", "ALTER ROLE app PASSWORD '***'"},
-		{"alter user app with encrypted password 'it''s secret' valid until 'infinity'", "alter user app with encrypted password '***' valid until 'infinity'"},
-		{`CREATE ROLE app LOGIN PASSWORD E'sec\'ret'`, "CREATE ROLE app LOGIN PASSWORD '***'"},
-		{"CREATE ROLE app PASSWORD $pw$secret$pw$ LOGIN", "CREATE ROLE app PASSWORD '***' LOGIN"},
-		{"CREATE ROLE app PASSWORD $$secret$$", "CREATE ROLE app PASSWORD '***'"},
-		{"CREATE USER MAPPING FOR app SERVER s OPTIONS (user 'app', password 'secret')", "CREATE USER MAPPING FOR app SERVER s OPTIONS (user 'app', password '***')"},
-		{"SELECT dblink_connect('host=db password=secret dbname=app')", "SELECT dblink_connect('host=db password=*** dbname=app')"},
-		// Cut short by track_activity_query_size.
-		{"ALTER ROLE app PASSWORD 'secr", "ALTER ROLE app PASSWORD '***'"},
-		{"CREATE ROLE app PASSWORD'secret'", "CREATE ROLE app PASSWORD'***'"},
-		{"ALTER ROLE app PASSWORD U&'secr\\0065t'", "ALTER ROLE app PASSWORD '***'"},
-		{"ALTER ROLE app PASSWORD /* new */ 'secret'", "ALTER ROLE app PASSWORD /* new */ '***'"},
-		{"SELECT * FROM users WHERE password = 'secret'", "SELECT * FROM users WHERE password = '***'"},
-		{"SELECT dblink_connect('host=db password = secret dbname=app')", "SELECT dblink_connect('host=db password = *** dbname=app')"},
-		{"SELECT dblink_connect('host=db password=''my secret'' dbname=app')", "SELECT dblink_connect('host=db password=''***'' dbname=app')"},
-		{"CREATE SUBSCRIPTION s CONNECTION 'postgresql://app:secret@db/app' PUBLICATION p", "CREATE SUBSCRIPTION s CONNECTION 'postgresql://app:***@db/app' PUBLICATION p"},
-		{"ALTER ROLE app PASSWORD NULL", "ALTER ROLE app PASSWORD NULL"},
-		{"SELECT * FROM users WHERE password_hash = $1", "SELECT * FROM users WHERE password_hash = $1"},
-		{"UPDATE users SET password=crypt($1, gen_salt('bf'))", "UPDATE users SET password=crypt($1, gen_salt('bf'))"},
-		{"SELECT * FROM users WHERE password=col", "SELECT * FROM users WHERE password=col"},
-		{"SELECT 'reset password ''abc'' now'", "SELECT 'reset password ''abc'' now'"},
-		{"SELECT 1", "SELECT 1"},
-	} {
-		assert.Equal(t, tc.want, redactPasswords(tc.query), tc.query)
-	}
-}
-
 func TestCollectRedactsPasswords(t *testing.T) {
 	t.Parallel()
 
