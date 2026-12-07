@@ -3,6 +3,7 @@ import { Messages as FormMessages } from '../ServiceForm.messages';
 import {
   commonOptionsSchema,
   labelsSchema,
+  optionalNodeSchema,
   requireWhen,
 } from '../ServiceForm.schema';
 import { isValidPort } from '../ServiceForm.utils';
@@ -25,6 +26,7 @@ export const externalSchema = z
     port: z.string(),
     username: z.string(),
     password: z.string(),
+    ...optionalNodeSchema.shape,
     ...labelsSchema.shape,
     ...commonOptionsSchema.shape,
   })

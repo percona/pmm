@@ -7,6 +7,7 @@ import { Messages as ConnectionMessages } from '../../components/connection-deta
 import { FieldGrid } from '../../components/field-grid';
 import { FormSection } from '../../components/form-section';
 import { Labels } from '../../components/labels';
+import { NodesAgents } from '../../components/nodes-agents';
 import { ServiceForm } from '../ServiceForm';
 import { useServiceForm } from '../ServiceForm.hooks';
 import { HAPROXY_DEFAULTS } from './HAProxyForm.constants';
@@ -34,6 +35,9 @@ export const HAProxyForm: FC = () => {
             tooltip={tooltips.serviceName}
             placeholder={placeholders.serviceName}
           />
+        </FieldGrid>
+        <NodesAgents optional />
+        <FieldGrid>
           <TextField
             name="address"
             label={labels.address}

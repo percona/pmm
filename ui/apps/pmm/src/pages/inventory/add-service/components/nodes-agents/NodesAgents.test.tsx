@@ -45,25 +45,30 @@ const Values: FC = () => {
   );
 };
 
-const Form: FC = () => {
+const Form: FC<{ optional?: boolean }> = ({ optional }) => {
   const methods = useForm({
     defaultValues: { nodeId: '', pmmAgentId: '', address: '' },
   });
   return (
     <FormProvider {...methods}>
-      <NodesAgents />
+      <NodesAgents optional={optional} />
       <input data-testid="address" {...methods.register('address')} />
       <Values />
     </FormProvider>
   );
 };
 
-const renderPicker = () =>
+const renderPicker = (optional?: boolean) =>
   render(
     <TestWrapper>
-      <Form />
+      <Form optional={optional} />
     </TestWrapper>
   );
+
+const pickNode = async (name: string) => {
+  fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+  fireEvent.click(await screen.findByRole('option', { name }));
+};
 
 describe('NodesAgents', () => {
   it('preselects the PMM Server node and its only agent', async () => {
@@ -168,7 +173,7 @@ describe('NodesAgents', () => {
     );
   });
 
-  describe('going back to the PMM Server node', () => {
+  describe('optional', () => {
     const NODES: ManagedNode[] = [
       {
         ...NODE,
@@ -185,10 +190,51 @@ describe('NodesAgents', () => {
       },
     ];
 
-    const pickNode = async (name: string) => {
+    it('does not preselect a node', async () => {
+      mockNodes(NODES);
+      renderPicker(true);
+
       fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
-      fireEvent.click(await screen.findByRole('option', { name }));
-    };
+      expect(
+        await screen.findByRole('option', { name: 'pmm-server' })
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('values')).toHaveTextContent(/^\|\|$/);
+    });
+
+    it('clears the node, its agent and the localhost it filled in', async () => {
+      mockNodes(NODES);
+      renderPicker(true);
+
+      await pickNode('client');
+      await waitFor(() =>
+        expect(screen.getByTestId('values')).toHaveTextContent(
+          'client|client-agent|localhost'
+        )
+      );
+
+      await pickNode('None');
+      await waitFor(() =>
+        expect(screen.getByTestId('values')).toHaveTextContent(/^\|\|$/)
+      );
+    });
+  });
+
+  describe('going back to the PMM Server node', () => {
+    const NODES: ManagedNode[] = [
+      {
+        ...NODE,
+        nodeId: 'pmm-server',
+        nodeName: 'pmm-server',
+        isPmmServerNode: true,
+        agents: [pmmAgent('pmm-server')],
+      },
+      {
+        ...NODE,
+        nodeId: 'client',
+        nodeName: 'client',
+        agents: [pmmAgent('client-agent')],
+      },
+    ];
 
     it('clears the localhost it filled in', async () => {
       mockNodes(NODES);

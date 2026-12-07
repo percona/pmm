@@ -8,14 +8,14 @@ import type {
 } from '../../service-form/ServiceForm.types';
 import { FieldGrid } from '../field-grid';
 import { Messages } from './NodesAgents.messages';
-import type { NodeOption } from './NodesAgents.types';
+import type { NodeOption, NodesAgentsProps } from './NodesAgents.types';
 import { useNodeOptions } from './NodesAgents.hooks';
 import { getPreselectedNode } from './NodesAgents.utils';
 import { CLIENT_NODE_ADDRESS } from './NodesAgents.constants';
 
 type Values = NodeFormValues & Pick<ConnectionFormValues, 'address'>;
 
-export const NodesAgents: FC = () => {
+export const NodesAgents: FC<NodesAgentsProps> = ({ optional }) => {
   const { control, getValues, setValue } = useFormContext<Values>();
   const { errors } = useFormState({ control, name: ['nodeId', 'pmmAgentId'] });
   const { nodes, isLoading } = useNodeOptions();
@@ -35,34 +35,46 @@ export const NodesAgents: FC = () => {
     [getValues, setValue]
   );
 
+  // localhost away from a client node points inside PMM Server's container, so only a typed one stays.
+  const dropPrefilledAddress = useCallback(() => {
+    if (
+      isAddressPrefilled.current &&
+      getValues('address') === CLIENT_NODE_ADDRESS
+    ) {
+      setValue('address', '');
+      isAddressPrefilled.current = false;
+    }
+  }, [getValues, setValue]);
+
   // A node running several pmm-agents is ambiguous, so the agent is left for the user to pick.
   const selectNode = useCallback(
     (node: NodeOption) => {
       setValue('nodeId', node.nodeId, { shouldValidate: true });
       setValue('isPmmServerNode', node.isPmmServerNode);
 
-      // localhost on the PMM Server node points inside its container, so only a typed one stays.
-      if (
-        node.isPmmServerNode &&
-        isAddressPrefilled.current &&
-        getValues('address') === CLIENT_NODE_ADDRESS
-      ) {
-        setValue('address', '');
-        isAddressPrefilled.current = false;
+      if (node.isPmmServerNode) {
+        dropPrefilledAddress();
       }
 
       selectAgent(node, node.agentIds.length === 1 ? node.agentIds[0] : '');
     },
-    [getValues, selectAgent, setValue]
+    [dropPrefilledAddress, selectAgent, setValue]
   );
+
+  const clearNode = useCallback(() => {
+    setValue('nodeId', '');
+    setValue('isPmmServerNode', false);
+    setValue('pmmAgentId', '');
+    dropPrefilledAddress();
+  }, [dropPrefilledAddress, setValue]);
 
   useEffect(() => {
     const preselected = getPreselectedNode(nodes);
 
-    if (!getValues('nodeId') && preselected) {
+    if (!optional && !getValues('nodeId') && preselected) {
       selectNode(preselected);
     }
-  }, [nodes, getValues, selectNode]);
+  }, [nodes, optional, getValues, selectNode]);
 
   return (
     <FieldGrid>
@@ -78,10 +90,17 @@ export const NodesAgents: FC = () => {
 
             if (node) {
               selectNode(node);
+            } else if (optional) {
+              clearNode();
             }
           },
         }}
       >
+        {optional && (
+          <MenuItem value="">
+            <em>{Messages.noNode}</em>
+          </MenuItem>
+        )}
         {nodes.map((node) => (
           <MenuItem key={node.nodeId} value={node.nodeId}>
             {node.nodeName}

@@ -309,6 +309,8 @@ interface ScrapedServiceParams extends ServiceLabels, ServicePlacement {
 export interface AddHAProxyServiceParams extends ScrapedServiceParams {}
 
 export interface AddExternalServiceParams extends ScrapedServiceParams {
+  // Sent together with nodeId.
+  runsOnNodeId?: string;
   group?: string;
 }
 

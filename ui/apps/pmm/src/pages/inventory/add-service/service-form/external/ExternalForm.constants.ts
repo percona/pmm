@@ -1,6 +1,7 @@
 import {
   COMMON_OPTIONS_DEFAULTS,
   LABELS_DEFAULTS,
+  NODE_DEFAULTS,
 } from '../ServiceForm.constants';
 import { toRadioOptions } from '../ServiceForm.utils';
 import { Messages } from './ExternalForm.messages';
@@ -36,6 +37,7 @@ export const EXTERNAL_DEFAULTS: ExternalFormValues = {
   port: String(DEFAULT_PORTS[Scheme.http]),
   username: '',
   password: '',
+  ...NODE_DEFAULTS,
   ...LABELS_DEFAULTS,
   ...COMMON_OPTIONS_DEFAULTS,
 };

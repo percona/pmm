@@ -115,6 +115,8 @@ export const toExternalPayload = (
       // Only offered over HTTPS, so a choice made before switching to HTTP is dropped.
       tlsSkipVerify: endpoint.scheme === Scheme.https && values.tlsSkipVerify,
       group: toOptionalString(values.group),
+      // The exporter runs on the node the service is placed on.
+      ...(values.nodeId ? { runsOnNodeId: values.nodeId } : {}),
     },
   };
 };

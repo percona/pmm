@@ -6,6 +6,8 @@ import { InventoryNodeType } from 'types/nodes.types';
 import {
   clickLabel,
   mockAddService,
+  mockNodes,
+  pickNode,
   renderServiceForm,
   sentPayload,
   submit,
@@ -14,11 +16,13 @@ import {
 import { ExternalForm } from './ExternalForm';
 
 vi.mock('api/services', () => ({ addService: vi.fn() }));
+vi.mock('api/nodes', () => ({ listNodes: vi.fn() }));
 vi.mock('notistack', () => ({ enqueueSnackbar: vi.fn() }));
 
 describe('ExternalForm', () => {
   beforeEach(() => {
     mockAddService();
+    mockNodes();
   });
 
   it('adds an exporter entered field by field, over HTTP by default', async () => {
@@ -51,6 +55,51 @@ describe('ExternalForm', () => {
       password: '',
       group: 'redis',
     });
+  });
+
+  it('adds an exporter running on a picked client node', async () => {
+    renderServiceForm(ExternalForm);
+
+    expect(await screen.findByTestId('select-input-node-id')).toHaveValue('');
+    await pickNode('client');
+    type('text-input-port', '9121');
+    submit();
+
+    const external = await sentPayload('external');
+    expect(external).toEqual(
+      expect.objectContaining({
+        serviceName: 'localhost',
+        address: 'localhost',
+        nodeId: 'client',
+        runsOnNodeId: 'client',
+        listenPort: 9121,
+      })
+    );
+    expect(external).not.toHaveProperty('addNode');
+    expect(external).not.toHaveProperty('metricsMode');
+  });
+
+  it('adds a remote node again once the picked node is cleared', async () => {
+    renderServiceForm(ExternalForm);
+
+    await pickNode('client');
+    await pickNode('None');
+    type('text-input-address', 'redis-exporter');
+    submit();
+
+    const external = await sentPayload('external');
+    expect(external).toEqual(
+      expect.objectContaining({
+        address: 'redis-exporter',
+        addNode: {
+          nodeName: 'redis-exporter',
+          nodeType: InventoryNodeType.remote,
+        },
+        metricsMode: MetricsMode.pull,
+      })
+    );
+    expect(external).not.toHaveProperty('nodeId');
+    expect(external).not.toHaveProperty('runsOnNodeId');
   });
 
   it('adds an exporter parsed from its URL', async () => {
