@@ -1,8 +1,8 @@
 ---
 name: Docs Coverage
 
-# Advisory: review threads on documentation a PR leaves stale, never a red check.
-# Merge Gatekeeper ignores it.
+# Advisory: review threads on documentation a PR leaves stale, never a red check,
+# because Merge Gatekeeper blocks on every check that is red.
 on:
   pull_request:
     # No `synchronize`: a full run per push spams the PR. Draft then ready for review re-runs it.

@@ -22,6 +22,6 @@ jobs:
           self: Merge Gatekeeper
           interval: 30
           timeout: 1200
-          # Notification, cleanup and advisory jobs often wait for a runner past the timeout.
-          ignored: linkspector, Slack Notification success, Delete PR caches, Review documentation coverage
+          # Notification and cleanup jobs often wait for a runner past the timeout.
+          ignored: linkspector, Slack Notification success, Delete PR caches
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
