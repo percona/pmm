@@ -93,6 +93,12 @@ func TestPostgresExporterCollectorArgs(t *testing.T) {
 			want:    []string{"--collector.stat_io"},
 		},
 		{
+			name:    "PreReleaseOfCollectorVersion",
+			enabled: []string{"stat_io"},
+			version: version.MustParse("3.6.0-rc"),
+			want:    []string{"--collector.stat_io"},
+		},
+		{
 			name:     "ExporterWithoutCollectorFlags",
 			enabled:  []string{"postmaster"},
 			disabled: []string{"locks"},
@@ -141,10 +147,17 @@ func TestValidatePostgresExporterCollectors(t *testing.T) {
 		t.Parallel()
 
 		err := ValidatePostgresExporterCollectors([]string{"stat_io"}, nil, version.MustParse("3.5.0"))
-		require.EqualError(t, err, `collector stat_io needs pmm-agent 3.6.0 or newer, but the pmm-agent is 3.5.0`)
+		require.EqualError(t, err, `collector stat_io needs pmm-agent 3.6.0-0 or newer, but the pmm-agent is 3.5.0`)
 
 		err = ValidatePostgresExporterCollectors([]string{"wal"}, nil, version.MustParse("2.40.1"))
 		require.EqualError(t, err, `collector wal needs pmm-agent 2.41.0-0 or newer, but the pmm-agent is 2.40.1`)
+	})
+
+	t.Run("PreReleaseOfCollectorVersion", func(t *testing.T) {
+		t.Parallel()
+
+		err := ValidatePostgresExporterCollectors([]string{"stat_io"}, nil, version.MustParse("3.6.0-rc"))
+		require.NoError(t, err)
 	})
 
 	t.Run("UnknownVersion", func(t *testing.T) {

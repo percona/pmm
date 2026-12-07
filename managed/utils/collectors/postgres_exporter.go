@@ -51,7 +51,7 @@ var postgresExporterCollectors = map[string]postgresExporterCollector{
 	"stat_activity_autovacuum":  {},
 	"stat_bgwriter":             {enabledByDefault: true},
 	"stat_database":             {enabledByDefault: true},
-	"stat_io":                   {since: version.MustParse("3.6.0")},
+	"stat_io":                   {since: version.MustParse("3.6.0-0")},
 	"stat_statements":           {},
 	"stat_user_tables":          {enabledByDefault: true},
 	"stat_wal_receiver":         {},
