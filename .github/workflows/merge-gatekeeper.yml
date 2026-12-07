@@ -5,34 +5,22 @@ on:
   pull_request_target:
 
 permissions:
+  actions: read
   checks: read
   statuses: read
-  packages: read
 
 jobs:
   merge-gatekeeper:
     name: Merge Gatekeeper
     runs-on: ubuntu-latest
     steps:
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Run Merge Gatekeeper
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REF: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          docker run --rm \
-            -e GITHUB_REPOSITORY \
-            ghcr.io/percona/pmm/merge-gatekeeper:2.0 validate \
-              --token "$GH_TOKEN" \
-              --repo "$GITHUB_REPOSITORY" \
-              --ref "$REF" \
-              --self "Merge Gatekeeper" \
-              --interval 45 \
-              --timeout 1200 \
-              --ignored "linkspector"
+        uses: upsidr/merge-gatekeeper@b4c7f4e9c642b0f8430923df38afdcb6f34a90f4 # v2.1.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          self: Merge Gatekeeper
+          interval: 30
+          timeout: 1200
+          # Notification, cleanup and advisory jobs often wait for a runner past the timeout.
+          ignored: linkspector, Slack Notification success, Delete PR caches, Review documentation coverage
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
