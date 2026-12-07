@@ -125,7 +125,7 @@ Shows which version of the PBM agent each node runs, across the environments and
 
 The section is collapsed when you open the dashboard. Expand it to find the agents that are behind and the nodes to upgrade.
 
-Each agent is counted once, even when both its own node and `mongos` report it. Arbiters aren't counted, because the PBM agent can't run on arbiters.
+Each agent is counted once, even when both its own node and `mongos` report it. This needs the same `--environment` and `--cluster` values on the node's service and on the `mongos` service, as set with `pmm-admin add mongodb`. If they differ, the agent is listed twice, once under each. Arbiters aren't counted, because the PBM agent can't run on arbiters.
 
 ### PBM agents by version
 
