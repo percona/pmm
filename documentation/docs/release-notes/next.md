@@ -12,7 +12,7 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## 📈 Improvements
 
-- [PMM-15182](https://perconadev.atlassian.net/browse/PMM-15182): PMM Server no longer ships vmalert, an unused leftover from the old Integrated Alerting. Alerting is unaffected and stays in PMM Alerting. If you added your own rule files under `/srv/prometheus/rules` or through `rule_files` in `prometheus.base.yml`, they are no longer evaluated: recreate them as [Grafana alert or recording rules](../alert/alert_rules.md).
+- [PMM-15182](https://perconadev.atlassian.net/browse/PMM-15182): Removed vmalert from PMM Server. It ran alert rules for Integrated Alerting, which PMM Alerting replaced, so your alerts don't use it. vmalert also ran any Prometheus rule files you added to PMM Server, so those rules stop working after the upgrade. To keep them, [create the same alert rules](../alert/alert_rules.md) in PMM Alerting.
 
 ## ✅ Fixed issues
 

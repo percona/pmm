@@ -66,7 +66,9 @@ The downloaded logs package contains the following structure:
 ├── victoriametrics-promscrape.yml
 ├── victoriametrics.ini
 ├── victoriametrics.log
-└── victoriametrics_targets.json
+├── victoriametrics_targets.json
+├── vmproxy.ini
+└── vmproxy.log
 ```
 
 
