@@ -369,7 +369,7 @@ RTA reads what MySQL exposes while a statement runs, which has these limits:
 
 ### Session won't start
 
-When a session can't start, its status shows **Error**, and the Real-time view shows the reason instead of an empty table:
+When a session can't start, its status shows **Error**. The Real-time view shows the reason in place of the empty table. If other services in the view have queries, the reason appears in a banner above the live table instead:
 
 ![Sessions list with a session in the Error status and its reason in the tooltip](../../images/RTA_MySQL_session_error.png)
 

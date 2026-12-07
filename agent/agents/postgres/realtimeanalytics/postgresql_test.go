@@ -251,6 +251,40 @@ func TestCollect(t *testing.T) {
 	assert.True(t, behindWorker.BlockedBy[0].Root)
 }
 
+func TestCollectAndSendFailure(t *testing.T) {
+	t.Parallel()
+
+	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	failure := errors.New("terminating connection due to administrator command")
+	mock.ExpectQuery(activityQuery).WillReturnError(failure)
+	mock.ExpectQuery(activityQuery).WillReturnError(failure)
+	mock.ExpectQuery(activityQuery).WillReturnRows(sqlmock.NewRows([]string{"pid"}))
+
+	m := &PostgreSQLRTA{
+		db:              db,
+		l:               logrus.NewEntry(logrus.New()),
+		collectInterval: time.Second,
+		changes:         make(chan agents.Change, 10),
+	}
+	for range 3 {
+		m.collectAndSend(t.Context(), "The monitoring user is not a member of pg_read_all_stats.")
+	}
+	require.NoError(t, mock.ExpectationsWereMet())
+
+	// One change when collection starts failing, one when it works again.
+	require.Len(t, m.changes, 2)
+	failed := <-m.changes
+	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_WAITING, failed.Status)
+	assert.Equal(t, "Cannot collect sessions from PostgreSQL: pg_stat_activity not available or permission denied: "+
+		"terminating connection due to administrator command", failed.StatusMessage)
+	recovered := <-m.changes
+	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, recovered.Status)
+	assert.Equal(t, "The monitoring user is not a member of pg_read_all_stats.", recovered.StatusMessage)
+}
+
 func TestRunProbe(t *testing.T) {
 	t.Parallel()
 

@@ -487,18 +487,15 @@ func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest
 
 // SearchQueries returns the list of currently running Database Queries for specified services. (gRPC handler).
 func (s *Service) SearchQueries(ctx context.Context, req *rtav1.SearchQueriesRequest) (*rtav1.SearchQueriesResponse, error) {
-	// Validate that all the requested services exist
-	dbWithCtx := s.db.WithContext(ctx)
-	for _, serviceID := range req.ServiceIds {
-		_, err := models.FindServiceByID(dbWithCtx, serviceID)
-		if err != nil {
-			return nil, err
-		}
+	// A removed service is skipped, so it does not stop the view of the others; the store may still hold its queries.
+	existingServices, err := models.FindServicesByIDs(s.db.WithContext(ctx), req.ServiceIds)
+	if err != nil {
+		return nil, err
 	}
 
 	headers := metadata.Pairs("Cache-Control", "no-store")
 
-	err := grpc.SetHeader(ctx, headers)
+	err = grpc.SetHeader(ctx, headers)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "Failed to set response headers: %v", err)
 	}
@@ -508,6 +505,10 @@ func (s *Service) SearchQueries(ctx context.Context, req *rtav1.SearchQueriesReq
 	}
 
 	for _, serviceID := range req.ServiceIds {
+		if existingServices[serviceID] == nil {
+			continue
+		}
+
 		// Queries for a particular service requested
 		resp.Queries = append(resp.Queries, s.store.Get(serviceID)...)
 	}

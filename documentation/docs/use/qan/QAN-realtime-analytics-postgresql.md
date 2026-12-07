@@ -236,7 +236,7 @@ Check each requirement:
 - **Connection**: RTA connects with the credentials of the service's PostgreSQL exporter or QAN agent, so the exporter must be able to connect.
 - **Admin role**: only users with the **Admin** [role](../../admin/roles/index.md) can start or stop sessions.
 
-If a session can't start, its status shows **Error**. Hover over the status in the sessions list to see the reason: PMM could not connect to PostgreSQL, or the server could not run the RTA query. The Real-time view shows the same reason instead of an empty table.
+If a session can't start, or stops collecting while it runs, its status shows **Error**. Hover over the status in the sessions list to see the reason: PMM could not connect to PostgreSQL, or the server could not run the RTA query. The Real-time view shows the same reason in place of the empty table. If other services in the view have queries, the reason appears in a banner above the live table instead. When the session can collect again, its status returns to **Running**.
 
 ### Other users' sessions are missing
 

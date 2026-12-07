@@ -1076,22 +1076,26 @@ func TestSearchQueries(t *testing.T) {
 		t.Parallel()
 
 		ctx := grpc.NewContextWithServerTransportStream(t.Context(), &grpc_gateway.ServerTransportStream{})
-		_, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
+		resp, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
 			ServiceIds: []string{"absent-service"},
 		})
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not found")
+		require.NoError(t, err)
+		assert.Empty(t, resp.Queries)
 	})
 
 	t.Run("one of the services is absent", func(t *testing.T) {
 		t.Parallel()
 
 		ctx := grpc.NewContextWithServerTransportStream(t.Context(), &grpc_gateway.ServerTransportStream{})
-		_, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
+		// A removed service must not hide the queries of the others.
+		store.Set("absent-service", getServiceQueries("absent-service", "removed", 1))
+		resp, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
 			ServiceIds: []string{service1.ServiceID, "absent-service"},
 		})
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not found")
+		require.NoError(t, err)
+		require.Len(t, resp.Queries, 2)
+		assert.Equal(t, service1.ServiceID, resp.Queries[0].ServiceId)
+		assert.Equal(t, service1.ServiceID, resp.Queries[1].ServiceId)
 	})
 }
 

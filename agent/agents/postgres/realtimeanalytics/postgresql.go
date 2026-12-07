@@ -106,6 +106,8 @@ type PostgreSQLRTA struct {
 	changes           chan agents.Change
 	// sessionsTruncated is set while activityQuery hits sessionLimit, so that is logged once per episode.
 	sessionsTruncated bool
+	// collectFailing is set while activityQuery fails, so that is reported once per episode.
+	collectFailing bool
 }
 
 // Params represent Agent parameters.
@@ -194,21 +196,48 @@ func (m *PostgreSQLRTA) Run(ctx context.Context) {
 			m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING}
 			return
 		case <-ticker.C:
-			queries, err := m.collect(ctx)
-			if err != nil {
-				m.l.Warnf("pg_stat_activity collection failed: %v", err)
-				continue
-			}
-
-			if len(queries) == 0 {
-				continue
-			}
-
-			select {
-			case <-ctx.Done():
-			case m.changes <- agents.Change{RTAQueriesBucket: queries}:
-			}
+			m.collectAndSend(ctx, warning)
 		}
+	}
+}
+
+// collectAndSend sends the collected sessions. A failed collection reports WAITING with the reason, and the next
+// successful one RUNNING with warning again, so a session that stops collecting does not look healthy.
+func (m *PostgreSQLRTA) collectAndSend(ctx context.Context, warning string) {
+	queries, err := m.collect(ctx)
+	if err != nil {
+		if m.collectFailing || ctx.Err() != nil {
+			return
+		}
+
+		m.collectFailing = true
+		m.l.Warnf("pg_stat_activity collection failed: %v", err)
+		select {
+		case <-ctx.Done():
+		case m.changes <- agents.Change{
+			Status:        inventoryv1.AgentStatus_AGENT_STATUS_WAITING,
+			StatusMessage: fmt.Sprintf("Cannot collect sessions from PostgreSQL: %v", err),
+		}:
+		}
+		return
+	}
+
+	if m.collectFailing {
+		m.collectFailing = false
+		m.l.Info("pg_stat_activity collection works again")
+		select {
+		case <-ctx.Done():
+		case m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, StatusMessage: warning}:
+		}
+	}
+
+	if len(queries) == 0 {
+		return
+	}
+
+	select {
+	case <-ctx.Done():
+	case m.changes <- agents.Change{RTAQueriesBucket: queries}:
 	}
 }
 
