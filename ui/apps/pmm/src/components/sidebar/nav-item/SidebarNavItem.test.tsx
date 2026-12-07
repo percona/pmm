@@ -397,6 +397,43 @@ describe('SidebarNavItem', () => {
     ).not.toBeNull();
   });
 
+  describe.each<[string, NavTreeItem]>([
+    [
+      'a section heading',
+      { id: 'browse', type: 'menu-section', text: 'Browse' },
+    ],
+    ['an entry', TEST_LEAF_ITEM],
+  ])('with a trailing control on %s', (_, item) => {
+    const trailingControl = <button type="button">Edit</button>;
+
+    it('shows it while the drawer is open', () => {
+      renderNavItem({ props: { item, trailingControl } });
+
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    });
+
+    it('leaves it out of the collapsed rail', () => {
+      renderNavItem({ props: { item, trailingControl, drawerOpen: false } });
+
+      expect(
+        screen.queryByRole('button', { name: 'Edit' })
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps a disabled link from navigating or taking focus', () => {
+    const onClick = vi.fn();
+    renderNavItem({
+      props: { item: TEST_LEAF_ITEM, disableLink: true, onClick },
+    });
+    const link = screen.getByTestId('navitem-leaf');
+
+    expect(fireEvent.click(link)).toBe(false);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(link).toHaveAttribute('aria-disabled', 'true');
+    expect(link).toHaveAttribute('tabindex', '-1');
+  });
+
   it('names the group toggle and reports whether the group is open', () => {
     renderNavItem();
 
