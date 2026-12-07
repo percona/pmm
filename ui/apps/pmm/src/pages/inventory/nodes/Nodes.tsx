@@ -22,6 +22,7 @@ import {
   INVENTORY_TABLE_OPTIONS,
 } from '../Inventory.constants';
 import { Messages as InventoryMessages } from '../Inventory.messages';
+import { keepSelectableRows } from '../Inventory.utils';
 import { useIdColumnVisibility } from '../useIdColumnVisibility';
 import { NodeDetails } from './node-details';
 import {
@@ -31,7 +32,7 @@ import {
 } from './Nodes.constants';
 import { Messages } from './Nodes.messages';
 import type { NodeRow } from './Nodes.types';
-import { canRemoveNode, keepRemovableNodes, toNodeRows } from './Nodes.utils';
+import { canRemoveNode, toNodeRows } from './Nodes.utils';
 
 export const Nodes: FC = () => {
   const { data, isLoading } = useNodes({
@@ -48,10 +49,16 @@ export const Nodes: FC = () => {
     [data, ha.nodes]
   );
 
-  // The table keeps a selected row once it can't be selected, e.g. after a
-  // refetch reports that PMM protects the node
   useEffect(
-    () => setRowSelection((selection) => keepRemovableNodes(selection, nodes)),
+    () =>
+      setRowSelection((selection) =>
+        keepSelectableRows(
+          selection,
+          nodes,
+          ({ nodeId }) => nodeId,
+          canRemoveNode
+        )
+      ),
     [nodes]
   );
 

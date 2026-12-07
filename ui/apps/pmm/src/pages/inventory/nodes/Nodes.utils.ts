@@ -1,4 +1,3 @@
-import type { MRT_RowSelectionState } from '@percona/peak-ui';
 import type { GetHANodeResponse } from 'types/ha.types';
 import type { ManagedNode } from 'types/nodes.types';
 import { getAgentsMonitoringStatus } from '../Inventory.utils';
@@ -20,19 +19,3 @@ export const toNodeRows = (
 // provisioned for itself while their pmm-agent is connected
 export const canRemoveNode = (node: ManagedNode) =>
   !node.isPmmServerNode && !node.isPmmProtectedNode;
-
-// Returns the same selection unless it holds nodes that can't be removed
-export const keepRemovableNodes = (
-  selection: MRT_RowSelectionState,
-  nodes: ManagedNode[]
-): MRT_RowSelectionState => {
-  const unremovable = new Set(
-    nodes.filter((node) => !canRemoveNode(node)).map(({ nodeId }) => nodeId)
-  );
-
-  return Object.keys(selection).some((nodeId) => unremovable.has(nodeId))
-    ? Object.fromEntries(
-        Object.entries(selection).filter(([nodeId]) => !unremovable.has(nodeId))
-      )
-    : selection;
-};
