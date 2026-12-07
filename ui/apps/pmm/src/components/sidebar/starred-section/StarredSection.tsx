@@ -1,18 +1,28 @@
+import EditOffOutlined from '@mui/icons-material/EditOffOutlined';
+import EditOutlined from '@mui/icons-material/EditOutlined';
 import Box from '@mui/material/Box';
 import Collapse from '@mui/material/Collapse';
+import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
-import { StarIcon } from '@percona/peak-ui';
+import { StarIcon, Tooltip } from '@percona/peak-ui';
 import { NAV_SECTIONS } from 'contexts/navigation/navigation.constants';
-import type { FC } from 'react';
+import { type FC, type KeyboardEvent, useRef, useState } from 'react';
 import type { NavItem } from 'types/navigation.types';
+import { visuallyHidden } from 'utils/styles.utils';
 import { drawerTransition } from '../drawer/Drawer.styles';
 import SidebarNavItem from '../nav-item/SidebarNavItem';
-import { styles } from './StarredSection.styles';
+import ReorderHandle from './ReorderHandle';
+import { getStyles } from './StarredSection.styles';
+import { useSortableDrag } from './useSortableDrag';
+import { useStarredOrder } from './useStarredOrder';
 
 const HEADING = NAV_SECTIONS.starred;
+const INSTRUCTIONS_ID = `${HEADING.id}-reorder-help`;
+
+const handleId = (item: NavItem) => `${item.id}-reorder`;
 
 interface Props {
   items: NavItem[];
@@ -21,7 +31,8 @@ interface Props {
   onItemClick?: () => void;
 }
 
-// The dashboards the user starred in Grafana.
+// The dashboards the user starred in Grafana. A button on the heading turns
+// the entries into rows to reorder, and back into links.
 const StarredSection: FC<Props> = ({
   items,
   activeItem,
@@ -29,14 +40,93 @@ const StarredSection: FC<Props> = ({
   onItemClick,
 }) => {
   const theme = useTheme();
+  const styles = getStyles(theme);
+  const [ordered, reorder] = useStarredOrder(items);
+  const [editing, setEditing] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const listRef = useRef<HTMLUListElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const empty = !items.length;
+  const canReorder = items.length > 1;
   const transition = drawerTransition(theme, drawerOpen);
+
+  if (editing && (!drawerOpen || !canReorder)) {
+    setEditing(false);
+  }
+
+  const move = (from: number, to: number) => {
+    reorder(from, to);
+    setAnnouncement(
+      `${ordered[from].text} moved to position ${to + 1} of ${ordered.length}.`
+    );
+  };
+
+  const drag = useSortableDrag({
+    listRef,
+    ids: ordered.map(({ id }) => id),
+    enabled: editing,
+    onMove: move,
+  });
+
+  const stopEditing = () => {
+    drag.cancel();
+    setEditing(false);
+    setAnnouncement('');
+  };
+
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (!editing || event.key !== 'Escape') {
+      return;
+    }
+
+    event.stopPropagation();
+
+    if (drag.isDragging()) {
+      drag.cancel();
+    } else {
+      stopEditing();
+      // The handle that had focus goes away with editing.
+      toggleRef.current?.focus();
+    }
+  };
+
+  const moveFromHandle = (item: NavItem, from: number, to: number) => {
+    move(from, to);
+    // Moving the row in the list takes the focus off its handle.
+    requestAnimationFrame(() =>
+      document.getElementById(handleId(item))?.focus()
+    );
+  };
+
+  const toggleLabel = editing ? 'Done editing order' : 'Edit order';
+
+  const toggle = (
+    <Tooltip title={toggleLabel} placement="right" arrow>
+      <IconButton
+        ref={toggleRef}
+        size="small"
+        color={editing ? 'primary' : 'default'}
+        aria-label={toggleLabel}
+        onClick={editing ? stopEditing : () => setEditing(true)}
+        data-reveal={editing ? undefined : true}
+        data-testid="starred-edit-toggle"
+      >
+        {editing ? (
+          <EditOffOutlined fontSize="small" />
+        ) : (
+          <EditOutlined fontSize="small" />
+        )}
+      </IconButton>
+    </Tooltip>
+  );
 
   return (
     <Box
       component="li"
       // Folded away in the rail, an empty section holds nothing to list.
       role={empty && !drawerOpen ? 'none' : undefined}
+      sx={[styles.root, editing && styles.editing]}
+      onKeyDown={handleKeyDown}
       data-testid="starred-section"
     >
       {/* Empty, the section folds away with the drawer: in the rail its
@@ -47,8 +137,21 @@ const StarredSection: FC<Props> = ({
         easing={transition.easing}
         unmountOnExit
       >
-        <List disablePadding aria-label={HEADING.text}>
-          <SidebarNavItem item={HEADING} drawerOpen={drawerOpen} />
+        <List
+          ref={listRef}
+          disablePadding
+          aria-label={HEADING.text}
+          onPointerDown={drag.onPointerDown}
+          onPointerMove={drag.onPointerMove}
+          onPointerUp={drag.onPointerUp}
+          onPointerCancel={drag.onPointerCancel}
+          onDragStart={(event) => editing && event.preventDefault()}
+        >
+          <SidebarNavItem
+            item={HEADING}
+            drawerOpen={drawerOpen}
+            trailingControl={canReorder && toggle}
+          />
           {empty && (
             <Box component="li" sx={styles.empty} data-testid="starred-empty">
               <Paper variant="dashed" sx={styles.emptyNote}>
@@ -63,17 +166,37 @@ const StarredSection: FC<Props> = ({
               </Paper>
             </Box>
           )}
-          {items.map((item) => (
+          {ordered.map((item, index) => (
             <SidebarNavItem
               key={item.id}
               item={item}
               activeItem={activeItem}
               drawerOpen={drawerOpen}
               onClick={onItemClick}
+              disableLink={editing}
+              trailingControl={
+                editing && (
+                  <ReorderHandle
+                    id={handleId(item)}
+                    text={item.text ?? ''}
+                    index={index}
+                    count={ordered.length}
+                    describedBy={INSTRUCTIONS_ID}
+                    onMove={(to) => moveFromHandle(item, index, to)}
+                    testId={`navitem-${item.id}-handle`}
+                  />
+                )
+              }
             />
           ))}
         </List>
       </Collapse>
+      <Box id={INSTRUCTIONS_ID} sx={visuallyHidden}>
+        Drag to move, or use the arrow keys. Press Enter for more options.
+      </Box>
+      <Box aria-live="polite" sx={visuallyHidden}>
+        {announcement}
+      </Box>
     </Box>
   );
 };
