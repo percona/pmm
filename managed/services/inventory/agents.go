@@ -2218,6 +2218,12 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 				if err != nil {
 					return err
 				}
+
+				// Then the Service row before its Agents, as updating and removing the Service lock them.
+				_, err = models.FindServiceByIDForUpdate(tx.Querier, *agent.ServiceID)
+				if err != nil {
+					return err
+				}
 			}
 		}
 

@@ -48,7 +48,7 @@ func passwords(query string, depth int) string {
 
 	var res strings.Builder
 	// afterPassword is set after the word PASSWORD, which a comment, white space or = can follow before the password.
-	var afterPassword bool
+	var afterPassword, afterEquals bool
 	for i := 0; i < len(query); {
 		rest := query[i:]
 		n := commentLength(rest)
@@ -58,10 +58,15 @@ func passwords(query string, depth int) string {
 		case isSpace(rest[0]), afterPassword && rest[0] == '=':
 			n = 1
 			res.WriteByte(rest[0])
+			afterEquals = afterEquals || rest[0] == '='
 		default:
 			n = literalLength(rest)
 			if n > 0 {
 				if afterPassword {
+					// Inside a string constant, password='...' is a connection string value, which a backslash escapes in.
+					if depth > 0 && afterEquals && rest[0] == '\'' {
+						n = quotedLength(rest, len("'"), '\'', true)
+					}
 					res.WriteString("'***'")
 				} else {
 					res.WriteString(literal(rest[:n], depth+1))
@@ -74,6 +79,7 @@ func passwords(query string, depth int) string {
 			word := strings.Trim(rest[:n], `"`)
 			res.WriteString(rest[:n])
 			afterPassword = strings.EqualFold(word, "password") || strings.EqualFold(word, "sslpassword")
+			afterEquals = false
 		}
 
 		i += n
@@ -110,25 +116,30 @@ func literal(constant string, depth int) string {
 		content, suffix = content[:len(content)-1], "'"
 	}
 
-	unquoted := unquote(content, prefix == "E'" || prefix == "e'")
+	escapeString := prefix == "E'" || prefix == "e'"
+	unquoted := unquote(content, escapeString)
 
 	redacted := connString(passwords(unquoted, depth))
 	if redacted == unquoted {
 		return constant
 	}
 
+	if escapeString {
+		redacted = strings.ReplaceAll(redacted, `\`, `\\`)
+	}
+
 	return prefix + strings.ReplaceAll(redacted, "'", "''") + suffix
 }
 
-// unquote turns the doubled quotes of a string constant's content, and in an escape string its backslash-escaped ones,
-// into quotes; any other backslash escape stays as it is.
+// unquote turns the doubled quotes of a string constant's content, and in an escape string its backslash-escaped quotes
+// and backslashes, into the characters they stand for; any other backslash escape stays as it is.
 func unquote(content string, backslashEscapes bool) string {
 	var res strings.Builder
 	for i := 0; i < len(content); i++ {
 		switch {
 		case backslashEscapes && content[i] == '\\' && i+1 < len(content):
-			if content[i+1] == '\'' {
-				res.WriteByte('\'')
+			if content[i+1] == '\'' || content[i+1] == '\\' {
+				res.WriteByte(content[i+1])
 			} else {
 				res.WriteString(content[i : i+2])
 			}

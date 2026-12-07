@@ -268,15 +268,15 @@ func (u *serviceUpdate) changeAgents() error {
 			continue
 		}
 
-		// An RTA agent added with credentials of its own keeps them; starting a session copied the exporter's otherwise.
-		if slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) &&
-			(agent.Username.Reveal() != oldUsername || agent.Password.Reveal() != oldPassword) {
-			continue
-		}
-
 		params := u.c.agentParams(agent)
 		if params == nil {
 			continue
+		}
+
+		// An RTA agent added with credentials of its own keeps them; starting a session copied the exporter's otherwise.
+		if slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) &&
+			(agent.Username.Reveal() != oldUsername || agent.Password.Reveal() != oldPassword) {
+			params.Username, params.Password = nil, nil
 		}
 
 		_, err = models.ApplyAgentChange(u.q, agent, params)

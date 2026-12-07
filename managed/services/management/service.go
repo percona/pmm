@@ -471,6 +471,12 @@ func (s *ManagementService) RemoveService(ctx context.Context, req *managementv1
 			}
 		}
 
+		// Locked before its Agents, in the order that changing a Service and its Agents locks them, so they cannot deadlock.
+		_, err = models.FindServiceByIDForUpdate(tx.Querier, service.ServiceID)
+		if err != nil {
+			return err
+		}
+
 		agents, err := models.FindAgents(tx.Querier, models.AgentFilters{ServiceID: service.ServiceID})
 		if err != nil {
 			return err

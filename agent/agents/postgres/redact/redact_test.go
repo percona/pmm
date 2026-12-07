@@ -57,6 +57,9 @@ func TestPasswords(t *testing.T) {
 		{"SELECT dblink_connect('host=db sslpassword=secret')", "SELECT dblink_connect('host=db sslpassword=***')"},
 		{"CREATE USER MAPPING FOR app SERVER s OPTIONS (sslpassword 'secret')", "CREATE USER MAPPING FOR app SERVER s OPTIONS (sslpassword '***')"},
 		{"SELECT E'no secret \\' here', 'it''s'", "SELECT E'no secret \\' here', 'it''s'"},
+		{`SELECT dblink_connect('host=db password=''a\''b c'' dbname=app')`, "SELECT dblink_connect('host=db password=''***'' dbname=app')"},
+		{`SELECT dblink_connect(E'host=db password=\'a\\\'b c\' dbname=app')`, "SELECT dblink_connect(E'host=db password=''***'' dbname=app')"},
+		{`UPDATE users SET password = 'x\' WHERE id = 1; SELECT dblink_connect('host=db password=secret')`, "UPDATE users SET password = '***' WHERE id = 1; SELECT dblink_connect('host=db password=***')"},
 		// Under standard_conforming_strings a backslash does not escape the quote, so the next statement is read on its own.
 		{`ALTER ROLE a PASSWORD 'p1\'; ALTER ROLE b PASSWORD 'p2'`, "ALTER ROLE a PASSWORD '***'; ALTER ROLE b PASSWORD '***'"},
 		{`SELECT E'it\\''s password=p'`, `SELECT E'it\\''s password=***'`},

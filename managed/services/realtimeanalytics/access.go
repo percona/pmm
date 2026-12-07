@@ -60,6 +60,10 @@ func (f accessFilter) allows(q *reform.Querier, service *models.Service) (bool, 
 	}
 
 	node, err := models.FindNodeByID(q, service.NodeID)
+	if status.Code(err) == codes.NotFound {
+		// Removed since the Service was looked up, so the Service is gone too.
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}

@@ -497,7 +497,8 @@ func (s *Service) StopSession(ctx context.Context, req *rtav1.StopSessionRequest
 		for _, rtaAgent := range existingRTAAgents {
 			rtaAgent.Disabled = true
 
-			err = models.UpdateAgent(tx.Querier, rtaAgent)
+			// Only the columns of the session, which BeforeUpdate sets the status of, so a concurrent change of the agent stays.
+			err = tx.UpdateColumns(rtaAgent, "disabled", "status", "updated_at")
 			if err != nil {
 				return status.Errorf(codes.Internal, "Failed to update Real-Time Analytics agent %s: %v", rtaAgent.AgentID, err)
 			}
