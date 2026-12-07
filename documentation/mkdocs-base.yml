@@ -172,6 +172,7 @@ nav:
                       - install-pmm/install-pmm-server/deployment-options/podman/backup_container_podman.md
                       - install-pmm/install-pmm-server/deployment-options/podman/restore_container_podman.md
                       - install-pmm/install-pmm-server/deployment-options/podman/remove_container_podman.md
+              - install-pmm/install-pmm-server/deployment-options/bare-metal/index.md
               - Install on virtual machines:
                   - Install on AWS Marketplace:
                         - Planning: install-pmm/install-pmm-server/deployment-options/aws/plan_aws.md

@@ -1,0 +1,158 @@
+#!/bin/bash
+
+# Builds the self-extracting PMM Server installer: a bash script with the installer program and all
+# the components PMM Server needs appended to it as a gzipped tarball, so that installing it needs
+# no network access. See build/installer.
+#
+# The PMM Server and PMM Client components are built elsewhere (build-server-binaries and
+# build-client-binary) and passed in. The third-party ones (PostgreSQL, ClickHouse, nginx,
+# Supervisor) are fetched from their repositories inside an Oracle Linux 9 container, which is the
+# base of the Docker image, so the installer ships the same builds.
+#
+# Usage:
+#   PMM_SERVER_BINARIES=<dir or tarball> PMM_CLIENT_TARBALL=<file> build-installer [output-dir]
+#
+# Environment:
+#   PMM_SERVER_BINARIES  Output of build-server-binaries: a tree rooted at / (directory or .tar.gz). Required.
+#   PMM_CLIENT_TARBALL   PMM Client binary tarball, as built by build-client-binary. Required.
+#   ARCH                 amd64 or arm64. Default: that of this machine.
+#   PMM_VERSION          Version to embed. Default: contents of the VERSION file.
+#   THIRDPARTY_CACHE     Directory that keeps the staged third-party tarballs per architecture, so that
+#                        repeated builds skip downloading them. Delete it to pick up new versions.
+
+set -o errexit
+set -o nounset
+set -o pipefail
+
+# macOS tar would otherwise add AppleDouble ._ files for extended attributes.
+export COPYFILE_DISABLE=1
+
+repo_dir=$(cd "$(dirname "$0")/../.." && pwd -P)
+installer_dir=${repo_dir}/build/installer
+out_dir=${1:-${repo_dir}/results/installer}
+
+: "${PMM_SERVER_BINARIES:?set PMM_SERVER_BINARIES to the output of build-server-binaries}"
+: "${PMM_CLIENT_TARBALL:?set PMM_CLIENT_TARBALL to the PMM Client binary tarball}"
+
+if [ -z "${ARCH:-}" ]; then
+    case $(uname -m) in
+        x86_64) ARCH=amd64 ;;
+        aarch64 | arm64) ARCH=arm64 ;;
+        *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+    esac
+fi
+case ${ARCH} in
+    amd64 | arm64) ;;
+    *) echo "ARCH must be amd64 or arm64, got ${ARCH}" >&2; exit 1 ;;
+esac
+
+version=${PMM_VERSION:-$(< "${repo_dir}/VERSION")}
+version=${version//\//-}
+
+# One source of truth for the versions: the Ansible roles the Docker image is built from.
+role_default() {
+    awk -v key="$2" -F': ' '$1 == key { print $2 }' "${repo_dir}/build/ansible/roles/$1/defaults/main.yml"
+}
+clickhouse_version=$(role_default clickhouse clickhouse_version)
+nginx_version=$(role_default nginx nginx_version)
+supervisor_version=$(awk '/supervisor==/ { sub(/.*supervisor==/, ""); print $1 }' "${repo_dir}/build/ansible/roles/supervisord/tasks/main.yml")
+for v in "${clickhouse_version}" "${nginx_version}" "${supervisor_version}"; do
+    [ -n "$v" ] || { echo "Could not read a component version from build/ansible" >&2; exit 1; }
+done
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/pmm-installer-build.XXXXXX")
+trap 'rm -rf "${work}"' EXIT
+bundle=${work}/bundle
+mkdir -p "${bundle}/components" "${bundle}/assets" "${out_dir}"
+
+echo ">>> Building the installer program (linux/${ARCH})"
+(cd "${repo_dir}" && CGO_ENABLED=0 GOOS=linux GOARCH=${ARCH} go build -trimpath -ldflags '-s -w' \
+    -o "${bundle}/pmm-installer" ./build/installer)
+
+echo ">>> Packing PMM Server and PMM Client"
+if [ -d "${PMM_SERVER_BINARIES}" ]; then
+    tar -C "${PMM_SERVER_BINARIES}" -czf "${bundle}/components/pmm-server.tar.gz" .
+else
+    cp "${PMM_SERVER_BINARIES}" "${bundle}/components/pmm-server.tar.gz"
+fi
+cp "${PMM_CLIENT_TARBALL}" "${bundle}/components/pmm-client.tar.gz"
+
+thirdparty="postgresql nginx clickhouse libs supervisor"
+cached=1
+for name in ${thirdparty}; do
+    [ -f "${THIRDPARTY_CACHE:-/nonexistent}/${ARCH}/${name}.tar.gz" ] || cached=0
+done
+
+if [ "${cached}" = 1 ]; then
+    echo ">>> Reusing the staged third-party components from ${THIRDPARTY_CACHE}/${ARCH}"
+    for name in ${thirdparty}; do
+        cp "${THIRDPARTY_CACHE}/${ARCH}/${name}.tar.gz" "${bundle}/components/${name}.tar.gz"
+    done
+else
+    echo ">>> Staging PostgreSQL, ClickHouse, nginx and Supervisor"
+    mkdir -p "${work}/stage-out"
+    docker run --rm --platform "linux/${ARCH}" \
+        -e OUT=/out \
+        -e CLICKHOUSE_VERSION="${clickhouse_version}" \
+        -e NGINX_VERSION="${nginx_version}" \
+        -e SUPERVISOR_VERSION="${supervisor_version}" \
+        -v "${installer_dir}/stage-components.sh:/stage-components.sh:ro" \
+        -v "${work}/stage-out:/out" \
+        oraclelinux:9 bash /stage-components.sh
+    for name in ${thirdparty}; do
+        mv "${work}/stage-out/${name}.tar.gz" "${bundle}/components/${name}.tar.gz"
+        if [ -n "${THIRDPARTY_CACHE:-}" ]; then
+            mkdir -p "${THIRDPARTY_CACHE}/${ARCH}"
+            cp "${bundle}/components/${name}.tar.gz" "${THIRDPARTY_CACHE}/${ARCH}/${name}.tar.gz"
+        fi
+    done
+fi
+
+# The entrypoint runs scripts from this tree, and the installer copies the configuration files out of it.
+cp -r "${repo_dir}/build/ansible" "${bundle}/assets/ansible"
+cp "${repo_dir}/build/docker/server/entrypoint.sh" "${bundle}/assets/entrypoint.sh"
+
+echo ">>> Writing the manifest"
+sha256() {
+    if command -v sha256sum > /dev/null; then
+        sha256sum "$@"
+    else
+        shasum -a 256 "$@"
+    fi
+}
+
+component() {
+    local name=$1 type=$2
+    local file=components/${name}.tar.gz
+    local sum
+    sum=$(sha256sum "${bundle}/${file}" | cut -d' ' -f1)
+    printf '    {"name": "%s", "type": "%s", "file": "%s", "sha256": "%s"}\n' "${name}" "${type}" "${file}" "${sum}"
+}
+{
+    printf '{\n  "version": "%s",\n  "arch": "%s",\n  "components": [\n' "${version}" "${ARCH}"
+    # The order is the install order: the libraries and tools the others depend on come first.
+    {
+        component libs tree
+        component supervisor tree
+        component postgresql tree
+        component clickhouse tree
+        component nginx tree
+        component pmm-server tree
+        component pmm-client client
+    } | sed '$!s/$/,/'
+    printf '\n  ]\n}\n'
+} > "${bundle}/manifest.json"
+
+echo ">>> Assembling the installer"
+installer=${out_dir}/pmm-server-installer-${version}-${ARCH}.sh
+{
+    cat "${installer_dir}/stub.sh"
+    tar -C "${bundle}" -czf - .
+} > "${installer}"
+chmod 0755 "${installer}"
+(cd "${out_dir}" && sha256 "$(basename "${installer}")" > "$(basename "${installer}").sha256")
+
+ls -la "${out_dir}"
+echo ">>> Done: ${installer}"
+
+# vim: expandtab shiftwidth=4 tabstop=4

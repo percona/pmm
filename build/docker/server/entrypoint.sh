@@ -28,7 +28,10 @@ if [ ! -w /srv ]; then
     exit 1
 fi
 
-if [ "$CURRENT_UID" != "1000" ] || [ "$CURRENT_GID" != "0" ]; then
+# The wrapper is for an identity the system cannot resolve, e.g. an arbitrary UID in a container. A
+# service user that has a passwd and group entry, as on a host installation, needs none.
+if { [ "$CURRENT_UID" != "1000" ] || [ "$CURRENT_GID" != "0" ]; } &&
+    { ! getent passwd "$CURRENT_UID" > /dev/null 2>&1 || ! getent group "$CURRENT_GID" > /dev/null 2>&1; }; then
     echo "Running as UID:GID $CURRENT_UID:$CURRENT_GID, setting up for arbitrary UID..."
 
     # Try NSS wrapper first if available

@@ -1,0 +1,221 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const (
+	serviceName = "pmm-server"
+	unitPath    = "/etc/systemd/system/pmm-server.service"
+	envDir      = "/etc/pmm-server"
+	envPath     = envDir + "/pmm-server.env"
+	readyURL    = "http://127.0.0.1:8080/v1/server/readyz"
+	readyWait   = 15 * time.Minute
+	maxRestarts = 3
+)
+
+const unitTemplate = `[Unit]
+Description=Percona Monitoring and Management Server
+Documentation=https://docs.percona.com/percona-monitoring-and-management/3/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pmm
+Group=pmm
+EnvironmentFile=/etc/pmm-server/pmm-server.env
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=LD_LIBRARY_PATH=` + ldLibraryPath + `
+Environment=LANG=en_US.utf8
+# pmm-init runs the initialization playbook of /opt/ansible with the inventory shipped there, so a host's own Ansible setup is left alone.
+Environment=ANSIBLE_INVENTORY=` + ansibleDir + `/hosts
+WorkingDirectory=/srv
+RuntimeDirectory=pmm supervisor postgresql clickhouse-server
+RuntimeDirectoryMode=0770
+RuntimeDirectoryPreserve=yes
+ExecStartPre=+/usr/bin/install -o pmm -g pmm -m 0660 /dev/null /run/nginx.pid
+# The entrypoint and nginx open /dev/stdout and /dev/stderr, which fails on the socket systemd connects
+# the journal with. A pipe works, and keeps the output in the journal.
+ExecStart=/bin/bash -c 'exec ` + entrypointPath + ` > >(exec cat) 2>&1'
+# supervisord stops its programs on SIGTERM, as it does under docker stop. The rest of the control group is
+# killed only if it outlives them.
+KillMode=mixed
+TimeoutStopSec=180
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=1048576
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+`
+
+const envTemplate = `# PMM Server environment, read by systemd when the service starts.
+# Documented variables: https://docs.percona.com/percona-monitoring-and-management/3/install-pmm/install-pmm-server/deployment-options/docker/env_var.html
+# Apply a change with: systemctl restart pmm-server
+PMM_DISTRIBUTION_METHOD=installer
+# The server is updated by running a newer installer.
+PMM_ENABLE_UPDATES=false
+`
+
+func (i *installer) installService() error {
+	i.l.Info("Installing the systemd service")
+
+	if err := os.MkdirAll(envDir, 0o755); err != nil {
+		return fmt.Errorf("creating %s: %w", envDir, err)
+	}
+
+	if fileExists(envPath) {
+		i.l.Infof("Keeping the existing %s", envPath)
+		i.freshEnv = false
+	} else {
+		i.freshEnv = true
+
+		content := envTemplate
+		if password := os.Getenv("PMM_ADMIN_PASSWORD"); password != "" {
+			if strings.ContainsAny(password, "\n\r") {
+				return fmt.Errorf("PMM_ADMIN_PASSWORD must not contain line breaks")
+			}
+			content += "PMM_ADMIN_PASSWORD=" + password + "\n"
+		}
+
+		// Holds the admin password, so only root reads it.
+		if err := os.WriteFile(envPath, []byte(content), 0o600); err != nil {
+			return fmt.Errorf("writing %s: %w", envPath, err)
+		}
+	}
+
+	if err := os.WriteFile(unitPath, []byte(unitTemplate), 0o644); err != nil { //nolint:gosec
+		return fmt.Errorf("writing %s: %w", unitPath, err)
+	}
+
+	return i.run("systemctl", "daemon-reload")
+}
+
+// configureFirewall opens the HTTPS port when firewalld or ufw is active. It is best effort: a failure is reported, not fatal.
+func (i *installer) configureFirewall() {
+	port := fmt.Sprintf("%d/tcp", i.opts.httpsPort)
+
+	if _, err := exec.LookPath("firewall-cmd"); err == nil && exec.Command("firewall-cmd", "--state").Run() == nil { //nolint:gosec
+		i.l.Infof("Opening %s in firewalld", port)
+
+		if err = i.run("firewall-cmd", "--permanent", "--add-port="+port); err == nil {
+			err = i.run("firewall-cmd", "--reload")
+		}
+		if err != nil {
+			i.l.Warnf("Could not open %s in firewalld, open it manually: %s", port, err)
+		}
+
+		return
+	}
+
+	if _, err := exec.LookPath("ufw"); err == nil {
+		out, err := exec.Command("ufw", "status").Output() //nolint:gosec
+		if err == nil && strings.Contains(string(out), "Status: active") {
+			i.l.Infof("Opening %s in ufw", port)
+
+			if err = i.run("ufw", "allow", port); err != nil {
+				i.l.Warnf("Could not open %s in ufw, open it manually: %s", port, err)
+			}
+
+			return
+		}
+	}
+
+	i.l.Infof("No active firewall found, make sure %s is reachable by users and PMM Clients", port)
+}
+
+func serviceState() string {
+	out, _ := exec.Command("systemctl", "is-active", serviceName).Output() //nolint:gosec
+	return strings.TrimSpace(string(out))
+}
+
+// serviceRestarts is how often systemd restarted the service after a failure since it was started.
+func serviceRestarts() int {
+	out, err := exec.Command("systemctl", "show", serviceName, "--property=NRestarts", "--value").Output() //nolint:gosec
+	if err != nil {
+		return 0
+	}
+
+	n, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil {
+		return 0
+	}
+
+	return n
+}
+
+func (i *installer) waitReady() error {
+	client := &http.Client{Timeout: 3 * time.Second}
+	deadline := time.Now().Add(readyWait)
+
+	for time.Now().Before(deadline) {
+		resp, err := client.Get(readyURL) //nolint:noctx
+		if err == nil {
+			_ = resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				return nil
+			}
+		}
+
+		if state := serviceState(); state == "failed" || state == "inactive" {
+			return fmt.Errorf("the %s service is %s, see: journalctl -u %s and /srv/logs", serviceName, state, serviceName)
+		}
+
+		if restarts := serviceRestarts(); restarts >= maxRestarts {
+			return fmt.Errorf("the %s service keeps failing and was restarted %d times, see: journalctl -u %s", serviceName, restarts, serviceName)
+		}
+
+		time.Sleep(5 * time.Second)
+	}
+
+	return fmt.Errorf("PMM Server did not become ready within %s, see: journalctl -u %s and /srv/logs", readyWait, serviceName)
+}
+
+func (i *installer) printSummary() {
+	address := "<this-host>"
+	if host, err := os.Hostname(); err == nil {
+		address = host
+	}
+
+	url := "https://" + address
+	if i.opts.httpsPort != 443 {
+		url += fmt.Sprintf(":%d", i.opts.httpsPort)
+	}
+
+	i.l.Info("PMM Server is up and running")
+	i.l.Infof("Open %s in a browser (the certificate is self-signed)", url)
+
+	switch {
+	case !i.freshEnv:
+		i.l.Info("Log in with your existing credentials")
+	case os.Getenv("PMM_ADMIN_PASSWORD") != "":
+		i.l.Info("Log in as 'admin' with the password you provided")
+	default:
+		i.l.Warn("Log in as 'admin' with the password 'admin' and change it right away")
+	}
+
+	i.l.Infof("Logs: journalctl -u %s and /srv/logs. Configuration: %s", serviceName, envPath)
+}

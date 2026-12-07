@@ -25,6 +25,7 @@ Install and run at least one PMM Server using one of the following deployment me
 | **Quick setup** needs         | Docker container            | [Docker guide →](../install-pmm-server/deployment-options/docker/index.md)         |
 | **Security-focused** setups   | Podman (rootless containers)| [Podman instructions →](../install-pmm-server/deployment-options/podman/index.md)  |
 |  **AWS cloud** deployments     | AWS Marketplace             | [AWS instructions →](../install-pmm-server/deployment-options/aws/deploy_aws.md)|
+| Hosts **without container support** | Installer script        | [Linux installer guide →](../install-pmm-server/deployment-options/bare-metal/index.md) |
 
 ## Next steps
 

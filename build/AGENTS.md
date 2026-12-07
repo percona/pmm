@@ -16,6 +16,7 @@ The `/build` directory contains everything needed to build, package, and distrib
 | PMM Client RPM | RPM (EL9) | `packages/rpm/client/pmm-client.spec` |
 | PMM Client DEB | DEB | `packages/deb/` |
 | PMM Server AMI | AWS AMI | `packer/pmm.json` |
+| PMM Server Linux installer | Self-extracting bash script (RHEL 9 family, Debian, Ubuntu; amd64, arm64) | `installer/`, `scripts/build-installer` |
 
 ### Build Pipeline
 
@@ -35,6 +36,15 @@ Client: Source code (Go)
     → RPM/DEB packaging (packages/)
     → Docker image build (docker/client/)
 ```
+
+## Linux Installer
+
+`installer/` builds a self-extracting script that installs PMM Server on a host without container support. `scripts/build-installer` packs `installer/stub.sh` (the bash header), the Go installer program (`installer/*.go`, stdlib and logrus only), PMM Server and PMM Client from the existing build outputs, and the third-party components staged by `installer/stage-components.sh` (PostgreSQL, ClickHouse, nginx and Supervisor from the same EL9 RPMs and pinned versions as the Docker image, plus the libraries Debian and Ubuntu lack). Nothing is downloaded at install time.
+
+- The installer reuses `docker/server/entrypoint.sh` and the files under `ansible/roles/*/files` instead of copying their content, so a change to them reaches both distributions. `installer/config.go` lists the role files it installs; `TestRoleFilesExist` fails when one is renamed.
+- It runs the entrypoint from a systemd unit as the `pmm` user, with Supervisor, as in the container. Keep the path assumptions (`/srv`, `/usr/sbin`, `/opt/ansible`) in step with the image.
+- Add a library to the bundle through `stage-components.sh`, not through a host package, when its soname or version differs between distributions.
+- Test with a systemd container per supported distribution; a unit test cannot catch a missing library or an unresolved symbol.
 
 ## Ansible Roles
 
@@ -100,6 +110,7 @@ make rpmbuild-el9         # Build RPM build environment image
 - `build/ansible/roles/` — All Ansible roles for server components
 - `build/scripts/build-server-binaries` — Server component binary builds (driver: container, S3 cache)
 - `build/scripts/server/` — One build recipe per server component
+- `build/installer/` and `build/scripts/build-installer` — Linux installer script
 - `build/scripts/build-pmm-local` — Build a PMM Server Docker image from source on a Linux host, without Jenkins
 - `build/packer/pmm.json` — Machine image definitions
 - `build/scripts/` — Build scripts for all artifact types
