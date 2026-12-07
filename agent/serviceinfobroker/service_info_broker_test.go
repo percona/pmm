@@ -289,6 +289,16 @@ func TestServiceInfoBrokerMongoDB(t *testing.T) {
 			},
 			expectedErr: `error parsing uri: must have a / before the query \?`,
 		},
+		{
+			// An arbiter stores no users and reports no version without authentication; it is
+			// recognised and returned without an error rather than failing the credentialed read.
+			name: "MongoDB arbiter with credentials",
+			req: &agentv1.ServiceInfoRequest{
+				Dsn:     "mongodb://root:root-password@127.0.0.1:27025/admin?connectTimeoutMS=1000&directConnection=true",
+				Type:    inventoryv1.ServiceType_SERVICE_TYPE_MONGODB_SERVICE,
+				Timeout: durationpb.New(3 * time.Second),
+			},
+		},
 	}
 
 	for _, tt := range testCases {

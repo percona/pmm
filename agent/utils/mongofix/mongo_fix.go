@@ -17,10 +17,17 @@
 package mongofix
 
 import (
+	"context"
+	"errors"
 	"net/url"
 
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
+
+// commandNotFoundCode is MongoDB's error code for a command the server does not know.
+const commandNotFoundCode = 59
 
 // ClientOptionsForDSN applies URI to Client.
 func ClientOptionsForDSN(dsn string) (*options.ClientOptions, error) {
@@ -48,4 +55,28 @@ func ClientOptionsForDSN(dsn string) (*options.ClientOptions, error) {
 	}
 
 	return clientOptions, nil
+}
+
+// ArbiterOnly reports whether the MongoDB server reachable through opts is a replica-set
+// arbiter, read credential-free with hello since an arbiter rejects credentialed connections.
+func ArbiterOnly(ctx context.Context, opts *options.ClientOptions) bool {
+	anon := *opts
+	anon.Auth = nil
+	anon.AuthenticateToAnything = nil //nolint:staticcheck
+
+	client, err := mongo.Connect(ctx, &anon)
+	if err != nil {
+		return false
+	}
+	defer client.Disconnect(ctx) //nolint:errcheck
+
+	serverInfo := struct {
+		ArbiterOnly bool `bson:"arbiterOnly"`
+	}{}
+	err = client.Database("admin").RunCommand(ctx, bson.D{{Key: "hello", Value: 1}}).Decode(&serverInfo)
+	cmdErr, ok := errors.AsType[mongo.CommandError](err)
+	if ok && cmdErr.HasErrorCode(commandNotFoundCode) {
+		err = client.Database("admin").RunCommand(ctx, bson.D{{Key: "isMaster", Value: 1}}).Decode(&serverInfo)
+	}
+	return err == nil && serverInfo.ArbiterOnly
 }
