@@ -19,6 +19,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
@@ -532,6 +533,39 @@ func TestStartSession(t *testing.T) {
 		assert.False(t, agents[0].Disabled)
 	})
 
+	t.Run("concurrent starts create one agent", func(t *testing.T) {
+		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "mongodb-concurrent",
+			NodeID:      node.NodeID,
+			Address:     new("127.0.0.4"),
+			Port:        new(uint16(27017)),
+		})
+		require.NoError(t, err)
+		_, err = models.CreateAgent(db.Querier, models.QANMongoDBProfilerAgentType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.AgentID,
+			ServiceID:  service.ServiceID,
+			Username:   "qan-user",
+			Password:   "qan-pass",
+		})
+		require.NoError(t, err)
+
+		var wg sync.WaitGroup
+		for range 10 {
+			wg.Go(func() {
+				_, err := svc.StartSession(t.Context(), &rtav1.StartSessionRequest{ServiceId: service.ServiceID})
+				assert.NoError(t, err)
+			})
+		}
+		wg.Wait()
+
+		agents, err := models.FindAgents(db.Querier, models.AgentFilters{
+			ServiceID: service.ServiceID,
+			AgentType: new(models.RTAMongoDBAgentType),
+		})
+		require.NoError(t, err)
+		assert.Len(t, agents, 1)
+	})
+
 	t.Run("error on non-existent service", func(t *testing.T) {
 		_, err := svc.StartSession(t.Context(), &rtav1.StartSessionRequest{
 			ServiceId: "absent-service",
@@ -846,6 +880,35 @@ func TestStopSession(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, agents, 1)
 		require.True(t, agents[0].Disabled)
+	})
+
+	t.Run("stop disables every agent of the service", func(t *testing.T) {
+		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "mongodb-duplicates",
+			NodeID:      node.NodeID,
+			Address:     new("127.0.0.5"),
+			Port:        new(uint16(27017)),
+		})
+		require.NoError(t, err)
+		for range 2 {
+			_, err = models.CreateAgent(db.Querier, models.RTAMongoDBAgentType, &models.CreateAgentParams{
+				PMMAgentID: pmmAgent.AgentID,
+				ServiceID:  service.ServiceID,
+			})
+			require.NoError(t, err)
+		}
+
+		_, err = svc.StopSession(t.Context(), &rtav1.StopSessionRequest{ServiceId: service.ServiceID})
+		require.NoError(t, err)
+
+		agents, err := models.FindAgents(db.Querier, models.AgentFilters{
+			ServiceID: service.ServiceID,
+			AgentType: new(models.RTAMongoDBAgentType),
+		})
+		require.NoError(t, err)
+		require.Len(t, agents, 2)
+		assert.True(t, agents[0].Disabled)
+		assert.True(t, agents[1].Disabled)
 	})
 
 	t.Run("error on non-existent service", func(t *testing.T) {
