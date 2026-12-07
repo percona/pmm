@@ -299,7 +299,7 @@ func TestCollectRedactsPasswords(t *testing.T) {
 	require.Len(t, res, 2)
 
 	assert.Equal(t, "ALTER ROLE app PASSWORD '***'", res[0].QueryText)
-	assert.Equal(t, "{\n    \"pid\": 7,\n    \"query\": \"ALTER ROLE app PASSWORD '***'\"\n}", res[0].QueryRawJson)
+	assert.JSONEq(t, `{"pid": 7, "query": "ALTER ROLE app PASSWORD '***'"}`, res[0].QueryRawJson)
 	assert.Equal(t, `{"pid": 8}`, res[1].QueryRawJson)
 	blockedBy := res[1].GetPostgresqlPayload().BlockedBy
 	require.Len(t, blockedBy, 1)

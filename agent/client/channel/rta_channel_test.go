@@ -28,6 +28,7 @@ import (
 // marshalingStream marshals what it sends as the gRPC codec does, which refuses invalid UTF-8 in string fields.
 type marshalingStream struct {
 	grpc.ClientStream
+
 	sent []*rtav1.CollectRequest
 }
 

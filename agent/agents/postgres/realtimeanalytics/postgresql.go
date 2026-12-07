@@ -204,8 +204,7 @@ func (m *PostgreSQLRTA) Run(ctx context.Context) {
 	}
 }
 
-// collectAndSend sends the collected sessions. A failed collection reports WAITING with the reason, and the next
-// successful one RUNNING with warning again, so a session that stops collecting does not look healthy.
+// collectAndSend sends the collected sessions, and reports WAITING with the reason while collecting fails.
 func (m *PostgreSQLRTA) collectAndSend(ctx context.Context, warning string) {
 	queries, err := m.collect(ctx)
 	if err != nil {
@@ -534,15 +533,15 @@ func (m *PostgreSQLRTA) Collect(_ chan<- prometheus.Metric) {}
 // check interfaces.
 var _ prometheus.Collector = (*PostgreSQLRTA)(nil)
 
-var (
-	// passwordRE matches what precedes a password: PASSWORD 'secret' of CREATE and ALTER ROLE and of user mapping
-	// options, and password=secret of a connection string, such as dblink takes.
-	passwordRE = regexp.MustCompile(`(?i)\bpassword(\s+|\s*=\s*)`)
-	// dollarTagRE matches the opening tag of a dollar-quoted string constant.
-	dollarTagRE = regexp.MustCompile(`^\$([A-Za-z_][A-Za-z_0-9]*)?\$`)
-	// connValueRE matches an unquoted value of a connection string.
-	connValueRE = regexp.MustCompile(`^[^\s'"$,;)]+`)
-)
+// passwordRE matches what precedes a password: PASSWORD 'secret' of CREATE and ALTER ROLE and of user mapping
+// options, and password=secret of a connection string, such as dblink takes.
+var passwordRE = regexp.MustCompile(`(?i)\bpassword(\s+|\s*=\s*)`)
+
+// dollarTagRE matches the opening tag of a dollar-quoted string constant.
+var dollarTagRE = regexp.MustCompile(`^\$([A-Za-z_][A-Za-z_0-9]*)?\$`)
+
+// connValueRE matches an unquoted value of a connection string.
+var connValueRE = regexp.MustCompile(`^[^\s'"$,;)]+`)
 
 // redactPasswords hides the passwords in a statement, which pg_stat_activity shows as it was sent.
 func redactPasswords(query string) string {
@@ -599,14 +598,14 @@ func rawWithQuery(raw, query string) string {
 	return strings.TrimSuffix(res.String(), "\n")
 }
 
-// literalLength returns the length of the string constant that s starts with, or 0. A constant that
+// literalLength returns the length of the string constant that s starts with, or 0; one that
 // track_activity_query_size cut short runs to the end of s.
 func literalLength(s string) int {
 	switch {
 	case strings.HasPrefix(s, "'"):
-		return quotedLength(s, 1, false)
+		return quotedLength(s, len("'"), false)
 	case strings.HasPrefix(s, "E'"), strings.HasPrefix(s, "e'"):
-		return quotedLength(s, 2, true)
+		return quotedLength(s, len("E'"), true)
 	}
 
 	tag := dollarTagRE.FindString(s)
