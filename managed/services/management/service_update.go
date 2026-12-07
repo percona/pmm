@@ -478,7 +478,7 @@ func (u *serviceUpdate) qanAgentParams(agentType models.AgentType, template *mod
 func (c *serviceChange) agentParams(agent *models.Agent) *models.ChangeAgentParams {
 	isExporter := agent.AgentType == c.exporterType
 	isQAN := slices.Contains(qanAgentTypes[c.serviceType], agent.AgentType)
-	if !isExporter && !isQAN && agent.AgentType != models.RTAMongoDBAgentType {
+	if !isExporter && !isQAN && !slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) {
 		return nil
 	}
 

@@ -269,6 +269,73 @@ func TestUpdateService(t *testing.T) {
 		}
 	})
 
+	t.Run("CredentialsReachStoppedRTAAgent", func(t *testing.T) {
+		for _, tc := range []struct {
+			name        string
+			serviceName string
+			add         *managementv1.AddServiceRequest
+			update      func(serviceID string) *managementv1.UpdateServiceRequest
+			rtaType     models.AgentType
+		}{
+			{
+				name:        "MySQL",
+				serviceName: "mysql-srv-1",
+				add: &managementv1.AddServiceRequest{Service: &managementv1.AddServiceRequest_Mysql{Mysql: &managementv1.AddMySQLServiceParams{
+					NodeId: models.PMMServerNodeID, PmmAgentId: models.PMMServerAgentID, ServiceName: "mysql-srv-1",
+					Address: "127.0.0.1", Port: 3306, Username: "root", Password: "old_pass", SkipConnectionCheck: true,
+				}}},
+				update: func(serviceID string) *managementv1.UpdateServiceRequest {
+					return &managementv1.UpdateServiceRequest{ServiceId: serviceID, Service: &managementv1.UpdateServiceRequest_Mysql{
+						Mysql: &managementv1.UpdateMySQLServiceParams{Password: new("new_pass"), SkipConnectionCheck: true},
+					}}
+				},
+				rtaType: models.RTAMySQLAgentType,
+			},
+			{
+				name:        "PostgreSQL",
+				serviceName: "postgresql-srv-1",
+				add: &managementv1.AddServiceRequest{Service: &managementv1.AddServiceRequest_Postgresql{Postgresql: &managementv1.AddPostgreSQLServiceParams{
+					NodeId: models.PMMServerNodeID, PmmAgentId: models.PMMServerAgentID, ServiceName: "postgresql-srv-1",
+					Address: "127.0.0.1", Port: 5432, Username: "postgres", Password: "old_pass", SkipConnectionCheck: true,
+				}}},
+				update: func(serviceID string) *managementv1.UpdateServiceRequest {
+					return &managementv1.UpdateServiceRequest{ServiceId: serviceID, Service: &managementv1.UpdateServiceRequest_Postgresql{
+						Postgresql: &managementv1.UpdatePostgreSQLServiceParams{Password: new("new_pass"), SkipConnectionCheck: true},
+					}}
+				},
+				rtaType: models.RTAPostgreSQLAgentType,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				ctx, s, m := setupUpdateService(t)
+
+				m.state.On("RequestStateUpdate", ctx, models.PMMServerAgentID).Once()
+				m.vc.On("RequestSoftwareVersionsUpdate").Maybe()
+				_, err := s.AddService(ctx, tc.add)
+				require.NoError(t, err)
+				service, err := models.FindServiceByName(s.db.Querier, tc.serviceName)
+				require.NoError(t, err)
+				serviceID := service.ServiceID
+
+				// A stopped session: Start re-enables this Agent with the credentials it holds.
+				_, err = models.CreateAgent(s.db.Querier, tc.rtaType, &models.CreateAgentParams{
+					PMMAgentID: models.PMMServerAgentID,
+					ServiceID:  serviceID,
+					Username:   "root",
+					Password:   "old_pass",
+					Disabled:   true,
+				})
+				require.NoError(t, err)
+
+				m.expectApplied()
+				_, err = s.UpdateService(ctx, tc.update(serviceID))
+				require.NoError(t, err)
+
+				assert.Equal(t, "new_pass", serviceAgents(t, s.db.Querier, serviceID)[tc.rtaType].Password.Reveal())
+			})
+		}
+	})
+
 	t.Run("FailedConnectionCheckChangesNothing", func(t *testing.T) {
 		ctx, s, m := setupUpdateService(t)
 		serviceID := addTestMongoDB(ctx, t, s, m)
