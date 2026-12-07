@@ -29,6 +29,7 @@ import (
 	_ "github.com/ClickHouse/clickhouse-go/v2"
 	metrics "github.com/prometheus/client_golang/api"
 	v1 "github.com/prometheus/client_golang/api/prometheus/v1"
+	"github.com/prometheus/common/model"
 	"github.com/sirupsen/logrus"
 	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
@@ -1069,6 +1070,49 @@ func TestFillQueryPlaceholders(t *testing.T) {
 			}
 		})
 	}
+}
+
+// queryRecorder is a VictoriaMetrics API that records the queries it receives and returns no data.
+type queryRecorder struct {
+	v1.API
+
+	queries []string
+}
+
+func (r *queryRecorder) Query(_ context.Context, query string, _ time.Time, _ ...v1.Option) (model.Value, v1.Warnings, v1.Infos, error) {
+	r.queries = append(r.queries, query)
+	return model.Vector{}, nil, nil, nil
+}
+
+func (r *queryRecorder) QueryRange(_ context.Context, query string, _ v1.Range, _ ...v1.Option) (model.Value, v1.Warnings, v1.Infos, error) {
+	r.queries = append(r.queries, query)
+	return model.Matrix{}, nil, nil, nil
+}
+
+func TestMetricsQueryPlaceholders(t *testing.T) {
+	t.Parallel()
+
+	vm := &queryRecorder{}
+	s := &Service{vmClient: vm}
+	target := services.Target{
+		ServiceID:   "test_service_id",
+		ServiceName: "service_name",
+		NodeName:    "node_name",
+	}
+	const query = `m{service_id="{{.ServiceID}}", service_name="{{.ServiceName}}", node_name="{{.NodeName}}"}`
+	const want = `m{service_id="test_service_id", service_name="service_name", node_name="node_name"}`
+
+	_, err := s.executeMetricsInstantQuery(t.Context(), check.Query{Type: check.MetricsInstant, Query: query}, target)
+	require.NoError(t, err)
+
+	_, err = s.executeMetricsRangeQuery(t.Context(), check.Query{
+		Type:       check.MetricsRange,
+		Query:      query,
+		Parameters: map[check.Parameter]string{check.Range: "1h", check.Step: "15m"},
+	}, target)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{want, want}, vm.queries)
 }
 
 func TestGroupChecksByDB(t *testing.T) {

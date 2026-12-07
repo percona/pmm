@@ -9,36 +9,39 @@ checks:
     # author: Parag Bhayani
     queries:
       - type: METRICS_RANGE
-        query: avg by (node_name) (mongodb_connections{state="current", node_name=~"{{.NodeName}}"})
+        query: max by (service_id) (mongodb_connections{state="current", service_id="{{.ServiceID}}"})
         parameters:
           range: 24h
           step: 15m
     script: |
       read_url = "https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/{}.html"
 
+      def count(value):
+          if value == int(value):
+              return int(value)
+          return value
+
       def check_context(docs, context):
-          #Gathering initial connection count.
-          prev_conn = int(docs[0][0]["values"][0][1])
-          connections = []
+          if not docs[0]:
+              return []
+
+          values = docs[0][0]["values"]
+          prev_conn = float(values[0][1])
           cnt = 0
           current_conn = []
           previous_conn = []
           actual_perc = []
 
-          #checking connection count and evaluating sudden spike in connections.
-          for type in docs[0][0]["values"]:
-              connections.append(type[1])
-              curr_conn = int(type[1])
-              diff = int(type[1]) - int(prev_conn)
-              thres = 0.5 * int(prev_conn)
-              if diff > thres:
-                  act_perc = int((int(diff) * 100) / int(prev_conn))
-                  actual_perc.append(act_perc)
-                  current_conn.append(curr_conn)
-                  previous_conn.append(prev_conn)
-                  cnt = int(cnt) + 1
+          for value in values:
+              curr_conn = float(value[1])
+              diff = curr_conn - prev_conn
+              if prev_conn > 0 and diff > 0.5 * prev_conn:
+                  actual_perc.append(int(diff * 100 / prev_conn))
+                  current_conn.append(count(curr_conn))
+                  previous_conn.append(count(prev_conn))
+                  cnt += 1
 
-              prev_conn = int(type[1])
+              prev_conn = curr_conn
 
           results = []
 

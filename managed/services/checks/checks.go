@@ -2056,6 +2056,7 @@ func (s *Service) executeMongoDBGetDiagnosticQuery(ctx context.Context, target s
 
 func (s *Service) executeMetricsInstantQuery(ctx context.Context, query check.Query, target services.Target) (string, error) {
 	queryData := queryPlaceholders{
+		ServiceID:   target.ServiceID,
 		ServiceName: target.ServiceName,
 		NodeName:    target.NodeName,
 	}
@@ -2094,6 +2095,7 @@ func (s *Service) executeMetricsInstantQuery(ctx context.Context, query check.Qu
 
 func (s *Service) executeMetricsRangeQuery(ctx context.Context, query check.Query, target services.Target) (string, error) {
 	queryData := queryPlaceholders{
+		ServiceID:   target.ServiceID,
 		ServiceName: target.ServiceName,
 		NodeName:    target.NodeName,
 	}

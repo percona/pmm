@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const gib = int64(1024 * 1024 * 1024)
@@ -207,4 +208,91 @@ func TestMongoDBCacheSizeOnMongos(t *testing.T) {
 	memTotal := []map[string]any{{"metric": map[string]any{"node_name": "mongos"}, "value": []any{int64(1), "16000000"}}}
 
 	assert.Empty(t, summaries(t, "mongodb_cache_size", memTotal, []map[string]any{}))
+}
+
+// promMatrix builds the result of a METRICS_RANGE query with one series, sampled every 15 minutes.
+func promMatrix(labels map[string]string, values ...string) []map[string]any {
+	metric := make(map[string]any, len(labels))
+	for k, v := range labels {
+		metric[k] = v
+	}
+
+	points := make([]any, len(values))
+	for i, v := range values {
+		points[i] = []any{float64(1762948800 + i*900), v}
+	}
+
+	return []map[string]any{{
+		"metric": metric,
+		"values": points,
+	}}
+}
+
+func TestMongoDBConnectionSuddenSpike(t *testing.T) {
+	const name = "mongodb_connection_sudden_spike"
+	labels := map[string]string{"service_id": "a5d6e2b8-5b3f-4c43-9d2c-5a2f8e1c7d10"}
+	spike := finding{
+		Severity: "warning",
+		Summary:  "MongoDB sudden spike(> 50%) in connections than the usual count in last 24hrs",
+	}
+
+	for _, tc := range []struct {
+		name         string
+		docs         []map[string]any
+		want         []finding
+		descContains []string
+	}{
+		{
+			name: "steady integer counts",
+			docs: promMatrix(labels, "42", "44", "43"),
+			want: []finding{},
+		},
+		{
+			name: "fractional counts",
+			docs: promMatrix(labels, "42", "44.5", "43.25", "44"),
+			want: []finding{},
+		},
+		{
+			name: "spike between fractional counts",
+			docs: promMatrix(labels, "42", "44.5", "68", "66.5"),
+			want: []finding{spike},
+			descContains: []string{
+				"there were 1 times",
+				"Spiked Connections - [68], Previous Connections - [44.5], Percentage of Spike - [52]",
+			},
+		},
+		{
+			name:         "spike from integer counts",
+			docs:         promMatrix(labels, "40", "41", "100", "98"),
+			want:         []finding{spike},
+			descContains: []string{"there were 1 times", "Spiked Connections - [100], Previous Connections - [41], Percentage of Spike - [143]"},
+		},
+		{
+			name: "growth from zero connections",
+			docs: promMatrix(labels, "0", "5", "6"),
+			want: []finding{},
+		},
+		{
+			name: "no data",
+			docs: []map[string]any{},
+			want: []finding{},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			results := runBuiltinCheck(t, name, "2026-11-12", tc.docs)
+			assert.Equal(t, tc.want, findings(results))
+
+			for _, r := range results {
+				for _, sub := range tc.descContains {
+					assert.Contains(t, r.Description, sub)
+				}
+			}
+		})
+	}
+}
+
+func TestMongoDBConnectionSuddenSpikeQuery(t *testing.T) {
+	c := loadBuiltinCheck(t, "mongodb_connection_sudden_spike")
+	require.Len(t, c.Queries, 1)
+	assert.Contains(t, c.Queries[0].Query, `service_id="{{.ServiceID}}"`)
 }
