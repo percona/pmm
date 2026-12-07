@@ -19,8 +19,6 @@ import FilterListIcon from '@mui/icons-material/FilterList';
 import MonitorHeartOutlinedIcon from '@mui/icons-material/MonitorHeartOutlined';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Divider from '@mui/material/Divider';
-import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import type { MRT_TableInstance } from 'material-react-table';
@@ -30,6 +28,7 @@ import { HEALTH_FILTER_VALUES } from '../../FleetClustersTab.constants';
 import { Messages } from '../../FleetClustersTab.messages';
 import { countValues } from '../../FleetClustersTab.utils';
 import { ClusterHealthIcon } from '../cluster-health-icon';
+import { FleetCard } from '../fleet-card';
 import {
   HEALTH_BAR_COLOR,
   UNHEALTHY_STATES,
@@ -53,84 +52,75 @@ export const FleetHealthCard = ({
   );
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{ p: 2, width: { xs: '100%', md: 1 / 3 }, minWidth: 320 }}
-      data-testid="om-fleet-health-card"
+    <FleetCard
+      title={healthCard.title}
+      icon={<MonitorHeartOutlinedIcon fontSize="small" color="action" />}
+      testId="om-fleet-health-card"
+      action={
+        unhealthyCount > 0 && (
+          <Button
+            size="small"
+            endIcon={<FilterListIcon />}
+            onClick={() =>
+              table.getColumn('health').setFilterValue(UNHEALTHY_STATES)
+            }
+          >
+            {healthCard.showUnhealthy}
+          </Button>
+        )
+      }
     >
-      <Stack gap={1.5}>
-        <Stack direction="row" justifyContent="space-between">
-          <Typography variant="overline" color="text.secondary">
-            {healthCard.title}
-          </Typography>
-          <MonitorHeartOutlinedIcon fontSize="small" color="action" />
-        </Stack>
-        <Stack direction="row" alignItems="baseline" gap={1}>
-          <Typography variant="h4" component="span">
-            {byHealth.healthy ?? 0}
-          </Typography>
-          <Typography variant="h6" component="span" color="text.secondary">
-            / {rows.length}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {healthCard.healthy(rows.length)}
-          </Typography>
-        </Stack>
-        <Stack direction="row" gap={0.5} aria-hidden>
-          {present.map((health) => (
-            <Box
-              key={health}
-              sx={{
-                flexGrow: byHealth[health],
-                height: 6,
-                borderRadius: 1,
-                bgcolor: HEALTH_BAR_COLOR[health],
-              }}
-            />
-          ))}
-        </Stack>
-        {unhealthyCount > 0 && (
-          <>
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                rowGap: 0.5,
-              }}
-            >
-              {present.map((health) => (
-                <Stack
-                  key={health}
-                  direction="row"
-                  alignItems="center"
-                  gap={0.75}
-                  data-testid={`om-fleet-health-${health}`}
-                >
-                  <ClusterHealthIcon health={health} />
-                  <Typography variant="body2" color="text.secondary">
-                    {Messages.summary.health(
-                      byHealth[health],
-                      CLUSTER_HEALTH_LABEL[health]
-                    )}
-                  </Typography>
-                </Stack>
-              ))}
-            </Box>
-            <Divider />
-            <Box>
-              <Button
-                size="small"
-                endIcon={<FilterListIcon />}
-                onClick={() =>
-                  table.getColumn('health').setFilterValue(UNHEALTHY_STATES)
-                }
-              >
-                {healthCard.showUnhealthy}
-              </Button>
-            </Box>
-          </>
-        )}
+      <Stack direction="row" alignItems="baseline" gap={1}>
+        <Typography variant="h4" component="span">
+          {byHealth.healthy ?? 0}
+        </Typography>
+        <Typography variant="h6" component="span" color="text.secondary">
+          / {rows.length}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {healthCard.healthy(rows.length)}
+        </Typography>
       </Stack>
-    </Paper>
+      <Stack direction="row" gap={0.5} aria-hidden>
+        {present.map((health) => (
+          <Box
+            key={health}
+            sx={{
+              flexGrow: byHealth[health],
+              height: 6,
+              borderRadius: 1,
+              bgcolor: HEALTH_BAR_COLOR[health],
+            }}
+          />
+        ))}
+      </Stack>
+      {unhealthyCount > 0 && (
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            rowGap: 0.5,
+          }}
+        >
+          {present.map((health) => (
+            <Stack
+              key={health}
+              direction="row"
+              alignItems="center"
+              gap={0.75}
+              data-testid={`om-fleet-health-${health}`}
+            >
+              <ClusterHealthIcon health={health} />
+              <Typography variant="body2" color="text.secondary">
+                {Messages.summary.health(
+                  byHealth[health],
+                  CLUSTER_HEALTH_LABEL[health]
+                )}
+              </Typography>
+            </Stack>
+          ))}
+        </Box>
+      )}
+    </FleetCard>
   );
 };

@@ -19,6 +19,7 @@ import { pluralize } from '../format';
 
 export const Messages = {
   unnamedEnvironment: 'Unassigned environment',
+  unnamedCluster: 'Unnamed cluster',
   groupBy: {
     health: 'Health status',
     env_name: 'Environment',
@@ -62,6 +63,30 @@ export const Messages = {
     reviewAlerts: 'Review alerts',
     openRules: 'Open alert rules',
     createRules: 'Create rules from templates',
+  },
+  eventsCard: {
+    title: 'Events',
+    events: (events: number, clusters: number) =>
+      events > 0
+        ? `${pluralize(events, 'event')} on ${clusters} ${pluralize(clusters, 'cluster')} · 7 days`
+        : 'events · 7 days',
+    categories: {
+      operation: (count: number) => `${count} ${pluralize(count, 'operation')}`,
+      stateChange: (count: number) =>
+        `${count} ${pluralize(count, 'state change')}`,
+    },
+    failingMembers: (count: number) =>
+      `${count} ${pluralize(count, 'member')} failing scans now`,
+    pendingRestart: (count: number) =>
+      `${count} ${pluralize(count, 'member')} waiting for a restart`,
+    latest: (cluster: string, text: string, age: string) =>
+      `Latest: ${cluster} · ${text} · ${age}`,
+    scansCutShort: (scans: number, age: string) =>
+      `Failed scans counted from the last ${scans} scans only, back to ${age}`,
+    installsUnavailable: 'Installs not counted: install history unavailable',
+    needsExtensions: 'Scan history needs PMM Extensions',
+    unavailable: 'Scan history unavailable',
+    openScanHistory: 'Open scan history',
   },
   columns: {
     environment: 'Environment',

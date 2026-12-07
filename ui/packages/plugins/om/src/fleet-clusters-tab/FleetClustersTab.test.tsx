@@ -50,6 +50,8 @@ vi.mock('../alertHooks', () => ({
 vi.mock('../inventoryHooks', () => ({
   useOmInventoryServices,
   useLastScanFinishedAt: () => ({ status: 'ready', finishedAt: null }),
+  useOmInventoryRuns: () => ({ data: [] }),
+  useOmBootstrapRuns: () => ({ data: [] }),
 }));
 
 /** The app's theme, which peak-ui's status icons read their colours from. */
