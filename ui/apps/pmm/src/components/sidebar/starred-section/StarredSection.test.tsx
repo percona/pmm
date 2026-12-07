@@ -18,9 +18,15 @@ const ITEMS: NavItem[] = [
 
 const FOURTH: NavItem = { id: 'fourth', text: 'Fourth', url: '/fourth' };
 
-const section = (items = ITEMS, drawerOpen = true) => (
+const section = (items = ITEMS, drawerOpen = true, onReorder = vi.fn()) => (
   <ThemeContextProvider themeOptions={pmmThemeOptions}>
-    {wrapWithRouter(<StarredSection items={items} drawerOpen={drawerOpen} />)}
+    {wrapWithRouter(
+      <StarredSection
+        items={items}
+        onReorder={onReorder}
+        drawerOpen={drawerOpen}
+      />
+    )}
   </ThemeContextProvider>
 );
 
@@ -162,15 +168,23 @@ describe('StarredSection', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('puts a newly starred entry last, wherever it arrives in the list', () => {
-    const { rerender } = render(section());
+  it('hands each move on to be saved, with the ids in their new order', () => {
+    const onReorder = vi.fn();
+    render(section(ITEMS, true, onReorder));
+    startEditing();
 
-    rerender(section([FOURTH, ...ITEMS]));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Third' }), {
+      key: 'ArrowUp',
+    });
 
-    expect(entryNames()).toEqual(['First', 'Second', 'Third', 'Fourth']);
+    expect(onReorder).toHaveBeenCalledExactlyOnceWith([
+      'first',
+      'third',
+      'second',
+    ]);
   });
 
-  it('keeps the order it was given when another entry arrives', async () => {
+  it('takes the order that comes in over its own moves', async () => {
     const { rerender } = render(section());
     startEditing();
     const handle = screen.getByRole('button', { name: 'Reorder Third' });
@@ -179,16 +193,7 @@ describe('StarredSection', () => {
 
     rerender(section([FOURTH, ...ITEMS]));
 
-    expect(entryNames()).toEqual(['First', 'Third', 'Second', 'Fourth']);
-  });
-
-  it('forgets an entry that goes away, so it comes back last', () => {
-    const { rerender } = render(section());
-
-    rerender(section([ITEMS[0], ITEMS[2]]));
-    rerender(section(ITEMS));
-
-    expect(entryNames()).toEqual(['First', 'Third', 'Second']);
+    expect(entryNames()).toEqual(['Fourth', 'First', 'Second', 'Third']);
   });
 
   it('offers to edit the order only once there are two entries', () => {

@@ -1,6 +1,8 @@
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { getStarredDashboards } from 'api/dashboards';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { StarredDashboard } from 'types/dashboards.types';
+import { useUpdateUserInfo, useUserInfo } from './useUser';
 
 export const STARRED_DASHBOARDS_QUERY_KEY = ['dashboards:starred'];
 
@@ -12,3 +14,77 @@ export const useStarredDashboards = (
     queryFn: () => getStarredDashboards(),
     ...options,
   });
+
+// Sorts the dashboards by the UIDs' order; those it lacks go last, as they came.
+const inOrder = (dashboards: StarredDashboard[], order: string[]) => {
+  const rank = ({ uid }: StarredDashboard) => {
+    const index = order.indexOf(uid);
+
+    return index === -1 ? order.length : index;
+  };
+
+  return [...dashboards].sort((a, b) => rank(a) - rank(b));
+};
+
+const sameOrder = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((uid, index) => uid === b[index]);
+
+// The starred dashboards in the order the user saved. Whenever the list differs
+// from that order, after a new star, an unstar or on a first visit, it is saved.
+export const useOrderedStarredDashboards = (enabled: boolean) => {
+  const starredQuery = useStarredDashboards({ enabled });
+  const userInfoQuery = useUserInfo({ enabled });
+  const { mutate, variables, isPending } = useUpdateUserInfo({
+    // Quick moves reach the server in the order they were made.
+    scope: { id: 'starred-dashboards-order' },
+  });
+  const lastSent = useRef<string[]>(undefined);
+  // A save in flight wins over the order it replaces, even when an earlier
+  // save comes back first.
+  const savedOrder = isPending
+    ? variables.starredDashboardsOrder?.values
+    : userInfoQuery.data?.starredDashboardsOrder;
+
+  const dashboards = useMemo(
+    () =>
+      starredQuery.data &&
+      userInfoQuery.data &&
+      inOrder(starredQuery.data, savedOrder ?? []),
+    [starredQuery.data, userInfoQuery.data, savedOrder]
+  );
+
+  const saveOrder = useCallback(
+    (uids: string[]) => {
+      lastSent.current = uids;
+      mutate({ starredDashboardsOrder: { values: uids } });
+    },
+    [mutate]
+  );
+
+  const settled =
+    starredQuery.isSuccess &&
+    !starredQuery.isFetching &&
+    userInfoQuery.isSuccess &&
+    !userInfoQuery.isFetching &&
+    !isPending;
+
+  useEffect(() => {
+    if (!settled || !dashboards) {
+      return;
+    }
+
+    const uids = dashboards.map(({ uid }) => uid);
+
+    // Sending the same list twice in a row would repeat a failing save.
+    if (
+      sameOrder(uids, savedOrder ?? []) ||
+      (lastSent.current && sameOrder(uids, lastSent.current))
+    ) {
+      return;
+    }
+
+    saveOrder(uids);
+  }, [settled, dashboards, savedOrder, saveOrder]);
+
+  return { dashboards, saveOrder };
+};

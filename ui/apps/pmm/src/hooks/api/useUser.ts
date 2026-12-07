@@ -24,6 +24,7 @@ import {
 } from 'types/user.types';
 
 export const USER_PREFERENCES_QUERY_KEY = ['user:preferences'];
+export const USER_INFO_QUERY_KEY = ['user:me'];
 
 export const useCurrentUser = (
   options?: Partial<UseQueryOptions<GetUserResponse>>
@@ -36,7 +37,7 @@ export const useCurrentUser = (
 
 export const useUserInfo = (options?: Partial<UseQueryOptions<UserInfo>>) =>
   useQuery({
-    queryKey: ['user:me'],
+    queryKey: USER_INFO_QUERY_KEY,
     queryFn: () => getUserInfo(),
     ...options,
   });
@@ -50,7 +51,7 @@ export const useUpdateUserInfo = (
   return useMutation({
     mutationKey: ['user:me:update'],
     mutationFn: (payload) => updateUserInfo(payload),
-    onSuccess: (data) => queryClient.setQueryData(['user:me'], data),
+    onSuccess: (data) => queryClient.setQueryData(USER_INFO_QUERY_KEY, data),
     ...options,
   });
 };

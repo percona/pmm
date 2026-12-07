@@ -24,7 +24,8 @@ import { hiddenScrollbarMixin, scrollFadeMixin } from './drawer/Drawer.styles';
 const edgeMarker = { height: '1px', listStyle: 'none' };
 
 export const Sidebar: FC = () => {
-  const { navTree, starred, navOpen, setNavOpen } = useNavigation();
+  const { navTree, starred, reorderStarred, navOpen, setNavOpen } =
+    useNavigation();
   const [activeItem, setActiveItem] = useState<NavItemType>();
   const [animating, setAnimating] = useState(false);
   const location = useLocation();
@@ -148,6 +149,7 @@ export const Sidebar: FC = () => {
           {starred && (
             <StarredSection
               items={starred}
+              onReorder={reorderStarred}
               activeItem={activeItem}
               drawerOpen={navOpen}
               onItemClick={handleNavItemClick}

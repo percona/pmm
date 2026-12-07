@@ -4,6 +4,8 @@ export interface NavigationContextProps {
   navTree: NavItem[];
   // The signed-in user's starred dashboards, once loaded.
   starred?: NavItem[];
+  // Saves the order of the starred entries, given by their ids.
+  reorderStarred: (ids: string[]) => void;
   navOpen: boolean;
   setNavOpen: (open: boolean) => void;
 }

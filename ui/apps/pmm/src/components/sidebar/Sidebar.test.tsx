@@ -21,7 +21,13 @@ const StatefulNavigation = ({
 
   return (
     <NavigationContext.Provider
-      value={{ navTree, starred, navOpen, setNavOpen }}
+      value={{
+        navTree,
+        starred,
+        reorderStarred: vi.fn(),
+        navOpen,
+        setNavOpen,
+      }}
     >
       <Sidebar />
       {/* Where Grafana takes the logo's /graph/ link. */}

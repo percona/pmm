@@ -10,10 +10,14 @@ import { useSettings } from 'contexts/settings';
 import { useUpdates } from 'contexts/updates';
 import { useLocalStorage } from 'hooks/utils/useLocalStorage';
 import { useHaInfo } from 'hooks/api/useHA';
-import { useStarredDashboards } from 'hooks/api/useStarredDashboards';
+import { useOrderedStarredDashboards } from 'hooks/api/useStarredDashboards';
 import { useAuth } from 'contexts/auth';
 import { ServiceType } from 'types/services.types';
-import { buildNavTree, starredDashboard } from './navigation.tree';
+import {
+  buildNavTree,
+  starredDashboard,
+  starredDashboardUid,
+} from './navigation.tree';
 
 export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
   const { user } = useUser();
@@ -34,14 +38,16 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
     enabled: !!user,
   });
   // Anonymous visitors can't star a dashboard.
-  const { data: starredDashboards } = useStarredDashboards({
-    enabled: isLoggedIn,
-  });
+  const { dashboards: starredDashboards, saveOrder } =
+    useOrderedStarredDashboards(isLoggedIn);
 
   const starred = useMemo(
     () => (isLoggedIn ? starredDashboards?.map(starredDashboard) : undefined),
     [isLoggedIn, starredDashboards]
   );
+
+  const reorderStarred = (ids: string[]) =>
+    saveOrder(ids.map(starredDashboardUid));
 
   const navTree = useMemo<NavItem[]>(
     () =>
@@ -81,6 +87,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
       value={{
         navTree,
         starred,
+        reorderStarred,
         navOpen,
         setNavOpen,
       }}

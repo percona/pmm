@@ -26,6 +26,7 @@ const handleId = (item: NavItem) => `${item.id}-reorder`;
 
 interface Props {
   items: NavItem[];
+  onReorder: (ids: string[]) => void;
   activeItem?: NavItem;
   drawerOpen: boolean;
   onItemClick?: () => void;
@@ -35,13 +36,14 @@ interface Props {
 // the entries into rows to reorder, and back into links.
 const StarredSection: FC<Props> = ({
   items,
+  onReorder,
   activeItem,
   drawerOpen,
   onItemClick,
 }) => {
   const theme = useTheme();
   const styles = getStyles(theme);
-  const [ordered, reorder] = useStarredOrder(items);
+  const [ordered, reorder] = useStarredOrder(items, onReorder);
   const [editing, setEditing] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const listRef = useRef<HTMLUListElement>(null);

@@ -24,6 +24,7 @@ import {
 } from './navigation.constants';
 
 const serviceTypes = vi.hoisted(() => ({ current: [] as string[] }));
+const saveOrder = vi.hoisted(() => vi.fn());
 
 vi.mock('hooks/api/useServices', () => ({
   useServiceTypes: () => ({ data: { serviceTypes: serviceTypes.current } }),
@@ -39,10 +40,11 @@ vi.mock('hooks/api/useHA', () => ({
 
 // Answers even when disabled, as a query cached before signing out would.
 vi.mock('hooks/api/useStarredDashboards', () => ({
-  useStarredDashboards: () => ({
-    data: [
+  useOrderedStarredDashboards: () => ({
+    dashboards: [
       { uid: 'abc', title: 'Starred one', url: '/graph/d/abc/starred-one' },
     ],
+    saveOrder,
   }),
 }));
 
@@ -121,6 +123,14 @@ describe('NavigationProvider', () => {
     expect(navTree.map((item) => item.id)).not.toContain(
       'starred-dashboard-abc'
     );
+  });
+
+  it('saves a new order of the starred entries by their dashboard UIDs', () => {
+    const { reorderStarred } = renderNavigation();
+
+    reorderStarred(['starred-dashboard-pmm-home', 'starred-dashboard-abc']);
+
+    expect(saveOrder).toHaveBeenCalledExactlyOnceWith(['pmm-home', 'abc']);
   });
 
   it('withholds administration from a viewer', () => {

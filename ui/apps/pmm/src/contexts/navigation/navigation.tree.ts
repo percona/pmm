@@ -63,16 +63,21 @@ const technology = (item: NavItem, folders: DashboardFolder[]): NavItem => {
   };
 };
 
+const STARRED_DASHBOARD_ID_PREFIX = 'starred-dashboard-';
+
 export const starredDashboard = ({
   uid,
   title,
   url,
 }: StarredDashboard): NavItem => ({
-  id: `starred-dashboard-${uid}`,
+  id: `${STARRED_DASHBOARD_ID_PREFIX}${uid}`,
   icon: DashboardOutlined,
   text: title,
   url,
 });
+
+export const starredDashboardUid = (id: string) =>
+  id.slice(STARRED_DASHBOARD_ID_PREFIX.length);
 
 // Listed only while PMM monitors a service of that type; the OS is always there.
 const TECHNOLOGIES: [ServiceType | undefined, NavItem][] = [
