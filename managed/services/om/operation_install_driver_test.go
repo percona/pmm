@@ -151,6 +151,70 @@ func TestInstallOnTerminalTombstonesRecords(t *testing.T) {
 	assert.Equal(t, 0, liveReplicaSets, "replica sets are tombstoned")
 }
 
+func TestInstallRecordsAutomationUser(t *testing.T) {
+	db := lockTestDB(t)
+	op := checkingInstallOp(t, db, "node-a", "node-b")
+	require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+		RunID:              "run-abc",
+		MongoDBUsername:    bootstrapMongoDBUsername,
+		MongoDBPassword:    "monitoring-secret",
+		KeyFile:            "keyfile-content",
+		AutomationUsername: automationMongoDBUsername,
+		AutomationPassword: "automation-secret",
+	}))
+	clusterID := installRecordID(op.ID, "cluster")
+	require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+		err := installOnEnterRunning(tx, op)
+		if err != nil {
+			return err
+		}
+		return recordInstallAutomationUser(tx, op, clusterID, "run-abc")
+	}))
+
+	var purpose, generation, username string
+	require.NoError(t, db.QueryRow(
+		"SELECT purpose, generation, username FROM om_secrets WHERE cluster_id = $1 AND purpose = 'automation'",
+		clusterID).Scan(&purpose, &generation, &username))
+	assert.Equal(t, string(models.OmSecretCurrent), generation, "a succeeded install's automation secret is current")
+	assert.Equal(t, automationMongoDBUsername, username)
+
+	var kind, naturalKey, onRelease, state string
+	require.NoError(t, db.QueryRow(
+		"SELECT kind, natural_key, on_release, state FROM om_owned_items WHERE cluster_id = $1 AND purpose = 'automation'",
+		clusterID).Scan(&kind, &naturalKey, &onRelease, &state))
+	assert.Equal(t, "user", kind)
+	assert.Equal(t, automationMongoDBUsername, naturalKey)
+	assert.Equal(t, string(models.OmOnReleaseRemove), onRelease, "release removes the automation user")
+	assert.Equal(t, string(models.OmOwnedPresent), state)
+}
+
+func TestInstallRecordsAutomationUserIsIdempotent(t *testing.T) {
+	db := lockTestDB(t)
+	op := checkingInstallOp(t, db, "node-a")
+	require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+		RunID: "run-abc", MongoDBUsername: bootstrapMongoDBUsername, MongoDBPassword: "monitoring-secret",
+		KeyFile: "keyfile-content", AutomationUsername: automationMongoDBUsername, AutomationPassword: "automation-secret",
+	}))
+	clusterID := installRecordID(op.ID, "cluster")
+	for range 2 {
+		require.NoError(t, db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
+			err := installOnEnterRunning(tx, op)
+			if err != nil {
+				return err
+			}
+			return recordInstallAutomationUser(tx, op, clusterID, "run-abc")
+		}))
+	}
+
+	var secrets, items int
+	require.NoError(t, db.QueryRow(
+		"SELECT count(*) FROM om_secrets WHERE cluster_id = $1 AND purpose = 'automation'", clusterID).Scan(&secrets))
+	require.NoError(t, db.QueryRow(
+		"SELECT count(*) FROM om_owned_items WHERE cluster_id = $1 AND purpose = 'automation'", clusterID).Scan(&items))
+	assert.Equal(t, 1, secrets, "a re-run records no second automation secret")
+	assert.Equal(t, 1, items, "a re-run records no second owned item")
+}
+
 func TestInstallDriverBlocksWhenANodeIsNotReady(t *testing.T) {
 	db := lockTestDB(t)
 	reg := installRegistry(t)

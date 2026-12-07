@@ -686,9 +686,9 @@ func TestMigrateEncryptionOmBootstrapSecrets(t *testing.T) {
 	}
 
 	_, err = sqlDB.ExecContext(t.Context(),
-		`INSERT INTO om_bootstrap_secrets (run_id, mongodb_username, mongodb_password, key_file, admin_username, admin_password, created_at) `+
-			`VALUES ('R1', $1, $2, $3, $4, $5, $6)`,
-		toLegacy("admin"), toLegacy("legacy-password"), toLegacy("legacy-key-file"), toLegacy("dba"), toLegacy("legacy-admin-password"), time.Now())
+		`INSERT INTO om_bootstrap_secrets (run_id, mongodb_username, mongodb_password, key_file, admin_username, admin_password, automation_username, automation_password, created_at) `+
+			`VALUES ('R1', $1, $2, $3, $4, $5, $6, $7, $8)`,
+		toLegacy("admin"), toLegacy("legacy-password"), toLegacy("legacy-key-file"), toLegacy("dba"), toLegacy("legacy-admin-password"), toLegacy("automation"), toLegacy("legacy-automation-password"), time.Now())
 	require.NoError(t, err)
 	// a secret stored through the model is an envelope already
 	require.NoError(t, models.CreateOmBootstrapSecret(q, &models.OmBootstrapSecret{
@@ -754,8 +754,8 @@ func TestMigrateEncryptionOmBootstrapSecretsWrongKey(t *testing.T) {
 	foreign := strings.TrimPrefix(stored, encryption.EnvelopePrefix)
 
 	_, err = sqlDB.ExecContext(t.Context(),
-		`INSERT INTO om_bootstrap_secrets (run_id, mongodb_username, mongodb_password, key_file, admin_username, admin_password, created_at) `+
-			`VALUES ('R1', '', $1, '', '', '', $2)`,
+		`INSERT INTO om_bootstrap_secrets (run_id, mongodb_username, mongodb_password, key_file, admin_username, admin_password, automation_username, automation_password, created_at) `+
+			`VALUES ('R1', '', $1, '', '', '', '', '', $2)`,
 		foreign, time.Now())
 	require.NoError(t, err)
 

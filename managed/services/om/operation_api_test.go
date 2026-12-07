@@ -295,7 +295,7 @@ func TestBootstrapRunIDReadModel(t *testing.T) {
 			Status: models.OmOperationRunning, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
 			StartedAt: &started,
 		}
-		require.NoError(t, db.Querier.Insert(op))
+		require.NoError(t, db.Insert(op))
 		return op.ID
 	}
 	bootstrapStep := func(t *testing.T, opID, runID string) {
@@ -307,7 +307,7 @@ func TestBootstrapRunIDReadModel(t *testing.T) {
 			TargetID: opID, Phase: installBootstrapPhase, Step: installBootstrapStep, Attempt: 1,
 			IdempotencyKey: uuid.New().String(), Epoch: 1, Status: models.OmStepSucceeded, Result: result,
 		}
-		require.NoError(t, db.Querier.Insert(step))
+		require.NoError(t, db.Insert(step))
 	}
 
 	t.Run("a running install surfaces its bootstrap run id", func(t *testing.T) {
@@ -325,7 +325,7 @@ func TestBootstrapRunIDReadModel(t *testing.T) {
 			ID: uuid.New().String(), Kind: installKind, KindVersion: 1, ClusterID: &clusterID,
 			Status: models.OmOperationChecking, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
 		}
-		require.NoError(t, db.Querier.Insert(op))
+		require.NoError(t, db.Insert(op))
 
 		got, err := svc.GetOperation(t.Context(), &omv1.GetOperationRequest{OperationId: op.ID})
 		require.NoError(t, err)
