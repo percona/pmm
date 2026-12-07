@@ -96,7 +96,7 @@ Use these checks to make sure that replicas stay in sync and can take over. They
 | [Checks for basic best practices when setting a replica node](checks/configuration-check-replica-not-read-only.md) | `mysql_config_replication_bp1` | MySQL | Identifies whether a replica node is in read-only mode and if `checksum` is enabled. |
 | [Replication is single threaded](checks/sql-processing-not-multi-threaded.md) | `mysql_config_slave_parallel_workers` | MySQL | Identifies whether replication is single-threaded. |
 | [Replicated transactions are not logged](checks/mysql-log-replica-updates.md) | `mysql_log_replica_updates` | MySQL | Checks if a replica is safely logging replicated transactions. |
-| [Checks if replica configured is skipping errors or slave_exec_mode is idempotent](checks/replica_running_skipping_errors_or_idempotent_mode.md) | `mysql_replica_running_skipping_errors_or_idempotent_mode` | MySQL | Reviews replication status to check if it is configured to skip errors or if the `slave_exec_mode` is set to `IDEMPOTENT`. |
+| [Checks if replica configured is skipping errors or [slave \| replica]_exec_mode is idempotent](checks/replica_running_skipping_errors_or_idempotent_mode.md) | `mysql_replica_running_skipping_errors_or_idempotent_mode` | MySQL | Reviews replication status to check if it is configured to skip errors or if `[slave | replica]_exec_mode` is set to `IDEMPOTENT`. |
 | [PostgreSQL Stale Replication Slot](checks/performance-pg-stale-replication-slot.md) | `postgresql_stale_replication_slot` | PostgreSQL | Warns if there is a stale replication slot. Stale replication slots will lead to WAL file accumulation and can result in a database server outage. |
 
 ## Resources

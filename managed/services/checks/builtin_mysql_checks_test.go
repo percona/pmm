@@ -65,6 +65,12 @@ func TestMySQLReplicaSkippingErrorsCheck(t *testing.T) {
 		{name: "26.10 healthy", row: both("26.10.0", "STRICT", "OFF")},
 		{name: "Percona Server 26.7 healthy", row: both("26.7.0-1", "STRICT", "OFF")},
 		{name: "MariaDB 10.11 healthy", row: slaveOnly("10.11.19-MariaDB-ubu2204", "STRICT", "OFF")},
+		{name: "MariaDB reporting version 8.0.30 healthy", row: slaveOnly("8.0.30", "STRICT", "OFF")},
+		{
+			name: "MariaDB reporting version 8.0.30 idempotent",
+			row:  slaveOnly("8.0.30", "IDEMPOTENT", "OFF"),
+			want: []insight{{"slave_exec_mode is IDEMPOTENT.", common.Error}},
+		},
 		{
 			name: "MariaDB 11.8 idempotent and skips errors",
 			row:  slaveOnly("11.8.9-MariaDB-ubu2404", "IDEMPOTENT", "1062"),
