@@ -15,7 +15,7 @@ Every rule below was checked against the published pages under `docs/` rather th
 | `documentation/docs/release-notes/` | One page per released version | Entries go to `next.md` on `main`; the RC job turns it into `X.Y.Z.md` |
 | `documentation/api/` | Public API reference, synced to a separate product by `.github/workflows/api-docs.yml` | Update when endpoints change; not governed by the style rules below |
 | `documentation/mkdocs-base.yml` | Site config **and the `nav:` tree** | Anyone adding or moving a page |
-| `documentation/variables.yml` | `{{release}}`, `{{version}}`, `{{release_date}}` macros | Release process only |
+| `documentation/variables.yml` | `{{release}}`, `{{version}}`, `{{release_date}}` macros | Nobody: the publish job sets them from the `vX.Y.Z` tag; the committed values only show in local previews |
 | `dev/docs/` | Developer process docs | Not user documentation — different audience, no rules here |
 
 Dashboard panel `description` strings and PMM UI strings are in-product copy, not documentation. They live in `dashboards/` and `ui/` and are covered by those guides.
@@ -27,6 +27,8 @@ Dashboard panel `description` strings and PMM UI strings are in-product copy, no
 To fix a live page, merge the fix to `main` with the `doc-hotfix` label (added before or after the merge). `.github/workflows/doc-hotfix.yml` copies the PR's `documentation/` changes to `pmm-<latest GA>`, which republishes the site, and comments on the PR with the result; on a conflict, open a PR against that branch by hand. A documentation commit made directly on the release branch must reach `main` with `git cherry-pick -x <sha>`: the `Documentation fixes reached main` job fails, on each release-branch push and every weekday, until every such commit since GA is on `main`.
 
 The release branch is cut at RC, before GA. Pushes to it do not publish until its `v<version>` tag exists, so a fix during RC is cherry-picked to that branch like any code fix.
+
+Before it builds, the publish job sets `release`, `version` and `release_date` in `variables.yml` from the `v<version>` tag, and dates every undated release notes entry in the `mkdocs-base.yml` menu from its own tag. Do not edit them for a release. It does not build the PDF, so `output_path` and `cover_subtitle` in `mkdocs-pdf.yml`, and the `**Release date**` line of `X.Y.Z.md`, are still set in the release notes PR.
 
 CI on a documentation PR:
 
