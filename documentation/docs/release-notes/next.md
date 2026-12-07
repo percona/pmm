@@ -27,6 +27,8 @@ Four new panels on the dashboard show the load on each shard: **Reads Per Shard*
 
 ![The four per-shard panels: balanced reads, all writes on shard sh1, and shard sh2 scanning millions of documents per second with a query targeting value of about 370](../images/MongoDB_Cluster_Summary_per_shard.png)
 
+PMM can also tell you when your sharded cluster can't be reached at all: the new **MongoDB sharded cluster has no active mongos** alert template raises a critical alert when none of the mongos routers is responding. To use it, [add every mongos with the same cluster name](../install-pmm/install-pmm-client/connect-database/mongodb.md#add-replica-sets-and-sharded-clusters).
+
 To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb-cluster-summary.md#operations-per-shard).
 
 ## 🔒 Security updates
@@ -35,7 +37,7 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 ## 📈 Improvements
 
-- [PMM-13270](https://perconadev.atlassian.net/browse/PMM-13270): Added the [**MongoDB sharded cluster has no active mongos**](../alert/templates_list.md#mongodb_alerts) alert template. It raises a critical alert when none of the mongos routers of a sharded cluster is responding, so you know when applications can no longer reach the cluster, whether the mongos processes are down or their hosts are unreachable. You get one alert per cluster and environment. The template counts only mongos services that have a cluster name, so [add each mongos with the same `--cluster` value](../install-pmm/install-pmm-client/connect-database/mongodb.md).
+- [PMM-13270](https://perconadev.atlassian.net/browse/PMM-13270): Added the **MongoDB sharded cluster has no active mongos** alert template, which raises a critical alert when no mongos router of a sharded cluster responds. To use it, [add every mongos with the same cluster name](../install-pmm/install-pmm-client/connect-database/mongodb.md#add-replica-sets-and-sharded-clusters).
 - [PMM-15036](https://perconadev.atlassian.net/browse/PMM-15036): Added **Reads Per Shard**, **Writes Per Shard**, **Documents Scanned Per Shard** and **Query Targeting Per Shard** to the [MongoDB Sharded Cluster Summary](../reference/dashboards/dashboard-mongodb-cluster-summary.md) dashboard. **Operations Per Shard** now counts only `find`, `insert`, `update` and `delete` commands, so its values differ from earlier releases. The **Replica Set** filter is now named **Shard / Replica Set**.
 - [PMM-15283](https://perconadev.atlassian.net/browse/PMM-15283): [Real-time Query Analytics](../use/qan/QAN-realtime-analytics-mysql.md) now works with MySQL, Percona Server for MySQL and MariaDB services, so you can see the statements running right now and find the transaction that's holding a lock they're waiting for. For MongoDB services, RTA now shows elapsed times under 10 seconds with millisecond precision, for example `1.500 s`, and the sessions list has a new **Technology** column.
 - [PMM-15948](https://perconadev.atlassian.net/browse/PMM-15948): The **Apps** menu now lists the apps that are enabled in PMM Extensions, so a new app can appear in PMM without a PMM upgrade, and an app you disable in PMM Extensions leaves the menu. Opening a disabled app's page tells you that it's disabled. For details, see [Database management apps](../apps/index.md).
