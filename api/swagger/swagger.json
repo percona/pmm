@@ -43598,6 +43598,14 @@
                   "format": "int64",
                   "title": "Number of times the update was snoozed",
                   "x-order": 5
+                },
+                "starred_dashboards_order": {
+                  "type": "array",
+                  "title": "UIDs of the starred dashboards, in the order the sidebar lists them",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 6
                 }
               }
             }
@@ -43667,6 +43675,21 @@
                   "title": "Snooze update alert for a PMM version",
                   "x-nullable": true,
                   "x-order": 2
+                },
+                "starred_dashboards_order": {
+                  "description": "A wrapper for a string array. This type allows to distinguish between an empty array and a null value.",
+                  "type": "object",
+                  "properties": {
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 0
+                    }
+                  },
+                  "x-nullable": true,
+                  "x-order": 3
                 }
               }
             }
@@ -43710,6 +43733,14 @@
                   "format": "int64",
                   "title": "Number of times the update was snoozed",
                   "x-order": 5
+                },
+                "starred_dashboards_order": {
+                  "type": "array",
+                  "title": "UIDs of the starred dashboards, in the order the sidebar lists them",
+                  "items": {
+                    "type": "string"
+                  },
+                  "x-order": 6
                 }
               }
             }

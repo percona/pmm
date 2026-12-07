@@ -198,15 +198,83 @@ type UpdateUserBody struct {
 
 	// Snooze update alert for a PMM version
 	SnoozedPMMVersion *string `json:"snoozed_pmm_version,omitempty"`
+
+	// starred dashboards order
+	StarredDashboardsOrder *UpdateUserParamsBodyStarredDashboardsOrder `json:"starred_dashboards_order,omitempty"`
 }
 
 // Validate validates this update user body
 func (o *UpdateUserBody) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.validateStarredDashboardsOrder(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
 	return nil
 }
 
-// ContextValidate validates this update user body based on context it is used
+func (o *UpdateUserBody) validateStarredDashboardsOrder(formats strfmt.Registry) error {
+	if swag.IsZero(o.StarredDashboardsOrder) { // not required
+		return nil
+	}
+
+	if o.StarredDashboardsOrder != nil {
+		if err := o.StarredDashboardsOrder.Validate(formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "starred_dashboards_order")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "starred_dashboards_order")
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+// ContextValidate validate this update user body based on the context it is used
 func (o *UpdateUserBody) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.contextValidateStarredDashboardsOrder(ctx, formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+func (o *UpdateUserBody) contextValidateStarredDashboardsOrder(ctx context.Context, formats strfmt.Registry) error {
+	if o.StarredDashboardsOrder != nil {
+
+		if swag.IsZero(o.StarredDashboardsOrder) { // not required
+			return nil
+		}
+
+		if err := o.StarredDashboardsOrder.ContextValidate(ctx, formats); err != nil {
+			ve := new(errors.Validation)
+			if stderrors.As(err, &ve) {
+				return ve.ValidateName("body" + "." + "starred_dashboards_order")
+			}
+			ce := new(errors.CompositeError)
+			if stderrors.As(err, &ce) {
+				return ce.ValidateName("body" + "." + "starred_dashboards_order")
+			}
+
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -479,6 +547,9 @@ type UpdateUserOKBody struct {
 
 	// Number of times the update was snoozed
 	SnoozeCount int64 `json:"snooze_count,omitempty"`
+
+	// UIDs of the starred dashboards, in the order the sidebar lists them
+	StarredDashboardsOrder []string `json:"starred_dashboards_order"`
 }
 
 // Validate validates this update user OK body
@@ -523,6 +594,43 @@ func (o *UpdateUserOKBody) MarshalBinary() ([]byte, error) {
 // UnmarshalBinary interface implementation
 func (o *UpdateUserOKBody) UnmarshalBinary(b []byte) error {
 	var res UpdateUserOKBody
+	if err := swag.ReadJSON(b, &res); err != nil {
+		return err
+	}
+	*o = res
+	return nil
+}
+
+/*
+UpdateUserParamsBodyStarredDashboardsOrder A wrapper for a string array. This type allows to distinguish between an empty array and a null value.
+swagger:model UpdateUserParamsBodyStarredDashboardsOrder
+*/
+type UpdateUserParamsBodyStarredDashboardsOrder struct {
+	// values
+	Values []string `json:"values"`
+}
+
+// Validate validates this update user params body starred dashboards order
+func (o *UpdateUserParamsBodyStarredDashboardsOrder) Validate(formats strfmt.Registry) error {
+	return nil
+}
+
+// ContextValidate validates this update user params body starred dashboards order based on context it is used
+func (o *UpdateUserParamsBodyStarredDashboardsOrder) ContextValidate(ctx context.Context, formats strfmt.Registry) error {
+	return nil
+}
+
+// MarshalBinary interface implementation
+func (o *UpdateUserParamsBodyStarredDashboardsOrder) MarshalBinary() ([]byte, error) {
+	if o == nil {
+		return nil, nil
+	}
+	return swag.WriteJSON(o)
+}
+
+// UnmarshalBinary interface implementation
+func (o *UpdateUserParamsBodyStarredDashboardsOrder) UnmarshalBinary(b []byte) error {
+	var res UpdateUserParamsBodyStarredDashboardsOrder
 	if err := swag.ReadJSON(b, &res); err != nil {
 		return err
 	}
