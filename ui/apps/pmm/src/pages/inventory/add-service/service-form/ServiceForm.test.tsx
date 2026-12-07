@@ -126,6 +126,7 @@ const PMM_SERVER_NODE: ManagedNode = {
   address: '',
   isPmmServerNode: true,
   isPmmInternalNode: false,
+  isPmmProtectedNode: false,
   status: ServiceStatus.up,
   customLabels: {},
   services: [],

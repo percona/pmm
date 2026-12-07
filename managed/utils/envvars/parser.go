@@ -148,8 +148,8 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 		case "PERCONA_TELEMETRY_DISABLE":
 			// skip the Pillars telemetry environment variable
 			continue
-		case "PMM_INTERNAL_NODE_NAME_PREFIXES":
-			// skip the env variable that is already handled by kingpin
+		case "PMM_INTERNAL_NODE_NAME_PREFIXES", "PMM_PROTECTED_NODE_NAME_PREFIXES":
+			// skip the env variables that are already handled by kingpin
 			continue
 		case "PMM_ENABLE_UPDATES":
 			b, err := strconv.ParseBool(v)
@@ -264,6 +264,10 @@ func ParseEnvVars(envs []string) (*models.ChangeSettingsParams, []error, []strin
 
 		// skip various HA-related variables
 		case "PMM_ENCRYPTION_KEY_PATH", "PMM_ADMIN_PASSWORD":
+			continue
+
+		// read when the encryption key is loaded, see models.SetupDB
+		case "PMM_ENCRYPTION_ACCEPT_KEY_LOSS":
 			continue
 
 		case pkgenv.EnableAccessControl:
