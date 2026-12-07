@@ -25,7 +25,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -40,7 +39,6 @@ import (
 	"gopkg.in/reform.v1"
 	"gopkg.in/reform.v1/dialects/postgresql"
 
-	"github.com/percona/pmm/managed/utils/encryption"
 	"github.com/percona/pmm/managed/utils/env"
 )
 
@@ -68,35 +66,6 @@ const (
 	// DefaultSnoozeDuration represents duration for which an update is snoozed (default = 7 days).
 	DefaultSnoozeDuration time.Duration = 7 * 24 * time.Hour
 )
-
-// DefaultAgentEncryptionColumnsV3 since 3.0.0 contains all tables and it's columns to be encrypted in PMM Server DB.
-var DefaultAgentEncryptionColumnsV3 = []encryption.Table{
-	{
-		Name:        "agents",
-		Identifiers: []string{"agent_id"},
-		Columns: []encryption.Column{
-			{Name: "username"},
-			{Name: "password"},
-			{Name: "agent_password"},
-			{Name: "aws_options", CustomEncryptHandler: EncryptAWSOptionsHandler, CustomDecryptHandler: DecryptAWSOptionsHandler},
-			{Name: "azure_options", CustomEncryptHandler: EncryptAzureOptionsHandler, CustomDecryptHandler: DecryptAzureOptionsHandler},
-			{Name: "mongo_options", CustomEncryptHandler: EncryptMongoDBOptionsHandler, CustomDecryptHandler: DecryptMongoDBOptionsHandler},
-			{Name: "mysql_options", CustomEncryptHandler: EncryptMySQLOptionsHandler, CustomDecryptHandler: DecryptMySQLOptionsHandler},
-			{Name: "postgresql_options", CustomEncryptHandler: EncryptPostgreSQLOptionsHandler, CustomDecryptHandler: DecryptPostgreSQLOptionsHandler},
-		},
-	},
-	{
-		Name:        "om_bootstrap_secrets",
-		Identifiers: []string{"run_id"},
-		Columns: []encryption.Column{
-			{Name: "mongodb_username"},
-			{Name: "mongodb_password"},
-			{Name: "key_file"},
-			{Name: "admin_username"},
-			{Name: "admin_password"},
-		},
-	},
-}
 
 // databaseSchema maps schema version from schema_migrations table (id column) to a slice of DDL queries.
 //
@@ -1408,6 +1377,12 @@ var databaseSchema = [][]string{
 		`UPDATE settings SET settings = (settings - 'sass') || jsonb_build_object('advisors', jsonb_build_object('enabled', settings #> '{sass,enabled}'))`,
 	},
 	130: {
+		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
+	},
+	131: {
+		`ALTER TABLE agents ADD COLUMN connection_id VARCHAR`,
+	},
+	132: {
 		`ALTER TABLE om_bootstrap_run_configs ADD COLUMN registration_errors JSONB`,
 	},
 }
@@ -1519,106 +1494,21 @@ func SetupDB(ctx context.Context, sqlDB *sql.DB, params SetupDBParams) (*reform.
 		return nil, errCV
 	}
 
-	err := migrateDB(ctx, db, params)
+	keyCreated, err := initDefaultCipher(ctx, sqlDB, params.HANodeID != "")
 	if err != nil {
 		return nil, err
 	}
 
+	err = migrateDB(ctx, db, params, keyCreated)
+	if err != nil {
+		return nil, err
+	}
+	generatedKey.set("")
+
 	removeStaleHANodes(ctx, db, params.HANodeID, params.HAPeers)
+	resetStaleConnections(ctx, db, params.HANodeID)
 
 	return db, nil
-}
-
-// EncryptDB encrypts a set of columns in a specific database and table.
-func EncryptDB(tx *reform.TX, database string, itemsToEncrypt []encryption.Table) error {
-	return dbEncryption(tx, database, itemsToEncrypt, encryption.EncryptItems, true)
-}
-
-// DecryptDB decrypts a set of columns in a specific database and table.
-func DecryptDB(tx *reform.TX, database string, itemsToEncrypt []encryption.Table) error {
-	return dbEncryption(tx, database, itemsToEncrypt, encryption.DecryptItems, false)
-}
-
-func dbEncryption(tx *reform.TX, database string, items []encryption.Table,
-	encryptionHandler func(tx *reform.TX, tables []encryption.Table) error,
-	expectedState bool,
-) error {
-	if len(items) == 0 {
-		return nil
-	}
-
-	settings, err := GetSettings(tx)
-	if err != nil {
-		return err
-	}
-	currentColumns := make(map[string]bool)
-	for _, v := range settings.EncryptedItems {
-		currentColumns[v] = true
-	}
-
-	tables := []encryption.Table{}
-	prepared := []string{}
-	for _, table := range items {
-		columns := []encryption.Column{}
-		for _, column := range table.Columns {
-			dbTableColumn := fmt.Sprintf("%s.%s.%s", database, table.Name, column.Name)
-			if currentColumns[dbTableColumn] == expectedState {
-				continue
-			}
-
-			columns = append(columns, column)
-			prepared = append(prepared, dbTableColumn)
-		}
-		if len(columns) == 0 {
-			continue
-		}
-
-		table.Columns = columns
-		tables = append(tables, table)
-	}
-	if len(tables) == 0 {
-		return nil
-	}
-
-	fingerprint, err := encryption.Fingerprint()
-	if err != nil {
-		return err
-	}
-	if settings.EncryptionKeyFingerprint != "" && settings.EncryptionKeyFingerprint != fingerprint {
-		return keyMismatchError(fingerprint, settings.EncryptionKeyFingerprint)
-	}
-
-	err = encryptionHandler(tx, tables)
-	if err != nil {
-		return err
-	}
-
-	encryptedItems := []string{}
-	for _, item := range settings.EncryptedItems {
-		if !slices.Contains(prepared, item) {
-			encryptedItems = append(encryptedItems, item)
-		}
-	}
-	if expectedState {
-		encryptedItems = append(encryptedItems, prepared...)
-	}
-
-	// The fingerprint is recorded in the same transaction as the encrypted column list, so a
-	// concurrently starting node cannot observe encrypted data with no fingerprint to check its
-	// own key against.
-	if len(encryptedItems) == 0 {
-		fingerprint = ""
-	}
-
-	_, err = UpdateSettings(tx, &ChangeSettingsParams{
-		EncryptedItems:           encryptedItems,
-		EncryptionKeyFingerprint: &fingerprint,
-	})
-	if err != nil {
-		return err
-	}
-
-	return nil
 }
 
 // checkVersion checks minimal required PostgreSQL server version.
@@ -1665,8 +1555,20 @@ func initWithRoot(ctx context.Context, params SetupDBParams) error {
 	// and append further statements, which run as the postgres superuser.
 	quotedUser := pq.QuoteIdentifier(params.Username)
 
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to start a transaction: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	// The statements below carry the password, which pg_stat_statements must not record.
+	_, err = tx.ExecContext(ctx, `SET LOCAL pg_stat_statements.track_utility = off`)
+	if err != nil {
+		return fmt.Errorf("failed to stop pg_stat_statements from tracking the password: %w", err)
+	}
+
 	if roleCount == 0 {
-		_, err = db.ExecContext(ctx, fmt.Sprintf(`CREATE USER %s LOGIN PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
+		_, err = tx.ExecContext(ctx, fmt.Sprintf(`CREATE USER %s LOGIN PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
 		if err != nil {
 			return fmt.Errorf("failed to create user %s: %w", params.Username, err)
 		}
@@ -1675,10 +1577,15 @@ func initWithRoot(ctx context.Context, params SetupDBParams) error {
 		// scram-sha-256 during an upgrade, leaving the role with no usable password hash).
 		// initWithRoot is only ever called after a 28000/28P01 auth error, so resetting the
 		// password to the currently configured value is OK.
-		_, err = db.ExecContext(ctx, fmt.Sprintf(`ALTER USER %s WITH PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
+		_, err = tx.ExecContext(ctx, fmt.Sprintf(`ALTER USER %s WITH PASSWORD %s`, quotedUser, pq.QuoteLiteral(params.Password)))
 		if err != nil {
 			return fmt.Errorf("failed to update password for user %s: %w", params.Username, err)
 		}
+	}
+
+	err = tx.Commit()
+	if err != nil {
+		return fmt.Errorf("failed to commit user %s: %w", params.Username, err)
 	}
 
 	var dbCount int
@@ -1699,33 +1606,99 @@ func initWithRoot(ctx context.Context, params SetupDBParams) error {
 	return nil
 }
 
+// migrationLockID is the PostgreSQL advisory lock key held by the transaction
+// running schema and data migrations ("PMME").
+const migrationLockID = 0x504d4d45
+
 // advisorSchedulesVersion is the schema version that adds the advisor_schedules table.
 const advisorSchedulesVersion = 128
 
-// migrateDB runs PostgreSQL database migrations.
-func migrateDB(ctx context.Context, db *reform.DB, params SetupDBParams) error {
-	var currentVersion int
-	errDB := db.QueryRow("SELECT id FROM schema_migrations ORDER BY id DESC LIMIT 1").Scan(&currentVersion)
-	// undefined_table (see https://www.postgresql.org/docs/current/errcodes-appendix.html)
-	var pErr *pq.Error
-	if errors.As(errDB, &pErr) && pErr.Code == "42P01" {
-		errDB = nil
-	}
-	if errDB != nil {
-		return errDB
+// applySchemaMigrations applies the schema versions after currentVersion up to
+// latestVersion.
+func applySchemaMigrations(tx *reform.TX, currentVersion, latestVersion int, logf reform.Printf) error {
+	for version := currentVersion + 1; version <= latestVersion; version++ {
+		if logf != nil {
+			logf("Migrating database to schema version %d ...", version)
+		}
+
+		queries := databaseSchema[version]
+		queries = append(queries, fmt.Sprintf(`INSERT INTO schema_migrations (id) VALUES (%d)`, version))
+		for _, q := range queries {
+			q = strings.TrimSpace(q)
+			_, err := tx.Exec(q)
+			if err != nil {
+				return fmt.Errorf("failed to execute statement:\n%s: %w", q, err)
+			}
+		}
 	}
 
+	return nil
+}
+
+// lockMigrations takes the migration lock for the transaction of q. The wait
+// for a node that holds it, possibly one whose host died with its session
+// still open, is logged and ends with the transaction's context.
+func lockMigrations(q *reform.Querier) error {
+	var locked bool
+	err := q.QueryRow("SELECT pg_try_advisory_xact_lock($1)", migrationLockID).Scan(&locked)
+	if err == nil && !locked {
+		logrus.Infof("Waiting for another PMM Server node to finish migrating the database...")
+		_, err = q.Exec("SELECT pg_advisory_xact_lock($1)", migrationLockID)
+	}
+	if err != nil {
+		return fmt.Errorf("failed to lock database migrations: %w", err)
+	}
+
+	return nil
+}
+
+// schemaVersion returns the latest applied schema version, or 0 for an empty
+// database. It must not fail inside a transaction: a failed statement aborts it.
+func schemaVersion(q *reform.Querier) (int, error) {
+	var exists bool
+	err := q.QueryRow("SELECT to_regclass('schema_migrations') IS NOT NULL").Scan(&exists)
+	if err != nil {
+		return 0, fmt.Errorf("failed to read schema version: %w", err)
+	}
+	if !exists {
+		return 0, nil
+	}
+
+	var version int
+	err = q.QueryRow("SELECT COALESCE(MAX(id), 0) FROM schema_migrations").Scan(&version)
+	if err != nil {
+		return 0, fmt.Errorf("failed to read schema version: %w", err)
+	}
+
+	return version, nil
+}
+
+// migrateDB runs PostgreSQL database migrations. The keyCreated argument tells
+// that the encryption key was generated at this start, see migrateEncryption.
+// Waiting for another node's migrations ends with ctx.
+func migrateDB(ctx context.Context, db *reform.DB, params SetupDBParams, keyCreated bool) error {
 	latestVersion := len(databaseSchema) - 1 // skip item 0
 	if params.MigrationVersion != nil {
 		latestVersion = *params.MigrationVersion
 	}
-	if params.Logf != nil {
-		params.Logf("Current database schema version: %d. Latest version: %d.", currentVersion, latestVersion)
-	}
 
 	// rollback all migrations if one of them fails; PostgreSQL supports DDL transactions
-	return db.InTransaction(func(tx *reform.TX) error {
-		err := applySchemaMigrations(tx, currentVersion, latestVersion, params.Logf)
+	return db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		// HA nodes starting together must not run the same migrations twice:
+		// serialize them and read the schema version under the lock
+		err := lockMigrations(tx.Querier)
+		if err != nil {
+			return err
+		}
+		currentVersion, err := schemaVersion(tx.Querier)
+		if err != nil {
+			return err
+		}
+		if params.Logf != nil {
+			params.Logf("Current database schema version: %d. Latest version: %d.", currentVersion, latestVersion)
+		}
+
+		err = applySchemaMigrations(tx, currentVersion, latestVersion, params.Logf)
 		if err != nil {
 			return err
 		}
@@ -1735,13 +1708,17 @@ func migrateDB(ctx context.Context, db *reform.DB, params SetupDBParams) error {
 			return err
 		}
 
-		if params.SetupFixtures == SkipFixtures {
-			return nil
+		// data migration relies on the latest schema; skip it when an older
+		// schema version is explicitly requested (only done in tests)
+		if latestVersion == len(databaseSchema)-1 {
+			err = migrateEncryption(tx.Querier, encryptionMigrationParams(params, keyCreated))
+			if err != nil {
+				return err
+			}
 		}
 
-		err = encryptOnMigration(tx, params)
-		if err != nil {
-			return err
+		if params.SetupFixtures == SkipFixtures {
+			return nil
 		}
 
 		// fill settings with defaults
@@ -1767,26 +1744,15 @@ func migrateDB(ctx context.Context, db *reform.DB, params SetupDBParams) error {
 	})
 }
 
-// applySchemaMigrations applies the schema versions after currentVersion up to
-// latestVersion.
-func applySchemaMigrations(tx *reform.TX, currentVersion, latestVersion int, logf reform.Printf) error {
-	for version := currentVersion + 1; version <= latestVersion; version++ {
-		if logf != nil {
-			logf("Migrating database to schema version %d ...", version)
-		}
-
-		queries := databaseSchema[version]
-		queries = append(queries, fmt.Sprintf(`INSERT INTO schema_migrations (id) VALUES (%d)`, version))
-		for _, q := range queries {
-			q = strings.TrimSpace(q)
-			_, err := tx.Exec(q)
-			if err != nil {
-				return fmt.Errorf("failed to execute statement:\n%s: %w", q, err)
-			}
-		}
+// encryptionMigrationParams returns the migrateEncryption parameters for a migrateDB run.
+func encryptionMigrationParams(params SetupDBParams, keyCreated bool) migrationParams {
+	mp := migrationParams{keyCreated: keyCreated, ha: params.HANodeID != ""}
+	if params.SetupFixtures != SkipFixtures && !mp.ha {
+		// the database setupPMMServerAgents connects PMM Server's own Agents to
+		mp.pmmServerDB = &params
 	}
 
-	return nil
+	return mp
 }
 
 // seedDefaultAdvisorSchedule creates the default schedule in the migration run that adds its table,
@@ -1809,28 +1775,6 @@ func seedDefaultAdvisorSchedule(ctx context.Context, q *reform.Querier, currentV
 	}
 	s.ID = id.String()
 	return q.WithContext(ctx).Insert(s)
-}
-
-// encryptOnMigration encrypts the columns that are not encrypted yet. It runs before anything else
-// in migrateDB encrypts or writes Agents, so that a node with a foreign key leaves the shared
-// database untouched.
-func encryptOnMigration(tx *reform.TX, params SetupDBParams) error {
-	err := VerifyEncryptionKey(tx)
-	switch {
-	case err == nil:
-		return EncryptDB(tx, params.Name, DefaultAgentEncryptionColumnsV3)
-	case errors.Is(err, ErrEncryptionKeyMismatch) && params.HANodeID == "":
-		// A standalone server keeps booting and reports the mismatch once started. Columns not
-		// encrypted yet are left for the first start with a matching or adopted key.
-		adopted, err := adoptEncryptionKey(tx)
-		if err != nil || !adopted {
-			return err
-		}
-
-		return EncryptDB(tx, params.Name, DefaultAgentEncryptionColumnsV3)
-	default:
-		return err
-	}
 }
 
 // removeStaleHANodes drops the Inventory Nodes of HA replicas that were scaled away. Those rows are
@@ -1882,6 +1826,26 @@ func removeStaleHANodes(ctx context.Context, db *reform.DB, localHANodeID string
 		default:
 			nodeL.WithError(err).Warn("Failed to remove a stale HA node, keeping it.")
 		}
+	}
+}
+
+// resetStaleConnections persists as disconnected the pmm-agent connections of this replica, see
+// ResetHANodeConnections. It runs at startup, before any connection is served and before the
+// replica joins the cluster.
+func resetStaleConnections(ctx context.Context, db *reform.DB, localHANodeID string) {
+	if localHANodeID == "" {
+		return
+	}
+
+	l := logrus.WithFields(logrus.Fields{"component": "ha", "ha_node_id": localHANodeID})
+
+	reset, err := ResetHANodeConnections(db.WithContext(ctx), localHANodeID)
+	if err != nil {
+		l.WithError(err).Warn("Failed to reset stale agent connections.")
+		return
+	}
+	if reset > 0 {
+		l.WithField("count", reset).Info("Reset stale agent connections.")
 	}
 }
 
@@ -2039,22 +2003,9 @@ func setupPMMServerAgents(q *reform.Querier, params SetupDBParams) error {
 			CommentsParsingDisabled: true,
 		},
 	}
-	if ap.TLS {
-		ap.PostgreSQLOptions = PostgreSQLOptions{}
-		for path, field := range map[string]*string{
-			params.SSLCAPath:   &ap.PostgreSQLOptions.SSLCa,
-			params.SSLCertPath: &ap.PostgreSQLOptions.SSLCert,
-			params.SSLKeyPath:  &ap.PostgreSQLOptions.SSLKey,
-		} {
-			if path == "" {
-				continue
-			}
-			content, err := os.ReadFile(path) //nolint:gosec
-			if err != nil {
-				return err
-			}
-			*field = string(content)
-		}
+	ap.PostgreSQLOptions, err = pmmServerPostgreSQLOptions(params)
+	if err != nil {
+		return err
 	}
 	_, err = CreateAgent(q, PostgresExporterType, ap)
 	if err != nil {
@@ -2071,6 +2022,31 @@ func setupPMMServerAgents(q *reform.Querier, params SetupDBParams) error {
 	}
 
 	return nil
+}
+
+// pmmServerPostgreSQLOptions returns the TLS files PMM Server connects to its
+// database with, for the Agents of its own PostgreSQL Service.
+func pmmServerPostgreSQLOptions(params SetupDBParams) (PostgreSQLOptions, error) {
+	var options PostgreSQLOptions
+	if params.SSLMode == DisableSSLMode {
+		return options, nil
+	}
+	for path, field := range map[string]*string{
+		params.SSLCAPath:   &options.SSLCa,
+		params.SSLCertPath: &options.SSLCert,
+		params.SSLKeyPath:  &options.SSLKey,
+	} {
+		if path == "" {
+			continue
+		}
+		content, err := os.ReadFile(path) //nolint:gosec
+		if err != nil {
+			return PostgreSQLOptions{}, err
+		}
+		*field = string(content)
+	}
+
+	return options, nil
 }
 
 // parsePGAddress parses PostgreSQL address into address:port; if no port specified returns default port number.

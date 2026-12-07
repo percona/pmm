@@ -215,7 +215,8 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, agents, 1)
 		assert.Equal(t, existing.AgentID, agents[0].AgentID)
-		assert.Equal(t, "someone", pointer.GetString(agents[0].Username))
+		require.NotNil(t, agents[0].Username)
+		assert.Equal(t, models.AgentUsername("someone"), *agents[0].Username)
 		assert.Equal(t, []string{pmmAgentID}, updater.requested)
 	})
 
