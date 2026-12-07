@@ -263,7 +263,7 @@ func (r *Runner) reprobeInFlightSteps(ctx context.Context, op *models.OmOperatio
 		if !ok {
 			continue
 		}
-		_, err := reprobeStep(ctx, r.db, op, plan, step, executor, epoch)
+		_, err := reprobeStep(ctx, r.db, op, plan, step, executor, kind, epoch)
 		if err != nil {
 			return err
 		}

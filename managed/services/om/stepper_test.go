@@ -101,6 +101,35 @@ func TestAdminUserCredentials(t *testing.T) {
 	})
 }
 
+func TestAutomationUserCredentials(t *testing.T) {
+	t.Run("supplies the automation user's credentials from the stored secret", func(t *testing.T) {
+		db := storeTestDB(t)
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+			RunID:              "run-abc",
+			MongoDBUsername:    bootstrapMongoDBUsername,
+			MongoDBPassword:    "monitoring-secret",
+			KeyFile:            "keyfile-content",
+			AutomationUsername: automationMongoDBUsername,
+			AutomationPassword: "automation-secret",
+		}))
+		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
+
+		params, err := svc.paramsForStep(asService(t.Context()), "run-abc", createPmmAutomationUserStep)
+		require.NoError(t, err)
+		assert.Equal(t,
+			map[string]string{"username": automationMongoDBUsername, "password": "automation-secret"}, params)
+	})
+}
+
+func TestNewBootstrapSecretGeneratesAutomationUser(t *testing.T) {
+	secret, err := newBootstrapSecret()
+	require.NoError(t, err)
+	assert.Equal(t, automationMongoDBUsername, secret.AutomationUsername.Reveal())
+	assert.NotEmpty(t, secret.AutomationPassword.Reveal())
+	assert.NotEqual(t, secret.MongoDBPassword.Reveal(), secret.AutomationPassword.Reveal(),
+		"the automation user gets its own password, not the monitoring user's")
+}
+
 func TestCompleteSucceededRun(t *testing.T) {
 	t.Run("triggers a scoped inventory refresh only for hosts the inventory app has not confirmed yet", func(t *testing.T) {
 		db := storeTestDB(t)
