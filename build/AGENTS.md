@@ -39,11 +39,11 @@ Client: Source code (Go)
 
 ## Linux Installer
 
-`installer/` builds a self-extracting script that installs PMM Server on a host without container support. `scripts/build-installer` packs `installer/stub.sh` (the bash header), the Go installer program (`installer/*.go`, stdlib and logrus only), PMM Server and PMM Client from the existing build outputs, and the third-party components staged by `installer/stage-components.sh` (PostgreSQL, ClickHouse, nginx and Supervisor from the same EL9 RPMs and pinned versions as the Docker image, plus the libraries Debian and Ubuntu lack). Nothing is downloaded at install time.
+`installer/` builds a self-extracting script that installs PMM Server on a host without container support. `scripts/build-installer` packs `installer/stub.sh` (the bash header), the Go installer program (`installer/*.go`, stdlib and logrus only), PMM Server and PMM Client from the existing build outputs, and the third-party components staged by `installer/cmd/stage` (PostgreSQL, ClickHouse, nginx and Supervisor downloaded from their yum repositories and PyPI at the versions pinned in the Ansible roles, plus the EL9 libraries Debian and Ubuntu lack). Staging needs network access, `rpm2cpio` and `cpio`, not Docker. Nothing is downloaded at install time.
 
 - The installer reuses `docker/server/entrypoint.sh` and the files under `ansible/roles/*/files` instead of copying their content, so a change to them reaches both distributions. `installer/config.go` lists the role files it installs; `TestRoleFilesExist` fails when one is renamed.
 - It runs the entrypoint from a systemd unit as the `pmm` user, with Supervisor, as in the container. Keep the path assumptions (`/srv`, `/usr/sbin`, `/opt/ansible`) in step with the image.
-- Add a library to the bundle through `stage-components.sh`, not through a host package, when its soname or version differs between distributions.
+- Add a library to the bundle through `installer/cmd/stage`, not through a host package, when its soname or version differs between distributions.
 - Test with a systemd container per supported distribution; a unit test cannot catch a missing library or an unresolved symbol.
 
 ## Ansible Roles

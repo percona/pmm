@@ -6,8 +6,8 @@
 #
 # The PMM Server and PMM Client components are built elsewhere (build-server-binaries and
 # build-client-binary) and passed in. The third-party ones (PostgreSQL, ClickHouse, nginx,
-# Supervisor) are fetched from their repositories inside an Oracle Linux 9 container, which is the
-# base of the Docker image, so the installer ships the same builds.
+# Supervisor) are downloaded from their repositories by build/installer/cmd/stage, as the same EL9 builds
+# the Docker image is made of. That needs network access, rpm2cpio and cpio, but no container runtime.
 #
 # Usage:
 #   PMM_SERVER_BINARIES=<dir or tarball> PMM_CLIENT_TARBALL=<file> build-installer [output-dir]
@@ -17,8 +17,8 @@
 #   PMM_CLIENT_TARBALL   PMM Client binary tarball, as built by build-client-binary. Required.
 #   ARCH                 amd64 or arm64. Default: that of this machine.
 #   PMM_VERSION          Version to embed. Default: contents of the VERSION file.
-#   THIRDPARTY_CACHE     Directory that keeps the staged third-party tarballs per architecture, so that
-#                        repeated builds skip downloading them. Delete it to pick up new versions.
+#   DOWNLOAD_CACHE       Directory that keeps the downloaded packages between builds.
+#                        Default: ${TMPDIR:-/tmp}/pmm-installer-cache.
 
 set -o errexit
 set -o nounset
@@ -30,6 +30,7 @@ export COPYFILE_DISABLE=1
 repo_dir=$(cd "$(dirname "$0")/../.." && pwd -P)
 installer_dir=${repo_dir}/build/installer
 out_dir=${1:-${repo_dir}/results/installer}
+download_cache=${DOWNLOAD_CACHE:-${TMPDIR:-/tmp}/pmm-installer-cache}
 
 : "${PMM_SERVER_BINARIES:?set PMM_SERVER_BINARIES to the output of build-server-binaries}"
 : "${PMM_CLIENT_TARBALL:?set PMM_CLIENT_TARBALL to the PMM Client binary tarball}"
@@ -77,36 +78,15 @@ else
 fi
 cp "${PMM_CLIENT_TARBALL}" "${bundle}/components/pmm-client.tar.gz"
 
-thirdparty="postgresql nginx clickhouse libs supervisor"
-cached=1
-for name in ${thirdparty}; do
-    [ -f "${THIRDPARTY_CACHE:-/nonexistent}/${ARCH}/${name}.tar.gz" ] || cached=0
-done
-
-if [ "${cached}" = 1 ]; then
-    echo ">>> Reusing the staged third-party components from ${THIRDPARTY_CACHE}/${ARCH}"
-    for name in ${thirdparty}; do
-        cp "${THIRDPARTY_CACHE}/${ARCH}/${name}.tar.gz" "${bundle}/components/${name}.tar.gz"
-    done
-else
-    echo ">>> Staging PostgreSQL, ClickHouse, nginx and Supervisor"
-    mkdir -p "${work}/stage-out"
-    docker run --rm --platform "linux/${ARCH}" \
-        -e OUT=/out \
-        -e CLICKHOUSE_VERSION="${clickhouse_version}" \
-        -e NGINX_VERSION="${nginx_version}" \
-        -e SUPERVISOR_VERSION="${supervisor_version}" \
-        -v "${installer_dir}/stage-components.sh:/stage-components.sh:ro" \
-        -v "${work}/stage-out:/out" \
-        oraclelinux:9 bash /stage-components.sh
-    for name in ${thirdparty}; do
-        mv "${work}/stage-out/${name}.tar.gz" "${bundle}/components/${name}.tar.gz"
-        if [ -n "${THIRDPARTY_CACHE:-}" ]; then
-            mkdir -p "${THIRDPARTY_CACHE}/${ARCH}"
-            cp "${bundle}/components/${name}.tar.gz" "${THIRDPARTY_CACHE}/${ARCH}/${name}.tar.gz"
-        fi
-    done
-fi
+echo ">>> Staging PostgreSQL, ClickHouse, nginx and Supervisor"
+mkdir -p "${download_cache}"
+(cd "${repo_dir}" && go run ./build/installer/cmd/stage \
+    --arch "${ARCH}" \
+    --out "${bundle}/components" \
+    --cache "${download_cache}" \
+    --clickhouse-version "${clickhouse_version}" \
+    --nginx-version "${nginx_version}" \
+    --supervisor-version "${supervisor_version}")
 
 # The entrypoint runs scripts from this tree, and the installer copies the configuration files out of it.
 cp -r "${repo_dir}/build/ansible" "${bundle}/assets/ansible"
