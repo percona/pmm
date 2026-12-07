@@ -106,15 +106,17 @@ const toEndpoint = (values: ExternalFormValues): ExporterEndpoint =>
 export const toExternalPayload = (
   values: ExternalFormValues
 ): AddServicePayload => {
-  const endpoint = toEndpoint(values);
+  const { address, ...endpoint } = toEndpoint(values);
 
   return {
     external: {
-      ...toScrapedService(values, endpoint.address),
+      ...toScrapedService(values, address),
       ...endpoint,
       // Only offered over HTTPS, so a choice made before switching to HTTP is dropped.
       tlsSkipVerify: endpoint.scheme === Scheme.https && values.tlsSkipVerify,
       group: toOptionalString(values.group),
+      // The exporter runs on the node the service is placed on.
+      ...(values.nodeId ? { runsOnNodeId: values.nodeId } : {}),
     },
   };
 };

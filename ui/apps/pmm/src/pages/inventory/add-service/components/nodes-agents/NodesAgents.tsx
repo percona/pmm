@@ -8,14 +8,14 @@ import type {
 } from '../../service-form/ServiceForm.types';
 import { FieldGrid } from '../field-grid';
 import { Messages } from './NodesAgents.messages';
-import type { NodeOption } from './NodesAgents.types';
+import type { NodeOption, NodesAgentsProps } from './NodesAgents.types';
 import { useNodeOptions } from './NodesAgents.hooks';
 import { getPreselectedNode } from './NodesAgents.utils';
 import { CLIENT_NODE_ADDRESS } from './NodesAgents.constants';
 
 type Values = NodeFormValues & Pick<ConnectionFormValues, 'address'>;
 
-export const NodesAgents: FC = () => {
+export const NodesAgents: FC<NodesAgentsProps> = ({ optional }) => {
   const { control, getValues, setValue } = useFormContext<Values>();
   const { errors } = useFormState({ control, name: ['nodeId', 'pmmAgentId'] });
   const { nodes, isLoading } = useNodeOptions();
@@ -59,10 +59,10 @@ export const NodesAgents: FC = () => {
   useEffect(() => {
     const preselected = getPreselectedNode(nodes);
 
-    if (!getValues('nodeId') && preselected) {
+    if (!optional && !getValues('nodeId') && preselected) {
       selectNode(preselected);
     }
-  }, [nodes, getValues, selectNode]);
+  }, [nodes, optional, getValues, selectNode]);
 
   return (
     <FieldGrid>
@@ -70,44 +70,57 @@ export const NodesAgents: FC = () => {
         name="nodeId"
         label={Messages.nodes}
         loading={isLoading}
-        helperText={errors.nodeId?.message}
+        helperText={
+          errors.nodeId?.message ??
+          (optional && nodeId ? Messages.scrapedOnNode : undefined)
+        }
         formControlProps={{ fullWidth: true, error: !!errors.nodeId }}
         selectFieldProps={{
           onChange: (event) => {
             const node = nodes.find((n) => n.nodeId === event.target.value);
 
-            if (node) {
+            // The exporter is placed on the node itself, so no agent is picked.
+            if (optional) {
+              setValue('nodeId', node?.nodeId ?? '');
+            } else if (node) {
               selectNode(node);
             }
           },
         }}
       >
+        {optional && (
+          <MenuItem value="">
+            <em>{Messages.noNode}</em>
+          </MenuItem>
+        )}
         {nodes.map((node) => (
           <MenuItem key={node.nodeId} value={node.nodeId}>
             {node.nodeName}
           </MenuItem>
         ))}
       </SelectInput>
-      <SelectInput
-        name="pmmAgentId"
-        label={Messages.agents}
-        helperText={errors.pmmAgentId?.message}
-        formControlProps={{ fullWidth: true, error: !!errors.pmmAgentId }}
-        selectFieldProps={{
-          disabled: (selectedNode?.agentIds.length ?? 0) <= 1,
-          onChange: (event) => {
-            if (selectedNode) {
-              selectAgent(selectedNode, String(event.target.value));
-            }
-          },
-        }}
-      >
-        {selectedNode?.agentIds.map((agentId) => (
-          <MenuItem key={agentId} value={agentId}>
-            {agentId}
-          </MenuItem>
-        ))}
-      </SelectInput>
+      {!optional && (
+        <SelectInput
+          name="pmmAgentId"
+          label={Messages.agents}
+          helperText={errors.pmmAgentId?.message}
+          formControlProps={{ fullWidth: true, error: !!errors.pmmAgentId }}
+          selectFieldProps={{
+            disabled: (selectedNode?.agentIds.length ?? 0) <= 1,
+            onChange: (event) => {
+              if (selectedNode) {
+                selectAgent(selectedNode, String(event.target.value));
+              }
+            },
+          }}
+        >
+          {selectedNode?.agentIds.map((agentId) => (
+            <MenuItem key={agentId} value={agentId}>
+              {agentId}
+            </MenuItem>
+          ))}
+        </SelectInput>
+      )}
     </FieldGrid>
   );
 };

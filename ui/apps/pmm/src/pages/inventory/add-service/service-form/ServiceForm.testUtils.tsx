@@ -1,5 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { addService } from 'api/services';
 import { listNodes } from 'api/nodes';
 import type { FC } from 'react';
@@ -44,6 +50,14 @@ export const mockNodes = () =>
       pmmAgentNode('pmm-server', true),
       pmmAgentNode('client', false),
     ]);
+
+// Picks a node in the node picker by its name.
+export const pickNode = async (name: string) => {
+  fireEvent.mouseDown(
+    within(screen.getByTestId('select-node-id-button')).getByRole('combobox')
+  );
+  fireEvent.click(await screen.findByRole('option', { name }));
+};
 
 export const waitForNodePreselect = () =>
   waitFor(() =>

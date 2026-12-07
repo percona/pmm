@@ -10,6 +10,7 @@ export const HAPROXY_DEFAULTS: HAProxyFormValues = {
   port: '8404',
   username: '',
   password: '',
+  nodeId: '',
   ...LABELS_DEFAULTS,
   ...COMMON_OPTIONS_DEFAULTS,
 };

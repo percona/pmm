@@ -36,6 +36,7 @@ export const EXTERNAL_DEFAULTS: ExternalFormValues = {
   port: String(DEFAULT_PORTS[Scheme.http]),
   username: '',
   password: '',
+  nodeId: '',
   ...LABELS_DEFAULTS,
   ...COMMON_OPTIONS_DEFAULTS,
 };

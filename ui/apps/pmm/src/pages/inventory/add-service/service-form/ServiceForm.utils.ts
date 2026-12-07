@@ -13,6 +13,7 @@ import type {
   ConnectionFormValues,
   DatabaseServiceFormValues,
   LabelsFormValues,
+  OptionalNodeFormValues,
   TlsCertificatesFormValues,
 } from './ServiceForm.types';
 
@@ -195,9 +196,25 @@ export const toDatabaseService = (values: DatabaseServiceFormValues) => {
   };
 };
 
+// On a picked node the server scrapes that node and chooses the metrics mode, since push needs exactly one
+// pmm-agent there; without a node the exporter gets a remote node at the address, which PMM Server pulls from.
+const toScrapedPlacement = (
+  values: OptionalNodeFormValues & Pick<LabelsFormValues, 'region' | 'az'>,
+  serviceName: string,
+  address: string
+) =>
+  values.nodeId
+    ? { nodeId: values.nodeId }
+    : {
+        address,
+        addNode: toRemoteNode(serviceName, values),
+        metricsMode: MetricsMode.pull,
+      };
+
 // Fields every exporter PMM scrapes over HTTP (HAProxy, External) is added with.
 export const toScrapedService = (
   values: Pick<ConnectionFormValues, 'serviceName'> &
+    OptionalNodeFormValues &
     LabelsFormValues &
     CommonOptionsFormValues,
   address: string
@@ -209,10 +226,8 @@ export const toScrapedService = (
 
   return {
     serviceName,
-    address,
     ...toLabels(values),
-    addNode: toRemoteNode(serviceName, values),
-    metricsMode: MetricsMode.pull,
+    ...toScrapedPlacement(values, serviceName, address),
     skipConnectionCheck: values.skipConnectionCheck,
     tlsSkipVerify: values.tlsSkipVerify,
   };

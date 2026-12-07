@@ -10,6 +10,7 @@ import type {
   maxQueryLengthSchema,
   mongodbTlsCertificatesSchema,
   nodeSchema,
+  optionalNodeSchema,
   queryAnalyticsOptionsSchema,
   tlsCertificatesSchema,
   tlsSchema,
@@ -17,6 +18,7 @@ import type {
 
 export type ConnectionFormValues = z.infer<typeof connectionSchema>;
 export type NodeFormValues = z.infer<typeof nodeSchema>;
+export type OptionalNodeFormValues = z.infer<typeof optionalNodeSchema>;
 export type LabelsFormValues = z.infer<typeof labelsSchema>;
 export type CommonOptionsFormValues = z.infer<typeof commonOptionsSchema>;
 export type TlsFormValues = z.infer<typeof tlsSchema>;

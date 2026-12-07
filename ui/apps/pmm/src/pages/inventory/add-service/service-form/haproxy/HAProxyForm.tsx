@@ -1,5 +1,6 @@
 import { useAddService } from 'hooks/api/useServices';
 import type { FC } from 'react';
+import { useWatch } from 'react-hook-form';
 import { PasswordField, TextField } from 'components/fields';
 import { Messages as PageMessages } from '../../AddServicePage.messages';
 import { AdditionalOptions } from '../../components/additional-options';
@@ -7,6 +8,7 @@ import { Messages as ConnectionMessages } from '../../components/connection-deta
 import { FieldGrid } from '../../components/field-grid';
 import { FormSection } from '../../components/form-section';
 import { Labels } from '../../components/labels';
+import { NodesAgents } from '../../components/nodes-agents';
 import { ServiceForm } from '../ServiceForm';
 import { useServiceForm } from '../ServiceForm.hooks';
 import { HAPROXY_DEFAULTS } from './HAProxyForm.constants';
@@ -19,6 +21,7 @@ const { labels, placeholders, tooltips } = ConnectionMessages;
 export const HAProxyForm: FC = () => {
   const form = useServiceForm(haproxySchema, HAPROXY_DEFAULTS);
   const { mutateAsync: addService } = useAddService();
+  const nodeId = useWatch({ control: form.control, name: 'nodeId' });
 
   return (
     <ServiceForm
@@ -32,14 +35,21 @@ export const HAProxyForm: FC = () => {
             name="serviceName"
             label={labels.serviceName}
             tooltip={tooltips.serviceName}
-            placeholder={placeholders.serviceName}
+            // On a picked node there is no hostname to default to.
+            placeholder={nodeId ? undefined : placeholders.serviceName}
+            required={!!nodeId}
           />
-          <TextField
-            name="address"
-            label={labels.address}
-            tooltip={tooltips.address}
-            required
-          />
+        </FieldGrid>
+        <NodesAgents optional />
+        <FieldGrid>
+          {!nodeId && (
+            <TextField
+              name="address"
+              label={labels.address}
+              tooltip={tooltips.address}
+              required
+            />
+          )}
           <TextField
             name="port"
             label={labels.port}
