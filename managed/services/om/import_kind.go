@@ -168,12 +168,16 @@ func importSubjects(op *models.OmOperation) []CheckSubject {
 	return subjects
 }
 
-// importCheckSet declares import readiness's blocking rules over the scanned replica set; the seed's
-// replica-set facts are subject-scoped, so the rules read them from SubjectFacts rather than the digest.
+// importCheckSet declares import readiness's rules over the scanned replica set, which read the seed's
+// subject-scoped facts; it declares the members' elevation with a max age so a stale measurement re-scans.
 func importCheckSet(op *models.OmOperation) CheckSet {
 	params := importParamsOf(op)
+	facts := []CheckFact{}
+	if len(params.Members) > 0 {
+		facts = append(facts, CheckFact{Name: factAgentElevation, MaxAge: importFactMaxAge})
+	}
 	return CheckSet{
-		Facts: []CheckFact{},
+		Facts: facts,
 		Rules: []BlockingRule{
 			seedConfigReadableRule(params.SeedHost),
 			importElevationRule(params),
