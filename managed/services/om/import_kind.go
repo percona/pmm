@@ -196,9 +196,10 @@ func importElevationRule(params importParams) BlockingRule {
 // importElevationReason returns the reason a measured elevation blocks an import, or empty when the
 // agent runs as root or full sudo and so can manage the member; an unrecognised value fails closed.
 func importElevationReason(elevation string) string {
-	switch elevation {
-	case elevationRoot, elevationSudoAll:
+	if elevationManages(elevation) {
 		return ""
+	}
+	switch elevation {
 	case elevationNoNewPrivileges:
 		return importReasonNoNewPrivileges
 	case elevationSudoLimited:

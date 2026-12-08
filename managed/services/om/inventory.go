@@ -1310,6 +1310,10 @@ func inventoryHostToProto(
 	host.Services = liveServices(host.Services, liveServiceIDs)
 	executor := executorToProto(host.Observed)
 	eligible, reasons, byDesign := automationEligibility(executor, pmmAgentConnected, isPMMServer, host, support)
+	elevation := ""
+	if measured := observedString(host.Observed, factAgentElevation); measured != nil {
+		elevation = *measured
+	}
 	out := &omv1.InventoryHost{
 		NodeId:                    host.NodeID,
 		Name:                      host.Name,
@@ -1329,6 +1333,8 @@ func inventoryHostToProto(
 		IsPmmServerNode:           isPMMServer,
 		SupportedMongodbVersions:  support.release(host.Observed).versions,
 		Uninstalling:              removingNodes[host.NodeID],
+		AgentElevation:            agentElevationToProto(elevation),
+		AgentUser:                 observedString(host.Observed, factAgentUser),
 	}
 	for _, service := range host.Services {
 		out.Services = append(out.Services, inventoryServiceToProto(service, serviceClusters))
@@ -1388,11 +1394,51 @@ func automationEligibility(
 		byDesign = byDesign || releaseByDesign
 		reasons = append(reasons, reason)
 	}
+	if elevation := observedString(host.Observed, factAgentElevation); elevation != nil {
+		if elevationReason := agentElevationReason(*elevation); elevationReason != "" {
+			reasons = append(reasons, elevationReason)
+		}
+	}
 	if host.Address == nil || *host.Address == "" {
 		reasons = append(reasons, "PMM has no address for this node")
 	}
 	eligible := len(reasons) == 0
 	return eligible, reasons, !eligible && byDesign
+}
+
+// agentElevationReason returns the nodes-view reason a measured agent elevation blocks automation, or
+// empty when the agent runs as root or full sudo, or when no elevation has been measured yet.
+func agentElevationReason(elevation string) string {
+	if elevationManages(elevation) {
+		return ""
+	}
+	switch elevation {
+	case elevationSudoLimited:
+		return "this node's pmm-agent can sudo only specific commands, not the full access Operations needs"
+	case elevationNoNewPrivileges:
+		return "this node's pmm-agent runs under NoNewPrivileges, so it cannot gain root access"
+	default:
+		return "this node's pmm-agent cannot gain the root access Operations needs to manage MongoDB"
+	}
+}
+
+// agentElevationToProto maps a measured elevation wire value to its proto enum, reading an unmeasured or
+// unrecognised value as unspecified so a client switches on a known value or treats it as not yet known.
+func agentElevationToProto(elevation string) omv1.AgentElevation {
+	switch elevation {
+	case elevationRoot:
+		return omv1.AgentElevation_AGENT_ELEVATION_ROOT
+	case elevationSudoAll:
+		return omv1.AgentElevation_AGENT_ELEVATION_SUDO_ALL
+	case elevationSudoLimited:
+		return omv1.AgentElevation_AGENT_ELEVATION_SUDO_LIMITED
+	case elevationNoNewPrivileges:
+		return omv1.AgentElevation_AGENT_ELEVATION_NO_NEW_PRIVILEGES
+	case elevationNone:
+		return omv1.AgentElevation_AGENT_ELEVATION_NONE
+	default:
+		return omv1.AgentElevation_AGENT_ELEVATION_UNSPECIFIED
+	}
 }
 
 func unregisteredMongodCount(observed map[string]any) int {
