@@ -26,6 +26,7 @@ const {
   useImportReport,
   useConfirmOperation,
   useCancelOperation,
+  useResumeOperation,
   useOmProjects,
   useRefreshAfterOperation,
 } = vi.hoisted(() => ({
@@ -34,6 +35,7 @@ const {
   useImportReport: vi.fn(),
   useConfirmOperation: vi.fn(),
   useCancelOperation: vi.fn(),
+  useResumeOperation: vi.fn(),
   useOmProjects: vi.fn(),
   useRefreshAfterOperation: vi.fn(),
 }));
@@ -47,26 +49,15 @@ vi.mock('../src/operationHooks', async () => ({
   useImportReport,
   useConfirmOperation,
   useCancelOperation,
+  useResumeOperation,
   useOmProjects,
   useRefreshAfterOperation,
-}));
-
-const { useRefreshInventory } = vi.hoisted(() => ({
-  useRefreshInventory: vi.fn(),
-}));
-
-vi.mock('../src/inventoryHooks', async () => ({
-  ...(await vi.importActual<typeof import('../src/inventoryHooks')>(
-    '../src/inventoryHooks'
-  )),
-  useRefreshInventory,
 }));
 
 const triggerMutate = vi.fn();
 const confirmMutate = vi.fn();
 const cancelMutate = vi.fn();
-const refreshHosts = vi.fn();
-const refreshAll = vi.fn();
+const resumeMutate = vi.fn();
 
 const operation = (
   overrides: Partial<OmGetOperationResponse['operation']> = {}
@@ -141,12 +132,13 @@ beforeEach(() => {
     mutate: cancelMutate,
     isPending: false,
   });
-  useOmProjects.mockReturnValue({ data: [] });
-  useRefreshInventory.mockReturnValue({
-    refreshHosts,
-    refreshAll,
+  useResumeOperation.mockReturnValue({
+    mutate: resumeMutate,
     isPending: false,
+    isError: false,
+    error: null,
   });
+  useOmProjects.mockReturnValue({ data: [] });
 });
 
 afterEach(() => {
@@ -337,7 +329,7 @@ describe('ImportDialog', () => {
     ).toBeEnabled();
   });
 
-  it('re-probes the blocked host and retries the import on re-check', () => {
+  it('resumes the blocked operation on re-check, fenced by its version', () => {
     withOperation(
       operation({ status: 'failed', error_code: 'agent_cannot_elevate' })
     );
@@ -348,10 +340,10 @@ describe('ImportDialog', () => {
     fireEvent.click(
       screen.getByRole('button', { name: /Re-check and retry/i })
     );
-    expect(refreshHosts).toHaveBeenCalledWith(['node-1']);
-    expect(triggerMutate).toHaveBeenCalledWith(
-      expect.objectContaining({ seed_service_id: 'svc-1' }),
-      expect.anything()
-    );
+    expect(resumeMutate).toHaveBeenCalledWith({
+      operationId: 'op-1',
+      version: 4,
+    });
+    expect(triggerMutate).not.toHaveBeenCalled();
   });
 });
