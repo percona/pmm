@@ -81,10 +81,11 @@ PrivateTmp=yes
 BindReadOnlyPaths=` + dataDir + `/extensions:/run/secrets/extensions
 BindPaths=` + extensionsStateDir + `:/home/extensions/state
 WorkingDirectory=/home/extensions/app
+# Supervisor opens /dev/stdout, which fails on the socket systemd connects the journal with; a pipe works.
 # The entrypoint waits for PMM Server to publish its secrets and to answer, then creates its own Grafana token.
 ExecStart=/bin/bash -c 'export BASE_URL="https://$${PMM_PUBLIC_ADDRESS}%[3]s/extensions" \
 GF_SECURITY_ADMIN_USER=admin GF_SECURITY_ADMIN_PASSWORD="$${PMM_ADMIN_PASSWORD:-admin}"; \
-exec /home/extensions/app/entrypoint.sh'
+exec /home/extensions/app/entrypoint.sh > >(exec cat) 2>&1'
 KillMode=mixed
 TimeoutStopSec=60
 Restart=on-failure

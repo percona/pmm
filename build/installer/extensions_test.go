@@ -36,6 +36,7 @@ func TestExtensionsUnit(t *testing.T) {
 	assert.Contains(t, unit, "RootDirectory="+extensionsRoot+"\n")
 	assert.Contains(t, unit, "BindReadOnlyPaths=/srv/extensions:/run/secrets/extensions\n")
 	assert.Contains(t, unit, "BindPaths="+extensionsStateDir+":/home/extensions/state\n")
+	assert.Contains(t, unit, "entrypoint.sh > >(exec cat) 2>&1'")
 	// systemd would expand a single dollar itself.
 	assert.Contains(t, unit, `BASE_URL="https://$${PMM_PUBLIC_ADDRESS}/extensions"`)
 	assert.Contains(t, unit, `GF_SECURITY_ADMIN_PASSWORD="$${PMM_ADMIN_PASSWORD:-admin}"`)
