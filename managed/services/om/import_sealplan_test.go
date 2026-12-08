@@ -85,6 +85,30 @@ func TestImportSealPlan(t *testing.T) {
 		assert.False(t, outcome.Changed)
 	})
 
+	t.Run("pending until a pre-sealed member is scanned", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
+			Members: []importMember{{MemberID: "m-1", Host: "mongo-1:27017"}},
+		})
+		outcome, err := importSealPlan(op, nil, map[string]map[string]any{})
+		require.NoError(t, err)
+		assert.True(t, outcome.Pending)
+		assert.False(t, outcome.Changed)
+	})
+
+	t.Run("pending when the seed address is scanned but the members are not", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
+			Members: []importMember{{MemberID: "m-1", Host: "mongo-9:27017"}},
+		})
+		outcome, err := importSealPlan(op, nil, map[string]map[string]any{
+			seedHost: {factAgentElevation: elevationRoot, factAgentUser: "pmm-agent"},
+		})
+		require.NoError(t, err)
+		assert.True(t, outcome.Pending)
+		assert.False(t, outcome.Changed)
+	})
+
 	t.Run("a present but unreadable config neither seals nor pends", func(t *testing.T) {
 		op := opWith(importParams{SeedServiceID: "svc-1", SeedHost: seedHost})
 		outcome, err := importSealPlan(op, nil, map[string]map[string]any{

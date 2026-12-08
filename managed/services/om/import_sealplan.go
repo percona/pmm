@@ -25,9 +25,8 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// importSealPlan expands an import's plan from the seed's replSetGetConfig facts, preallocating a member
-// per replica-set member plus the cluster and set ids, and annotates each member's measured agent
-// elevation; the fixpoint is Changed false once the members exist and carry their elevation.
+// importSealPlan expands an import's plan from the seed's replSetGetConfig facts and annotates each member's
+// measured agent elevation; a pre-sealed plan pends until the import_check scan observes a member first.
 func importSealPlan(op *models.OmOperation, _ map[string]any, subjectFacts map[string]map[string]any) (SealOutcome, error) {
 	params := importParamsOf(op)
 	changed := false
@@ -51,6 +50,8 @@ func importSealPlan(op *models.OmOperation, _ map[string]any, subjectFacts map[s
 			params.ReplicaSetName = name
 		}
 		changed = true
+	} else if !membersScanned(params.Members, subjectFacts) {
+		return SealOutcome{Pending: true}, nil
 	}
 	if annotateMemberElevation(params.Members, subjectFacts) {
 		changed = true
@@ -86,6 +87,17 @@ func annotateMemberElevation(members []importMember, subjectFacts map[string]map
 		}
 	}
 	return changed
+}
+
+// membersScanned reports whether the import_check scan has observed any member; the scan commits all its
+// subjects together and keys them by member host, so one present member means the gate may read elevation.
+func membersScanned(members []importMember, subjectFacts map[string]map[string]any) bool {
+	for i := range members {
+		if _, ok := subjectFacts[members[i].Host]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // buildImportMembers turns the seed's replSetGetConfig member list into preallocated import members, each

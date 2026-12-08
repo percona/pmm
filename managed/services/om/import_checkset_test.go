@@ -16,10 +16,37 @@
 package om
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/percona/pmm/managed/models"
 )
+
+func TestImportCheckSetDeclaresElevationWhenMembersExist(t *testing.T) {
+	opWith := func(params importParams) *models.OmOperation {
+		raw, err := json.Marshal(params)
+		require.NoError(t, err)
+		return &models.OmOperation{ID: "op-1", Kind: importKind, Params: raw}
+	}
+
+	t.Run("no declared fact before members are known", func(t *testing.T) {
+		set := importCheckSet(opWith(importParams{SeedHost: "mongo-1:27017"}))
+		assert.Empty(t, set.Facts)
+	})
+
+	t.Run("elevation is declared with a max age once members are sealed", func(t *testing.T) {
+		set := importCheckSet(opWith(importParams{
+			SeedHost: "mongo-1:27017",
+			Members:  []importMember{{MemberID: "m-1", Host: "mongo-1:27017"}},
+		}))
+		require.Len(t, set.Facts, 1)
+		assert.Equal(t, factAgentElevation, set.Facts[0].Name)
+		assert.Equal(t, importFactMaxAge, set.Facts[0].MaxAge)
+	})
+}
 
 func TestSeedConfigReadableRule(t *testing.T) {
 	seedHost := "mongo-1:27017"
