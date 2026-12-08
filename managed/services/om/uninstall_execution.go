@@ -37,6 +37,15 @@ const factAgentElevation = "agent.elevation"
 // privilege gate refuses the destructive step rather than assuming root.
 const elevationNone = "none"
 
+// Elevation wire values the capability probe emits for agent.elevation; root and full sudo run any
+// command, the rest cannot escalate to manage a member's mongod.
+const (
+	elevationRoot            = "root"
+	elevationSudoAll         = "sudo_all"
+	elevationSudoLimited     = "sudo_limited"
+	elevationNoNewPrivileges = "blocked_no_new_privileges"
+)
+
 // extensionsHostStepParams is the sealed per-member plan om_bootstrap's host-step route composes the
 // concrete removals from; the route derives the package, config, keyFile and marker paths itself.
 type extensionsHostStepParams struct {

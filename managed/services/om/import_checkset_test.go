@@ -49,3 +49,60 @@ func TestSeedConfigReadableRule(t *testing.T) {
 		assert.Equal(t, factReplSetConfig, result.Path)
 	})
 }
+
+func TestImportElevationRule(t *testing.T) {
+	params := importParams{Members: []importMember{
+		{MemberID: "m-1", Host: "mongo-1:27017"},
+		{MemberID: "m-2", Host: "mongo-2:27017"},
+	}}
+	rule := importElevationRule(params)
+
+	t.Run("passes when every member runs root or full sudo", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationRoot},
+			"mongo-2:27017": {factAgentElevation: elevationSudoAll},
+		}})
+		assert.False(t, result.Blocked)
+	})
+
+	t.Run("passes when a member has no elevation fact yet", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationRoot},
+		}})
+		assert.False(t, result.Blocked)
+	})
+
+	t.Run("blocks a member whose agent cannot escalate", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationRoot},
+			"mongo-2:27017": {factAgentElevation: elevationNone},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, "mongo-2:27017", result.Path)
+	})
+
+	t.Run("names the no-new-privileges reason", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationNoNewPrivileges},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonNoNewPrivileges, result.Reason)
+	})
+
+	t.Run("blocks a limited sudo agent as not the sanctioned config", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationSudoLimited},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonSudoLimited, result.Reason)
+	})
+
+	t.Run("fails closed on an unrecognised elevation value", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: "something-new"},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonCannotElevate, result.Reason)
+	})
+}
