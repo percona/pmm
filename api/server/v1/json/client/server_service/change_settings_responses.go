@@ -238,6 +238,9 @@ type ChangeSettingsBody struct {
 	// Enable native Query Analytics UI (Technical Preview).
 	EnableNativeQAN *bool `json:"enable_native_qan,omitempty"`
 
+	// Enable the Model Context Protocol endpoint (/mcp).
+	EnableMcp *bool `json:"enable_mcp,omitempty"`
+
 	// advisor notification email addresses
 	AdvisorNotificationEmailAddresses *ChangeSettingsParamsBodyAdvisorNotificationEmailAddresses `json:"advisor_notification_email_addresses,omitempty"`
 
@@ -1121,6 +1124,9 @@ type ChangeSettingsOKBodySettings struct {
 
 	// True if native Query Analytics UI is enabled (Technical Preview).
 	NativeQANEnabled bool `json:"native_qan_enabled,omitempty"`
+
+	// True if the Model Context Protocol endpoint (/mcp) is enabled.
+	McpEnabled bool `json:"mcp_enabled,omitempty"`
 
 	// metrics resolutions
 	MetricsResolutions *ChangeSettingsOKBodySettingsMetricsResolutions `json:"metrics_resolutions,omitempty"`

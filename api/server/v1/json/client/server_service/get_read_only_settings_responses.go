@@ -716,6 +716,9 @@ type GetReadOnlySettingsOKBodySettings struct {
 
 	// True if native Query Analytics UI is enabled.
 	NativeQANEnabled bool `json:"native_qan_enabled,omitempty"`
+
+	// True if the Model Context Protocol endpoint (/mcp) is enabled.
+	McpEnabled bool `json:"mcp_enabled,omitempty"`
 }
 
 // Validate validates this get read only settings OK body settings

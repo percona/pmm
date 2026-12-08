@@ -965,8 +965,10 @@ type Settings struct {
 	Otel *OtelSettings `protobuf:"bytes,27,opt,name=otel,proto3" json:"otel,omitempty"`
 	// True if native Query Analytics UI is enabled (Technical Preview).
 	NativeQanEnabled bool `protobuf:"varint,28,opt,name=native_qan_enabled,json=nativeQanEnabled,proto3" json:"native_qan_enabled,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// True if the Model Context Protocol endpoint (/mcp) is enabled.
+	McpEnabled    bool `protobuf:"varint,29,opt,name=mcp_enabled,json=mcpEnabled,proto3" json:"mcp_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Settings) Reset() {
@@ -1176,6 +1178,13 @@ func (x *Settings) GetNativeQanEnabled() bool {
 	return false
 }
 
+func (x *Settings) GetMcpEnabled() bool {
+	if x != nil {
+		return x.McpEnabled
+	}
+	return false
+}
+
 // OtelSettings configures the server-side OTEL receiver and ClickHouse retention.
 type OtelSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1274,8 +1283,10 @@ type ReadOnlySettings struct {
 	OmEnabled bool `protobuf:"varint,10,opt,name=om_enabled,json=omEnabled,proto3" json:"om_enabled,omitempty"`
 	// True if native Query Analytics UI is enabled.
 	NativeQanEnabled bool `protobuf:"varint,11,opt,name=native_qan_enabled,json=nativeQanEnabled,proto3" json:"native_qan_enabled,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// True if the Model Context Protocol endpoint (/mcp) is enabled.
+	McpEnabled    bool `protobuf:"varint,12,opt,name=mcp_enabled,json=mcpEnabled,proto3" json:"mcp_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReadOnlySettings) Reset() {
@@ -1381,6 +1392,13 @@ func (x *ReadOnlySettings) GetOmEnabled() bool {
 func (x *ReadOnlySettings) GetNativeQanEnabled() bool {
 	if x != nil {
 		return x.NativeQanEnabled
+	}
+	return false
+}
+
+func (x *ReadOnlySettings) GetMcpEnabled() bool {
+	if x != nil {
+		return x.McpEnabled
 	}
 	return false
 }
@@ -1583,8 +1601,10 @@ type ChangeSettingsRequest struct {
 	Otel *OtelSettings `protobuf:"bytes,21,opt,name=otel,proto3,oneof" json:"otel,omitempty"`
 	// Enable native Query Analytics UI (Technical Preview).
 	EnableNativeQan *bool `protobuf:"varint,22,opt,name=enable_native_qan,json=enableNativeQan,proto3,oneof" json:"enable_native_qan,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Enable the Model Context Protocol endpoint (/mcp).
+	EnableMcp     *bool `protobuf:"varint,23,opt,name=enable_mcp,json=enableMcp,proto3,oneof" json:"enable_mcp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ChangeSettingsRequest) Reset() {
@@ -1753,6 +1773,13 @@ func (x *ChangeSettingsRequest) GetOtel() *OtelSettings {
 func (x *ChangeSettingsRequest) GetEnableNativeQan() bool {
 	if x != nil && x.EnableNativeQan != nil {
 		return *x.EnableNativeQan
+	}
+	return false
+}
+
+func (x *ChangeSettingsRequest) GetEnableMcp() bool {
+	if x != nil && x.EnableMcp != nil {
+		return *x.EnableMcp
 	}
 	return false
 }
@@ -2438,8 +2465,7 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x12MetricsResolutions\x12)\n" +
 	"\x02hr\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x02hr\x12)\n" +
 	"\x02mr\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x02mr\x12)\n" +
-	"\x02lr\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x02lr\"\xfb\n" +
-	"\n" +
+	"\x02lr\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x02lr\"\x9c\v\n" +
 	"\bSettings\x12'\n" +
 	"\x0fupdates_enabled\x18\x01 \x01(\bR\x0eupdatesEnabled\x12+\n" +
 	"\x11telemetry_enabled\x18\x02 \x01(\bR\x10telemetryEnabled\x12N\n" +
@@ -2467,12 +2493,14 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"$advisor_notification_email_addresses\x18\x19 \x03(\tR!advisorNotificationEmailAddresses\x12U\n" +
 	"\x19advisor_history_retention\x18\x1a \x01(\v2\x19.google.protobuf.DurationR\x17advisorHistoryRetention\x12+\n" +
 	"\x04otel\x18\x1b \x01(\v2\x17.server.v1.OtelSettingsR\x04otel\x12,\n" +
-	"\x12native_qan_enabled\x18\x1c \x01(\bR\x10nativeQanEnabledJ\x04\b\f\x10\rJ\x04\b\x14\x10\x15R\x15advisor_run_intervalsR\x16update_snooze_duration\"\xd5\x01\n" +
+	"\x12native_qan_enabled\x18\x1c \x01(\bR\x10nativeQanEnabled\x12\x1f\n" +
+	"\vmcp_enabled\x18\x1d \x01(\bR\n" +
+	"mcpEnabledJ\x04\b\f\x10\rJ\x04\b\x14\x10\x15R\x15advisor_run_intervalsR\x16update_snooze_duration\"\xd5\x01\n" +
 	"\fOtelSettings\x12+\n" +
 	"\x11collector_enabled\x18\x01 \x01(\bR\x10collectorEnabled\x12.\n" +
 	"\x13logs_retention_days\x18\x02 \x01(\x05R\x11logsRetentionDays\x122\n" +
 	"\x15traces_retention_days\x18\x03 \x01(\x05R\x13tracesRetentionDays\x124\n" +
-	"\x16metrics_retention_days\x18\x04 \x01(\x05R\x14metricsRetentionDays\"\x8b\x04\n" +
+	"\x16metrics_retention_days\x18\x04 \x01(\x05R\x14metricsRetentionDays\"\xac\x04\n" +
 	"\x10ReadOnlySettings\x12'\n" +
 	"\x0fupdates_enabled\x18\x01 \x01(\bR\x0eupdatesEnabled\x12+\n" +
 	"\x11telemetry_enabled\x18\x02 \x01(\bR\x10telemetryEnabled\x12'\n" +
@@ -2486,13 +2514,15 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\n" +
 	"om_enabled\x18\n" +
 	" \x01(\bR\tomEnabled\x12,\n" +
-	"\x12native_qan_enabled\x18\v \x01(\bR\x10nativeQanEnabled\"\x14\n" +
+	"\x12native_qan_enabled\x18\v \x01(\bR\x10nativeQanEnabled\x12\x1f\n" +
+	"\vmcp_enabled\x18\f \x01(\bR\n" +
+	"mcpEnabled\"\x14\n" +
 	"\x12GetSettingsRequest\"\x1c\n" +
 	"\x1aGetReadOnlySettingsRequest\"F\n" +
 	"\x13GetSettingsResponse\x12/\n" +
 	"\bsettings\x18\x01 \x01(\v2\x13.server.v1.SettingsR\bsettings\"V\n" +
 	"\x1bGetReadOnlySettingsResponse\x127\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1b.server.v1.ReadOnlySettingsR\bsettings\"\xec\f\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1b.server.v1.ReadOnlySettingsR\bsettings\"\x9f\r\n" +
 	"\x15ChangeSettingsRequest\x12*\n" +
 	"\x0eenable_updates\x18\x01 \x01(\bH\x00R\renableUpdates\x88\x01\x01\x12.\n" +
 	"\x10enable_telemetry\x18\x02 \x01(\bH\x01R\x0fenableTelemetry\x88\x01\x01\x12N\n" +
@@ -2514,7 +2544,9 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x1fadvisor_notification_severities\x18\x13 \x03(\x0e2\x17.management.v1.SeverityR\x1dadvisorNotificationSeverities\x12i\n" +
 	"$advisor_notification_email_addresses\x18\x14 \x01(\v2\x13.common.StringArrayH\rR!advisorNotificationEmailAddresses\x88\x01\x01\x120\n" +
 	"\x04otel\x18\x15 \x01(\v2\x17.server.v1.OtelSettingsH\x0eR\x04otel\x88\x01\x01\x12/\n" +
-	"\x11enable_native_qan\x18\x16 \x01(\bH\x0fR\x0fenableNativeQan\x88\x01\x01B\x11\n" +
+	"\x11enable_native_qan\x18\x16 \x01(\bH\x0fR\x0fenableNativeQan\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"enable_mcp\x18\x17 \x01(\bH\x10R\tenableMcp\x88\x01\x01B\x11\n" +
 	"\x0f_enable_updatesB\x13\n" +
 	"\x11_enable_telemetryB\n" +
 	"\n" +
@@ -2532,7 +2564,8 @@ const file_server_v1_server_proto_rawDesc = "" +
 	"\x1d_enable_advisor_notificationsB'\n" +
 	"%_advisor_notification_email_addressesB\a\n" +
 	"\x05_otelB\x14\n" +
-	"\x12_enable_native_qanJ\x04\b\n" +
+	"\x12_enable_native_qanB\r\n" +
+	"\v_enable_mcpJ\x04\b\n" +
 	"\x10\vJ\x04\b\x0f\x10\x10R\x15advisor_run_intervalsR\x16update_snooze_duration\"I\n" +
 	"\x16ChangeSettingsResponse\x12/\n" +
 	"\bsettings\x18\x01 \x01(\v2\x13.server.v1.SettingsR\bsettings\"\xdc\x02\n" +

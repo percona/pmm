@@ -185,6 +185,8 @@ message Settings {
   OtelSettings otel = 27;
   // True if native Query Analytics UI is enabled (Technical Preview).
   bool native_qan_enabled = 28;
+  // True if the Model Context Protocol endpoint (/mcp) is enabled.
+  bool mcp_enabled = 29;
 }
 
 // OtelSettings configures the server-side OTEL receiver and ClickHouse retention.
@@ -223,6 +225,8 @@ message ReadOnlySettings {
   bool om_enabled = 10;
   // True if native Query Analytics UI is enabled.
   bool native_qan_enabled = 11;
+  // True if the Model Context Protocol endpoint (/mcp) is enabled.
+  bool mcp_enabled = 12;
 }
 
 message GetSettingsRequest {}
@@ -280,6 +284,8 @@ message ChangeSettingsRequest {
   optional OtelSettings otel = 21;
   // Enable native Query Analytics UI (Technical Preview).
   optional bool enable_native_qan = 22;
+  // Enable the Model Context Protocol endpoint (/mcp).
+  optional bool enable_mcp = 23;
 }
 
 message ChangeSettingsResponse {

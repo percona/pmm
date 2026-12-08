@@ -755,6 +755,9 @@ type GetSettingsOKBodySettings struct {
 	// True if native Query Analytics UI is enabled (Technical Preview).
 	NativeQANEnabled bool `json:"native_qan_enabled,omitempty"`
 
+	// True if the Model Context Protocol endpoint (/mcp) is enabled.
+	McpEnabled bool `json:"mcp_enabled,omitempty"`
+
 	// metrics resolutions
 	MetricsResolutions *GetSettingsOKBodySettingsMetricsResolutions `json:"metrics_resolutions,omitempty"`
 

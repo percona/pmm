@@ -2119,6 +2119,8 @@ func (m *Settings) validate(all bool) error {
 
 	// no validation rules for NativeQanEnabled
 
+	// no validation rules for McpEnabled
+
 	if len(errors) > 0 {
 		return SettingsMultiError(errors)
 	}
@@ -2346,6 +2348,8 @@ func (m *ReadOnlySettings) validate(all bool) error {
 	// no validation rules for OmEnabled
 
 	// no validation rules for NativeQanEnabled
+
+	// no validation rules for McpEnabled
 
 	if len(errors) > 0 {
 		return ReadOnlySettingsMultiError(errors)
@@ -3144,6 +3148,10 @@ func (m *ChangeSettingsRequest) validate(all bool) error {
 
 	if m.EnableNativeQan != nil {
 		// no validation rules for EnableNativeQan
+	}
+
+	if m.EnableMcp != nil {
+		// no validation rules for EnableMcp
 	}
 
 	if len(errors) > 0 {

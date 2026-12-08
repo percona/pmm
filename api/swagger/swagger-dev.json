@@ -45608,6 +45608,11 @@
                       "description": "True if native Query Analytics UI is enabled (Technical Preview).",
                       "type": "boolean",
                       "x-order": 24
+                    },
+                    "mcp_enabled": {
+                      "description": "True if the Model Context Protocol endpoint (/mcp) is enabled.",
+                      "type": "boolean",
+                      "x-order": 25
                     }
                   },
                   "x-order": 0
@@ -45853,6 +45858,12 @@
                   "type": "boolean",
                   "x-nullable": true,
                   "x-order": 19
+                },
+                "enable_mcp": {
+                  "description": "Enable the Model Context Protocol endpoint (/mcp).",
+                  "type": "boolean",
+                  "x-nullable": true,
+                  "x-order": 20
                 }
               }
             }
@@ -46056,6 +46067,11 @@
                       "description": "True if native Query Analytics UI is enabled (Technical Preview).",
                       "type": "boolean",
                       "x-order": 24
+                    },
+                    "mcp_enabled": {
+                      "description": "True if the Model Context Protocol endpoint (/mcp) is enabled.",
+                      "type": "boolean",
+                      "x-order": 25
                     }
                   },
                   "x-order": 0
@@ -46171,6 +46187,11 @@
                       "description": "True if native Query Analytics UI is enabled.",
                       "type": "boolean",
                       "x-order": 10
+                    },
+                    "mcp_enabled": {
+                      "description": "True if the Model Context Protocol endpoint (/mcp) is enabled.",
+                      "type": "boolean",
+                      "x-order": 11
                     }
                   },
                   "x-order": 0
