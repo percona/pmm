@@ -1218,6 +1218,8 @@ func (a Agent) TemplateDelimiters(svc *Service) *DelimiterPair {
 			templateParams = append(templateParams, a.PostgreSQLOptions.SSLKey)
 		}
 	case ValkeyServiceType:
+		// The agent password reaches the exporter through Env, which pmm-agent also renders.
+		templateParams = append(templateParams, a.AgentPassword.Reveal())
 		// pmm-agent renders every text file's content as a template, so all three
 		// certificates have to be considered, not just the private key.
 		if a.ValkeyOptions.SSLCa != "" {
