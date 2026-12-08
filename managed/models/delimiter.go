@@ -32,23 +32,43 @@ var pairs = []DelimiterPair{
 }
 
 // TemplateDelimsPair returns a pair of safe template delimiters that are not present in any given string.
+// It prefers the predefined pairs; if all of them collide with the given strings, it falls back to
+// longer delimiters built by repeating the brackets of a predefined pair (e.g. "{{{" and "}}}").
+// A run longer than every given string cannot be present in any of them, so this always succeeds.
 func TemplateDelimsPair(str ...string) DelimiterPair {
 	for _, p := range pairs {
-		var found bool
-		for _, s := range str {
-			if strings.Contains(s, p.Left) {
-				found = true
-				break
-			}
-			if strings.Contains(s, p.Right) {
-				found = true
-				break
-			}
-		}
-		if !found {
+		if !delimsPresent(p, str) {
 			return p
 		}
 	}
 
-	panic("failed to find a pair of safe template delimeters")
+	var maxLen int
+	for _, s := range str {
+		maxLen = max(maxLen, len(s))
+	}
+
+	for n := 3; n <= maxLen+1; n++ {
+		for _, p := range pairs {
+			candidate := DelimiterPair{
+				Left:  strings.Repeat(p.Left[:1], n),
+				Right: strings.Repeat(p.Right[len(p.Right)-1:], n),
+			}
+			if !delimsPresent(candidate, str) {
+				return candidate
+			}
+		}
+	}
+
+	// Unreachable: delimiters of length maxLen+1 cannot be contained in any of the given strings.
+	return DelimiterPair{Left: strings.Repeat("{", maxLen+1), Right: strings.Repeat("}", maxLen+1)}
+}
+
+// delimsPresent reports whether either delimiter of the pair is present in any of the given strings.
+func delimsPresent(p DelimiterPair, str []string) bool {
+	for _, s := range str {
+		if strings.Contains(s, p.Left) || strings.Contains(s, p.Right) {
+			return true
+		}
+	}
+	return false
 }
