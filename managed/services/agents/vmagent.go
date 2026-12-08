@@ -181,10 +181,11 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 	injected := injectedVMAgentEnv()
 
 	// pmm-agent renders the args, env and scrape config as templates, and the scrape config can carry agent passwords.
-	templateParams := make([]string, 0, 6+2*len(injected))
-	templateParams = append(templateParams, scrapeCfg, interfaceToBind, maxScrapeSize, rw.url, rw.username, rw.password)
+	fixedParams := []string{scrapeCfg, interfaceToBind, maxScrapeSize, rw.url, rw.username, rw.password}
+	templateParams := make([]string, 0, len(fixedParams)+len(injected))
+	templateParams = append(templateParams, fixedParams...)
 	for key, value := range injected {
-		templateParams = append(templateParams, key, value)
+		templateParams = append(templateParams, key+"="+value)
 	}
 	tdp := models.TemplateDelimsPair(templateParams...)
 
