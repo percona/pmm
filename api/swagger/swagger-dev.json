@@ -39932,6 +39932,26 @@
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 6
+                          },
+                          "agent_elevation": {
+                            "description": "AgentElevation is how a host's pmm-agent can become root to manage MongoDB, as the\ncapability probe measured it. Only ROOT and SUDO_ALL can; the rest cannot, and\nUNSPECIFIED is a node whose elevation has not been measured yet.\n\n - AGENT_ELEVATION_ROOT: The agent already runs as root.\n - AGENT_ELEVATION_SUDO_ALL: The agent may sudo any command without a password.\n - AGENT_ELEVATION_SUDO_LIMITED: The agent may sudo only specific commands, which is not the access Operations needs.\n - AGENT_ELEVATION_NO_NEW_PRIVILEGES: The agent runs under NoNewPrivileges, so nothing it runs can gain root.\n - AGENT_ELEVATION_NONE: No elevation path exists.",
+                            "type": "string",
+                            "default": "AGENT_ELEVATION_UNSPECIFIED",
+                            "enum": [
+                              "AGENT_ELEVATION_UNSPECIFIED",
+                              "AGENT_ELEVATION_ROOT",
+                              "AGENT_ELEVATION_SUDO_ALL",
+                              "AGENT_ELEVATION_SUDO_LIMITED",
+                              "AGENT_ELEVATION_NO_NEW_PRIVILEGES",
+                              "AGENT_ELEVATION_NONE"
+                            ],
+                            "x-order": 7
+                          },
+                          "agent_user": {
+                            "description": "The OS user the member host's pmm-agent runs as, when measured -- the user a sudoers grant names.",
+                            "type": "string",
+                            "x-nullable": true,
+                            "x-order": 8
                           }
                         }
                       },

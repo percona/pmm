@@ -1225,6 +1225,11 @@ message ImportReportMember {
   optional string node_id = 6;
   // PMM's service id for the member, when the scan resolved one.
   optional string service_id = 7;
+  // How the member host's pmm-agent can become root to manage the member, measured at check time;
+  // unspecified when the scan did not measure it.
+  AgentElevation agent_elevation = 8;
+  // The OS user the member host's pmm-agent runs as, when measured -- the user a sudoers grant names.
+  optional string agent_user = 9;
 }
 
 // BootstrapStep is one step's progress -- a host's own, one of its rollback
