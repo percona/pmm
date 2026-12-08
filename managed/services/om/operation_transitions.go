@@ -72,7 +72,10 @@ func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 			return nil
 		}
 		resumed = true
-		return clearOperationFailed(tx.Querier, *op.ClusterID)
+		if op.ClusterID != nil {
+			return clearOperationFailed(tx.Querier, *op.ClusterID)
+		}
+		return nil
 	})
 	return resumed, err
 }
