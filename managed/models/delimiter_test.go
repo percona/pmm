@@ -52,12 +52,13 @@ func TestTemplateDelimsPair(t *testing.T) {
 	t.Run("never panics and never collides", func(t *testing.T) {
 		t.Parallel()
 
-		var s string
+		var sb strings.Builder
 		for _, n := range []int{2, 3, 5, 10} {
 			for _, b := range []string{"{", "}", "[", "]", "(", ")", "<", ">", "%"} {
-				s += strings.Repeat(b, n)
+				sb.WriteString(strings.Repeat(b, n))
 			}
 		}
+		s := sb.String()
 
 		var p models.DelimiterPair
 		require.NotPanics(t, func() { p = models.TemplateDelimsPair(s, "{{", "<%") })
