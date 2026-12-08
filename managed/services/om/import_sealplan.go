@@ -26,36 +26,66 @@ import (
 )
 
 // importSealPlan expands an import's plan from the seed's replSetGetConfig facts, preallocating a member
-// per replica-set member plus the cluster and set ids, exactly once (the fixpoint: Changed false after).
+// per replica-set member plus the cluster and set ids, and annotates each member's measured agent
+// elevation; the fixpoint is Changed false once the members exist and carry their elevation.
 func importSealPlan(op *models.OmOperation, _ map[string]any, subjectFacts map[string]map[string]any) (SealOutcome, error) {
 	params := importParamsOf(op)
-	if len(params.Members) > 0 {
+	changed := false
+	if len(params.Members) == 0 {
+		seedFacts, ok := subjectFacts[params.SeedHost]
+		if !ok {
+			return SealOutcome{Pending: true}, nil
+		}
+		rawConfig, ok := seedFacts[factReplSetConfig]
+		if !ok {
+			return SealOutcome{Pending: true}, nil
+		}
+		members := buildImportMembers(rawConfig)
+		if len(members) == 0 {
+			return SealOutcome{}, nil
+		}
+		params.ClusterID = uuid.New().String()
+		params.ReplicaSetID = uuid.New().String()
+		params.Members = members
+		if name, ok := seedFacts[factReplSetName].(string); ok {
+			params.ReplicaSetName = name
+		}
+		changed = true
+	}
+	if annotateMemberElevation(params.Members, subjectFacts) {
+		changed = true
+	}
+	if !changed {
 		return SealOutcome{}, nil
-	}
-	seedFacts, ok := subjectFacts[params.SeedHost]
-	if !ok {
-		return SealOutcome{Pending: true}, nil
-	}
-	rawConfig, ok := seedFacts[factReplSetConfig]
-	if !ok {
-		return SealOutcome{Pending: true}, nil
-	}
-	members := buildImportMembers(rawConfig)
-	if len(members) == 0 {
-		return SealOutcome{}, nil
-	}
-
-	params.ClusterID = uuid.New().String()
-	params.ReplicaSetID = uuid.New().String()
-	params.Members = members
-	if name, ok := seedFacts[factReplSetName].(string); ok {
-		params.ReplicaSetName = name
 	}
 	sealed, err := json.Marshal(params)
 	if err != nil {
 		return SealOutcome{}, status.Errorf(codes.Internal, "failed to seal the import plan: %s", err)
 	}
 	return SealOutcome{Params: sealed, Changed: true}, nil
+}
+
+// annotateMemberElevation copies each member's measured agent elevation and user from the subject facts
+// the gate reads, keyed by member host; it reports whether any value was newly set so the seal converges.
+func annotateMemberElevation(members []importMember, subjectFacts map[string]map[string]any) bool {
+	changed := false
+	for i := range members {
+		facts, ok := subjectFacts[members[i].Host]
+		if !ok {
+			continue
+		}
+		if elevation, ok := facts[factAgentElevation].(string); ok && members[i].AgentElevation != elevation {
+			members[i].AgentElevation = elevation
+			changed = true
+		}
+		user, ok := facts[factAgentUser].(string)
+		if ok && (members[i].AgentUser == nil || *members[i].AgentUser != user) {
+			value := user
+			members[i].AgentUser = &value
+			changed = true
+		}
+	}
+	return changed
 }
 
 // buildImportMembers turns the seed's replSetGetConfig member list into preallocated import members, each
