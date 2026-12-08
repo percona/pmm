@@ -30,6 +30,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -112,6 +113,7 @@ import (
 	"github.com/percona/pmm/managed/utils/envvars"
 	"github.com/percona/pmm/managed/utils/interceptors"
 	platformClient "github.com/percona/pmm/managed/utils/platform"
+	"github.com/percona/pmm/managed/utils/secrets"
 	pmmerrors "github.com/percona/pmm/utils/errors"
 	"github.com/percona/pmm/utils/logger"
 	"github.com/percona/pmm/utils/sqlmetrics"
@@ -135,6 +137,8 @@ const (
 	cleanInterval  = 10 * time.Minute
 	cleanOlderThan = 30 * time.Minute
 
+	advisorHistoryCleanInterval = time.Hour
+
 	defaultContextTimeout = 10 * time.Second
 	pProfProfileDuration  = 30 * time.Second
 	pProfTraceDuration    = 10 * time.Second
@@ -147,14 +151,6 @@ const (
 )
 
 var pprofSemaphore = semaphore.NewWeighted(1)
-
-// mEncryptionKeyMismatch makes the condition visible to monitoring, since standalone PMM keeps
-// running with a mismatched key.
-var mEncryptionKeyMismatch = prom.NewGauge(prom.GaugeOpts{
-	Namespace: "pmm_managed",
-	Name:      "encryption_key_mismatch",
-	Help:      "1 if the local encryption key does not match the key the database was encrypted with, 0 otherwise.",
-})
 
 func addLogsHandler(mux *http.ServeMux, logs *server.Logs) {
 	l := logrus.WithField("component", "logs.zip")
@@ -245,6 +241,7 @@ type gRPCServerDeps struct {
 	vmdb                      *victoriametrics.Service
 	vmalert                   *vmalert.Service
 	internalNodePrefixes      []string
+	protectedNodePrefixes     []string
 
 	omService *om.Service
 }
@@ -304,10 +301,14 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 	agentv1.RegisterAgentServiceServer(gRPCServer, agentgrpc.NewAgentServer(deps.handler))
 	agentpb.RegisterAgentServer(gRPCServer, agentgrpc.NewAgentPBServer(deps.handler))
 
-	nodesSvc := inventory.NewNodesService(deps.db, deps.agentsRegistry, deps.agentsStateUpdater, deps.vmdb, deps.grafanaClient)
+	nodesSvc := inventory.NewNodesService(
+		deps.db, deps.agentsRegistry, deps.agentsStateUpdater,
+		deps.vmdb, deps.grafanaClient, deps.protectedNodePrefixes,
+	)
 	agentsSvc := inventory.NewAgentsService(
 		deps.db, deps.agentsRegistry, deps.agentsStateUpdater,
 		deps.vmdb, deps.connectionCheck, deps.serviceInfoBroker, deps.agentService,
+		deps.protectedNodePrefixes,
 	)
 
 	mgmtBackupService := managementbackup.NewBackupsService(
@@ -329,8 +330,9 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 	managementSvc := management.NewManagementService(
 		deps.db, deps.agentsRegistry, deps.agentsStateUpdater,
 		deps.connectionCheck, deps.serviceInfoBroker, deps.vmdb,
-		deps.versionCache, deps.grafanaClient, v1.NewAPI(*deps.vmClient),
+		deps.versionCache, deps.grafanaClient, v1.NewAPI(*deps.vmClient), mgmtServices,
 		deps.internalNodePrefixes,
+		deps.protectedNodePrefixes,
 		deps.ha.Params().Enabled,
 	)
 
@@ -392,9 +394,8 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 }
 
 type http1ServerDeps struct {
-	logs               *server.Logs
-	authServer         *grafana.AuthServer
-	currentUserHandler http.Handler
+	logs       *server.Logs
+	authServer *grafana.AuthServer
 }
 
 // runHTTP1Server runs grpc-gateway and other HTTP 1.1 APIs (like auth_request and logs.zip)
@@ -474,8 +475,6 @@ func runHTTP1Server(ctx context.Context, deps *http1ServerDeps) {
 	mux := http.NewServeMux()
 	addLogsHandler(mux, deps.logs)
 	mux.Handle("/auth_request", deps.authServer)
-	mux.Handle("/v1/users/current/orgs", deps.currentUserHandler)
-	mux.Handle("/v1/users/current", deps.currentUserHandler)
 	mux.Handle("/", proxyMux)
 
 	server := &http.Server{ //nolint:gosec
@@ -685,32 +684,17 @@ func migrateDB(ctx context.Context, sqlDB *sql.DB, params models.SetupDBParams) 
 			return
 		}
 		if errors.Is(err, models.ErrEncryptionKeyMismatch) {
-			// Only returned in HA: a standalone server migrates anyway and reports it later.
-			l.Fatalf("%s. Every PMM Server node in an HA cluster must use the same encryption key: "+
-				"copy %s from a node that works and restart this one.", err, encryption.KeyPath())
+			// Retrying cannot help, and nothing was written: stop until the right key is in place.
+			if params.HANodeID != "" {
+				l.Fatalf("%s. Every PMM Server node in an HA cluster must use the same encryption key: "+
+					"copy %s from a node that works and restart this one.", err, encryption.DefaultKeyPath())
+			}
+			l.Fatalf("%s.", err)
 		}
 
 		l.Warnf("Failed to migrate database: %s.", err)
 		time.Sleep(time.Second)
 	}
-}
-
-// checkEncryptionKey reports a standalone server whose encryption key does not match the
-// database. It keeps running, so that an upgrade cannot turn an installation whose key went
-// missing into one that no longer boots; HA nodes are stopped by migrateDB instead.
-func checkEncryptionKey(l *logrus.Entry, db *reform.DB) {
-	err := models.CheckEncryptionKey(db)
-	if err == nil {
-		return
-	}
-	if !errors.Is(err, models.ErrEncryptionKeyMismatch) {
-		l.Panicf("Failed to check encryption key: %+v", err)
-	}
-
-	mEncryptionKeyMismatch.Set(1)
-	l.Errorf("%s. Stored credentials cannot be decrypted, so monitoring will not work until the "+
-		"matching key is restored to %s, or the credentials of every affected Agent are re-entered "+
-		"and PMM Server is restarted.", err, encryption.KeyPath())
 }
 
 // newClickhouseDB return a new Clickhouse db.
@@ -727,6 +711,19 @@ func newClickhouseDB(dsn string, maxIdleConns, maxOpenConns int) (*sql.DB, error
 	return db, nil
 }
 
+// readCredential returns secrets.Value, warning when the default applies and exiting when a resolved credential can't
+// be read, because with the default pmm-managed would reset its database password.
+func readCredential(l *logrus.Entry, value string, name secrets.Name, defaultValue string) string {
+	v, err := secrets.Value(value, name, defaultValue)
+	switch {
+	case errors.Is(err, secrets.ErrNotResolved):
+		l.Warnf("Credential %s has no file in %s, so PMM Server uses the default value.", name, secrets.Dir)
+	case err != nil:
+		l.Fatalf("Cannot read credential %s: %s.", name, err)
+	}
+	return v
+}
+
 func main() { //nolint:gocognit,maintidx,cyclop
 	// empty version breaks much of pmm-managed logic
 	if version.Version == "" {
@@ -740,7 +737,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	kingpin.HelpFlag.Short('h')
 
 	// Base URL only: each consumer appends its own /api/apps/<module> path.
-	// Optional; without it OM builds its document from PMM's own inventory and metrics alone.
+	// When unset, om.ResolveExtensions fills both in for the side-car PMM_ENABLE_EXTENSIONS provisions.
 	extensionsURLF := kingpin.Flag("extensions-url", "Base URL of the PMM Extensions API, e.g. http://127.0.0.1:8000").
 		Envar("PMM_EXTENSIONS_URL").String()
 	extensionsTokenF := kingpin.Flag("extensions-token", "Bearer token for the PMM Extensions API").
@@ -775,8 +772,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	postgresSSLCAPathF := kingpin.Flag("postgres-ssl-ca-path", "PostgreSQL SSL CA root certificate path").
 		Envar("PMM_POSTGRES_SSL_CA_PATH").
 		String()
-	postgresDBPasswordF := kingpin.Flag("postgres-password", "PostgreSQL database password").
-		Default("pmm-managed").
+	postgresDBPasswordF := kingpin.Flag("postgres-password", "PostgreSQL database password; read from "+secrets.Dir+" when unset").
 		Envar("PMM_POSTGRES_DBPASSWORD").
 		String()
 	postgresSSLKeyPathF := kingpin.Flag("postgres-ssl-key-path", "PostgreSQL SSL key path").
@@ -829,6 +825,11 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		"Comma-separated list of Node name prefixes reserved for the internal infrastructure of this PMM deployment").
 		Envar("PMM_INTERNAL_NODE_NAME_PREFIXES").
 		String()
+	protectedNodePrefixesF := kingpin.Flag("protected-node-name-prefixes",
+		"Comma-separated list of Node name prefixes reserved for the Nodes this PMM deployment provisions for itself, "+
+			"which cannot be removed while their pmm-agent is connected. Implies the internal Node name prefixes").
+		Envar("PMM_PROTECTED_NODE_NAME_PREFIXES").
+		String()
 
 	supervisordConfigDirF := kingpin.Flag("supervisord-config-dir", "Supervisord configuration directory").Required().String()
 
@@ -839,7 +840,8 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	clickHouseDatabaseF := kingpin.Flag("clickhouse-name", "Clickhouse database name").Default("pmm").Envar("PMM_CLICKHOUSE_DATABASE").String()
 	clickhouseAddrF := kingpin.Flag("clickhouse-addr", "Clickhouse database address").Default("127.0.0.1:9000").Envar("PMM_CLICKHOUSE_ADDR").String()
 	clickhouseUsernameF := kingpin.Flag("clickhouse-username", "Clickhouse database user").Default("default").Envar("PMM_CLICKHOUSE_USER").String()
-	clickhousePasswordF := kingpin.Flag("clickhouse-password", "Clickhouse database user password").Default("clickhouse").Envar("PMM_CLICKHOUSE_PASSWORD").String()
+	clickhousePasswordF := kingpin.Flag("clickhouse-password", "Clickhouse database user password; read from "+secrets.Dir+" when unset").
+		Envar("PMM_CLICKHOUSE_PASSWORD").String()
 
 	// Nomad garbage collection flags
 	nomadGCIntervalF := kingpin.Flag("nomad-gc-interval", "Interval at which Nomad attempts to garbage collect terminal allocation directories.").
@@ -900,6 +902,9 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	}
 	haService := ha.New(haParams)
 
+	*postgresDBPasswordF = readCredential(l, *postgresDBPasswordF, secrets.PostgresPassword, "pmm-managed")
+	*clickhousePasswordF = readCredential(l, *clickhousePasswordF, secrets.ClickHousePassword, "clickhouse")
+
 	cfg := config.NewService()
 	err := cfg.Load()
 	if err != nil {
@@ -927,6 +932,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	pmmdb.DSN.Params = q.Encode()
 
 	grafanadb := ds.GrafanaDBSelect
+	grafanadb.Credentials.Password = readCredential(l, os.Getenv("GF_DATABASE_PASSWORD"), secrets.GrafanaDBPassword, grafanadb.Credentials.Password)
 	grafanadb.DSN.Scheme = "postgres"
 	grafanadb.DSN.Host = *postgresAddrF
 	grafanadb.DSN.DB = "grafana"
@@ -993,9 +999,6 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	prom.MustRegister(reformL)
 	db := reform.NewDB(sqlDB, postgresql.Dialect, reformL)
 
-	prom.MustRegister(mEncryptionKeyMismatch)
-	checkEncryptionKey(l, db)
-
 	// Generate unique PMM Server ID if it's not already.
 	err = models.SetPMMServerID(db)
 	if err != nil {
@@ -1003,6 +1006,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	}
 
 	cleaner := clean.New(db)
+	advisorHistoryCleaner := clean.NewInsights(db)
 	externalRules := vmalert.NewExternalRules()
 	vmdb, err := victoriametrics.NewVictoriaMetrics(*victoriaMetricsConfigF, db, vmParams, chParams, haService)
 	if err != nil {
@@ -1055,7 +1059,6 @@ func main() { //nolint:gocognit,maintidx,cyclop
 				Addr:        *postgresAddrF,
 				DBName:      *postgresDBNameF,
 				DBUsername:  *postgresDBUsernameF,
-				DBPassword:  *postgresDBPasswordF,
 				SSLMode:     *postgresSSLModeF,
 				SSLCAPath:   *postgresSSLCAPathF,
 				SSLKeyPath:  *postgresSSLKeyPathF,
@@ -1159,8 +1162,9 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	// Constructed ahead of serverParams so server.Server can hold it for the OpenManager enable/disable switch.
 	omService := om.New(db, v1.NewAPI(vmClient), haService, logrus.WithField("component", "om"))
-	omService.WithProbeSource(*extensionsURLF, *extensionsTokenF)
-	omService.WithBootstrapSource(*extensionsURLF, *extensionsTokenF)
+	extensionsURL, extensionsToken := om.ResolveExtensions(*extensionsURLF, *extensionsTokenF, logrus.WithField("component", "om"))
+	omService.WithProbeSource(extensionsURL, extensionsToken)
+	omService.WithBootstrapSource(extensionsURL, extensionsToken)
 	omService.WithAgentRegistry(agentsRegistry)
 	omService.WithStateUpdater(agentsStateUpdater)
 	prom.MustRegister(om.NewMetricsCollector(omService))
@@ -1313,6 +1317,10 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		return nil
 	}))
 
+	internalNodePrefixes := parseNodeNamePrefixes(*internalNodePrefixesF)
+	// Removing a Node of the internal infrastructure strands its pod all the same.
+	protectedNodePrefixes := append(slices.Clone(internalNodePrefixes), parseNodeNamePrefixes(*protectedNodePrefixesF)...)
+
 	wg.Go(func() {
 		runGRPCServer(ctx,
 			&gRPCServerDeps{
@@ -1332,11 +1340,12 @@ func main() { //nolint:gocognit,maintidx,cyclop
 				grafanaClient:             grafanaClient,
 				handler:                   agentsHandler,
 				ha:                        haService,
-				internalNodePrefixes:      parseNodeNamePrefixes(*internalNodePrefixesF),
+				internalNodePrefixes:      internalNodePrefixes,
 				jobsService:               jobsService,
 				minioClient:               minioClient,
 				pbmPITRService:            pbmPITRService,
 				platformClient:            platformClient,
+				protectedNodePrefixes:     protectedNodePrefixes,
 				schedulerService:          schedulerService,
 				server:                    server,
 				serviceInfoBroker:         serviceInfoBroker,
@@ -1353,9 +1362,8 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	wg.Go(func() {
 		runHTTP1Server(ctx, &http1ServerDeps{
-			logs:               logs,
-			authServer:         authServer,
-			currentUserHandler: user.NewCurrentHTTPHandler(grafanaClient),
+			logs:       logs,
+			authServer: authServer,
 		})
 	})
 
@@ -1365,6 +1373,11 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	haService.AddLeaderService(ha.NewContextService("cleaner", func(ctx context.Context) error {
 		cleaner.Run(ctx, cleanInterval, cleanOlderThan)
+		return nil
+	}))
+
+	haService.AddLeaderService(ha.NewContextService("advisor-history-cleaner", func(ctx context.Context) error {
+		advisorHistoryCleaner.Run(ctx, advisorHistoryCleanInterval)
 		return nil
 	}))
 

@@ -121,6 +121,35 @@ jobs:
             exit 1
           fi
 
+      # The version and the GA dates in the published docs come from the release tags, so nobody edits
+      # variables.yml or the release notes menu for a release. The PDF is not built here: mkdocs-pdf.yml
+      # keeps its own version and date.
+      - name: Set the release version and date
+        working-directory: documentation
+        run: |
+          date=$(git for-each-ref --format='%(creatordate:short)' "refs/tags/v$VERSION")
+          if [ -z "$date" ]; then
+            echo "::error::Tag v$VERSION not found"
+            exit 1
+          fi
+          sed -i -E "s/^release: .*/release: '$VERSION'/; s/^version: .*/version: '$VERSION'/; s/^release_date: .*/release_date: $date/" variables.yml
+          # Every undated menu entry gets the date of its own tag: main never gets the dated line back, so
+          # the next release branch starts with this release undated.
+          while read -r v; do
+            d=$(git for-each-ref --format='%(creatordate:short)' "refs/tags/v$v")
+            [ -n "$d" ] || { echo "::error::Tag v$v not found"; exit 1; }
+            sed -i "s|\"PMM $v\": release-notes/$v.md|\"PMM $v ($d)\": release-notes/$v.md|" mkdocs-base.yml
+          done < <(sed -nE 's/^ *- "PMM ([0-9]+\.[0-9]+\.[0-9]+)": release-notes\/\1\.md$/\1/p' mkdocs-base.yml)
+          # A sed that matches nothing exits 0, so check every value it sets: a changed file format fails here.
+          need() { grep -Fq -- "$1" "$2" || { echo "::error::$2 has no line with: $1"; exit 1; }; }
+          need "release: '$VERSION'" variables.yml
+          need "version: '$VERSION'" variables.yml
+          need "release_date: $date" variables.yml
+          # An entry dated before (by hand, or a first run) is kept as it is, so accept any date there.
+          v=${VERSION//./\\.}
+          grep -Eq "\"PMM $v \([0-9]{4}-[0-9]{2}-[0-9]{2}\)\": release-notes/$v\.md" mkdocs-base.yml ||
+            { echo "::error::mkdocs-base.yml has no dated \"PMM $VERSION (YYYY-MM-DD)\" release notes entry"; exit 1; }
+
       # Builds Material-themed static web site in 'publish' branch
       - name: Build a themed site (3.x)
         working-directory: documentation
@@ -130,6 +159,42 @@ jobs:
           mike deploy 3 -b publish -p
           mike set-default 3 -b publish -p
           mike retitle 3 "3.x (LATEST)" -b publish -p
+
+      # per.co.na/pmm/X.Y.Z points to the release notes; pmm3-post-release-testing checks it.
+      - name: Create the release notes short link
+        env:
+          SHORTIO_API_KEY: ${{ secrets.SHORTIO_API_KEY }}
+        run: |
+          if [ -z "$SHORTIO_API_KEY" ]; then
+            echo "::warning::SHORTIO_API_KEY is not set, create per.co.na/pmm/$VERSION by hand"
+            exit 0
+          fi
+          short_path="pmm/$VERSION"
+          target="https://docs.percona.com/percona-monitoring-and-management/3/release-notes/$VERSION.html"
+          code=$(curl -sS --max-time 30 -o link.json -w '%{http_code}' -H "authorization: $SHORTIO_API_KEY" \
+            "https://api.short.io/links/expand?domain=per.co.na&path=$short_path")
+          case "$code" in
+            200) echo "per.co.na/$short_path already exists" ;;
+            404)
+              body=$(jq -n --arg path "$short_path" --arg url "$target" --arg title "PMM $VERSION release notes" \
+                '{domain: "per.co.na", path: $path, originalURL: $url, title: $title}')
+              code=$(curl -sS --max-time 30 -o link.json -w '%{http_code}' -X POST -H "authorization: $SHORTIO_API_KEY" \
+                -H 'content-type: application/json' -d "$body" https://api.short.io/links)
+              if [ "$code" != 200 ]; then
+                echo "::error::Short.io returned HTTP $code creating per.co.na/$short_path: $(cat link.json)"
+                exit 1
+              fi
+              echo "Created per.co.na/$short_path" ;;
+            *)
+              echo "::error::Short.io returned HTTP $code looking up per.co.na/$short_path: $(cat link.json)"
+              exit 1 ;;
+          esac
+          location=$(curl -sS --max-time 30 -o /dev/null -w '%{redirect_url}' "https://per.co.na/$short_path")
+          echo "per.co.na/$short_path -> $location"
+          if [ "$location" != "$target" ]; then
+            echo "::error::per.co.na/$short_path should point to $target: fix it in Short.io"
+            exit 1
+          fi
 
   main-has-fixes:
     name: Documentation fixes reached main
@@ -155,11 +220,16 @@ jobs:
           missing=0
 
           # Present means main has the commit, already has its content (the diff reverse-applies),
-          # or has a `git cherry-pick -x` of it that was edited afterwards.
+          # has a `git cherry-pick -x` of it that was edited afterwards, or is where it was cherry-picked
+          # from (doc-hotfix.yml copies main to the release branch, and main moves on past that diff).
           for sha in $(git rev-list --reverse --no-merges "v${VERSION}..${release}" -- documentation/); do
             git merge-base --is-ancestor "$sha" origin/main && continue
             git diff --binary "${sha}^" "$sha" -- documentation/ | GIT_INDEX_FILE="$index" git apply --cached --check -R 2>/dev/null && continue
             git log origin/main --since="$since" --fixed-strings --grep="cherry picked from commit $sha" --format=%h | grep -q . && continue
+            sources=$(git log -1 --format=%B "$sha" | sed -nE 's/.*cherry picked from commit ([0-9a-f]{7,40}).*/\1/p')
+            if [ -n "$sources" ] && (for src in $sources; do git merge-base --is-ancestor "$src" origin/main 2>/dev/null || exit 1; done); then
+              continue
+            fi
             echo "::error::$(git log -1 --format='%h %s' "$sha") is on pmm-${VERSION} but not on main"
             missing=$((missing + 1))
           done
