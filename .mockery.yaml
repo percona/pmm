@@ -23,6 +23,7 @@ packages:
   github.com/percona/pmm/managed/services/checks:
     interfaces:
       agentsRegistry:
+      victoriaMetricsClient:
   github.com/percona/pmm/managed/services/inventory:
     interfaces:
       agentService:
