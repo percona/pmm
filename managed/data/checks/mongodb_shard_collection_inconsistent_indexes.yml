@@ -9,7 +9,7 @@ checks:
     # author: Parag Bhayani
     queries:
       - type: METRICS_INSTANT
-        query: avg by(cl_role,cluster,node_name,rs_state) (mongodb_ss_shardedIndexConsistency_numShardedCollectionsWithInconsistentIndexes{rs_state="1", node_name=~"{{.NodeName}}"})
+        query: max by (cl_role,cluster,rs_state) (mongodb_ss_shardedIndexConsistency_numShardedCollectionsWithInconsistentIndexes{rs_state="1", service_id="{{.ServiceID}}"})
     script: |
       read_url = "https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/{}.html"
 
@@ -19,7 +19,7 @@ checks:
           clusters = []
           for row in docs[0]:
               cluster = row["metric"]["cluster"]
-              inconsistent_index = int(row["value"][1])
+              inconsistent_index = int(float(row["value"][1]))
               if inconsistent_index > 0:
                   clusters.append("{} ({} sharded collections)".format(cluster, inconsistent_index))
 
