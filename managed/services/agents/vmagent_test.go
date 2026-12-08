@@ -450,6 +450,20 @@ func TestBuildVMAgentProcess(t *testing.T) {
 		assert.Equal(t, map[string]string{"vmagentscrapecfg": scrapeCfg}, actual.TextFiles)
 	})
 
+	t.Run("server placeholders follow the chosen delimiters", func(t *testing.T) {
+		actual := buildVMAgentProcess(testLogger(), "password: Agent{{Secret1", serverProxyRemoteWrite())
+		assert.Equal(t, "[[", actual.TemplateLeftDelim)
+		assert.Contains(t, actual.Env, "VMAGENT_remoteWrite_url=[[.server_url]]/victoriametrics/api/v1/write")
+		assert.Contains(t, actual.Env, "VMAGENT_remoteWrite_basicAuth_username=[[.server_username]]")
+		assert.Contains(t, actual.Env, "VMAGENT_remoteWrite_basicAuth_password=[[.server_password]]")
+	})
+
+	t.Run("server placeholders keep the default delimiters", func(t *testing.T) {
+		actual := buildVMAgentProcess(testLogger(), "scrape_configs: []", serverProxyRemoteWrite())
+		assert.Equal(t, "{{", actual.TemplateLeftDelim)
+		assert.Contains(t, actual.Env, "VMAGENT_remoteWrite_url={{.server_url}}/victoriametrics/api/v1/write")
+	})
+
 	t.Run("template delimiters avoid injected env", func(t *testing.T) {
 		t.Setenv("VMAGENT_PMM_TEST_VALUE", "a{{b")
 		actual := buildVMAgentProcess(testLogger(), "", pair)
