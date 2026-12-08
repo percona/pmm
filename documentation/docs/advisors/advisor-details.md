@@ -11,7 +11,7 @@ Use these checks to catch connection limits that are set too high, and connectio
 | Summary | Check name | Technology | What it checks |
 | :------ | :--------- | :--------- | :------------- |
 | [MongoDB Active vs Available Connections](checks/mongodb-active-vs-available-connections.md) | `mongodb_active_vs_available_connections` | MongoDB | Warns if the ratio between active and available connections is higher than 75%. |
-| [MongoDB - sudden increase in connection count](checks/mongodb-connection-spike.md) | `mongodb_connection_sudden_spike` | MongoDB | Warns about any significant increase in the number of connections exceeding 50% of the recent or typical connection count. |
+| [MongoDB - sudden increase in connection count](checks/mongodb-connection-spike.md) | `mongodb_connection_sudden_spike` | MongoDB | Warns if connections to the service rose by more than 50% from one 15-minute step to the next in the last 24 hours. |
 | [MongoDB High connections](checks/mongo-high-connections.md) | `mongodb_connections` | MongoDB | Returns the current number of connections as a warning when connection counts exceed 5000. |
 | [MongoDB maxSessions](checks/mongodb-maxSessions.md) | `mongodb_maxsessions` | MongoDB | Warns if MongoDB is configured with a `maxSessions` value other than the default value of `1000000`. |
 | [Check max connections usage](checks/mysql_configuration_max_connections_usage.md) | `mysql_configuration_max_connections_usage` | MySQL | Reports how close the highest number of connections came to the `max_connections` limit. |
@@ -71,7 +71,7 @@ Use these checks to find settings and workloads that slow down queries, such as 
 | :------ | :--------- | :--------- | :------------- |
 | [MongoDB Read Tickets](checks/mongodb-read-tickets.md) | `mongodb_read_tickets` | MongoDB | Warns if MongoDB is using more than 128 read tickets. |
 | [MongoDB write Tickets](checks/mongodb-write-tickets.md) | `mongodb_write_tickets` | MongoDB | Warns if the MongoDB startup options set more than 128 write tickets or, starting with MongoDB 7.0, any fixed number of write tickets. |
-| [MongoDB Configuration Write ticket Check](checks/mongodb-non-default-runtime-write-tickets.md) | `mongodb_write_tickets_runtime` | MongoDB | Warns if MongoDB is using more than 128 write tickets during runtime or, starting with MongoDB 7.0, any fixed number of write tickets. |
+| [MongoDB Configuration Write ticket Check](checks/mongodb-non-default-runtime-write-tickets.md) | `mongodb_write_tickets_runtime` | MongoDB | Warns when MongoDB 7.0 or later uses a fixed number of write tickets at runtime, or an earlier version uses more than 128. |
 | [InnoDB Adaptive Hash Index (AHI) efficiency checker](checks/mysql-ahi-efficiency-performance-basic-check.md) | `mysql_ahi_efficiency_performance_basic_check` | MySQL | Checks the efficiency and effectiveness of InnoDB's Adaptive Hash Index (AHI). |
 | [Temp table size is larger than Heap Table size](checks/configuration-check-tmp-table-size-limit.md) | `mysql_config_tmp_table_size_limit` | MySQL | Checks whether the size of temporary tables exceeds the size of heap tables. |
 | [MySQL InnoDB file format](checks/configuration-innodb-file-format.md) | `mysql_configuration_innodb_file_format` | MySQL | Verifies whether InnoDB is configured with the recommended file format. |
