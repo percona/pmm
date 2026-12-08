@@ -245,7 +245,9 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 
 	// pmm-agent renders the args, env and scrape config as templates, and the scrape config can carry agent passwords.
 	// Server placeholders in remote-write and injected values are rewritten to the chosen delimiters.
-	templated := []string{rw.url, rw.username, rw.password}
+	rwValues := []string{rw.url, rw.username, rw.password}
+	templated := make([]string, 0, len(rwValues)+len(injected))
+	templated = append(templated, rwValues...)
 	for key, value := range injected {
 		templated = append(templated, key+"="+value)
 	}
