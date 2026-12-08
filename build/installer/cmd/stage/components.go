@@ -54,6 +54,7 @@ type stager struct {
 	clickhouseVersion string
 	nginxVersion      string
 	supervisorVersion string
+	extensionsTag     string
 
 	ppg        *repo
 	clickhouse *repo

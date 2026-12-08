@@ -119,7 +119,22 @@ func (i *installer) installService() error {
 		}
 	}
 
-	err = os.WriteFile(unitPath, []byte(unitTemplate), modeFile)
+	unit := unitTemplate
+	if i.hasExtensions() {
+		unit = strings.Replace(unit, "WorkingDirectory=/srv\n", extensionsServerEnv+"WorkingDirectory=/srv\n", 1)
+
+		err = configureExtensionsEnv(envPath)
+		if err != nil {
+			return err
+		}
+
+		err = i.installExtensionsService()
+		if err != nil {
+			return err
+		}
+	}
+
+	err = os.WriteFile(unitPath, []byte(unit), modeFile)
 	if err != nil {
 		return fmt.Errorf("writing %s: %w", unitPath, err)
 	}
@@ -127,20 +142,30 @@ func (i *installer) installService() error {
 	return i.run("systemctl", "daemon-reload")
 }
 
-// configureFirewall opens the HTTPS port when firewalld or ufw is active. It is best effort: a failure is reported, not fatal.
+// configureFirewall opens the HTTPS port, and the one PMM Clients on other hosts run tasks through when PMM Extensions
+// is installed, in firewalld or ufw when it is active. It is best effort: a failure is reported, not fatal.
 func (i *installer) configureFirewall() {
-	port := fmt.Sprintf("%d/tcp", i.opts.httpsPort)
+	ports := []string{fmt.Sprintf("%d/tcp", i.opts.httpsPort)}
+	if i.hasExtensions() {
+		ports = append(ports, fmt.Sprintf("%d/tcp", nomadPort))
+	}
 
 	_, err := exec.LookPath("firewall-cmd")
 	if err == nil && exec.CommandContext(context.Background(), "firewall-cmd", "--state").Run() == nil {
-		i.l.Infof("Opening %s in firewalld", port)
+		i.l.Infof("Opening %s in firewalld", strings.Join(ports, ", "))
 
-		err = i.run("firewall-cmd", "--permanent", "--add-port="+port)
+		args := make([]string, 0, 1+len(ports))
+		args = append(args, "--permanent")
+		for _, p := range ports {
+			args = append(args, "--add-port="+p)
+		}
+
+		err = i.run("firewall-cmd", args...)
 		if err == nil {
 			err = i.run("firewall-cmd", "--reload")
 		}
 		if err != nil {
-			i.l.Warnf("Could not open %s in firewalld, open it manually: %s", port, err)
+			i.l.Warnf("Could not open %s in firewalld, open them manually: %s", strings.Join(ports, ", "), err)
 		}
 
 		return
@@ -150,22 +175,24 @@ func (i *installer) configureFirewall() {
 	if err == nil {
 		out, err := exec.CommandContext(context.Background(), "ufw", "status").Output()
 		if err == nil && strings.Contains(string(out), "Status: active") {
-			i.l.Infof("Opening %s in ufw", port)
+			for _, p := range ports {
+				i.l.Infof("Opening %s in ufw", p)
 
-			err = i.run("ufw", "allow", port)
-			if err != nil {
-				i.l.Warnf("Could not open %s in ufw, open it manually: %s", port, err)
+				err = i.run("ufw", "allow", p)
+				if err != nil {
+					i.l.Warnf("Could not open %s in ufw, open it manually: %s", p, err)
+				}
 			}
 
 			return
 		}
 	}
 
-	i.l.Infof("No active firewall found, make sure %s is reachable by users and PMM Clients", port)
+	i.l.Infof("No active firewall found, make sure %s are reachable by users and PMM Clients", strings.Join(ports, ", "))
 }
 
-func serviceState() string {
-	out, _ := exec.CommandContext(context.Background(), "systemctl", "is-active", serviceName).Output()
+func serviceState(name string) string {
+	out, _ := exec.CommandContext(context.Background(), "systemctl", "is-active", name).Output() //nolint:gosec
 	return strings.TrimSpace(string(out))
 }
 
@@ -197,7 +224,7 @@ func (i *installer) waitReady() error {
 			}
 		}
 
-		if state := serviceState(); state == "failed" || state == "inactive" {
+		if state := serviceState(serviceName); state == "failed" || state == "inactive" {
 			return fmt.Errorf("the %s service is %s, see: journalctl -u %s and /srv/logs", serviceName, state, serviceName)
 		}
 
@@ -246,7 +273,7 @@ func hostAddresses() []string {
 	return addrs
 }
 
-func (i *installer) printSummary() {
+func (i *installer) printSummary(extensionsUp bool) {
 	addresses := hostAddresses()
 	if len(addresses) == 0 {
 		addresses = []string{"<this-host>"}
@@ -270,6 +297,10 @@ func (i *installer) printSummary() {
 		i.l.Info("Log in as 'admin' with the password you provided")
 	default:
 		i.l.Warn("Log in as 'admin' with the password 'admin' and change it right away")
+	}
+
+	if extensionsUp {
+		i.l.Info("PMM Extensions is running: open the Apps menu in PMM")
 	}
 
 	i.l.Infof("Logs: journalctl -u %s and /srv/logs. Configuration: %s", serviceName, envPath)

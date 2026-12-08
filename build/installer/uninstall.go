@@ -61,6 +61,8 @@ func (i *installer) uninstall() error {
 		_ = i.run("systemctl", "disable", "--now", serviceName)
 	}
 
+	i.uninstallExtensions()
+
 	err := os.Remove(unitPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("removing %s: %w", unitPath, err)
@@ -103,9 +105,14 @@ func (i *installer) uninstall() error {
 		return fmt.Errorf("removing %s: %w", dataDir, err)
 	}
 
-	_, err = user.Lookup(pmmUser)
-	if err == nil {
-		return i.run("userdel", pmmUser)
+	for _, name := range []string{extensionsUser, pmmUser} {
+		_, err = user.Lookup(name)
+		if err == nil {
+			err = i.run("userdel", name)
+			if err != nil {
+				return err
+			}
+		}
 	}
 
 	return nil

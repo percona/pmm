@@ -40,6 +40,24 @@ To install PMM Server:
 
 The installer verifies the requirements, installs the host packages it needs, creates the `pmm` system user, unpacks the components, and starts PMM Server as the `pmm-server` systemd service. It opens the HTTPS port if `firewalld` or `ufw` is active.
 
+## PMM Extensions
+
+On x86_64, the installer also installs [PMM Extensions](../../../apps/deploy-pmm-extensions.md), which is in Technical Preview, as the `pmm-extensions` systemd service. The installer for arm64 doesn't include it, because PMM Extensions isn't available for arm64.
+
+The installer runs PMM Extensions from its own unpacked filesystem in `/opt/pmm-extensions`, so it doesn't depend on the packages of your distribution. It also does the following:
+
+- Sets `PMM_PUBLIC_ADDRESS` in `/etc/pmm-server/pmm-server.env` to the address of the default network route and enables Nomad. If the address isn't the one PMM Clients use to reach the server, change it and restart both services.
+- Opens port `4647`, which PMM Clients on other hosts use to run tasks, in `firewalld` or `ufw`.
+- Keeps its state in `/srv/extensions-state`. Back it up together with `/srv`.
+
+PMM Extensions listens on the loopback interface only. It uses ports `9001`, `9002`, `9100` and `6379` on the host, so those ports must be free.
+
+To check that it runs, open the **Apps** menu in PMM or run:
+
+```bash
+sudo systemctl status pmm-extensions
+```
+
 ## Installer options
 
 Pass these options after the command:
@@ -59,6 +77,7 @@ Manage PMM Server with `systemctl`, and read its logs with `journalctl`:
 ```bash
 sudo systemctl status pmm-server
 sudo journalctl -u pmm-server
+sudo journalctl -u pmm-extensions
 ```
 
 PMM Server keeps its data and logs in `/srv`. Set [environment variables](../docker/env_var.md) in `/etc/pmm-server/pmm-server.env`, then run `sudo systemctl restart pmm-server`.
@@ -75,7 +94,7 @@ To remove PMM Server but keep its data in `/srv`:
 sudo ./pmm-server-installer-<version>-<arch>.sh uninstall
 ```
 
-To delete the data and the `pmm` user as well, add `--purge --yes`. This can't be undone.
+To delete the data and the `pmm` and `pmm-extensions` users as well, add `--purge --yes`. This can't be undone.
 
 ## Next steps
 

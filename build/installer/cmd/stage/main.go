@@ -59,6 +59,7 @@ func run(ctx context.Context) error {
 	flag.StringVar(&s.clickhouseVersion, "clickhouse-version", "", "pinned ClickHouse version")
 	flag.StringVar(&s.nginxVersion, "nginx-version", "", "pinned nginx version")
 	flag.StringVar(&s.supervisorVersion, "supervisor-version", "", "pinned Supervisor version")
+	flag.StringVar(&s.extensionsTag, "extensions-tag", "", "tag of the PMM Extensions image, amd64 only; empty leaves Extensions out")
 	flag.Parse()
 
 	switch arch {
@@ -86,6 +87,10 @@ func run(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("creating %s: %w", d, err)
 		}
+	}
+
+	if arch == "arm64" && s.extensionsTag != "" {
+		return errors.New("PMM Extensions is available for amd64 only, leave --extensions-tag empty for arm64")
 	}
 
 	return s.stageAll(ctx)
@@ -132,6 +137,13 @@ func (s *stager) stageAll(ctx context.Context) error {
 	err := s.verifyLibraries()
 	if err != nil {
 		return err
+	}
+
+	if s.extensionsTag != "" {
+		err = s.extensions(ctx, s.extensionsTag)
+		if err != nil {
+			return fmt.Errorf("staging extensions: %w", err)
+		}
 	}
 
 	for _, step := range steps {

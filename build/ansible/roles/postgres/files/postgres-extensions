@@ -2,6 +2,8 @@
 #
 # Makes the embedded PostgreSQL reachable by the PMM Extensions side-car on a
 # shared Docker network, and provisions a dedicated low-privilege role/database for it.
+# When PMM_EXTENSIONS_POSTGRES_SUBNETS lists CIDRs, the side-car runs on this host instead:
+# those are allowed in pg_hba.conf and listen_addresses is left as it is.
 #
 # Everything below is a no-op unless PMM_ENABLE_EXTENSIONS is set. When it is unset again,
 # the configuration this script added is reverted on the next start; the pmm_extensions
@@ -102,16 +104,27 @@ if [ -z "$PMM_EXTENSIONS_POSTGRES_PASSWORD" ]; then
 fi
 
 declare -a SUBNETS
-mapfile -t SUBNETS < <(container_subnets)
+declare EXPOSE_ALL=1
+if [ -n "${PMM_EXTENSIONS_POSTGRES_SUBNETS:-}" ]; then
+    # The side-car runs on the same host and connects to the address PostgreSQL already listens on.
+    read -r -a SUBNETS <<< "$PMM_EXTENSIONS_POSTGRES_SUBNETS"
+    EXPOSE_ALL=0
+else
+    mapfile -t SUBNETS < <(container_subnets)
+fi
 if [ ${#SUBNETS[@]} -eq 0 ]; then
     echo "FATAL: PMM_ENABLE_EXTENSIONS is set but this container is not attached to any network." >&2
     echo "Please attach pmm-server to the bridge network shared with the PMM Extensions side-car and try again." >&2
     exit 1
 fi
 
-echo "Exposing PostgreSQL to PMM Extensions on ${SUBNETS[*]}..."
+echo "Allowing PMM Extensions to connect to PostgreSQL from ${SUBNETS[*]}..."
 
-write_block "$PG_CONF" "listen_addresses = '*'"
+if [ "$EXPOSE_ALL" -eq 1 ]; then
+    write_block "$PG_CONF" "listen_addresses = '*'"
+else
+    write_block "$PG_CONF" ""
+fi
 
 declare HBA_BODY=""
 for subnet in "${SUBNETS[@]}"; do

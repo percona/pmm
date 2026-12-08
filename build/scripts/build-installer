@@ -18,6 +18,8 @@
 #   ARCH                 amd64 or arm64. Default: that of this machine.
 #   PMM_VERSION          Version to embed. Default: the VERSION file inside the PMM Client tarball.
 #   SUPERVISOR_VERSION   Supervisor to bundle. Default: 4.3.0, which also runs on Python 3.12 and later.
+#   EXTENSIONS_TAG       Tag of the percona/pmm-extensions image to bundle, amd64 only. Default: the PMM version.
+#                        Set it to "none" to build without PMM Extensions.
 #   DOWNLOAD_CACHE       Directory that keeps the downloaded packages between builds.
 #                        Default: ${TMPDIR:-/tmp}/pmm-installer-cache.
 
@@ -91,6 +93,12 @@ else
 fi
 cp "${PMM_CLIENT_TARBALL}" "${bundle}/components/pmm-client.tar.gz"
 
+# PMM Extensions is published for amd64 only and must be the same version as PMM Server.
+extensions_tag=${EXTENSIONS_TAG:-${version}}
+if [ "${ARCH}" != "amd64" ] || [ "${extensions_tag}" = "none" ]; then
+    extensions_tag=
+fi
+
 echo ">>> Staging PostgreSQL, ClickHouse, nginx and Supervisor"
 mkdir -p "${download_cache}"
 (cd "${repo_dir}" && go run ./build/installer/cmd/stage \
@@ -99,7 +107,8 @@ mkdir -p "${download_cache}"
     --cache "${download_cache}" \
     --clickhouse-version "${clickhouse_version}" \
     --nginx-version "${nginx_version}" \
-    --supervisor-version "${supervisor_version}")
+    --supervisor-version "${supervisor_version}" \
+    --extensions-tag "${extensions_tag}")
 
 # The entrypoint runs scripts from this tree, and the installer copies the configuration files out of it.
 cp -r "${repo_dir}/build/ansible" "${bundle}/assets/ansible"
@@ -132,6 +141,7 @@ component() {
         component nginx tree
         component pmm-server tree
         component pmm-client client
+        if [ -n "${extensions_tag}" ]; then component extensions rootfs; fi
     } | sed '$!s/$/,/'
     printf '\n  ]\n}\n'
 } > "${bundle}/manifest.json"

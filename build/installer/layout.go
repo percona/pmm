@@ -23,6 +23,8 @@ const (
 	modeGroupFile os.FileMode = 0o664
 	modeOwnerDir  os.FileMode = 0o700
 	modeOwnerFile os.FileMode = 0o600
+	// The setgid bit makes what is created in a shared directory take its group; Go does not read it from 0o2000.
+	modeSharedDir = os.ModeSetgid | 0o770
 )
 
 type dirSpec struct {
@@ -45,7 +47,7 @@ var dataDirectories = []dirSpec{
 	{dataDir + "/victoriametrics/data", 0o775},
 	{dataDir + "/tmp", 0o775},
 	{dataDir + "/pmm-agent", 0o775},
-	{dataDir + "/extensions", 0o2770},
+	{dataDir + "/extensions", modeSharedDir},
 	{"/etc/supervisord.d", 0o775},
 	{"/etc/nginx/conf.d", 0o775},
 	{"/etc/nginx/extensions.d", 0o775},

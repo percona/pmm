@@ -156,6 +156,13 @@ func (i *installer) install() error {
 		return err
 	}
 
+	if i.hasExtensions() {
+		err = i.prepareExtensions()
+		if err != nil {
+			return err
+		}
+	}
+
 	err = i.installService()
 	if err != nil {
 		return err
@@ -167,6 +174,9 @@ func (i *installer) install() error {
 
 	if i.opts.noStart {
 		i.l.Infof("PMM Server is installed. Start it with: systemctl start %s", serviceName)
+		if i.hasExtensions() {
+			i.l.Infof("Then start PMM Extensions with: systemctl start %s", extensionsService)
+		}
 		return nil
 	}
 
@@ -181,9 +191,31 @@ func (i *installer) install() error {
 		return err
 	}
 
-	i.printSummary()
+	extensionsUp := false
+	if i.hasExtensions() {
+		extensionsUp = i.startExtensions()
+	}
+
+	i.printSummary(extensionsUp)
 
 	return nil
+}
+
+// startExtensions starts the side-car once PMM Server answers. A failure is reported, not fatal: PMM Server works without it.
+func (i *installer) startExtensions() bool {
+	i.l.Info("Starting PMM Extensions")
+
+	err := i.run("systemctl", "enable", "--now", extensionsService)
+	if err == nil {
+		err = i.waitExtensions()
+	}
+
+	if err != nil {
+		i.l.Warnf("PMM Extensions is not running: %s", err)
+		return false
+	}
+
+	return true
 }
 
 func (i *installer) preflight() error {
@@ -247,6 +279,12 @@ func (i *installer) installComponents() error {
 				return fmt.Errorf("installing component '%s': %w", c.Name, err)
 			}
 			written = append(written, files...)
+
+		case componentRootfs:
+			err := installExtensionsRoot(file)
+			if err != nil {
+				return fmt.Errorf("installing component '%s': %w", c.Name, err)
+			}
 
 		default:
 			return fmt.Errorf("component '%s' has unknown type '%s'", c.Name, c.Type)

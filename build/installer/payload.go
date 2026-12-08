@@ -35,6 +35,8 @@ const manifestName = "manifest.json"
 const (
 	componentTree   = "tree"
 	componentClient = "client"
+	// A rootfs is a filesystem that is unpacked below its own directory, not at /.
+	componentRootfs = "rootfs"
 )
 
 type component struct {

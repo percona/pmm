@@ -44,6 +44,7 @@ Client: Source code (Go)
 - The installer reuses `docker/server/entrypoint.sh` and the files under `ansible/roles/*/files` instead of copying their content, so a change to them reaches both distributions. `installer/config.go` lists the role files it installs; `TestRoleFilesExist` fails when one is renamed.
 - It runs the entrypoint from a systemd unit as the `pmm` user, with Supervisor, as in the container. Keep the path assumptions (`/srv`, `/usr/sbin`, `/opt/ansible`) in step with the image.
 - Add a library to the bundle through `installer/cmd/stage`, not through a host package, when its soname or version differs between distributions.
+- PMM Extensions (amd64 only) is the unpacked `percona/pmm-extensions` image, which `installer/cmd/stage` downloads from Docker Hub without Docker and the installer runs in a systemd chroot (`installer/extensions.go`). Its tag defaults to the PMM version; set `EXTENSIONS_TAG` to a published tag, or to `none`. The server side reuses `PMM_ENABLE_EXTENSIONS` and the `extensions` and `postgres` role scripts.
 - Test with a systemd container per supported distribution; a unit test cannot catch a missing library or an unresolved symbol.
 
 ## Ansible Roles
