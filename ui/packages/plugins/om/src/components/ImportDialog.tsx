@@ -47,9 +47,9 @@ import {
   useOmOperation,
   useRefreshAfterOperation,
   useOmProjects,
+  useResumeOperation,
   useTriggerImport,
 } from '../operationHooks';
-import { useRefreshInventory } from '../inventoryHooks';
 import type { OmImportReportMember, OmTriggerImportRequest } from '../types';
 
 type ImportRoute = 'admin_creds' | 'show_command';
@@ -177,7 +177,7 @@ export const ImportDialog = ({
   onClose: () => void;
 }) => {
   const trigger = useTriggerImport();
-  const refresh = useRefreshInventory();
+  const resume = useResumeOperation();
   const [operationId, setOperationId] = useState<string | null>(null);
   const [route, setRoute] = useState<ImportRoute>('admin_creds');
   const [command, setCommand] = useState<string | null>(null);
@@ -185,7 +185,6 @@ export const ImportDialog = ({
   const [adminPassword, setAdminPassword] = useState('');
   const [authSource, setAuthSource] = useState('admin');
   const [projectId, setProjectId] = useState('');
-  const [lastBody, setLastBody] = useState<OmTriggerImportRequest | null>(null);
   const clipboard = useCopyToClipboard();
   const projects = useOmProjects();
 
@@ -255,25 +254,16 @@ export const ImportDialog = ({
             admin_password: adminPassword,
             auth_source: authSource.trim() || undefined,
           };
-    setLastBody(body);
     startImport(body);
   };
 
-  // Re-probe the blocked hosts so the scan re-measures their elevation, then retry the import with the
-  // same route and credentials; a clean re-probe lets the new attempt leave checking for confirmation.
+  // Resume the blocked import so it re-enters checking and its scan re-measures the members' elevation;
+  // a member that can now elevate lets the attempt leave checking for confirmation.
   const onRecheck = () => {
-    if (!lastBody) {
+    if (!operation) {
       return;
     }
-    const nodeIds = blockedMembers
-      .map((member) => member.node_id)
-      .filter((id): id is string => Boolean(id));
-    if (nodeIds.length > 0) {
-      refresh.refreshHosts(nodeIds);
-    } else {
-      refresh.refreshAll();
-    }
-    startImport(lastBody);
+    resume.mutate({ operationId: operation.id, version: operation.version });
   };
 
   const onConfirm = () => {
@@ -345,11 +335,11 @@ export const ImportDialog = ({
             {blockedMembers.map((member) => (
               <ElevationFix key={member.member_id} member={member} />
             ))}
-            {trigger.isError && (
+            {resume.isError && (
               <OmError
                 placement="item"
                 title="Could not retry the import"
-                messages={trigger.error.message}
+                messages={resume.error.message}
               />
             )}
           </Stack>
@@ -536,7 +526,7 @@ export const ImportDialog = ({
         {elevationBlocked && (
           <Button
             variant="contained"
-            disabled={trigger.isPending || refresh.isPending}
+            disabled={resume.isPending}
             onClick={onRecheck}
           >
             Re-check and retry
