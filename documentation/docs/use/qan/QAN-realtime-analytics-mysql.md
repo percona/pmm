@@ -2,7 +2,7 @@
 
 Use Real-time Query Analytics (RTA) to see what your MySQL, Percona Server for MySQL and MariaDB services are doing right now. RTA shows the statements that are running, including the ones waiting for a lock and the sessions holding those locks.
 
-RTA also supports MongoDB, but shows different data for it. For MongoDB, [follow the MongoDB instructions](QAN-realtime-analytics.md) instead.
+RTA also supports MongoDB and PostgreSQL, but shows different data for them. For those services, follow the [MongoDB instructions](QAN-realtime-analytics.md) or the [PostgreSQL instructions](QAN-realtime-analytics-postgresql.md) instead.
 
 ## Choose between RTA and QAN
 
@@ -33,7 +33,7 @@ RTA needs at least one MySQL service monitored by PMM. If you haven't set one up
 
 You need:
 
-- **PMM Client 3.12.0 or later** on the host that monitors the service: the host where you ran `pmm-admin add` for it, or PMM Server for a service added in the PMM UI. Run `pmm-admin status` there to check.
+- **PMM Client 3.12.0 or later** on the host that monitors the service. That's the host where you ran `pmm-admin add`, or PMM Server for a service added in the PMM UI. To check the version, run `pmm-admin status` there.
 - **`performance_schema` enabled** on the monitored server. RTA doesn't start without it.
 - **The standard PMM monitoring user**. RTA reuses your existing MySQL exporter credentials and needs nothing beyond the grants PMM already documents:
 
@@ -408,7 +408,7 @@ To find out why:
 2. If the label is **Blocked by unknown**, turn on the metadata lock instrument, as described in [Get complete data on MySQL 5.7 and MariaDB](#get-complete-data-on-mysql-57-and-mariadb). It's off by default on MySQL 5.7 and MariaDB.
 3. If lock information is missing on every statement, check that the monitoring user has the `PROCESS` privilege, as described in [Check the service requirements](#check-the-service-requirements).
 
-To see which data RTA can't collect, read the warning above the live table, or hover over the session status in the sessions list. Both show what RTA found when the session started. Problems found later, such as a missing privilege, appear only in the [pmm-agent log](../commands/pmm-agent.md#logging) on the monitored host.
+To see which data RTA can't collect, read the warning above the live table, or hover over the session status in the sessions list. Both show what RTA found when the session started. Problems found later, such as a missing privilege, appear only in the [pmm-agent log](../commands/pmm-agent.md#logging) on the host that monitors the service.
 
 ### Lock details are missing for some statements during a large pile-up
 

@@ -40,7 +40,7 @@ describe('BlockedChip', () => {
     ]);
 
     expect(screen.getByTestId('blocked-chip')).toHaveTextContent(
-      'Blocked by a prepared transaction'
+      'Blocked by prepared transaction'
     );
   });
 

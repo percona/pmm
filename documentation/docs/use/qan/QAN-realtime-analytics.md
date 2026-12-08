@@ -20,7 +20,7 @@ RTA needs at least one MongoDB service monitored by PMM. If you haven't set one 
 
 You need:
 
-- **PMM Client 3.7.0 or later** on the host that monitors the service: the host where you ran `pmm-admin add` for it, or PMM Server for a service added in the PMM UI. Run `pmm-admin status` there to check.
+- **PMM Client 3.7.0 or later** on the host that monitors the service. That's the host where you ran `pmm-admin add`, or PMM Server for a service added in the PMM UI. To check the version, run `pmm-admin status` there.
 - **A running MongoDB exporter** for the service. RTA reuses its credentials, so you don't need to configure anything else.
 
 ### Check your role

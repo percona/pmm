@@ -768,7 +768,7 @@ func getRTAAgentTypeForService(service *models.Service) (models.AgentType, error
 	// PMM Server's own database holds PMM's sessions and queries, not the user's.
 	if service.ServiceName == models.PMMServerPostgreSQLServiceName {
 		return "", status.Errorf(codes.InvalidArgument,
-			"Real-Time Analytics is not available for PMM Server's own database (service %s)", service.ServiceID)
+			"Service %s is PMM Server's own database. Real-Time Analytics isn't available for it.", service.ServiceID)
 	}
 
 	agentType, err := getRTAAgentTypeForServiceType(service.ServiceType)
