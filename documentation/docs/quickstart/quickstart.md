@@ -355,7 +355,7 @@ Once PMM is set up, choose the database or the application that you want it to m
    
     For detailed instructions, see [Adding a MongoDB database for monitoring](../install-pmm/install-pmm-client/connect-database/mongodb.md).
 
-=== ":simple-redis: Valkey/Redis"
+=== ":material-database: Valkey/Redis"
     To connect a Valkey or Redis database:
     { .power-number}
     
