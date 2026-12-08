@@ -161,6 +161,10 @@ var rules = map[string]role{
 	"/v1/logs":  viewer,
 	"/logs.v1.": viewer,
 
+	// AI agent governance side-car: it blocks agents, sets their budgets and approves their
+	// actions, so all of it is admin-only.
+	"/ai-governance": admin,
+
 	// "/auth_request"  has auth_request disabled in nginx config
 
 	// "/" is a special case in this code

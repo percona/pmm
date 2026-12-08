@@ -278,6 +278,11 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/v1/logs:search", viewer},
 		{http.MethodPost, "/logs.v1.LogsService/SearchLogs", viewer},
 		{http.MethodGet, "/logs.zip", admin},
+		// The AI governance side-car manages agents, so reads need admin too.
+		{http.MethodGet, "/ai-governance/api/agents", admin},
+		{http.MethodPost, "/ai-governance/api/agents/sql-analyst/block", admin},
+		{http.MethodPost, "/ai-governance/api/approvals/1/approve", admin},
+		{http.MethodGet, "/ai-governance-x/api/agents", grafanaAdmin},
 		// No matching rule falls back to grafanaAdmin.
 		{http.MethodGet, "/v1/unknown", grafanaAdmin},
 	} {

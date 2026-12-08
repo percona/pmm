@@ -405,4 +405,19 @@ describe('NavigationProvider Assistant entries', () => {
 
     expect(ids).toContain('logs');
   });
+
+  it('shows AI Agents to admins, right after the Assistant', () => {
+    const ids = renderNavTree(TEST_USER_ADMIN).map((item) => item.id);
+
+    expect(ids.indexOf('ai-agents')).toBe(ids.indexOf('assistant') + 1);
+  });
+
+  it.each([TEST_USER_EDITOR, TEST_USER_VIEWER])(
+    'hides AI Agents from $orgRole',
+    (user) => {
+      const ids = renderNavTree(user).map((item) => item.id);
+
+      expect(ids).not.toContain('ai-agents');
+    }
+  );
 });

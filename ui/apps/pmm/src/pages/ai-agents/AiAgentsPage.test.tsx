@@ -1,0 +1,335 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
+import type {
+  Approval,
+  AuditRow,
+  EvalState,
+  GovernedAgent,
+} from 'types/aiGovernance.types';
+import { wrapWithQueryProvider } from 'utils/testUtils';
+import { TEST_USER_ADMIN, TEST_USER_EDITOR } from 'utils/testStubs';
+import { TestWrapper } from 'utils/testWrapper';
+import { AiAgentsPage } from './AiAgentsPage';
+import { Messages } from './AiAgentsPage.messages';
+
+const api = vi.hoisted(() => ({
+  listGovernedAgents: vi.fn(),
+  blockAgent: vi.fn(),
+  unblockAgent: vi.fn(),
+  setAgentBudget: vi.fn(),
+  setAgentPromptVersion: vi.fn(),
+  listApprovals: vi.fn(),
+  decideApproval: vi.fn(),
+  listAuditRows: vi.fn(),
+  getEvalState: vi.fn(),
+  runRootCauseAnalysis: vi.fn(),
+}));
+
+vi.mock('api/aiGovernance', () => api);
+
+const { enqueueSnackbar } = vi.hoisted(() => ({ enqueueSnackbar: vi.fn() }));
+
+vi.mock('notistack', () => ({ enqueueSnackbar }));
+
+const AGENTS: GovernedAgent[] = [
+  {
+    name: 'sql-analyst',
+    blocked: false,
+    maxBudget: 1,
+    spend: 0.0123,
+    promptVersion: 'v1',
+    permissions: ['top_queries', 'explain'],
+    pendingApprovals: 1,
+    hasLlmKey: true,
+  },
+  {
+    name: 'rag-assistant',
+    blocked: true,
+    maxBudget: 0.5,
+    spend: null,
+    promptVersion: 'v2',
+    permissions: [],
+    pendingApprovals: 0,
+    hasLlmKey: false,
+  },
+];
+
+const APPROVALS: Approval[] = [
+  {
+    id: 7,
+    agent: 'dba-agent',
+    tool: 'create_index',
+    args: { table: 'orders', column: 'customer_id' },
+    status: 'pending',
+    createdAt: 1_765_000_000,
+    decidedAt: null,
+    result: null,
+  },
+  {
+    id: 6,
+    agent: 'dba-agent',
+    tool: 'create_index',
+    args: { table: 'items', column: 'sku' },
+    status: 'executed',
+    createdAt: 1_764_990_000,
+    decidedAt: 1_764_990_100,
+    result: 'index items_sku_idx created',
+  },
+];
+
+const EVALS: EvalState = {
+  sql: [
+    {
+      ts: 1_765_000_000,
+      agent: 'sql-analyst',
+      tool: 'search_orders',
+      promptVersion: 'v2',
+      queryid: '123456',
+      score: 40,
+      reasons: ['seq scan on orders (~500000 rows)'],
+      meanMs: 812.5,
+      calls: 12,
+      query: 'SELECT * FROM orders WHERE note LIKE %s',
+    },
+  ],
+  recall: {
+    recallAt10: 0.72,
+    efSearch: 10,
+    indexPresent: true,
+    questions: 20,
+    ts: 1_765_000_000,
+  },
+  sqlEvalStatus: 'ok at 10:00:00: 1',
+  recallEvalStatus: 'ok at 10:00:00: 0.72',
+};
+
+const AUDIT: AuditRow[] = [
+  {
+    ts: 1_765_000_000,
+    actor: 'pmm-ui',
+    agent: 'sql-analyst',
+    action: 'block',
+    tool: '',
+    result: 'ok',
+    detail: '{"gateway": "ok"}',
+  },
+];
+
+const renderPage = (path = '/ai-agents', user = TEST_USER_ADMIN) =>
+  render(
+    wrapWithQueryProvider(
+      <TestWrapper
+        routerProps={{ initialEntries: [path] }}
+        userContext={{ isLoading: false, user }}
+      >
+        <Routes>
+          <Route path="ai-agents/:tab?" element={<AiAgentsPage />} />
+        </Routes>
+      </TestWrapper>
+    )
+  );
+
+const unreachable = {
+  isAxiosError: true,
+  response: { status: 502, data: '<html>502 Bad Gateway</html>' },
+};
+
+describe('AiAgentsPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.listGovernedAgents.mockResolvedValue(AGENTS);
+    api.blockAgent.mockResolvedValue({ gateway: 'ok' });
+    api.unblockAgent.mockResolvedValue({ gateway: 'ok' });
+    api.setAgentBudget.mockResolvedValue({ gateway: 'ok' });
+    api.setAgentPromptVersion.mockResolvedValue({ gateway: 'ok' });
+    api.listApprovals.mockResolvedValue(APPROVALS);
+    api.decideApproval.mockResolvedValue({
+      ...APPROVALS[0],
+      status: 'approved',
+    });
+    api.listAuditRows.mockResolvedValue(AUDIT);
+    api.getEvalState.mockResolvedValue(EVALS);
+    api.runRootCauseAnalysis.mockResolvedValue({
+      markdown: '## RCA, last 15 min\n\n**Moved most:** gateway latency.',
+    });
+  });
+
+  it('lists the agents with their spend, budget and status', async () => {
+    renderPage();
+
+    expect(
+      await screen.findByTestId('ai-agent-spend-sql-analyst')
+    ).toHaveTextContent('0.0123 / 1.00');
+    expect(
+      screen.getByTestId('ai-agent-spend-rag-assistant')
+    ).toHaveTextContent('n/a / 0.50');
+    expect(screen.getByTestId('ai-agent-status-sql-analyst')).toHaveTextContent(
+      Messages.agents.active
+    );
+    expect(
+      screen.getByTestId('ai-agent-status-rag-assistant')
+    ).toHaveTextContent(Messages.agents.blocked);
+    expect(screen.getByText('top_queries')).toBeInTheDocument();
+    expect(screen.getByText(Messages.agents.noLlmKey)).toBeInTheDocument();
+    expect(
+      screen.getByTestId('ai-agent-block-sql-analyst')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId('ai-agent-unblock-rag-assistant')
+    ).toBeInTheDocument();
+  });
+
+  it('links to the Grafana dashboards of the agents', async () => {
+    renderPage();
+
+    expect(
+      await screen.findByRole('link', { name: 'AI agents overview' })
+    ).toHaveAttribute('href', '/graph/d/ai-agents-overview');
+    expect(screen.getByRole('link', { name: 'Agent SQL' })).toHaveAttribute(
+      'href',
+      '/graph/d/ai-agent-sql'
+    );
+    expect(screen.getByRole('link', { name: 'Agent LLM' })).toHaveAttribute(
+      'href',
+      '/graph/d/ai-agent-llm'
+    );
+  });
+
+  it('blocks an agent and reloads the list', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId('ai-agent-block-sql-analyst'));
+
+    await waitFor(() =>
+      expect(api.blockAgent).toHaveBeenCalledWith('sql-analyst')
+    );
+    await waitFor(() =>
+      expect(api.listGovernedAgents).toHaveBeenCalledTimes(2)
+    );
+    expect(enqueueSnackbar).toHaveBeenCalledWith(
+      Messages.agents.blockedDone('sql-analyst'),
+      { variant: 'success' }
+    );
+  });
+
+  it('warns when the LLM gateway does not apply a change', async () => {
+    api.unblockAgent.mockResolvedValue({ gateway: 'gateway error: 500' });
+    renderPage();
+
+    fireEvent.click(
+      await screen.findByTestId('ai-agent-unblock-rag-assistant')
+    );
+
+    await waitFor(() =>
+      expect(enqueueSnackbar).toHaveBeenCalledWith(
+        Messages.agents.gatewayFailed('gateway error: 500'),
+        { variant: 'warning' }
+      )
+    );
+  });
+
+  it('sets the budget of an agent', async () => {
+    renderPage();
+
+    fireEvent.change(
+      await screen.findByTestId('ai-agent-budget-input-sql-analyst'),
+      { target: { value: '2.5' } }
+    );
+    fireEvent.click(screen.getByTestId('ai-agent-budget-submit-sql-analyst'));
+
+    await waitFor(() =>
+      expect(api.setAgentBudget).toHaveBeenCalledWith('sql-analyst', 2.5)
+    );
+  });
+
+  it('switches the prompt version of an agent', async () => {
+    renderPage();
+
+    fireEvent.mouseDown(
+      await screen.findByRole('combobox', {
+        name: `${Messages.agents.columns.promptVersion} sql-analyst`,
+      })
+    );
+    fireEvent.click(await screen.findByRole('option', { name: 'v2' }));
+
+    await waitFor(() =>
+      expect(api.setAgentPromptVersion).toHaveBeenCalledWith(
+        'sql-analyst',
+        'v2'
+      )
+    );
+  });
+
+  it('says so when the governance service is unreachable', async () => {
+    api.listGovernedAgents.mockRejectedValue(unreachable);
+    renderPage();
+
+    expect(await screen.findByTestId('ai-agents-error')).toHaveTextContent(
+      Messages.errors.unreachable
+    );
+  });
+
+  it('approves a pending request and offers no decision on a decided one', async () => {
+    renderPage('/ai-agents/approvals');
+
+    expect(
+      await screen.findByText('create_index(table=orders, column=customer_id)')
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('ai-approval-status-6')).toHaveTextContent(
+      'executed'
+    );
+    expect(
+      screen.queryByTestId('ai-approval-approve-6')
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('ai-approval-approve-7'));
+
+    await waitFor(() =>
+      expect(api.decideApproval).toHaveBeenCalledWith(7, 'approve')
+    );
+    await waitFor(() => expect(api.listApprovals).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows the latest SQL scores and vector recall', async () => {
+    renderPage('/ai-agents/evals');
+
+    expect(
+      await screen.findByTestId('ai-eval-score-sql-analyst-123456')
+    ).toHaveTextContent('40');
+    expect(
+      screen.getByText('seq scan on orders (~500000 rows)')
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('ai-eval-recall')).toHaveTextContent(
+      'recall@10 = 0.72'
+    );
+  });
+
+  it('shows the audit log', async () => {
+    renderPage('/ai-agents/audit');
+
+    expect(await screen.findByText('pmm-ui')).toBeInTheDocument();
+    expect(api.listAuditRows).toHaveBeenCalledWith(100);
+  });
+
+  it('runs a root cause analysis and renders its markdown', async () => {
+    renderPage('/ai-agents/rca');
+
+    fireEvent.change(screen.getByTestId('ai-rca-minutes'), {
+      target: { value: '30' },
+    });
+    fireEvent.click(screen.getByTestId('ai-rca-run'));
+
+    expect(
+      await screen.findByRole('heading', { name: 'RCA, last 15 min' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Moved most:')).toBeInTheDocument();
+    expect(api.runRootCauseAnalysis).toHaveBeenCalledWith(30);
+  });
+
+  it('is restricted to admins', () => {
+    renderPage('/ai-agents', TEST_USER_EDITOR);
+
+    expect(screen.getByTestId('unauthorized')).toBeInTheDocument();
+    expect(api.listGovernedAgents).not.toHaveBeenCalled();
+  });
+});

@@ -1,4 +1,5 @@
 import {
+  PMM_AI_AGENTS_PATH,
   PMM_ASSISTANT_CONFIG_PATH,
   PMM_ASSISTANT_PATH,
   PMM_LOGS_PATH,
@@ -32,6 +33,7 @@ import Security from '@mui/icons-material/Security';
 import SettingsApplicationsOutlined from '@mui/icons-material/SettingsApplicationsOutlined';
 import SettingsBackupRestore from '@mui/icons-material/SettingsBackupRestore';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import PageviewOutlined from '@mui/icons-material/PageviewOutlined';
 import TroubleshootOutlined from '@mui/icons-material/TroubleshootOutlined';
 import {
@@ -522,6 +524,14 @@ export const NAV_INVESTIGATIONS: NavItem = {
     `${PMM_NEW_NAV_PATH}/investigations`,
     `${PMM_NEW_NAV_PATH}/investigations/*`,
   ],
+};
+
+export const NAV_AI_AGENTS: NavItem = {
+  id: 'ai-agents',
+  icon: SmartToyOutlined,
+  text: 'AI Agents',
+  url: PMM_AI_AGENTS_PATH,
+  matches: [PMM_AI_AGENTS_PATH, `${PMM_AI_AGENTS_PATH}/*`],
 };
 
 //

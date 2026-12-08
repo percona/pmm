@@ -1,0 +1,210 @@
+import type {
+  AgentChangeResult,
+  Approval,
+  ApprovalDecision,
+  ApprovalStatus,
+  AuditRow,
+  EvalState,
+  GovernedAgent,
+  PromptVersion,
+  RcaResult,
+  RecallSample,
+  SqlScore,
+} from 'types/aiGovernance.types';
+import { aiGovernanceApi } from './api';
+
+// Wire types: the governance service answers in snake_case.
+interface RawAgent {
+  name: string;
+  blocked: boolean;
+  max_budget: number;
+  spend: number | null;
+  prompt_version: string;
+  permissions?: string[];
+  pending_approvals?: number;
+  has_llm_key?: boolean;
+}
+
+interface RawApproval {
+  id: number;
+  agent: string;
+  tool: string;
+  args?: Record<string, unknown>;
+  status: ApprovalStatus;
+  created_at: number;
+  decided_at?: number | null;
+  result?: string | null;
+}
+
+interface RawAuditRow {
+  ts: number;
+  actor?: string | null;
+  agent?: string | null;
+  action?: string | null;
+  tool?: string | null;
+  result?: string | null;
+  detail?: string | null;
+}
+
+interface RawSqlScore {
+  ts: number;
+  agent: string;
+  tool?: string;
+  prompt_version?: string;
+  queryid: string;
+  score: number;
+  reasons?: string[];
+  mean_ms: number;
+  calls: number;
+  query?: string;
+}
+
+interface RawEvalState {
+  sql?: RawSqlScore[];
+  // An empty object until the first sample.
+  recall?: {
+    recall_at_10?: number | null;
+    ef_search?: number | null;
+    index_present?: boolean;
+    questions?: number;
+    ts?: number;
+  };
+  status?: { sql_eval?: string; recall_eval?: string };
+}
+
+const toAgent = (a: RawAgent): GovernedAgent => ({
+  name: a.name,
+  blocked: !!a.blocked,
+  maxBudget: a.max_budget,
+  spend: a.spend ?? null,
+  promptVersion: a.prompt_version,
+  permissions: a.permissions ?? [],
+  pendingApprovals: a.pending_approvals ?? 0,
+  hasLlmKey: !!a.has_llm_key,
+});
+
+const toApproval = (a: RawApproval): Approval => ({
+  id: a.id,
+  agent: a.agent,
+  tool: a.tool,
+  args: a.args ?? {},
+  status: a.status,
+  createdAt: a.created_at,
+  decidedAt: a.decided_at ?? null,
+  result: a.result ?? null,
+});
+
+const toSqlScore = (s: RawSqlScore): SqlScore => ({
+  ts: s.ts,
+  agent: s.agent,
+  tool: s.tool ?? '',
+  promptVersion: s.prompt_version ?? '',
+  queryid: s.queryid,
+  score: s.score,
+  reasons: s.reasons ?? [],
+  meanMs: s.mean_ms,
+  calls: s.calls,
+  query: s.query ?? '',
+});
+
+const toRecall = (r: RawEvalState['recall']): RecallSample | null => {
+  const recallAt10 = r?.recall_at_10;
+  if (!r || recallAt10 == null) {
+    return null;
+  }
+  return {
+    recallAt10,
+    efSearch: r.ef_search ?? null,
+    indexPresent: !!r.index_present,
+    questions: r.questions ?? 0,
+    ts: r.ts ?? 0,
+  };
+};
+
+export const listGovernedAgents = async (): Promise<GovernedAgent[]> => {
+  const res = await aiGovernanceApi.get<RawAgent[]>('/agents');
+  return res.data.map(toAgent);
+};
+
+const agentUrl = (name: string, action: string) =>
+  `/agents/${encodeURIComponent(name)}/${action}`;
+
+// The change is stored even when the LLM gateway refuses it; `gateway` says
+// how the gateway answered.
+const postAgentChange = async (
+  name: string,
+  action: string,
+  body?: object
+): Promise<AgentChangeResult> => {
+  const res = await aiGovernanceApi.post<{ gateway?: string }>(
+    agentUrl(name, action),
+    body
+  );
+  return { gateway: res.data.gateway ?? 'ok' };
+};
+
+export const blockAgent = (name: string) => postAgentChange(name, 'block');
+
+export const unblockAgent = (name: string) => postAgentChange(name, 'unblock');
+
+export const setAgentBudget = (name: string, maxBudget: number) =>
+  postAgentChange(name, 'budget', { max_budget: maxBudget });
+
+export const setAgentPromptVersion = async (
+  name: string,
+  promptVersion: PromptVersion
+): Promise<AgentChangeResult> => {
+  await aiGovernanceApi.post(agentUrl(name, 'config'), {
+    prompt_version: promptVersion,
+  });
+  return { gateway: 'ok' };
+};
+
+export const listApprovals = async (): Promise<Approval[]> => {
+  const res = await aiGovernanceApi.get<RawApproval[]>('/approvals');
+  return res.data.map(toApproval);
+};
+
+export const decideApproval = async (
+  id: number,
+  decision: ApprovalDecision
+): Promise<Approval> => {
+  const res = await aiGovernanceApi.post<RawApproval>(
+    `/approvals/${id}/${decision}`
+  );
+  return toApproval(res.data);
+};
+
+export const listAuditRows = async (limit: number): Promise<AuditRow[]> => {
+  const res = await aiGovernanceApi.get<RawAuditRow[]>('/audit', {
+    params: { limit },
+  });
+  return res.data.map((r) => ({
+    ts: r.ts,
+    actor: r.actor ?? '',
+    agent: r.agent ?? '',
+    action: r.action ?? '',
+    tool: r.tool ?? '',
+    result: r.result ?? '',
+    detail: r.detail ?? '',
+  }));
+};
+
+export const getEvalState = async (): Promise<EvalState> => {
+  const res = await aiGovernanceApi.get<RawEvalState>('/evals');
+  return {
+    sql: (res.data.sql ?? []).map(toSqlScore),
+    recall: toRecall(res.data.recall),
+    sqlEvalStatus: res.data.status?.sql_eval ?? '',
+    recallEvalStatus: res.data.status?.recall_eval ?? '',
+  };
+};
+
+export const runRootCauseAnalysis = async (
+  minutes: number
+): Promise<RcaResult> => {
+  const res = await aiGovernanceApi.get<{ markdown?: string }>('/rca', {
+    params: { minutes },
+  });
+  return { markdown: res.data.markdown ?? '' };
+};

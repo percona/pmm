@@ -1,0 +1,140 @@
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { Chip, Table, type MRT_ColumnDef } from '@percona/peak-ui';
+import { useApprovals, useDecideApproval } from 'hooks/api/useAiGovernance';
+import { useTableUrlState } from 'hooks/utils/useTableUrlState';
+import { enqueueSnackbar } from 'notistack';
+import { type FC, useMemo } from 'react';
+import type { Approval, ApprovalDecision } from 'types/aiGovernance.types';
+import { Messages } from '../AiAgentsPage.messages';
+import {
+  APPROVAL_STATUS_COLORS,
+  formatTime,
+  formatToolCall,
+  governanceErrorMessage,
+} from '../aiAgents.utils';
+import { GovernanceErrorAlert } from './GovernanceErrorAlert';
+
+export const ApprovalsTab: FC = () => {
+  const { data, isLoading, error } = useApprovals();
+  const { mutate, isPending } = useDecideApproval();
+  const { tableProps } = useTableUrlState({ paramPrefix: 'approvals' });
+
+  const columns = useMemo<MRT_ColumnDef<Approval>[]>(() => {
+    const decide = (id: number, decision: ApprovalDecision) =>
+      mutate(
+        { id, decision },
+        {
+          onSuccess: (approval) =>
+            enqueueSnackbar(Messages.approvals.decided(id, approval.status), {
+              variant: 'success',
+            }),
+          onError: (e) =>
+            enqueueSnackbar(governanceErrorMessage(e), { variant: 'error' }),
+        }
+      );
+
+    return [
+      {
+        accessorKey: 'id',
+        header: Messages.approvals.columns.id,
+        size: 60,
+      },
+      {
+        accessorKey: 'agent',
+        header: Messages.approvals.columns.agent,
+      },
+      {
+        id: 'request',
+        accessorFn: ({ tool, args }) => formatToolCall(tool, args),
+        header: Messages.approvals.columns.request,
+        Cell: ({ cell }) => (
+          <Box component="code" sx={{ wordBreak: 'break-all' }}>
+            {cell.getValue<string>()}
+          </Box>
+        ),
+      },
+      {
+        accessorKey: 'status',
+        header: Messages.approvals.columns.status,
+        filterVariant: 'select',
+        filterSelectOptions: Object.keys(APPROVAL_STATUS_COLORS),
+        filterFn: 'equals',
+        enableGlobalFilter: false,
+        Cell: ({ row: { original } }) => (
+          <Chip
+            size="small"
+            color={APPROVAL_STATUS_COLORS[original.status] ?? 'default'}
+            label={original.status}
+            data-testid={`ai-approval-status-${original.id}`}
+          />
+        ),
+      },
+      {
+        accessorKey: 'createdAt',
+        header: Messages.approvals.columns.createdAt,
+        enableGlobalFilter: false,
+        Cell: ({ row: { original } }) => formatTime(original.createdAt),
+      },
+      {
+        id: 'result',
+        accessorFn: ({ result }) => result ?? '',
+        header: Messages.approvals.columns.result,
+        Cell: ({ cell }) => (
+          <Typography variant="body2" color="text.secondary">
+            {cell.getValue<string>()}
+          </Typography>
+        ),
+      },
+      {
+        id: 'actions',
+        header: Messages.approvals.columns.actions,
+        enableSorting: false,
+        enableColumnFilter: false,
+        enableGlobalFilter: false,
+        Cell: ({ row: { original } }) =>
+          original.status === 'pending' && (
+            <Stack direction="row" sx={{ gap: 1 }}>
+              <Button
+                size="small"
+                variant="contained"
+                disabled={isPending}
+                onClick={() => decide(original.id, 'approve')}
+                data-testid={`ai-approval-approve-${original.id}`}
+              >
+                {Messages.approvals.approve}
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                color="error"
+                disabled={isPending}
+                onClick={() => decide(original.id, 'reject')}
+                data-testid={`ai-approval-reject-${original.id}`}
+              >
+                {Messages.approvals.reject}
+              </Button>
+            </Stack>
+          ),
+      },
+    ];
+  }, [mutate, isPending]);
+
+  return (
+    <Stack sx={{ gap: 2 }}>
+      {error && <GovernanceErrorAlert error={error} />}
+      <Table
+        {...tableProps}
+        state={{ ...tableProps.state, isLoading }}
+        tableName="ai-agents-approvals"
+        columns={columns}
+        data={data ?? []}
+        getRowId={({ id }) => String(id)}
+        noDataMessage={Messages.approvals.empty}
+        enableColumnActions={false}
+      />
+    </Stack>
+  );
+};

@@ -51,6 +51,7 @@ import { RUN_FILTER_PARAMS } from 'pages/advisors/runs/AdvisorRuns.filters';
 import { AdvisorScheduler } from 'pages/advisors/scheduler';
 import { AlertsPage } from 'pages/alerting/status';
 import { LogsPage } from 'pages/logs/LogsPage';
+import { AiAgentsPage } from 'pages/ai-agents/AiAgentsPage';
 import { AtwApp } from '@pmm-extensions/plugins-atw';
 import { OmApp } from '@pmm/plugins-om';
 import { OmPage } from 'om/OmPage';
@@ -159,6 +160,10 @@ const router = createBrowserRouter(
             {
               path: 'logs/:tab?',
               element: <LogsPage />,
+            },
+            {
+              path: 'ai-agents/:tab?',
+              element: <AiAgentsPage />,
             },
             {
               path: 'qan/ai-insights',

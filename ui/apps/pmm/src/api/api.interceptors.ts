@@ -2,7 +2,7 @@ import { AxiosError, AxiosInstance, HttpStatusCode } from 'axios';
 import { enqueueSnackbar } from 'notistack';
 import { isClientSessionEstablished } from 'contexts/auth/auth.clientSession';
 import { redirectToLogin } from 'contexts/auth/auth.utils';
-import { api, grafanaApi } from './api';
+import { aiGovernanceApi, api, grafanaApi } from './api';
 import { ROTATE_TOKEN_URL, rotateToken } from './auth';
 
 const DEFAULT_ERROR_MESSAGE = 'Something went wrong';
@@ -80,7 +80,7 @@ const notifyError = (
 };
 
 // Registered at module scope so every request is covered
-for (const instance of [api, grafanaApi]) {
+for (const instance of [api, grafanaApi, aiGovernanceApi]) {
   instance.interceptors.response.use(
     (response) => response,
     recoverFromUnauthorized(instance)

@@ -25,6 +25,14 @@ export const PMM_ASSISTANT_PATH = `${PMM_NEW_NAV_PATH}/assistant`;
 export const PMM_LOGS_PATH = `${PMM_NEW_NAV_PATH}/logs`;
 export const PMM_ASSISTANT_CONFIG_PATH = `${PMM_NEW_NAV_PATH}/configuration/assistant`;
 export const PMM_ASSISTANT_CONFIG_URL = `/pmm-ui${PMM_ASSISTANT_CONFIG_PATH}/configuration`;
+export const PMM_AI_AGENTS_PATH = `${PMM_NEW_NAV_PATH}/ai-agents`;
+// The AI agent governance side-car, proxied by nginx.
+export const AI_GOVERNANCE_API_URL = '/ai-governance/api/';
+export const AI_AGENTS_DASHBOARDS = [
+  { uid: 'ai-agents-overview', title: 'AI agents overview' },
+  { uid: 'ai-agent-sql', title: 'Agent SQL' },
+  { uid: 'ai-agent-llm', title: 'Agent LLM' },
+];
 export const PMM_HELP_PATH = `${PMM_NEW_NAV_PATH}/help`;
 export const PMM_NEW_NAV_UPDATES_PATH = `${PMM_NEW_NAV_PATH}/updates`;
 export const PMM_SUPPORT_URL = 'https://per.co.na/pmm_documentation';
