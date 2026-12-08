@@ -41,17 +41,23 @@ export const ApprovalsTab: FC = () => {
         accessorKey: 'id',
         header: Messages.approvals.columns.id,
         size: 60,
+        grow: false,
       },
       {
         accessorKey: 'agent',
         header: Messages.approvals.columns.agent,
+        size: 150,
+        grow: false,
       },
       {
         id: 'request',
         accessorFn: ({ tool, args }) => formatToolCall(tool, args),
         header: Messages.approvals.columns.request,
+        size: 360,
+        // the only growing column; the SQL of a request needs the width
+        grow: true,
         Cell: ({ cell }) => (
-          <Box component="code" sx={{ wordBreak: 'break-all' }}>
+          <Box component="code" sx={{ wordBreak: 'break-word' }}>
             {cell.getValue<string>()}
           </Box>
         ),
@@ -63,6 +69,8 @@ export const ApprovalsTab: FC = () => {
         filterSelectOptions: Object.keys(APPROVAL_STATUS_COLORS),
         filterFn: 'equals',
         enableGlobalFilter: false,
+        size: 120,
+        grow: false,
         Cell: ({ row: { original } }) => (
           <Chip
             size="small"
@@ -76,12 +84,16 @@ export const ApprovalsTab: FC = () => {
         accessorKey: 'createdAt',
         header: Messages.approvals.columns.createdAt,
         enableGlobalFilter: false,
+        size: 170,
+        grow: false,
         Cell: ({ row: { original } }) => formatTime(original.createdAt),
       },
       {
         id: 'result',
         accessorFn: ({ result }) => result ?? '',
         header: Messages.approvals.columns.result,
+        size: 180,
+        grow: false,
         Cell: ({ cell }) => (
           <Typography variant="body2" color="text.secondary">
             {cell.getValue<string>()}
@@ -91,6 +103,8 @@ export const ApprovalsTab: FC = () => {
       {
         id: 'actions',
         header: Messages.approvals.columns.actions,
+        size: 200,
+        grow: false,
         enableSorting: false,
         enableColumnFilter: false,
         enableGlobalFilter: false,
