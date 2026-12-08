@@ -74,6 +74,7 @@ export type OmUnavailableReason =
   | 'metric_not_collected'
   | 'no_version_catalog'
   | 'not_applicable'
+  | 'no_replication_lag'
   | 'not_in_inventory'
   | 'probe_never_succeeded'
   | 'inventory_unavailable'
@@ -88,7 +89,8 @@ export type OmUnavailableReason =
  *   absent and never 0 — zero CPU is a real reading, so the numeric sentinel is what
  *   keeps "idle" and "unknown" apart in a numeric column.
  * - `replication_lag_seconds` / `oplog_window_seconds` are **absent when they do not
- *   apply** — a router and a standalone have no replica-set oplog. That is a different
+ *   apply** — a router and a standalone have no replica-set oplog, and a primary has no
+ *   primary to trail. That is a different
  *   statement from -1's "we could not measure it".
  *
  * The optional fields are `optional` scalars in `om.proto`, and protojson omits an unset

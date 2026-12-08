@@ -246,7 +246,7 @@ To view fleet health:
     To add columns that are hidden by default, such as **Services**, **Process**, **Type**, **Versions**, **Last seen**, **Max CPU**, and **Min conn. free**, click **Show/Hide columns** in the table toolbar. **Process** shows the member types in the cluster, for example routers, shards and arbiters. In the **Versions** column, **Mixed** means that a replica set runs more than one version among the members that hold data. **N versions** means that the cluster's members, routers and arbiters included, run N different versions. To see the versions, hover over the cell.
 
 5. Expand a cluster's row to find the member that causes poor health or high replication lag.
-6. Select the **Services** tab to check whether a specific service is up or down. The **Repl. lag** column shows how far each secondary is behind the primary. For a primary, the cell is empty, because a primary doesn't replicate from another member.
+6. Select the **Services** tab to check whether a specific service is up or down. The **Repl. lag** column shows how far each secondary is behind the primary. For a primary, the cell shows a dash, because a primary doesn't replicate from another member.
 
 The page shows when its data was last refreshed and when the nodes were last scanned. To load the latest data, click **Refresh**.
 

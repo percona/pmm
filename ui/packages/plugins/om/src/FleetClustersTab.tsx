@@ -352,7 +352,10 @@ function useColumns(): MRT_ColumnDef<OmClusterRow>[] {
         header: 'Max repl. lag',
         size: 130,
         Cell: ({ row: { original } }) => (
-          <Duration value={original.max_replication_lag_seconds} />
+          <Duration
+            value={original.max_replication_lag_seconds}
+            reason="no_replication_lag"
+          />
         ),
       },
       {
@@ -490,7 +493,10 @@ const ClusterServices = ({ cluster }: { cluster: OmClusterRow }) => {
                 )}
               </TableCell>
               <TableCell>
-                <Duration value={service.replication_lag_seconds} />
+                <Duration
+                  value={service.replication_lag_seconds}
+                  reason="no_replication_lag"
+                />
               </TableCell>
               <TableCell>
                 <Duration value={service.oplog_window_seconds} />

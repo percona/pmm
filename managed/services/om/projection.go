@@ -221,15 +221,15 @@ func oplogWindow(fields fieldSet) *float64 {
 	return &window
 }
 
-// cpuUsage turns idle milliseconds per second, summed over every core, into a busy percentage, clamped
-// because scrape jitter can push the idle rate past the cores' capacity.
+// cpuUsage turns idle milliseconds per second, summed over every core, into a busy percentage, floored at
+// zero because scrape jitter can push the idle rate past the cores' capacity.
 func cpuUsage(fields fieldSet) *float64 {
 	idle, cores := fields.f64(fieldCPUIdleRate), fields.f64(fieldCPUCores)
 	if idle == nil || cores == nil || *cores <= 0 {
 		return nil
 	}
-	capacity := 1000 * *cores                         //nolint:mnd
-	usage := min(max(100*(1-*idle/capacity), 0), 100) //nolint:mnd
+	capacity := 1000 * *cores               //nolint:mnd
+	usage := max(100*(1-*idle/capacity), 0) //nolint:mnd
 	return &usage
 }
 
