@@ -68,7 +68,7 @@ describe('sessionErrorsMessage', () => {
     expect(
       sessionErrorsMessage([MYSQL_ID], [TEST_REAL_TIME_SESSION, failed])
     ).toBe(
-      'Real-Time Analytics could not start for Service 3: Cannot connect to MySQL: connection refused'
+      'Real-Time Analytics failed for Service 3: Cannot connect to MySQL: connection refused'
     );
   });
 

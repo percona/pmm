@@ -72,7 +72,7 @@ func setupUpdateService(t *testing.T) (context.Context, *ManagementService, *upd
 	ar := newMockAgentsRegistry(t)
 	ar.On("IsConnected", mock.Anything).Return(false).Maybe()
 
-	s := NewManagementService(db, ar, m.state, m.cc, m.sib, m.vmdb, m.vc, nil, nil, m.stm, nil, false)
+	s := NewManagementService(db, ar, m.state, m.cc, m.sib, m.vmdb, m.vc, nil, nil, m.stm, nil, nil, false)
 
 	return ctx, s, m
 }
@@ -267,6 +267,105 @@ func TestUpdateService(t *testing.T) {
 		for agentType, agent := range serviceAgents(t, s.db.Querier, serviceID) {
 			assert.Empty(t, pointer.GetString(agent.LogLevel), agentType)
 		}
+	})
+
+	t.Run("CredentialsReachStoppedRTAAgent", func(t *testing.T) {
+		for _, tc := range []struct {
+			name         string
+			serviceName  string
+			add          *managementv1.AddServiceRequest
+			update       func(serviceID string) *managementv1.UpdateServiceRequest
+			exporterType models.AgentType
+			rtaType      models.AgentType
+		}{
+			{
+				name:        "MySQL",
+				serviceName: "mysql-srv-1",
+				add: &managementv1.AddServiceRequest{Service: &managementv1.AddServiceRequest_Mysql{Mysql: &managementv1.AddMySQLServiceParams{
+					NodeId: models.PMMServerNodeID, PmmAgentId: models.PMMServerAgentID, ServiceName: "mysql-srv-1",
+					Address: "127.0.0.1", Port: 3306, Username: "root", Password: "old_pass", SkipConnectionCheck: true,
+				}}},
+				update: func(serviceID string) *managementv1.UpdateServiceRequest {
+					return &managementv1.UpdateServiceRequest{ServiceId: serviceID, Service: &managementv1.UpdateServiceRequest_Mysql{
+						Mysql: &managementv1.UpdateMySQLServiceParams{Password: new("new_pass"), SkipConnectionCheck: true},
+					}}
+				},
+				exporterType: models.MySQLdExporterType,
+				rtaType:      models.RTAMySQLAgentType,
+			},
+			{
+				name:        "PostgreSQL",
+				serviceName: "postgresql-srv-1",
+				add: &managementv1.AddServiceRequest{Service: &managementv1.AddServiceRequest_Postgresql{Postgresql: &managementv1.AddPostgreSQLServiceParams{
+					NodeId: models.PMMServerNodeID, PmmAgentId: models.PMMServerAgentID, ServiceName: "postgresql-srv-1",
+					Address: "127.0.0.1", Port: 5432, Username: "postgres", Password: "old_pass", SkipConnectionCheck: true,
+				}}},
+				update: func(serviceID string) *managementv1.UpdateServiceRequest {
+					return &managementv1.UpdateServiceRequest{ServiceId: serviceID, Service: &managementv1.UpdateServiceRequest_Postgresql{
+						Postgresql: &managementv1.UpdatePostgreSQLServiceParams{Password: new("new_pass"), SkipConnectionCheck: true},
+					}}
+				},
+				exporterType: models.PostgresExporterType,
+				rtaType:      models.RTAPostgreSQLAgentType,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				ctx, s, m := setupUpdateService(t)
+
+				m.state.On("RequestStateUpdate", ctx, models.PMMServerAgentID).Once()
+				m.vc.On("RequestSoftwareVersionsUpdate").Maybe()
+				_, err := s.AddService(ctx, tc.add)
+				require.NoError(t, err)
+				service, err := models.FindServiceByName(s.db.Querier, tc.serviceName)
+				require.NoError(t, err)
+				serviceID := service.ServiceID
+
+				// A stopped session: Start re-enables this Agent with the credentials it holds, copied from the exporter.
+				exporter := serviceAgents(t, s.db.Querier, serviceID)[tc.exporterType]
+				_, err = models.CreateAgent(s.db.Querier, tc.rtaType, &models.CreateAgentParams{
+					PMMAgentID: models.PMMServerAgentID,
+					ServiceID:  serviceID,
+					Username:   exporter.Username.Reveal(),
+					Password:   exporter.Password.Reveal(),
+					Disabled:   true,
+				})
+				require.NoError(t, err)
+
+				m.expectApplied()
+				_, err = s.UpdateService(ctx, tc.update(serviceID))
+				require.NoError(t, err)
+
+				assert.Equal(t, "new_pass", serviceAgents(t, s.db.Querier, serviceID)[tc.rtaType].Password.Reveal())
+			})
+		}
+	})
+
+	t.Run("OwnRTACredentialsStay", func(t *testing.T) {
+		ctx, s, m := setupUpdateService(t)
+		serviceID := addTestMySQL(ctx, t, s, m, &managementv1.AddMySQLServiceParams{Address: "127.0.0.1", Port: 3306})
+
+		// Added with pmm-admin inventory add agent and a user of its own.
+		_, err := models.CreateAgent(s.db.Querier, models.RTAMySQLAgentType, &models.CreateAgentParams{
+			PMMAgentID: models.PMMServerAgentID,
+			ServiceID:  serviceID,
+			Username:   "rta",
+			Password:   "rta_pass",
+		})
+		require.NoError(t, err)
+
+		m.expectConnectionCheck()
+		m.expectApplied()
+		_, err = s.UpdateService(ctx, &managementv1.UpdateServiceRequest{
+			ServiceId: serviceID,
+			Service: &managementv1.UpdateServiceRequest_Mysql{
+				Mysql: &managementv1.UpdateMySQLServiceParams{Password: new("new_pass")},
+			},
+		})
+		require.NoError(t, err)
+
+		rta := serviceAgents(t, s.db.Querier, serviceID)[models.RTAMySQLAgentType]
+		assert.Equal(t, "rta", rta.Username.Reveal())
+		assert.Equal(t, "rta_pass", rta.Password.Reveal())
 	})
 
 	t.Run("FailedConnectionCheckChangesNothing", func(t *testing.T) {

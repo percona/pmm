@@ -24,7 +24,7 @@ export const Messages = {
       ? "This filter shows 1 statement marked Possibly blocked but doesn't count it, because it isn't clear yet whether it's waiting. The next refresh checks it again."
       : `This filter shows ${count} statements marked Possibly blocked but doesn't count them, because it isn't clear yet whether they're waiting. The next refresh checks them again.`,
   sessionError: (serviceName: string, reason: string) =>
-    `Real-Time Analytics could not start for ${serviceName}: ${reason}`,
+    `Real-Time Analytics failed for ${serviceName}: ${reason}`,
   sessionWarning: (serviceName: string, warning: string) =>
     `${serviceName}: ${warning}`,
 };

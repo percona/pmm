@@ -183,6 +183,13 @@ func TestBlockingChains(t *testing.T) {
 	})
 }
 
+// activityColumns are the columns of activityQuery.
+var activityColumns = []string{
+	"pid", "listed", "raw", "datname", "usename", "application_name", "state", "backend_type",
+	"wait_event_type", "wait_event", "client", "query", "query_id", "xact_start", "query_start",
+	"duration", "xact_age", "truncated", "blk", "waited",
+}
+
 func TestCollect(t *testing.T) {
 	t.Parallel()
 
@@ -190,13 +197,8 @@ func TestCollect(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	columns := []string{
-		"pid", "listed", "raw", "datname", "usename", "application_name", "state", "backend_type",
-		"wait_event_type", "wait_event", "client", "query", "query_id", "xact_start", "query_start",
-		"duration", "xact_age", "truncated", "blk", "waited",
-	}
 	started := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
-	rows := sqlmock.NewRows(columns).
+	rows := sqlmock.NewRows(activityColumns).
 		// idle in transaction, holding the row 8 waits for
 		AddRow(7, true, `{"pid": 7}`, "db", "app", "", "idle in transaction", "client backend",
 			"Client", "ClientRead", "10.0.0.1:5000", "UPDATE t SET v = 1", "", started, started,
@@ -249,6 +251,84 @@ func TestCollect(t *testing.T) {
 	assert.Equal(t, int64(50), behindWorker.BlockedBy[0].BlockingConnId)
 	assert.Equal(t, "autovacuum worker", behindWorker.BlockedBy[0].BlockingCommand)
 	assert.True(t, behindWorker.BlockedBy[0].Root)
+}
+
+func TestCollectRedactsPasswords(t *testing.T) {
+	t.Parallel()
+
+	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	started := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+	rows := sqlmock.NewRows(activityColumns).
+		AddRow(7, true, "{\n    \"pid\": 7,\n    \"query\": \"ALTER ROLE app PASSWORD 'secret'\",\n    \"datname\": \"db\"\n}", "db", "app", "",
+			"idle in transaction", "client backend", "Client", "ClientRead", "", "ALTER ROLE app PASSWORD 'secret'", "",
+			started, started, 30.0, 30.0, false, nil, nil).
+		AddRow(8, true, `{"pid": 8}`, "db", "app", "", "active", "client backend",
+			"Lock", "relation", "", "SELECT 1", "", started, started, 5.0, 5.0, false, "{7}", 4.0)
+	mock.ExpectQuery(activityQuery).WillReturnRows(rows)
+
+	m := &PostgreSQLRTA{db: db, l: logrus.NewEntry(logrus.New()), collectInterval: time.Second}
+	res, err := m.collect(t.Context())
+	require.NoError(t, err)
+	require.Len(t, res, 2)
+
+	assert.Equal(t, "ALTER ROLE app PASSWORD '***'", res[0].QueryText)
+	assert.JSONEq(t, `{"pid": 7, "query": "ALTER ROLE app PASSWORD '***'", "datname": "db"}`, res[0].QueryRawJson)
+	// The row keeps the order the server gave its fields in.
+	assert.Less(t, strings.Index(res[0].QueryRawJson, `"query"`), strings.Index(res[0].QueryRawJson, `"datname"`))
+	assert.Equal(t, `{"pid": 8}`, res[1].QueryRawJson)
+	blockedBy := res[1].GetPostgresqlPayload().BlockedBy
+	require.Len(t, blockedBy, 1)
+	assert.Equal(t, "ALTER ROLE app PASSWORD '***'", blockedBy[0].BlockingQuery)
+}
+
+func TestCollectAndSendFailure(t *testing.T) {
+	t.Parallel()
+
+	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	failure := errors.New("terminating connection due to administrator command")
+	mock.ExpectQuery(activityQuery).WillReturnError(failure)
+	mock.ExpectQuery(activityQuery).WillReturnError(failure)
+	mock.ExpectQuery(activityQuery).WillReturnRows(sqlmock.NewRows([]string{"pid"}))
+
+	m := &PostgreSQLRTA{
+		db:              db,
+		l:               logrus.NewEntry(logrus.New()),
+		collectInterval: time.Second,
+		changes:         make(chan agents.Change, 10),
+	}
+	for range 3 {
+		m.collectAndSend(t.Context(), "The monitoring user is not a member of pg_read_all_stats.")
+	}
+	require.NoError(t, mock.ExpectationsWereMet())
+
+	// One change when collection starts failing, one when it works again.
+	require.Len(t, m.changes, 2)
+	failed := <-m.changes
+	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_WAITING, failed.Status)
+	assert.Equal(t, "Cannot collect sessions from PostgreSQL: pg_stat_activity not available or permission denied: "+
+		"terminating connection due to administrator command", failed.StatusMessage)
+	recovered := <-m.changes
+	assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, recovered.Status)
+	assert.Equal(t, "The monitoring user is not a member of pg_read_all_stats.", recovered.StatusMessage)
+}
+
+func TestCollectTimeout(t *testing.T) {
+	t.Parallel()
+
+	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	mock.ExpectQuery(activityQuery).WillDelayFor(time.Hour).WillReturnRows(sqlmock.NewRows(activityColumns))
+
+	m := &PostgreSQLRTA{db: db, l: logrus.NewEntry(logrus.New()), collectInterval: 10 * time.Millisecond}
+	_, err = m.collect(t.Context())
+	require.EqualError(t, err, "pg_stat_activity did not answer within the collect interval, 10ms")
 }
 
 func TestRunProbe(t *testing.T) {

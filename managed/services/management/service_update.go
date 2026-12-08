@@ -143,7 +143,12 @@ type serviceUpdate struct {
 }
 
 func (u *serviceUpdate) run(ctx context.Context, serviceID string) error {
-	var err error
+	// Before the Service row, as starting a session takes only this lock: a session started meanwhile gets the new credentials.
+	err := models.LockRTASessions(u.q, serviceID)
+	if err != nil {
+		return err
+	}
+
 	u.service, err = models.FindServiceByIDForUpdate(u.q, serviceID)
 	if err != nil {
 		return err
@@ -250,6 +255,8 @@ func (u *serviceUpdate) changeAgents() error {
 		}
 	}
 
+	oldUsername, oldPassword := u.exporter.Username.Reveal(), u.exporter.Password.Reveal()
+
 	exporter, err := models.ApplyAgentChange(u.q, u.exporter, exporterParams)
 	if err != nil {
 		return err
@@ -264,6 +271,12 @@ func (u *serviceUpdate) changeAgents() error {
 		params := u.c.agentParams(agent)
 		if params == nil {
 			continue
+		}
+
+		// An RTA agent added with credentials of its own keeps them; starting a session copied the exporter's otherwise.
+		if slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) &&
+			(agent.Username.Reveal() != oldUsername || agent.Password.Reveal() != oldPassword) {
+			params.Username, params.Password = nil, nil
 		}
 
 		_, err = models.ApplyAgentChange(u.q, agent, params)
@@ -478,7 +491,7 @@ func (u *serviceUpdate) qanAgentParams(agentType models.AgentType, template *mod
 func (c *serviceChange) agentParams(agent *models.Agent) *models.ChangeAgentParams {
 	isExporter := agent.AgentType == c.exporterType
 	isQAN := slices.Contains(qanAgentTypes[c.serviceType], agent.AgentType)
-	if !isExporter && !isQAN && agent.AgentType != models.RTAMongoDBAgentType {
+	if !isExporter && !isQAN && !slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) {
 		return nil
 	}
 

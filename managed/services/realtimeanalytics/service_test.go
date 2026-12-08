@@ -17,8 +17,11 @@ package realtimeanalytics
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
@@ -31,6 +34,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -532,6 +536,78 @@ func TestStartSession(t *testing.T) {
 		assert.False(t, agents[0].Disabled)
 	})
 
+	t.Run("restart keeps the credentials of the agent", func(t *testing.T) {
+		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "mongodb-own-user",
+			NodeID:      node.NodeID,
+			Address:     new("127.0.0.6"),
+			Port:        new(uint16(27017)),
+		})
+		require.NoError(t, err)
+		_, err = models.CreateAgent(db.Querier, models.MongoDBExporterType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.AgentID,
+			ServiceID:  service.ServiceID,
+			Username:   "exporter",
+			Password:   "exporter-pass",
+		})
+		require.NoError(t, err)
+		// An RTA agent added with pmm-admin inventory add agent and a user of its own.
+		_, err = models.CreateAgent(db.Querier, models.RTAMongoDBAgentType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.AgentID,
+			ServiceID:  service.ServiceID,
+			Username:   "rta",
+			Password:   "rta-pass",
+			Disabled:   true,
+		})
+		require.NoError(t, err)
+
+		_, err = svc.StartSession(t.Context(), &rtav1.StartSessionRequest{ServiceId: service.ServiceID})
+		require.NoError(t, err)
+
+		agents, err := models.FindAgents(db.Querier, models.AgentFilters{
+			ServiceID: service.ServiceID,
+			AgentType: new(models.RTAMongoDBAgentType),
+		})
+		require.NoError(t, err)
+		require.Len(t, agents, 1)
+		assert.False(t, agents[0].Disabled)
+		assert.Equal(t, "rta", agents[0].Username.Reveal())
+		assert.Equal(t, "rta-pass", agents[0].Password.Reveal())
+	})
+
+	t.Run("concurrent starts create one agent", func(t *testing.T) {
+		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "mongodb-concurrent",
+			NodeID:      node.NodeID,
+			Address:     new("127.0.0.4"),
+			Port:        new(uint16(27017)),
+		})
+		require.NoError(t, err)
+		_, err = models.CreateAgent(db.Querier, models.QANMongoDBProfilerAgentType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.AgentID,
+			ServiceID:  service.ServiceID,
+			Username:   "qan-user",
+			Password:   "qan-pass",
+		})
+		require.NoError(t, err)
+
+		var wg sync.WaitGroup
+		for range 10 {
+			wg.Go(func() {
+				_, err := svc.StartSession(t.Context(), &rtav1.StartSessionRequest{ServiceId: service.ServiceID})
+				assert.NoError(t, err)
+			})
+		}
+		wg.Wait()
+
+		agents, err := models.FindAgents(db.Querier, models.AgentFilters{
+			ServiceID: service.ServiceID,
+			AgentType: new(models.RTAMongoDBAgentType),
+		})
+		require.NoError(t, err)
+		assert.Len(t, agents, 1)
+	})
+
 	t.Run("error on non-existent service", func(t *testing.T) {
 		_, err := svc.StartSession(t.Context(), &rtav1.StartSessionRequest{
 			ServiceId: "absent-service",
@@ -848,6 +924,35 @@ func TestStopSession(t *testing.T) {
 		require.True(t, agents[0].Disabled)
 	})
 
+	t.Run("stop disables every agent of the service", func(t *testing.T) {
+		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "mongodb-duplicates",
+			NodeID:      node.NodeID,
+			Address:     new("127.0.0.5"),
+			Port:        new(uint16(27017)),
+		})
+		require.NoError(t, err)
+		for range 2 {
+			_, err = models.CreateAgent(db.Querier, models.RTAMongoDBAgentType, &models.CreateAgentParams{
+				PMMAgentID: pmmAgent.AgentID,
+				ServiceID:  service.ServiceID,
+			})
+			require.NoError(t, err)
+		}
+
+		_, err = svc.StopSession(t.Context(), &rtav1.StopSessionRequest{ServiceId: service.ServiceID})
+		require.NoError(t, err)
+
+		agents, err := models.FindAgents(db.Querier, models.AgentFilters{
+			ServiceID: service.ServiceID,
+			AgentType: new(models.RTAMongoDBAgentType),
+		})
+		require.NoError(t, err)
+		require.Len(t, agents, 2)
+		assert.True(t, agents[0].Disabled)
+		assert.True(t, agents[1].Disabled)
+	})
+
 	t.Run("error on non-existent service", func(t *testing.T) {
 		_, err = svc.StopSession(t.Context(), &rtav1.StopSessionRequest{
 			ServiceId: "absent-service",
@@ -1009,26 +1114,64 @@ func TestSearchQueries(t *testing.T) {
 		assert.Equal(t, service2.ServiceName, resp.Queries[2].ServiceName)
 	})
 
+	t.Run("skips a service whose session failed", func(t *testing.T) {
+		t.Parallel()
+
+		node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "failed-node"})
+		require.NoError(t, err)
+		pmmAgent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
+		require.NoError(t, err)
+		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "mongodb-failed",
+			NodeID:      node.NodeID,
+			Address:     new("127.0.0.7"),
+			Port:        new(uint16(27017)),
+		})
+		require.NoError(t, err)
+		rtaAgent, err := models.CreateAgent(db.Querier, models.RTAMongoDBAgentType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.AgentID,
+			ServiceID:  service.ServiceID,
+		})
+		require.NoError(t, err)
+		// The queries of the last collection before it failed stay in the store until they expire.
+		store.Set(service.ServiceID, getServiceQueries(service.ServiceID, service.ServiceName, 1))
+		rtaAgent.Status = inventoryv1.AgentStatus_AGENT_STATUS_WAITING.String()
+		require.NoError(t, db.Update(rtaAgent))
+
+		ctx := grpc.NewContextWithServerTransportStream(t.Context(), &grpc_gateway.ServerTransportStream{})
+		resp, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
+			ServiceIds: []string{service1.ServiceID, service.ServiceID},
+		})
+		require.NoError(t, err)
+		require.Len(t, resp.Queries, 2)
+		assert.Equal(t, service1.ServiceID, resp.Queries[0].ServiceId)
+		assert.Equal(t, service1.ServiceID, resp.Queries[1].ServiceId)
+	})
+
 	t.Run("search all queries for absent service", func(t *testing.T) {
 		t.Parallel()
 
 		ctx := grpc.NewContextWithServerTransportStream(t.Context(), &grpc_gateway.ServerTransportStream{})
-		_, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
+		resp, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
 			ServiceIds: []string{"absent-service"},
 		})
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not found")
+		require.NoError(t, err)
+		assert.Empty(t, resp.Queries)
 	})
 
 	t.Run("one of the services is absent", func(t *testing.T) {
 		t.Parallel()
 
 		ctx := grpc.NewContextWithServerTransportStream(t.Context(), &grpc_gateway.ServerTransportStream{})
-		_, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
+		// A removed service must not hide the queries of the others.
+		store.Set("absent-service", getServiceQueries("absent-service", "removed", 1))
+		resp, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
 			ServiceIds: []string{service1.ServiceID, "absent-service"},
 		})
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not found")
+		require.NoError(t, err)
+		require.Len(t, resp.Queries, 2)
+		assert.Equal(t, service1.ServiceID, resp.Queries[0].ServiceId)
+		assert.Equal(t, service1.ServiceID, resp.Queries[1].ServiceId)
 	})
 }
 
@@ -1250,4 +1393,69 @@ func TestPostgreSQLSession(t *testing.T) {
 		assert.Equal(t, "pmm", agents[0].Username.Reveal())
 		assert.Equal(t, 2*time.Second, *agents[0].RTAOptions.CollectInterval)
 	})
+}
+
+func TestAccessRoles(t *testing.T) {
+	sqlDB := testdb.Open(t, models.SkipFixtures, nil)
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+
+	node, err := models.CreateNode(db.Querier, models.GenericNodeType, &models.CreateNodeParams{NodeName: "test-node"})
+	require.NoError(t, err)
+	pmmAgent, err := models.CreatePMMAgent(db.Querier, node.NodeID, nil)
+	require.NoError(t, err)
+	pmmAgent.Version = new("3.7.0")
+	require.NoError(t, db.Update(pmmAgent))
+
+	services := make(map[string]*models.Service)
+	store := NewStore()
+	for _, env := range []string{"prod", "dev"} {
+		service, err := models.AddNewService(db.Querier, models.MongoDBServiceType, &models.AddDBMSServiceParams{
+			ServiceName: "mongodb-" + env,
+			NodeID:      node.NodeID,
+			Environment: env,
+			Address:     new("127.0.0.1"),
+			Port:        new(uint16(27017)),
+		})
+		require.NoError(t, err)
+		_, err = models.CreateAgent(db.Querier, models.RTAMongoDBAgentType, &models.CreateAgentParams{
+			PMMAgentID: pmmAgent.AgentID,
+			ServiceID:  service.ServiceID,
+		})
+		require.NoError(t, err)
+		store.Set(service.ServiceID, getServiceQueries(service.ServiceID, service.ServiceName, 1))
+		services[env] = service
+	}
+
+	registry := newMockAgentsRegistry(t)
+	registry.On("IsConnected", pmmAgent.AgentID).Return(true)
+	svc := NewService(db, registry, newMockAgentsStateUpdater(t), store)
+
+	// A Viewer whose access role is limited to the prod environment, as the auth server passes it on.
+	filters, err := json.Marshal([]string{`{environment="prod"}`})
+	require.NoError(t, err)
+	ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("x-proxy-filter", base64.StdEncoding.EncodeToString(filters)))
+	ctx = grpc.NewContextWithServerTransportStream(ctx, &grpc_gateway.ServerTransportStream{})
+
+	listed, err := svc.ListServices(ctx, &rtav1.ListServicesRequest{})
+	require.NoError(t, err)
+	require.Len(t, listed.Mongodb, 1)
+	assert.Equal(t, services["prod"].ServiceID, listed.Mongodb[0].ServiceId)
+
+	sessions, err := svc.ListSessions(ctx, &rtav1.ListSessionsRequest{})
+	require.NoError(t, err)
+	require.Len(t, sessions.Sessions, 1)
+	assert.Equal(t, services["prod"].ServiceID, sessions.Sessions[0].ServiceId)
+
+	queries, err := svc.SearchQueries(ctx, &rtav1.SearchQueriesRequest{
+		ServiceIds: []string{services["prod"].ServiceID, services["dev"].ServiceID},
+	})
+	require.NoError(t, err)
+	require.Len(t, queries.Queries, 1)
+	assert.Equal(t, services["prod"].ServiceID, queries.Queries[0].ServiceId)
+
+	// Without the header the caller has full access.
+	queries, err = svc.SearchQueries(grpc.NewContextWithServerTransportStream(t.Context(), &grpc_gateway.ServerTransportStream{}),
+		&rtav1.SearchQueriesRequest{ServiceIds: []string{services["prod"].ServiceID, services["dev"].ServiceID}})
+	require.NoError(t, err)
+	assert.Len(t, queries.Queries, 2)
 }

@@ -19,10 +19,13 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/lib/pq"
@@ -33,6 +36,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/percona/pmm/agent/agents"
+	"github.com/percona/pmm/agent/utils/redact"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
 )
@@ -106,6 +110,7 @@ type PostgreSQLRTA struct {
 	changes           chan agents.Change
 	// sessionsTruncated is set while activityQuery hits sessionLimit, so that is logged once per episode.
 	sessionsTruncated bool
+	failures          agents.RTAFailures
 }
 
 // Params represent Agent parameters.
@@ -194,21 +199,25 @@ func (m *PostgreSQLRTA) Run(ctx context.Context) {
 			m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_STOPPING}
 			return
 		case <-ticker.C:
-			queries, err := m.collect(ctx)
-			if err != nil {
-				m.l.Warnf("pg_stat_activity collection failed: %v", err)
-				continue
-			}
-
-			if len(queries) == 0 {
-				continue
-			}
-
-			select {
-			case <-ctx.Done():
-			case m.changes <- agents.Change{RTAQueriesBucket: queries}:
-			}
+			m.collectAndSend(ctx, warning)
 		}
+	}
+}
+
+// collectAndSend sends the collected sessions, and reports WAITING with the reason while collecting fails.
+func (m *PostgreSQLRTA) collectAndSend(ctx context.Context, warning string) {
+	queries, err := m.collect(ctx)
+	if !m.failures.Report(ctx, m.changes, m.l, err, "Cannot collect sessions from PostgreSQL", warning) {
+		return
+	}
+
+	if len(queries) == 0 {
+		return
+	}
+
+	select {
+	case <-ctx.Done():
+	case m.changes <- agents.Change{RTAQueriesBucket: queries}:
 	}
 }
 
@@ -232,6 +241,10 @@ func (m *PostgreSQLRTA) collect(ctx context.Context) ([]*rtav1.QueryData, error)
 
 	rows, err := m.db.QueryContext(ctx, activityQuery)
 	if err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, fmt.Errorf("pg_stat_activity did not answer within the collect interval, %s", m.collectInterval)
+		}
+
 		return nil, fmt.Errorf("pg_stat_activity not available or permission denied: %w", err)
 	}
 	defer rows.Close() //nolint:errcheck
@@ -260,6 +273,12 @@ func (m *PostgreSQLRTA) collect(ctx context.Context) ([]*rtav1.QueryData, error)
 			&xactStart, &qStart, &duration, &xactAge, &p.QueryTextTruncated, &blockedBy, &waitAge)
 		if err != nil {
 			return nil, err
+		}
+
+		// Before blockers copies the query, so the query of a blocker is redacted too.
+		if redacted := redact.Passwords(q.QueryText); redacted != q.QueryText {
+			q.QueryText = redacted
+			rawJSON.String = rawWithQuery(rawJSON.String, redacted)
 		}
 
 		pid := int64(p.Pid)
@@ -495,3 +514,28 @@ func (m *PostgreSQLRTA) Collect(_ chan<- prometheus.Metric) {}
 
 // check interfaces.
 var _ prometheus.Collector = (*PostgreSQLRTA)(nil)
+
+// rawWithQuery returns the raw data with its query replaced in place, or "" if it cannot be replaced.
+func rawWithQuery(raw, query string) string {
+	var row map[string]json.RawMessage
+	err := json.Unmarshal([]byte(raw), &row)
+	if err != nil {
+		return ""
+	}
+
+	var value strings.Builder
+	e := json.NewEncoder(&value)
+	e.SetEscapeHTML(false)
+	err = e.Encode(query)
+	if err != nil {
+		return ""
+	}
+
+	// The raw bytes of the old value find it in the row, whose formatting and field order stay as the server gave them.
+	field := `"query": ` + string(row["query"])
+	if row["query"] == nil || strings.Count(raw, field) != 1 {
+		return ""
+	}
+
+	return strings.Replace(raw, field, `"query": `+strings.TrimSuffix(value.String(), "\n"), 1)
+}

@@ -53,12 +53,15 @@ To check what each role can do, [review the standard role permissions](../../adm
 RTA displays query text as PostgreSQL reports it, which may include:
 
 - literal values in `WHERE` clauses and `INSERT` or `UPDATE` statements
-- credentials passed inside a query, such as a password in `ALTER ROLE`
+- credentials passed inside a query in a form that RTA doesn't recognize, such as a secret passed to a function
 - personal or confidential data used in query conditions
 
-Any PMM user who can open the **Query Analytics > Real-time** page can see this data. Consider your security requirements before you use RTA in production.
+Any PMM user who can open the **Query Analytics > Real-time** page can see this data. If you use [access control](../../admin/roles/access-control/intro.md), a user sees only the services that match their roles. Consider your security requirements before you use RTA in production.
 
-RTA displays what the server returns and exposes nothing beyond what `pg_stat_activity` already shows the monitoring user. Connection credentials and TLS material are redacted.
+RTA displays what the server returns and exposes nothing beyond what `pg_stat_activity` already shows the monitoring user. Connection credentials and TLS material are redacted. PMM Client also replaces these passwords with `***` before it sends a query to PMM Server:
+
+- the string constant after `PASSWORD`, as in `CREATE ROLE`, `ALTER ROLE` and user mapping options
+- the password of a connection string inside a string constant, as `password=` or in a `postgresql://` URI, which `dblink` and `CREATE SUBSCRIPTION` take
 
 ## Start an RTA session
 
@@ -170,7 +173,7 @@ If a query has a **Truncated** label, RTA shows only its beginning, because Post
 
 The raw data is the complete `pg_stat_activity` row for the session. Use it to confirm exactly what the server reported, or to find a value that the **Details** tab doesn't show, such as `backend_start` or `backend_xid`.
 
-To view it, click the session's row and open the **Raw data** tab.
+To view it, click the session's row and open the **Raw data** tab. A password in the query is hidden here, as in the table.
 
 ## Find out what is blocking a query
 
@@ -277,7 +280,7 @@ RTA for PostgreSQL has these limits:
 
 ### Session won't start
 
-When a session can't start, its status shows **Error**, and the Real-time view shows the reason instead of an empty table. To fix it:
+When a session can't start, or stops collecting while it runs, its status shows **Error**, and the Real-time view shows the reason instead of an empty table. If other services in the view have queries, the reason shows in a banner above the live table. To fix it:
 {.power-number}
 
 1. In the sessions list, hover over the **Error** status to see the reason. Either PMM couldn't connect to PostgreSQL, or the server couldn't run the RTA query.
@@ -285,6 +288,8 @@ When a session can't start, its status shows **Error**, and the Real-time view s
 3. Check that the service's PostgreSQL exporter can connect, because RTA uses its credentials.
 4. Check your role: only users with the **Admin** [role](../../admin/roles/index.md) can start or stop sessions. If you're not an Admin, ask one to start the session.
 5. Start the session again.
+
+When the session can collect again, its status returns to **Running**.
 
 ### Other users' sessions are missing
 
