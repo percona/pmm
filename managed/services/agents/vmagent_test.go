@@ -427,6 +427,35 @@ func TestBuildVMAgentProcess(t *testing.T) {
 		actual := buildVMAgentProcess(testLogger(), "scrape_configs: []", pair)
 		assert.Equal(t, map[string]string{"vmagentscrapecfg": "scrape_configs: []"}, actual.TextFiles)
 	})
+
+	t.Run("default template delimiters", func(t *testing.T) {
+		actual := buildVMAgentProcess(testLogger(), "scrape_configs: []", pair)
+		assert.Equal(t, "{{", actual.TemplateLeftDelim)
+		assert.Equal(t, "}}", actual.TemplateRightDelim)
+	})
+
+	t.Run("template delimiters avoid the scrape config", func(t *testing.T) {
+		scrapeCfg := "basic_auth:\n  password: Agent{{Secret1\n"
+		actual := buildVMAgentProcess(testLogger(), scrapeCfg, pair)
+		assert.Equal(t, "[[", actual.TemplateLeftDelim)
+		assert.Equal(t, "]]", actual.TemplateRightDelim)
+		assert.Equal(t, []string{
+			"-envflag.enable=true",
+			"-envflag.prefix=VMAGENT_",
+			"-httpListenAddr=127.0.0.1:[[.listen_port]]",
+			"-promscrape.config=[[.TextFiles.vmagentscrapecfg]]",
+			"-remoteWrite.tmpDataPath=[[.tmp_dir]]/vmagent-temp-dir",
+		}, actual.Args)
+		assert.Contains(t, actual.Env, "VMAGENT_remoteWrite_tlsInsecureSkipVerify=[[.server_insecure]]")
+		assert.Equal(t, map[string]string{"vmagentscrapecfg": scrapeCfg}, actual.TextFiles)
+	})
+
+	t.Run("template delimiters avoid injected env", func(t *testing.T) {
+		t.Setenv("VMAGENT_PMM_TEST_VALUE", "a{{b")
+		actual := buildVMAgentProcess(testLogger(), "", pair)
+		assert.Equal(t, "[[", actual.TemplateLeftDelim)
+		assert.Contains(t, actual.Env, "VMAGENT_PMM_TEST_VALUE=a{{b")
+	})
 }
 
 func TestVMRemoteWrite(t *testing.T) {

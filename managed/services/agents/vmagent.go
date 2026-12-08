@@ -172,16 +172,6 @@ func injectedVMAgentEnv() map[string]string {
 //     travel regardless, because they belong with whatever the operator configured.
 func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *agentv1.SetStateRequest_AgentProcess {
 	interfaceToBind := envvars.GetInterfaceToBind()
-	// These stay command-line flags on purpose: vmagent gives a flag priority over the
-	// environment variable of the same name, so an injected VMAGENT_* cannot move the scrape
-	// config, the temp dir, or the listen address away from where pmm-agent manages them.
-	args := []string{
-		"-envflag.enable=true",
-		"-envflag.prefix=VMAGENT_",
-		"-remoteWrite.tmpDataPath={{.tmp_dir}}/vmagent-temp-dir",
-		"-promscrape.config={{.TextFiles.vmagentscrapecfg}}",
-		"-httpListenAddr=" + interfaceToBind + ":{{.listen_port}}",
-	}
 
 	maxScrapeSize := maxScrapeSizeDefault
 	if space := os.Getenv(maxScrapeSizeEnv); space != "" {
@@ -189,6 +179,24 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 	}
 
 	injected := injectedVMAgentEnv()
+
+	// pmm-agent renders the args, env and scrape config as templates, and the scrape config can carry agent passwords.
+	templateParams := []string{scrapeCfg, interfaceToBind, maxScrapeSize, rw.url, rw.username, rw.password}
+	for key, value := range injected {
+		templateParams = append(templateParams, key, value)
+	}
+	tdp := models.TemplateDelimsPair(templateParams...)
+
+	// These stay command-line flags on purpose: vmagent gives a flag priority over the
+	// environment variable of the same name, so an injected VMAGENT_* cannot move the scrape
+	// config, the temp dir, or the listen address away from where pmm-agent manages them.
+	args := []string{
+		"-envflag.enable=true",
+		"-envflag.prefix=VMAGENT_",
+		"-remoteWrite.tmpDataPath=" + tdp.Left + ".tmp_dir" + tdp.Right + "/vmagent-temp-dir",
+		"-promscrape.config=" + tdp.Left + ".TextFiles.vmagentscrapecfg" + tdp.Right,
+		"-httpListenAddr=" + interfaceToBind + ":" + tdp.Left + ".listen_port" + tdp.Right,
+	}
 	injectedURL, urlInjected := injected[envRemoteWriteURL]
 	credentialReplaced := envvars.VMAgentRemoteWriteReplacesBasicAuth(injected)
 
@@ -200,7 +208,7 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 	}
 
 	addEnvIfNotInjected(envRemoteWriteURL, rw.url)
-	addEnvIfNotInjected("VMAGENT_remoteWrite_tlsInsecureSkipVerify", "{{.server_insecure}}")
+	addEnvIfNotInjected("VMAGENT_remoteWrite_tlsInsecureSkipVerify", tdp.Left+".server_insecure"+tdp.Right)
 	addEnvIfNotInjected("VMAGENT_promscrape_maxScrapeSize", maxScrapeSize)
 	addEnvIfNotInjected("VMAGENT_remoteWrite_maxDiskUsagePerURL", defaultRemoteWriteMaxDiskUsage)
 	addEnvIfNotInjected("VMAGENT_loggerLevel", "INFO")
@@ -242,8 +250,8 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 
 	return &agentv1.SetStateRequest_AgentProcess{
 		Type:               inventoryv1.AgentType_AGENT_TYPE_VM_AGENT,
-		TemplateLeftDelim:  "{{",
-		TemplateRightDelim: "}}",
+		TemplateLeftDelim:  tdp.Left,
+		TemplateRightDelim: tdp.Right,
 		Args:               args,
 		Env:                envs,
 		TextFiles: map[string]string{
