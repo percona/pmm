@@ -51,6 +51,14 @@ const (
 	factReplSetConfig = "import.replset_config"
 )
 
+// Import eligibility reason-codes stored in om_operations.error_code when the elevation gate refuses an
+// import whose member runs a pmm-agent that cannot escalate to manage its mongod.
+const (
+	importReasonCannotElevate   = "agent_cannot_elevate"
+	importReasonSudoLimited     = "agent_sudo_limited"
+	importReasonNoNewPrivileges = "agent_no_new_privileges"
+)
+
 // importFactMaxAge bounds how old an import-readiness fact may be before it reads as missing.
 const importFactMaxAge = 5 * time.Minute
 
@@ -163,7 +171,40 @@ func importCheckSet(op *models.OmOperation) CheckSet {
 		Facts: []CheckFact{},
 		Rules: []BlockingRule{
 			seedConfigReadableRule(params.SeedHost),
+			importElevationRule(params),
 		},
+	}
+}
+
+// importElevationRule refuses an import whose member reports a pmm-agent that cannot become root to
+// manage its mongod; a member with no elevation fact yet is left for a later scan rather than blocked.
+func importElevationRule(params importParams) BlockingRule {
+	return func(ctx CheckContext) RuleResult {
+		for _, member := range params.Members {
+			elevation, ok := ctx.SubjectFacts[member.Host][factAgentElevation].(string)
+			if !ok || elevation == "" {
+				continue
+			}
+			if reason := importElevationReason(elevation); reason != "" {
+				return RuleResult{Blocked: true, Reason: reason, Path: member.Host}
+			}
+		}
+		return RuleResult{}
+	}
+}
+
+// importElevationReason returns the reason a measured elevation blocks an import, or empty when the
+// agent runs as root or full sudo and so can manage the member; an unrecognised value fails closed.
+func importElevationReason(elevation string) string {
+	switch elevation {
+	case elevationRoot, elevationSudoAll:
+		return ""
+	case elevationNoNewPrivileges:
+		return importReasonNoNewPrivileges
+	case elevationSudoLimited:
+		return importReasonSudoLimited
+	default:
+		return importReasonCannotElevate
 	}
 }
 
