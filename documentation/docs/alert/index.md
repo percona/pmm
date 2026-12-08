@@ -6,7 +6,7 @@ Percona Alerting is enabled by default in the PMM Settings. This feature adds th
 
 These options enable you to create alerts based on a set of Percona-supplied templates with common events and expressions for alerting. 
 
-Some templates also support [per-node threshold overrides](alert-thresholds.md), letting you set a different threshold for individual nodes without editing the rule.
+Some templates also support [per-node or per-service threshold overrides](alert-thresholds.md), letting you set a different threshold for individual nodes or services without editing the rule.
 
 You can also [alert on slow queries](alert_rules.md#set-up-query-performance-alerts) using the query data that Query Analytics collects.
 

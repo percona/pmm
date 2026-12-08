@@ -225,9 +225,13 @@ Editing a service can affect the following PMM functions:
 - **Dashboard data**: edited labels apply only to new time series. Existing time series keep the previous labels.
 - **Amazon RDS metrics**: changing the credentials restarts the RDS exporter, so expect a short gap in CloudWatch metrics. If you select **Host credentials**, PMM stops storing AWS credentials for the service. If the PMM Client host provides no credentials, monitoring for the service stops.
 
-## Change the alert thresholds of a node
+## Change the alert thresholds of a node or service
 
-When a node needs different alert thresholds from the rest of your fleet, override them for that node only: click :material-dots-vertical: at the end of the node's row on the **Nodes** tab and select **Override alert thresholds**. To choose the thresholds, check how [dynamic alert thresholds](../alert/alert-thresholds.md) work.
+When a node needs different alert thresholds from the rest of your fleet, override them for that node only: click :material-dots-vertical: at the end of the node's row on the **Nodes** tab and select **Override alert thresholds**.
+
+To override alert thresholds for one service, click :material-dots-vertical: at the end of the service's row on the **Services** tab and select **Override alert thresholds**. With **Organize by Clusters** turned on, the action is on each service row, not on the cluster rows.
+
+To choose the thresholds, check how [dynamic alert thresholds](../alert/alert-thresholds.md) work. A rule supports overrides either for nodes or for services, depending on its template.
 
 <a id="remove-items-from-the-inventory"></a>
 

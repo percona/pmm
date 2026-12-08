@@ -8,9 +8,9 @@ position: 1
 
 ## List threshold overrides
 
-Use this endpoint to check what threshold a node is currently being evaluated against and whether it comes from an override or the rule's default.
+Use this endpoint to check what threshold a node or service is currently being evaluated against and whether it comes from an override or the rule's default.
 
-### View thresholds for a specific node
+### View thresholds for a specific node or service
 
 To see every overridable parameter for one node, pass `scope` and `target`. The response includes both overridden and non-overridden parameters, so you can see the full picture for that node:
 
@@ -32,7 +32,8 @@ curl --insecure -X GET \
       "effective_value": 95,
       "is_overridden": true,
       "scope": "THRESHOLD_SCOPE_NODE",
-      "target": "dc1f7e40-1b1a-4c5d-9f2e-2b6a1e3f4c5d"
+      "target": "dc1f7e40-1b1a-4c5d-9f2e-2b6a1e3f4c5d",
+      "allowed_scopes": ["THRESHOLD_SCOPE_NODE"]
     }
   ]
 }
@@ -42,9 +43,21 @@ curl --insecure -X GET \
 
 Every parameter in the response is one you can override for this node. If a parameter does not appear, you cannot set an override for it at this scope.
 
+`allowed_scopes` lists the scopes at which you can override the parameter of that rule.
+
+To see the thresholds for one service, pass `scope=THRESHOLD_SCOPE_SERVICE` and the Service ID as `target`:
+
+```shell
+curl --insecure -X GET \
+     --header 'Authorization: Bearer XXXXX' \
+     --url 'https://127.0.0.1/v1/alerting/thresholds?scope=THRESHOLD_SCOPE_SERVICE&target=5b8e2f61-3c4d-4e7a-9b1c-7d2e3f4a5b6c'
+```
+
+The response lists only the parameters that accept service overrides, with `"allowed_scopes": ["THRESHOLD_SCOPE_SERVICE", "THRESHOLD_SCOPE_CLUSTER"]` for a rule created from the built-in `pmm_postgresql_too_many_connections` template. The list includes every rule with such a parameter, even a rule that doesn't monitor that service, such as a PostgreSQL rule for a MySQL service. An unknown Service ID returns `404 Not Found`.
+
 ### See all active overrides
 
-To see every override currently set across all nodes, omit `target`:
+To see every override currently set across all nodes and services, omit `target`:
 
 ```shell
 curl --insecure -X GET \
@@ -52,7 +65,7 @@ curl --insecure -X GET \
      --url 'https://127.0.0.1/v1/alerting/thresholds'
 ```
 
-Nodes using the rule's default are not included. Without a target, there is no bounded set of nodes to enumerate defaults for.
+Nodes and services using the rule's default are not included. Without a target, there is no bounded set of targets to enumerate defaults for.
 
 ### Filter by rule
 
@@ -66,13 +79,11 @@ curl --insecure -X GET \
 
 > 🚧 The same rule and parameter can appear more than once
 >
-> If you query without a target, the same rule and parameter can appear multiple times, once for each node that has that override set. Check `scope` and `target` to tell the entries apart.
+> If you query without a target, the same rule and parameter can appear multiple times, once for each node or service that has that override set. Check `scope` and `target` to tell the entries apart.
 
 ### Reading the response
 
-`scope` and `target` in each entry describe where the effective value came from. When `is_overridden` is `true`, these currently always match the target you passed, since node is the only supported scope.
-
-Read them from the entry rather than assuming they match your request. Once service and cluster scopes are enabled, a node can inherit an override set at a broader scope and the values will differ. 
+`scope` and `target` in each entry describe where the effective value came from. When `is_overridden` is `true` in a listing for one target, they match the scope and target you passed.
 
 When `is_overridden` is false, both fields are empty (`THRESHOLD_SCOPE_UNSPECIFIED` and `""`).
 

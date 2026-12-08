@@ -10,7 +10,7 @@ position: 3
 
 Use this endpoint to set or clear several threshold overrides in one call. Either all changes are applied or none are, so you never end up with a partial result.
 
-Use this instead of separate [Set](ref:setthreshold) and [Clear](ref:clearthreshold) calls when you need to update multiple nodes or parameters at once. If one entry is invalid, the whole batch is rejected and nothing is written.
+Use this instead of separate [Set](ref:setthreshold) and [Clear](ref:clearthreshold) calls when you need to update multiple nodes, services, or parameters at once. If one entry is invalid, the whole batch is rejected and nothing is written.
 
 To send the batch, list all your changes in the `updates` array:
 
@@ -42,7 +42,7 @@ curl --insecure -X POST \
 
 ### Set and clear in one call
 
-Each entry either overrides a threshold or returns a node to the rule's default. To override, include `value`. To return a node to the default, leave `value` out. The second entry in the example above returns its node to the default because it has no `value`.
+Each entry either overrides a threshold or returns a node or service to the rule's default. To override, include `value`. To return a node or service to the default, leave `value` out. The second entry in the example above returns its node to the default because it has no `value`.
 
 > 🚧 Omit `value` to clear, do not send zero
 >
