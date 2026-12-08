@@ -119,9 +119,10 @@ run_in_container() {
         "
 }
 
-# Fetches the component tarball from the S3 build cache, or builds it if the
-# cache has no artifact for the current sources. Either way, the tarball is
-# unpacked into ${binaries_dir}.
+# Fetches the component tarball from the S3 build cache with the host's AWS
+# credentials, or builds it if the cache has no artifact for the current
+# sources or can't be read. Either way, the tarball is unpacked into
+# ${binaries_dir}.
 cached_build() {
     local component=$1
     local key=$2
@@ -132,7 +133,7 @@ cached_build() {
     if [ -n "${FORCE_REBUILD}" ]; then
         rm -f ${tarball}
     elif [ ! -f "${tarball}" ] && [ -z "${NO_S3_CACHE}" ]; then
-        aws s3 cp --region us-east-2 --no-progress --no-sign-request ${s3_url} ${tarball} || :
+        aws s3 cp --region us-east-2 --no-progress ${s3_url} ${tarball} || :
     fi
 
     if [ ! -f "${tarball}" ]; then
