@@ -31,6 +31,7 @@ func TestExtensionsUnit(t *testing.T) {
 	unit := extensionsUnit(998, 997, defaultHTTPSPort)
 	assert.Contains(t, unit, "User=998\n")
 	assert.Contains(t, unit, "Group=997\n")
+	assert.Contains(t, unit, "SupplementaryGroups=0\n")
 	assert.Contains(t, unit, fmt.Sprintf("EXTENSIONS__UVICORN_PORT=%d\n", extensionsPort))
 	assert.Contains(t, unit, "RootDirectory="+extensionsRoot+"\n")
 	assert.Contains(t, unit, "BindReadOnlyPaths=/srv/extensions:/run/secrets/extensions\n")

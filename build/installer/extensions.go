@@ -66,6 +66,8 @@ PartOf=pmm-server.service
 Type=simple
 User=%[1]d
 Group=%[2]d
+# PMM Server publishes the secrets for group 0, as it does for the container.
+SupplementaryGroups=0
 EnvironmentFile=` + envPath + `
 Environment=SECRETS_DIR=/run/secrets/extensions
 Environment=EXTENSIONS_DB_HOST=127.0.0.1
@@ -199,7 +201,7 @@ func (i *installer) prepareExtensions() error {
 		return fmt.Errorf("changing the owner of %s: %w", extensionsStateDir, err)
 	}
 
-	// PMM Server writes the secrets as the account's group, which the setgid directory hands on to the files.
+	// PMM Server checks that the directory is setgid for group 0, and the side-car reads the files through that group.
 	secrets := dataDir + "/extensions"
 
 	pmm, err := user.Lookup(pmmUser)
@@ -212,9 +214,9 @@ func (i *installer) prepareExtensions() error {
 		return fmt.Errorf("parsing uid '%s': %w", pmm.Uid, err)
 	}
 
-	err = os.Lchown(secrets, pmmUID, gid)
+	err = os.Lchown(secrets, pmmUID, 0)
 	if err != nil {
-		return fmt.Errorf("changing the group of %s: %w", secrets, err)
+		return fmt.Errorf("changing the owner of %s: %w", secrets, err)
 	}
 
 	err = os.Chmod(secrets, modeSharedDir)
