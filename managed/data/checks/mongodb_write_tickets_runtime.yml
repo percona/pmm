@@ -4,7 +4,7 @@ checks:
   - version: 2
     name: mongodb_write_tickets_runtime
     summary: MongoDB Configuration Write ticket Check
-    description: Warns when MongoDB uses a fixed number of write tickets at runtime, starting with MongoDB 7.0, or more than 128 write tickets before 7.0.
+    description: Warns when MongoDB 7.0 or later uses a fixed number of write tickets at runtime, or an earlier version uses more than 128.
     technology: MONGODB
     # author: Vinicius Grippa
     category: Performance

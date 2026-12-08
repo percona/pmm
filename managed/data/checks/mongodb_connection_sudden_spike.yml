@@ -3,7 +3,7 @@ checks:
   - version: 2
     name: mongodb_connection_sudden_spike
     summary: MongoDB - sudden increase in connection count
-    description: This check returns a warning if the number of connections to the service increases by more than 50% from one 15-minute step to the next over the last 24 hours.
+    description: Warns if connections to the service rose by more than 50% from one 15-minute step to the next in the last 24 hours.
     technology: MONGODB
     category: Connections
     # author: Parag Bhayani
@@ -47,8 +47,8 @@ checks:
 
           if cnt > 0:
               results.append({
-                  "summary": "MongoDB sudden spike(> 50%) in connections in the last 24hrs",
-                  "description": "In the last 24 hours, we observed that there were {} times that the number of connections rose by more than 50% from one 15-minute step to the next. This increase could indicate or cause performance issues unless your overall system is designed to handle spikes of this type. Please check for any changes that may have occurred during that time span to cause this. Here are the stats respectively - Spiked Connections - {}, Previous Connections - {}, Percentage of Spike - {}.".format(cnt, current_conn, previous_conn, actual_perc),
+                  "summary": "MongoDB connections rose by more than 50% in the last 24 hours",
+                  "description": "In the last 24 hours, connections rose by more than 50% from one 15-minute step to the next. Spikes: {}. Connections after each spike: {}. Connections before: {}. Increase in percent: {}. Spikes like this can cause performance issues unless your system is built to handle them. Check what changed at those times.".format(cnt, current_conn, previous_conn, actual_perc),
                   "read_more_url": read_url.format("mongodb-connection-spike"),
                   "severity": "warning",
                   "labels": {},

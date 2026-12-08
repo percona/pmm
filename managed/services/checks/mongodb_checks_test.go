@@ -300,7 +300,7 @@ func TestMongoDBConnectionSuddenSpike(t *testing.T) {
 	labels := map[string]string{"service_id": "a5d6e2b8-5b3f-4c43-9d2c-5a2f8e1c7d10"}
 	spike := finding{
 		Severity: "warning",
-		Summary:  "MongoDB sudden spike(> 50%) in connections in the last 24hrs",
+		Summary:  "MongoDB connections rose by more than 50% in the last 24 hours",
 	}
 
 	for _, tc := range []struct {
@@ -324,15 +324,15 @@ func TestMongoDBConnectionSuddenSpike(t *testing.T) {
 			docs: promMatrix(labels, "42", "44.5", "68", "66.5"),
 			want: []finding{spike},
 			descContains: []string{
-				"there were 1 times",
-				"Spiked Connections - [68], Previous Connections - [44.5], Percentage of Spike - [52]",
+				"Spikes: 1.",
+				"Connections after each spike: [68]. Connections before: [44.5]. Increase in percent: [52].",
 			},
 		},
 		{
 			name:         "spike from integer counts",
 			docs:         promMatrix(labels, "40", "41", "100", "98"),
 			want:         []finding{spike},
-			descContains: []string{"there were 1 times", "Spiked Connections - [100], Previous Connections - [41], Percentage of Spike - [143]"},
+			descContains: []string{"Spikes: 1.", "Connections after each spike: [100]. Connections before: [41]. Increase in percent: [143]."},
 		},
 		{
 			name: "growth from zero connections",
