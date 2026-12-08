@@ -83,6 +83,17 @@ const OverviewTable: FC<Props> = ({
     () => getOverviewTableColumns(serviceType),
     [serviceType]
   );
+  const urlColumnFilters = urlStateTableProps.state.columnFilters;
+  // The toolbar toggles are MySQL-only; their filters stay in the URL for when MySQL is back.
+  const columnFilters = useMemo(
+    () =>
+      serviceType === ServiceType.mysql
+        ? urlColumnFilters
+        : urlColumnFilters.filter(
+            (filter) => !TOGGLE_FILTER_COLUMN_IDS.includes(filter.id)
+          ),
+    [serviceType, urlColumnFilters]
+  );
 
   return (
     <RealtimeTableWrapper>
@@ -127,6 +138,7 @@ const OverviewTable: FC<Props> = ({
         state={{
           ...navigableTableProps.state,
           ...urlStateTableProps.state,
+          columnFilters,
           columnVisibility: {
             ...columnVisibility,
             ...TOGGLE_FILTER_COLUMNS_HIDDEN,
