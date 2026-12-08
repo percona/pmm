@@ -1,10 +1,28 @@
+import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
+import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
+import PaidOutlinedIcon from '@mui/icons-material/PaidOutlined';
 import Button from '@mui/material/Button';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import Divider from '@mui/material/Divider';
+import IconButton from '@mui/material/IconButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { Chip, Table, type MRT_ColumnDef } from '@percona/peak-ui';
+import {
+  Chip,
+  Dialog,
+  DialogTitle,
+  Table,
+  Tooltip,
+  type MRT_ColumnDef,
+} from '@percona/peak-ui';
 import {
   type AgentAction,
   useAgentAction,
@@ -12,7 +30,7 @@ import {
 } from 'hooks/api/useAiGovernance';
 import { useTableUrlState } from 'hooks/utils/useTableUrlState';
 import { enqueueSnackbar } from 'notistack';
-import { type FC, useMemo, useState } from 'react';
+import { type FC, useCallback, useMemo, useState } from 'react';
 import {
   type AgentChangeResult,
   type GovernedAgent,
@@ -39,52 +57,162 @@ const doneMessage = (action: AgentAction): string => {
   }
 };
 
-const BudgetForm: FC<{
+const BudgetDialog: FC<{
   agent: GovernedAgent;
+  onClose: () => void;
   onSubmit: (maxBudget: number) => void;
-}> = ({ agent, onSubmit }) => {
+}> = ({ agent, onClose, onSubmit }) => {
   const [value, setValue] = useState(String(agent.maxBudget));
   const maxBudget = Number(value);
   const isValid = value !== '' && Number.isFinite(maxBudget) && maxBudget >= 0;
+  const titleId = `ai-agent-budget-title-${agent.name}`;
 
   return (
-    <Stack
-      component="form"
-      direction="row"
-      sx={{ gap: 1, alignItems: 'center' }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (isValid) {
-          onSubmit(maxBudget);
-        }
-      }}
+    <Dialog
+      open
+      onClose={onClose}
+      maxWidth="xs"
+      fullWidth
+      aria-labelledby={titleId}
+      data-testid={`ai-agent-budget-dialog-${agent.name}`}
     >
-      <TextField
-        size="small"
-        type="number"
-        label={Messages.agents.budget}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        error={!isValid}
-        slotProps={{
-          htmlInput: {
-            min: 0,
-            step: 0.01,
-            'data-testid': `ai-agent-budget-input-${agent.name}`,
-          },
+      <DialogTitle id={titleId} onClose={onClose}>
+        {Messages.agents.budgetTitle(agent.name)}
+      </DialogTitle>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (isValid) {
+            onSubmit(maxBudget);
+          }
         }}
-        sx={{ width: 130 }}
-      />
-      <Button
-        type="submit"
-        size="small"
-        variant="outlined"
-        disabled={!isValid}
-        data-testid={`ai-agent-budget-submit-${agent.name}`}
       >
-        {Messages.agents.setBudget}
-      </Button>
-    </Stack>
+        <DialogContent>
+          <TextField
+            autoFocus
+            fullWidth
+            type="number"
+            label={Messages.agents.budget}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            error={!isValid}
+            helperText={Messages.agents.budgetHelp}
+            slotProps={{
+              htmlInput: {
+                min: 0,
+                step: 0.01,
+                'data-testid': `ai-agent-budget-input-${agent.name}`,
+              },
+            }}
+            sx={{ mt: 1 }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={onClose}>
+            {Messages.agents.cancel}
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={!isValid}
+            data-testid={`ai-agent-budget-submit-${agent.name}`}
+          >
+            {Messages.agents.setBudget}
+          </Button>
+        </DialogActions>
+      </form>
+    </Dialog>
+  );
+};
+
+const AgentActionsMenu: FC<{
+  agent: GovernedAgent;
+  onAction: (action: AgentAction) => void;
+}> = ({ agent, onAction }) => {
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const open = Boolean(anchorEl);
+  const menuId = `ai-agent-actions-menu-${agent.name}`;
+  const buttonId = `ai-agent-actions-${agent.name}`;
+  const close = () => setAnchorEl(null);
+
+  return (
+    <>
+      <Tooltip title={Messages.agents.moreActions}>
+        <IconButton
+          id={buttonId}
+          aria-label={Messages.agents.actionsFor(agent.name)}
+          aria-haspopup="menu"
+          aria-controls={open ? menuId : undefined}
+          aria-expanded={open || undefined}
+          onClick={(e) => setAnchorEl(e.currentTarget)}
+          data-testid={buttonId}
+        >
+          <MoreVertIcon />
+        </IconButton>
+      </Tooltip>
+      <Menu
+        id={menuId}
+        anchorEl={anchorEl}
+        open={open}
+        onClose={close}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{ list: { 'aria-labelledby': buttonId, dense: true } }}
+      >
+        <MenuItem
+          onClick={() => {
+            close();
+            setBudgetOpen(true);
+          }}
+          data-testid={`ai-agent-budget-open-${agent.name}`}
+        >
+          <ListItemIcon>
+            <PaidOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>{Messages.agents.setBudgetMenu}</ListItemText>
+        </MenuItem>
+        <Divider />
+        {agent.blocked ? (
+          <MenuItem
+            onClick={() => {
+              close();
+              onAction({ type: 'unblock', name: agent.name });
+            }}
+            data-testid={`ai-agent-unblock-${agent.name}`}
+          >
+            <ListItemIcon>
+              <LockOpenOutlinedIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{Messages.agents.unblock}</ListItemText>
+          </MenuItem>
+        ) : (
+          <MenuItem
+            onClick={() => {
+              close();
+              onAction({ type: 'block', name: agent.name });
+            }}
+            sx={{ color: 'error.main' }}
+            data-testid={`ai-agent-block-${agent.name}`}
+          >
+            <ListItemIcon sx={{ color: 'inherit' }}>
+              <BlockOutlinedIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{Messages.agents.block}</ListItemText>
+          </MenuItem>
+        )}
+      </Menu>
+      {budgetOpen && (
+        <BudgetDialog
+          agent={agent}
+          onClose={() => setBudgetOpen(false)}
+          onSubmit={(maxBudget) => {
+            setBudgetOpen(false);
+            onAction({ type: 'budget', name: agent.name, maxBudget });
+          }}
+        />
+      )}
+    </>
   );
 };
 
@@ -93,8 +221,8 @@ export const AgentsTab: FC = () => {
   const { mutate } = useAgentAction();
   const { tableProps } = useTableUrlState({ paramPrefix: 'agents' });
 
-  const columns = useMemo<MRT_ColumnDef<GovernedAgent>[]>(() => {
-    const run = (action: AgentAction) =>
+  const run = useCallback(
+    (action: AgentAction) =>
       mutate(action, {
         onSuccess: ({ gateway }: AgentChangeResult) =>
           gateway === 'ok'
@@ -104,9 +232,12 @@ export const AgentsTab: FC = () => {
               }),
         onError: (e) =>
           enqueueSnackbar(governanceErrorMessage(e), { variant: 'error' }),
-      });
+      }),
+    [mutate]
+  );
 
-    return [
+  const columns = useMemo<MRT_ColumnDef<GovernedAgent>[]>(
+    () => [
       {
         accessorKey: 'name',
         header: Messages.agents.columns.name,
@@ -217,46 +348,9 @@ export const AgentsTab: FC = () => {
         header: Messages.agents.columns.pendingApprovals,
         enableGlobalFilter: false,
       },
-      {
-        id: 'actions',
-        header: Messages.agents.columns.actions,
-        enableSorting: false,
-        enableColumnFilter: false,
-        enableGlobalFilter: false,
-        size: 320,
-        Cell: ({ row: { original } }) => (
-          <Stack direction="row" sx={{ gap: 2, alignItems: 'center' }}>
-            {original.blocked ? (
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={() => run({ type: 'unblock', name: original.name })}
-                data-testid={`ai-agent-unblock-${original.name}`}
-              >
-                {Messages.agents.unblock}
-              </Button>
-            ) : (
-              <Button
-                size="small"
-                variant="outlined"
-                color="error"
-                onClick={() => run({ type: 'block', name: original.name })}
-                data-testid={`ai-agent-block-${original.name}`}
-              >
-                {Messages.agents.block}
-              </Button>
-            )}
-            <BudgetForm
-              agent={original}
-              onSubmit={(maxBudget) =>
-                run({ type: 'budget', name: original.name, maxBudget })
-              }
-            />
-          </Stack>
-        ),
-      },
-    ];
-  }, [mutate]);
+    ],
+    [run]
+  );
 
   return (
     <Stack sx={{ gap: 2 }}>
@@ -271,6 +365,11 @@ export const AgentsTab: FC = () => {
         noDataMessage={Messages.agents.empty}
         enableColumnActions={false}
         enableKeyboardShortcuts={false}
+        enableRowActions
+        positionActionsColumn="last"
+        renderRowActions={({ row }) => (
+          <AgentActionsMenu agent={row.original} onAction={run} />
+        )}
       />
     </Stack>
   );

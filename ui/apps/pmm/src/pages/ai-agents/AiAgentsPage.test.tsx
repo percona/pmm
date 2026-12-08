@@ -171,11 +171,23 @@ describe('AiAgentsPage', () => {
     ).toHaveTextContent(Messages.agents.blocked);
     expect(screen.getByText('top_queries')).toBeInTheDocument();
     expect(screen.getByText(Messages.agents.noLlmKey)).toBeInTheDocument();
+  });
+
+  it('offers block for an active agent and unblock for a blocked one', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId('ai-agent-actions-sql-analyst'));
     expect(
-      screen.getByTestId('ai-agent-block-sql-analyst')
+      await screen.findByTestId('ai-agent-block-sql-analyst')
     ).toBeInTheDocument();
     expect(
-      screen.getByTestId('ai-agent-unblock-rag-assistant')
+      screen.queryByTestId('ai-agent-unblock-sql-analyst')
+    ).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
+    fireEvent.click(screen.getByTestId('ai-agent-actions-rag-assistant'));
+    expect(
+      await screen.findByTestId('ai-agent-unblock-rag-assistant')
     ).toBeInTheDocument();
   });
 
@@ -198,6 +210,7 @@ describe('AiAgentsPage', () => {
   it('blocks an agent and reloads the list', async () => {
     renderPage();
 
+    fireEvent.click(await screen.findByTestId('ai-agent-actions-sql-analyst'));
     fireEvent.click(await screen.findByTestId('ai-agent-block-sql-analyst'));
 
     await waitFor(() =>
@@ -217,6 +230,9 @@ describe('AiAgentsPage', () => {
     renderPage();
 
     fireEvent.click(
+      await screen.findByTestId('ai-agent-actions-rag-assistant')
+    );
+    fireEvent.click(
       await screen.findByTestId('ai-agent-unblock-rag-assistant')
     );
 
@@ -231,6 +247,10 @@ describe('AiAgentsPage', () => {
   it('sets the budget of an agent', async () => {
     renderPage();
 
+    fireEvent.click(await screen.findByTestId('ai-agent-actions-sql-analyst'));
+    fireEvent.click(
+      await screen.findByTestId('ai-agent-budget-open-sql-analyst')
+    );
     fireEvent.change(
       await screen.findByTestId('ai-agent-budget-input-sql-analyst'),
       { target: { value: '2.5' } }
@@ -240,6 +260,9 @@ describe('AiAgentsPage', () => {
     await waitFor(() =>
       expect(api.setAgentBudget).toHaveBeenCalledWith('sql-analyst', 2.5)
     );
+    expect(
+      screen.queryByTestId('ai-agent-budget-dialog-sql-analyst')
+    ).not.toBeInTheDocument();
   });
 
   it('switches the prompt version of an agent', async () => {
