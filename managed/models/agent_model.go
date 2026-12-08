@@ -536,6 +536,9 @@ type Agent struct {
 	IsConnected     bool    `reform:"is_connected"`
 	// StatusMessage is the agent's own explanation of Status, e.g. why it failed to initialize.
 	StatusMessage *string `reform:"status_message"`
+	// ConnectionID identifies the connection IsConnected was persisted for in HA mode, so that
+	// the disconnect of an earlier connection does not overwrite the status of a newer one.
+	ConnectionID *string `reform:"connection_id"`
 
 	Username      *AgentUsername      `reform:"username"`
 	Password      *AgentPassword      `reform:"password"`
