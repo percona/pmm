@@ -70,8 +70,18 @@ func diagnosticData80Sharded() []map[string]any {
 			"local.oplog.rs.stats": diagOplogStats(),
 			"end":                  int64(2),
 		},
-		"router": map[string]any{"start": int64(1), "connPoolStats": map[string]any{}, "end": int64(2)},
-		"end":    int64(2),
+		// the router section can repeat serverStatus; the checks must read the mongod's own sections
+		"router": map[string]any{
+			"start":         int64(1),
+			"connPoolStats": map[string]any{},
+			"serverStatus": map[string]any{
+				"host":        "rs101:27017",
+				"version":     "8.0.38-16",
+				"connections": map[string]any{"current": int64(1), "active": int64(1), "available": int64(1000)},
+			},
+			"end": int64(2),
+		},
+		"end": int64(2),
 	}}}
 }
 
@@ -220,6 +230,14 @@ func TestMongoDBWriteTicketsRuntime(t *testing.T) {
 			},
 			want: []string{fixedPool},
 		},
+		"8.0 fixed algorithm": {
+			version: "8.0.38-16",
+			params: map[string]any{
+				"storageEngineConcurrentWriteTransactions":    int64(0),
+				"storageEngineConcurrencyAdjustmentAlgorithm": "fixedConcurrentTransactions",
+			},
+			want: []string{fixedPool},
+		},
 		"6.0 above 128": {
 			version: "6.0.27-21",
 			params:  map[string]any{"storageEngineConcurrentWriteTransactions": int64(256)},
@@ -231,6 +249,22 @@ func TestMongoDBWriteTicketsRuntime(t *testing.T) {
 
 			assert.ElementsMatch(t, tc.want, summaries(t, "mongodb_write_tickets_runtime",
 				[]map[string]any{tc.params}, mongoBuildInfo(tc.version)))
+		})
+	}
+}
+
+func TestMongoDBOplogSizeWithoutData(t *testing.T) {
+	t.Parallel()
+
+	for name, docs := range map[string][][]map[string]any{
+		"no oplog window":    {diagnosticData83(), {}},
+		"no diagnostic data": {{}, promMatrix(nil, "2", "2")},
+		"neither":            {{}, {}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Empty(t, summaries(t, "mongodb_oplog_size_recommendation", docs...))
 		})
 	}
 }

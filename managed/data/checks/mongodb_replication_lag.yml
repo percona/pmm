@@ -13,21 +13,11 @@ checks:
     script: |
       read_url = "https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/{}.html"
 
-      def diagnostic_data(row):
-          # MongoDB 8.0 groups getDiagnosticData of sharded-cluster members into common, shard and router sections.
-          data = row["data"]
-          flat = {}
-          for key, value in data.items():
-              if key in ("common", "shard", "router") and type(value) == "dict":
-                  flat.update(value)
-              else:
-                  flat[key] = value
-          return flat
-
       def check_context(docs, context):
           """
           This check returns warnings if the Replica Set member is more than 10 sec behind the primary
           """
+          flatten_diagnostic_data = context.get("flatten_diagnostic_data", fail)
 
           rows = docs[0]
           if len(rows) != 1:
@@ -37,7 +27,7 @@ checks:
 
           # getDiagnosticData includes replSetGetStatus only for replica-set members;
           # on a standalone it is absent, so there is nothing to check.
-          repl_status = diagnostic_data(rows[0]).get("replSetGetStatus")
+          repl_status = flatten_diagnostic_data(rows[0]["data"]).get("replSetGetStatus")
           if not repl_status:
               return results
 

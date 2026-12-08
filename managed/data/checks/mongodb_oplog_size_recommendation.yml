@@ -10,33 +10,27 @@ checks:
     queries:
       - type: MONGODB_GETDIAGNOSTICDATA
       - type: METRICS_RANGE
-        query: avg by(cluster,node_name) ((mongodb_mongod_replset_oplog_head_timestamp{node_name=~"{{.NodeName}}"} - mongodb_mongod_replset_oplog_tail_timestamp{node_name=~"{{.NodeName}}"}) / 3600)
+        query: max by (service_id) ((mongodb_mongod_replset_oplog_head_timestamp{service_id="{{.ServiceID}}"} - mongodb_mongod_replset_oplog_tail_timestamp{service_id="{{.ServiceID}}"}) / 3600)
         parameters:
           range: 24h
           step: 15m
     script: |
       read_url = "https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/{}.html"
 
-      def diagnostic_data(row):
-          # MongoDB 8.0 groups getDiagnosticData of sharded-cluster members into common, shard and router sections.
-          data = row["data"]
-          flat = {}
-          for key, value in data.items():
-              if key in ("common", "shard", "router") and type(value) == "dict":
-                  flat.update(value)
-              else:
-                  flat[key] = value
-          return flat
-
       def check_context(docs, context):
+          flatten_diagnostic_data = context.get("flatten_diagnostic_data", fail)
           results = []
           window = []
           window_sum = 0
           window_total = 0
 
+          # no diagnostic data or no oplog window yet
+          if not docs[0] or not docs[1]:
+              return results
+
           for row in docs[0]:
               #Calculate the configured Oplog size(GB), 95% of configured Oplog size(GB) & current Oplog size(GB)
-              data = diagnostic_data(row)
+              data = flatten_diagnostic_data(row["data"])
               if "local.oplog.rs.stats" not in data:
                   # No oplog (standalone / non-replica-set); nothing to recommend
                   return results

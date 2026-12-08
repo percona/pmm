@@ -105,7 +105,7 @@ type Service struct {
 	agentsRegistry  agentsRegistry
 	db              *reform.DB
 	resultsRegistry *registry
-	vmClient        v1.API
+	vmClient        victoriaMetricsClient
 	clickhouseDB    *sql.DB
 
 	l *logrus.Entry
@@ -137,7 +137,7 @@ type queryPlaceholders struct {
 func New(
 	db *reform.DB,
 	agentsRegistry agentsRegistry,
-	vmClient v1.API,
+	vmClient victoriaMetricsClient,
 	clickhouseDB *sql.DB,
 ) *Service {
 	l := logrus.WithField("component", "checks")

@@ -4,7 +4,7 @@ checks:
   - version: 2
     name: mongodb_write_tickets_runtime
     summary: MongoDB Configuration Write ticket Check
-    description: Warns when MongoDB is using more than 128 write tickets during runtime, or, starting with MongoDB 7.0, a fixed number of write tickets.
+    description: Warns when MongoDB uses a fixed number of write tickets at runtime, starting with MongoDB 7.0, or more than 128 write tickets before 7.0.
     technology: MONGODB
     # author: Vinicius Grippa
     category: Performance
@@ -40,9 +40,13 @@ checks:
               writeParameter = int(row.get("executionControlConcurrentWriteTransactions", writeParameter))
               description = "executionControlConcurrencyAdjustmentAlgorithm is set to {}, which turns off the dynamic adjustment of write tickets and fixes them at {}. Remove the setting unless MongoDB Support recommended it.".format(algorithm, writeParameter)
           else:
-              # starting with MongoDB 7.0, any value replaces the dynamic ticket adjustment with a fixed pool
-              fixed = major >= 7 and writeParameter != 0
-              description = "The number of write tickets is set to {}, which turns off the dynamic adjustment of write tickets. Remove the setting unless MongoDB Support recommended it.".format(writeParameter)
+              # starting with MongoDB 7.0, a ticket count or a non-dynamic algorithm replaces the dynamic adjustment with a fixed pool
+              algorithm = row.get("storageEngineConcurrencyAdjustmentAlgorithm", "throughputProbing")
+              fixed = major >= 7 and (writeParameter != 0 or algorithm != "throughputProbing")
+              if writeParameter != 0:
+                  description = "The number of write tickets is set to {}, which turns off the dynamic adjustment of write tickets. Remove the setting unless MongoDB Support recommended it.".format(writeParameter)
+              else:
+                  description = "storageEngineConcurrencyAdjustmentAlgorithm is set to {}, which turns off the dynamic adjustment of write tickets. Remove the setting unless MongoDB Support recommended it.".format(algorithm)
 
           if fixed:
               results.append({
