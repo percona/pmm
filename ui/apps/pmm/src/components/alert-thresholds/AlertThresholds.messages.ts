@@ -1,9 +1,19 @@
+import type { ThresholdScope } from 'types/alerting.types';
+
+const TARGET_NOUNS: Record<ThresholdScope, { one: string; other: string }> = {
+  THRESHOLD_SCOPE_UNSPECIFIED: { one: 'node', other: 'nodes' },
+  THRESHOLD_SCOPE_NODE: { one: 'node', other: 'nodes' },
+  THRESHOLD_SCOPE_SERVICE: { one: 'service', other: 'services' },
+  THRESHOLD_SCOPE_CLUSTER: { one: 'cluster', other: 'clusters' },
+};
+
 export const Messages = {
-  title: (nodeName: string) => `Alert thresholds: ${nodeName}`,
+  title: (targetName: string) => `Alert thresholds: ${targetName}`,
   loading: 'Loading thresholds…',
-  empty: 'No alert rules support threshold overrides for this node.',
-  error:
-    "Couldn't load thresholds for this node. Close the dialog and try again.",
+  empty: (scope: ThresholdScope) =>
+    `No alert rules support threshold overrides for this ${TARGET_NOUNS[scope].one}.`,
+  error: (scope: ThresholdScope) =>
+    `Couldn't load thresholds for this ${TARGET_NOUNS[scope].one}. Close the dialog and try again.`,
   actions: {
     cancel: 'Cancel',
     submit: 'Submit changes',
@@ -18,8 +28,8 @@ export const Messages = {
       unit: 'Unit',
     },
     tooltips: {
-      override:
-        "Overrides the alert threshold for this node only. Other nodes keep the rule's default.",
+      override: (scope: ThresholdScope) =>
+        `Overrides the alert threshold for this ${TARGET_NOUNS[scope].one} only. Other ${TARGET_NOUNS[scope].other} keep the rule's default.`,
     },
   },
   success: {

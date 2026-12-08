@@ -15,6 +15,8 @@ import {
   type MRT_RowSelectionState,
 } from '@percona/peak-ui';
 import { type MRT_ExpandedState } from 'material-react-table';
+import AlertThresholds from 'components/alert-thresholds';
+import type { AlertThresholdsTarget } from 'components/alert-thresholds/AlertThresholds.types';
 import { ExportButton } from 'components/export-button';
 import { useManagedServices, useRemoveServices } from 'hooks/api/useServices';
 import { useLocalStorage } from 'hooks/utils/useLocalStorage';
@@ -63,6 +65,8 @@ export const Services: FC = () => {
   const [rowSelection, setRowSelection] = useState<MRT_RowSelectionState>({});
   const [expanded, setExpanded] = useState<MRT_ExpandedState>({});
   const [servicesToDelete, setServicesToDelete] = useState<ServiceRow[]>([]);
+  const [thresholdsTarget, setThresholdsTarget] =
+    useState<AlertThresholdsTarget | null>(null);
   const services = useMemo(() => toServiceRows(data?.services ?? []), [data]);
   const clusters = useMemo(() => toClusterRows(services), [services]);
   const { tableProps } = useTableUrlState({
@@ -165,6 +169,21 @@ export const Services: FC = () => {
               </ListItemIcon>
               <ListItemText>{Messages.actions.edit}</ListItemText>
             </MenuItem>,
+            <MenuItem
+              key="override-thresholds"
+              onClick={() => {
+                setThresholdsTarget({
+                  scope: 'THRESHOLD_SCOPE_SERVICE',
+                  id: original.serviceId,
+                  name: original.serviceName,
+                });
+                closeMenu();
+              }}
+            >
+              <ListItemText inset>
+                {Messages.actions.overrideThresholds}
+              </ListItemText>
+            </MenuItem>,
             ...(dashboardUrl
               ? [
                   <MenuItem
@@ -251,6 +270,10 @@ export const Services: FC = () => {
             </Stack>
           );
         }}
+      />
+      <AlertThresholds
+        target={thresholdsTarget}
+        onClose={() => setThresholdsTarget(null)}
       />
       <DeleteModal
         open={!!servicesToDelete.length}

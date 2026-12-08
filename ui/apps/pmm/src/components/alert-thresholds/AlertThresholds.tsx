@@ -4,14 +4,14 @@ import Typography from '@mui/material/Typography';
 import { Table } from '@percona/peak-ui';
 import { Modal } from 'components/modal';
 import {
-  useBatchUpdateNodeThresholds,
-  useNodeThresholds,
-} from 'hooks/api/useNodeThresholds';
+  useBatchUpdateThresholds,
+  useThresholds,
+} from 'hooks/api/useThresholds';
 import { usePrometheusAlertRules } from 'hooks/api/usePrometheusAlertRules';
 import { enqueueSnackbar } from 'notistack';
 import { type FC, useEffect, useMemo } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
-import { ALERT_THRESHOLDS_COLUMNS } from './AlertThresholds.constants';
+import { getAlertThresholdsColumns } from './AlertThresholds.constants';
 import { Messages } from './AlertThresholds.messages';
 import type {
   AlertThresholdRow,
@@ -29,11 +29,12 @@ import {
   getRuleTitles,
 } from './AlertThresholds.utils';
 
-const AlertThresholds: FC<AlertThresholdsProps> = ({ node, onClose }) => {
-  const nodeId = node?.nodeId;
+const AlertThresholds: FC<AlertThresholdsProps> = ({ target, onClose }) => {
+  const scope = target?.scope ?? 'THRESHOLD_SCOPE_NODE';
+  const targetId = target?.id ?? '';
 
-  const { data, isLoading, isError } = useNodeThresholds(nodeId ?? '', {
-    enabled: !!nodeId,
+  const { data, isLoading, isError } = useThresholds(scope, targetId, {
+    enabled: !!targetId,
   });
 
   const {
@@ -41,7 +42,7 @@ const AlertThresholds: FC<AlertThresholdsProps> = ({ node, onClose }) => {
     isLoading: rulesLoading,
     isError: rulesError,
   } = usePrometheusAlertRules({
-    enabled: !!nodeId,
+    enabled: !!targetId,
   });
 
   // Rule titles live in Grafana, not in the thresholds response, so they are joined
@@ -70,16 +71,18 @@ const AlertThresholds: FC<AlertThresholdsProps> = ({ node, onClose }) => {
   const methods = useForm<AlertThresholdsFormValues>({
     defaultValues: initialValues,
   });
-  const { mutateAsync: applyThresholds } = useBatchUpdateNodeThresholds(
-    nodeId ?? ''
+  const { mutateAsync: applyThresholds } = useBatchUpdateThresholds(
+    scope,
+    targetId
   );
+  const columns = useMemo(() => getAlertThresholdsColumns(scope), [scope]);
 
   // Seeded here rather than through useForm's defaultValues, which this always-mounted
   // component would only see once. A refetch keeps what the user has typed; handleClose
   // resets the form, so a reopened modal starts clean.
   useEffect(() => {
     methods.reset(initialValues, { keepDirtyValues: true });
-  }, [nodeId, initialValues, methods]);
+  }, [scope, targetId, initialValues, methods]);
 
   const handleClose = () => {
     methods.reset({});
@@ -87,12 +90,7 @@ const AlertThresholds: FC<AlertThresholdsProps> = ({ node, onClose }) => {
   };
 
   const handleSubmit = async (values: AlertThresholdsFormValues) => {
-    const updates = buildThresholdUpdates(
-      rows,
-      values,
-      'THRESHOLD_SCOPE_NODE',
-      nodeId ?? ''
-    );
+    const updates = buildThresholdUpdates(rows, values, scope, targetId);
 
     if (updates.length > 0) {
       try {
@@ -109,17 +107,17 @@ const AlertThresholds: FC<AlertThresholdsProps> = ({ node, onClose }) => {
     handleClose();
   };
 
-  if (!node) {
+  if (!target) {
     return null;
   }
 
   return (
-    <Modal open onClose={handleClose} title={Messages.title(node.nodeName)}>
+    <Modal open onClose={handleClose} title={Messages.title(target.name)}>
       <FormProvider {...methods}>
         <Stack component="form" onSubmit={methods.handleSubmit(handleSubmit)}>
           {isError || rulesError ? (
             <Typography variant="body2" color="error">
-              {Messages.error}
+              {Messages.error(scope)}
             </Typography>
           ) : isLoading || rulesLoading ? (
             <Typography variant="body2" color="text.secondary">
@@ -127,19 +125,19 @@ const AlertThresholds: FC<AlertThresholdsProps> = ({ node, onClose }) => {
             </Typography>
           ) : rows.length === 0 ? (
             <Typography variant="body2" color="text.secondary">
-              {Messages.empty}
+              {Messages.empty(scope)}
             </Typography>
           ) : (
             <Table
               tableName="alert-thresholds"
-              columns={ALERT_THRESHOLDS_COLUMNS}
+              columns={columns}
               data={rows}
               getRowId={(row) => row.id}
               enableHiding={false}
               enableStickyHeader
               muiTableContainerProps={{
                 sx: {
-                  // Keeps the title and actions on screen when a node has many rules.
+                  // Keeps the title and actions on screen when a target has many rules.
                   maxHeight: 'calc(100vh - 320px)',
                   border: '1px solid',
                   borderColor: 'divider',

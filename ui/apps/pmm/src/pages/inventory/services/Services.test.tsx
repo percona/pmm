@@ -23,6 +23,18 @@ import { Messages } from './Services.messages';
 
 vi.mock('api/services');
 
+const mocks = vi.hoisted(() => ({
+  useThresholds: vi.fn(() => ({ data: undefined, isLoading: false })),
+}));
+
+vi.mock('hooks/api/useThresholds', () => ({
+  useThresholds: mocks.useThresholds,
+  useBatchUpdateThresholds: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock('hooks/api/usePrometheusAlertRules', () => ({
+  usePrometheusAlertRules: () => ({ data: undefined, isLoading: true }),
+}));
+
 const { exportServicesToCsv } = vi.hoisted(() => ({
   exportServicesToCsv: vi.fn<(services: ServiceRow[]) => void>(),
 }));
@@ -151,6 +163,27 @@ describe('Services', () => {
     expect(
       screen.getByRole('columnheader', { name: /Status/ })
     ).toHaveAttribute('aria-sort', 'none');
+  });
+
+  it("opens a service's alert thresholds", async () => {
+    renderServices();
+
+    await screen.findByText('mysql-1');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Row Actions' })[0]);
+    fireEvent.click(
+      await screen.findByRole('menuitem', {
+        name: Messages.actions.overrideThresholds,
+      })
+    );
+
+    expect(
+      await screen.findByText('Alert thresholds: mysql-1')
+    ).toBeInTheDocument();
+    expect(mocks.useThresholds).toHaveBeenLastCalledWith(
+      'THRESHOLD_SCOPE_SERVICE',
+      'service-1',
+      expect.objectContaining({ enabled: true })
+    );
   });
 
   it('deletes a service from its actions, in force mode', async () => {

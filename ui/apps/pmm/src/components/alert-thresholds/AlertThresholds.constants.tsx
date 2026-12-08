@@ -2,12 +2,15 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import { TextInput, type MRT_ColumnDef } from '@percona/peak-ui';
+import type { ThresholdScope } from 'types/alerting.types';
 import type { AlertThresholdRow } from './AlertThresholds.types';
 import ResetValueCell from './reset-value-cell';
 import { Messages } from './AlertThresholds.messages';
 import { formatUnit } from './AlertThresholds.utils';
 
-export const ALERT_THRESHOLDS_COLUMNS: MRT_ColumnDef<AlertThresholdRow>[] = [
+export const getAlertThresholdsColumns = (
+  scope: ThresholdScope
+): MRT_ColumnDef<AlertThresholdRow>[] => [
   {
     accessorKey: 'ruleTitle',
     header: Messages.table.columns.ruleTitle,
@@ -36,7 +39,7 @@ export const ALERT_THRESHOLDS_COLUMNS: MRT_ColumnDef<AlertThresholdRow>[] = [
     Header: () => (
       <Stack direction="row" alignItems="center" gap={0.5}>
         {Messages.table.columns.override}
-        <Tooltip title={Messages.table.tooltips.override} arrow>
+        <Tooltip title={Messages.table.tooltips.override(scope)} arrow>
           <InfoOutlinedIcon fontSize="small" />
         </Tooltip>
       </Stack>

@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { vi } from 'vitest';
-import type { ListThresholdsResponse } from 'types/alerting.types';
+import type {
+  ListThresholdsResponse,
+  ThresholdScope,
+} from 'types/alerting.types';
 import { TestWrapper } from 'utils/testWrapper';
 import {
   wrapWithQueryProvider,
@@ -9,20 +12,21 @@ import {
 } from 'utils/testUtils';
 import AlertThresholds from './AlertThresholds';
 import { Messages } from './AlertThresholds.messages';
-import type { AlertThresholdsNode } from './AlertThresholds.types';
+import type { AlertThresholdsTarget } from './AlertThresholds.types';
 
 const mocks = vi.hoisted(() => ({
-  useNodeThresholds: vi.fn(),
+  useThresholds: vi.fn(),
   usePrometheusAlertRules: vi.fn(),
   applyThresholds: vi.fn(),
 }));
 
-vi.mock('hooks/api/useNodeThresholds', () => ({
-  useNodeThresholds: mocks.useNodeThresholds,
-  useBatchUpdateNodeThresholds: () => ({ mutateAsync: mocks.applyThresholds }),
-  nodeThresholdsQueryKey: (nodeId: string) => [
-    'alerting:nodeThresholds',
-    nodeId,
+vi.mock('hooks/api/useThresholds', () => ({
+  useThresholds: mocks.useThresholds,
+  useBatchUpdateThresholds: () => ({ mutateAsync: mocks.applyThresholds }),
+  thresholdsQueryKey: (scope: string, target: string) => [
+    'alerting:thresholds',
+    scope,
+    target,
   ],
 }));
 
@@ -59,6 +63,18 @@ const THRESHOLDS: Record<string, ListThresholdsResponse> = {
       },
     ],
   } as ListThresholdsResponse,
+  'service-1': {
+    thresholds: [
+      {
+        ruleId: 'rule-1',
+        paramName: 'threshold',
+        defaultValue: 80,
+        effectiveValue: 80,
+        isOverridden: false,
+        unit: 'PARAM_UNIT_PERCENTAGE',
+      },
+    ],
+  } as ListThresholdsResponse,
 };
 
 // A fresh object each call, as a real Grafana response is: the payload carries
@@ -76,14 +92,14 @@ let rulesLoading: boolean;
 
 // A fresh element tree per call: re-rendering the identical element object lets React
 // bail out, and these tests need the hooks re-read after a mock changes.
-let openNode: (node: AlertThresholdsNode) => void;
+let openTarget: (target: AlertThresholdsTarget) => void;
 
-// Holds the opened node the way the Nodes page does
+// Holds the opened target the way the Nodes and Services pages do
 const Harness = () => {
-  const [node, setNode] = useState<AlertThresholdsNode | null>(null);
-  openNode = setNode;
+  const [target, setTarget] = useState<AlertThresholdsTarget | null>(null);
+  openTarget = setTarget;
 
-  return <AlertThresholds node={node} onClose={() => setNode(null)} />;
+  return <AlertThresholds target={target} onClose={() => setTarget(null)} />;
 };
 
 const buildTree = () => (
@@ -98,8 +114,11 @@ const renderModal = () => {
   return { ...result, refresh: () => result.rerender(buildTree()) };
 };
 
-const openFor = (nodeId: string) =>
-  act(() => openNode({ nodeId, nodeName: nodeId }));
+const NODE: ThresholdScope = 'THRESHOLD_SCOPE_NODE';
+const SERVICE: ThresholdScope = 'THRESHOLD_SCOPE_SERVICE';
+
+const openFor = (id: string, scope: ThresholdScope = NODE) =>
+  act(() => openTarget({ scope, id, name: id }));
 
 const overrideInput = () =>
   screen.getAllByRole('spinbutton')[0] as HTMLInputElement;
@@ -112,10 +131,12 @@ beforeEach(() => {
   rulesLoading = false;
   mocks.applyThresholds.mockReset();
   mocks.applyThresholds.mockResolvedValue({});
-  mocks.useNodeThresholds.mockImplementation((nodeId: string) => ({
-    data: THRESHOLDS[nodeId],
-    isLoading: false,
-  }));
+  mocks.useThresholds.mockImplementation(
+    (_scope: ThresholdScope, target: string) => ({
+      data: THRESHOLDS[target],
+      isLoading: false,
+    })
+  );
   mocks.usePrometheusAlertRules.mockImplementation(() => ({
     data: rulesData,
     isLoading: rulesLoading,
@@ -153,7 +174,7 @@ describe('AlertThresholds', () => {
         { ...THRESHOLDS['node-1'].thresholds![0], ruleId: 'deleted-rule' },
       ],
     };
-    mocks.useNodeThresholds.mockImplementation(() => ({
+    mocks.useThresholds.mockImplementation(() => ({
       data: withDeletedRule,
       isLoading: false,
     }));
@@ -165,7 +186,7 @@ describe('AlertThresholds', () => {
   });
 
   it('shows an error instead of the empty state when the thresholds fail to load', () => {
-    mocks.useNodeThresholds.mockImplementation(() => ({
+    mocks.useThresholds.mockImplementation(() => ({
       data: undefined,
       isLoading: false,
       isError: true,
@@ -174,8 +195,8 @@ describe('AlertThresholds', () => {
     renderModal();
     openFor('node-1');
 
-    expect(screen.getByText(Messages.error)).toBeInTheDocument();
-    expect(screen.queryByText(Messages.empty)).not.toBeInTheDocument();
+    expect(screen.getByText(Messages.error(NODE))).toBeInTheDocument();
+    expect(screen.queryByText(Messages.empty(NODE))).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: Messages.actions.submit })
     ).toBeDisabled();
@@ -183,16 +204,18 @@ describe('AlertThresholds', () => {
 
   // A failed refetch keeps the last successful data, so rows are not empty here.
   it('disables Submit when a refetch fails after a successful load', () => {
-    mocks.useNodeThresholds.mockImplementation((nodeId: string) => ({
-      data: THRESHOLDS[nodeId],
-      isLoading: false,
-      isError: true,
-    }));
+    mocks.useThresholds.mockImplementation(
+      (_scope: ThresholdScope, target: string) => ({
+        data: THRESHOLDS[target],
+        isLoading: false,
+        isError: true,
+      })
+    );
 
     renderModal();
     openFor('node-1');
 
-    expect(screen.getByText(Messages.error)).toBeInTheDocument();
+    expect(screen.getByText(Messages.error(NODE))).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: Messages.actions.submit })
     ).toBeDisabled();
@@ -208,7 +231,7 @@ describe('AlertThresholds', () => {
 
     const refetched = structuredClone(THRESHOLDS['node-1']);
     refetched.thresholds![0].effectiveValue = 91;
-    mocks.useNodeThresholds.mockImplementation(() => ({
+    mocks.useThresholds.mockImplementation(() => ({
       data: refetched,
       isLoading: false,
     }));
@@ -274,5 +297,51 @@ describe('AlertThresholds', () => {
 
     expect(mocks.applyThresholds).toHaveBeenCalledTimes(1);
     expect(submit).toBeDisabled();
+  });
+
+  it('edits a service with service wording and scope', async () => {
+    renderModal();
+    openFor('service-1', SERVICE);
+
+    expect(mocks.useThresholds).toHaveBeenLastCalledWith(
+      SERVICE,
+      'service-1',
+      expect.objectContaining({ enabled: true })
+    );
+    expect(screen.getByText(Messages.title('service-1'))).toBeInTheDocument();
+
+    type('95');
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: Messages.actions.submit })
+      );
+    });
+
+    expect(mocks.applyThresholds).toHaveBeenCalledWith([
+      {
+        scope: SERVICE,
+        target: 'service-1',
+        ruleId: 'rule-1',
+        paramName: 'threshold',
+        value: 95,
+      },
+    ]);
+  });
+
+  it('tells a service with no overridable rules apart from a node', () => {
+    const empty: ListThresholdsResponse = { thresholds: [] };
+    mocks.useThresholds.mockImplementation(() => ({
+      data: empty,
+      isLoading: false,
+    }));
+
+    renderModal();
+    openFor('service-1', SERVICE);
+
+    expect(
+      screen.getByText(
+        'No alert rules support threshold overrides for this service.'
+      )
+    ).toBeInTheDocument();
   });
 });

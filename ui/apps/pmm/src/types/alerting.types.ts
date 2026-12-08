@@ -256,6 +256,8 @@ export interface Threshold {
   // Scope and target the winning override was set at; unspecified and empty when not overridden.
   scope?: ThresholdScope;
   target?: string;
+  // Scopes this parameter of this rule accepts overrides at.
+  allowedScopes?: ThresholdScope[];
 }
 
 export interface ListThresholdsResponse {
