@@ -18,17 +18,46 @@ const AUDIT_COLUMNS: MRT_ColumnDef<AuditRow>[] = [
     accessorKey: 'ts',
     header: Messages.audit.columns.ts,
     enableGlobalFilter: false,
+    size: 170,
+    grow: false,
     Cell: ({ row: { original } }) => formatTime(original.ts),
   },
-  { accessorKey: 'actor', header: Messages.audit.columns.actor },
-  { accessorKey: 'agent', header: Messages.audit.columns.agent },
-  { accessorKey: 'action', header: Messages.audit.columns.action },
-  { accessorKey: 'tool', header: Messages.audit.columns.tool },
-  { accessorKey: 'result', header: Messages.audit.columns.result },
+  {
+    accessorKey: 'actor',
+    header: Messages.audit.columns.actor,
+    size: 130,
+    grow: false,
+  },
+  {
+    accessorKey: 'agent',
+    header: Messages.audit.columns.agent,
+    size: 140,
+    grow: false,
+  },
+  {
+    accessorKey: 'action',
+    header: Messages.audit.columns.action,
+    size: 140,
+    grow: false,
+  },
+  {
+    accessorKey: 'tool',
+    header: Messages.audit.columns.tool,
+    size: 140,
+    grow: false,
+  },
+  {
+    accessorKey: 'result',
+    header: Messages.audit.columns.result,
+    size: 120,
+    grow: false,
+  },
   {
     accessorKey: 'detail',
     header: Messages.audit.columns.detail,
-    size: 360,
+    size: 300,
+    // the only growing column; the others stay at their fixed size
+    grow: true,
     Cell: ({ row: { original } }) =>
       original.detail.length > DETAIL_PREVIEW_LENGTH ? (
         <Tooltip title={original.detail}>
