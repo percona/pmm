@@ -14,7 +14,7 @@ import { useHaInfo } from 'hooks/api/useHA';
 import { useNodes, useRemoveNodes } from 'hooks/api/useNodes';
 import { useTableUrlState } from 'hooks/utils/useTableUrlState';
 import { enqueueSnackbar } from 'notistack';
-import { type FC, useMemo, useState } from 'react';
+import { type FC, useEffect, useMemo, useState } from 'react';
 import { DeleteModal } from 'components/delete-modal';
 import { DEFAULT_TABLE_OPTIONS } from 'lib/table.constants';
 import { TableMessages } from 'lib/table.messages';
@@ -23,6 +23,7 @@ import {
   INVENTORY_REFETCH_INTERVAL,
 } from '../Inventory.constants';
 import { Messages as InventoryMessages } from '../Inventory.messages';
+import { keepSelectableRows } from '../Inventory.utils';
 import { useIdColumnVisibility } from '../useIdColumnVisibility';
 import { NodeDetails } from './node-details';
 import {
@@ -48,6 +49,20 @@ export const Nodes: FC = () => {
     () => toNodeRows(data ?? [], ha.nodes),
     [data, ha.nodes]
   );
+
+  useEffect(
+    () =>
+      setRowSelection((selection) =>
+        keepSelectableRows(
+          selection,
+          nodes,
+          ({ nodeId }) => nodeId,
+          canRemoveNode
+        )
+      ),
+    [nodes]
+  );
+
   const { tableProps } = useTableUrlState({
     ...getUrlStateOptions('nodes'),
     additionalState: { rowSelection },

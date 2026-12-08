@@ -17,7 +17,7 @@ import {
   PMM_INVENTORY_SERVICES_PATH,
 } from 'lib/constants';
 import { enqueueSnackbar } from 'notistack';
-import { type FC, useState } from 'react';
+import { type FC, useEffect, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import type { ManagedAgent } from 'types/agent.types';
 import { OrgRole } from 'types/user.types';
@@ -30,9 +30,10 @@ import {
   INVENTORY_REFETCH_INTERVAL,
 } from '../Inventory.constants';
 import { Messages as InventoryMessages } from '../Inventory.messages';
-import { toLabelTags } from '../Inventory.utils';
+import { keepSelectableRows, toLabelTags } from '../Inventory.utils';
 import { AGENTS_COLUMNS } from './Agents.constants';
 import { Messages } from './Agents.messages';
+import { canRemoveAgent } from './Agents.utils';
 
 export const Agents: FC = () => {
   const { serviceId, nodeId } = useParams();
@@ -41,7 +42,9 @@ export const Agents: FC = () => {
     { refetchInterval: INVENTORY_REFETCH_INTERVAL }
   );
   const { data: service } = useService(serviceId);
-  const { data: node } = useNode(nodeId);
+  const { data: node } = useNode(nodeId, {
+    refetchInterval: INVENTORY_REFETCH_INTERVAL,
+  });
   const { mutateAsync: removeAgents } = useRemoveAgents();
   const [rowSelection, setRowSelection] = useState<MRT_RowSelectionState>({});
   const [agentsToDelete, setAgentsToDelete] = useState<ManagedAgent[]>([]);
@@ -49,6 +52,20 @@ export const Agents: FC = () => {
     ...getUrlStateOptions('agents'),
     additionalState: { rowSelection },
   });
+
+  useEffect(
+    () =>
+      setRowSelection((selection) =>
+        keepSelectableRows(
+          selection,
+          agents,
+          ({ agentId }) => agentId,
+          (agent) => canRemoveAgent(agent, node)
+        )
+      ),
+    [agents, node]
+  );
+
   const title = service
     ? Messages.serviceTitle(service.serviceName)
     : node && Messages.nodeTitle(node.nodeName);
@@ -100,7 +117,7 @@ export const Agents: FC = () => {
           data={agents}
           getRowId={({ agentId }) => agentId}
           noDataMessage={Messages.empty}
-          enableRowSelection
+          enableRowSelection={({ original }) => canRemoveAgent(original, node)}
           onRowSelectionChange={setRowSelection}
           renderDetailPanel={({ row: { original } }) =>
             toLabelTags(original.properties).length ? (
