@@ -30,6 +30,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -240,6 +241,7 @@ type gRPCServerDeps struct {
 	vmdb                      *victoriametrics.Service
 	vmalert                   *vmalert.Service
 	internalNodePrefixes      []string
+	protectedNodePrefixes     []string
 
 	omService *om.Service
 }
@@ -299,10 +301,14 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 	agentv1.RegisterAgentServiceServer(gRPCServer, agentgrpc.NewAgentServer(deps.handler))
 	agentpb.RegisterAgentServer(gRPCServer, agentgrpc.NewAgentPBServer(deps.handler))
 
-	nodesSvc := inventory.NewNodesService(deps.db, deps.agentsRegistry, deps.agentsStateUpdater, deps.vmdb, deps.grafanaClient)
+	nodesSvc := inventory.NewNodesService(
+		deps.db, deps.agentsRegistry, deps.agentsStateUpdater,
+		deps.vmdb, deps.grafanaClient, deps.protectedNodePrefixes,
+	)
 	agentsSvc := inventory.NewAgentsService(
 		deps.db, deps.agentsRegistry, deps.agentsStateUpdater,
 		deps.vmdb, deps.connectionCheck, deps.serviceInfoBroker, deps.agentService,
+		deps.protectedNodePrefixes,
 	)
 
 	mgmtBackupService := managementbackup.NewBackupsService(
@@ -326,6 +332,7 @@ func runGRPCServer(ctx context.Context, deps *gRPCServerDeps) {
 		deps.connectionCheck, deps.serviceInfoBroker, deps.vmdb,
 		deps.versionCache, deps.grafanaClient, v1.NewAPI(*deps.vmClient), mgmtServices,
 		deps.internalNodePrefixes,
+		deps.protectedNodePrefixes,
 		deps.ha.Params().Enabled,
 	)
 
@@ -818,6 +825,11 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		"Comma-separated list of Node name prefixes reserved for the internal infrastructure of this PMM deployment").
 		Envar("PMM_INTERNAL_NODE_NAME_PREFIXES").
 		String()
+	protectedNodePrefixesF := kingpin.Flag("protected-node-name-prefixes",
+		"Comma-separated list of Node name prefixes reserved for the Nodes this PMM deployment provisions for itself, "+
+			"which cannot be removed while their pmm-agent is connected. Implies the internal Node name prefixes").
+		Envar("PMM_PROTECTED_NODE_NAME_PREFIXES").
+		String()
 
 	supervisordConfigDirF := kingpin.Flag("supervisord-config-dir", "Supervisord configuration directory").Required().String()
 
@@ -939,15 +951,11 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	qanDB := ds.QanDBSelect
 	qanDB.DSN = chParams.URL().String()
 
-	vmURL, err := secrets.VMURL(*victoriaMetricsURLF)
-	if err != nil {
-		l.Fatalf("Cannot read credential %s: %s.", secrets.VMPassword, err)
-	}
-	ds.VM.Address = vmURL
+	ds.VM.Address = *victoriaMetricsURLF
 
 	vmParams, err := models.NewVictoriaMetricsParams(
 		models.BasePrometheusConfigPath,
-		vmURL,
+		*victoriaMetricsURLF,
 	)
 	if err != nil {
 		l.Panicf("cannot load victoriametrics params problem: %+v", err)
@@ -1100,7 +1108,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	actionsService := agents.NewActionsService(qanClient, agentsRegistry)
 
-	vmClient, err := metrics.NewClient(metrics.Config{Address: vmURL})
+	vmClient, err := metrics.NewClient(metrics.Config{Address: *victoriaMetricsURLF})
 	if err != nil {
 		l.Fatalf("Could not create Victoria Metrics client: %s", err)
 	}
@@ -1149,7 +1157,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 
 	dumpService := dump.New(db, &dump.URLs{
 		ClickhouseURL: chParams.URL().String(),
-		VMURL:         vmURL,
+		VMURL:         *victoriaMetricsURLF,
 	})
 
 	// Constructed ahead of serverParams so server.Server can hold it for the OpenManager enable/disable switch.
@@ -1309,6 +1317,10 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		return nil
 	}))
 
+	internalNodePrefixes := parseNodeNamePrefixes(*internalNodePrefixesF)
+	// Removing a Node of the internal infrastructure strands its pod all the same.
+	protectedNodePrefixes := append(slices.Clone(internalNodePrefixes), parseNodeNamePrefixes(*protectedNodePrefixesF)...)
+
 	wg.Go(func() {
 		runGRPCServer(ctx,
 			&gRPCServerDeps{
@@ -1328,11 +1340,12 @@ func main() { //nolint:gocognit,maintidx,cyclop
 				grafanaClient:             grafanaClient,
 				handler:                   agentsHandler,
 				ha:                        haService,
-				internalNodePrefixes:      parseNodeNamePrefixes(*internalNodePrefixesF),
+				internalNodePrefixes:      internalNodePrefixes,
 				jobsService:               jobsService,
 				minioClient:               minioClient,
 				pbmPITRService:            pbmPITRService,
 				platformClient:            platformClient,
+				protectedNodePrefixes:     protectedNodePrefixes,
 				schedulerService:          schedulerService,
 				server:                    server,
 				serviceInfoBroker:         serviceInfoBroker,

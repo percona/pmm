@@ -10,7 +10,7 @@ Before you start, ensure you have:
 - [PMM Client installed](../../install-pmm-client/index.md) and the nodes are registered with PMM Server.
 - admin privileges to install and configure PMM Client on the host.
 - preconfigured MongoDB user with appropriate monitoring privileges, or sufficient privileges to create the required roles and users.
-- MongoDB server version 6.0 or higher. PMM may work with MongoDB versions as old as 4.4, but we recommend using MongoDB 6.0+ for complete feature support.
+- MongoDB 6.0 or later, including 8.3. PMM may work with MongoDB 4.4 and 5.0, but we recommend MongoDB 6.0 or later for full feature support.
 
 ## Step 1: Set up MongoDB monitoring permissions
 
