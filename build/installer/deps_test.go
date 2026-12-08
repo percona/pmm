@@ -51,3 +51,22 @@ func TestWithoutCurlIfPresent(t *testing.T) {
 	assert.Equal(t, []string{"curl", "openssl"}, in)
 	assert.Contains(t, got, "openssl")
 }
+
+func TestMissingChoices(t *testing.T) {
+	t.Parallel()
+
+	installed := func(n string) bool { return n == "curl" || n == "libssl3t64" }
+	choices := [][]string{{"curl"}, {"tar"}, {"libssl3", "libssl3t64"}, {"libxml2", "libxml2-2"}}
+
+	assert.Equal(t, [][]string{{"tar"}, {"libxml2", "libxml2-2"}}, missingChoices(choices, installed))
+	assert.Empty(t, missingChoices([][]string{{"curl"}}, installed))
+}
+
+func TestMissingNames(t *testing.T) {
+	t.Parallel()
+
+	installed := func(n string) bool { return n == "tar" }
+
+	assert.Equal(t, []string{"zlib"}, missingNames([]string{"tar", "zlib"}, installed))
+	assert.Empty(t, missingNames([]string{"tar"}, installed))
+}

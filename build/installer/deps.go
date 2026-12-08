@@ -63,21 +63,34 @@ var debianPackages = [][]string{
 func (i *installer) installHostPackages() error {
 	switch i.facts.os.family() {
 	case familyRHEL:
+		packages := withoutCurlIfPresent(missingNames(rhelPackages, rpmInstalled))
+		if len(packages) == 0 {
+			i.l.Info("All host packages are already installed")
+			return nil
+		}
+
 		tool := "dnf"
 		_, err := exec.LookPath(tool)
 		if err != nil {
 			tool = "yum"
 		}
 
-		return i.run(tool, append([]string{"-y", "install"}, withoutCurlIfPresent(rhelPackages)...)...)
+		return i.run(tool, append([]string{"-y", "install"}, packages...)...)
 
 	case familyDebian:
+		// A host with a half-configured package makes every apt-get run fail, so apt is left alone when it has nothing to do.
+		missing := missingChoices(debianPackages, debInstalled)
+		if len(missing) == 0 {
+			i.l.Info("All host packages are already installed")
+			return i.ensureEnglishLocale()
+		}
+
 		err := i.run("apt-get", "update")
 		if err != nil {
 			return err
 		}
 
-		packages, err := resolveDebianPackages(debianPackages, aptHasCandidate)
+		packages, err := resolveDebianPackages(missing, aptHasCandidate)
 		if err != nil {
 			return err
 		}
@@ -93,6 +106,45 @@ func (i *installer) installHostPackages() error {
 	}
 
 	return fmt.Errorf("no package manager known for %s", i.facts.os.PrettyName)
+}
+
+// missingNames returns the packages that are not installed.
+func missingNames(names []string, installed func(string) bool) []string {
+	var missing []string
+
+	for _, n := range names {
+		if !installed(n) {
+			missing = append(missing, n)
+		}
+	}
+
+	return missing
+}
+
+// missingChoices returns the entries none of whose names is installed.
+func missingChoices(choices [][]string, installed func(string) bool) [][]string {
+	var missing [][]string
+
+	for _, names := range choices {
+		if !slices.ContainsFunc(names, installed) {
+			missing = append(missing, names)
+		}
+	}
+
+	return missing
+}
+
+func rpmInstalled(name string) bool {
+	return exec.CommandContext(context.Background(), "rpm", "-q", "--quiet", name).Run() == nil //nolint:gosec
+}
+
+func debInstalled(name string) bool {
+	out, err := exec.CommandContext(context.Background(), "dpkg-query", "-W", "-f=${Status}", name).Output() //nolint:gosec
+	if err != nil {
+		return false
+	}
+
+	return strings.HasSuffix(string(out), " installed") && strings.HasPrefix(string(out), "install ")
 }
 
 // withoutCurlIfPresent leaves curl out when the host has one. On RHEL the stock curl-minimal conflicts with the curl package.
