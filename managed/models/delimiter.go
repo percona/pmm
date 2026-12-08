@@ -31,10 +31,7 @@ var pairs = []DelimiterPair{
 	{Left: "<%", Right: "%>"},
 }
 
-// TemplateDelimsPair returns a pair of safe template delimiters that are not present in any given string.
-// It prefers the predefined pairs; if all of them collide with the given strings, it falls back to
-// longer delimiters built by repeating the brackets of a predefined pair (e.g. "{{{" and "}}}").
-// A run longer than every given string cannot be present in any of them, so this always succeeds.
+// TemplateDelimsPair returns template delimiters absent from all given strings, falling back to repeated brackets when every predefined pair collides.
 func TemplateDelimsPair(str ...string) DelimiterPair {
 	for _, p := range pairs {
 		if !delimsPresent(p, str) {
