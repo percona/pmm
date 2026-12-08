@@ -3,44 +3,62 @@
 !!! warning "Technical Preview"
     Real-time Query Analytics for PostgreSQL is in [Technical Preview](../../reference/glossary.md#technical-preview) and is subject to change. Use it for testing and feedback, not on production or business-critical systems.
 
-While [Query Analytics (QAN) Stored metrics](../qan/QAN-stored-metrics.md) capture queries after they complete, Real-time Query Analytics (RTA) shows you what your PostgreSQL server is executing right now — including which sessions are waiting on a lock, and which session holds it.
+Use Real-time Query Analytics (RTA) to see what your PostgreSQL services are doing right now. RTA shows the sessions that are running, including the ones waiting for a lock and the sessions holding those locks.
 
-This is the view you want during an incident. A runaway `UPDATE`, a migration stuck behind a forgotten transaction, a pile-up of sessions queued behind a single row: QAN shows none of it until the queries finish, and a cancelled query never reaches QAN at all.
+RTA also supports MongoDB and MySQL, but shows different data for them. For those services, follow the [MongoDB instructions](QAN-realtime-analytics.md) or the [MySQL instructions](QAN-realtime-analytics-mysql.md) instead.
 
-RTA reads `pg_stat_activity`, updates every 1-5 seconds and keeps data in memory only. Use the **Pause** button to freeze the view for investigation or to export a snapshot.
+## Choose between RTA and QAN
+
+Use RTA when you're troubleshooting a problem as it happens. For example, if a table seems frozen, RTA shows the stuck query and what's blocking it. The blocker is often a forgotten open transaction or a runaway `UPDATE`.
+
+[Query Analytics (QAN)](../qan/QAN-stored-metrics.md) works differently. It stores metrics for queries after they finish, so you can find slow, frequent or resource-intensive queries and spot trends over time. A query that's still running, or that's cancelled before it finishes, never shows up in QAN.
 
 ## Prerequisites
 
-### Service requirements
-
-RTA requires at least one PostgreSQL service monitored by PMM. If you haven't set this up yet, see [Connect PostgreSQL databases to PMM](../../install-pmm/install-pmm-client/connect-database/postgresql.md).
-
-You need:
-
-- **PMM Client 3.12.0 or later** on the host that monitors the service: the host where you ran `pmm-admin add` for it, or PMM Server for a service added in the PMM UI. Run `pmm-admin status` there to check.
-- **A monitoring user that can see every session.** RTA reuses the credentials of the service's PostgreSQL exporter or QAN agent. A superuser, which PMM recommends for the monitoring account, sees every session. Any other monitoring user must be a member of `pg_monitor` or `pg_read_all_stats`:
-
-    ```sql
-    GRANT pg_monitor TO pmm;
-    ```
-
-    Without it, PostgreSQL hides other users' sessions from the monitoring user, and RTA shows only the monitoring user's own sessions. A warning above the live table says so.
-
-RTA does not need `pg_stat_statements` or `pg_stat_monitor`. The PostgreSQL service that PMM Server uses for its own data, `pmm-server-postgresql`, is not offered for RTA: it holds PMM's own sessions and queries, not your application's.
-
-### PostgreSQL versions
+### Check that your server is supported
 
 RTA works with PostgreSQL 12 and later. Some details depend on the version:
 
 | Detail | PostgreSQL 12 | PostgreSQL 13 | PostgreSQL 14 and later |
 | ------ | ------------- | ------------- | ----------------------- |
-| **Query ID** in the **Details** tab | **Unavailable** | **Unavailable** | Shown when `compute_query_id` is enabled |
+| **Query ID** in the **Details** tab | Shows **Unavailable** | Shows **Unavailable** | Shown when `compute_query_id` is enabled |
 | How long a blocked session has waited, in the **Blocked by** pane | Not shown | Not shown | Shown |
 | Lock waits of parallel workers, shown on the session that started the query | Not shown | Shown | Shown |
 
-### Role requirements
+### Check the service requirements
 
-Starting and stopping RTA sessions requires the **Admin** role. Users with other roles have View-only access to sessions that an Admin has already started. For details, see [Standard role permissions](../../admin/roles/index.md).
+RTA needs at least one PostgreSQL service monitored by PMM. If you haven't set one up yet, [connect PostgreSQL to PMM](../../install-pmm/install-pmm-client/connect-database/postgresql.md).
+
+You need:
+
+- **PMM Client 3.12.0 or later** on the host that monitors the service. That's the host where you ran `pmm-admin add`, or PMM Server for a service added in the PMM UI. To check the version, run `pmm-admin status` there.
+- **A monitoring user that can see every session.** RTA reuses the credentials of the service's PostgreSQL exporter or QAN agent. A superuser sees every session. Any other monitoring user needs `pg_monitor` or `pg_read_all_stats`:
+
+    ```sql
+    GRANT pg_monitor TO pmm;
+    ```
+
+    Without it, RTA shows only the monitoring user's own sessions, and a warning above the live table says so.
+
+RTA doesn't need `pg_stat_statements` or `pg_stat_monitor`. PMM Server's own PostgreSQL service, `pmm-server-postgresql`, isn't offered for RTA, because its sessions are PMM's, not your application's.
+
+### Check your role
+
+Starting and stopping RTA sessions requires the **Admin** role. Users with other roles can view sessions that an Admin has already started.
+
+To check what each role can do, [review the standard role permissions](../../admin/roles/index.md).
+
+### Review privacy implications
+
+RTA displays query text as PostgreSQL reports it, which may include:
+
+- literal values in `WHERE` clauses and `INSERT` or `UPDATE` statements
+- credentials passed inside a query, such as a password in `ALTER ROLE`
+- personal or confidential data used in query conditions
+
+Any PMM user who can open the **Query Analytics > Real-time** page can see this data. Consider your security requirements before you use RTA in production.
+
+RTA displays what the server returns and exposes nothing beyond what `pg_stat_activity` already shows the monitoring user. Connection credentials and TLS material are redacted.
 
 ## Start an RTA session
 
@@ -48,109 +66,166 @@ To start monitoring a PostgreSQL service:
 {.power-number}
 
 1. Go to **Query Analytics** in the sidebar.
-2. Select the **Real-time** tab. If sessions are already running, the tab opens the sessions list: click **+ New session** there.
-3. Select a PostgreSQL service from the **Cluster/Service** drop-down and click **Start session**. The drop-down groups services by technology, and the services of a cluster under its name.
+2. Select the **Real-time** tab. If sessions are already running, the tab opens the sessions list. Click **+ New session** there.
+3. Select a PostgreSQL service from the **Cluster/Service** drop-down and click **Start session**. The drop-down groups services by database type, and the services of a cluster under the cluster's name:
 
     ![Cluster/Service drop-down with PostgreSQL services grouped by cluster](../../images/RTA_PostgreSQL_select_service.png)
 
-4. The **Real-time sessions** list opens. To open the live query table, click the session's name in the **Session** column.
+    The **Real-time sessions** list opens, with a row for each session you started.
 
-The live query table updates automatically.
+4. To open the live query table, click the session's name in the **Session** column. The table starts updating automatically.
+5. (Optional) To watch more services at once, for example a primary and its replicas, select all of them in step 3. To add a service later, click **All sessions**, then **+ New session**.
 
-To watch several services at once, for example a primary and its replicas during the same incident, select all of them in step 3. To add a service later, click **All sessions**, then **+ New session**. The view shows one technology at a time, so you can't combine PostgreSQL services with MongoDB or MySQL services in one view.
+The view shows one database type at a time, so you can't combine PostgreSQL services with MongoDB or MySQL services in it.
 
-## Read the overview
+## Find sessions that need attention
 
-Each row is one client session that is running a query or holds a transaction open, with the longest-running sessions first. Idle sessions outside a transaction are not listed. A parallel query is listed once, under the session that started it, which on PostgreSQL 13 and later also shows the lock waits of its parallel workers.
+When something is slow or stuck, start with the live query table. It lists the sessions that are running a query or holding a transaction open, with the longest-running ones at the top. Idle sessions outside a transaction aren't listed:
 
 ![RTA overview for a PostgreSQL service, with Blocked by and idle in transaction labels](../../images/RTA_PostgreSQL_overview.png)
 
-The default columns are:
+To find the sessions behind your problem:
+{.power-number}
 
-| Column | Meaning |
-| ------ | ------- |
-| **Query text** | The query as `pg_stat_activity` reports it, with SQL syntax highlighting. For a session idle in transaction, this is the last query it ran |
-| **Host** | The service the session is running on |
-| **Operation ID** | The backend process ID (`pid`) — the value you pass to `pg_cancel_backend()` and `pg_terminate_backend()` |
-| **Elapsed time** | How long the query has been running, for example `1.500 s`. For a session idle in transaction, how long its transaction has been open. Below 10 seconds the value has three decimals; from 10 seconds on, it is in whole seconds |
+1. Start at the top of the table. A session with a high **Elapsed time** has been running for a long time and is a likely cause. For a session idle in transaction, **Elapsed time** is how long its transaction has been open.
+2. Look for an **idle in transaction** label. Such a session runs nothing, but it keeps every lock its transaction took, which makes it the most common cause of a lock pile-up.
+3. Look for a **Blocked by** label. It means that the session is waiting for a lock. To find what's holding it, see [Find out what is blocking a query](#find-out-what-is-blocking-a-query).
+4. If you're watching several services, check **Host** to see which one the session is running on.
+5. To see which database and user the session belongs to, click :material-view-column: **Show/Hide columns** and add the **Database** and **User** columns.
+6. When you've found the session, [investigate it](#investigate-a-query). If it has to stop right away, [stop it](#stop-a-problematic-query).
 
-A session that is idle in transaction carries an **idle in transaction** label. Such a session runs nothing, but it keeps every lock its transaction took, which makes it the most common cause of a lock pile-up.
+A parallel query is listed once, under the session that started it. On PostgreSQL 13 and later, that row also shows the lock waits of its parallel workers.
 
-Click :material-view-column: **Show/Hide columns** to add **Database** and **User**. **Elapsed time** stays pinned to the right edge so it remains visible while you scroll.
+### Narrow down the sessions
 
-State, wait event, application name, query ID and the transaction start time are not table columns. To see them, click the row and open the **Details** tab.
+On a busy server, the live query table can list many sessions at once. To narrow it down to the ones behind your problem:
+{.power-number}
 
-!!! note ""
-    **Operation ID is the backend process ID, not a per-query identifier.** Consecutive queries on the same connection share it.
+1. If several sessions are running, select only the services you're investigating in **Cluster/Service**.
+2. If you're investigating a lock problem, turn on **Blocked only**. The count next to the toggle shows how many sessions are waiting. Sessions that RTA couldn't judge stay visible, so you don't miss one.
+3. To find specific queries, click :material-filter-variant: **Show/Hide filters** and filter by query text, host, database, user, or a **Min** and **Max** elapsed time. To match several databases or users, separate them with commas.
 
-### Filter the view
+The **Hide transaction control** toggle is available only for MySQL. On PostgreSQL, a session idle in transaction is often listed by its last query, such as `BEGIN`. Hiding it would hide the session that holds the lock.
 
-The toolbar has the following filters:
+### Pause the view
 
-- **Blocked only** — show just the sessions that are waiting on a lock. The count next to the toggle tells you how many there are without filtering. Sessions that RTA could not judge stay visible when the filter is on, so a session that may be waiting is never hidden.
-- **Cluster/Service** — narrow to specific services when several sessions are running.
-- :material-filter-variant: **Show/Hide filters** — filter the rows by query text, host, database or user, or by a **Min** and **Max** elapsed time. In the **Database** and **User** filters, separate several values with commas to match any of them.
+If a query you want to check keeps moving or disappears on the next refresh, pause the view:
+{.power-number}
 
-The **Hide transaction control** toggle that RTA offers for MySQL is not available for PostgreSQL. A session idle in transaction is often listed by its last query, which can be `BEGIN`, and hiding it would hide the session that holds the lock.
+1. Click **Pause**. The view stops updating, but PMM Client keeps collecting in the background.
+2. Check the sessions you need. To see the latest data without resuming live updates, click :material-refresh: **Refresh**. To keep a copy of what you see, [export it](#export-rta-data).
+3. To go back to live updates, click **Resume**.
 
 ### Control the refresh rate
 
-Use **Auto-refresh** to adjust how often the view updates, from 1 to 5 seconds. The default is 2 seconds. The refresh rate only controls how often your browser reads the data that PMM Server already holds, so a faster refresh adds no load to your database.
+Use **Auto-refresh** to adjust how often the view updates, from 1 to 5 seconds. The default is 2 seconds. A faster refresh adds no load to your database, because it only sets how often your browser reads data that PMM Server already holds.
 
-The PMM Client queries the database every 2 seconds. For PostgreSQL, this collect interval can't be changed.
+PMM Client reads sessions from the database every 2 seconds, and you can't change this interval for PostgreSQL. Its query starts with `WITH pmm_agent_rta AS`. Query Analytics and the live table leave it out, so it doesn't show up as part of your workload.
 
-RTA's own polling query starts with `WITH pmm_agent_rta AS` and is left out of Query Analytics for the service, so it doesn't appear as part of your workload. The live table leaves it out too, also when RTA watches several services of one server, such as its TCP and socket services.
+## Investigate a query
 
-### Pause the stream
+The **Details** tab of a session shows where its query comes from and what the session is doing:
 
-Click **Pause** to freeze the current view so a query doesn't disappear on the next refresh. The agent keeps collecting in the background, and **Auto-refresh** shows **OFF**. Pausing also shows two buttons next to **Resume**:
+![Details tab of a running query, with its state, wait event, application name, query ID and transaction start time](../../images/RTA_PostgreSQL_details.png)
 
-- :material-refresh: **Refresh** reads the latest data once, without resuming live updates. It's an icon button: hover over it to see its name.
-- **Export** downloads the current view. See [Export RTA data](#export-rta-data).
+To check a session:
+{.power-number}
 
-Opening a row also pauses the view, and closing the **Details** pane resumes live updates if they were running when you opened it. The pane covers the toolbar, so it has its own :material-refresh: **Refresh** button next to the previous and next arrows. The pane shows the session as it was when you opened it: **Refresh** checks whether the query is still running and updates the list that the arrows move through. To see newer values, close the pane and open the row again.
+1. Click the session's row. The view pauses while the pane is open, and the **Details** tab shows the session as it was when you clicked it. If live updates were running, they resume when you close the pane.
+2. To check whether the query is still running, click :material-refresh: **Refresh** in the pane.
+3. To see newer values, close the pane and click the row again.
+
+### Find out who sent a query
+
+Stopping a problem query helps only until it runs again. To fix it at the source, find the application or person behind it:
+{.power-number}
+
+1. In the session's **Details** tab, check **Client app name**, **User name** and **Client address** to find the application and host that sent the query. **Client app name** is the `application_name` that the client sets when it connects.
+2. Check **Database name** to see which database the query affects.
+
+### Spot waits and long transactions
+
+To find out what a session is doing, check these fields in its **Details** tab:
+
+| Field | What it tells you |
+| ----- | ----------------- |
+| **State** | The session's state in `pg_stat_activity`, such as `active` or `idle in transaction` |
+| **Wait event** | What the session waits for, as `wait_event_type: wait_event`. Shows **Unavailable** when the session isn't waiting |
+| **Transaction start time** | When the session's transaction began. A transaction that stays open holds its locks and keeps `VACUUM` from removing dead rows |
+| **Query ID** | PostgreSQL's query identifier, the same value as `queryid` in `pg_stat_statements` |
+
+For example, a **Wait event** of `Lock: transactionid` means that the session waits for another transaction's row lock. `IO: DataFileRead` means that it reads from disk.
+
+PostgreSQL sets the **Query ID** on PostgreSQL 14 and later when `compute_query_id` is enabled, which is the default when `pg_stat_statements` is loaded. A query that's still waiting for a lock on a table it reads has no query ID yet, so the field shows **Unavailable**.
+
+### See the full text of a long query
+
+If a query has a **Truncated** label, RTA shows only its beginning, because PostgreSQL keeps only the first 1024 bytes of a query by default. To see more of long queries:
+{.power-number}
+
+1. In the PostgreSQL configuration, raise `track_activity_query_size`.
+2. Restart the server, because you can't change this setting while it's running.
+
+### View raw data
+
+The raw data is the complete `pg_stat_activity` row for the session. Use it to confirm exactly what the server reported, or to find a value that the **Details** tab doesn't show, such as `backend_start` or `backend_xid`.
+
+To view it, click the session's row and open the **Raw data** tab.
 
 ## Find out what is blocking a query
 
-This is what RTA is for. A session waiting on a lock carries a **Blocked by** badge naming the session holding it up. Click the row to open the **Details** tab and see the full picture:
+When a session is waiting for a lock, it has a **Blocked by** label that names the root blocker by its process ID. The root blocker is the session at the head of the chain: it isn't waiting for anything, and it's the one to resolve.
+
+The **Details** tab of a blocked session shows its blocker:
 
 ![Details tab of a blocked session, showing the blocker's last query, its state and user, how long the session has waited, and the transaction queued ahead of it with its state, transaction age and statement](../../images/RTA_PostgreSQL_blocked_by.png)
 
-| Field | Meaning |
-| ----- | ------- |
-| **Blocked by** | The process ID of the session at the head of the chain, or the number of sessions holding the lock independently, and how long this session has been waiting |
-| **Blocker's statement** | What the blocking session is running. When the blocker is idle, this is the last query it ran, which is often, but not always, the query that took the lock: an earlier query in the same transaction may have taken it |
-| **Blocker state** | The blocker's state, such as `active` or `idle in transaction`, with how long its transaction has been open. For a background process that reports no state, its backend type |
-| **Blocker user** | Who owns the blocking session |
+To find the root blocker:
+{.power-number}
 
-RTA asks PostgreSQL which sessions block each waiting session with `pg_blocking_pids()`, and follows the chain to its head. The **Blocked by** badge and the pane name the session at the head of the chain: it is not itself waiting on anything, and it is the one to resolve. Sessions queued for the same lock ahead of this one are listed under **more transactions ahead**, each with its state, how long its transaction has been open and its statement. They clear on their own once the head of the chain is resolved. When several sessions hold the lock independently, the badge shows a number of transactions instead of a process ID, and the pane shows one of them and lists the others under **more transactions holding it independently**, each marked **Root**. The waiting session stays blocked until all of them are resolved.
+1. Click the row of a session with a **Blocked by** label to open its **Details** tab.
+2. Check **Blocked by**. It shows the root blocker's process ID and, on PostgreSQL 14 and later, how long this session has waited.
+3. Check the sessions listed under **more transactions ahead**. They're queued for the same lock, and they clear on their own once the root blocker releases it.
 
-Only waits on heavyweight locks, the locks that `pg_locks` shows, have a blocker. A session waiting on I/O, a lightweight lock or a client is not blocked by another session: the **Wait event** field in the **Details** tab shows what it waits for.
+If the label shows a number of transactions instead of a process ID, several sessions hold the lock independently. The pane shows one of them and lists the others under **more transactions holding it independently**, each marked **Root**. The waiting session stays blocked until you resolve all of them.
 
-### Who holds the lock
+Only waits on heavyweight locks, the locks that `pg_locks` shows, have a blocker. If a waiting session has no **Blocked by** label, see [A waiting query has no Blocked by label](#a-waiting-query-has-no-blocked-by-label).
 
-What releases the lock depends on the blocker's state:
+### Find out why the blocker holds the lock
 
-- **`active`** — the blocker is still running a query. A lock its transaction took is released when the transaction ends.
-- **`idle in transaction`** — the blocker opened a transaction and stopped sending queries. Committing or rolling back that transaction releases the locks it took. Until then, every lock the transaction took stays held.
-- **`idle`** — the blocker is outside any transaction, so it holds a session-level lock, such as an advisory lock from `pg_advisory_lock()`. Committing or rolling back does not release it. Calling `pg_advisory_unlock()` in that session once for each time it took the lock, or ending the session, does.
-- **`prepared transaction`** — a transaction prepared with `PREPARE TRANSACTION` holds the lock and belongs to no session, so the badge reads **Blocked by a prepared transaction** and the CSV export gives it process ID `0`. Find it in `pg_prepared_xacts` and run `COMMIT PREPARED` or `ROLLBACK PREPARED` with its `gid`.
+Before you end a blocking session, check what it's doing, so you know whether it's safe to end it and who to contact about it. To find out:
+{.power-number}
 
-An `active` or `idle in transaction` session can hold a session-level lock too, such as an advisory lock. Ending its transaction does not release that lock: only releasing it in that session, for example with `pg_advisory_unlock()`, or ending the session does.
+1. Click the row of the blocked session to open its **Details** tab.
+2. Check **Blocker state**, such as `active` or `idle in transaction`. It also shows how long the blocker's transaction has been open. For a background process that reports no state, it shows the backend type.
+3. Check **Blocker's statement**. For an idle blocker, this is the last query it ran. That's usually the one that took the lock, but an earlier query in the same transaction may have taken it instead.
+4. Check **Blocker user** to find out who owns the blocking session.
+
+### Get the waiting sessions running again
+
+Waiting sessions continue as soon as the root blocker releases its lock. How to release it depends on **Blocker state**:
+
+| Blocker state | To release the lock |
+| ------------- | ------------------- |
+| `active` | The blocker is still running a query. Its transaction releases its locks when it ends. |
+| `idle in transaction` | Commit or roll back the blocker's transaction. Until then, it keeps every lock it took. |
+| `idle` | The blocker holds a session-level lock, such as an advisory lock. Call `pg_advisory_unlock_all()` in that session, or end the session. |
+| `prepared transaction` | The label reads **Blocked by prepared transaction**. Find the transaction in `pg_prepared_xacts`, then run `COMMIT PREPARED` or `ROLLBACK PREPARED` with its `gid`. |
+
+An `active` or `idle in transaction` blocker can also hold a session-level lock. Ending its transaction doesn't release that lock: release it in that session, or end the session:
 
 ![Blocker panel for a session waiting on an advisory lock held by an idle session](../../images/RTA_PostgreSQL_advisory_lock.png)
 
-### Stop a problematic query
+If you can't release the lock from the application, [stop the root blocker](#stop-a-problematic-query) instead.
 
-!!! caution "Caution"
-    Ending a session rolls back its open transaction. Use carefully, especially for writes.
+## Stop a problematic query
 
-To stop a query:
+Ending a session rolls back its open transaction, so be careful, especially with writes. To stop a query:
 {.power-number}
 
 1. Click the row to open the **Details** tab.
-2. Copy the **Operation ID**.
-3. Connect to your PostgreSQL instance and run one of the following functions:
+2. Copy the **Operation ID**. It's the backend process ID, `pid`, so consecutive queries on the same connection have the same ID.
+3. Connect to your PostgreSQL instance and run one of these functions:
 
     ```sql
     -- Cancel the running query and keep the session
@@ -159,39 +234,11 @@ To stop a query:
     SELECT pg_terminate_backend(<operation_id>);
     ```
 
-To clear a lock pile-up, end the root blocker, the session at the head of the chain, rather than the sessions queued behind it. A blocker that is idle in transaction runs no query to cancel, so end its session with `pg_terminate_backend()`.
-
-## Investigate a query
-
-Click a row to open its **Details** tab. It shows where the query comes from and what the session is doing:
-
-![Details tab of a running query, with its state, wait event, application name, query ID and transaction start time](../../images/RTA_PostgreSQL_details.png)
-
-### Trace it to its source
-
-In the **Details** tab, **Client app name**, **User name** and **Client address** identify which application or host sent the query. **Client app name** is the `application_name` that the client sets when it connects. **Database name** tells you which database is affected.
-
-### Spot waits and long transactions
-
-**State** is the session's state in `pg_stat_activity`. **Wait event** shows what the session is waiting for, as `wait_event_type: wait_event`, for example `Lock: transactionid` for a session waiting on another transaction's row lock, or `IO: DataFileRead` for a session reading from disk. It shows **Unavailable** when the session is not waiting.
-
-**Transaction start time** shows when the session's transaction began. A transaction that stays open for long holds its locks and keeps `VACUUM` from removing dead rows.
-
-**Query ID** is PostgreSQL's query identifier, the same value as `queryid` in `pg_stat_statements`. PostgreSQL sets it on PostgreSQL 14 and later when `compute_query_id` is enabled, which is the default when `pg_stat_statements` is loaded. PostgreSQL computes it only after it has opened the tables a query reads, so a query that is still waiting for a lock on one of them has none yet. Without a query ID, the field shows **Unavailable**.
-
-### Long queries are truncated
-
-PostgreSQL keeps only the first `track_activity_query_size` bytes of a query, 1024 by default. A query that was cut short carries a **Truncated** label in the table, in the **Details** tab and in the blocker's statement. To see longer queries, raise `track_activity_query_size` in the PostgreSQL configuration and restart the server, because the setting can't be changed at runtime.
-
-### View raw data
-
-The **Raw data** tab shows the complete `pg_stat_activity` row for the session, exactly as the server reported it — including fields not surfaced in **Details**, such as `backend_start`, `state_change` and `backend_xid`. Use it when you need something RTA does not display, or to confirm what the server actually said.
+To clear a lock pile-up, end the **Root** blocker, not the sessions queued behind it. A root blocker that's idle in transaction runs no query to cancel, so end its session with `pg_terminate_backend()`.
 
 ## Export RTA data
 
-You can export a snapshot of the current view to CSV. This is useful for capturing queries that are still in progress and may never appear in QAN — a long-running query that is cancelled before it completes never reaches QAN, because QAN only records queries that finish.
-
-The **Export** button is hidden while auto-refresh is active and appears once you pause.
+You can export a snapshot of the current view to CSV. This captures queries that are still running and may never appear in QAN. For example, a long-running query that's cancelled before it finishes never reaches QAN, because QAN only records queries that finish.
 
 To export the current view:
 {.power-number}
@@ -201,58 +248,69 @@ To export the current view:
 3. Apply any filters or sort order you want reflected in the export.
 4. Click **Export**.
 
-The export includes all records across all pages, respects active filters and sort order, and is saved as `postgresql_rta_export_{timestamp}.csv`. The `operation_id` column holds the backend process ID, and `pg_query_id` holds PostgreSQL's query identifier. `query_text_truncated` says whether the query text was cut short. When one session is blocking a query, `blocking_conn_id` and `blocking_query` name it, and `blocking_query_truncated` says whether its query text was cut short. A negative `pg_query_id` is written with a leading apostrophe (`'`), so that spreadsheet applications don't read it as a formula.
+The export includes all records across all pages and is saved as `postgresql_rta_export_{timestamp}.csv`.
+
+The file also includes these additional columns:
+
+- `operation_id`: the backend process ID
+- `pg_query_id`: PostgreSQL's query identifier. A negative value starts with an apostrophe, `'`, so that spreadsheet applications don't read it as a formula.
+- `query_text_truncated`: whether the query text was cut short
+- `blocking_conn_id` and `blocking_query`: the session blocking the query, when one session blocks it. For a prepared transaction, `blocking_conn_id` is `0`.
+- `blocking_query_truncated`: whether the blocking query's text was cut short
+
+## Stop an RTA session
+
+Each running session adds load to the monitored database and to PMM Server, so stop sessions you no longer need.
+
+Click **All sessions** in the **Real-time** view. To stop one session, click **Stop** next to it. To stop several, select them and click **Stop selected**, or click **Stop all**.
 
 ## Known limitations
 
-RTA for PostgreSQL has the following limits:
+RTA for PostgreSQL has these limits:
 
-- **The collect interval is fixed at 2 seconds.** PostgreSQL RTA agents can't be added or changed with `pmm-admin`. Start and stop sessions from the **Real-time** tab or the API.
-- **At most 1000 sessions are listed**, the longest-running first. The PMM Client logs a warning when more sessions are active.
-- **Large lock pile-ups are described in part.** RTA bounds the blocker information it collects, because a session queued for a lock lists every session queued ahead of it. During a very large pile-up some blocked sessions show only the root of their chain, or no blockers at all, and the PMM Client logs a warning. Such sessions stay visible when **Blocked only** is on.
-- **A finished query can stay in the view for up to about 30 seconds on an idle server.** The PMM Client sends no update while nothing is running, so the last snapshot stays visible until the data expires.
-
-## Privacy considerations
-
-!!! caution "Sensitive data may be visible"
-
-    RTA displays query text as PostgreSQL reports it, which may include:
-
-    - literal values in `WHERE` clauses and `INSERT`/`UPDATE` statements
-    - credentials passed inside a query, such as a password in `ALTER ROLE`
-    - personal or confidential data used in query conditions
-
-    This data is visible to any PMM user who can access the QAN Real-time page. Consider your security requirements before enabling RTA in production.
-
-RTA displays what the server returns and exposes nothing beyond what `pg_stat_activity` already provides to the monitoring user. Connection credentials and TLS material are redacted.
+- **You can't manage PostgreSQL RTA with `pmm-admin`.** Start and stop sessions from the **Real-time** tab or the [Real-time Analytics API](https://percona-pmm.readme.io/reference/real-time-analytics).
+- **The collect interval is fixed at 2 seconds.**
+- **At most 1000 sessions are listed**, the longest-running ones first. PMM Client logs a warning when more sessions are active.
+- **A finished query can stay in the view for up to about 30 seconds on an idle server.** PMM Client sends no update while nothing runs, so the last snapshot stays until the data expires.
 
 ## Troubleshooting
 
 ### Session won't start
 
-Check each requirement:
+When a session can't start, its status shows **Error**, and the Real-time view shows the reason instead of an empty table. To fix it:
+{.power-number}
 
-- **PMM Client version**: 3.12.0 or later. Run `pmm-admin status` on the host that monitors the service. A service monitored by an older PMM Client does not appear in the **Cluster/Service** drop-down.
-- **Connection**: RTA connects with the credentials of the service's PostgreSQL exporter or QAN agent, so the exporter must be able to connect.
-- **Admin role**: only users with the **Admin** [role](../../admin/roles/index.md) can start or stop sessions.
-
-If a session can't start, its status shows **Error**. Hover over the status in the sessions list to see the reason: PMM could not connect to PostgreSQL, or the server could not run the RTA query. The Real-time view shows the same reason instead of an empty table.
+1. In the sessions list, hover over the **Error** status to see the reason. Either PMM couldn't connect to PostgreSQL, or the server couldn't run the RTA query.
+2. Check the PMM Client version: run `pmm-admin status` on the host that monitors the service. If PMM Client is older than 3.12.0, upgrade it. A service with an older PMM Client doesn't appear in the **Cluster/Service** drop-down.
+3. Check that the service's PostgreSQL exporter can connect, because RTA uses its credentials.
+4. Check your role: only users with the **Admin** [role](../../admin/roles/index.md) can start or stop sessions. If you're not an Admin, ask one to start the session.
+5. Start the session again.
 
 ### Other users' sessions are missing
 
-The monitoring user is not a superuser and not a member of `pg_read_all_stats`, so PostgreSQL shows it only its own sessions. The session still starts, and the live table shows the warning above the list. The session's status in the sessions list carries a warning icon too: hover over it to see the same warning.
+If the live table shows only the monitoring user's own sessions, the monitoring user isn't a superuser or a member of `pg_read_all_stats`. The session still starts, but a warning appears above the live table and on the session's status in the sessions list:
 
 ![Sessions list with a running PostgreSQL session and its warning in the tooltip](../../images/RTA_PostgreSQL_session_warning.png)
 
-Grant the monitoring user `pg_monitor` or `pg_read_all_stats`, as described in [Service requirements](#service-requirements), then stop and start the RTA session.
+To fix it:
+{.power-number}
+
+1. Grant the monitoring user `pg_monitor` or `pg_read_all_stats`, as described in [Check the service requirements](#check-the-service-requirements).
+2. Stop the RTA session and start it again.
 
 ### No queries appear
 
-RTA shows only sessions that are running a query or holding a transaction open at the moment of collection. Idle sessions and queries that finish between collection intervals never appear. If the server is busy but the view stays empty, check that the monitoring user can see other users' sessions, as described in [Other users' sessions are missing](#other-users-sessions-are-missing).
+If your server is busy but the view stays empty, check that [the monitoring user can see other users' sessions](#other-users-sessions-are-missing).
 
-### A waiting query has no Blocked by badge
+RTA sees only sessions that are running a query or holding a transaction open at the moment PMM Client collects. Idle sessions and queries that start and finish between two collections never show up. For those, use [Query Analytics](../qan/QAN-stored-metrics.md).
 
-The session is not waiting on a heavyweight lock. Open the **Details** tab and check **Wait event**: a type other than `Lock`, such as `LWLock`, `IO` or `Client`, means the session waits on something other than another session's lock.
+### A waiting query has no Blocked by label
+
+If a session seems to wait but has no **Blocked by** label, it isn't waiting for another session's lock. To find out what it waits for, check **Wait event** in its **Details** tab, for example `LWLock`, `IO` or `Client`.
+
+### Lock details are missing for some sessions during a large pile-up
+
+During a very large pile-up, some blocked sessions show only the root of their chain, or no blockers at all. This is expected: RTA limits the lock information it collects, and PMM Client logs a warning. All waiting sessions stay visible when **Blocked only** is on.
 
 ## Related topics
 

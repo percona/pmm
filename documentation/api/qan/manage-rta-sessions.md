@@ -245,7 +245,7 @@ If PMM can't start a session, the request fails with an HTTP status and an error
 
     Check the service ID, or [list the services you can monitor](ref:list-rta-services) to get the correct one.
 
-- HTTP `400`: `Real-Time Analytics is not available for PMM Server's own database (service <ID>)`
+- HTTP `400`: `Service <ID> is PMM Server's own database. Real-Time Analytics isn't available for it.`
 
     The service is PMM Server's own PostgreSQL database, `pmm-server-postgresql`, which RTA doesn't monitor. To find a service you can use, [list the services you can monitor](ref:list-rta-services).
 
@@ -271,17 +271,17 @@ If a session started but its `status` is now `SESSION_STATUS_ERROR`, [list sessi
 
 - `Cannot connect to MySQL: <reason>`
 
-    This message appears only for MySQL services. PMM Agent can't connect to the MySQL server. Check that the MySQL server is running and reachable from the database host, and that the PMM database user's credentials are correct.
+    This message appears only for MySQL services. PMM Agent can't connect to the MySQL server. Check that the MySQL server is running and reachable from the host that monitors the service, and that the PMM database user's credentials are correct.
 
 - `Real-Time Analytics is not supported for this instance: <reason>`
 
     This message appears only for MySQL services. PMM can't read `performance_schema` on the MySQL server. For example: `Real-Time Analytics is not supported for this instance: performance_schema is disabled; it is required for Real-Time Analytics`. Check that `performance_schema` is enabled and that the PMM database user has the `SELECT` privilege. If anything is missing, [set up the MySQL requirements for RTA](https://docs.percona.com/percona-monitoring-and-management/3/use/qan/QAN-realtime-analytics-mysql.html#check-the-service-requirements).
 
-- `Cannot connect to PostgreSQL: <reason>`
+- `Couldn't connect to PostgreSQL: <reason>`
 
-    This message appears only for PostgreSQL services. PMM Agent can't connect to the PostgreSQL server. Check that the PostgreSQL server is running and reachable from the database host, and that the PMM database user's credentials are correct.
+    This message appears only for PostgreSQL services. PMM Agent can't connect to the PostgreSQL server. Check that the PostgreSQL server is running and reachable from the host that monitors the service, and that the PMM database user's credentials are correct.
 
-- `Cannot run the Real-Time Analytics query on this instance: <reason>`
+- `Couldn't run the Real-Time Analytics query on this instance: <reason>`
 
     This message appears only for PostgreSQL services. PMM Agent connected, but the PostgreSQL server can't run the RTA query on `pg_stat_activity`. Check that the PMM database user can read `pg_stat_activity`.
 
@@ -296,4 +296,4 @@ If a session started but its `status` is now `SESSION_STATUS_ERROR`, [list sessi
 
 ### PostgreSQL session shows only some sessions
 
-If a PostgreSQL session is `SESSION_STATUS_RUNNING` and its `status_message` is `The monitoring user is not a member of pg_read_all_stats, so other users' sessions are not shown. Grant it pg_monitor or pg_read_all_stats.`, the PMM database user can see only its own sessions in `pg_stat_activity`. Grant it `pg_monitor` or `pg_read_all_stats`.
+If a PostgreSQL session is `SESSION_STATUS_RUNNING` and its `status_message` is `The monitoring user isn't a member of pg_read_all_stats, so other users' sessions aren't shown. To see them, grant it pg_monitor or pg_read_all_stats.`, the PMM database user can see only its own sessions in `pg_stat_activity`. Grant it `pg_monitor` or `pg_read_all_stats`.

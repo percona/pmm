@@ -93,23 +93,22 @@ Get comprehensive visibility across your entire MongoDB cluster by monitoring al
 2. Use the cluster filter in list sessions to view cluster status
 3. Search queries across all cluster services
 
-### Diagnose lock contention on MySQL
+### Diagnose lock contention
 
-When a MySQL table seems frozen, one transaction is often holding a lock while other statements wait behind it. To find and end that transaction:
+When a MySQL or PostgreSQL table seems frozen, one transaction is often holding a lock while other statements wait behind it. To find and end that transaction:
 
-1. Start a session for the MySQL service with `POST /v1/realtimeanalytics/sessions:start`.
+1. Start a session for the service with `POST /v1/realtimeanalytics/sessions:start`.
 2. Get the running queries with `POST /v1/realtimeanalytics/queries:search`.
-3. In the response, find the queries where `my_sql_payload.blocked_status` is `BLOCKED_STATUS_BLOCKED`. The API doesn't filter by this field, so check it in your own code, for example with `jq`.
-4. In each blocked query's `my_sql_payload.blocked_by` list, check the `root` field:
+3. In the response, find the queries whose `blocked_status` is `BLOCKED_STATUS_BLOCKED`. The field is in `my_sql_payload` for MySQL and in `postgresql_payload` for PostgreSQL. The API doesn't filter by it, so check it in your own code, for example with `jq`.
+4. In each blocked query's `blocked_by` list, find the entries with `root` set to `true`. Each one is a transaction that isn't waiting for a lock itself, so it's at the head of the chain. More than one entry can be a root.
 
-    - If an entry has `root` set to `true`, that transaction isn't waiting for a lock itself, so it's at the head of the chain. More than one entry can have `root` set to `true`.
-    - If no entry has `root` set to `true`, each blocking transaction is itself waiting for a lock. Find that transaction's own query in the response, using `blocking_conn_id`, and check its `blocked_by` list the same way until you reach a root. If you come back to the statement you started from, the transactions are deadlocked, and MySQL usually rolls back one of them on its own.
+    - **MySQL:** if no entry is a root, each blocking transaction is itself waiting for a lock. Find that transaction's own query in the response, using `blocking_conn_id`, and check its `blocked_by` list the same way until you reach a root. If you come back to the statement you started from, the transactions are deadlocked, and MySQL usually rolls back one of them on its own.
+    - **PostgreSQL:** the list always includes the roots. If no entry is a root, the sessions are deadlocked, and PostgreSQL cancels one of them on its own.
 
-5. End each root transaction so the waiting statements can continue.
+5. End each root transaction so the waiting statements can continue:
 
-### Diagnose lock contention (PostgreSQL)
-
-The same steps work for a PostgreSQL service, using `postgresql_payload` instead of `my_sql_payload`. The `blocking_conn_id` of the root entry is the process ID to pass to `pg_terminate_backend()`, or `0` for a prepared transaction, which you end with `COMMIT PREPARED` or `ROLLBACK PREPARED`.
+    - **MySQL:** commit or roll back the transaction, or end its connection with `KILL <blocking_conn_id>`.
+    - **PostgreSQL:** commit or roll back the transaction, or end the session with `pg_terminate_backend(<blocking_conn_id>)`. If `blocking_conn_id` is `0`, a prepared transaction holds the lock. Find it in `pg_prepared_xacts`, then run `COMMIT PREPARED` or `ROLLBACK PREPARED` with its `gid`.
 
 ## Authentication
 
