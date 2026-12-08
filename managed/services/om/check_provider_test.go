@@ -142,9 +142,69 @@ func TestCheckInputsCarriesPerSubjectFacts(t *testing.T) {
 	assert.Equal(t, []string{"percona-server-mongodb"}, subjectFacts["node-a"]["owned_packages"], "a list fact reaches a rule per subject")
 
 	_, hasMarker := facts["marker_run_id"]
-	assert.False(t, hasMarker, "the aggregate drops a string fact")
+	assert.False(t, hasMarker, "an undeclared fact is not aggregated")
 	_, hasPackages := facts["owned_packages"]
-	assert.False(t, hasPackages, "the aggregate drops a list fact")
+	assert.False(t, hasPackages, "an undeclared fact is not aggregated")
+}
+
+func TestCheckInputsFoldsAndAgesAStringFact(t *testing.T) {
+	now := time.Now()
+	reader := &fakeFactReader{
+		facts: map[string]map[string]any{
+			"node-a": {factAgentElevation: elevationRoot},
+			"node-b": {factAgentElevation: elevationNone},
+		},
+		at: map[string]time.Time{"node-a": now.Add(-time.Minute), "node-b": now.Add(-3 * time.Minute)},
+	}
+	provider := &factCheckProvider{reader: reader, now: func() time.Time { return now }}
+	kind := OperationKind{
+		Kind: installKind,
+		Subjects: func(*models.OmOperation) []CheckSubject {
+			return []CheckSubject{
+				{Kind: subjectKindInstallNode, Key: "node-a"},
+				{Kind: subjectKindInstallNode, Key: "node-b"},
+			}
+		},
+		CheckSet: func(*models.OmOperation) CheckSet {
+			return CheckSet{Facts: []CheckFact{{Name: factAgentElevation, MaxAge: time.Minute}}}
+		},
+	}
+
+	_, facts, ages, _, err := provider.CheckInputs(t.Context(), installOp(t, "node-a", "node-b"), kind)
+	require.NoError(t, err)
+	assert.Equal(t, elevationNone, facts[factAgentElevation], "a declared string fact folds to its least")
+	assert.Equal(t, 3*time.Minute, ages[factAgentElevation], "the oldest subject ages the fact")
+	assert.True(t, staleOrMissing(kind.CheckSet(nil), facts, ages), "a fact older than its max age reads as stale")
+}
+
+func TestCheckInputsStringFactMissingFromOneSubject(t *testing.T) {
+	now := time.Now()
+	reader := &fakeFactReader{
+		facts: map[string]map[string]any{
+			"node-a": {factAgentElevation: elevationRoot},
+			"node-b": {},
+		},
+		at: map[string]time.Time{"node-a": now, "node-b": now},
+	}
+	provider := &factCheckProvider{reader: reader, now: func() time.Time { return now }}
+	kind := OperationKind{
+		Kind: installKind,
+		Subjects: func(*models.OmOperation) []CheckSubject {
+			return []CheckSubject{
+				{Kind: subjectKindInstallNode, Key: "node-a"},
+				{Kind: subjectKindInstallNode, Key: "node-b"},
+			}
+		},
+		CheckSet: func(*models.OmOperation) CheckSet {
+			return CheckSet{Facts: []CheckFact{{Name: factAgentElevation, MaxAge: time.Minute}}}
+		},
+	}
+
+	_, facts, ages, _, err := provider.CheckInputs(t.Context(), installOp(t, "node-a", "node-b"), kind)
+	require.NoError(t, err)
+	_, present := facts[factAgentElevation]
+	assert.False(t, present, "a fact missing from one subject is not aggregated")
+	assert.True(t, staleOrMissing(kind.CheckSet(nil), facts, ages), "a missing declared fact re-scans until every subject carries it")
 }
 
 func TestCheckInputsLeavesOutAMissingFact(t *testing.T) {
