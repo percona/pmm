@@ -893,6 +893,72 @@ func TestAutomationEligibility(t *testing.T) {
 		assert.False(t, eligible)
 		assert.Equal(t, []string{"PMM has no address for this node"}, reasons)
 	})
+
+	t.Run("a measured agent that cannot elevate is not eligible, and is a fault", func(t *testing.T) {
+		t.Parallel()
+
+		host := installable(func(h *extensionsHost) { h.Observed[factAgentElevation] = elevationNone })
+		eligible, reasons, byDesign := automationEligibility(healthyExecutor, true, false, host, testSupport)
+
+		assert.False(t, eligible)
+		assert.Equal(t, []string{
+			"this node's pmm-agent cannot gain the root access Operations needs to manage MongoDB",
+		}, reasons)
+		assert.False(t, byDesign, "an agent that cannot elevate is fixed by a sudoers change, so it is a fault")
+	})
+
+	t.Run("an agent limited to specific sudo commands names that reason", func(t *testing.T) {
+		t.Parallel()
+
+		host := installable(func(h *extensionsHost) { h.Observed[factAgentElevation] = elevationSudoLimited })
+		eligible, reasons, _ := automationEligibility(healthyExecutor, true, false, host, testSupport)
+
+		assert.False(t, eligible)
+		assert.Equal(t, []string{
+			"this node's pmm-agent can sudo only specific commands, not the full access Operations needs",
+		}, reasons)
+	})
+
+	t.Run("an agent blocked by NoNewPrivileges names that reason", func(t *testing.T) {
+		t.Parallel()
+
+		host := installable(func(h *extensionsHost) { h.Observed[factAgentElevation] = elevationNoNewPrivileges })
+		eligible, reasons, _ := automationEligibility(healthyExecutor, true, false, host, testSupport)
+
+		assert.False(t, eligible)
+		assert.Equal(t, []string{
+			"this node's pmm-agent runs under NoNewPrivileges, so it cannot gain root access",
+		}, reasons)
+	})
+
+	t.Run("a root agent adds no elevation reason", func(t *testing.T) {
+		t.Parallel()
+
+		host := installable(func(h *extensionsHost) { h.Observed[factAgentElevation] = elevationRoot })
+		eligible, reasons, _ := automationEligibility(healthyExecutor, true, false, host, testSupport)
+
+		assert.True(t, eligible)
+		assert.Empty(t, reasons)
+	})
+
+	t.Run("a full-sudo agent adds no elevation reason", func(t *testing.T) {
+		t.Parallel()
+
+		host := installable(func(h *extensionsHost) { h.Observed[factAgentElevation] = elevationSudoAll })
+		eligible, reasons, _ := automationEligibility(healthyExecutor, true, false, host, testSupport)
+
+		assert.True(t, eligible)
+		assert.Empty(t, reasons)
+	})
+
+	t.Run("an unmeasured elevation adds no reason, so a node is not flagged before the probe runs", func(t *testing.T) {
+		t.Parallel()
+
+		eligible, reasons, _ := automationEligibility(healthyExecutor, true, false, installable(), testSupport)
+
+		assert.True(t, eligible)
+		assert.Empty(t, reasons)
+	})
 }
 
 func TestLiveServicesDropsRowsPMMNoLongerHas(t *testing.T) {
@@ -925,6 +991,48 @@ func TestInventoryHostToProtoIgnoresAServicePMMDeregistered(t *testing.T) {
 	live := inventoryHostToProto(host, true, false, testSupport, nil, map[string]bool{"30": true}, nil)
 	assert.Len(t, live.Services, 1)
 	assert.Contains(t, strings.Join(live.AutomationBlockedReasons, " "), "already registered")
+}
+
+func TestAgentElevationToProto(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, omv1.AgentElevation_AGENT_ELEVATION_ROOT, agentElevationToProto(elevationRoot))
+	assert.Equal(t, omv1.AgentElevation_AGENT_ELEVATION_SUDO_ALL, agentElevationToProto(elevationSudoAll))
+	assert.Equal(t, omv1.AgentElevation_AGENT_ELEVATION_SUDO_LIMITED, agentElevationToProto(elevationSudoLimited))
+	assert.Equal(t, omv1.AgentElevation_AGENT_ELEVATION_NO_NEW_PRIVILEGES, agentElevationToProto(elevationNoNewPrivileges))
+	assert.Equal(t, omv1.AgentElevation_AGENT_ELEVATION_NONE, agentElevationToProto(elevationNone))
+	assert.Equal(t, omv1.AgentElevation_AGENT_ELEVATION_UNSPECIFIED, agentElevationToProto(""))
+	assert.Equal(t, omv1.AgentElevation_AGENT_ELEVATION_UNSPECIFIED, agentElevationToProto("made_up"))
+}
+
+func TestInventoryHostToProtoExposesAgentElevation(t *testing.T) {
+	t.Parallel()
+
+	address := "node-1.example"
+	user := "pmm-agent"
+	host := extensionsHost{
+		NodeID:  "n1",
+		Address: &address,
+		Observed: map[string]any{
+			"os_id":            "ubuntu",
+			"os_version_id":    "22.04",
+			factAgentElevation: elevationSudoAll,
+			factAgentUser:      user,
+		},
+	}
+
+	out := inventoryHostToProto(host, true, false, testSupport, nil, map[string]bool{}, nil)
+	assert.Equal(t, omv1.AgentElevation_AGENT_ELEVATION_SUDO_ALL, out.GetAgentElevation())
+	assert.Equal(t, user, out.GetAgentUser())
+
+	// A node the probe has not reached yet carries no elevation and no username.
+	unmeasured := inventoryHostToProto(extensionsHost{
+		NodeID:   "n2",
+		Address:  &address,
+		Observed: map[string]any{"os_id": "ubuntu", "os_version_id": "22.04"},
+	}, true, false, testSupport, nil, map[string]bool{}, nil)
+	assert.Equal(t, omv1.AgentElevation_AGENT_ELEVATION_UNSPECIFIED, unmeasured.GetAgentElevation())
+	assert.Nil(t, unmeasured.AgentUser)
 }
 
 func TestRefuseNodesThatAreNotTargetsReadsPMMNotTheEstate(t *testing.T) {
