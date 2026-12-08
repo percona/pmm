@@ -18,6 +18,7 @@ import { clearReturnTo, saveReturnTo } from 'contexts/auth/auth.returnTo';
 import LoginOutlinedIcon from '@mui/icons-material/LoginOutlined';
 import AccountCircleOutlined from '@mui/icons-material/AccountCircleOutlined';
 import AppsRounded from '@mui/icons-material/AppsRounded';
+import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import ExploreOutlined from '@mui/icons-material/ExploreOutlined';
 import Groups from '@mui/icons-material/Groups';
@@ -532,6 +533,13 @@ export const NAV_AI_AGENTS: NavItem = {
   text: 'AI Agents',
   url: PMM_AI_AGENTS_PATH,
   matches: [PMM_AI_AGENTS_PATH, `${PMM_AI_AGENTS_PATH}/*`],
+};
+
+// Groups the AI pages. Like Apps it has no page of its own: the header opens its first child.
+export const NAV_AI: NavItem = {
+  id: 'ai',
+  icon: AutoAwesomeOutlined,
+  text: 'AI',
 };
 
 //

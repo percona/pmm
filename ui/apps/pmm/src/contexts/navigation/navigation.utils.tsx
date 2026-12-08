@@ -9,6 +9,10 @@ import { ColorMode } from '@pmm/shared';
 import {
   NAV_ACCOUNT,
   NAV_ADVISORS,
+  NAV_AI,
+  NAV_AI_AGENTS,
+  NAV_ASSISTANT,
+  NAV_INVESTIGATIONS,
   NAV_ADVISORS_CHECKS,
   NAV_ADVISORS_INSIGHTS,
   NAV_ADVISORS_RUNS,
@@ -320,6 +324,17 @@ export const addHomePage = (preferences?: UserPreferences): NavItem => {
   }
 
   return NAV_HOME_PAGE;
+};
+
+export const addAi = (user: User): NavItem => {
+  const children: NavItem[] = [NAV_ASSISTANT, NAV_INVESTIGATIONS];
+
+  // Manages the agents (blocks them, sets budgets), so the side-car is admin-only.
+  if (user.isPMMAdmin) {
+    children.push(NAV_AI_AGENTS);
+  }
+
+  return { ...NAV_AI, children };
 };
 
 // A collapsible with no children renders as an expandable shell that opens on

@@ -5,6 +5,7 @@ import { useServiceTypes } from 'hooks/api/useServices';
 import {
   addAccount,
   addAdvisors,
+  addAi,
   addAlerting,
   addConfiguration,
   addDashboardItems,
@@ -23,9 +24,6 @@ import {
   NAV_BACKUPS,
   NAV_DIVIDERS,
   NAV_HELP,
-  NAV_AI_AGENTS,
-  NAV_INVESTIGATIONS,
-  NAV_ASSISTANT,
   NAV_INVENTORY,
   NAV_LOGS,
   NAV_QAN,
@@ -89,13 +87,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
 
       if (settings) {
         items.push(NAV_LOGS);
-        items.push(NAV_INVESTIGATIONS);
-        items.push(NAV_ASSISTANT);
-
-        // Manages the agents (blocks them, sets budgets), so the side-car is admin-only.
-        if (user.isPMMAdmin) {
-          items.push(NAV_AI_AGENTS);
-        }
+        items.push(addAi(user));
       }
 
       if (settings?.frontend.exploreEnabled && user.isEditor) {

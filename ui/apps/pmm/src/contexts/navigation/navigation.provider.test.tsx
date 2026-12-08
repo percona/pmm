@@ -8,6 +8,9 @@ import {
   EXTENSIONS_MYSQL_BACKUPS_PATH,
   EXTENSIONS_PATH,
   OM_PATH,
+  PMM_AI_AGENTS_PATH,
+  PMM_ASSISTANT_PATH,
+  PMM_NEW_NAV_PATH,
 } from 'lib/constants';
 import { useExtensionsApps } from 'hooks/api/useExtensionsApps';
 import {
@@ -399,25 +402,54 @@ describe('NavigationProvider', () => {
   });
 });
 
-describe('NavigationProvider Assistant entries', () => {
+describe('NavigationProvider AI entries', () => {
+  const aiChildIds = (navTree: NavItem[]) =>
+    findById(navTree, 'ai')?.children?.map((child) => child.id);
+
   it('shows Logs to viewers', () => {
     const ids = renderNavTree(TEST_USER_VIEWER).map((item) => item.id);
 
     expect(ids).toContain('logs');
   });
 
-  it('shows AI Agents to admins, right after the Assistant', () => {
+  it('groups the AI pages under one AI item, right after Logs', () => {
     const ids = renderNavTree(TEST_USER_ADMIN).map((item) => item.id);
 
-    expect(ids.indexOf('ai-agents')).toBe(ids.indexOf('assistant') + 1);
+    expect(ids.indexOf('ai')).toBe(ids.indexOf('logs') + 1);
+    expect(ids).not.toContain('assistant');
+    expect(ids).not.toContain('investigations');
+    expect(ids).not.toContain('ai-agents');
+  });
+
+  it('shows AI Agents to admins, after the Assistant and Investigations', () => {
+    expect(aiChildIds(renderNavTree(TEST_USER_ADMIN))).toEqual([
+      'assistant',
+      'investigations',
+      'ai-agents',
+    ]);
   });
 
   it.each([TEST_USER_EDITOR, TEST_USER_VIEWER])(
     'hides AI Agents from $orgRole',
     (user) => {
-      const ids = renderNavTree(user).map((item) => item.id);
-
-      expect(ids).not.toContain('ai-agents');
+      expect(aiChildIds(renderNavTree(user))).toEqual([
+        'assistant',
+        'investigations',
+      ]);
     }
   );
+
+  it.each([
+    ['assistant', PMM_ASSISTANT_PATH],
+    ['investigations', `${PMM_NEW_NAV_PATH}/investigations/abc`],
+    ['ai-agents', `${PMM_AI_AGENTS_PATH}/approvals`],
+  ])('marks %s active inside the AI item for %s', (childId, path) => {
+    const navTree = renderNavTree(TEST_USER_ADMIN, {
+      initialEntries: [path],
+    });
+    const active = findActiveNavItem(navTree, path);
+
+    expect(active?.id).toBe(childId);
+    expect(findById(navTree, 'ai')?.children).toContain(active);
+  });
 });

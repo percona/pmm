@@ -4,6 +4,7 @@ import {
   TEST_USER_VIEWER,
 } from 'utils/testStubs';
 import {
+  addAi,
   addAlerting,
   addSection,
   addExtensionsApps,
@@ -225,6 +226,22 @@ describe('addExtensionsApps', () => {
       );
     });
   });
+});
+
+describe('addAi', () => {
+  it('groups the Assistant, Investigations and AI Agents for an admin', () => {
+    const ai = addAi(TEST_USER_ADMIN);
+
+    expect(ai.text).toBe('AI');
+    expect(childIds(ai)).toEqual(['assistant', 'investigations', 'ai-agents']);
+  });
+
+  it.each([TEST_USER_EDITOR, TEST_USER_VIEWER])(
+    'leaves AI Agents out for $orgRole',
+    (user) => {
+      expect(childIds(addAi(user))).toEqual(['assistant', 'investigations']);
+    }
+  );
 });
 
 describe('addSection', () => {
