@@ -28,14 +28,23 @@ If you create a custom alert rule template, you will have access to edit.
 
 ## No alert when every mongos router is down
 
-The **MongoDB sharded cluster has no active mongos** alert counts only mongos routers that have a cluster name. It also needs a high metrics resolution of 2 minutes or less and a medium one of 3 minutes or less. It takes about 5 minutes to detect an unreachable mongos host or PMM Client.
+The **MongoDB sharded cluster has no active mongos** alert counts only mongos routers that have a cluster name. It takes about 5 minutes to detect an unreachable mongos host or PMM Client.
 
-To fix it, [add every mongos with the same cluster name](../install-pmm/install-pmm-client/connect-database/mongodb.md#add-replica-sets-and-sharded-clusters), and check the [metrics resolution](../configure-pmm/metrics_res.md), also for mongos exporters that have their own resolution.
+To fix it, [add every mongos with the same cluster name](../install-pmm/install-pmm-client/connect-database/mongodb.md#add-replica-sets-and-sharded-clusters).
 
 ## A mongos alert fires while mongos routers are up
 
-The **MongoDB sharded cluster has no active mongos** alert treats mongos routers with different environments as separate clusters. To fix it, [give all mongos routers of a cluster the same environment, or none](../install-pmm/install-pmm-client/connect-database/mongodb.md#add-replica-sets-and-sharded-clusters).
+The **MongoDB sharded cluster has no active mongos** alert can fire while mongos routers are up for these reasons:
+
+- **Only some mongos routers are in PMM.** The alert knows only the mongos routers you added, so it fires when those are down, even if others are up. [Add every mongos with the same cluster name](../install-pmm/install-pmm-client/connect-database/mongodb.md#add-replica-sets-and-sharded-clusters).
+- **The mongos routers have different environments.** The alert treats them as separate clusters. [Give all mongos routers of a cluster the same environment, or none](../install-pmm/install-pmm-client/connect-database/mongodb.md#add-replica-sets-and-sharded-clusters).
+- **The high metrics resolution is above 2 minutes.** The alert fires, then resolves by itself. Set the high resolution to 2 minutes or less.
 
 ## A mongos alert resolves while the cluster is still down
 
-The **MongoDB sharded cluster has no active mongos** alert resolves after every mongos router has been down for 7 days, or for the data retention period if that's shorter. Check the cluster directly until it's back.
+The **MongoDB sharded cluster has no active mongos** alert can resolve while every mongos router is still down for these reasons:
+
+- **The medium metrics resolution is above 3 minutes.** The alert resolves, then fires again. Set the medium resolution to 3 minutes or less.
+- **The cluster has been down for 7 days**, or for the data retention period if that's shorter. Check the cluster directly until it's back.
+
+The default and the fixed [metrics resolution](../configure-pmm/metrics_res.md) presets are within these limits. Check **Custom** values, and mongos exporters that have their own resolution.

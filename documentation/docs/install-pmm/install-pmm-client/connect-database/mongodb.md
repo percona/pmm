@@ -323,10 +323,9 @@ PMM offers two methods for collecting MongoDB queries. Choose based on your envi
       
 ## Step 3: Add MongoDB service to PMM
 
-After configuring your database server, add a MongoDB service using either the user interface or the command line.
+If the database is part of a replica set or sharded cluster, [add every member with the same cluster name](#add-replica-sets-and-sharded-clusters).
 
-!!! caution alert alert-warning "Important"
-    To monitor MongoDB sharded clusters, PMM requires access to all cluster components. Make sure to add all config servers, all shards, and at least one or two mongos routers. Otherwise, PMM will not be able to correctly collect metrics and populate dashboards.
+After configuring your database server, add a MongoDB service with one of these methods:
 
 === "Via CLI"
 
@@ -452,7 +451,9 @@ After configuring your database server, add a MongoDB service using either the u
 
 Add every member of a replica set or sharded cluster with the same cluster name: `--cluster` on the command line, or **Cluster** in the web UI. PMM uses it to show the members together on the [MongoDB ReplSet Summary](../../../reference/dashboards/dashboard-mongodb-replset-summary.md) and [MongoDB Sharded Cluster Summary](../../../reference/dashboards/dashboard-mongodb-cluster-summary.md) dashboards.
 
-For a sharded cluster, also give all mongos routers the same environment, or leave it empty on all of them: `--environment` on the command line, or **Environment** in the web UI. The [**MongoDB sharded cluster has no active mongos**](../../../alert/templates_list.md#mongodb_alerts) alert template groups mongos routers by cluster and environment, so it treats mongos with different environments as separate clusters.
+For a sharded cluster, add all config servers and all shards, or PMM can't collect correct metrics. Add all mongos routers too. The dashboards need only one mongos, but the [**MongoDB sharded cluster has no active mongos**](../../../alert/templates_list.md#mongodb_alerts) alert knows only the mongos routers you add. If some are missing, it fires when the added ones are down, even if others are up.
+
+Also give all mongos routers the same environment, or leave it empty on all of them: `--environment` on the command line, or **Environment** in the web UI. The [**MongoDB sharded cluster has no active mongos**](../../../alert/templates_list.md#mongodb_alerts) alert template groups mongos routers by cluster and environment, so it treats mongos with different environments as separate clusters.
 
 You can also set the cluster or environment with a custom label named `cluster` or `environment`. On the service or the agent, the label overrides the option. On the node, it applies when the option isn't set.
 
