@@ -124,6 +124,7 @@ func (m *TopologyService) validate(all bool) error {
 	}
 
 	if m.ObservedAt != nil {
+
 		if all {
 			switch v := interface{}(m.GetObservedAt()).(type) {
 			case interface{ ValidateAll() error }:
@@ -152,9 +153,11 @@ func (m *TopologyService) validate(all bool) error {
 				}
 			}
 		}
+
 	}
 
 	if m.LastUpAt != nil {
+
 		if all {
 			switch v := interface{}(m.GetLastUpAt()).(type) {
 			case interface{ ValidateAll() error }:
@@ -183,6 +186,7 @@ func (m *TopologyService) validate(all bool) error {
 				}
 			}
 		}
+
 	}
 
 	if len(errors) > 0 {
@@ -6794,6 +6798,7 @@ func (m *TriggerHostBootstrapRequest) validate(all bool) error {
 	}
 
 	if m.GetAdminPassword() != "" {
+
 		if l := utf8.RuneCountInString(m.GetAdminPassword()); l < 8 || l > 128 {
 			err := TriggerHostBootstrapRequestValidationError{
 				field:  "AdminPassword",
@@ -6804,6 +6809,7 @@ func (m *TriggerHostBootstrapRequest) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
+
 	}
 
 	if m.Environment != nil {
@@ -6926,6 +6932,7 @@ func (m *BootstrapMemberConfig) validate(all bool) error {
 	// no validation rules for DelaySecs
 
 	if m.Priority != nil {
+
 		if m.GetPriority() > 1000 {
 			err := BootstrapMemberConfigValidationError{
 				field:  "Priority",
@@ -6936,6 +6943,7 @@ func (m *BootstrapMemberConfig) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
+
 	}
 
 	if m.Votes != nil {
@@ -9012,12 +9020,18 @@ func (m *ImportReportMember) validate(all bool) error {
 
 	// no validation rules for Monitored
 
+	// no validation rules for AgentElevation
+
 	if m.NodeId != nil {
 		// no validation rules for NodeId
 	}
 
 	if m.ServiceId != nil {
 		// no validation rules for ServiceId
+	}
+
+	if m.AgentUser != nil {
+		// no validation rules for AgentUser
 	}
 
 	if len(errors) > 0 {
@@ -9661,6 +9675,7 @@ func (m *GetBootstrapRunResponse) validate(all bool) error {
 	}
 
 	if m.FinishedAt != nil {
+
 		if all {
 			switch v := interface{}(m.GetFinishedAt()).(type) {
 			case interface{ ValidateAll() error }:
@@ -9689,6 +9704,7 @@ func (m *GetBootstrapRunResponse) validate(all bool) error {
 				}
 			}
 		}
+
 	}
 
 	if m.Environment != nil {

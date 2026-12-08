@@ -59,12 +59,14 @@ func (s *Service) GetImportReport(_ context.Context, req *omv1.GetImportReportRe
 // whether PMM already monitors the member, never a credential.
 func importReportMember(member importMember) *omv1.ImportReportMember {
 	return &omv1.ImportReportMember{
-		MemberId:   member.MemberID,
-		Host:       member.Host,
-		RsMemberId: member.RSMemberID,
-		IsArbiter:  member.IsArbiter,
-		Monitored:  member.NodeID != nil && member.ServiceID != nil,
-		NodeId:     member.NodeID,
-		ServiceId:  member.ServiceID,
+		MemberId:       member.MemberID,
+		Host:           member.Host,
+		RsMemberId:     member.RSMemberID,
+		IsArbiter:      member.IsArbiter,
+		Monitored:      member.NodeID != nil && member.ServiceID != nil,
+		NodeId:         member.NodeID,
+		ServiceId:      member.ServiceID,
+		AgentElevation: agentElevationToProto(member.AgentElevation),
+		AgentUser:      member.AgentUser,
 	}
 }

@@ -72,12 +72,14 @@ const importAdminSecretTTL = time.Hour
 // importMember is a preallocated member in the sealed plan: its UUID is the row the confirm transaction
 // locks and inserts, bound to the host the scan resolved and the PMM node that host maps to.
 type importMember struct {
-	MemberID   string  `json:"member_id"`
-	Host       string  `json:"host"`
-	RSMemberID int32   `json:"rs_member_id"`
-	NodeID     *string `json:"node_id,omitempty"`
-	ServiceID  *string `json:"service_id,omitempty"`
-	IsArbiter  bool    `json:"is_arbiter,omitempty"`
+	MemberID       string  `json:"member_id"`
+	Host           string  `json:"host"`
+	RSMemberID     int32   `json:"rs_member_id"`
+	NodeID         *string `json:"node_id,omitempty"`
+	ServiceID      *string `json:"service_id,omitempty"`
+	IsArbiter      bool    `json:"is_arbiter,omitempty"`
+	AgentElevation string  `json:"agent_elevation,omitempty"`
+	AgentUser      *string `json:"agent_user,omitempty"`
 }
 
 // importParams is an import operation's sealed, non-secret plan in om_operations.params: the connection
