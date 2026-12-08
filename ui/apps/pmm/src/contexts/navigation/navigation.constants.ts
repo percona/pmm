@@ -530,7 +530,8 @@ export const NAV_INVESTIGATIONS: NavItem = {
 export const NAV_AI_AGENTS: NavItem = {
   id: 'ai-agents',
   icon: SmartToyOutlined,
-  text: 'AI Agents',
+  // Shown inside the AI group, which already says "AI".
+  text: 'Agents',
   url: PMM_AI_AGENTS_PATH,
   matches: [PMM_AI_AGENTS_PATH, `${PMM_AI_AGENTS_PATH}/*`],
 };
