@@ -49,9 +49,28 @@ import {
   useOmProjects,
   useTriggerImport,
 } from '../operationHooks';
-import type { OmImportReportMember } from '../types';
+import { useRefreshInventory } from '../inventoryHooks';
+import type { OmImportReportMember, OmTriggerImportRequest } from '../types';
 
 type ImportRoute = 'admin_creds' | 'show_command';
+
+/** The op error codes the elevation gate fails an import with; each blames a member's pmm-agent. */
+const ELEVATION_ERROR_CODES = [
+  'agent_cannot_elevate',
+  'agent_sudo_limited',
+  'agent_no_new_privileges',
+];
+
+/** A member whose measured elevation cannot manage it, so the import stays blocked until it is fixed. */
+const needsElevation = (member: OmImportReportMember) =>
+  !member.is_arbiter &&
+  (member.agent_elevation === 'AGENT_ELEVATION_SUDO_LIMITED' ||
+    member.agent_elevation === 'AGENT_ELEVATION_NO_NEW_PRIVILEGES' ||
+    member.agent_elevation === 'AGENT_ELEVATION_NONE');
+
+/** The root-run drop-in that grants a member host's pmm-agent the sudo access Operations needs. */
+const sudoersCommand = (user: string) =>
+  `sudo install -o root -g root -m 0440 /dev/stdin /etc/sudoers.d/pmm-agent <<'EOF'\n${user} ALL=(root) NOPASSWD: ALL\nEOF\nsudo visudo -cf /etc/sudoers.d/pmm-agent`;
 
 /** One discovered member: host, its replica-set id, and whether it is an arbiter or monitored. */
 const MemberRow = ({ member }: { member: OmImportReportMember }) => (
@@ -78,6 +97,64 @@ const MemberRow = ({ member }: { member: OmImportReportMember }) => (
   </Box>
 );
 
+/** One blocked member's remediation: who its pmm-agent runs as and the sudoers drop-in to run on it. */
+const ElevationFix = ({ member }: { member: OmImportReportMember }) => {
+  const clipboard = useCopyToClipboard();
+  const user = member.agent_user ?? 'pmm-agent';
+  const command = sudoersCommand(user);
+  const label = clipboard.copied ? 'Copied' : 'Copy command';
+  return (
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
+      <Typography variant="subtitle2">{member.host}</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        Its pmm-agent runs as <strong>{user}</strong> and cannot become root.
+        Run this on {member.host} as an administrator:
+      </Typography>
+      <TextField
+        value={command}
+        multiline
+        fullWidth
+        size="small"
+        slotProps={{
+          htmlInput: {
+            readOnly: true,
+            sx: { fontFamily: 'monospace', fontSize: '0.8rem' },
+          },
+          input: {
+            endAdornment: (
+              <InputAdornment position="end">
+                <IconButton
+                  edge="end"
+                  size="small"
+                  aria-label={label}
+                  title={label}
+                  onClick={() => void clipboard.copy(command)}
+                >
+                  {clipboard.copied ? (
+                    <CheckIcon color="success" />
+                  ) : (
+                    <ContentCopyIcon />
+                  )}
+                </IconButton>
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
+      {member.agent_elevation === 'AGENT_ELEVATION_NO_NEW_PRIVILEGES' && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ display: 'block', mt: 1 }}
+        >
+          This agent also runs under NoNewPrivileges; clear it in the pmm-agent
+          systemd unit so sudo can take effect.
+        </Typography>
+      )}
+    </Box>
+  );
+};
+
 /**
  * The wizard that imports a monitored replica set as a managed cluster.
  *
@@ -85,9 +162,10 @@ const MemberRow = ({ member }: { member: OmImportReportMember }) => (
  * its automation user itself; with show-a-command PMM generates the user's password, shows the mongosh
  * createUser command for the operator to run, and verifies it ran before the import can be confirmed. The
  * operator reviews the discovered members and confirms (no typed phrase - import restarts no member and
- * changes no data); then the dialog watches the import to a result. Credentials and the shown command are
- * sent or returned once and never read back. Dismissing before the run cancels the operation so it does
- * not hold the seed.
+ * changes no data); then the dialog watches the import to a result. When the import is blocked because a
+ * member's pmm-agent cannot become root, the dialog shows the sudoers drop-in to run and a re-check that
+ * re-probes the host and retries. Credentials and the shown command are sent or returned once and never
+ * read back. Dismissing before the run cancels the operation so it does not hold the seed.
  */
 export const ImportDialog = ({
   seedServiceId,
@@ -99,6 +177,7 @@ export const ImportDialog = ({
   onClose: () => void;
 }) => {
   const trigger = useTriggerImport();
+  const refresh = useRefreshInventory();
   const [operationId, setOperationId] = useState<string | null>(null);
   const [route, setRoute] = useState<ImportRoute>('admin_creds');
   const [command, setCommand] = useState<string | null>(null);
@@ -106,6 +185,7 @@ export const ImportDialog = ({
   const [adminPassword, setAdminPassword] = useState('');
   const [authSource, setAuthSource] = useState('admin');
   const [projectId, setProjectId] = useState('');
+  const [lastBody, setLastBody] = useState<OmTriggerImportRequest | null>(null);
   const clipboard = useCopyToClipboard();
   const projects = useOmProjects();
 
@@ -137,13 +217,29 @@ export const ImportDialog = ({
     status === 'abandoned';
   const scanning = !beforeTrigger && !awaiting && !running && !terminal;
 
+  const elevationBlocked =
+    status === 'failed' &&
+    ELEVATION_ERROR_CODES.includes(operation?.error_code ?? '');
+
   const reportEnabled =
-    status === 'checking' || status === 'awaiting_confirmation';
+    status === 'checking' ||
+    status === 'awaiting_confirmation' ||
+    elevationBlocked;
   const { data: report } = useImportReport(
     operationId,
     reportEnabled,
     operation?.version
   );
+  const blockedMembers = report?.members.filter(needsElevation) ?? [];
+
+  const startImport = (body: OmTriggerImportRequest) => {
+    trigger.mutate(body, {
+      onSuccess: (response) => {
+        setCommand(response.show_command ?? null);
+        setOperationId(response.operation_id);
+      },
+    });
+  };
 
   const onStart = () => {
     const base = {
@@ -159,14 +255,25 @@ export const ImportDialog = ({
             admin_password: adminPassword,
             auth_source: authSource.trim() || undefined,
           };
-    trigger.mutate(body, {
-      onSuccess: (response) => {
-        setOperationId(response.operation_id);
-        if (response.show_command) {
-          setCommand(response.show_command);
-        }
-      },
-    });
+    setLastBody(body);
+    startImport(body);
+  };
+
+  // Re-probe the blocked hosts so the scan re-measures their elevation, then retry the import with the
+  // same route and credentials; a clean re-probe lets the new attempt leave checking for confirmation.
+  const onRecheck = () => {
+    if (!lastBody) {
+      return;
+    }
+    const nodeIds = blockedMembers
+      .map((member) => member.node_id)
+      .filter((id): id is string => Boolean(id));
+    if (nodeIds.length > 0) {
+      refresh.refreshHosts(nodeIds);
+    } else {
+      refresh.refreshAll();
+    }
+    startImport(lastBody);
   };
 
   const onConfirm = () => {
@@ -209,7 +316,7 @@ export const ImportDialog = ({
           />
         )}
 
-        {terminal && (
+        {terminal && !elevationBlocked && (
           <Alert
             severity={
               status === 'succeeded'
@@ -225,6 +332,27 @@ export const ImportDialog = ({
                 ? 'The import did not finish. Review it in Automations and resume or abandon it.'
                 : `The import is ${status?.replace('_', ' ')}.`}
           </Alert>
+        )}
+
+        {elevationBlocked && (
+          <Stack spacing={1.5}>
+            <Alert severity="warning">
+              Operations manages a member through its pmm-agent, and{' '}
+              {blockedMembers.length === 1 ? 'one member' : 'some members'} run
+              an agent that cannot become root. Grant it the sudo access below,
+              then re-check.
+            </Alert>
+            {blockedMembers.map((member) => (
+              <ElevationFix key={member.member_id} member={member} />
+            ))}
+            {trigger.isError && (
+              <OmError
+                placement="item"
+                title="Could not retry the import"
+                messages={trigger.error.message}
+              />
+            )}
+          </Stack>
         )}
 
         {command && (scanning || awaiting) && (
@@ -403,6 +531,15 @@ export const ImportDialog = ({
         {awaiting && (
           <Button variant="contained" disabled={busy} onClick={onConfirm}>
             Import
+          </Button>
+        )}
+        {elevationBlocked && (
+          <Button
+            variant="contained"
+            disabled={trigger.isPending || refresh.isPending}
+            onClick={onRecheck}
+          >
+            Re-check and retry
           </Button>
         )}
       </DialogActions>

@@ -51,9 +51,22 @@ vi.mock('../src/operationHooks', async () => ({
   useRefreshAfterOperation,
 }));
 
+const { useRefreshInventory } = vi.hoisted(() => ({
+  useRefreshInventory: vi.fn(),
+}));
+
+vi.mock('../src/inventoryHooks', async () => ({
+  ...(await vi.importActual<typeof import('../src/inventoryHooks')>(
+    '../src/inventoryHooks'
+  )),
+  useRefreshInventory,
+}));
+
 const triggerMutate = vi.fn();
 const confirmMutate = vi.fn();
 const cancelMutate = vi.fn();
+const refreshHosts = vi.fn();
+const refreshAll = vi.fn();
 
 const operation = (
   overrides: Partial<OmGetOperationResponse['operation']> = {}
@@ -129,6 +142,11 @@ beforeEach(() => {
     isPending: false,
   });
   useOmProjects.mockReturnValue({ data: [] });
+  useRefreshInventory.mockReturnValue({
+    refreshHosts,
+    refreshAll,
+    isPending: false,
+  });
 });
 
 afterEach(() => {
@@ -276,5 +294,64 @@ describe('ImportDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Show command$/i }));
     expect(screen.getByDisplayValue(/createUser/)).toBeInTheDocument();
     expect(screen.getByText(/PMM is verifying/i)).toBeInTheDocument();
+  });
+
+  const blockedReport = () =>
+    report({
+      ready: false,
+      members: [
+        {
+          member_id: 'm0',
+          host: 'node00',
+          rs_member_id: 0,
+          is_arbiter: false,
+          monitored: true,
+          node_id: 'node-1',
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+          agent_user: 'mongod',
+        },
+        {
+          member_id: 'm1',
+          host: 'arb',
+          rs_member_id: 1,
+          is_arbiter: true,
+          monitored: false,
+        },
+      ],
+    });
+
+  it('shows the sudoers fix for a member whose agent cannot elevate, not the generic failure', () => {
+    withOperation(
+      operation({ status: 'failed', error_code: 'agent_cannot_elevate' })
+    );
+    useImportReport.mockReturnValue({ data: blockedReport() });
+    open();
+    fillAndStart();
+    expect(screen.getByText('node00')).toBeInTheDocument();
+    expect(
+      screen.getByDisplayValue(/mongod ALL=\(root\) NOPASSWD: ALL/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/did not finish/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    ).toBeEnabled();
+  });
+
+  it('re-probes the blocked host and retries the import on re-check', () => {
+    withOperation(
+      operation({ status: 'failed', error_code: 'agent_cannot_elevate' })
+    );
+    useImportReport.mockReturnValue({ data: blockedReport() });
+    open();
+    fillAndStart();
+    triggerMutate.mockClear();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    );
+    expect(refreshHosts).toHaveBeenCalledWith(['node-1']);
+    expect(triggerMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ seed_service_id: 'svc-1' }),
+      expect.anything()
+    );
   });
 });

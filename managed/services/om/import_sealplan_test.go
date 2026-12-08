@@ -107,4 +107,55 @@ func TestImportSealPlan(t *testing.T) {
 		assert.False(t, outcome.Changed)
 		assert.Nil(t, outcome.Params)
 	})
+
+	t.Run("annotates each member's measured elevation and user", func(t *testing.T) {
+		op := opWith(importParams{SeedServiceID: "svc-1", SeedHost: seedHost})
+		facts := map[string]map[string]any{
+			"mongo-1:27017": {
+				factReplSetName: "rs0",
+				factReplSetConfig: []any{
+					map[string]any{"host": "mongo-1:27017", "rs_member_id": float64(0)},
+					map[string]any{"host": "mongo-2:27017", "rs_member_id": float64(1)},
+				},
+				factAgentElevation: elevationRoot, factAgentUser: "pmm-agent",
+			},
+			"mongo-2:27017": {factAgentElevation: elevationNone, factAgentUser: "mongod"},
+		}
+		outcome, err := importSealPlan(op, nil, facts)
+		require.NoError(t, err)
+		require.True(t, outcome.Changed)
+
+		var sealed importParams
+		require.NoError(t, json.Unmarshal(outcome.Params, &sealed))
+		require.Len(t, sealed.Members, 2)
+		assert.Equal(t, elevationRoot, sealed.Members[0].AgentElevation)
+		require.NotNil(t, sealed.Members[0].AgentUser)
+		assert.Equal(t, "pmm-agent", *sealed.Members[0].AgentUser)
+		assert.Equal(t, elevationNone, sealed.Members[1].AgentElevation)
+		require.NotNil(t, sealed.Members[1].AgentUser)
+		assert.Equal(t, "mongod", *sealed.Members[1].AgentUser)
+	})
+
+	t.Run("annotates elevation onto already-sealed members, then reaches fixpoint", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
+			Members: []importMember{{MemberID: "m-1", Host: "mongo-1:27017"}},
+		})
+		facts := map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationSudoLimited, factAgentUser: "mongod"},
+		}
+		outcome, err := importSealPlan(op, nil, facts)
+		require.NoError(t, err)
+		require.True(t, outcome.Changed)
+
+		var sealed importParams
+		require.NoError(t, json.Unmarshal(outcome.Params, &sealed))
+		require.Len(t, sealed.Members, 1)
+		assert.Equal(t, elevationSudoLimited, sealed.Members[0].AgentElevation)
+
+		settled, err := importSealPlan(opWith(sealed), nil, facts)
+		require.NoError(t, err)
+		assert.False(t, settled.Changed)
+		assert.Nil(t, settled.Params)
+	})
 }
