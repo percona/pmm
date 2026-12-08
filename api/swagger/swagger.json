@@ -36470,6 +36470,26 @@
                         "description": "True while a managed cluster on this node is being uninstalled, so the node reads as\nuninstalling for the whole teardown even after its service is forgotten.",
                         "type": "boolean",
                         "x-order": 17
+                      },
+                      "agent_elevation": {
+                        "description": "AgentElevation is how a host's pmm-agent can become root to manage MongoDB, as the\ncapability probe measured it. Only ROOT and SUDO_ALL can; the rest cannot, and\nUNSPECIFIED is a node whose elevation has not been measured yet.\n\n - AGENT_ELEVATION_ROOT: The agent already runs as root.\n - AGENT_ELEVATION_SUDO_ALL: The agent may sudo any command without a password.\n - AGENT_ELEVATION_SUDO_LIMITED: The agent may sudo only specific commands, which is not the access Operations needs.\n - AGENT_ELEVATION_NO_NEW_PRIVILEGES: The agent runs under NoNewPrivileges, so nothing it runs can gain root.\n - AGENT_ELEVATION_NONE: No elevation path exists.",
+                        "type": "string",
+                        "default": "AGENT_ELEVATION_UNSPECIFIED",
+                        "enum": [
+                          "AGENT_ELEVATION_UNSPECIFIED",
+                          "AGENT_ELEVATION_ROOT",
+                          "AGENT_ELEVATION_SUDO_ALL",
+                          "AGENT_ELEVATION_SUDO_LIMITED",
+                          "AGENT_ELEVATION_NO_NEW_PRIVILEGES",
+                          "AGENT_ELEVATION_NONE"
+                        ],
+                        "x-order": 18
+                      },
+                      "agent_user": {
+                        "description": "The agent's own username, for the sudoers rule an operator adds when it cannot elevate.\nUnset when the elevation was not measured or the probe read no valid username.",
+                        "type": "string",
+                        "x-nullable": true,
+                        "x-order": 19
                       }
                     }
                   },
@@ -36917,6 +36937,26 @@
                       "description": "True while a managed cluster on this node is being uninstalled, so the node reads as\nuninstalling for the whole teardown even after its service is forgotten.",
                       "type": "boolean",
                       "x-order": 17
+                    },
+                    "agent_elevation": {
+                      "description": "AgentElevation is how a host's pmm-agent can become root to manage MongoDB, as the\ncapability probe measured it. Only ROOT and SUDO_ALL can; the rest cannot, and\nUNSPECIFIED is a node whose elevation has not been measured yet.\n\n - AGENT_ELEVATION_ROOT: The agent already runs as root.\n - AGENT_ELEVATION_SUDO_ALL: The agent may sudo any command without a password.\n - AGENT_ELEVATION_SUDO_LIMITED: The agent may sudo only specific commands, which is not the access Operations needs.\n - AGENT_ELEVATION_NO_NEW_PRIVILEGES: The agent runs under NoNewPrivileges, so nothing it runs can gain root.\n - AGENT_ELEVATION_NONE: No elevation path exists.",
+                      "type": "string",
+                      "default": "AGENT_ELEVATION_UNSPECIFIED",
+                      "enum": [
+                        "AGENT_ELEVATION_UNSPECIFIED",
+                        "AGENT_ELEVATION_ROOT",
+                        "AGENT_ELEVATION_SUDO_ALL",
+                        "AGENT_ELEVATION_SUDO_LIMITED",
+                        "AGENT_ELEVATION_NO_NEW_PRIVILEGES",
+                        "AGENT_ELEVATION_NONE"
+                      ],
+                      "x-order": 18
+                    },
+                    "agent_user": {
+                      "description": "The agent's own username, for the sudoers rule an operator adds when it cannot elevate.\nUnset when the elevation was not measured or the probe read no valid username.",
+                      "type": "string",
+                      "x-nullable": true,
+                      "x-order": 19
                     }
                   },
                   "x-order": 0

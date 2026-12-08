@@ -535,6 +535,23 @@ message InventoryService {
   optional string cluster_status = 19;
 }
 
+// AgentElevation is how a host's pmm-agent can become root to manage MongoDB, as the
+// capability probe measured it. Only ROOT and SUDO_ALL can; the rest cannot, and
+// UNSPECIFIED is a node whose elevation has not been measured yet.
+enum AgentElevation {
+  AGENT_ELEVATION_UNSPECIFIED = 0;
+  // The agent already runs as root.
+  AGENT_ELEVATION_ROOT = 1;
+  // The agent may sudo any command without a password.
+  AGENT_ELEVATION_SUDO_ALL = 2;
+  // The agent may sudo only specific commands, which is not the access Operations needs.
+  AGENT_ELEVATION_SUDO_LIMITED = 3;
+  // The agent runs under NoNewPrivileges, so nothing it runs can gain root.
+  AGENT_ELEVATION_NO_NEW_PRIVILEGES = 4;
+  // No elevation path exists.
+  AGENT_ELEVATION_NONE = 5;
+}
+
 // InventoryHost is one machine OM knows about, with the services on it.
 //
 // A host is a row whether or not any MongoDB was found on it. That is what makes
@@ -616,6 +633,12 @@ message InventoryHost {
   // True while a managed cluster on this node is being uninstalled, so the node reads as
   // uninstalling for the whole teardown even after its service is forgotten.
   bool uninstalling = 18;
+  // How this node's pmm-agent can become root to manage MongoDB, measured by the sweep.
+  // UNSPECIFIED means no measurement yet; freshness dates the measurement when there is one.
+  AgentElevation agent_elevation = 19;
+  // The agent's own username, for the sudoers rule an operator adds when it cannot elevate.
+  // Unset when the elevation was not measured or the probe read no valid username.
+  optional string agent_user = 20;
 }
 
 // InventoryRunCounts is what one refresh saw.

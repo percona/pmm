@@ -526,6 +526,72 @@ func (SettingReload) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{7}
 }
 
+// AgentElevation is how a host's pmm-agent can become root to manage MongoDB, as the
+// capability probe measured it. Only ROOT and SUDO_ALL can; the rest cannot, and
+// UNSPECIFIED is a node whose elevation has not been measured yet.
+type AgentElevation int32
+
+const (
+	AgentElevation_AGENT_ELEVATION_UNSPECIFIED AgentElevation = 0
+	// The agent already runs as root.
+	AgentElevation_AGENT_ELEVATION_ROOT AgentElevation = 1
+	// The agent may sudo any command without a password.
+	AgentElevation_AGENT_ELEVATION_SUDO_ALL AgentElevation = 2
+	// The agent may sudo only specific commands, which is not the access Operations needs.
+	AgentElevation_AGENT_ELEVATION_SUDO_LIMITED AgentElevation = 3
+	// The agent runs under NoNewPrivileges, so nothing it runs can gain root.
+	AgentElevation_AGENT_ELEVATION_NO_NEW_PRIVILEGES AgentElevation = 4
+	// No elevation path exists.
+	AgentElevation_AGENT_ELEVATION_NONE AgentElevation = 5
+)
+
+// Enum value maps for AgentElevation.
+var (
+	AgentElevation_name = map[int32]string{
+		0: "AGENT_ELEVATION_UNSPECIFIED",
+		1: "AGENT_ELEVATION_ROOT",
+		2: "AGENT_ELEVATION_SUDO_ALL",
+		3: "AGENT_ELEVATION_SUDO_LIMITED",
+		4: "AGENT_ELEVATION_NO_NEW_PRIVILEGES",
+		5: "AGENT_ELEVATION_NONE",
+	}
+	AgentElevation_value = map[string]int32{
+		"AGENT_ELEVATION_UNSPECIFIED":       0,
+		"AGENT_ELEVATION_ROOT":              1,
+		"AGENT_ELEVATION_SUDO_ALL":          2,
+		"AGENT_ELEVATION_SUDO_LIMITED":      3,
+		"AGENT_ELEVATION_NO_NEW_PRIVILEGES": 4,
+		"AGENT_ELEVATION_NONE":              5,
+	}
+)
+
+func (x AgentElevation) Enum() *AgentElevation {
+	p := new(AgentElevation)
+	*p = x
+	return p
+}
+
+func (x AgentElevation) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AgentElevation) Descriptor() protoreflect.EnumDescriptor {
+	return file_om_v1_om_proto_enumTypes[8].Descriptor()
+}
+
+func (AgentElevation) Type() protoreflect.EnumType {
+	return &file_om_v1_om_proto_enumTypes[8]
+}
+
+func (x AgentElevation) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AgentElevation.Descriptor instead.
+func (AgentElevation) EnumDescriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{8}
+}
+
 // OmSettingSource says where an effective setting value came from.
 type OmSettingSource int32
 
@@ -566,11 +632,11 @@ func (x OmSettingSource) String() string {
 }
 
 func (OmSettingSource) Descriptor() protoreflect.EnumDescriptor {
-	return file_om_v1_om_proto_enumTypes[8].Descriptor()
+	return file_om_v1_om_proto_enumTypes[9].Descriptor()
 }
 
 func (OmSettingSource) Type() protoreflect.EnumType {
-	return &file_om_v1_om_proto_enumTypes[8]
+	return &file_om_v1_om_proto_enumTypes[9]
 }
 
 func (x OmSettingSource) Number() protoreflect.EnumNumber {
@@ -579,7 +645,7 @@ func (x OmSettingSource) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OmSettingSource.Descriptor instead.
 func (OmSettingSource) EnumDescriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{8}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{9}
 }
 
 // ResidualHostStatus is a host's cleanup outcome after a destructive operation is abandoned.
@@ -619,11 +685,11 @@ func (x ResidualHostStatus) String() string {
 }
 
 func (ResidualHostStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_om_v1_om_proto_enumTypes[9].Descriptor()
+	return file_om_v1_om_proto_enumTypes[10].Descriptor()
 }
 
 func (ResidualHostStatus) Type() protoreflect.EnumType {
-	return &file_om_v1_om_proto_enumTypes[9]
+	return &file_om_v1_om_proto_enumTypes[10]
 }
 
 func (x ResidualHostStatus) Number() protoreflect.EnumNumber {
@@ -632,7 +698,7 @@ func (x ResidualHostStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ResidualHostStatus.Descriptor instead.
 func (ResidualHostStatus) EnumDescriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{9}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{10}
 }
 
 // TopologyService represents one monitored MongoDB service as the topology document
@@ -2546,7 +2612,13 @@ type InventoryHost struct {
 	SupportedMongodbVersions []string `protobuf:"bytes,17,rep,name=supported_mongodb_versions,json=supportedMongodbVersions,proto3" json:"supported_mongodb_versions,omitempty"`
 	// True while a managed cluster on this node is being uninstalled, so the node reads as
 	// uninstalling for the whole teardown even after its service is forgotten.
-	Uninstalling  bool `protobuf:"varint,18,opt,name=uninstalling,proto3" json:"uninstalling,omitempty"`
+	Uninstalling bool `protobuf:"varint,18,opt,name=uninstalling,proto3" json:"uninstalling,omitempty"`
+	// How this node's pmm-agent can become root to manage MongoDB, measured by the sweep.
+	// UNSPECIFIED means no measurement yet; freshness dates the measurement when there is one.
+	AgentElevation AgentElevation `protobuf:"varint,19,opt,name=agent_elevation,json=agentElevation,proto3,enum=om.v1.AgentElevation" json:"agent_elevation,omitempty"`
+	// The agent's own username, for the sudoers rule an operator adds when it cannot elevate.
+	// Unset when the elevation was not measured or the probe read no valid username.
+	AgentUser     *string `protobuf:"bytes,20,opt,name=agent_user,json=agentUser,proto3,oneof" json:"agent_user,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2705,6 +2777,20 @@ func (x *InventoryHost) GetUninstalling() bool {
 		return x.Uninstalling
 	}
 	return false
+}
+
+func (x *InventoryHost) GetAgentElevation() AgentElevation {
+	if x != nil {
+		return x.AgentElevation
+	}
+	return AgentElevation_AGENT_ELEVATION_UNSPECIFIED
+}
+
+func (x *InventoryHost) GetAgentUser() string {
+	if x != nil && x.AgentUser != nil {
+		return *x.AgentUser
+	}
+	return ""
 }
 
 // InventoryRunCounts is what one refresh saw.
@@ -8668,7 +8754,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x0e_om_cluster_idB\x11\n" +
 	"\x0f_cluster_originB\x0f\n" +
 	"\r_cluster_kindB\x11\n" +
-	"\x0f_cluster_status\"\xfd\x06\n" +
+	"\x0f_cluster_status\"\xf0\a\n" +
 	"\rInventoryHost\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -8688,12 +8774,16 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x1cautomation_blocked_by_design\x18\x0f \x01(\bR\x19automationBlockedByDesign\x12+\n" +
 	"\x12is_pmm_server_node\x18\x10 \x01(\bR\x0fisPmmServerNode\x12<\n" +
 	"\x1asupported_mongodb_versions\x18\x11 \x03(\tR\x18supportedMongodbVersions\x12\"\n" +
-	"\funinstalling\x18\x12 \x01(\bR\funinstallingB\n" +
+	"\funinstalling\x18\x12 \x01(\bR\funinstalling\x12>\n" +
+	"\x0fagent_elevation\x18\x13 \x01(\x0e2\x15.om.v1.AgentElevationR\x0eagentElevation\x12\"\n" +
+	"\n" +
+	"agent_user\x18\x14 \x01(\tH\x04R\tagentUser\x88\x01\x01B\n" +
 	"\n" +
 	"\b_addressB\x10\n" +
 	"\x0e_executor_hostB\x05\n" +
 	"\x03_osB\t\n" +
-	"\a_kernel\"\xda\x02\n" +
+	"\a_kernelB\r\n" +
+	"\v_agent_user\"\xda\x02\n" +
 	"\x12InventoryRunCounts\x12%\n" +
 	"\x0etotal_services\x18\x01 \x01(\x05R\rtotalServices\x12+\n" +
 	"\x11resolved_services\x18\x02 \x01(\x05R\x10resolvedServices\x12+\n" +
@@ -9195,7 +9285,14 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x1aSETTING_RELOAD_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12SETTING_RELOAD_HOT\x10\x01\x12\x1e\n" +
 	"\x1aSETTING_RELOAD_NESTED_ONLY\x10\x02\x12\"\n" +
-	"\x1eSETTING_RELOAD_NOT_OVERRIDABLE\x10\x03*\xaf\x01\n" +
+	"\x1eSETTING_RELOAD_NOT_OVERRIDABLE\x10\x03*\xcc\x01\n" +
+	"\x0eAgentElevation\x12\x1f\n" +
+	"\x1bAGENT_ELEVATION_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14AGENT_ELEVATION_ROOT\x10\x01\x12\x1c\n" +
+	"\x18AGENT_ELEVATION_SUDO_ALL\x10\x02\x12 \n" +
+	"\x1cAGENT_ELEVATION_SUDO_LIMITED\x10\x03\x12%\n" +
+	"!AGENT_ELEVATION_NO_NEW_PRIVILEGES\x10\x04\x12\x18\n" +
+	"\x14AGENT_ELEVATION_NONE\x10\x05*\xaf\x01\n" +
 	"\x0fOmSettingSource\x12!\n" +
 	"\x1dOM_SETTING_SOURCE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19OM_SETTING_SOURCE_CLUSTER\x10\x01\x12\x1c\n" +
@@ -9263,329 +9360,328 @@ func file_om_v1_om_proto_rawDescGZIP() []byte {
 	return file_om_v1_om_proto_rawDescData
 }
 
-var (
-	file_om_v1_om_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
-	file_om_v1_om_proto_msgTypes  = make([]protoimpl.MessageInfo, 115)
-	file_om_v1_om_proto_goTypes   = []any{
-		ServiceStatus(0),                              // 0: om.v1.ServiceStatus
-		ProcessRole(0),                                // 1: om.v1.ProcessRole
-		RunStatus(0),                                  // 2: om.v1.RunStatus
-		SourceStatus(0),                               // 3: om.v1.SourceStatus
-		ClusterType(0),                                // 4: om.v1.ClusterType
-		ClusterHealth(0),                              // 5: om.v1.ClusterHealth
-		ExecutorResolution(0),                         // 6: om.v1.ExecutorResolution
-		SettingReload(0),                              // 7: om.v1.SettingReload
-		OmSettingSource(0),                            // 8: om.v1.OmSettingSource
-		ResidualHostStatus(0),                         // 9: om.v1.ResidualHostStatus
-		(*TopologyService)(nil),                       // 10: om.v1.TopologyService
-		(*Cluster)(nil),                               // 11: om.v1.Cluster
-		(*Environment)(nil),                           // 12: om.v1.Environment
-		(*Summary)(nil),                               // 13: om.v1.Summary
-		(*Snapshot)(nil),                              // 14: om.v1.Snapshot
-		(*GetTopologyRequest)(nil),                    // 15: om.v1.GetTopologyRequest
-		(*GetTopologyResponse)(nil),                   // 16: om.v1.GetTopologyResponse
-		(*TopologyRunCounts)(nil),                     // 17: om.v1.TopologyRunCounts
-		(*SourceReport)(nil),                          // 18: om.v1.SourceReport
-		(*TopologyRunError)(nil),                      // 19: om.v1.TopologyRunError
-		(*TopologyRun)(nil),                           // 20: om.v1.TopologyRun
-		(*GetTopologyRunRequest)(nil),                 // 21: om.v1.GetTopologyRunRequest
-		(*GetTopologyRunResponse)(nil),                // 22: om.v1.GetTopologyRunResponse
-		(*ListTopologyRunsRequest)(nil),               // 23: om.v1.ListTopologyRunsRequest
-		(*ListTopologyRunsResponse)(nil),              // 24: om.v1.ListTopologyRunsResponse
-		(*TriggerTopologyCollectionRequest)(nil),      // 25: om.v1.TriggerTopologyCollectionRequest
-		(*TriggerTopologyCollectionResponse)(nil),     // 26: om.v1.TriggerTopologyCollectionResponse
-		(*InventoryExecutor)(nil),                     // 27: om.v1.InventoryExecutor
-		(*UnregisteredMongod)(nil),                    // 28: om.v1.UnregisteredMongod
-		(*InventoryFreshness)(nil),                    // 29: om.v1.InventoryFreshness
-		(*InventoryService)(nil),                      // 30: om.v1.InventoryService
-		(*InventoryHost)(nil),                         // 31: om.v1.InventoryHost
-		(*InventoryRunCounts)(nil),                    // 32: om.v1.InventoryRunCounts
-		(*InventoryRunEntityService)(nil),             // 33: om.v1.InventoryRunEntityService
-		(*InventoryRunEntity)(nil),                    // 34: om.v1.InventoryRunEntity
-		(*InventoryRun)(nil),                          // 35: om.v1.InventoryRun
-		(*InventoryRunFailingNode)(nil),               // 36: om.v1.InventoryRunFailingNode
-		(*InventorySetting)(nil),                      // 37: om.v1.InventorySetting
-		(*ListInventoryHostsRequest)(nil),             // 38: om.v1.ListInventoryHostsRequest
-		(*ListInventoryHostsResponse)(nil),            // 39: om.v1.ListInventoryHostsResponse
-		(*GetInventoryHostRequest)(nil),               // 40: om.v1.GetInventoryHostRequest
-		(*GetInventoryHostResponse)(nil),              // 41: om.v1.GetInventoryHostResponse
-		(*DeleteInventoryHostRequest)(nil),            // 42: om.v1.DeleteInventoryHostRequest
-		(*DeleteInventoryHostResponse)(nil),           // 43: om.v1.DeleteInventoryHostResponse
-		(*ListInventoryServicesRequest)(nil),          // 44: om.v1.ListInventoryServicesRequest
-		(*ListInventoryServicesResponse)(nil),         // 45: om.v1.ListInventoryServicesResponse
-		(*GetInventoryServiceRequest)(nil),            // 46: om.v1.GetInventoryServiceRequest
-		(*GetInventoryServiceResponse)(nil),           // 47: om.v1.GetInventoryServiceResponse
-		(*DeleteInventoryServiceRequest)(nil),         // 48: om.v1.DeleteInventoryServiceRequest
-		(*DeleteInventoryServiceResponse)(nil),        // 49: om.v1.DeleteInventoryServiceResponse
-		(*ListInventoryRunsRequest)(nil),              // 50: om.v1.ListInventoryRunsRequest
-		(*ListInventoryRunsResponse)(nil),             // 51: om.v1.ListInventoryRunsResponse
-		(*GetInventoryRunRequest)(nil),                // 52: om.v1.GetInventoryRunRequest
-		(*GetInventoryRunResponse)(nil),               // 53: om.v1.GetInventoryRunResponse
-		(*TriggerInventoryRefreshRequest)(nil),        // 54: om.v1.TriggerInventoryRefreshRequest
-		(*TriggerInventoryRefreshResponse)(nil),       // 55: om.v1.TriggerInventoryRefreshResponse
-		(*TriggerHostBootstrapRequest)(nil),           // 56: om.v1.TriggerHostBootstrapRequest
-		(*BootstrapMemberConfig)(nil),                 // 57: om.v1.BootstrapMemberConfig
-		(*TriggerHostBootstrapResponse)(nil),          // 58: om.v1.TriggerHostBootstrapResponse
-		(*TriggerUninstallRequest)(nil),               // 59: om.v1.TriggerUninstallRequest
-		(*TriggerUninstallResponse)(nil),              // 60: om.v1.TriggerUninstallResponse
-		(*TriggerImportRequest)(nil),                  // 61: om.v1.TriggerImportRequest
-		(*TriggerImportResponse)(nil),                 // 62: om.v1.TriggerImportResponse
-		(*TriggerReleaseRequest)(nil),                 // 63: om.v1.TriggerReleaseRequest
-		(*TriggerReleaseResponse)(nil),                // 64: om.v1.TriggerReleaseResponse
-		(*ConfirmUninstallLivePlanRequest)(nil),       // 65: om.v1.ConfirmUninstallLivePlanRequest
-		(*ConfirmUninstallLivePlanResponse)(nil),      // 66: om.v1.ConfirmUninstallLivePlanResponse
-		(*GetUninstallReportRequest)(nil),             // 67: om.v1.GetUninstallReportRequest
-		(*GetUninstallReportResponse)(nil),            // 68: om.v1.GetUninstallReportResponse
-		(*UninstallReport)(nil),                       // 69: om.v1.UninstallReport
-		(*UninstallReportMember)(nil),                 // 70: om.v1.UninstallReportMember
-		(*GetImportReportRequest)(nil),                // 71: om.v1.GetImportReportRequest
-		(*GetImportReportResponse)(nil),               // 72: om.v1.GetImportReportResponse
-		(*ImportReport)(nil),                          // 73: om.v1.ImportReport
-		(*ImportReportMember)(nil),                    // 74: om.v1.ImportReportMember
-		(*BootstrapStep)(nil),                         // 75: om.v1.BootstrapStep
-		(*BootstrapHost)(nil),                         // 76: om.v1.BootstrapHost
-		(*GetBootstrapRunRequest)(nil),                // 77: om.v1.GetBootstrapRunRequest
-		(*GetBootstrapRunResponse)(nil),               // 78: om.v1.GetBootstrapRunResponse
-		(*CancelBootstrapRunRequest)(nil),             // 79: om.v1.CancelBootstrapRunRequest
-		(*CancelBootstrapRunResponse)(nil),            // 80: om.v1.CancelBootstrapRunResponse
-		(*ListBootstrapRunsRequest)(nil),              // 81: om.v1.ListBootstrapRunsRequest
-		(*ListBootstrapRunsResponse)(nil),             // 82: om.v1.ListBootstrapRunsResponse
-		(*GetInventoryConfigRequest)(nil),             // 83: om.v1.GetInventoryConfigRequest
-		(*GetInventoryConfigResponse)(nil),            // 84: om.v1.GetInventoryConfigResponse
-		(*UpdateInventoryConfigRequest)(nil),          // 85: om.v1.UpdateInventoryConfigRequest
-		(*UpdateInventoryConfigResponse)(nil),         // 86: om.v1.UpdateInventoryConfigResponse
-		(*DeleteInventoryConfigOverrideRequest)(nil),  // 87: om.v1.DeleteInventoryConfigOverrideRequest
-		(*DeleteInventoryConfigOverrideResponse)(nil), // 88: om.v1.DeleteInventoryConfigOverrideResponse
-		(*OmSetting)(nil),                             // 89: om.v1.OmSetting
-		(*GetSettingsRequest)(nil),                    // 90: om.v1.GetSettingsRequest
-		(*GetSettingsResponse)(nil),                   // 91: om.v1.GetSettingsResponse
-		(*UpdateSettingsRequest)(nil),                 // 92: om.v1.UpdateSettingsRequest
-		(*UpdateSettingsResponse)(nil),                // 93: om.v1.UpdateSettingsResponse
-		(*DeleteSettingOverrideRequest)(nil),          // 94: om.v1.DeleteSettingOverrideRequest
-		(*DeleteSettingOverrideResponse)(nil),         // 95: om.v1.DeleteSettingOverrideResponse
-		(*OmProject)(nil),                             // 96: om.v1.OmProject
-		(*ListProjectsRequest)(nil),                   // 97: om.v1.ListProjectsRequest
-		(*ListProjectsResponse)(nil),                  // 98: om.v1.ListProjectsResponse
-		(*GetProjectRequest)(nil),                     // 99: om.v1.GetProjectRequest
-		(*GetProjectResponse)(nil),                    // 100: om.v1.GetProjectResponse
-		(*CreateProjectRequest)(nil),                  // 101: om.v1.CreateProjectRequest
-		(*CreateProjectResponse)(nil),                 // 102: om.v1.CreateProjectResponse
-		(*UpdateProjectRequest)(nil),                  // 103: om.v1.UpdateProjectRequest
-		(*UpdateProjectResponse)(nil),                 // 104: om.v1.UpdateProjectResponse
-		(*DeleteProjectRequest)(nil),                  // 105: om.v1.DeleteProjectRequest
-		(*DeleteProjectResponse)(nil),                 // 106: om.v1.DeleteProjectResponse
-		(*Operation)(nil),                             // 107: om.v1.Operation
-		(*ResidualHost)(nil),                          // 108: om.v1.ResidualHost
-		(*OperationStep)(nil),                         // 109: om.v1.OperationStep
-		(*ListOperationsRequest)(nil),                 // 110: om.v1.ListOperationsRequest
-		(*ListOperationsResponse)(nil),                // 111: om.v1.ListOperationsResponse
-		(*GetOperationRequest)(nil),                   // 112: om.v1.GetOperationRequest
-		(*GetOperationResponse)(nil),                  // 113: om.v1.GetOperationResponse
-		(*ConfirmOperationRequest)(nil),               // 114: om.v1.ConfirmOperationRequest
-		(*ConfirmOperationResponse)(nil),              // 115: om.v1.ConfirmOperationResponse
-		(*CancelOperationRequest)(nil),                // 116: om.v1.CancelOperationRequest
-		(*CancelOperationResponse)(nil),               // 117: om.v1.CancelOperationResponse
-		(*ResumeOperationRequest)(nil),                // 118: om.v1.ResumeOperationRequest
-		(*ResumeOperationResponse)(nil),               // 119: om.v1.ResumeOperationResponse
-		(*AbandonOperationRequest)(nil),               // 120: om.v1.AbandonOperationRequest
-		(*AbandonOperationResponse)(nil),              // 121: om.v1.AbandonOperationResponse
-		nil,                                           // 122: om.v1.Summary.ProcessRoleCountsEntry
-		nil,                                           // 123: om.v1.SourceReport.DetailEntry
-		nil,                                           // 124: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
-		(*timestamppb.Timestamp)(nil),                 // 125: google.protobuf.Timestamp
-		(*structpb.Struct)(nil),                       // 126: google.protobuf.Struct
-		(*structpb.Value)(nil),                        // 127: google.protobuf.Value
-	}
-)
-
+var file_om_v1_om_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
+var file_om_v1_om_proto_msgTypes = make([]protoimpl.MessageInfo, 115)
+var file_om_v1_om_proto_goTypes = []any{
+	(ServiceStatus)(0),                            // 0: om.v1.ServiceStatus
+	(ProcessRole)(0),                              // 1: om.v1.ProcessRole
+	(RunStatus)(0),                                // 2: om.v1.RunStatus
+	(SourceStatus)(0),                             // 3: om.v1.SourceStatus
+	(ClusterType)(0),                              // 4: om.v1.ClusterType
+	(ClusterHealth)(0),                            // 5: om.v1.ClusterHealth
+	(ExecutorResolution)(0),                       // 6: om.v1.ExecutorResolution
+	(SettingReload)(0),                            // 7: om.v1.SettingReload
+	(AgentElevation)(0),                           // 8: om.v1.AgentElevation
+	(OmSettingSource)(0),                          // 9: om.v1.OmSettingSource
+	(ResidualHostStatus)(0),                       // 10: om.v1.ResidualHostStatus
+	(*TopologyService)(nil),                       // 11: om.v1.TopologyService
+	(*Cluster)(nil),                               // 12: om.v1.Cluster
+	(*Environment)(nil),                           // 13: om.v1.Environment
+	(*Summary)(nil),                               // 14: om.v1.Summary
+	(*Snapshot)(nil),                              // 15: om.v1.Snapshot
+	(*GetTopologyRequest)(nil),                    // 16: om.v1.GetTopologyRequest
+	(*GetTopologyResponse)(nil),                   // 17: om.v1.GetTopologyResponse
+	(*TopologyRunCounts)(nil),                     // 18: om.v1.TopologyRunCounts
+	(*SourceReport)(nil),                          // 19: om.v1.SourceReport
+	(*TopologyRunError)(nil),                      // 20: om.v1.TopologyRunError
+	(*TopologyRun)(nil),                           // 21: om.v1.TopologyRun
+	(*GetTopologyRunRequest)(nil),                 // 22: om.v1.GetTopologyRunRequest
+	(*GetTopologyRunResponse)(nil),                // 23: om.v1.GetTopologyRunResponse
+	(*ListTopologyRunsRequest)(nil),               // 24: om.v1.ListTopologyRunsRequest
+	(*ListTopologyRunsResponse)(nil),              // 25: om.v1.ListTopologyRunsResponse
+	(*TriggerTopologyCollectionRequest)(nil),      // 26: om.v1.TriggerTopologyCollectionRequest
+	(*TriggerTopologyCollectionResponse)(nil),     // 27: om.v1.TriggerTopologyCollectionResponse
+	(*InventoryExecutor)(nil),                     // 28: om.v1.InventoryExecutor
+	(*UnregisteredMongod)(nil),                    // 29: om.v1.UnregisteredMongod
+	(*InventoryFreshness)(nil),                    // 30: om.v1.InventoryFreshness
+	(*InventoryService)(nil),                      // 31: om.v1.InventoryService
+	(*InventoryHost)(nil),                         // 32: om.v1.InventoryHost
+	(*InventoryRunCounts)(nil),                    // 33: om.v1.InventoryRunCounts
+	(*InventoryRunEntityService)(nil),             // 34: om.v1.InventoryRunEntityService
+	(*InventoryRunEntity)(nil),                    // 35: om.v1.InventoryRunEntity
+	(*InventoryRun)(nil),                          // 36: om.v1.InventoryRun
+	(*InventoryRunFailingNode)(nil),               // 37: om.v1.InventoryRunFailingNode
+	(*InventorySetting)(nil),                      // 38: om.v1.InventorySetting
+	(*ListInventoryHostsRequest)(nil),             // 39: om.v1.ListInventoryHostsRequest
+	(*ListInventoryHostsResponse)(nil),            // 40: om.v1.ListInventoryHostsResponse
+	(*GetInventoryHostRequest)(nil),               // 41: om.v1.GetInventoryHostRequest
+	(*GetInventoryHostResponse)(nil),              // 42: om.v1.GetInventoryHostResponse
+	(*DeleteInventoryHostRequest)(nil),            // 43: om.v1.DeleteInventoryHostRequest
+	(*DeleteInventoryHostResponse)(nil),           // 44: om.v1.DeleteInventoryHostResponse
+	(*ListInventoryServicesRequest)(nil),          // 45: om.v1.ListInventoryServicesRequest
+	(*ListInventoryServicesResponse)(nil),         // 46: om.v1.ListInventoryServicesResponse
+	(*GetInventoryServiceRequest)(nil),            // 47: om.v1.GetInventoryServiceRequest
+	(*GetInventoryServiceResponse)(nil),           // 48: om.v1.GetInventoryServiceResponse
+	(*DeleteInventoryServiceRequest)(nil),         // 49: om.v1.DeleteInventoryServiceRequest
+	(*DeleteInventoryServiceResponse)(nil),        // 50: om.v1.DeleteInventoryServiceResponse
+	(*ListInventoryRunsRequest)(nil),              // 51: om.v1.ListInventoryRunsRequest
+	(*ListInventoryRunsResponse)(nil),             // 52: om.v1.ListInventoryRunsResponse
+	(*GetInventoryRunRequest)(nil),                // 53: om.v1.GetInventoryRunRequest
+	(*GetInventoryRunResponse)(nil),               // 54: om.v1.GetInventoryRunResponse
+	(*TriggerInventoryRefreshRequest)(nil),        // 55: om.v1.TriggerInventoryRefreshRequest
+	(*TriggerInventoryRefreshResponse)(nil),       // 56: om.v1.TriggerInventoryRefreshResponse
+	(*TriggerHostBootstrapRequest)(nil),           // 57: om.v1.TriggerHostBootstrapRequest
+	(*BootstrapMemberConfig)(nil),                 // 58: om.v1.BootstrapMemberConfig
+	(*TriggerHostBootstrapResponse)(nil),          // 59: om.v1.TriggerHostBootstrapResponse
+	(*TriggerUninstallRequest)(nil),               // 60: om.v1.TriggerUninstallRequest
+	(*TriggerUninstallResponse)(nil),              // 61: om.v1.TriggerUninstallResponse
+	(*TriggerImportRequest)(nil),                  // 62: om.v1.TriggerImportRequest
+	(*TriggerImportResponse)(nil),                 // 63: om.v1.TriggerImportResponse
+	(*TriggerReleaseRequest)(nil),                 // 64: om.v1.TriggerReleaseRequest
+	(*TriggerReleaseResponse)(nil),                // 65: om.v1.TriggerReleaseResponse
+	(*ConfirmUninstallLivePlanRequest)(nil),       // 66: om.v1.ConfirmUninstallLivePlanRequest
+	(*ConfirmUninstallLivePlanResponse)(nil),      // 67: om.v1.ConfirmUninstallLivePlanResponse
+	(*GetUninstallReportRequest)(nil),             // 68: om.v1.GetUninstallReportRequest
+	(*GetUninstallReportResponse)(nil),            // 69: om.v1.GetUninstallReportResponse
+	(*UninstallReport)(nil),                       // 70: om.v1.UninstallReport
+	(*UninstallReportMember)(nil),                 // 71: om.v1.UninstallReportMember
+	(*GetImportReportRequest)(nil),                // 72: om.v1.GetImportReportRequest
+	(*GetImportReportResponse)(nil),               // 73: om.v1.GetImportReportResponse
+	(*ImportReport)(nil),                          // 74: om.v1.ImportReport
+	(*ImportReportMember)(nil),                    // 75: om.v1.ImportReportMember
+	(*BootstrapStep)(nil),                         // 76: om.v1.BootstrapStep
+	(*BootstrapHost)(nil),                         // 77: om.v1.BootstrapHost
+	(*GetBootstrapRunRequest)(nil),                // 78: om.v1.GetBootstrapRunRequest
+	(*GetBootstrapRunResponse)(nil),               // 79: om.v1.GetBootstrapRunResponse
+	(*CancelBootstrapRunRequest)(nil),             // 80: om.v1.CancelBootstrapRunRequest
+	(*CancelBootstrapRunResponse)(nil),            // 81: om.v1.CancelBootstrapRunResponse
+	(*ListBootstrapRunsRequest)(nil),              // 82: om.v1.ListBootstrapRunsRequest
+	(*ListBootstrapRunsResponse)(nil),             // 83: om.v1.ListBootstrapRunsResponse
+	(*GetInventoryConfigRequest)(nil),             // 84: om.v1.GetInventoryConfigRequest
+	(*GetInventoryConfigResponse)(nil),            // 85: om.v1.GetInventoryConfigResponse
+	(*UpdateInventoryConfigRequest)(nil),          // 86: om.v1.UpdateInventoryConfigRequest
+	(*UpdateInventoryConfigResponse)(nil),         // 87: om.v1.UpdateInventoryConfigResponse
+	(*DeleteInventoryConfigOverrideRequest)(nil),  // 88: om.v1.DeleteInventoryConfigOverrideRequest
+	(*DeleteInventoryConfigOverrideResponse)(nil), // 89: om.v1.DeleteInventoryConfigOverrideResponse
+	(*OmSetting)(nil),                             // 90: om.v1.OmSetting
+	(*GetSettingsRequest)(nil),                    // 91: om.v1.GetSettingsRequest
+	(*GetSettingsResponse)(nil),                   // 92: om.v1.GetSettingsResponse
+	(*UpdateSettingsRequest)(nil),                 // 93: om.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil),                // 94: om.v1.UpdateSettingsResponse
+	(*DeleteSettingOverrideRequest)(nil),          // 95: om.v1.DeleteSettingOverrideRequest
+	(*DeleteSettingOverrideResponse)(nil),         // 96: om.v1.DeleteSettingOverrideResponse
+	(*OmProject)(nil),                             // 97: om.v1.OmProject
+	(*ListProjectsRequest)(nil),                   // 98: om.v1.ListProjectsRequest
+	(*ListProjectsResponse)(nil),                  // 99: om.v1.ListProjectsResponse
+	(*GetProjectRequest)(nil),                     // 100: om.v1.GetProjectRequest
+	(*GetProjectResponse)(nil),                    // 101: om.v1.GetProjectResponse
+	(*CreateProjectRequest)(nil),                  // 102: om.v1.CreateProjectRequest
+	(*CreateProjectResponse)(nil),                 // 103: om.v1.CreateProjectResponse
+	(*UpdateProjectRequest)(nil),                  // 104: om.v1.UpdateProjectRequest
+	(*UpdateProjectResponse)(nil),                 // 105: om.v1.UpdateProjectResponse
+	(*DeleteProjectRequest)(nil),                  // 106: om.v1.DeleteProjectRequest
+	(*DeleteProjectResponse)(nil),                 // 107: om.v1.DeleteProjectResponse
+	(*Operation)(nil),                             // 108: om.v1.Operation
+	(*ResidualHost)(nil),                          // 109: om.v1.ResidualHost
+	(*OperationStep)(nil),                         // 110: om.v1.OperationStep
+	(*ListOperationsRequest)(nil),                 // 111: om.v1.ListOperationsRequest
+	(*ListOperationsResponse)(nil),                // 112: om.v1.ListOperationsResponse
+	(*GetOperationRequest)(nil),                   // 113: om.v1.GetOperationRequest
+	(*GetOperationResponse)(nil),                  // 114: om.v1.GetOperationResponse
+	(*ConfirmOperationRequest)(nil),               // 115: om.v1.ConfirmOperationRequest
+	(*ConfirmOperationResponse)(nil),              // 116: om.v1.ConfirmOperationResponse
+	(*CancelOperationRequest)(nil),                // 117: om.v1.CancelOperationRequest
+	(*CancelOperationResponse)(nil),               // 118: om.v1.CancelOperationResponse
+	(*ResumeOperationRequest)(nil),                // 119: om.v1.ResumeOperationRequest
+	(*ResumeOperationResponse)(nil),               // 120: om.v1.ResumeOperationResponse
+	(*AbandonOperationRequest)(nil),               // 121: om.v1.AbandonOperationRequest
+	(*AbandonOperationResponse)(nil),              // 122: om.v1.AbandonOperationResponse
+	nil,                                           // 123: om.v1.Summary.ProcessRoleCountsEntry
+	nil,                                           // 124: om.v1.SourceReport.DetailEntry
+	nil,                                           // 125: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
+	(*timestamppb.Timestamp)(nil),                 // 126: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                       // 127: google.protobuf.Struct
+	(*structpb.Value)(nil),                        // 128: google.protobuf.Value
+}
 var file_om_v1_om_proto_depIdxs = []int32{
 	0,   // 0: om.v1.TopologyService.status:type_name -> om.v1.ServiceStatus
 	1,   // 1: om.v1.TopologyService.process_role:type_name -> om.v1.ProcessRole
-	125, // 2: om.v1.TopologyService.observed_at:type_name -> google.protobuf.Timestamp
-	125, // 3: om.v1.TopologyService.last_up_at:type_name -> google.protobuf.Timestamp
-	10,  // 4: om.v1.Cluster.services:type_name -> om.v1.TopologyService
+	126, // 2: om.v1.TopologyService.observed_at:type_name -> google.protobuf.Timestamp
+	126, // 3: om.v1.TopologyService.last_up_at:type_name -> google.protobuf.Timestamp
+	11,  // 4: om.v1.Cluster.services:type_name -> om.v1.TopologyService
 	4,   // 5: om.v1.Cluster.type:type_name -> om.v1.ClusterType
 	5,   // 6: om.v1.Cluster.health:type_name -> om.v1.ClusterHealth
-	11,  // 7: om.v1.Environment.clusters:type_name -> om.v1.Cluster
-	122, // 8: om.v1.Summary.process_role_counts:type_name -> om.v1.Summary.ProcessRoleCountsEntry
-	125, // 9: om.v1.Snapshot.generated_at:type_name -> google.protobuf.Timestamp
-	125, // 10: om.v1.Snapshot.observed_at:type_name -> google.protobuf.Timestamp
-	14,  // 11: om.v1.GetTopologyResponse.snapshot:type_name -> om.v1.Snapshot
-	13,  // 12: om.v1.GetTopologyResponse.summary:type_name -> om.v1.Summary
-	12,  // 13: om.v1.GetTopologyResponse.environments:type_name -> om.v1.Environment
+	12,  // 7: om.v1.Environment.clusters:type_name -> om.v1.Cluster
+	123, // 8: om.v1.Summary.process_role_counts:type_name -> om.v1.Summary.ProcessRoleCountsEntry
+	126, // 9: om.v1.Snapshot.generated_at:type_name -> google.protobuf.Timestamp
+	126, // 10: om.v1.Snapshot.observed_at:type_name -> google.protobuf.Timestamp
+	15,  // 11: om.v1.GetTopologyResponse.snapshot:type_name -> om.v1.Snapshot
+	14,  // 12: om.v1.GetTopologyResponse.summary:type_name -> om.v1.Summary
+	13,  // 13: om.v1.GetTopologyResponse.environments:type_name -> om.v1.Environment
 	3,   // 14: om.v1.SourceReport.status:type_name -> om.v1.SourceStatus
-	123, // 15: om.v1.SourceReport.detail:type_name -> om.v1.SourceReport.DetailEntry
+	124, // 15: om.v1.SourceReport.detail:type_name -> om.v1.SourceReport.DetailEntry
 	2,   // 16: om.v1.TopologyRun.status:type_name -> om.v1.RunStatus
-	125, // 17: om.v1.TopologyRun.start_time:type_name -> google.protobuf.Timestamp
-	125, // 18: om.v1.TopologyRun.end_time:type_name -> google.protobuf.Timestamp
-	17,  // 19: om.v1.TopologyRun.counts:type_name -> om.v1.TopologyRunCounts
-	19,  // 20: om.v1.TopologyRun.errors:type_name -> om.v1.TopologyRunError
-	18,  // 21: om.v1.TopologyRun.sources:type_name -> om.v1.SourceReport
-	20,  // 22: om.v1.GetTopologyRunResponse.run:type_name -> om.v1.TopologyRun
-	20,  // 23: om.v1.ListTopologyRunsResponse.runs:type_name -> om.v1.TopologyRun
+	126, // 17: om.v1.TopologyRun.start_time:type_name -> google.protobuf.Timestamp
+	126, // 18: om.v1.TopologyRun.end_time:type_name -> google.protobuf.Timestamp
+	18,  // 19: om.v1.TopologyRun.counts:type_name -> om.v1.TopologyRunCounts
+	20,  // 20: om.v1.TopologyRun.errors:type_name -> om.v1.TopologyRunError
+	19,  // 21: om.v1.TopologyRun.sources:type_name -> om.v1.SourceReport
+	21,  // 22: om.v1.GetTopologyRunResponse.run:type_name -> om.v1.TopologyRun
+	21,  // 23: om.v1.ListTopologyRunsResponse.runs:type_name -> om.v1.TopologyRun
 	2,   // 24: om.v1.TriggerTopologyCollectionResponse.status:type_name -> om.v1.RunStatus
-	125, // 25: om.v1.TriggerTopologyCollectionResponse.start_time:type_name -> google.protobuf.Timestamp
-	125, // 26: om.v1.InventoryFreshness.first_seen_at:type_name -> google.protobuf.Timestamp
-	125, // 27: om.v1.InventoryFreshness.last_attempt_at:type_name -> google.protobuf.Timestamp
-	125, // 28: om.v1.InventoryFreshness.last_success_at:type_name -> google.protobuf.Timestamp
-	125, // 29: om.v1.InventoryFreshness.failing_since:type_name -> google.protobuf.Timestamp
-	126, // 30: om.v1.InventoryService.observed:type_name -> google.protobuf.Struct
-	29,  // 31: om.v1.InventoryService.freshness:type_name -> om.v1.InventoryFreshness
-	27,  // 32: om.v1.InventoryHost.executor:type_name -> om.v1.InventoryExecutor
-	28,  // 33: om.v1.InventoryHost.unregistered_mongods:type_name -> om.v1.UnregisteredMongod
-	126, // 34: om.v1.InventoryHost.observed:type_name -> google.protobuf.Struct
-	29,  // 35: om.v1.InventoryHost.freshness:type_name -> om.v1.InventoryFreshness
-	30,  // 36: om.v1.InventoryHost.services:type_name -> om.v1.InventoryService
-	6,   // 37: om.v1.InventoryRunEntity.resolution:type_name -> om.v1.ExecutorResolution
-	33,  // 38: om.v1.InventoryRunEntity.services:type_name -> om.v1.InventoryRunEntityService
-	2,   // 39: om.v1.InventoryRun.status:type_name -> om.v1.RunStatus
-	125, // 40: om.v1.InventoryRun.start_time:type_name -> google.protobuf.Timestamp
-	125, // 41: om.v1.InventoryRun.end_time:type_name -> google.protobuf.Timestamp
-	32,  // 42: om.v1.InventoryRun.counts:type_name -> om.v1.InventoryRunCounts
-	36,  // 43: om.v1.InventoryRun.failing_nodes:type_name -> om.v1.InventoryRunFailingNode
-	127, // 44: om.v1.InventorySetting.value:type_name -> google.protobuf.Value
-	127, // 45: om.v1.InventorySetting.default_value:type_name -> google.protobuf.Value
-	7,   // 46: om.v1.InventorySetting.reload:type_name -> om.v1.SettingReload
-	31,  // 47: om.v1.ListInventoryHostsResponse.hosts:type_name -> om.v1.InventoryHost
-	31,  // 48: om.v1.GetInventoryHostResponse.host:type_name -> om.v1.InventoryHost
-	30,  // 49: om.v1.ListInventoryServicesResponse.services:type_name -> om.v1.InventoryService
-	30,  // 50: om.v1.GetInventoryServiceResponse.service:type_name -> om.v1.InventoryService
-	125, // 51: om.v1.ListInventoryRunsRequest.since:type_name -> google.protobuf.Timestamp
-	125, // 52: om.v1.ListInventoryRunsRequest.until:type_name -> google.protobuf.Timestamp
-	35,  // 53: om.v1.ListInventoryRunsResponse.runs:type_name -> om.v1.InventoryRun
-	35,  // 54: om.v1.GetInventoryRunResponse.run:type_name -> om.v1.InventoryRun
-	34,  // 55: om.v1.GetInventoryRunResponse.entities:type_name -> om.v1.InventoryRunEntity
-	2,   // 56: om.v1.TriggerInventoryRefreshResponse.status:type_name -> om.v1.RunStatus
-	125, // 57: om.v1.TriggerInventoryRefreshResponse.start_time:type_name -> google.protobuf.Timestamp
-	124, // 58: om.v1.TriggerHostBootstrapRequest.member_configs:type_name -> om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
-	107, // 59: om.v1.ConfirmUninstallLivePlanResponse.operation:type_name -> om.v1.Operation
-	69,  // 60: om.v1.GetUninstallReportResponse.report:type_name -> om.v1.UninstallReport
-	70,  // 61: om.v1.UninstallReport.members:type_name -> om.v1.UninstallReportMember
-	73,  // 62: om.v1.GetImportReportResponse.report:type_name -> om.v1.ImportReport
-	74,  // 63: om.v1.ImportReport.members:type_name -> om.v1.ImportReportMember
-	75,  // 64: om.v1.BootstrapHost.steps:type_name -> om.v1.BootstrapStep
-	75,  // 65: om.v1.BootstrapHost.rollback_steps:type_name -> om.v1.BootstrapStep
-	75,  // 66: om.v1.BootstrapHost.finalize_steps:type_name -> om.v1.BootstrapStep
-	76,  // 67: om.v1.GetBootstrapRunResponse.hosts:type_name -> om.v1.BootstrapHost
-	75,  // 68: om.v1.GetBootstrapRunResponse.run_steps:type_name -> om.v1.BootstrapStep
-	125, // 69: om.v1.GetBootstrapRunResponse.started_at:type_name -> google.protobuf.Timestamp
-	125, // 70: om.v1.GetBootstrapRunResponse.finished_at:type_name -> google.protobuf.Timestamp
-	78,  // 71: om.v1.CancelBootstrapRunResponse.run:type_name -> om.v1.GetBootstrapRunResponse
-	78,  // 72: om.v1.ListBootstrapRunsResponse.runs:type_name -> om.v1.GetBootstrapRunResponse
-	37,  // 73: om.v1.GetInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
-	126, // 74: om.v1.UpdateInventoryConfigRequest.values:type_name -> google.protobuf.Struct
-	37,  // 75: om.v1.UpdateInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
-	127, // 76: om.v1.OmSetting.value:type_name -> google.protobuf.Value
-	8,   // 77: om.v1.OmSetting.source:type_name -> om.v1.OmSettingSource
-	89,  // 78: om.v1.GetSettingsResponse.settings:type_name -> om.v1.OmSetting
-	126, // 79: om.v1.UpdateSettingsRequest.values:type_name -> google.protobuf.Struct
-	89,  // 80: om.v1.UpdateSettingsResponse.settings:type_name -> om.v1.OmSetting
-	96,  // 81: om.v1.ListProjectsResponse.projects:type_name -> om.v1.OmProject
-	96,  // 82: om.v1.GetProjectResponse.project:type_name -> om.v1.OmProject
-	96,  // 83: om.v1.CreateProjectResponse.project:type_name -> om.v1.OmProject
-	96,  // 84: om.v1.UpdateProjectResponse.project:type_name -> om.v1.OmProject
-	125, // 85: om.v1.Operation.created_at:type_name -> google.protobuf.Timestamp
-	125, // 86: om.v1.Operation.started_at:type_name -> google.protobuf.Timestamp
-	125, // 87: om.v1.Operation.finished_at:type_name -> google.protobuf.Timestamp
-	125, // 88: om.v1.Operation.not_before:type_name -> google.protobuf.Timestamp
-	125, // 89: om.v1.Operation.deadline_at:type_name -> google.protobuf.Timestamp
-	108, // 90: om.v1.Operation.residual_hosts:type_name -> om.v1.ResidualHost
-	9,   // 91: om.v1.ResidualHost.status:type_name -> om.v1.ResidualHostStatus
-	125, // 92: om.v1.OperationStep.dispatched_at:type_name -> google.protobuf.Timestamp
-	125, // 93: om.v1.OperationStep.finished_at:type_name -> google.protobuf.Timestamp
-	107, // 94: om.v1.ListOperationsResponse.operations:type_name -> om.v1.Operation
-	107, // 95: om.v1.GetOperationResponse.operation:type_name -> om.v1.Operation
-	109, // 96: om.v1.GetOperationResponse.steps:type_name -> om.v1.OperationStep
-	107, // 97: om.v1.ConfirmOperationResponse.operation:type_name -> om.v1.Operation
-	107, // 98: om.v1.CancelOperationResponse.operation:type_name -> om.v1.Operation
-	107, // 99: om.v1.ResumeOperationResponse.operation:type_name -> om.v1.Operation
-	107, // 100: om.v1.AbandonOperationResponse.operation:type_name -> om.v1.Operation
-	57,  // 101: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry.value:type_name -> om.v1.BootstrapMemberConfig
-	15,  // 102: om.v1.OmService.GetTopology:input_type -> om.v1.GetTopologyRequest
-	23,  // 103: om.v1.OmService.ListTopologyRuns:input_type -> om.v1.ListTopologyRunsRequest
-	21,  // 104: om.v1.OmService.GetTopologyRun:input_type -> om.v1.GetTopologyRunRequest
-	25,  // 105: om.v1.OmService.TriggerTopologyCollection:input_type -> om.v1.TriggerTopologyCollectionRequest
-	38,  // 106: om.v1.OmService.ListInventoryHosts:input_type -> om.v1.ListInventoryHostsRequest
-	40,  // 107: om.v1.OmService.GetInventoryHost:input_type -> om.v1.GetInventoryHostRequest
-	42,  // 108: om.v1.OmService.DeleteInventoryHost:input_type -> om.v1.DeleteInventoryHostRequest
-	44,  // 109: om.v1.OmService.ListInventoryServices:input_type -> om.v1.ListInventoryServicesRequest
-	46,  // 110: om.v1.OmService.GetInventoryService:input_type -> om.v1.GetInventoryServiceRequest
-	48,  // 111: om.v1.OmService.DeleteInventoryService:input_type -> om.v1.DeleteInventoryServiceRequest
-	50,  // 112: om.v1.OmService.ListInventoryRuns:input_type -> om.v1.ListInventoryRunsRequest
-	52,  // 113: om.v1.OmService.GetInventoryRun:input_type -> om.v1.GetInventoryRunRequest
-	54,  // 114: om.v1.OmService.TriggerInventoryRefresh:input_type -> om.v1.TriggerInventoryRefreshRequest
-	56,  // 115: om.v1.OmService.TriggerHostBootstrap:input_type -> om.v1.TriggerHostBootstrapRequest
-	77,  // 116: om.v1.OmService.GetBootstrapRun:input_type -> om.v1.GetBootstrapRunRequest
-	81,  // 117: om.v1.OmService.ListBootstrapRuns:input_type -> om.v1.ListBootstrapRunsRequest
-	79,  // 118: om.v1.OmService.CancelBootstrapRun:input_type -> om.v1.CancelBootstrapRunRequest
-	83,  // 119: om.v1.OmService.GetInventoryConfig:input_type -> om.v1.GetInventoryConfigRequest
-	85,  // 120: om.v1.OmService.UpdateInventoryConfig:input_type -> om.v1.UpdateInventoryConfigRequest
-	87,  // 121: om.v1.OmService.DeleteInventoryConfigOverride:input_type -> om.v1.DeleteInventoryConfigOverrideRequest
-	90,  // 122: om.v1.OmService.GetSettings:input_type -> om.v1.GetSettingsRequest
-	92,  // 123: om.v1.OmService.UpdateSettings:input_type -> om.v1.UpdateSettingsRequest
-	94,  // 124: om.v1.OmService.DeleteSettingOverride:input_type -> om.v1.DeleteSettingOverrideRequest
-	97,  // 125: om.v1.OmService.ListProjects:input_type -> om.v1.ListProjectsRequest
-	99,  // 126: om.v1.OmService.GetProject:input_type -> om.v1.GetProjectRequest
-	101, // 127: om.v1.OmService.CreateProject:input_type -> om.v1.CreateProjectRequest
-	103, // 128: om.v1.OmService.UpdateProject:input_type -> om.v1.UpdateProjectRequest
-	105, // 129: om.v1.OmService.DeleteProject:input_type -> om.v1.DeleteProjectRequest
-	110, // 130: om.v1.OmService.ListOperations:input_type -> om.v1.ListOperationsRequest
-	112, // 131: om.v1.OmService.GetOperation:input_type -> om.v1.GetOperationRequest
-	114, // 132: om.v1.OmService.ConfirmOperation:input_type -> om.v1.ConfirmOperationRequest
-	116, // 133: om.v1.OmService.CancelOperation:input_type -> om.v1.CancelOperationRequest
-	118, // 134: om.v1.OmService.ResumeOperation:input_type -> om.v1.ResumeOperationRequest
-	120, // 135: om.v1.OmService.AbandonOperation:input_type -> om.v1.AbandonOperationRequest
-	59,  // 136: om.v1.OmService.TriggerUninstall:input_type -> om.v1.TriggerUninstallRequest
-	65,  // 137: om.v1.OmService.ConfirmUninstallLivePlan:input_type -> om.v1.ConfirmUninstallLivePlanRequest
-	67,  // 138: om.v1.OmService.GetUninstallReport:input_type -> om.v1.GetUninstallReportRequest
-	71,  // 139: om.v1.OmService.GetImportReport:input_type -> om.v1.GetImportReportRequest
-	61,  // 140: om.v1.OmService.TriggerImport:input_type -> om.v1.TriggerImportRequest
-	63,  // 141: om.v1.OmService.TriggerRelease:input_type -> om.v1.TriggerReleaseRequest
-	16,  // 142: om.v1.OmService.GetTopology:output_type -> om.v1.GetTopologyResponse
-	24,  // 143: om.v1.OmService.ListTopologyRuns:output_type -> om.v1.ListTopologyRunsResponse
-	22,  // 144: om.v1.OmService.GetTopologyRun:output_type -> om.v1.GetTopologyRunResponse
-	26,  // 145: om.v1.OmService.TriggerTopologyCollection:output_type -> om.v1.TriggerTopologyCollectionResponse
-	39,  // 146: om.v1.OmService.ListInventoryHosts:output_type -> om.v1.ListInventoryHostsResponse
-	41,  // 147: om.v1.OmService.GetInventoryHost:output_type -> om.v1.GetInventoryHostResponse
-	43,  // 148: om.v1.OmService.DeleteInventoryHost:output_type -> om.v1.DeleteInventoryHostResponse
-	45,  // 149: om.v1.OmService.ListInventoryServices:output_type -> om.v1.ListInventoryServicesResponse
-	47,  // 150: om.v1.OmService.GetInventoryService:output_type -> om.v1.GetInventoryServiceResponse
-	49,  // 151: om.v1.OmService.DeleteInventoryService:output_type -> om.v1.DeleteInventoryServiceResponse
-	51,  // 152: om.v1.OmService.ListInventoryRuns:output_type -> om.v1.ListInventoryRunsResponse
-	53,  // 153: om.v1.OmService.GetInventoryRun:output_type -> om.v1.GetInventoryRunResponse
-	55,  // 154: om.v1.OmService.TriggerInventoryRefresh:output_type -> om.v1.TriggerInventoryRefreshResponse
-	58,  // 155: om.v1.OmService.TriggerHostBootstrap:output_type -> om.v1.TriggerHostBootstrapResponse
-	78,  // 156: om.v1.OmService.GetBootstrapRun:output_type -> om.v1.GetBootstrapRunResponse
-	82,  // 157: om.v1.OmService.ListBootstrapRuns:output_type -> om.v1.ListBootstrapRunsResponse
-	80,  // 158: om.v1.OmService.CancelBootstrapRun:output_type -> om.v1.CancelBootstrapRunResponse
-	84,  // 159: om.v1.OmService.GetInventoryConfig:output_type -> om.v1.GetInventoryConfigResponse
-	86,  // 160: om.v1.OmService.UpdateInventoryConfig:output_type -> om.v1.UpdateInventoryConfigResponse
-	88,  // 161: om.v1.OmService.DeleteInventoryConfigOverride:output_type -> om.v1.DeleteInventoryConfigOverrideResponse
-	91,  // 162: om.v1.OmService.GetSettings:output_type -> om.v1.GetSettingsResponse
-	93,  // 163: om.v1.OmService.UpdateSettings:output_type -> om.v1.UpdateSettingsResponse
-	95,  // 164: om.v1.OmService.DeleteSettingOverride:output_type -> om.v1.DeleteSettingOverrideResponse
-	98,  // 165: om.v1.OmService.ListProjects:output_type -> om.v1.ListProjectsResponse
-	100, // 166: om.v1.OmService.GetProject:output_type -> om.v1.GetProjectResponse
-	102, // 167: om.v1.OmService.CreateProject:output_type -> om.v1.CreateProjectResponse
-	104, // 168: om.v1.OmService.UpdateProject:output_type -> om.v1.UpdateProjectResponse
-	106, // 169: om.v1.OmService.DeleteProject:output_type -> om.v1.DeleteProjectResponse
-	111, // 170: om.v1.OmService.ListOperations:output_type -> om.v1.ListOperationsResponse
-	113, // 171: om.v1.OmService.GetOperation:output_type -> om.v1.GetOperationResponse
-	115, // 172: om.v1.OmService.ConfirmOperation:output_type -> om.v1.ConfirmOperationResponse
-	117, // 173: om.v1.OmService.CancelOperation:output_type -> om.v1.CancelOperationResponse
-	119, // 174: om.v1.OmService.ResumeOperation:output_type -> om.v1.ResumeOperationResponse
-	121, // 175: om.v1.OmService.AbandonOperation:output_type -> om.v1.AbandonOperationResponse
-	60,  // 176: om.v1.OmService.TriggerUninstall:output_type -> om.v1.TriggerUninstallResponse
-	66,  // 177: om.v1.OmService.ConfirmUninstallLivePlan:output_type -> om.v1.ConfirmUninstallLivePlanResponse
-	68,  // 178: om.v1.OmService.GetUninstallReport:output_type -> om.v1.GetUninstallReportResponse
-	72,  // 179: om.v1.OmService.GetImportReport:output_type -> om.v1.GetImportReportResponse
-	62,  // 180: om.v1.OmService.TriggerImport:output_type -> om.v1.TriggerImportResponse
-	64,  // 181: om.v1.OmService.TriggerRelease:output_type -> om.v1.TriggerReleaseResponse
-	142, // [142:182] is the sub-list for method output_type
-	102, // [102:142] is the sub-list for method input_type
-	102, // [102:102] is the sub-list for extension type_name
-	102, // [102:102] is the sub-list for extension extendee
-	0,   // [0:102] is the sub-list for field type_name
+	126, // 25: om.v1.TriggerTopologyCollectionResponse.start_time:type_name -> google.protobuf.Timestamp
+	126, // 26: om.v1.InventoryFreshness.first_seen_at:type_name -> google.protobuf.Timestamp
+	126, // 27: om.v1.InventoryFreshness.last_attempt_at:type_name -> google.protobuf.Timestamp
+	126, // 28: om.v1.InventoryFreshness.last_success_at:type_name -> google.protobuf.Timestamp
+	126, // 29: om.v1.InventoryFreshness.failing_since:type_name -> google.protobuf.Timestamp
+	127, // 30: om.v1.InventoryService.observed:type_name -> google.protobuf.Struct
+	30,  // 31: om.v1.InventoryService.freshness:type_name -> om.v1.InventoryFreshness
+	28,  // 32: om.v1.InventoryHost.executor:type_name -> om.v1.InventoryExecutor
+	29,  // 33: om.v1.InventoryHost.unregistered_mongods:type_name -> om.v1.UnregisteredMongod
+	127, // 34: om.v1.InventoryHost.observed:type_name -> google.protobuf.Struct
+	30,  // 35: om.v1.InventoryHost.freshness:type_name -> om.v1.InventoryFreshness
+	31,  // 36: om.v1.InventoryHost.services:type_name -> om.v1.InventoryService
+	8,   // 37: om.v1.InventoryHost.agent_elevation:type_name -> om.v1.AgentElevation
+	6,   // 38: om.v1.InventoryRunEntity.resolution:type_name -> om.v1.ExecutorResolution
+	34,  // 39: om.v1.InventoryRunEntity.services:type_name -> om.v1.InventoryRunEntityService
+	2,   // 40: om.v1.InventoryRun.status:type_name -> om.v1.RunStatus
+	126, // 41: om.v1.InventoryRun.start_time:type_name -> google.protobuf.Timestamp
+	126, // 42: om.v1.InventoryRun.end_time:type_name -> google.protobuf.Timestamp
+	33,  // 43: om.v1.InventoryRun.counts:type_name -> om.v1.InventoryRunCounts
+	37,  // 44: om.v1.InventoryRun.failing_nodes:type_name -> om.v1.InventoryRunFailingNode
+	128, // 45: om.v1.InventorySetting.value:type_name -> google.protobuf.Value
+	128, // 46: om.v1.InventorySetting.default_value:type_name -> google.protobuf.Value
+	7,   // 47: om.v1.InventorySetting.reload:type_name -> om.v1.SettingReload
+	32,  // 48: om.v1.ListInventoryHostsResponse.hosts:type_name -> om.v1.InventoryHost
+	32,  // 49: om.v1.GetInventoryHostResponse.host:type_name -> om.v1.InventoryHost
+	31,  // 50: om.v1.ListInventoryServicesResponse.services:type_name -> om.v1.InventoryService
+	31,  // 51: om.v1.GetInventoryServiceResponse.service:type_name -> om.v1.InventoryService
+	126, // 52: om.v1.ListInventoryRunsRequest.since:type_name -> google.protobuf.Timestamp
+	126, // 53: om.v1.ListInventoryRunsRequest.until:type_name -> google.protobuf.Timestamp
+	36,  // 54: om.v1.ListInventoryRunsResponse.runs:type_name -> om.v1.InventoryRun
+	36,  // 55: om.v1.GetInventoryRunResponse.run:type_name -> om.v1.InventoryRun
+	35,  // 56: om.v1.GetInventoryRunResponse.entities:type_name -> om.v1.InventoryRunEntity
+	2,   // 57: om.v1.TriggerInventoryRefreshResponse.status:type_name -> om.v1.RunStatus
+	126, // 58: om.v1.TriggerInventoryRefreshResponse.start_time:type_name -> google.protobuf.Timestamp
+	125, // 59: om.v1.TriggerHostBootstrapRequest.member_configs:type_name -> om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
+	108, // 60: om.v1.ConfirmUninstallLivePlanResponse.operation:type_name -> om.v1.Operation
+	70,  // 61: om.v1.GetUninstallReportResponse.report:type_name -> om.v1.UninstallReport
+	71,  // 62: om.v1.UninstallReport.members:type_name -> om.v1.UninstallReportMember
+	74,  // 63: om.v1.GetImportReportResponse.report:type_name -> om.v1.ImportReport
+	75,  // 64: om.v1.ImportReport.members:type_name -> om.v1.ImportReportMember
+	76,  // 65: om.v1.BootstrapHost.steps:type_name -> om.v1.BootstrapStep
+	76,  // 66: om.v1.BootstrapHost.rollback_steps:type_name -> om.v1.BootstrapStep
+	76,  // 67: om.v1.BootstrapHost.finalize_steps:type_name -> om.v1.BootstrapStep
+	77,  // 68: om.v1.GetBootstrapRunResponse.hosts:type_name -> om.v1.BootstrapHost
+	76,  // 69: om.v1.GetBootstrapRunResponse.run_steps:type_name -> om.v1.BootstrapStep
+	126, // 70: om.v1.GetBootstrapRunResponse.started_at:type_name -> google.protobuf.Timestamp
+	126, // 71: om.v1.GetBootstrapRunResponse.finished_at:type_name -> google.protobuf.Timestamp
+	79,  // 72: om.v1.CancelBootstrapRunResponse.run:type_name -> om.v1.GetBootstrapRunResponse
+	79,  // 73: om.v1.ListBootstrapRunsResponse.runs:type_name -> om.v1.GetBootstrapRunResponse
+	38,  // 74: om.v1.GetInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
+	127, // 75: om.v1.UpdateInventoryConfigRequest.values:type_name -> google.protobuf.Struct
+	38,  // 76: om.v1.UpdateInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
+	128, // 77: om.v1.OmSetting.value:type_name -> google.protobuf.Value
+	9,   // 78: om.v1.OmSetting.source:type_name -> om.v1.OmSettingSource
+	90,  // 79: om.v1.GetSettingsResponse.settings:type_name -> om.v1.OmSetting
+	127, // 80: om.v1.UpdateSettingsRequest.values:type_name -> google.protobuf.Struct
+	90,  // 81: om.v1.UpdateSettingsResponse.settings:type_name -> om.v1.OmSetting
+	97,  // 82: om.v1.ListProjectsResponse.projects:type_name -> om.v1.OmProject
+	97,  // 83: om.v1.GetProjectResponse.project:type_name -> om.v1.OmProject
+	97,  // 84: om.v1.CreateProjectResponse.project:type_name -> om.v1.OmProject
+	97,  // 85: om.v1.UpdateProjectResponse.project:type_name -> om.v1.OmProject
+	126, // 86: om.v1.Operation.created_at:type_name -> google.protobuf.Timestamp
+	126, // 87: om.v1.Operation.started_at:type_name -> google.protobuf.Timestamp
+	126, // 88: om.v1.Operation.finished_at:type_name -> google.protobuf.Timestamp
+	126, // 89: om.v1.Operation.not_before:type_name -> google.protobuf.Timestamp
+	126, // 90: om.v1.Operation.deadline_at:type_name -> google.protobuf.Timestamp
+	109, // 91: om.v1.Operation.residual_hosts:type_name -> om.v1.ResidualHost
+	10,  // 92: om.v1.ResidualHost.status:type_name -> om.v1.ResidualHostStatus
+	126, // 93: om.v1.OperationStep.dispatched_at:type_name -> google.protobuf.Timestamp
+	126, // 94: om.v1.OperationStep.finished_at:type_name -> google.protobuf.Timestamp
+	108, // 95: om.v1.ListOperationsResponse.operations:type_name -> om.v1.Operation
+	108, // 96: om.v1.GetOperationResponse.operation:type_name -> om.v1.Operation
+	110, // 97: om.v1.GetOperationResponse.steps:type_name -> om.v1.OperationStep
+	108, // 98: om.v1.ConfirmOperationResponse.operation:type_name -> om.v1.Operation
+	108, // 99: om.v1.CancelOperationResponse.operation:type_name -> om.v1.Operation
+	108, // 100: om.v1.ResumeOperationResponse.operation:type_name -> om.v1.Operation
+	108, // 101: om.v1.AbandonOperationResponse.operation:type_name -> om.v1.Operation
+	58,  // 102: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry.value:type_name -> om.v1.BootstrapMemberConfig
+	16,  // 103: om.v1.OmService.GetTopology:input_type -> om.v1.GetTopologyRequest
+	24,  // 104: om.v1.OmService.ListTopologyRuns:input_type -> om.v1.ListTopologyRunsRequest
+	22,  // 105: om.v1.OmService.GetTopologyRun:input_type -> om.v1.GetTopologyRunRequest
+	26,  // 106: om.v1.OmService.TriggerTopologyCollection:input_type -> om.v1.TriggerTopologyCollectionRequest
+	39,  // 107: om.v1.OmService.ListInventoryHosts:input_type -> om.v1.ListInventoryHostsRequest
+	41,  // 108: om.v1.OmService.GetInventoryHost:input_type -> om.v1.GetInventoryHostRequest
+	43,  // 109: om.v1.OmService.DeleteInventoryHost:input_type -> om.v1.DeleteInventoryHostRequest
+	45,  // 110: om.v1.OmService.ListInventoryServices:input_type -> om.v1.ListInventoryServicesRequest
+	47,  // 111: om.v1.OmService.GetInventoryService:input_type -> om.v1.GetInventoryServiceRequest
+	49,  // 112: om.v1.OmService.DeleteInventoryService:input_type -> om.v1.DeleteInventoryServiceRequest
+	51,  // 113: om.v1.OmService.ListInventoryRuns:input_type -> om.v1.ListInventoryRunsRequest
+	53,  // 114: om.v1.OmService.GetInventoryRun:input_type -> om.v1.GetInventoryRunRequest
+	55,  // 115: om.v1.OmService.TriggerInventoryRefresh:input_type -> om.v1.TriggerInventoryRefreshRequest
+	57,  // 116: om.v1.OmService.TriggerHostBootstrap:input_type -> om.v1.TriggerHostBootstrapRequest
+	78,  // 117: om.v1.OmService.GetBootstrapRun:input_type -> om.v1.GetBootstrapRunRequest
+	82,  // 118: om.v1.OmService.ListBootstrapRuns:input_type -> om.v1.ListBootstrapRunsRequest
+	80,  // 119: om.v1.OmService.CancelBootstrapRun:input_type -> om.v1.CancelBootstrapRunRequest
+	84,  // 120: om.v1.OmService.GetInventoryConfig:input_type -> om.v1.GetInventoryConfigRequest
+	86,  // 121: om.v1.OmService.UpdateInventoryConfig:input_type -> om.v1.UpdateInventoryConfigRequest
+	88,  // 122: om.v1.OmService.DeleteInventoryConfigOverride:input_type -> om.v1.DeleteInventoryConfigOverrideRequest
+	91,  // 123: om.v1.OmService.GetSettings:input_type -> om.v1.GetSettingsRequest
+	93,  // 124: om.v1.OmService.UpdateSettings:input_type -> om.v1.UpdateSettingsRequest
+	95,  // 125: om.v1.OmService.DeleteSettingOverride:input_type -> om.v1.DeleteSettingOverrideRequest
+	98,  // 126: om.v1.OmService.ListProjects:input_type -> om.v1.ListProjectsRequest
+	100, // 127: om.v1.OmService.GetProject:input_type -> om.v1.GetProjectRequest
+	102, // 128: om.v1.OmService.CreateProject:input_type -> om.v1.CreateProjectRequest
+	104, // 129: om.v1.OmService.UpdateProject:input_type -> om.v1.UpdateProjectRequest
+	106, // 130: om.v1.OmService.DeleteProject:input_type -> om.v1.DeleteProjectRequest
+	111, // 131: om.v1.OmService.ListOperations:input_type -> om.v1.ListOperationsRequest
+	113, // 132: om.v1.OmService.GetOperation:input_type -> om.v1.GetOperationRequest
+	115, // 133: om.v1.OmService.ConfirmOperation:input_type -> om.v1.ConfirmOperationRequest
+	117, // 134: om.v1.OmService.CancelOperation:input_type -> om.v1.CancelOperationRequest
+	119, // 135: om.v1.OmService.ResumeOperation:input_type -> om.v1.ResumeOperationRequest
+	121, // 136: om.v1.OmService.AbandonOperation:input_type -> om.v1.AbandonOperationRequest
+	60,  // 137: om.v1.OmService.TriggerUninstall:input_type -> om.v1.TriggerUninstallRequest
+	66,  // 138: om.v1.OmService.ConfirmUninstallLivePlan:input_type -> om.v1.ConfirmUninstallLivePlanRequest
+	68,  // 139: om.v1.OmService.GetUninstallReport:input_type -> om.v1.GetUninstallReportRequest
+	72,  // 140: om.v1.OmService.GetImportReport:input_type -> om.v1.GetImportReportRequest
+	62,  // 141: om.v1.OmService.TriggerImport:input_type -> om.v1.TriggerImportRequest
+	64,  // 142: om.v1.OmService.TriggerRelease:input_type -> om.v1.TriggerReleaseRequest
+	17,  // 143: om.v1.OmService.GetTopology:output_type -> om.v1.GetTopologyResponse
+	25,  // 144: om.v1.OmService.ListTopologyRuns:output_type -> om.v1.ListTopologyRunsResponse
+	23,  // 145: om.v1.OmService.GetTopologyRun:output_type -> om.v1.GetTopologyRunResponse
+	27,  // 146: om.v1.OmService.TriggerTopologyCollection:output_type -> om.v1.TriggerTopologyCollectionResponse
+	40,  // 147: om.v1.OmService.ListInventoryHosts:output_type -> om.v1.ListInventoryHostsResponse
+	42,  // 148: om.v1.OmService.GetInventoryHost:output_type -> om.v1.GetInventoryHostResponse
+	44,  // 149: om.v1.OmService.DeleteInventoryHost:output_type -> om.v1.DeleteInventoryHostResponse
+	46,  // 150: om.v1.OmService.ListInventoryServices:output_type -> om.v1.ListInventoryServicesResponse
+	48,  // 151: om.v1.OmService.GetInventoryService:output_type -> om.v1.GetInventoryServiceResponse
+	50,  // 152: om.v1.OmService.DeleteInventoryService:output_type -> om.v1.DeleteInventoryServiceResponse
+	52,  // 153: om.v1.OmService.ListInventoryRuns:output_type -> om.v1.ListInventoryRunsResponse
+	54,  // 154: om.v1.OmService.GetInventoryRun:output_type -> om.v1.GetInventoryRunResponse
+	56,  // 155: om.v1.OmService.TriggerInventoryRefresh:output_type -> om.v1.TriggerInventoryRefreshResponse
+	59,  // 156: om.v1.OmService.TriggerHostBootstrap:output_type -> om.v1.TriggerHostBootstrapResponse
+	79,  // 157: om.v1.OmService.GetBootstrapRun:output_type -> om.v1.GetBootstrapRunResponse
+	83,  // 158: om.v1.OmService.ListBootstrapRuns:output_type -> om.v1.ListBootstrapRunsResponse
+	81,  // 159: om.v1.OmService.CancelBootstrapRun:output_type -> om.v1.CancelBootstrapRunResponse
+	85,  // 160: om.v1.OmService.GetInventoryConfig:output_type -> om.v1.GetInventoryConfigResponse
+	87,  // 161: om.v1.OmService.UpdateInventoryConfig:output_type -> om.v1.UpdateInventoryConfigResponse
+	89,  // 162: om.v1.OmService.DeleteInventoryConfigOverride:output_type -> om.v1.DeleteInventoryConfigOverrideResponse
+	92,  // 163: om.v1.OmService.GetSettings:output_type -> om.v1.GetSettingsResponse
+	94,  // 164: om.v1.OmService.UpdateSettings:output_type -> om.v1.UpdateSettingsResponse
+	96,  // 165: om.v1.OmService.DeleteSettingOverride:output_type -> om.v1.DeleteSettingOverrideResponse
+	99,  // 166: om.v1.OmService.ListProjects:output_type -> om.v1.ListProjectsResponse
+	101, // 167: om.v1.OmService.GetProject:output_type -> om.v1.GetProjectResponse
+	103, // 168: om.v1.OmService.CreateProject:output_type -> om.v1.CreateProjectResponse
+	105, // 169: om.v1.OmService.UpdateProject:output_type -> om.v1.UpdateProjectResponse
+	107, // 170: om.v1.OmService.DeleteProject:output_type -> om.v1.DeleteProjectResponse
+	112, // 171: om.v1.OmService.ListOperations:output_type -> om.v1.ListOperationsResponse
+	114, // 172: om.v1.OmService.GetOperation:output_type -> om.v1.GetOperationResponse
+	116, // 173: om.v1.OmService.ConfirmOperation:output_type -> om.v1.ConfirmOperationResponse
+	118, // 174: om.v1.OmService.CancelOperation:output_type -> om.v1.CancelOperationResponse
+	120, // 175: om.v1.OmService.ResumeOperation:output_type -> om.v1.ResumeOperationResponse
+	122, // 176: om.v1.OmService.AbandonOperation:output_type -> om.v1.AbandonOperationResponse
+	61,  // 177: om.v1.OmService.TriggerUninstall:output_type -> om.v1.TriggerUninstallResponse
+	67,  // 178: om.v1.OmService.ConfirmUninstallLivePlan:output_type -> om.v1.ConfirmUninstallLivePlanResponse
+	69,  // 179: om.v1.OmService.GetUninstallReport:output_type -> om.v1.GetUninstallReportResponse
+	73,  // 180: om.v1.OmService.GetImportReport:output_type -> om.v1.GetImportReportResponse
+	63,  // 181: om.v1.OmService.TriggerImport:output_type -> om.v1.TriggerImportResponse
+	65,  // 182: om.v1.OmService.TriggerRelease:output_type -> om.v1.TriggerReleaseResponse
+	143, // [143:183] is the sub-list for method output_type
+	103, // [103:143] is the sub-list for method input_type
+	103, // [103:103] is the sub-list for extension type_name
+	103, // [103:103] is the sub-list for extension extendee
+	0,   // [0:103] is the sub-list for field type_name
 }
 
 func init() { file_om_v1_om_proto_init() }
@@ -9632,7 +9728,7 @@ func file_om_v1_om_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_om_v1_om_proto_rawDesc), len(file_om_v1_om_proto_rawDesc)),
-			NumEnums:      10,
+			NumEnums:      11,
 			NumMessages:   115,
 			NumExtensions: 0,
 			NumServices:   1,
