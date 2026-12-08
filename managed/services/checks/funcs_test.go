@@ -432,4 +432,11 @@ func TestFlattenDiagnosticData(t *testing.T) {
 		_, err := flattenDiagnosticData("data")
 		require.EqualError(t, err, "expected dict argument, got string (data)")
 	})
+
+	t.Run("wrong number of arguments", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := flattenDiagnosticData()
+		require.EqualError(t, err, "expected 1 argument, got 0")
+	})
 }
