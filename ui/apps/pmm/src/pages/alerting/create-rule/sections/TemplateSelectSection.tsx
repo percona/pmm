@@ -5,7 +5,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Controller, useFormContext } from 'react-hook-form';
-import type { Template } from 'types/alert-templates.types';
+import { type Template, TemplateCategory } from 'types/alert-templates.types';
 import { isDynamicTemplate } from 'utils/alert-templates.utils';
 import { TEMPLATE_CATEGORY_MAP } from '../../templates/AlertTemplates.constants';
 import { Messages } from '../CreateAlertFromTemplate.messages';
@@ -20,6 +20,9 @@ const categoryOf = (template: Template) =>
 
 const labelOf = (template: Template) => template.summary || template.name;
 
+const isUnspecified = (template: Template) =>
+  template.category === TemplateCategory.UNSPECIFIED;
+
 // Search matches the summary and the machine name.
 const filterOptions = createFilterOptions<Template>({
   stringify: (template) => `${template.summary} ${template.name}`,
@@ -30,11 +33,12 @@ export const TemplateSelectSection: FC<Props> = ({
   templates,
 }) => {
   const { control } = useFormContext();
-  // groupBy needs options ordered by group.
+  // groupBy needs options ordered by group; Unspecified comes last, as in the templates filter.
   const options = useMemo(
     () =>
       [...templates].sort(
         (a, b) =>
+          Number(isUnspecified(a)) - Number(isUnspecified(b)) ||
           categoryOf(a).localeCompare(categoryOf(b)) ||
           labelOf(a).localeCompare(labelOf(b))
       ),

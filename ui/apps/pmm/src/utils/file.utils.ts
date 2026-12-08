@@ -11,7 +11,8 @@ export const downloadTextFile = (
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  // Safari and Firefox can lose the download if the URL is revoked in the same tick as the click.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
 export const readFileAsText = (file: File): Promise<string> =>

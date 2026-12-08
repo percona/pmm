@@ -1,6 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TestWrapper } from 'utils/testWrapper';
-import { wrapWithQueryProvider } from 'utils/testUtils';
+import {
+  wrapWithQueryProvider,
+  wrapWithSnackbarProvider,
+} from 'utils/testUtils';
+import * as templatesApi from 'api/alert-templates';
 import {
   Severity,
   TemplateCategory,
@@ -50,5 +54,30 @@ describe('DeleteTemplateModal', () => {
     expect(screen.getByTestId('delete-template-confirm')).toHaveTextContent(
       'Delete template'
     );
+  });
+
+  it('reports the deleted template, then closes', async () => {
+    vi.mocked(templatesApi.deleteTemplate).mockResolvedValue({});
+    const onClose = vi.fn();
+    const onDeleted = vi.fn();
+    render(
+      <TestWrapper>
+        {wrapWithQueryProvider(
+          wrapWithSnackbarProvider(
+            <DeleteTemplateModal
+              open
+              template={template}
+              onClose={onClose}
+              onDeleted={onDeleted}
+            />
+          )
+        )}
+      </TestWrapper>
+    );
+
+    fireEvent.click(screen.getByTestId('delete-template-confirm'));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onDeleted).toHaveBeenCalledWith(template);
   });
 });

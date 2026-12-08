@@ -17,21 +17,28 @@ interface Props {
   open: boolean;
   template: Template | null;
   onClose: () => void;
+  onDeleted?: (template: Template) => void;
 }
 
-export const DeleteTemplateModal: FC<Props> = ({ open, template, onClose }) => {
-  const { mutateAsync: deleteTemplate, isPending } = useDeleteTemplate();
+export const DeleteTemplateModal: FC<Props> = ({
+  open,
+  template,
+  onClose,
+  onDeleted,
+}) => {
+  const { mutate: deleteTemplate, isPending } = useDeleteTemplate();
 
   if (!template) {
     return null;
   }
 
-  const handleDelete = async () =>
+  const handleDelete = () =>
     deleteTemplate(
       { name: template.name },
       {
         onSuccess: () => {
           enqueueSnackbar(Messages.success, { variant: 'success' });
+          onDeleted?.(template);
           onClose();
         },
       }

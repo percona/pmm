@@ -17,6 +17,8 @@ const FOLDERS: DashboardFolder[] = [
   { id: 1, uid: 'folder-1', title: 'MySQL alerts' },
 ];
 
+const outerSubmit = vi.fn();
+
 const Harness: FC<{ folderUid?: string; group?: string }> = ({
   folderUid = 'folder-1',
   group = '',
@@ -36,7 +38,9 @@ const Harness: FC<{ folderUid?: string; group?: string }> = ({
   });
   return (
     <FormProvider {...methods}>
-      <FolderGroupSection folders={FOLDERS} />
+      <form onSubmit={outerSubmit}>
+        <FolderGroupSection folders={FOLDERS} />
+      </form>
     </FormProvider>
   );
 };
@@ -50,6 +54,7 @@ const renderSection = (folderUid?: string, group?: string) =>
 
 describe('FolderGroupSection', () => {
   beforeEach(() => {
+    outerSubmit.mockClear();
     useFolderRuleGroupsMock.mockReturnValue({
       data: [
         { name: 'group-a', interval: '5m' },
@@ -99,5 +104,22 @@ describe('FolderGroupSection', () => {
         'All rules in the selected group are evaluated every 10m.'
       )
     );
+    expect(outerSubmit).not.toHaveBeenCalled();
+  });
+
+  it('refuses a new group named like an existing one', async () => {
+    renderSection('folder-1');
+    fireEvent.click(screen.getByTestId('new-eval-group'));
+
+    fireEvent.change(await screen.findByTestId('new-eval-group-name'), {
+      target: { value: 'group-a' },
+    });
+
+    expect(
+      await screen.findByText(
+        'A group with this name already exists in the folder.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('new-eval-group-create')).toBeDisabled();
   });
 });

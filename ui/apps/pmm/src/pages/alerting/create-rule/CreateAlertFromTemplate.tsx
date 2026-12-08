@@ -14,7 +14,6 @@ import {
 import { useFolders } from 'hooks/api/useFolders';
 import { Severity } from 'types/alert-templates.types';
 import { OrgRole } from 'types/user.types';
-import { PMM_ALERTING_TEMPLATES_PATH } from 'lib/constants';
 import { Messages } from './CreateAlertFromTemplate.messages';
 import {
   DEFAULT_PENDING_PERIOD,
@@ -24,6 +23,7 @@ import { CreateRuleFormValues } from './CreateAlertFromTemplate.types';
 import { buildCreateRuleSchema } from './CreateAlertFromTemplate.schema';
 import {
   buildCreateRulePayload,
+  getReturnPath,
   getTemplateDefaults,
 } from './CreateAlertFromTemplate.utils';
 import {
@@ -41,10 +41,11 @@ export const CreateAlertFromTemplate: FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const presetTemplate = searchParams.get('template') ?? '';
+  const returnPath = getReturnPath(searchParams.get('returnTo'));
 
   const { data, isLoading } = useAlertTemplates({ reload: true });
   const { data: folders = [], isLoading: loadingFolders } = useFolders();
-  const { mutateAsync: createRule, isPending } = useCreateRuleFromTemplate();
+  const { mutate: createRule, isPending } = useCreateRuleFromTemplate();
   const templates = data?.templates ?? [];
 
   // Validates against the params of the template the values name.
@@ -88,14 +89,15 @@ export const CreateAlertFromTemplate: FC = () => {
     });
   }, [selectedTemplate, setValue]);
 
-  const onSubmit = async (values: CreateRuleFormValues) => {
+  // The API layer shows the server's error, so a refused rule needs no handling here.
+  const onSubmit = (values: CreateRuleFormValues) => {
     if (!selectedTemplate) {
       return;
     }
-    await createRule(buildCreateRulePayload(values, selectedTemplate), {
+    createRule(buildCreateRulePayload(values, selectedTemplate), {
       onSuccess: () => {
         enqueueSnackbar(Messages.success, { variant: 'success' });
-        navigate(PMM_ALERTING_TEMPLATES_PATH);
+        navigate(returnPath);
       },
     });
   };
@@ -219,7 +221,7 @@ export const CreateAlertFromTemplate: FC = () => {
               type="button"
               variant="text"
               data-testid="create-rule-cancel"
-              onClick={() => navigate(PMM_ALERTING_TEMPLATES_PATH)}
+              onClick={() => navigate(returnPath)}
             >
               {Messages.cancel}
             </Button>

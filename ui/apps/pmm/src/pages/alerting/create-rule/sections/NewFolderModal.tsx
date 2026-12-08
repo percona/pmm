@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { enqueueSnackbar } from 'notistack';
 import { useCreateFolder } from 'hooks/api/useFolders';
 import { DashboardFolder } from 'types/folders.types';
+import { getApiErrorMessage } from 'utils/api.utils';
 import { Messages } from '../CreateAlertFromTemplate.messages';
 
 interface Props {
@@ -47,8 +48,10 @@ export const NewFolderModal: FC<Props> = ({ open, onClose, onCreated }) => {
       onClose();
     } catch (error) {
       enqueueSnackbar(
-        error instanceof Error ? error.message : Messages.newFolderModal.error,
-        { variant: 'error' }
+        getApiErrorMessage(error, Messages.newFolderModal.error),
+        {
+          variant: 'error',
+        }
       );
     }
   };
@@ -66,7 +69,13 @@ export const NewFolderModal: FC<Props> = ({ open, onClose, onCreated }) => {
         {Messages.newFolderModal.title}
       </DialogTitle>
       <FormProvider {...methods}>
-        <form onSubmit={methods.handleSubmit(onSubmit)}>
+        <form
+          // The modal sits inside the create-rule form, where React would bubble this submit.
+          onSubmit={(event) => {
+            event.stopPropagation();
+            methods.handleSubmit(onSubmit)(event);
+          }}
+        >
           <DialogContent>
             <TextInput
               name="title"

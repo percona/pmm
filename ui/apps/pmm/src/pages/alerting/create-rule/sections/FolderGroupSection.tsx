@@ -68,6 +68,8 @@ export const FolderGroupSection: FC<Props> = ({ folders, loadingFolders }) => {
     );
   }, [fetchedGroups, createdGroups]);
 
+  const groupNames = useMemo(() => groups.map((g) => g.name), [groups]);
+
   // Mirror Grafana: selecting an existing group locks the interval to it.
   useEffect(() => {
     const selected = groups.find((g) => g.name === group);
@@ -180,6 +182,7 @@ export const FolderGroupSection: FC<Props> = ({ folders, loadingFolders }) => {
       />
       <NewEvaluationGroupModal
         open={groupModalOpen}
+        existingGroups={groupNames}
         onClose={() => setGroupModalOpen(false)}
         onCreate={handleCreateGroup}
       />

@@ -7,7 +7,7 @@ export const useFolderRuleGroups = (
   options?: Partial<UseQueryOptions<RulerRuleGroup[]>>
 ) =>
   useQuery({
-    queryKey: ['alert-rule-groups', folderUid],
+    queryKey: ['alert-rule-groups:list', folderUid],
     queryFn: () => getFolderRuleGroups(folderUid),
     enabled: !!folderUid,
     ...options,

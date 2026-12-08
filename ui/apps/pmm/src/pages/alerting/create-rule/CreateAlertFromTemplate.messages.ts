@@ -82,6 +82,7 @@ export const Messages = {
       'A group evaluates all its rules over the same evaluation interval.',
     namePlaceholder: 'Enter a name',
     nameRequired: 'Required.',
+    nameTaken: 'A group with this name already exists in the folder.',
     intervalLabel: 'Evaluation interval',
     intervalDescription: 'How often all rules in the group are evaluated.',
     cancel: 'Cancel',

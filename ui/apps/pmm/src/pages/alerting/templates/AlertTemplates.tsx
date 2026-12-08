@@ -63,6 +63,7 @@ export const AlertTemplates: FC = () => {
   const { data, isLoading, isError } = useAlertTemplates({ reload: true });
   const [modal, setModal] = useState<AlertTemplatesModalType>(null);
   const [selected, setSelected] = useState<Template | null>(null);
+  const [editorYaml, setEditorYaml] = useState('');
   const [rowSelection, setRowSelection] = useState<MRT_RowSelectionState>({});
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -144,26 +145,28 @@ export const AlertTemplates: FC = () => {
     tableProps.onGlobalFilterChange('');
   };
 
+  // The editor's YAML is fixed when it opens, so a list refetch can't replace the user's edits.
   const openModal = (
     type: AlertTemplatesModalType,
     template: Template | null = null
   ) => {
     setSelected(template);
     setModal(type);
+    setEditorYaml(
+      type === 'duplicate' && template
+        ? toDuplicateYaml(
+            template,
+            templates.map((t) => t.name)
+          )
+        : type === 'edit' && template
+          ? template.yaml
+          : ''
+    );
   };
 
   const closeModal = () => openModal(null);
 
   const editorMode = modal ? (EDITOR_MODES[modal] ?? null) : null;
-  const editorYaml = useMemo(() => {
-    if (modal === 'duplicate' && selected) {
-      return toDuplicateYaml(
-        selected,
-        templates.map((t) => t.name)
-      );
-    }
-    return modal === 'edit' && selected ? selected.yaml : '';
-  }, [modal, selected, templates]);
 
   const download = (template: Template) =>
     downloadTextFile(getTemplateExportFilename(template), template.yaml);
@@ -430,6 +433,7 @@ export const AlertTemplates: FC = () => {
         open={modal === 'delete'}
         template={selected}
         onClose={closeModal}
+        onDeleted={(template) => template.name === detailsName && setDetails()}
       />
     </Page>
   );

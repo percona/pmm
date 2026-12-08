@@ -27,6 +27,7 @@ export const PMM_ALERTING_TEMPLATES_PATH = `${PMM_NEW_NAV_PATH}/alerting/alert-r
 export const PMM_ALERTING_NEW_FROM_TEMPLATE_PATH = `${PMM_NEW_NAV_PATH}/alerting/new-from-template`;
 export const PMM_SUPPORT_URL = 'https://per.co.na/pmm_documentation';
 export const PMM_DOCS_UPDATES_URL = 'https://per.co.na/pmm-upgrade';
+export const PMM_DOCS_ALERT_TEMPLATES_URL = 'https://per.co.na/alert_templates';
 export const PMM_DOCS_UPDATE_CLIENT_URL = 'https://per.co.na/pmm-upgrade-agent';
 export const PMM_DOCS_INVENTORY_SERVICES_URL =
   'https://per.co.na/pmm/inventory_services';

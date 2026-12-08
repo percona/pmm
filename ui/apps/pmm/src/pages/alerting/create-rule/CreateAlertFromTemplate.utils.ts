@@ -10,21 +10,28 @@ import {
   secondsToDuration,
   toDurationString,
 } from 'utils/alert-templates.utils';
+import {
+  PMM_ALERTING_TEMPLATES_PATH,
+  PMM_NEW_NAV_GRAFANA_PATH,
+} from 'lib/constants';
 import { CreateRuleFormValues } from './CreateAlertFromTemplate.types';
 import { Messages } from './CreateAlertFromTemplate.messages';
 import {
   DEFAULT_PENDING_PERIOD,
-  DEFAULT_INTERVAL,
   INTERVAL_STEP_SECONDS,
   MIN_INTERVAL_SECONDS,
 } from './CreateAlertFromTemplate.constants';
 
-// Grafana's evaluation-interval validation: a valid Prometheus duration
-// string, >= 10s, and a multiple of 10s. Returns an error message or
-// undefined. Shared by the form schema and the new-group modal.
+// The whole value as number-and-unit parts, such as "1h30m"; parseDuration skips anything else.
+const DURATION_PATTERN = /^(\d+(\.\d+)?(ms|s|m|h))+$/;
+
+export const isDuration = (value: string): boolean =>
+  DURATION_PATTERN.test(value.trim());
+
+// Grafana's evaluation-interval rules: a duration of at least 10s in steps of 10s; the error, or undefined.
 export const getIntervalError = (value: string): string | undefined => {
   const seconds = durationToSeconds(value);
-  if (!value || Number.isNaN(seconds) || seconds <= 0) {
+  if (!isDuration(value) || Number.isNaN(seconds) || seconds <= 0) {
     return Messages.validation.invalidInterval;
   }
   if (seconds < MIN_INTERVAL_SECONDS) {
@@ -35,6 +42,12 @@ export const getIntervalError = (value: string): string | undefined => {
   }
   return undefined;
 };
+
+// Grafana's New alert rule from template button passes the Grafana page to return to, such as the rule list.
+export const getReturnPath = (returnTo: string | null): string =>
+  returnTo?.startsWith('/')
+    ? `${PMM_NEW_NAV_GRAFANA_PATH}${returnTo}`
+    : PMM_ALERTING_TEMPLATES_PATH;
 
 export const getParamDefault = (
   param: Template['params'][number]
@@ -60,7 +73,6 @@ export const getTemplateDefaults = (
   pendingPeriod: template.for
     ? toDurationString(durationToSeconds(template.for))
     : DEFAULT_PENDING_PERIOD,
-  interval: DEFAULT_INTERVAL,
   params: template.params.reduce<Record<string, number | boolean | string>>(
     (acc, param) => {
       acc[param.name] = getParamDefault(param);

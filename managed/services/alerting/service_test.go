@@ -102,10 +102,8 @@ func TestCollect(t *testing.T) {
 	})
 }
 
-// TestShippedBuiltinTemplates validates the templates in managed/data/alerting-templates.
-// TestCollect's "builtin are valid" subtest cannot: builtinTemplatesDir is the absolute
-// path /usr/local/percona/alerting-templates, which does not exist in a dev checkout, so
-// filepath.Glob there returns no files and no error and the subtest passes vacuously.
+// TestShippedBuiltinTemplates validates managed/data/alerting-templates, which TestCollect
+// can't reach: its builtinTemplatesDir doesn't exist in a dev checkout.
 func TestShippedBuiltinTemplates(t *testing.T) {
 	t.Parallel()
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCreateRulePayload,
+  getReturnPath,
   getTemplateDefaults,
 } from './CreateAlertFromTemplate.utils';
 import { CreateRuleFormValues } from './CreateAlertFromTemplate.types';
@@ -55,8 +56,24 @@ describe('CreateAlertFromTemplate utils', () => {
       expect(defaults.name).toBe('MySQL down alerting rule');
       expect(defaults.severity).toBe(Severity.CRITICAL);
       expect(defaults.pendingPeriod).toBe('5m');
-      expect(defaults.interval).toBe('1m');
       expect(defaults.params).toEqual({ threshold: 80, enabled: true });
+    });
+
+    it('leaves the interval to the chosen evaluation group', () => {
+      expect(getTemplateDefaults(template)).not.toHaveProperty('interval');
+    });
+  });
+
+  describe('getReturnPath', () => {
+    it('returns to the Grafana page named in returnTo', () => {
+      expect(getReturnPath('/alerting/list')).toBe('/graph/alerting/list');
+    });
+
+    it('falls back to the templates page', () => {
+      expect(getReturnPath(null)).toBe('/alerting/alert-rule-templates');
+      expect(getReturnPath('https://example.com')).toBe(
+        '/alerting/alert-rule-templates'
+      );
     });
   });
 
@@ -132,6 +149,7 @@ describe('CreateAlertFromTemplate utils', () => {
       expect(intervalError('abc')).toBeDefined();
       expect(intervalError('5s')).toBeDefined();
       expect(intervalError('15s')).toBeDefined();
+      expect(intervalError('1m30')).toBeDefined();
     });
   });
 
@@ -242,6 +260,10 @@ describe('CreateAlertFromTemplate utils', () => {
     it('rejects something that is not a duration', () => {
       expect(pendingError('5')).toBe('Must be a duration, e.g. 5m or 30s');
       expect(pendingError('')).toBe('Must be a duration, e.g. 5m or 30s');
+      expect(pendingError('1h30')).toBe('Must be a duration, e.g. 5m or 30s');
+      expect(pendingError('5minutes')).toBe(
+        'Must be a duration, e.g. 5m or 30s'
+      );
     });
 
     it('rejects a pending period shorter than the evaluation interval', () => {

@@ -107,9 +107,7 @@ export const TemplateSteps: FC<{ template: Template }> = ({ template }) => {
           <CodeBlock content={condition} />
         </TemplateStepsBlock>
       )}
-      {/* Single-expression templates only. Gated on `queries` rather than
-          `expressions` because the backend rejects a template that sets both
-          `expr` and `queries`, but allows `queries` with no `expressions`. */}
+      {/* Single-expression templates: a template can have queries without expressions, but never queries and expr. */}
       {queries.length === 0 && (
         <TemplateStepsBlock
           title={Messages.expression}

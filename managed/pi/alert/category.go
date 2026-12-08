@@ -37,7 +37,8 @@ type Category string
 // Validate returns error in case of invalid category.
 func (c Category) Validate() error {
 	switch c {
-	case "": // can be empty, treated as CategoryUnknown
+	// An absent category is treated as CategoryUnknown.
+	case "":
 		return nil
 	case CategoryUnknown:
 		return nil
@@ -66,9 +67,7 @@ func (c Category) Validate() error {
 	return fmt.Errorf("unhandled template category '%s'", string(c))
 }
 
-// OrDefault returns the category, falling back to CategoryUnknown when absent.
-// It does not mutate the receiver: an absent category must stay absent in the
-// template's YAML representation.
+// OrDefault returns the category, or CategoryUnknown when it is absent, leaving the receiver unchanged.
 func (c Category) OrDefault() Category {
 	if c == "" {
 		return CategoryUnknown

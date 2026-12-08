@@ -247,11 +247,7 @@ func loadBuiltinTemplatesFromDir(builtinTemplatesDir string) ([]*models.Template
 	return res, nil
 }
 
-// validateBuiltinTemplate applies the extra rules that only built-in templates must
-// follow. It is kept separate from loadBuiltinTemplates so tests can run it against
-// the shipped templates in managed/data/alerting-templates: builtinTemplatesDir is an
-// absolute path that does not exist in a dev checkout, so loadBuiltinTemplates finds
-// no files there and would pass vacuously.
+// validateBuiltinTemplate applies the rules that only built-in templates must follow.
 func validateBuiltinTemplate(file string, t *alert.Template) error {
 	filename := filepath.Base(file)
 	if strings.HasPrefix(filename, "pmm_") {

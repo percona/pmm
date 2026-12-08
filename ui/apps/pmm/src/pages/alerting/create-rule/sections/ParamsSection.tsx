@@ -28,7 +28,7 @@ const FloatParamField: FC<{ param: ParamDefinition }> = ({ param }) => {
   const name = `params.${param.name}` as const;
   const unit = beautifyUnit(param.unit);
   const { min, max, default: defaultValue } = param.float ?? {};
-  const hasRange = min !== undefined && max !== undefined;
+  const hasRange = min !== undefined && max !== undefined && max > min;
 
   return (
     <Stack gap={0.5}>

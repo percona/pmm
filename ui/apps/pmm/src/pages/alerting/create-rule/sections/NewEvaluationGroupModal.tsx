@@ -1,4 +1,4 @@
-import { FC, useEffect } from 'react';
+import { FC, useEffect, useMemo } from 'react';
 import Button from '@mui/material/Button';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -19,30 +19,40 @@ import { DurationField } from './DurationField';
 
 interface Props {
   open: boolean;
+  // Groups already in the folder; a new group can't reuse their names.
+  existingGroups: string[];
   onClose: () => void;
   onCreate: (group: string, interval: string) => void;
 }
 
-const schema = z.object({
-  group: z
-    .string()
-    .trim()
-    .min(1, { message: Messages.newGroupModal.nameRequired }),
-  interval: z.string().superRefine((value, ctx) => {
-    const error = getIntervalError(value);
-    if (error) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: error });
-    }
-  }),
+const groupInterval = z.string().superRefine((value, ctx) => {
+  const error = getIntervalError(value);
+  if (error) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: error });
+  }
 });
 
-type NewGroupFormValues = z.infer<typeof schema>;
+const buildSchema = (existingGroups: string[]) =>
+  z.object({
+    group: z
+      .string()
+      .trim()
+      .min(1, { message: Messages.newGroupModal.nameRequired })
+      .refine((name) => !existingGroups.includes(name), {
+        message: Messages.newGroupModal.nameTaken,
+      }),
+    interval: groupInterval,
+  });
+
+type NewGroupFormValues = z.infer<ReturnType<typeof buildSchema>>;
 
 export const NewEvaluationGroupModal: FC<Props> = ({
   open,
+  existingGroups,
   onClose,
   onCreate,
 }) => {
+  const schema = useMemo(() => buildSchema(existingGroups), [existingGroups]);
   const methods = useForm<NewGroupFormValues>({
     resolver: zodResolver(schema),
     mode: 'onChange',
@@ -71,7 +81,13 @@ export const NewEvaluationGroupModal: FC<Props> = ({
         {Messages.newGroupModal.title}
       </DialogTitle>
       <FormProvider {...methods}>
-        <form onSubmit={methods.handleSubmit(onSubmit)}>
+        <form
+          // The modal sits inside the create-rule form, where React would bubble this submit.
+          onSubmit={(event) => {
+            event.stopPropagation();
+            methods.handleSubmit(onSubmit)(event);
+          }}
+        >
           <DialogContent>
             <Stack gap={2}>
               <DialogContentText>

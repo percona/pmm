@@ -1,10 +1,12 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { TestWrapper } from 'utils/testWrapper';
 import { TEST_USER_EDITOR, TEST_USER_VIEWER } from 'utils/testStubs';
@@ -75,7 +77,7 @@ const LocationDisplay = () => {
   return <div data-testid="location">{search}</div>;
 };
 
-const renderPage = (url = '/', user?: User) =>
+const renderPage = (url = '/', user?: User, client?: QueryClient) =>
   render(
     <TestWrapper
       routerProps={{ initialEntries: [url] }}
@@ -87,7 +89,8 @@ const renderPage = (url = '/', user?: User) =>
             <AlertTemplates />
             <LocationDisplay />
           </>
-        )
+        ),
+        client
       )}
     </TestWrapper>
   );
@@ -413,6 +416,40 @@ describe('AlertTemplates', () => {
       'templates:\n  - name: builtin_one_copy\n    summary: "Built-in one (copy)"\n    expr: up == 0\n'
     );
     expect(modal).toHaveAttribute('data-mode', 'duplicate');
+  });
+
+  it('keeps the duplicate YAML when the list changes while the editor is open', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    renderPage('/', undefined, client);
+    await waitFor(() =>
+      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
+    );
+    fireEvent.click(screen.getAllByTestId('template-actions-menu')[0]);
+    fireEvent.click(await screen.findByTestId('duplicate-alert-template'));
+    const yaml = (
+      await screen.findByTestId('template-editor-stub')
+    ).getAttribute('data-initial-yaml');
+
+    listTemplatesMock.mockResolvedValue({
+      totalItems: 3,
+      totalPages: 1,
+      templates: [
+        makeTemplate('builtin_one', TemplateSource.BUILT_IN, 'Built-in one'),
+        makeTemplate('user_one', TemplateSource.USER_API, 'User one'),
+        makeTemplate('builtin_one_copy', TemplateSource.USER_API, 'Copy'),
+      ],
+    });
+    await act(() => client.invalidateQueries());
+    await waitFor(() =>
+      expect(screen.getAllByTestId('template-actions-menu').length).toBe(3)
+    );
+
+    expect(screen.getByTestId('template-editor-stub')).toHaveAttribute(
+      'data-initial-yaml',
+      yaml
+    );
   });
 
   it('opens the editor in edit mode with the stored YAML', async () => {

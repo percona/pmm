@@ -27,7 +27,8 @@ func TestCategoryValidate(t *testing.T) {
 	t.Parallel()
 
 	valid := []Category{
-		"", // optional
+		// The category is optional.
+		"",
 		CategoryUnknown,
 		CategoryPMM,
 		CategoryMongoDB,
@@ -104,10 +105,7 @@ func TestParseCategory(t *testing.T) {
 	})
 }
 
-// TestCategoryYAMLRoundTrip guards the invariant that parsing must not materialize a
-// default category. ConvertTemplate stores ToYAML output in the alert_rule_templates
-// `yaml` column, which is served back to the UI verbatim, so an absent category must
-// stay absent through a parse/serialize round-trip.
+// TestCategoryYAMLRoundTrip checks that an absent category stays absent in the stored YAML the UI shows.
 func TestCategoryYAMLRoundTrip(t *testing.T) {
 	t.Parallel()
 

@@ -61,11 +61,8 @@ const markColor = (tone: LineMarkTone, theme: Theme): string =>
       ? theme.palette.success.main
       : theme.palette.text.secondary;
 
-// ScriptEditorInput adapts react-simple-code-editor (a highlighted <pre> under a
-// transparent <textarea>) to MUI's InputBase `inputComponent` contract, so the
-// Script field keeps its outlined look, label and react-hook-form wiring. Pass
-// `language` (a Prism grammar, python by default for Starlark), `lineNumbers` and
-// `lineMarks` (shown only with line numbers) through the field's `inputProps`.
+// react-simple-code-editor as an MUI InputBase `inputComponent`; pass `language` (python by default),
+// `lineNumbers` and `lineMarks` (shown only with line numbers) through the field's `inputProps`.
 export const ScriptEditorInput = forwardRef<
   HTMLTextAreaElement,
   InputBaseComponentProps

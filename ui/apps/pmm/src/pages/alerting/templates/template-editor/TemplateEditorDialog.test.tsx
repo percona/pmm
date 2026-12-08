@@ -20,6 +20,7 @@ import {
   type Template,
   TemplateCategory,
   TemplateSource,
+  type UpdateTemplateResponse,
 } from 'types/alert-templates.types';
 import { TemplateEditorDialog } from './TemplateEditorDialog';
 import { TemplateEditorMode } from './TemplateEditorDialog.types';
@@ -200,6 +201,15 @@ describe('TemplateEditorDialog', () => {
       expect(screen.getByText(/The name line is locked/)).toBeInTheDocument();
     });
 
+    it('lets the editor be cleared to paste a new version', () => {
+      updateTemplateMock.mockResolvedValue({ template: stored });
+      renderEdit();
+
+      type('');
+
+      expect(editor()).toHaveValue('');
+    });
+
     it('lists what changed and saves the update', async () => {
       // The dry run reports what the server would store for the YAML it gets.
       updateTemplateMock.mockImplementation(async ({ yaml }) => ({
@@ -237,6 +247,51 @@ describe('TemplateEditorDialog', () => {
           yaml: yamlFor('my_rule', 'Renamed'),
         })
       );
+    });
+
+    it('stays open while saving, so a refused save shows its error', async () => {
+      let refuse: (error: unknown) => void = () => {};
+      updateTemplateMock.mockImplementation(({ yaml, dryRun }) =>
+        dryRun
+          ? Promise.resolve({
+              template: { ...stored, summary: 'Renamed', yaml },
+            })
+          : new Promise<UpdateTemplateResponse>((_, reject) => {
+              refuse = reject;
+            })
+      );
+      const { onClose } = renderEdit();
+      type(yamlFor('my_rule', 'Renamed'));
+      await waitFor(() =>
+        expect(screen.getByTestId('template-editor-submit')).toBeEnabled()
+      );
+
+      fireEvent.click(screen.getByTestId('template-editor-submit'));
+      await waitFor(() =>
+        expect(updateTemplateMock).toHaveBeenLastCalledWith({
+          name: 'my_rule',
+          yaml: yamlFor('my_rule', 'Renamed'),
+        })
+      );
+      fireEvent.click(screen.getByTestId('template-editor-cancel'));
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('template-editor-discard-dialog')).toBeNull();
+
+      act(() => refuse(serverError('Template is in use.')));
+      expect(
+        await screen.findByTestId('template-editor-save-error')
+      ).toHaveTextContent('Template is in use.');
+    });
+
+    it('shows the generic file name when duplicating', () => {
+      renderEditor({
+        mode: TemplateEditorMode.DUPLICATE,
+        template: stored,
+        initialYaml: yamlFor('my_rule_copy', 'My rule (copy)'),
+      });
+
+      expect(screen.getByText('template.yaml')).toBeInTheDocument();
+      expect(screen.queryByText('my_rule.yaml')).toBeNull();
     });
   });
 

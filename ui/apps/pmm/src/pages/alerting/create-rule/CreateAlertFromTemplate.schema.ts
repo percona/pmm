@@ -7,7 +7,7 @@ import {
   Template,
 } from 'types/alert-templates.types';
 import { Messages } from './CreateAlertFromTemplate.messages';
-import { getIntervalError } from './CreateAlertFromTemplate.utils';
+import { getIntervalError, isDuration } from './CreateAlertFromTemplate.utils';
 import { durationToSeconds } from 'utils/alert-templates.utils';
 
 const { required, invalidDuration, pendingBelowInterval, min, max } =
@@ -16,7 +16,7 @@ const { required, invalidDuration, pendingBelowInterval, min, max } =
 const pendingPeriod = z.string().refine(
   (value) => {
     const seconds = durationToSeconds(value.trim());
-    return !!value.trim() && !Number.isNaN(seconds) && seconds > 0;
+    return isDuration(value) && !Number.isNaN(seconds) && seconds > 0;
   },
   { message: invalidDuration }
 );

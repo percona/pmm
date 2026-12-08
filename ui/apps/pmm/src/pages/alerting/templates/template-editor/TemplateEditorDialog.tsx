@@ -41,6 +41,7 @@ import {
   isDynamicTemplate,
   toSeverityLabel,
 } from 'utils/alert-templates.utils';
+import { PMM_DOCS_ALERT_TEMPLATES_URL } from 'lib/constants';
 import { getApiErrorMessage } from 'utils/api.utils';
 import { readFileAsText } from 'utils/file.utils';
 import { AlertSeverity } from '../../status/alert-severity';
@@ -56,7 +57,6 @@ import {
   listTemplateChanges,
 } from './TemplateEditorDialog.utils';
 
-const DOCS_URL = 'https://per.co.na/alert_templates';
 const EDITOR_MIN_HEIGHT = 420;
 
 interface Props {
@@ -232,8 +232,9 @@ export const TemplateEditorDialog: FC<Props> = ({
     (!isEdit || dirty);
 
   const changeYaml = (next: string) => {
-    // A stored template keeps its name, so edits that touch the name line are refused.
-    if (isEdit && getTemplateName(next) !== template?.name) {
+    // A stored template keeps its name, so edits that change the name line are refused.
+    const nextName = getTemplateName(next);
+    if (isEdit && nextName !== undefined && nextName !== template?.name) {
       setNameLockHint(true);
       return;
     }
@@ -252,8 +253,12 @@ export const TemplateEditorDialog: FC<Props> = ({
     }
   };
 
+  // Stays open while saving, so a refused save can still show its error.
   const requestClose = () => {
-    if (dirty && !isSaving) {
+    if (isSaving) {
+      return;
+    }
+    if (dirty) {
       setConfirmDiscard(true);
       return;
     }
@@ -282,7 +287,7 @@ export const TemplateEditorDialog: FC<Props> = ({
 
   const isDuplicate = mode === TemplateEditorMode.DUPLICATE;
   const referenceLink = (
-    <Link href={DOCS_URL} target="_blank" rel="noopener">
+    <Link href={PMM_DOCS_ALERT_TEMPLATES_URL} target="_blank" rel="noopener">
       {Messages.subtitle.reference}
     </Link>
   );
@@ -307,9 +312,8 @@ export const TemplateEditorDialog: FC<Props> = ({
     : isDuplicate
       ? Messages.actions.addCopy
       : Messages.actions.add;
-  const fileName = template
-    ? `${template.name}.yaml`
-    : Messages.editor.fileName;
+  const fileName =
+    isEdit && template ? `${template.name}.yaml` : Messages.editor.fileName;
   const fileInput = (
     <input
       ref={fileInputRef}

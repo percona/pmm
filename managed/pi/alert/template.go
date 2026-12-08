@@ -152,10 +152,8 @@ func (r *Template) Validate() error {
 		return err
 	}
 
-	// Deliberately not normalized to CategoryUnknown here: Validate has a pointer
-	// receiver on the value Parse appends, so a mutation would leak into the YAML
-	// stored in the database and shown in the UI. The default is applied once, at
-	// the models boundary, via Category.OrDefault.
+	// Not defaulted here: Validate's pointer receiver would leak the change into the stored YAML.
+	// Category.OrDefault applies the default at the models boundary.
 	err = r.Category.Validate()
 	if err != nil {
 		return err
