@@ -18,8 +18,10 @@ package agents
 import (
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strings"
+	"text/template"
 
 	"github.com/sirupsen/logrus"
 
@@ -33,6 +35,9 @@ var (
 	maxScrapeSizeEnv     = "PMM_PROMSCRAPE_MAX_SCRAPE_SIZE"
 	maxScrapeSizeDefault = "64MiB"
 )
+
+// maxTemplateDelimsAttempts bounds the search for vmagent's template delimiters.
+const maxTemplateDelimsAttempts = 10
 
 // defaultRemoteWriteMaxDiskUsage is the on-disk queue vmagent may fill per remote-write URL
 // while the endpoint is unreachable: 1 GiB.
@@ -173,6 +178,51 @@ func serverPlaceholdersReplacer(replace func(name string) string) *strings.Repla
 	return strings.NewReplacer(pairs...)
 }
 
+// vmAgentTemplateDelims returns delimiters absent from the literal values, with which every templated value
+// renders to itself, its server placeholders filled in.
+func vmAgentTemplateDelims(literal, templated []string) models.DelimiterPair {
+	blank := serverPlaceholdersReplacer(func(string) string { return " " }).Replace
+	params := slices.Clone(literal)
+	for _, v := range templated {
+		params = append(params, blank(v))
+	}
+
+	tdp := models.TemplateDelimsPair(params...)
+	for range maxTemplateDelimsAttempts {
+		if rendersAsWritten(templated, tdp) {
+			break
+		}
+		params = append(params, tdp.Left)
+		tdp = models.TemplateDelimsPair(params...)
+	}
+	return tdp
+}
+
+// rendersAsWritten reports whether each value, its server placeholders rewritten to tdp, renders back to itself
+// with the placeholders filled in, the way pmm-agent renders it.
+func rendersAsWritten(values []string, tdp models.DelimiterPair) bool {
+	sentinel := func(name string) string { return "\x00" + name + "\x00" }
+	data := make(map[string]any, len(serverPlaceholderNames))
+	for _, name := range serverPlaceholderNames {
+		data[strings.TrimPrefix(name, ".")] = sentinel(name)
+	}
+	withDelims := serverPlaceholdersReplacer(func(name string) string { return tdp.Left + name + tdp.Right }).Replace
+	filled := serverPlaceholdersReplacer(sentinel).Replace
+
+	for _, v := range values {
+		t, err := template.New("").Delims(tdp.Left, tdp.Right).Option("missingkey=error").Parse(withDelims(v))
+		if err != nil {
+			return false
+		}
+		var b strings.Builder
+		err = t.Execute(&b, data)
+		if err != nil || b.String() != filled(v) {
+			return false
+		}
+	}
+	return true
+}
+
 // buildVMAgentProcess assembles the vmagent process from the path's default pair and the
 // operator's VMAGENT_* environment. Two rules:
 //  1. An injected VMAGENT_* variable always wins over PMM's default of the same name.
@@ -194,17 +244,12 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 	injected := injectedVMAgentEnv()
 
 	// pmm-agent renders the args, env and scrape config as templates, and the scrape config can carry agent passwords.
-	// Server placeholders are rewritten to the chosen delimiters, so only the text around them counts.
-	blankPlaceholders := serverPlaceholdersReplacer(func(string) string { return " " }).Replace
-	fixedValues := []string{scrapeCfg, interfaceToBind, maxScrapeSize, rw.url, rw.username, rw.password}
-	templateParams := make([]string, 0, len(fixedValues)+len(injected))
-	for _, v := range fixedValues {
-		templateParams = append(templateParams, blankPlaceholders(v))
-	}
+	// Server placeholders in remote-write and injected values are rewritten to the chosen delimiters.
+	templated := []string{rw.url, rw.username, rw.password}
 	for key, value := range injected {
-		templateParams = append(templateParams, blankPlaceholders(key+"="+value))
+		templated = append(templated, key+"="+value)
 	}
-	tdp := models.TemplateDelimsPair(templateParams...)
+	tdp := vmAgentTemplateDelims([]string{scrapeCfg, interfaceToBind, maxScrapeSize}, templated)
 	withDelims := serverPlaceholdersReplacer(func(name string) string { return tdp.Left + name + tdp.Right }).Replace
 
 	// These stay command-line flags on purpose: vmagent gives a flag priority over the
