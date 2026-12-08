@@ -18,6 +18,7 @@ package agents
 import (
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -167,24 +168,26 @@ func injectedVMAgentEnv() map[string]string {
 }
 
 // serverPlaceholderNames are the values pmm-agent fills in for vmagent from its own configuration.
-var serverPlaceholderNames = []string{".server_url", ".server_username", ".server_password", ".server_insecure"}
+var serverPlaceholderNames = []string{"server_url", "server_username", "server_password", "server_insecure"}
 
-// serverPlaceholdersReplacer replaces each {{-delimited server placeholder with replace(name).
-func serverPlaceholdersReplacer(replace func(name string) string) *strings.Replacer {
-	pairs := make([]string, 0, len(serverPlaceholderNames)+len(serverPlaceholderNames))
-	for _, name := range serverPlaceholderNames {
-		pairs = append(pairs, "{{"+name+"}}", replace(name))
-	}
-	return strings.NewReplacer(pairs...)
+// serverPlaceholderRE matches a {{-delimited server placeholder, spaces inside the braces included.
+var serverPlaceholderRE = regexp.MustCompile(`\{\{(\s*\.(` + strings.Join(serverPlaceholderNames, "|") + `)\s*)\}\}`)
+
+// replaceServerPlaceholders replaces each server placeholder in v with replace(action, name),
+// where action is the text between the braces.
+func replaceServerPlaceholders(v string, replace func(action, name string) string) string {
+	return serverPlaceholderRE.ReplaceAllStringFunc(v, func(m string) string {
+		sm := serverPlaceholderRE.FindStringSubmatch(m)
+		return replace(sm[1], sm[2])
+	})
 }
 
 // vmAgentTemplateDelims returns delimiters absent from the literal values, with which every templated value
 // renders to itself, its server placeholders filled in.
 func vmAgentTemplateDelims(literal, templated []string) models.DelimiterPair {
-	blank := serverPlaceholdersReplacer(func(string) string { return " " }).Replace
 	params := slices.Clone(literal)
 	for _, v := range templated {
-		params = append(params, blank(v))
+		params = append(params, replaceServerPlaceholders(v, func(string, string) string { return " " }))
 	}
 
 	tdp := models.TemplateDelimsPair(params...)
@@ -204,19 +207,18 @@ func rendersAsWritten(values []string, tdp models.DelimiterPair) bool {
 	sentinel := func(name string) string { return "\x00" + name + "\x00" }
 	data := make(map[string]any, len(serverPlaceholderNames))
 	for _, name := range serverPlaceholderNames {
-		data[strings.TrimPrefix(name, ".")] = sentinel(name)
+		data[name] = sentinel(name)
 	}
-	withDelims := serverPlaceholdersReplacer(func(name string) string { return tdp.Left + name + tdp.Right }).Replace
-	filled := serverPlaceholdersReplacer(sentinel).Replace
 
 	for _, v := range values {
-		t, err := template.New("").Delims(tdp.Left, tdp.Right).Option("missingkey=error").Parse(withDelims(v))
+		rewritten := replaceServerPlaceholders(v, func(action, _ string) string { return tdp.Left + action + tdp.Right })
+		t, err := template.New("").Delims(tdp.Left, tdp.Right).Option("missingkey=error").Parse(rewritten)
 		if err != nil {
 			return false
 		}
 		var b strings.Builder
 		err = t.Execute(&b, data)
-		if err != nil || b.String() != filled(v) {
+		if err != nil || b.String() != replaceServerPlaceholders(v, func(_, name string) string { return sentinel(name) }) {
 			return false
 		}
 	}
@@ -252,7 +254,9 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 		templated = append(templated, key+"="+value)
 	}
 	tdp := vmAgentTemplateDelims([]string{scrapeCfg, interfaceToBind, maxScrapeSize}, templated)
-	withDelims := serverPlaceholdersReplacer(func(name string) string { return tdp.Left + name + tdp.Right }).Replace
+	withDelims := func(v string) string {
+		return replaceServerPlaceholders(v, func(action, _ string) string { return tdp.Left + action + tdp.Right })
+	}
 
 	// These stay command-line flags on purpose: vmagent gives a flag priority over the
 	// environment variable of the same name, so an injected VMAGENT_* cannot move the scrape

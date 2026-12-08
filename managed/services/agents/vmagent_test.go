@@ -498,6 +498,13 @@ func TestBuildVMAgentProcess(t *testing.T) {
 		assert.Contains(t, actual.Env, envRemoteWritePassword+"={[[.server_password]]")
 	})
 
+	t.Run("injected server placeholders with spaces", func(t *testing.T) {
+		t.Setenv(envRemoteWritePassword, "{{ .server_password }}")
+		actual := buildVMAgentProcess(testLogger(), "password: Agent{{Secret1", pair)
+		assert.Equal(t, "[[", actual.TemplateLeftDelim)
+		assert.Contains(t, actual.Env, envRemoteWritePassword+"=[[ .server_password ]]")
+	})
+
 	t.Run("server placeholders keep the default delimiters", func(t *testing.T) {
 		actual := buildVMAgentProcess(testLogger(), "scrape_configs: []", serverProxyRemoteWrite())
 		assert.Equal(t, "{{", actual.TemplateLeftDelim)
