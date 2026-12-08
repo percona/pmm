@@ -73,7 +73,7 @@ func setupUpdateService(t *testing.T) (context.Context, *ManagementService, *upd
 	ar := newMockAgentsRegistry(t)
 	ar.On("IsConnected", mock.Anything).Return(false).Maybe()
 
-	s := NewManagementService(db, ar, m.state, m.cc, m.sib, m.vmdb, m.vc, nil, nil, m.stm, nil, false)
+	s := NewManagementService(db, ar, m.state, m.cc, m.sib, m.vmdb, m.vc, nil, nil, m.stm, nil, nil, false)
 
 	return ctx, s, m
 }
