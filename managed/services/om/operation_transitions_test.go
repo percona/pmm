@@ -100,6 +100,24 @@ func TestResumePreflightFailureReturnsToChecking(t *testing.T) {
 		"a failure that held no locks resumes to checking to re-acquire them through the gate")
 }
 
+func TestResumeWithoutClusterReturnsToChecking(t *testing.T) {
+	db := lockTestDB(t)
+	op := &models.OmOperation{
+		ID: uuid.New().String(), Kind: "test", KindVersion: 1,
+		Status: models.OmOperationFailed, Trigger: models.OmTriggerUser, Principal: []byte(`{}`),
+	}
+	require.NoError(t, db.Querier.Insert(op))
+
+	resumed, err := resumeOperation(t.Context(), db, op, 1)
+	require.NoError(t, err)
+	assert.True(t, resumed)
+
+	var status string
+	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", op.ID).Scan(&status))
+	assert.Equal(t, string(models.OmOperationChecking), status,
+		"an import that failed in checking carries no cluster, so resume clears no attention and must not panic")
+}
+
 func TestResumeKeepsAttentionWhileAnotherFailedOpRemains(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
