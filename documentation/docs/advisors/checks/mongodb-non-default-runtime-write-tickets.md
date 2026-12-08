@@ -16,7 +16,7 @@ To learn how MongoDB uses the parameter, read about [storageEngineConcurrentWrit
 
 ## Resolution
 
-For MongoDB 8.3 and later, remove `executionControlConcurrencyAdjustmentAlgorithm` from the configuration file and from the command line, then restart `mongod`. For MongoDB 7.0 to 8.2, remove the parameter from the `setParameter` section of the configuration file and from the command line, then restart `mongod`. Keep the parameter only if MongoDB Support recommended it.
+For MongoDB 8.3 and later, remove `executionControlConcurrencyAdjustmentAlgorithm` and any write ticket setting (`executionControlConcurrentWriteTransactions` or `storageEngineConcurrentWriteTransactions`) from the configuration file and from the command line, then restart `mongod`. For MongoDB 7.0 to 8.2, remove the parameter and any `storageEngineConcurrencyAdjustmentAlgorithm` setting from the `setParameter` section of the configuration file and from the command line, then restart `mongod`. Keep the parameter only if MongoDB Support recommended it.
 
 For earlier versions, set the number of write tickets to 128 or lower in one of these ways:
 

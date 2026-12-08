@@ -1,7 +1,7 @@
 # MongoDB Connections sudden spike
 
 ## Description
-This check warns if the number of connections to the service increases by more than 50% from one 15-minute step to the next over the last 24 hours.
+This check warns if the number of connections to the service increases by more than 50% from one 15-minute step to the next over the last 24 hours. A step that starts from zero connections isn't compared.
 
 ## Resolution
 

@@ -58,7 +58,8 @@ checks:
           if not pri_last_opt_t or not this_last_opt_t:
               return "Cannot determine the last operation times"
 
-          this_lag = pri_last_opt_t - this_last_opt_t
+          # optimeDate arrives as a date, which reaches the script in nanoseconds
+          this_lag = (pri_last_opt_t - this_last_opt_t) // 1000000000
           if (this_lag > 10):
               results.append({
                   "summary": "MongoDB Replica Set member more than 10 sec behind the primary",

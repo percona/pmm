@@ -17,6 +17,7 @@ package checks
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -38,8 +39,8 @@ func diagReplSetGetStatus() map[string]any {
 	return map[string]any{
 		"set": "rs1",
 		"members": []any{
-			map[string]any{"name": "rs101:27017", "state": int64(2), "optimeDate": int64(1000), "self": true},
-			map[string]any{"name": "rs102:27017", "state": int64(1), "optimeDate": int64(1030)},
+			map[string]any{"name": "rs101:27017", "state": int64(2), "optimeDate": time.Unix(1000, 0), "self": true},
+			map[string]any{"name": "rs102:27017", "state": int64(1), "optimeDate": time.Unix(1030, 0)},
 		},
 	}
 }
@@ -145,6 +146,38 @@ func TestMongoDBDiagnosticDataChecks(t *testing.T) {
 	}
 }
 
+func TestMongoDBReplicationLagSeconds(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		lag  time.Duration
+		want []string
+	}{
+		"1 second":   {lag: time.Second, want: []string{}},
+		"11 seconds": {lag: 11 * time.Second, want: []string{"Member rs101:27017 is 11 sec behind the primary of Replica Set rs1"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			primary := time.Unix(1000, 0)
+			docs := []map[string]any{{"data": map[string]any{"replSetGetStatus": map[string]any{
+				"set": "rs1",
+				"members": []any{
+					map[string]any{"name": "rs101:27017", "state": int64(2), "optimeDate": primary.Add(-tc.lag), "self": true},
+					map[string]any{"name": "rs102:27017", "state": int64(1), "optimeDate": primary},
+				},
+			}}}}
+
+			results := runBuiltinCheck(t, "mongodb_replication_lag", "2026-12-04", docs)
+			got := make([]string, 0, len(results))
+			for _, f := range results {
+				got = append(got, f.Description)
+			}
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
 func TestMongoDBWriteTicketsRuntime(t *testing.T) {
 	t.Parallel()
 
@@ -233,7 +266,7 @@ func TestMongoDBConnectionSuddenSpike(t *testing.T) {
 	labels := map[string]string{"service_id": "a5d6e2b8-5b3f-4c43-9d2c-5a2f8e1c7d10"}
 	spike := finding{
 		Severity: "warning",
-		Summary:  "MongoDB sudden spike(> 50%) in connections than the usual count in last 24hrs",
+		Summary:  "MongoDB sudden spike(> 50%) in connections in the last 24hrs",
 	}
 
 	for _, tc := range []struct {
