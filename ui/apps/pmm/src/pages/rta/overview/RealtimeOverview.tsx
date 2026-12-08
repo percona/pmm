@@ -113,6 +113,15 @@ const RealtimeOverviewPage: FC = () => {
     [selectedQuery, queries]
   );
 
+  // Both variants, so the toolbar picks one without rescanning the rows on every table render.
+  const blockingSummaries = useMemo(
+    () => ({
+      showCommit: blockingSummary(queries ?? EMPTY_QUERIES, false),
+      hideCommit: blockingSummary(queries ?? EMPTY_QUERIES, true),
+    }),
+    [queries]
+  );
+
   const { isFirst, isLast, next, previous } = useStatementNavigation({
     rows: navigableQueries,
     selected: selectedQuery,
@@ -168,10 +177,9 @@ const RealtimeOverviewPage: FC = () => {
             columnFilters,
             BLOCKED_ONLY_FILTER
           );
-          const blocking = blockingSummary(
-            queries ?? EMPTY_QUERIES,
-            hideCommit
-          );
+          const blocking = hideCommit
+            ? blockingSummaries.hideCommit
+            : blockingSummaries.showCommit;
           const setToggleFilter = (
             filter: Parameters<typeof withColumnFilter>[1],
             on: boolean
