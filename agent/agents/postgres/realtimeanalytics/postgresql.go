@@ -163,7 +163,7 @@ func (m *PostgreSQLRTA) Run(ctx context.Context) {
 		if ctx.Err() == nil {
 			m.l.Errorf("Can't run Real-Time Analytics agent, reason: %v", err)
 			terminalStatus = inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR
-			terminalMessage = fmt.Sprintf("Cannot connect to PostgreSQL: %v", err)
+			terminalMessage = fmt.Sprintf("Couldn't connect to PostgreSQL: %v", err)
 		}
 		return
 	}
@@ -173,15 +173,15 @@ func (m *PostgreSQLRTA) Run(ctx context.Context) {
 		if ctx.Err() == nil {
 			m.l.Errorf("Can't run Real-Time Analytics agent, reason: %v", err)
 			terminalStatus = inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR
-			terminalMessage = fmt.Sprintf("Cannot run the Real-Time Analytics query on this instance: %v", err)
+			terminalMessage = fmt.Sprintf("Couldn't run the Real-Time Analytics query on this instance: %v", err)
 		}
 		return
 	}
 
 	var warning string
 	if !canReadAllStats {
-		warning = "The monitoring user is not a member of pg_read_all_stats, so other users' sessions are not " +
-			"shown. Grant it pg_monitor or pg_read_all_stats."
+		warning = "The monitoring user isn't a member of pg_read_all_stats, so other users' sessions aren't shown. " +
+			"To see them, grant it pg_monitor or pg_read_all_stats."
 	}
 	m.changes <- agents.Change{Status: inventoryv1.AgentStatus_AGENT_STATUS_RUNNING, StatusMessage: warning}
 

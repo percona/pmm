@@ -324,7 +324,7 @@ func TestRunProbe(t *testing.T) {
 		}
 		require.Len(t, changes, 2)
 		assert.Equal(t, inventoryv1.AgentStatus_AGENT_STATUS_INITIALIZATION_ERROR, changes[1].Status)
-		assert.Equal(t, "Cannot connect to PostgreSQL: canceling query due to user request", changes[1].StatusMessage)
+		assert.Equal(t, "Couldn't connect to PostgreSQL: canceling query due to user request", changes[1].StatusMessage)
 	})
 
 	t.Run("QueryRuns", func(t *testing.T) {
