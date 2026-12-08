@@ -265,6 +265,72 @@ func (OmAdminPassword) GoString() string { return redacted }
 // Reveal returns the plaintext; safe to call on nil, which yields "".
 func (s *OmAdminPassword) Reveal() string { return reveal(s) }
 
+// OmAutomationUsername is om_bootstrap_secrets.automation_username, encrypted at rest.
+type OmAutomationUsername string
+
+// Value implements database/sql/driver.Valuer interface.
+func (s OmAutomationUsername) Value() (driver.Value, error) {
+	return encryptedValue(string(s), "om_bootstrap_secrets.automation_username")
+}
+
+// Scan implements database/sql.Scanner interface.
+func (s *OmAutomationUsername) Scan(src any) error {
+	return scanEncrypted((*string)(s), src, "om_bootstrap_secrets.automation_username")
+}
+
+// String implements fmt.Stringer; the secret is redacted.
+func (OmAutomationUsername) String() string { return redacted }
+
+// GoString implements fmt.GoStringer; the secret is redacted.
+func (OmAutomationUsername) GoString() string { return redacted }
+
+// Reveal returns the plaintext; safe to call on nil, which yields "".
+func (s *OmAutomationUsername) Reveal() string { return reveal(s) }
+
+// OmAutomationPassword is om_bootstrap_secrets.automation_password, encrypted at rest.
+type OmAutomationPassword string
+
+// Value implements database/sql/driver.Valuer interface.
+func (s OmAutomationPassword) Value() (driver.Value, error) {
+	return encryptedValue(string(s), "om_bootstrap_secrets.automation_password")
+}
+
+// Scan implements database/sql.Scanner interface.
+func (s *OmAutomationPassword) Scan(src any) error {
+	return scanEncrypted((*string)(s), src, "om_bootstrap_secrets.automation_password")
+}
+
+// String implements fmt.Stringer; the secret is redacted.
+func (OmAutomationPassword) String() string { return redacted }
+
+// GoString implements fmt.GoStringer; the secret is redacted.
+func (OmAutomationPassword) GoString() string { return redacted }
+
+// Reveal returns the plaintext; safe to call on nil, which yields "".
+func (s *OmAutomationPassword) Reveal() string { return reveal(s) }
+
+// OmSecretPayload is om_secrets.payload, encrypted at rest.
+type OmSecretPayload string
+
+// Value implements database/sql/driver.Valuer interface.
+func (s OmSecretPayload) Value() (driver.Value, error) {
+	return encryptedValue(string(s), "om_secrets.payload")
+}
+
+// Scan implements database/sql.Scanner interface.
+func (s *OmSecretPayload) Scan(src any) error {
+	return scanEncrypted((*string)(s), src, "om_secrets.payload")
+}
+
+// String implements fmt.Stringer; the secret is redacted.
+func (OmSecretPayload) String() string { return redacted }
+
+// GoString implements fmt.GoStringer; the secret is redacted.
+func (OmSecretPayload) GoString() string { return redacted }
+
+// Reveal returns the plaintext; safe to call on nil, which yields "".
+func (s *OmSecretPayload) Reveal() string { return reveal(s) }
+
 // optionAssociatedData binds a secret field of an options blob to its column and JSON key.
 func optionAssociatedData(column, field string) []byte {
 	return []byte(column + "." + field)

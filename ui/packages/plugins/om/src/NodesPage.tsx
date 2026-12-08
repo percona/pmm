@@ -65,8 +65,12 @@ import { formatCompactDuration, pluralize } from './format';
 import {
   ageSeconds,
   describeScanFailure,
+  hostHasManagedService,
   isFailing,
   toHostRows,
+  importableServicesOf,
+  releasableClustersOf,
+  uninstallableClustersOf,
   type ScanFailure,
 } from './inventory';
 import {
@@ -76,6 +80,14 @@ import {
   useOmInventoryHosts,
   useRefreshInventory,
 } from './inventoryHooks';
+import {
+  isOperationBusy,
+  isOperationPending,
+  useOmOperations,
+} from './operationHooks';
+import { ImportDialog } from './components/ImportDialog';
+import { ReleaseDialog } from './components/ReleaseDialog';
+import { UninstallDialog } from './components/UninstallDialog';
 import { isBootstrapRunActive } from './api';
 import { useScanConflict } from './ScanFeedback';
 import { AdminAction } from './components/AdminAction';
@@ -248,8 +260,17 @@ const ExecutorCell = ({
  */
 const BUSY_TITLE = 'Already part of an install in progress.';
 
+/** Why a cluster's Uninstall is disabled: it already has an operation holding it. */
+const CLUSTER_BUSY_TITLE = 'This cluster already has an operation in progress.';
+
 const PMM_SERVER_TITLE =
   "This is the PMM Server. Operations can't install or change databases here.";
+
+const UNINSTALLING_TITLE =
+  'A managed cluster on this node is being uninstalled.';
+
+/** Whether a managed cluster on this node is mid-uninstall, so its teardown shows on the node. */
+const isUninstalling = (row: OmHostRow): boolean => row.uninstalling;
 
 const selectionBlockedTitle = (row: OmHostRow, busy: boolean): string | null =>
   row.is_pmm_server_node ? PMM_SERVER_TITLE : busy ? BUSY_TITLE : null;
@@ -347,6 +368,13 @@ const AutomationCell = ({ row, busy }: { row: OmHostRow; busy: boolean }) => {
       </Tooltip>
     );
   }
+  if (isUninstalling(row)) {
+    return (
+      <Tooltip title={UNINSTALLING_TITLE}>
+        <Chip size="small" color="info" label="Uninstalling" />
+      </Tooltip>
+    );
+  }
   if (row.automation_eligible) {
     return (
       <Chip size="small" color="success" variant="outlined" label="Ready" />
@@ -431,19 +459,28 @@ const RepoCell = ({ row }: { row: OmHostRow }) => {
  * machine and invite someone to install over a port already in use.
  */
 const DatabaseCell = ({ row }: { row: OmHostRow }) => {
+  // A registered service that belongs to an Operations cluster reads as Managed, not just Monitored.
+  const managed =
+    row.database_state === 'has_service' && hostHasManagedService(row);
   const extra =
     row.database_state === 'has_service'
       ? ` (${row.service_count})`
       : row.database_state === 'unregistered_only'
         ? ` (${row.unregistered_mongods.length})`
         : '';
+  const label = managed
+    ? 'Managed'
+    : HOST_DATABASE_STATE_LABEL[row.database_state];
+  const phrase = managed
+    ? 'At least one MongoDB service here belongs to a cluster PMM Operations manages.'
+    : HOST_DATABASE_STATE_PHRASE[row.database_state];
   return (
-    <Tooltip title={HOST_DATABASE_STATE_PHRASE[row.database_state]}>
+    <Tooltip title={phrase}>
       <Chip
         size="small"
         color={HOST_DATABASE_STATE_COLOR[row.database_state]}
         variant={row.database_state === 'has_service' ? 'filled' : 'outlined'}
-        label={`${HOST_DATABASE_STATE_LABEL[row.database_state]}${extra}`}
+        label={`${label}${extra}`}
       />
     </Tooltip>
   );
@@ -838,6 +875,18 @@ export const NodesPage = () => {
   const omBase = useOmBase();
   const { canMutate } = useAuth();
   const [forgetting, setForgetting] = useState<OmHostRow[]>([]);
+  const [uninstalling, setUninstalling] = useState<{
+    clusterId: string;
+    clusterName: string;
+  } | null>(null);
+  const [releasing, setReleasing] = useState<{
+    clusterId: string;
+    clusterName: string;
+  } | null>(null);
+  const [importing, setImporting] = useState<{
+    seedServiceId: string;
+    replicaSetName: string;
+  } | null>(null);
   const { enqueueSnackbar } = useSnackbar();
   // In the URL rather than in state, so another page can link straight to a filtered
   // view (Automations' Install MongoDB opens this page on `unmonitored`).
@@ -875,6 +924,29 @@ export const NodesPage = () => {
     }
     return busy;
   }, [bootstrapRuns.data]);
+  const operations = useOmOperations();
+  // Clusters with an open operation, so a second trigger stays visible but disabled. Gated
+  // on the cluster id, not a row's executor, so it is not wrongly enabled on a sibling member.
+  const busyClusterIds = useMemo(() => {
+    const busy = new Set<string>();
+    for (const op of operations.data ?? []) {
+      if (op.cluster_id && isOperationBusy(op)) {
+        busy.add(op.cluster_id);
+      }
+    }
+    return busy;
+  }, [operations.data]);
+  // Clusters whose holding operation has not started tearing down: Uninstall reopens that
+  // pending operation (the trigger is idempotent) instead of being a dead disabled item.
+  const pendingClusterIds = useMemo(() => {
+    const pending = new Set<string>();
+    for (const op of operations.data ?? []) {
+      if (op.cluster_id && isOperationPending(op)) {
+        pending.add(op.cluster_id);
+      }
+    }
+    return pending;
+  }, [operations.data]);
   const isHostBusy = (row: OmHostRow) =>
     Boolean(row.executor_host && busyExecutorHosts.has(row.executor_host));
   const rows = useMemo(() => toHostRows(data), [data]);
@@ -1077,6 +1149,87 @@ export const NodesPage = () => {
                   </MenuItem>
                 </Box>
               </Tooltip>,
+              /* One Uninstall item per cluster the host's services belong to - a host can
+                 carry more than one, and Uninstall is cluster-scoped. A pending operation
+                 reopens its dialog to confirm or cancel; only an active teardown disables it. */
+              ...uninstallableClustersOf(row.original).map((cluster) => {
+                const clusterPending = pendingClusterIds.has(
+                  cluster.cluster_id
+                );
+                const clusterBusy =
+                  busyClusterIds.has(cluster.cluster_id) && !clusterPending;
+                return (
+                  <Tooltip
+                    key={`uninstall-${cluster.cluster_id}`}
+                    title={clusterBusy ? CLUSTER_BUSY_TITLE : ''}
+                  >
+                    <Box component="span">
+                      <MenuItem
+                        disabled={clusterBusy}
+                        onClick={() => {
+                          setUninstalling({
+                            clusterId: cluster.cluster_id,
+                            clusterName: cluster.name,
+                          });
+                          close();
+                        }}
+                      >
+                        {clusterPending ? 'Resume uninstall' : 'Uninstall'}{' '}
+                        {cluster.name}
+                      </MenuItem>
+                    </Box>
+                  </Tooltip>
+                );
+              }),
+              /* One Release item per managed cluster the host's services belong to. Release
+                 stops PMM managing the cluster and hands it back to monitored; a pending
+                 operation reopens its dialog, only an active release disables it. */
+              ...releasableClustersOf(row.original).map((cluster) => {
+                const clusterPending = pendingClusterIds.has(
+                  cluster.cluster_id
+                );
+                const clusterBusy =
+                  busyClusterIds.has(cluster.cluster_id) && !clusterPending;
+                return (
+                  <Tooltip
+                    key={`release-${cluster.cluster_id}`}
+                    title={clusterBusy ? CLUSTER_BUSY_TITLE : ''}
+                  >
+                    <Box component="span">
+                      <MenuItem
+                        disabled={clusterBusy}
+                        onClick={() => {
+                          setReleasing({
+                            clusterId: cluster.cluster_id,
+                            clusterName: cluster.name,
+                          });
+                          close();
+                        }}
+                      >
+                        {clusterPending ? 'Resume release' : 'Stop managing'}{' '}
+                        {cluster.name}
+                      </MenuItem>
+                    </Box>
+                  </Tooltip>
+                );
+              }),
+              /* One Import item per monitored replica set the host seeds. Import is
+                 idempotent per seed, so reopening it resumes a pending import rather
+                 than starting a second; no busy gating is needed. */
+              ...importableServicesOf(row.original).map((seed) => (
+                <MenuItem
+                  key={`import-${seed.service_id}`}
+                  onClick={() => {
+                    setImporting({
+                      seedServiceId: seed.service_id,
+                      replicaSetName: seed.name,
+                    });
+                    close();
+                  }}
+                >
+                  Import {seed.name}
+                </MenuItem>
+              )),
             ]}
           </RowOverflowMenu>
         )}
@@ -1296,6 +1449,27 @@ export const NodesPage = () => {
           setRowSelection({});
         }}
       />
+      {uninstalling && (
+        <UninstallDialog
+          clusterId={uninstalling.clusterId}
+          clusterName={uninstalling.clusterName}
+          onClose={() => setUninstalling(null)}
+        />
+      )}
+      {releasing && (
+        <ReleaseDialog
+          clusterId={releasing.clusterId}
+          clusterName={releasing.clusterName}
+          onClose={() => setReleasing(null)}
+        />
+      )}
+      {importing && (
+        <ImportDialog
+          seedServiceId={importing.seedServiceId}
+          replicaSetName={importing.replicaSetName}
+          onClose={() => setImporting(null)}
+        />
+      )}
     </Box>
   );
 };
