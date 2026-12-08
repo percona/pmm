@@ -33,6 +33,10 @@ import (
 // the host-step privilege gate reads fail-closed.
 const factAgentElevation = "agent.elevation"
 
+// factAgentUser is the capability fact naming the agent's own username, for the sudoers rule an operator
+// adds when the agent cannot elevate.
+const factAgentUser = "agent.user"
+
 // elevationNone is the measured elevation sent when no fresh capability fact is present, so the route's
 // privilege gate refuses the destructive step rather than assuming root.
 const elevationNone = "none"
@@ -45,6 +49,12 @@ const (
 	elevationSudoLimited     = "sudo_limited"
 	elevationNoNewPrivileges = "blocked_no_new_privileges"
 )
+
+// elevationManages reports whether a measured agent elevation can become root to manage a member's
+// mongod; only root and full sudo can, which the import gate and the node eligibility reason share.
+func elevationManages(elevation string) bool {
+	return elevation == elevationRoot || elevation == elevationSudoAll
+}
 
 // extensionsHostStepParams is the sealed per-member plan om_bootstrap's host-step route composes the
 // concrete removals from; the route derives the package, config, keyFile and marker paths itself.
