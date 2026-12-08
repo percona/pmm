@@ -52,6 +52,7 @@ const (
 	serverProxyWriteURL = "{{.server_url}}/victoriametrics/api/v1/write"
 	serverUsernameTmpl  = "{{.server_username}}"
 	serverPasswordTmpl  = "{{.server_password}}" //nolint:gosec
+	serverInsecureTmpl  = "{{.server_insecure}}"
 )
 
 // vmAgentDeployment selects which remote-write path a vmagent gets. It is the only input that
@@ -160,9 +161,16 @@ func injectedVMAgentEnv() map[string]string {
 	return injected
 }
 
-// isServerPlaceholder reports whether v is one of the remote-write values that pmm-agent fills in from its own configuration.
-func isServerPlaceholder(v string) bool {
-	return v == serverProxyWriteURL || v == serverUsernameTmpl || v == serverPasswordTmpl
+// serverPlaceholderNames are the values pmm-agent fills in for vmagent from its own configuration.
+var serverPlaceholderNames = []string{".server_url", ".server_username", ".server_password", ".server_insecure"}
+
+// serverPlaceholdersReplacer replaces each {{-delimited server placeholder with replace(name).
+func serverPlaceholdersReplacer(replace func(name string) string) *strings.Replacer {
+	pairs := make([]string, 0, len(serverPlaceholderNames)+len(serverPlaceholderNames))
+	for _, name := range serverPlaceholderNames {
+		pairs = append(pairs, "{{"+name+"}}", replace(name))
+	}
+	return strings.NewReplacer(pairs...)
 }
 
 // buildVMAgentProcess assembles the vmagent process from the path's default pair and the
@@ -186,25 +194,18 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 	injected := injectedVMAgentEnv()
 
 	// pmm-agent renders the args, env and scrape config as templates, and the scrape config can carry agent passwords.
-	fixedValues := []string{scrapeCfg, interfaceToBind, maxScrapeSize}
-	rwValues := []string{rw.url, rw.username, rw.password}
-	templateParams := make([]string, 0, len(fixedValues)+len(rwValues)+len(injected))
-	templateParams = append(templateParams, fixedValues...)
-	for _, v := range rwValues {
-		if !isServerPlaceholder(v) {
-			templateParams = append(templateParams, v)
-		}
+	// Server placeholders are rewritten to the chosen delimiters, so only the text around them counts.
+	blankPlaceholders := serverPlaceholdersReplacer(func(string) string { return " " }).Replace
+	fixedValues := []string{scrapeCfg, interfaceToBind, maxScrapeSize, rw.url, rw.username, rw.password}
+	templateParams := make([]string, 0, len(fixedValues)+len(injected))
+	for _, v := range fixedValues {
+		templateParams = append(templateParams, blankPlaceholders(v))
 	}
 	for key, value := range injected {
-		templateParams = append(templateParams, key+"="+value)
+		templateParams = append(templateParams, blankPlaceholders(key+"="+value))
 	}
 	tdp := models.TemplateDelimsPair(templateParams...)
-	withDelims := func(v string) string {
-		if !isServerPlaceholder(v) {
-			return v
-		}
-		return strings.NewReplacer("{{", tdp.Left, "}}", tdp.Right).Replace(v)
-	}
+	withDelims := serverPlaceholdersReplacer(func(name string) string { return tdp.Left + name + tdp.Right }).Replace
 
 	// These stay command-line flags on purpose: vmagent gives a flag priority over the
 	// environment variable of the same name, so an injected VMAGENT_* cannot move the scrape
@@ -227,7 +228,7 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 	}
 
 	addEnvIfNotInjected(envRemoteWriteURL, withDelims(rw.url))
-	addEnvIfNotInjected("VMAGENT_remoteWrite_tlsInsecureSkipVerify", tdp.Left+".server_insecure"+tdp.Right)
+	addEnvIfNotInjected("VMAGENT_remoteWrite_tlsInsecureSkipVerify", withDelims(serverInsecureTmpl))
 	addEnvIfNotInjected("VMAGENT_promscrape_maxScrapeSize", maxScrapeSize)
 	addEnvIfNotInjected("VMAGENT_remoteWrite_maxDiskUsagePerURL", defaultRemoteWriteMaxDiskUsage)
 	addEnvIfNotInjected("VMAGENT_loggerLevel", "INFO")
@@ -242,7 +243,7 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 	}
 
 	for key, value := range injected {
-		envs = append(envs, key+"="+value)
+		envs = append(envs, key+"="+withDelims(value))
 	}
 
 	sort.Strings(envs)

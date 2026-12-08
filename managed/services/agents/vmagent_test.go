@@ -458,6 +458,31 @@ func TestBuildVMAgentProcess(t *testing.T) {
 		assert.Contains(t, actual.Env, "VMAGENT_remoteWrite_basicAuth_password=[[.server_password]]")
 	})
 
+	t.Run("injected server placeholders follow the chosen delimiters", func(t *testing.T) {
+		t.Setenv(envRemoteWriteURL, "{{.server_url}}/victoriametrics/api/v1/write,https://other.example/api/v1/write")
+		t.Setenv(envRemoteWriteUsername, "{{.server_username}}")
+		t.Setenv(envRemoteWritePassword, "{{.server_password}}")
+		actual := buildVMAgentProcess(testLogger(), "password: Agent{{Secret1", pair)
+		assert.Equal(t, "[[", actual.TemplateLeftDelim)
+		assert.Contains(t, actual.Env, envRemoteWriteURL+"=[[.server_url]]/victoriametrics/api/v1/write,https://other.example/api/v1/write")
+		assert.Contains(t, actual.Env, envRemoteWriteUsername+"=[[.server_username]]")
+		assert.Contains(t, actual.Env, envRemoteWritePassword+"=[[.server_password]]")
+	})
+
+	t.Run("injected server placeholders alone keep the default delimiters", func(t *testing.T) {
+		t.Setenv(envRemoteWriteUsername, "{{.server_username}}")
+		actual := buildVMAgentProcess(testLogger(), "scrape_configs: []", pair)
+		assert.Equal(t, "{{", actual.TemplateLeftDelim)
+		assert.Contains(t, actual.Env, envRemoteWriteUsername+"={{.server_username}}")
+	})
+
+	t.Run("text around an injected placeholder still counts", func(t *testing.T) {
+		t.Setenv("VMAGENT_PMM_TEST_VALUE", "{{.server_url}}{{x")
+		actual := buildVMAgentProcess(testLogger(), "", pair)
+		assert.Equal(t, "[[", actual.TemplateLeftDelim)
+		assert.Contains(t, actual.Env, "VMAGENT_PMM_TEST_VALUE=[[.server_url]]{{x")
+	})
+
 	t.Run("server placeholders keep the default delimiters", func(t *testing.T) {
 		actual := buildVMAgentProcess(testLogger(), "scrape_configs: []", serverProxyRemoteWrite())
 		assert.Equal(t, "{{", actual.TemplateLeftDelim)
