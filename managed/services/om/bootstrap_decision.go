@@ -252,6 +252,18 @@ func runStep(run extensionsBootstrapRun, name string) (extensionsBootstrapStep, 
 	return run.RunSteps[i], true
 }
 
+// runSecretsSpent reports whether no step of the run can ask for its stored secrets again: rollback steps take none.
+func runSecretsSpent(run extensionsBootstrapRun) bool {
+	switch run.Status {
+	case bootstrapRunFailed, bootstrapRunRolledBack:
+		return true
+	case bootstrapRunRunning:
+		return runIsRollingBack(run)
+	default:
+		return false
+	}
+}
+
 // adminPasswordSpent reports whether a run that planned create_admin_user can no longer dispatch it.
 func adminPasswordSpent(run extensionsBootstrapRun) bool {
 	step, ok := runStep(run, createAdminUserStep)

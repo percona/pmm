@@ -40,6 +40,39 @@ func ClearOmBootstrapAdminPassword(q *reform.Querier, runID string) error {
 	return nil
 }
 
+// DeleteOmBootstrapSecret removes a run's stored secret, if it has one.
+func DeleteOmBootstrapSecret(q *reform.Querier, runID string) error {
+	_, err := q.DeleteFrom(OmBootstrapSecretTable, "WHERE run_id = $1", runID)
+	if err != nil {
+		return fmt.Errorf("failed to delete OM bootstrap secret: %w", err)
+	}
+	return nil
+}
+
+// FindOmBootstrapSecretRunIDs returns the ID of every run that has a stored secret, without decrypting any.
+func FindOmBootstrapSecretRunIDs(q *reform.Querier) ([]string, error) {
+	rows, err := q.Query("SELECT run_id FROM om_bootstrap_secrets ORDER BY run_id")
+	if err != nil {
+		return nil, fmt.Errorf("failed to select OM bootstrap secret run IDs: %w", err)
+	}
+	defer rows.Close() //nolint:errcheck
+
+	var runIDs []string
+	for rows.Next() {
+		var runID string
+		err = rows.Scan(&runID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan OM bootstrap secret run ID: %w", err)
+		}
+		runIDs = append(runIDs, runID)
+	}
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("failed to select OM bootstrap secret run IDs: %w", err)
+	}
+	return runIDs, nil
+}
+
 // FindOmBootstrapSecretByRunID returns one run's stored secret, decrypted, or ErrNotFound.
 func FindOmBootstrapSecretByRunID(q *reform.Querier, runID string) (*OmBootstrapSecret, error) {
 	if runID == "" {
