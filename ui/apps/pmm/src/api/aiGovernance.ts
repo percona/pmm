@@ -7,7 +7,8 @@ import type {
   EvalState,
   GovernedAgent,
   PromptVersion,
-  RcaResult,
+  Incident,
+  IncidentReport,
   RecallSample,
   SqlScore,
 } from 'types/aiGovernance.types';
@@ -200,11 +201,42 @@ export const getEvalState = async (): Promise<EvalState> => {
   };
 };
 
-export const runRootCauseAnalysis = async (
-  minutes: number
-): Promise<RcaResult> => {
-  const res = await aiGovernanceApi.get<{ markdown?: string }>('/rca', {
-    params: { minutes },
-  });
-  return { markdown: res.data.markdown ?? '' };
+interface RawIncident extends Omit<
+  Incident,
+  'rootCause' | 'affectedAgents' | 'evidence' | 'timeline'
+> {
+  root_cause: Incident['rootCause'];
+  affected_agents?: string[];
+  evidence?: { text: string }[];
+  timeline?: {
+    t: number;
+    type: Incident['timeline'][number]['type'];
+    text: string;
+    actor?: string;
+  }[];
+}
+
+const toIncident = ({
+  root_cause,
+  affected_agents,
+  evidence,
+  timeline,
+  ...rest
+}: RawIncident): Incident => ({
+  ...rest,
+  rootCause: root_cause,
+  affectedAgents: affected_agents ?? [],
+  evidence: (evidence ?? []).map((e) => e.text),
+  timeline: (timeline ?? []).map(({ t, ...e }) => ({ ...e, ts: t })),
+});
+
+export const getIncidents = async (hours: number): Promise<IncidentReport> => {
+  const res = await aiGovernanceApi.get<{
+    incidents?: RawIncident[];
+    notes?: string[];
+  }>('/incidents', { params: { hours } });
+  return {
+    incidents: (res.data.incidents ?? []).map(toIncident),
+    notes: res.data.notes ?? [],
+  };
 };

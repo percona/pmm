@@ -6,7 +6,7 @@ import {
   listApprovals,
   listAuditRows,
   listGovernedAgents,
-  runRootCauseAnalysis,
+  getIncidents,
   setAgentBudget,
   setAgentPromptVersion,
   unblockAgent,
@@ -103,8 +103,10 @@ export const useDecideApproval = () => {
   });
 };
 
-export const useRootCauseAnalysis = () =>
-  useMutation({
-    mutationKey: ['aiGovernance:runRca'],
-    mutationFn: (minutes: number) => runRootCauseAnalysis(minutes),
+// Incident detection reads hours of traces, so it refreshes less often than the tables.
+export const useIncidents = (hours: number) =>
+  useQuery({
+    queryKey: ['aiGovernance:incidents', { hours }],
+    queryFn: () => getIncidents(hours),
+    refetchInterval: 60_000,
   });

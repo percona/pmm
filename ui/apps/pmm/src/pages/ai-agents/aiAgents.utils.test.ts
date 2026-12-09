@@ -3,7 +3,6 @@ import {
   formatToolCall,
   formatUsd,
   governanceErrorMessage,
-  isValidRcaWindow,
   scoreColor,
 } from './aiAgents.utils';
 
@@ -65,16 +64,5 @@ describe('scoreColor', () => {
     expect(scoreColor(79)).toBe('warning');
     expect(scoreColor(50)).toBe('warning');
     expect(scoreColor(49)).toBe('error');
-  });
-});
-
-describe('isValidRcaWindow', () => {
-  it('accepts whole minutes up to a day', () => {
-    expect(isValidRcaWindow(1)).toBe(true);
-    expect(isValidRcaWindow(1440)).toBe(true);
-    expect(isValidRcaWindow(0)).toBe(false);
-    expect(isValidRcaWindow(1441)).toBe(false);
-    expect(isValidRcaWindow(1.5)).toBe(false);
-    expect(isValidRcaWindow(Number.NaN)).toBe(false);
   });
 });

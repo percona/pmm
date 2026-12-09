@@ -6,8 +6,6 @@ import { Messages } from './AiAgentsPage.messages';
 
 export type StatusColor = 'success' | 'warning' | 'error' | 'default';
 
-export const RCA_MAX_MINUTES = 24 * 60;
-
 // nginx answers 502 or 504 while the governance container is absent or down.
 const UNREACHABLE_STATUSES = [502, 503, 504];
 
@@ -75,6 +73,3 @@ export const APPROVAL_STATUS_COLORS: Record<ApprovalStatus, StatusColor> = {
   rejected: 'error',
   failed: 'error',
 };
-
-export const isValidRcaWindow = (minutes: number): boolean =>
-  Number.isInteger(minutes) && minutes >= 1 && minutes <= RCA_MAX_MINUTES;

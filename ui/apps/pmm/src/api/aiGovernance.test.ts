@@ -3,7 +3,7 @@ import {
   decideApproval,
   getEvalState,
   listGovernedAgents,
-  runRootCauseAnalysis,
+  getIncidents,
   setAgentBudget,
   setAgentPromptVersion,
 } from './aiGovernance';
@@ -159,10 +159,44 @@ describe('aiGovernance API', () => {
     });
   });
 
-  it('asks for a root cause analysis over the given window', async () => {
-    get.mockResolvedValue({ data: { markdown: '## RCA', findings: [] } });
+  it('reads the incidents of the given look-back in camelCase', async () => {
+    get.mockResolvedValue({
+      data: {
+        incidents: [
+          {
+            id: 'i1',
+            started: 10,
+            resolved: null,
+            status: 'ongoing',
+            severity: 'critical',
+            title: 'Task error rate of data-assistant',
+            symptom: 'task error rate: 0% → 100%',
+            root_cause: {
+              layer: 'model',
+              entity: 'mac-agent',
+              signal: 'model error rate',
+              summary: 'model error rate went from 1% to 100%',
+              change: null,
+              confidence: 'medium',
+              fix: 'Check the model server behind mac-agent.',
+            },
+            affected_agents: ['data-assistant'],
+            evidence: [{ text: 'model error rate: 1% → 100%', layer: 'model' }],
+            timeline: [{ t: 10, type: 'anomaly', text: 'model error rate up' }],
+          },
+        ],
+        notes: [],
+      },
+    });
 
-    expect(await runRootCauseAnalysis(30)).toEqual({ markdown: '## RCA' });
-    expect(get).toHaveBeenCalledWith('/rca', { params: { minutes: 30 } });
+    const report = await getIncidents(6);
+
+    expect(get).toHaveBeenCalledWith('/incidents', { params: { hours: 6 } });
+    expect(report.incidents[0]).toMatchObject({
+      rootCause: { entity: 'mac-agent', confidence: 'medium' },
+      affectedAgents: ['data-assistant'],
+      evidence: ['model error rate: 1% → 100%'],
+      timeline: [{ ts: 10, type: 'anomaly', text: 'model error rate up' }],
+    });
   });
 });

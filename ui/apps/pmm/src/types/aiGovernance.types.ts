@@ -76,8 +76,46 @@ export interface EvalState {
   recallEvalStatus: string;
 }
 
-export interface RcaResult {
-  markdown: string;
+export type IncidentStatus = 'ongoing' | 'resolved';
+export type RcaConfidence = 'high' | 'medium' | 'low';
+
+export interface IncidentRootCause {
+  /** agent, agent SQL, model, mcp, database or vector store */
+  layer: string;
+  entity: string;
+  signal: string;
+  summary: string;
+  /** The change that came right before it, when one did. */
+  change: string | null;
+  confidence: RcaConfidence;
+  fix: string;
+}
+
+export interface IncidentEvent {
+  ts: number;
+  type: 'change' | 'anomaly' | 'recovered';
+  text: string;
+  actor?: string;
+}
+
+export interface Incident {
+  id: string;
+  started: number;
+  resolved: number | null;
+  status: IncidentStatus;
+  severity: 'critical' | 'warning';
+  title: string;
+  symptom: string;
+  rootCause: IncidentRootCause;
+  affectedAgents: string[];
+  evidence: string[];
+  timeline: IncidentEvent[];
+}
+
+export interface IncidentReport {
+  incidents: Incident[];
+  /** Data sources the analysis could not read. */
+  notes: string[];
 }
 
 export interface AgentChangeResult {

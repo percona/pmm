@@ -5,6 +5,7 @@ import type {
   AuditRow,
   EvalState,
   GovernedAgent,
+  Incident,
 } from 'types/aiGovernance.types';
 import { wrapWithQueryProvider } from 'utils/testUtils';
 import { TEST_USER_ADMIN, TEST_USER_EDITOR } from 'utils/testStubs';
@@ -22,7 +23,7 @@ const api = vi.hoisted(() => ({
   decideApproval: vi.fn(),
   listAuditRows: vi.fn(),
   getEvalState: vi.fn(),
-  runRootCauseAnalysis: vi.fn(),
+  getIncidents: vi.fn(),
 }));
 
 vi.mock('api/aiGovernance', () => api);
@@ -115,6 +116,42 @@ const AUDIT: AuditRow[] = [
   },
 ];
 
+const INCIDENTS: Incident[] = [
+  {
+    id: '1796800000-recall-docs',
+    started: 1_796_800_000,
+    resolved: null,
+    status: 'ongoing',
+    severity: 'critical',
+    title: 'Hand-offs to a human of support-bot',
+    symptom: 'hand-offs to a human of support-bot: 10% → 70%',
+    rootCause: {
+      layer: 'vector store',
+      entity: 'docs (pgvector)',
+      signal: 'vector search recall@10',
+      summary: 'shop: setting hnsw.ef_search set, then recall fell',
+      change: 'shop: setting hnsw.ef_search set (default → 1)',
+      confidence: 'high',
+      fix: 'Undo the setting change on shop: `ALTER SYSTEM RESET hnsw.ef_search;`',
+    },
+    affectedAgents: ['support-bot'],
+    evidence: ['vector search recall@10 of docs (pgvector): 0.95 → 0.08'],
+    timeline: [
+      {
+        ts: 1_796_799_900,
+        type: 'change',
+        text: 'shop: setting hnsw.ef_search set',
+        actor: 'database',
+      },
+      {
+        ts: 1_796_800_000,
+        type: 'anomaly',
+        text: 'recall@10 went from 0.95 to 0.08',
+      },
+    ],
+  },
+];
+
 const renderPage = (path = '/ai-agents', user = TEST_USER_ADMIN) =>
   render(
     wrapWithQueryProvider(
@@ -149,9 +186,7 @@ describe('AiAgentsPage', () => {
     });
     api.listAuditRows.mockResolvedValue(AUDIT);
     api.getEvalState.mockResolvedValue(EVALS);
-    api.runRootCauseAnalysis.mockResolvedValue({
-      markdown: '## RCA, last 15 min\n\n**Moved most:** gateway latency.',
-    });
+    api.getIncidents.mockResolvedValue({ incidents: INCIDENTS, notes: [] });
   });
 
   it('lists the agents with their spend, budget and status', async () => {
@@ -334,19 +369,19 @@ describe('AiAgentsPage', () => {
     expect(api.listAuditRows).toHaveBeenCalledWith(100);
   });
 
-  it('runs a root cause analysis and renders its markdown', async () => {
+  it('lists the incidents with their likely root cause', async () => {
     renderPage('/ai-agents/rca');
 
-    fireEvent.change(screen.getByTestId('ai-rca-minutes'), {
-      target: { value: '30' },
-    });
-    fireEvent.click(screen.getByTestId('ai-rca-run'));
-
     expect(
-      await screen.findByRole('heading', { name: 'RCA, last 15 min' })
+      await screen.findByText('Hand-offs to a human of support-bot')
     ).toBeInTheDocument();
-    expect(screen.getByText('Moved most:')).toBeInTheDocument();
-    expect(api.runRootCauseAnalysis).toHaveBeenCalledWith(30);
+    expect(
+      screen.getByText('vector store / docs (pgvector)')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId('ai-incident-status-1796800000-recall-docs')
+    ).toHaveTextContent('Ongoing');
+    expect(api.getIncidents).toHaveBeenCalledWith(3);
   });
 
   it('is restricted to admins', () => {
