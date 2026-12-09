@@ -1973,6 +1973,11 @@ END $$`,
 		`ALTER TABLE om_cluster_members ADD COLUMN is_arbiter BOOLEAN NOT NULL DEFAULT false`,
 		`ALTER TABLE om_cluster_members ALTER COLUMN is_arbiter DROP DEFAULT`,
 	},
+	{
+		// Operations for MongoDB (PMM-16079): the instant an explicit resume asks for a fresh member scan,
+		// so the driver judges a member only on a reading collected after it, never one from before the fix.
+		`ALTER TABLE om_operations ADD COLUMN rescan_requested_at TIMESTAMPTZ`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

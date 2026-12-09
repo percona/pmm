@@ -83,12 +83,18 @@ func TestResumeReturnsToRunningAndClearsAttention(t *testing.T) {
 	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", op.ID).Scan(&status))
 	assert.Equal(t, string(models.OmOperationRunning), status)
 	assert.True(t, operationFailedResolved(t, db, clusterID))
+
+	var requestedAt *time.Time
+	require.NoError(t, db.QueryRow("SELECT rescan_requested_at FROM om_operations WHERE id = $1", op.ID).Scan(&requestedAt))
+	assert.Nil(t, requestedAt, "a resume that keeps its locks runs in place and requests no checking scan")
 }
 
 func TestResumePreflightFailureReturnsToChecking(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
 	op := failedOp(t, db.Querier, clusterID, 1)
+	_, err := db.Exec("UPDATE om_operations SET error_code = 'agent_cannot_elevate' WHERE id = $1", op.ID)
+	require.NoError(t, err)
 
 	resumed, err := resumeOperation(t.Context(), db, op, 1)
 	require.NoError(t, err)
@@ -98,6 +104,14 @@ func TestResumePreflightFailureReturnsToChecking(t *testing.T) {
 	require.NoError(t, db.QueryRow("SELECT status FROM om_operations WHERE id = $1", op.ID).Scan(&status))
 	assert.Equal(t, string(models.OmOperationChecking), status,
 		"a failure that held no locks resumes to checking to re-acquire them through the gate")
+
+	var requestedAt *time.Time
+	require.NoError(t, db.QueryRow("SELECT rescan_requested_at FROM om_operations WHERE id = $1", op.ID).Scan(&requestedAt))
+	assert.NotNil(t, requestedAt, "a resume back to checking requests a fresh scan before judging")
+
+	var errorCode *string
+	require.NoError(t, db.QueryRow("SELECT error_code FROM om_operations WHERE id = $1", op.ID).Scan(&errorCode))
+	assert.Nil(t, errorCode, "a resume back to checking clears the stale failure reason")
 }
 
 func TestResumeWithoutClusterReturnsToChecking(t *testing.T) {
