@@ -18,7 +18,6 @@ package agents
 import (
 	"net/url"
 	"os"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -167,32 +166,109 @@ func injectedVMAgentEnv() map[string]string {
 	return injected
 }
 
-// serverPlaceholderNames are the values pmm-agent fills in for vmagent from its own configuration.
-var serverPlaceholderNames = []string{"server_url", "server_username", "server_password", "server_insecure"}
+const (
+	defaultLeftDelim  = "{{"
+	defaultRightDelim = "}}"
+)
 
-// serverPlaceholderRE matches a {{-delimited server placeholder, spaces inside the braces included.
-var serverPlaceholderRE = regexp.MustCompile(`\{\{(\s*\.(` + strings.Join(serverPlaceholderNames, "|") + `)\s*)\}\}`)
+// vmAgentTemplateKeys are the keys pmm-agent passes when it renders vmagent's templates.
+var vmAgentTemplateKeys = []string{"server_url", "server_username", "server_password", "server_insecure", "tmp_dir", "listen_port"}
 
-// replaceServerPlaceholders replaces each server placeholder in v with replace(action, name),
-// where action is the text between the braces.
-func replaceServerPlaceholders(v string, replace func(action, name string) string) string {
-	return serverPlaceholderRE.ReplaceAllStringFunc(v, func(m string) string {
-		sm := serverPlaceholderRE.FindStringSubmatch(m)
-		return replace(sm[1], sm[2])
+// templateActions returns the [start, end) offsets of the {{ }} actions in v, delimited as text/template's lexer delimits them.
+// An action left open runs to the end of v and is not returned.
+func templateActions(v string) [][2]int {
+	var actions [][2]int
+	for i := 0; ; {
+		start := strings.Index(v[i:], defaultLeftDelim)
+		if start < 0 {
+			return actions
+		}
+		start += i
+		end := actionEnd(v, start+len(defaultLeftDelim))
+		if end < 0 {
+			return actions
+		}
+		actions = append(actions, [2]int{start, end})
+		i = end
+	}
+}
+
+// actionEnd returns the offset past the right delimiter of the action whose body starts at i, or -1 if it is not closed.
+func actionEnd(v string, i int) int {
+	if body := strings.TrimPrefix(v[i:], "- "); strings.HasPrefix(body, "/*") {
+		closing := strings.Index(body, "*/")
+		if closing < 0 {
+			return -1
+		}
+		rest := len(v) - len(body) + closing
+		end := strings.Index(v[rest:], defaultRightDelim)
+		if end < 0 {
+			return -1
+		}
+		return rest + end + len(defaultRightDelim)
+	}
+
+	for j := i; j < len(v); j++ {
+		switch c := v[j]; c {
+		case '"', '\'', '`':
+			j = quoteEnd(v, j, c)
+			if j < 0 {
+				return -1
+			}
+		default:
+			if strings.HasPrefix(v[j:], defaultRightDelim) {
+				return j + len(defaultRightDelim)
+			}
+		}
+	}
+	return -1
+}
+
+// quoteEnd returns the offset of the quote closing the quoted text that starts at i, or -1 if it is not closed.
+func quoteEnd(v string, i int, quote byte) int {
+	for j := i + 1; j < len(v); j++ {
+		switch {
+		case v[j] == '\\' && quote != '`':
+			j++
+		case v[j] == quote:
+			return j
+		}
+	}
+	return -1
+}
+
+// mapTemplateActions returns v with each of its {{ }} actions replaced with replace(action).
+func mapTemplateActions(v string, replace func(action string) string) string {
+	var b strings.Builder
+	last := 0
+	for _, a := range templateActions(v) {
+		b.WriteString(v[last:a[0]])
+		b.WriteString(replace(v[a[0]:a[1]]))
+		last = a[1]
+	}
+	b.WriteString(v[last:])
+	return b.String()
+}
+
+// withTemplateDelims rewrites the {{ }} actions in v to use the delimiters of tdp.
+func withTemplateDelims(v string, tdp models.DelimiterPair) string {
+	return mapTemplateActions(v, func(action string) string {
+		body := strings.TrimSuffix(strings.TrimPrefix(action, defaultLeftDelim), defaultRightDelim)
+		return tdp.Left + body + tdp.Right
 	})
 }
 
-// vmAgentTemplateDelims returns delimiters absent from the literal values, with which every templated value
-// renders to itself, its server placeholders filled in.
+// vmAgentTemplateDelims returns delimiters absent from the literal values and from the text around the actions
+// of the templated values, with which every templated value renders as it does with {{ }}.
 func vmAgentTemplateDelims(literal, templated []string) models.DelimiterPair {
 	params := slices.Clone(literal)
 	for _, v := range templated {
-		params = append(params, replaceServerPlaceholders(v, func(string, string) string { return " " }))
+		params = append(params, mapTemplateActions(v, func(string) string { return " " }))
 	}
 
 	tdp := models.TemplateDelimsPair(params...)
 	for range maxTemplateDelimsAttempts {
-		if rendersAsWritten(templated, tdp) {
+		if rendersAsWithDefaultDelims(templated, tdp) {
 			break
 		}
 		params = append(params, tdp.Left)
@@ -201,28 +277,39 @@ func vmAgentTemplateDelims(literal, templated []string) models.DelimiterPair {
 	return tdp
 }
 
-// rendersAsWritten reports whether each value, its server placeholders rewritten to tdp, renders back to itself
-// with the placeholders filled in, the way pmm-agent renders it.
-func rendersAsWritten(values []string, tdp models.DelimiterPair) bool {
-	sentinel := func(name string) string { return "\x00" + name + "\x00" }
-	data := make(map[string]any, len(serverPlaceholderNames))
-	for _, name := range serverPlaceholderNames {
-		data[name] = sentinel(name)
+// rendersAsWithDefaultDelims reports whether each value, rewritten to tdp, renders as it does with {{ }},
+// the way pmm-agent renders it. A value that does not render with {{ }} is not checked.
+func rendersAsWithDefaultDelims(values []string, tdp models.DelimiterPair) bool {
+	data := map[string]any{"TextFiles": map[string]string{"vmagentscrapecfg": "\x00TextFiles\x00"}}
+	for _, key := range vmAgentTemplateKeys {
+		data[key] = "\x00" + key + "\x00"
 	}
 
 	for _, v := range values {
-		rewritten := replaceServerPlaceholders(v, func(action, _ string) string { return tdp.Left + action + tdp.Right })
-		t, err := template.New("").Delims(tdp.Left, tdp.Right).Option("missingkey=error").Parse(rewritten)
+		want, err := renderTemplate(v, defaultLeftDelim, defaultRightDelim, data)
 		if err != nil {
-			return false
+			continue
 		}
-		var b strings.Builder
-		err = t.Execute(&b, data)
-		if err != nil || b.String() != replaceServerPlaceholders(v, func(_, name string) string { return sentinel(name) }) {
+		got, err := renderTemplate(withTemplateDelims(v, tdp), tdp.Left, tdp.Right, data)
+		if err != nil || got != want {
 			return false
 		}
 	}
 	return true
+}
+
+// renderTemplate renders text with the given delimiters and data, as pmm-agent does.
+func renderTemplate(text, left, right string, data map[string]any) (string, error) {
+	t, err := template.New("").Delims(left, right).Option("missingkey=error").Parse(text)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	err = t.Execute(&b, data)
+	if err != nil {
+		return "", err
+	}
+	return b.String(), nil
 }
 
 // buildVMAgentProcess assembles the vmagent process from the path's default pair and the
@@ -246,7 +333,6 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 	injected := injectedVMAgentEnv()
 
 	// pmm-agent renders the args, env and scrape config as templates, and the scrape config can carry agent passwords.
-	// Server placeholders in remote-write and injected values are rewritten to the chosen delimiters.
 	rwValues := []string{rw.url, rw.username, rw.password}
 	templated := make([]string, 0, len(rwValues)+len(injected))
 	templated = append(templated, rwValues...)
@@ -254,9 +340,7 @@ func buildVMAgentProcess(l *logrus.Entry, scrapeCfg string, rw remoteWrite) *age
 		templated = append(templated, key+"="+value)
 	}
 	tdp := vmAgentTemplateDelims([]string{scrapeCfg, interfaceToBind, maxScrapeSize}, templated)
-	withDelims := func(v string) string {
-		return replaceServerPlaceholders(v, func(action, _ string) string { return tdp.Left + action + tdp.Right })
-	}
+	withDelims := func(v string) string { return withTemplateDelims(v, tdp) }
 
 	// These stay command-line flags on purpose: vmagent gives a flag priority over the
 	// environment variable of the same name, so an injected VMAGENT_* cannot move the scrape

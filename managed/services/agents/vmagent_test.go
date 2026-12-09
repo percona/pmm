@@ -491,11 +491,11 @@ func TestBuildVMAgentProcess(t *testing.T) {
 		assert.Contains(t, actual.Env, envRemoteWritePassword+"=[[.server_password]]")
 	})
 
-	t.Run("a brace before an injected placeholder", func(t *testing.T) {
+	t.Run("an injected value that does not parse is left as it is", func(t *testing.T) {
 		t.Setenv(envRemoteWritePassword, "{{{.server_password}}")
 		actual := buildVMAgentProcess(testLogger(), "", pair)
-		assert.Equal(t, "[[", actual.TemplateLeftDelim)
-		assert.Contains(t, actual.Env, envRemoteWritePassword+"={[[.server_password]]")
+		assert.Equal(t, "{{", actual.TemplateLeftDelim)
+		assert.Contains(t, actual.Env, envRemoteWritePassword+"={{{.server_password}}")
 	})
 
 	t.Run("injected server placeholders with spaces", func(t *testing.T) {
@@ -503,6 +503,26 @@ func TestBuildVMAgentProcess(t *testing.T) {
 		actual := buildVMAgentProcess(testLogger(), "password: Agent{{Secret1", pair)
 		assert.Equal(t, "[[", actual.TemplateLeftDelim)
 		assert.Contains(t, actual.Env, envRemoteWritePassword+"=[[ .server_password ]]")
+	})
+
+	t.Run("injected non-server placeholders", func(t *testing.T) {
+		t.Setenv("VMAGENT_PMM_TEST_VALUE", "/data/{{.tmp_dir}}")
+		actual := buildVMAgentProcess(testLogger(), "scrape_configs: []", pair)
+		assert.Equal(t, "{{", actual.TemplateLeftDelim)
+		assert.Contains(t, actual.Env, "VMAGENT_PMM_TEST_VALUE=/data/{{.tmp_dir}}")
+
+		actual = buildVMAgentProcess(testLogger(), "password: Agent{{Secret1", pair)
+		assert.Equal(t, "[[", actual.TemplateLeftDelim)
+		assert.Contains(t, actual.Env, "VMAGENT_PMM_TEST_VALUE=/data/[[.tmp_dir]]")
+	})
+
+	t.Run("injected actions with trim markers and control structures", func(t *testing.T) {
+		t.Setenv(envRemoteWritePassword, "{{- .server_password -}}")
+		t.Setenv("VMAGENT_PMM_TEST_VALUE", `{{if .server_insecure}}{{printf "%s}}" .server_url}}{{end}}`)
+		actual := buildVMAgentProcess(testLogger(), "password: Agent{{Secret1", pair)
+		assert.Equal(t, "[[", actual.TemplateLeftDelim)
+		assert.Contains(t, actual.Env, envRemoteWritePassword+"=[[- .server_password -]]")
+		assert.Contains(t, actual.Env, `VMAGENT_PMM_TEST_VALUE=[[if .server_insecure]][[printf "%s}}" .server_url]][[end]]`)
 	})
 
 	t.Run("server placeholders keep the default delimiters", func(t *testing.T) {
