@@ -4,6 +4,7 @@ import { NavigationContextProps } from './navigation.context.types';
 export const NavigationContext = createContext<NavigationContextProps>({
   navTree: [],
   reorderStarred: () => {},
+  removeStarred: () => {},
   navOpen: false,
   setNavOpen: () => {},
 });

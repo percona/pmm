@@ -11,16 +11,23 @@ import {
 } from './useStarredDashboards';
 import { USER_INFO_QUERY_KEY } from './useUser';
 
-const { getStarredDashboards, getUserInfo, updateUserInfo } = vi.hoisted(
-  () => ({
-    getStarredDashboards: vi.fn(),
-    getUserInfo: vi.fn(),
-    updateUserInfo: vi.fn(),
-  })
-);
+const {
+  getStarredDashboards,
+  unstarDashboard,
+  getUserInfo,
+  updateUserInfo,
+  enqueueSnackbar,
+} = vi.hoisted(() => ({
+  getStarredDashboards: vi.fn(),
+  unstarDashboard: vi.fn(),
+  getUserInfo: vi.fn(),
+  updateUserInfo: vi.fn(),
+  enqueueSnackbar: vi.fn(),
+}));
 
-vi.mock('api/dashboards', () => ({ getStarredDashboards }));
+vi.mock('api/dashboards', () => ({ getStarredDashboards, unstarDashboard }));
 vi.mock('api/user', () => ({ getUserInfo, updateUserInfo }));
+vi.mock('notistack', () => ({ enqueueSnackbar }));
 
 const dashboard = (uid: string): StarredDashboard => ({
   uid,
@@ -212,6 +219,78 @@ describe('useOrderedStarredDashboards', () => {
     });
 
     expect(updateUserInfo).toHaveBeenCalledOnce();
+  });
+
+  it('hides an unstarred dashboard at once, and saves the order without it once the stars are back', async () => {
+    serve(['a', 'b', 'c'], ['a', 'b', 'c']);
+    const { result } = renderOrdered();
+    await waitFor(() => expect(result.current.dashboards).toBeDefined());
+    let finishUnstar = () => {};
+    let finishLoad = () => {};
+    unstarDashboard.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishUnstar = resolve;
+        })
+    );
+    getStarredDashboards.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishLoad = () => resolve(['a', 'c'].map(dashboard));
+        })
+    );
+
+    act(() => result.current.unstar('b'));
+
+    await waitFor(() =>
+      expect(uidsOf(result.current.dashboards)).toEqual(['a', 'c'])
+    );
+    expect(unstarDashboard).toHaveBeenCalledExactlyOnceWith('b');
+
+    act(() => finishUnstar());
+    await waitFor(() => expect(getStarredDashboards).toHaveBeenCalledTimes(2));
+
+    expect(uidsOf(result.current.dashboards)).toEqual(['a', 'c']);
+    expect(updateUserInfo).not.toHaveBeenCalled();
+
+    act(() => finishLoad());
+
+    await waitFor(() =>
+      expect(updateUserInfo).toHaveBeenCalledExactlyOnceWith(
+        savedOrder('a', 'c')
+      )
+    );
+  });
+
+  it('puts a dashboard back in its place, unsaved, when unstarring it fails', async () => {
+    serve(['a', 'b', 'c'], ['a', 'b', 'c']);
+    const { result } = renderOrdered();
+    await waitFor(() => expect(result.current.dashboards).toBeDefined());
+    let failUnstar = () => {};
+    unstarDashboard.mockImplementation(
+      () =>
+        new Promise<void>((_, reject) => {
+          failUnstar = () => reject(new Error('down'));
+        })
+    );
+
+    act(() => result.current.unstar('b'));
+    await waitFor(() =>
+      expect(uidsOf(result.current.dashboards)).toEqual(['a', 'c'])
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      failUnstar();
+    });
+
+    await waitFor(() =>
+      expect(uidsOf(result.current.dashboards)).toEqual(['a', 'b', 'c'])
+    );
+    expect(enqueueSnackbar).toHaveBeenCalledExactlyOnceWith(
+      'Failed to remove the dashboard from Starred',
+      { variant: 'error' }
+    );
+    expect(updateUserInfo).not.toHaveBeenCalled();
   });
 });
 

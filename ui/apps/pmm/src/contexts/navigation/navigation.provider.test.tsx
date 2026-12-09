@@ -24,7 +24,10 @@ import {
 } from './navigation.constants';
 
 const serviceTypes = vi.hoisted(() => ({ current: [] as string[] }));
-const saveOrder = vi.hoisted(() => vi.fn());
+const { saveOrder, unstar } = vi.hoisted(() => ({
+  saveOrder: vi.fn(),
+  unstar: vi.fn(),
+}));
 
 vi.mock('hooks/api/useServices', () => ({
   useServiceTypes: () => ({ data: { serviceTypes: serviceTypes.current } }),
@@ -45,6 +48,7 @@ vi.mock('hooks/api/useStarredDashboards', () => ({
       { uid: 'abc', title: 'Starred one', url: '/graph/d/abc/starred-one' },
     ],
     saveOrder,
+    unstar,
   }),
 }));
 
@@ -131,6 +135,14 @@ describe('NavigationProvider', () => {
     reorderStarred(['starred-dashboard-pmm-home', 'starred-dashboard-abc']);
 
     expect(saveOrder).toHaveBeenCalledExactlyOnceWith(['pmm-home', 'abc']);
+  });
+
+  it('unstars the dashboard behind a removed starred entry', () => {
+    const { removeStarred } = renderNavigation();
+
+    removeStarred('starred-dashboard-abc');
+
+    expect(unstar).toHaveBeenCalledExactlyOnceWith('abc');
   });
 
   it('withholds administration from a viewer', () => {

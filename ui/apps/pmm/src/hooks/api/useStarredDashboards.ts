@@ -1,14 +1,19 @@
 import {
   type QueryClient,
+  useMutation,
+  useMutationState,
   useQuery,
+  useQueryClient,
   type UseQueryOptions,
 } from '@tanstack/react-query';
-import { getStarredDashboards } from 'api/dashboards';
+import { getStarredDashboards, unstarDashboard } from 'api/dashboards';
+import { enqueueSnackbar } from 'notistack';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { StarredDashboard } from 'types/dashboards.types';
 import { USER_INFO_QUERY_KEY, useUpdateUserInfo, useUserInfo } from './useUser';
 
 export const STARRED_DASHBOARDS_QUERY_KEY = ['dashboards:starred'];
+const UNSTAR_MUTATION_KEY = ['dashboards:unstar'];
 
 export const useStarredDashboards = (
   options?: Partial<UseQueryOptions<StarredDashboard[]>>
@@ -44,11 +49,27 @@ const sameOrder = (a: string[], b: string[]) =>
 // The starred dashboards in the order the user saved. Whenever the list differs
 // from that order, after a new star, an unstar or on a first visit, it is saved.
 export const useOrderedStarredDashboards = (enabled: boolean) => {
+  const queryClient = useQueryClient();
   const starredQuery = useStarredDashboards({ enabled });
   const userInfoQuery = useUserInfo({ enabled });
   const { mutate, variables, isPending } = useUpdateUserInfo({
     // Quick moves reach the server in the order they were made.
     scope: { id: 'starred-dashboards-order' },
+  });
+  const { mutate: unstar } = useMutation({
+    mutationKey: UNSTAR_MUTATION_KEY,
+    mutationFn: (uid: string) => unstarDashboard(uid),
+    // Pending until the list without the dashboard is in, so it doesn't show
+    // again meanwhile.
+    onSuccess: () => refreshStarredDashboards(queryClient),
+    onError: () =>
+      enqueueSnackbar('Failed to remove the dashboard from Starred', {
+        variant: 'error',
+      }),
+  });
+  const unstarring = useMutationState({
+    filters: { mutationKey: UNSTAR_MUTATION_KEY, status: 'pending' },
+    select: ({ state }) => state.variables as string,
   });
   const lastSent = useRef<string[]>(undefined);
   // A save in flight wins over the order it replaces, even when an earlier
@@ -61,8 +82,11 @@ export const useOrderedStarredDashboards = (enabled: boolean) => {
     () =>
       starredQuery.data &&
       userInfoQuery.data &&
-      inOrder(starredQuery.data, savedOrder ?? []),
-    [starredQuery.data, userInfoQuery.data, savedOrder]
+      inOrder(
+        starredQuery.data.filter(({ uid }) => !unstarring.includes(uid)),
+        savedOrder ?? []
+      ),
+    [starredQuery.data, userInfoQuery.data, savedOrder, unstarring]
   );
 
   const saveOrder = useCallback(
@@ -78,7 +102,8 @@ export const useOrderedStarredDashboards = (enabled: boolean) => {
     !starredQuery.isFetching &&
     userInfoQuery.isSuccess &&
     !userInfoQuery.isFetching &&
-    !isPending;
+    !isPending &&
+    !unstarring.length;
 
   useEffect(() => {
     if (!settled || !dashboards) {
@@ -98,5 +123,5 @@ export const useOrderedStarredDashboards = (enabled: boolean) => {
     saveOrder(uids);
   }, [settled, dashboards, savedOrder, saveOrder]);
 
-  return { dashboards, saveOrder };
+  return { dashboards, saveOrder, unstar };
 };

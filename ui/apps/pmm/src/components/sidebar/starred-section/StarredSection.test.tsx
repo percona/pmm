@@ -18,12 +18,16 @@ const ITEMS: NavItem[] = [
 
 const FOURTH: NavItem = { id: 'fourth', text: 'Fourth', url: '/fourth' };
 
-const section = (items = ITEMS, drawerOpen = true, onReorder = vi.fn()) => (
+const section = (
+  items = ITEMS,
+  { drawerOpen = true, onReorder = vi.fn(), onRemove = vi.fn() } = {}
+) => (
   <ThemeContextProvider themeOptions={pmmThemeOptions}>
     {wrapWithRouter(
       <StarredSection
         items={items}
         onReorder={onReorder}
+        onRemove={onRemove}
         drawerOpen={drawerOpen}
       />
     )}
@@ -36,7 +40,9 @@ const entryNames = () =>
     .map((link) => link.textContent);
 
 const startEditing = () =>
-  fireEvent.click(screen.getByRole('button', { name: 'Edit order' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Edit starred dashboards' })
+  );
 
 describe('StarredSection', () => {
   it('lists the entries as links under a Starred heading', () => {
@@ -54,14 +60,17 @@ describe('StarredSection', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('turns the entries into rows to reorder, and back with the same button', () => {
+  it('turns the entries into rows to reorder or remove, and back with the same button', () => {
     render(section());
-    const toggle = screen.getByRole('button', { name: 'Edit order' });
+    const toggle = screen.getByRole('button', {
+      name: 'Edit starred dashboards',
+    });
 
     fireEvent.click(toggle);
 
-    expect(toggle).toHaveAccessibleName('Done editing order');
+    expect(toggle).toHaveAccessibleName('Done editing');
     expect(screen.getAllByRole('button', { name: /^Reorder/ })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /^Remove/ })).toHaveLength(3);
     expect(screen.getByTestId('navitem-first')).toHaveAttribute(
       'aria-disabled',
       'true'
@@ -69,7 +78,7 @@ describe('StarredSection', () => {
 
     fireEvent.click(toggle);
 
-    expect(toggle).toHaveAccessibleName('Edit order');
+    expect(toggle).toHaveAccessibleName('Edit starred dashboards');
     expect(
       screen.queryByRole('button', { name: /^Reorder/ })
     ).not.toBeInTheDocument();
@@ -147,7 +156,9 @@ describe('StarredSection', () => {
       key: 'Escape',
     });
 
-    expect(screen.getByRole('button', { name: 'Edit order' })).toHaveFocus();
+    expect(
+      screen.getByRole('button', { name: 'Edit starred dashboards' })
+    ).toHaveFocus();
     expect(
       screen.queryByRole('button', { name: /^Reorder/ })
     ).not.toBeInTheDocument();
@@ -157,11 +168,11 @@ describe('StarredSection', () => {
     const { rerender } = render(section());
     startEditing();
 
-    rerender(section(ITEMS, false));
-    rerender(section(ITEMS, true));
+    rerender(section(ITEMS, { drawerOpen: false }));
+    rerender(section(ITEMS));
 
     expect(
-      screen.getByRole('button', { name: 'Edit order' })
+      screen.getByRole('button', { name: 'Edit starred dashboards' })
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /^Reorder/ })
@@ -170,7 +181,7 @@ describe('StarredSection', () => {
 
   it('hands each move on to be saved, with the ids in their new order', () => {
     const onReorder = vi.fn();
-    render(section(ITEMS, true, onReorder));
+    render(section(ITEMS, { onReorder }));
     startEditing();
 
     fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Third' }), {
@@ -196,25 +207,80 @@ describe('StarredSection', () => {
     expect(entryNames()).toEqual(['Fourth', 'First', 'Second', 'Third']);
   });
 
-  it('offers to edit the order only once there are two entries', () => {
-    const { rerender } = render(section(ITEMS.slice(0, 1)));
+  it('offers to remove a lone entry, with nothing to reorder', () => {
+    render(section(ITEMS.slice(0, 1)));
+    startEditing();
 
     expect(
-      screen.queryByRole('button', { name: 'Edit order' })
+      screen.getByRole('button', { name: 'Remove First from Starred' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Reorder/ })
     ).not.toBeInTheDocument();
+  });
 
-    rerender(section(ITEMS.slice(0, 2)));
+  it('hands a removed entry on by its id, and announces it', () => {
+    const onRemove = vi.fn();
+    render(section(ITEMS, { onRemove }));
+    startEditing();
 
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Second from Starred' })
+    );
+
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith('second');
     expect(
-      screen.getByRole('button', { name: 'Edit order' })
+      screen.getByText('Second removed from Starred.')
     ).toBeInTheDocument();
   });
 
-  it('offers no editing in the collapsed rail', () => {
-    render(section(ITEMS, false));
+  it('moves the focus to the next remove button, or the one before at the end', async () => {
+    const { rerender } = render(section());
+    startEditing();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Second from Starred' })
+    );
+    rerender(section([ITEMS[0], ITEMS[2]]));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Remove Third from Starred' })
+      ).toHaveFocus()
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Third from Starred' })
+    );
+    rerender(section([ITEMS[0]]));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Remove First from Starred' })
+      ).toHaveFocus()
+    );
+  });
+
+  it('stops editing once the last entry is gone', () => {
+    const { rerender } = render(section(ITEMS.slice(0, 1)));
+    startEditing();
+
+    rerender(section([]));
+    rerender(section(ITEMS.slice(0, 1)));
 
     expect(
-      screen.queryByRole('button', { name: 'Edit order' })
+      screen.getByRole('button', { name: 'Edit starred dashboards' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Remove/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers no editing in the collapsed rail', () => {
+    render(section(ITEMS, { drawerOpen: false }));
+
+    expect(
+      screen.queryByRole('button', { name: 'Edit starred dashboards' })
     ).not.toBeInTheDocument();
   });
 
@@ -225,10 +291,10 @@ describe('StarredSection', () => {
       'Click the star on a dashboard to add it here.'
     );
     expect(
-      screen.queryByRole('button', { name: 'Edit order' })
+      screen.queryByRole('button', { name: 'Edit starred dashboards' })
     ).not.toBeInTheDocument();
 
-    rerender(section([], false));
+    rerender(section([], { drawerOpen: false }));
 
     // In the rail its heading would be a second divider.
     await waitFor(() =>

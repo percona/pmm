@@ -7,3 +7,7 @@ export const getStarredDashboards = async () => {
   });
   return res.data;
 };
+
+export const unstarDashboard = async (uid: string) => {
+  await grafanaApi.delete(`/user/stars/dashboard/uid/${uid}`);
+};

@@ -26,8 +26,13 @@ export const getStyles = (theme: Theme) => {
         opacity: 1,
       },
     },
-    editing: {
+    reordering: {
       userSelect: 'none',
+
+      // Room for the handle beside the remove button.
+      [`& [data-item-id] .${listItemButtonClasses.root}`]: {
+        pr: 8.5,
+      },
 
       '& [data-item-id]': {
         cursor: 'grab',
@@ -49,6 +54,15 @@ export const getStyles = (theme: Theme) => {
           backgroundColor: theme.palette.background.paper,
           boxShadow: theme.shadows[4],
         },
+      },
+    },
+    // Icon buttons are 40px wide and the handle's icon is narrow, so the
+    // buttons overlap to keep the icons close, short of covering the handle's.
+    rowControls: {
+      display: 'flex',
+
+      '& > :not(:first-child)': {
+        ml: -2,
       },
     },
     // Keeps the open drawer's width, so the drawer covers and reveals the note

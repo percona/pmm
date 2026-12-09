@@ -38,8 +38,11 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
     enabled: !!user,
   });
   // Anonymous visitors can't star a dashboard.
-  const { dashboards: starredDashboards, saveOrder } =
-    useOrderedStarredDashboards(isLoggedIn);
+  const {
+    dashboards: starredDashboards,
+    saveOrder,
+    unstar,
+  } = useOrderedStarredDashboards(isLoggedIn);
 
   const starred = useMemo(
     () => (isLoggedIn ? starredDashboards?.map(starredDashboard) : undefined),
@@ -48,6 +51,8 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
 
   const reorderStarred = (ids: string[]) =>
     saveOrder(ids.map(starredDashboardUid));
+
+  const removeStarred = (id: string) => unstar(starredDashboardUid(id));
 
   const navTree = useMemo<NavItem[]>(
     () =>
@@ -88,6 +93,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
         navTree,
         starred,
         reorderStarred,
+        removeStarred,
         navOpen,
         setNavOpen,
       }}

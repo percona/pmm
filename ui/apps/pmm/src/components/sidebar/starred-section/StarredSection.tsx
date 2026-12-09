@@ -1,3 +1,4 @@
+import DeleteOutlineOutlined from '@mui/icons-material/DeleteOutlineOutlined';
 import EditOffOutlined from '@mui/icons-material/EditOffOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import Box from '@mui/material/Box';
@@ -23,20 +24,23 @@ const HEADING = NAV_SECTIONS.starred;
 const INSTRUCTIONS_ID = `${HEADING.id}-reorder-help`;
 
 const handleId = (item: NavItem) => `${item.id}-reorder`;
+const removeId = (item: NavItem) => `${item.id}-remove`;
 
 interface Props {
   items: NavItem[];
   onReorder: (ids: string[]) => void;
+  onRemove: (id: string) => void;
   activeItem?: NavItem;
   drawerOpen: boolean;
   onItemClick?: () => void;
 }
 
 // The dashboards the user starred in Grafana. A button on the heading turns
-// the entries into rows to reorder, and back into links.
+// the entries into rows to reorder or remove, and back into links.
 const StarredSection: FC<Props> = ({
   items,
   onReorder,
+  onRemove,
   activeItem,
   drawerOpen,
   onItemClick,
@@ -52,7 +56,7 @@ const StarredSection: FC<Props> = ({
   const canReorder = items.length > 1;
   const transition = drawerTransition(theme, drawerOpen);
 
-  if (editing && (!drawerOpen || !canReorder)) {
+  if (editing && (!drawerOpen || empty)) {
     setEditing(false);
   }
 
@@ -66,7 +70,7 @@ const StarredSection: FC<Props> = ({
   const drag = useSortableDrag({
     listRef,
     ids: ordered.map(({ id }) => id),
-    enabled: editing,
+    enabled: editing && canReorder,
     onMove: move,
   });
 
@@ -100,7 +104,22 @@ const StarredSection: FC<Props> = ({
     );
   };
 
-  const toggleLabel = editing ? 'Done editing order' : 'Edit order';
+  const remove = (index: number) => {
+    const item = ordered[index];
+    // The focus moves on to the next button, as this one goes with its row.
+    const next = ordered[index + 1] ?? ordered[index - 1];
+
+    onRemove(item.id);
+    setAnnouncement(`${item.text} removed from ${HEADING.text}.`);
+
+    if (next) {
+      requestAnimationFrame(() =>
+        document.getElementById(removeId(next))?.focus()
+      );
+    }
+  };
+
+  const toggleLabel = editing ? 'Done editing' : 'Edit starred dashboards';
 
   const toggle = (
     <Tooltip title={toggleLabel} placement="right" arrow>
@@ -127,7 +146,7 @@ const StarredSection: FC<Props> = ({
       component="li"
       // Folded away in the rail, an empty section holds nothing to list.
       role={empty && !drawerOpen ? 'none' : undefined}
-      sx={[styles.root, editing && styles.editing]}
+      sx={[styles.root, editing && canReorder && styles.reordering]}
       onKeyDown={handleKeyDown}
       data-testid="starred-section"
     >
@@ -152,7 +171,7 @@ const StarredSection: FC<Props> = ({
           <SidebarNavItem
             item={HEADING}
             drawerOpen={drawerOpen}
-            trailingControl={canReorder && toggle}
+            trailingControl={!empty && toggle}
           />
           {empty && (
             <Box component="li" sx={styles.empty} data-testid="starred-empty">
@@ -178,15 +197,35 @@ const StarredSection: FC<Props> = ({
               disableLink={editing}
               trailingControl={
                 editing && (
-                  <ReorderHandle
-                    id={handleId(item)}
-                    text={item.text ?? ''}
-                    index={index}
-                    count={ordered.length}
-                    describedBy={INSTRUCTIONS_ID}
-                    onMove={(to) => moveFromHandle(item, index, to)}
-                    testId={`navitem-${item.id}-handle`}
-                  />
+                  <Box sx={styles.rowControls}>
+                    {canReorder && (
+                      <ReorderHandle
+                        id={handleId(item)}
+                        text={item.text ?? ''}
+                        index={index}
+                        count={ordered.length}
+                        describedBy={INSTRUCTIONS_ID}
+                        onMove={(to) => moveFromHandle(item, index, to)}
+                        testId={`navitem-${item.id}-handle`}
+                      />
+                    )}
+                    <Tooltip
+                      title={`Remove from ${HEADING.text}`}
+                      placement="right"
+                      arrow
+                    >
+                      <IconButton
+                        id={removeId(item)}
+                        size="small"
+                        color="secondary"
+                        aria-label={`Remove ${item.text} from ${HEADING.text}`}
+                        onClick={() => remove(index)}
+                        data-testid={`navitem-${item.id}-remove`}
+                      >
+                        <DeleteOutlineOutlined fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
                 )
               }
             />

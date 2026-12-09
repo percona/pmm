@@ -25,6 +25,7 @@ const StatefulNavigation = ({
         navTree,
         starred,
         reorderStarred: vi.fn(),
+        removeStarred: vi.fn(),
         navOpen,
         setNavOpen,
       }}
