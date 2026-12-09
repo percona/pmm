@@ -52,6 +52,7 @@ import {
   useTriggerImport,
 } from '../operationHooks';
 import type { OmImportReportMember, OmTriggerImportRequest } from '../types';
+import { ElevationFix, needsElevationFix } from './ElevationFix';
 
 type ImportRoute = 'admin_creds' | 'show_command';
 
@@ -64,14 +65,7 @@ const ELEVATION_ERROR_CODES = [
 
 /** A member whose measured elevation cannot manage it, so the import stays blocked until it is fixed. */
 const needsElevation = (member: OmImportReportMember) =>
-  !member.is_arbiter &&
-  (member.agent_elevation === 'AGENT_ELEVATION_SUDO_LIMITED' ||
-    member.agent_elevation === 'AGENT_ELEVATION_NO_NEW_PRIVILEGES' ||
-    member.agent_elevation === 'AGENT_ELEVATION_NONE');
-
-/** The root-run drop-in that grants a member host's pmm-agent the sudo access Operations needs. */
-const sudoersCommand = (user: string) =>
-  `sudo install -o root -g root -m 0440 /dev/stdin /etc/sudoers.d/pmm-agent <<'EOF'\n${user} ALL=(root) NOPASSWD: ALL\nEOF\nsudo visudo -cf /etc/sudoers.d/pmm-agent`;
+  !member.is_arbiter && needsElevationFix(member.agent_elevation);
 
 /** One discovered member: host, its replica-set id, and whether it is an arbiter or monitored. */
 const MemberRow = ({ member }: { member: OmImportReportMember }) => (
@@ -97,64 +91,6 @@ const MemberRow = ({ member }: { member: OmImportReportMember }) => (
     </Stack>
   </Box>
 );
-
-/** One blocked member's remediation: who its pmm-agent runs as and the sudoers drop-in to run on it. */
-const ElevationFix = ({ member }: { member: OmImportReportMember }) => {
-  const clipboard = useCopyToClipboard();
-  const user = member.agent_user ?? 'pmm-agent';
-  const command = sudoersCommand(user);
-  const label = clipboard.copied ? 'Copied' : 'Copy command';
-  return (
-    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
-      <Typography variant="subtitle2">{member.host}</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        Its pmm-agent runs as <strong>{user}</strong> and cannot become root.
-        Run this on {member.host} as an administrator:
-      </Typography>
-      <TextField
-        value={command}
-        multiline
-        fullWidth
-        size="small"
-        slotProps={{
-          htmlInput: {
-            readOnly: true,
-            sx: { fontFamily: 'monospace', fontSize: '0.8rem' },
-          },
-          input: {
-            endAdornment: (
-              <InputAdornment position="end">
-                <IconButton
-                  edge="end"
-                  size="small"
-                  aria-label={label}
-                  title={label}
-                  onClick={() => void clipboard.copy(command)}
-                >
-                  {clipboard.copied ? (
-                    <CheckIcon color="success" />
-                  ) : (
-                    <ContentCopyIcon />
-                  )}
-                </IconButton>
-              </InputAdornment>
-            ),
-          },
-        }}
-      />
-      {member.agent_elevation === 'AGENT_ELEVATION_NO_NEW_PRIVILEGES' && (
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ display: 'block', mt: 1 }}
-        >
-          This agent also runs under NoNewPrivileges; clear it in the pmm-agent
-          systemd unit so sudo can take effect.
-        </Typography>
-      )}
-    </Box>
-  );
-};
 
 /**
  * The wizard that imports a monitored replica set as a managed cluster.
@@ -355,7 +291,12 @@ export const ImportDialog = ({
               then re-check.
             </Alert>
             {blockedMembers.map((member) => (
-              <ElevationFix key={member.member_id} member={member} />
+              <ElevationFix
+                key={member.member_id}
+                host={member.host}
+                user={member.agent_user}
+                elevation={member.agent_elevation}
+              />
             ))}
             {resume.isError && (
               <OmError
