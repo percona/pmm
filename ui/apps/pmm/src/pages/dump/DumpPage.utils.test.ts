@@ -34,6 +34,15 @@ describe('DumpPage utils', () => {
     expect(formatDate('not-a-date', 'UTC')).toBe('N/A');
     expect(formatTimeRange(dump)).toBe('2 hours');
   });
+
+  it('gives the exact length of a time range, down to the minute', () => {
+    expect(formatTimeRange({ ...dump, endTime: '2026-07-10T09:30:45Z' })).toBe(
+      '1 hour 30 minutes'
+    );
+    expect(formatTimeRange({ ...dump, endTime: '2026-07-11T08:00:00Z' })).toBe(
+      '1 day'
+    );
+  });
 });
 
 describe('formatDataWindow', () => {

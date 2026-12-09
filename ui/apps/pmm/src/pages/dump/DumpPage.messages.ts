@@ -59,6 +59,7 @@ export const Messages = {
     title: 'Dataset logs',
     running: "Export running. New lines appear as they're written.",
     finished: 'Export finished.',
+    failed: 'Export failed.',
     empty: 'No logs available.',
     loading: 'Loading logs',
     error: 'Could not load dataset logs.',

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { getDumpLogs } from 'api/dump';
 import type * as UseDump from 'hooks/api/useDump';
+import { DumpStatus } from 'types/dump.types';
 import { TEST_DUMP } from 'utils/testStubs';
 import { wrapWithQueryProvider } from 'utils/testUtils';
 import { TestWrapper } from 'utils/testWrapper';
@@ -126,5 +127,25 @@ describe('DumpLogsDialog', () => {
     expect(screen.getByText('No logs available.')).toBeVisible();
     expect(screen.getByText('Export finished.')).toBeVisible();
     expect(screen.queryByLabelText('Loading logs')).not.toBeInTheDocument();
+  });
+
+  it('says when the export failed', () => {
+    mocks.useDumpLogs.mockReturnValue({
+      data: { logs: [{ chunkId: 1, data: 'Failed to export' }], end: true },
+      isError: false,
+    });
+
+    render(
+      <TestWrapper>
+        <DumpLogsDialog
+          dump={{ ...TEST_DUMP, status: DumpStatus.Error }}
+          open
+          onClose={vi.fn()}
+        />
+      </TestWrapper>
+    );
+
+    expect(screen.getByText('Export failed.')).toBeVisible();
+    expect(screen.queryByText('Export finished.')).not.toBeInTheDocument();
   });
 });

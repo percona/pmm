@@ -10,7 +10,7 @@ import { CodeBlock, Dialog, DialogTitle } from '@percona/peak-ui';
 import { keepPreviousData } from '@tanstack/react-query';
 import { useDumpLogs } from 'hooks/api/useDump';
 import { type FC, useEffect, useState } from 'react';
-import type { Dump, DumpLogChunk } from 'types/dump.types';
+import { type Dump, type DumpLogChunk, DumpStatus } from 'types/dump.types';
 import {
   LOG_CHUNK_LIMIT,
   LOG_REFETCH_INTERVAL_MS,
@@ -58,6 +58,10 @@ export const DumpLogsDialog: FC<DumpLogsDialogProps> = ({
   }, [data]);
 
   const logs = chunks.map(({ data }) => data).join('\n');
+  const endMessage =
+    dump?.status === DumpStatus.Error
+      ? Messages.logs.failed
+      : Messages.logs.finished;
 
   return (
     <Dialog
@@ -73,7 +77,7 @@ export const DumpLogsDialog: FC<DumpLogsDialogProps> = ({
           {dump && <DatasetSummary dump={dump} />}
           {data && (
             <Typography variant="body2" color="text.secondary">
-              {data.end ? Messages.logs.finished : Messages.logs.running}
+              {data.end ? endMessage : Messages.logs.running}
             </Typography>
           )}
           {isError && <Alert severity="error">{Messages.logs.error}</Alert>}

@@ -59,6 +59,28 @@ describe('ExportDataset', () => {
     expect(screen.getByTestId('service-select-input')).toBeVisible();
   });
 
+  it('says a service is needed as soon as only selected services are chosen', async () => {
+    renderForm();
+
+    fireEvent.click(
+      await screen.findByRole('radio', { name: 'Only selected services' })
+    );
+
+    expect(
+      await screen.findByText('Select at least one service.')
+    ).toBeVisible();
+    expect(createButton()).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'All services (1)' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Select at least one service.')
+      ).not.toBeInTheDocument()
+    );
+    await waitFor(() => expect(createButton()).toBeEnabled());
+  });
+
   it('sends an empty service list for all services', async () => {
     renderForm();
     await screen.findByRole('radio', { name: 'All services (1)' });

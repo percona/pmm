@@ -1,5 +1,10 @@
 import { tz } from '@date-fns/tz';
-import { format, formatDistanceStrict } from 'date-fns';
+import {
+  format,
+  formatDistanceStrict,
+  formatDuration,
+  intervalToDuration,
+} from 'date-fns';
 import { PMM_DUMP_ARCHIVE_PATH, TIME_FORMAT } from 'lib/constants';
 import { type Dump, DumpStatus } from 'types/dump.types';
 import { OrgRole, type User } from 'types/user.types';
@@ -53,7 +58,9 @@ export const formatTimeRange = (dump: Dump) => {
   const end = toDate(dump.endTime);
 
   return start && end
-    ? formatDistanceStrict(end, start)
+    ? formatDuration(intervalToDuration({ start, end }), {
+        format: ['years', 'months', 'days', 'hours', 'minutes'],
+      })
     : Messages.notAvailable;
 };
 

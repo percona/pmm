@@ -116,6 +116,7 @@ export const ExportDataset: FC = () => {
             )}
             <RadioGroup
               name="serviceScope"
+              controllerProps={{ rules: { deps: 'serviceNames' } }}
               radioGroupFieldProps={{ row: false }}
               options={[
                 { label: Messages.allServices(serviceCount), value: 'all' },
