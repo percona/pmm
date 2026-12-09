@@ -88,7 +88,7 @@ export const Sparkline = ({
   const sparklineCanvas: MutableRefObject<HTMLCanvasElement | undefined> = useRef();
 
   useEffect(() => {
-    if (!sparklineCanvas.current) {
+    if (!sparklineCanvas.current || !drawData.length) {
       return;
     }
 
