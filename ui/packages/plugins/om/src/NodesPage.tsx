@@ -320,6 +320,17 @@ const selectionCountTitle = (count: number): string => {
 
 const INSTALLABLE_SELECTION_SIZES = [1, 3];
 
+/**
+ * A bare node that only its agent's missing root keeps out of automation, so the
+ * install wizard can open and walk the operator through granting it rather than the
+ * row refusing the button outright.
+ */
+const installableAfterElevationFix = (row: OmHostRow): boolean =>
+  !row.automation_eligible &&
+  !row.is_pmm_server_node &&
+  row.database_state === 'installable' &&
+  needsElevationFix(row.agent_elevation);
+
 /** Why the bulk Install cannot start on this selection, or `null` when it can. */
 const bulkInstallBlockedTitle = (
   selected: OmHostRow[],
@@ -332,7 +343,7 @@ const bulkInstallBlockedTitle = (
     if (isBusy(row)) {
       return 'A selected node is already part of an install in progress.';
     }
-    if (!row.automation_eligible) {
+    if (!row.automation_eligible && !installableAfterElevationFix(row)) {
       return 'Every selected node must be eligible for automation.';
     }
   }
@@ -364,17 +375,6 @@ function failureStatement(failure: ScanFailure): string {
   );
   return `${parts.join(', ')}: ${failure.shortReason}`;
 }
-
-/**
- * A bare node that only its agent's missing root keeps out of automation, so the
- * install wizard can open and walk the operator through granting it rather than the
- * row refusing the button outright.
- */
-const installableAfterElevationFix = (row: OmHostRow): boolean =>
-  !row.automation_eligible &&
-  !row.is_pmm_server_node &&
-  row.database_state === 'installable' &&
-  needsElevationFix(row.agent_elevation);
 
 const AutomationCell = ({ row, busy }: { row: OmHostRow; busy: boolean }) => {
   if (busy) {
