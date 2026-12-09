@@ -329,6 +329,38 @@ describe('ImportDialog', () => {
     ).toBeEnabled();
   });
 
+  it('points to the Nodes page when the blocked member cannot be named', () => {
+    withOperation(
+      operation({ status: 'failed', error_code: 'agent_cannot_elevate' })
+    );
+    useImportReport.mockReturnValue({
+      data: report({
+        ready: false,
+        members: [
+          {
+            member_id: 'm0',
+            host: 'node00',
+            rs_member_id: 0,
+            is_arbiter: false,
+            monitored: true,
+            node_id: 'node-1',
+            agent_elevation: 'AGENT_ELEVATION_UNSPECIFIED',
+          },
+        ],
+      }),
+    });
+    open();
+    fillAndStart();
+    expect(
+      screen.getByText(/Open the member on the Nodes page/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/sudo access below/i)).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue(/NOPASSWD: ALL/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    ).toBeEnabled();
+  });
+
   it('resumes the blocked operation on re-check, fenced by its version', () => {
     withOperation(
       operation({ status: 'failed', error_code: 'agent_cannot_elevate' })
