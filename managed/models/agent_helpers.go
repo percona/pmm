@@ -82,39 +82,37 @@ type MySQLOptionsParams interface {
 	GetExtraDsnParams() map[string]string
 }
 
-// MySQLOptionsFromRequest creates MySQLOptions object from request.
-func MySQLOptionsFromRequest(params MySQLOptionsParams) (MySQLOptions, error) {
-	extraDSNParams := params.GetExtraDsnParams()
-	if extraDSNParams != nil {
-		// keep a list of "supported" parameters and fail early if there are unsupported ones.
-		// this prevents unsupported parameters from being passed to the mysql config.
-		// normalize into a copy so the caller's map is left untouched.
-		normalized := make(map[string]string, len(extraDSNParams))
-		for k, v := range extraDSNParams {
-			switch k {
-			case "allowCleartextPasswords":
-				normalized[k] = v
-			case "time_zone":
-				tz := normalizeTimeZone(v)
-				if !timeZoneRegexp.MatchString(tz) {
-					return MySQLOptions{}, status.Errorf(codes.InvalidArgument, "Invalid time_zone value: %s", v)
-				}
-				// store the canonical single-quoted form so every consumer issues
-				// a valid SET time_zone='<value>' regardless of how it was passed.
-				normalized[k] = "'" + tz + "'"
-			default:
-				return MySQLOptions{}, status.Errorf(codes.InvalidArgument, "Unsupported DSN parameter: %s", k)
-			}
-		}
-		extraDSNParams = normalized
+// NormalizeMySQLExtraDSNParams fails on extra DSN parameters that are not supported, so they never reach the
+// MySQL config, and returns a copy with time_zone in its canonical single-quoted form.
+func NormalizeMySQLExtraDSNParams(params map[string]string) (map[string]string, error) {
+	var normalized map[string]string
+	if params != nil {
+		normalized = make(map[string]string, len(params))
 	}
 
-	return nil
+	for k, v := range params {
+		switch k {
+		case "allowCleartextPasswords":
+			normalized[k] = v
+		case "time_zone":
+			tz := normalizeTimeZone(v)
+			if !timeZoneRegexp.MatchString(tz) {
+				return nil, status.Errorf(codes.InvalidArgument, "Invalid time_zone value: %s", v)
+			}
+			// store the canonical single-quoted form so every consumer issues
+			// a valid SET time_zone='<value>' regardless of how it was passed.
+			normalized[k] = "'" + tz + "'"
+		default:
+			return nil, status.Errorf(codes.InvalidArgument, "Unsupported DSN parameter: %s", k)
+		}
+	}
+
+	return normalized, nil
 }
 
 // MySQLOptionsFromRequest creates MySQLOptions object from request.
 func MySQLOptionsFromRequest(params MySQLOptionsParams) (MySQLOptions, error) {
-	err := ValidateMySQLExtraDSNParams(params.GetExtraDsnParams())
+	extraDSNParams, err := NormalizeMySQLExtraDSNParams(params.GetExtraDsnParams())
 	if err != nil {
 		return MySQLOptions{}, err
 	}
@@ -1600,14 +1598,14 @@ func ApplyAgentChange(q *reform.Querier, row *Agent, params *ChangeAgentParams) 
 			row.MySQLOptions.TableCountTablestatsGroupLimit = *params.MySQLOptions.TableCountTablestatsGroupLimit
 		}
 		if params.MySQLOptions.ExtraDSNParams != nil {
-			err = ValidateMySQLExtraDSNParams(*params.MySQLOptions.ExtraDSNParams)
+			extraDSNParams, err := NormalizeMySQLExtraDSNParams(*params.MySQLOptions.ExtraDSNParams)
 			if err != nil {
 				return nil, err
 			}
 
 			row.MySQLOptions.ExtraDSNParams = nil
-			if len(*params.MySQLOptions.ExtraDSNParams) != 0 {
-				row.MySQLOptions.ExtraDSNParams = *params.MySQLOptions.ExtraDSNParams
+			if len(extraDSNParams) != 0 {
+				row.MySQLOptions.ExtraDSNParams = extraDSNParams
 			}
 		}
 	}

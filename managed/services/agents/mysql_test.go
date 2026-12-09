@@ -154,6 +154,18 @@ func TestMySQLdExporterConfig(t *testing.T) {
 		assert.Contains(t, actual.TextFiles["myCnf"], "enable-cleartext-plugin")
 	})
 
+	t.Run("time_zone dsn param in DATA_SOURCE_NAME for exporters configured by DSN", func(t *testing.T) {
+		exporter.MySQLOptions = models.MySQLOptions{
+			ExtraDSNParams: map[string]string{
+				"time_zone": "'+00:00'",
+			},
+		}
+		actual, err := mysqldExporterConfig(node, nil, mysql, exporter, exposeSecrets, pmmAgentVersion)
+		require.NoError(t, err)
+		require.NotEmpty(t, actual.Env)
+		assert.Contains(t, actual.Env[0], "time_zone=%27%2B00%3A00%27")
+	})
+
 	t.Run("with time_zone dsn param, exporter supports it", func(t *testing.T) {
 		pmmAgentVersion = version.MustParse("3.12.0")
 		t.Cleanup(func() {

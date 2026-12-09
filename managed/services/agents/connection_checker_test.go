@@ -69,6 +69,47 @@ func TestConnectionRequestUsesExporterConnectionTimeout(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
+func TestConnectionRequestKeepsMySQLTimeZone(t *testing.T) {
+	t.Parallel()
+
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = mock.ExpectClose()
+		assert.NoError(t, sqlDB.Close())
+	})
+
+	db := reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf))
+	mock.ExpectQuery(`SELECT .+ FROM "agents" WHERE .+ LIMIT 1`).
+		WithArgs("pmm-agent-id").
+		WillReturnError(reform.ErrNoRows)
+
+	service := &models.Service{
+		ServiceType: models.MySQLServiceType,
+		NodeID:      "node-id",
+		Address:     new("127.0.0.1"),
+		Port:        new(uint16(3306)),
+	}
+	agent := &models.Agent{
+		AgentType:  models.MySQLdExporterType,
+		PMMAgentID: new("pmm-agent-id"),
+		Username:   new(models.AgentUsername("pmm-agent")),
+		Password:   new(models.AgentPassword("password")),
+		ExporterOptions: models.ExporterOptions{
+			ConnectionTimeout: new(2 * time.Second),
+		},
+		MySQLOptions: models.MySQLOptions{
+			ExtraDSNParams: map[string]string{"time_zone": "'Europe/Helsinki'"},
+		},
+	}
+
+	request, err := connectionRequest(db.Querier, service, agent)
+	require.NoError(t, err)
+
+	assert.Contains(t, request.Dsn, "time_zone=%27Europe%2FHelsinki%27")
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestConnectionRequestDialTimeoutRoundsWholeSecondTimeoutsUp(t *testing.T) {
 	t.Parallel()
 

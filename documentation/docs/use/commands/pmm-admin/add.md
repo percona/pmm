@@ -128,7 +128,7 @@ pmm-admin add mysql --extra-dsn-params="allowCleartextPasswords=1" ...
 
 #### Set the connection time zone
 
-Set the session time zone of the connections that PMM opens to MySQL. This matters for [custom queries](../../../install-pmm/install-pmm-client/connect-database/mysql/custom_queries.md) that compare time values with `NOW()`, such as the age of an open transaction in `information_schema.innodb_trx`:
+Set the session time zone of the connections that `mysqld_exporter` opens to MySQL. Query Analytics and the other PMM connections keep the default time zone of the MySQL server. The setting matters for [custom queries](../../../install-pmm/install-pmm-client/connect-database/mysql/custom_queries.md) that compare time values with `NOW()`, such as the age of an open transaction in `information_schema.innodb_trx`:
 
 ```bash
 pmm-admin add mysql --extra-dsn-params="time_zone=SYSTEM" ...
