@@ -65,6 +65,9 @@ const hostsState: { data: OmInventoryHost[]; isError: boolean } = {
 /** What the wizard actually asked for, so a test can assert the request itself. */
 const triggerCalls: Record<string, unknown>[] = [];
 
+/** Whether a scan is in flight, mutable for the same reason as hostsState. */
+const scanningState = { value: false };
+
 const { enqueueSnackbar, refreshHosts } = vi.hoisted(() => ({
   enqueueSnackbar: vi.fn(),
   refreshHosts: vi.fn(),
@@ -79,6 +82,7 @@ vi.mock('../src/inventoryHooks', () => ({
     error: hostsState.isError ? new Error('refresh failed') : null,
   }),
   useRefreshInventory: () => ({ refreshHosts, isPending: false }),
+  useIsEstateRefreshing: () => scanningState.value,
   // Keeps the accepted run as `data`, re-rendering like useMutation does.
   useTriggerHostBootstrap: () => {
     const [data, setData] = useState<OmHostBootstrapAccepted>();
@@ -343,6 +347,7 @@ describe('BootstrapPage step 1 preconditions', () => {
 
   afterEach(() => {
     hostsState.data = HOSTS;
+    scanningState.value = false;
   });
 
   const blocked = (overrides: Partial<OmInventoryHost>) => {
@@ -391,6 +396,20 @@ describe('BootstrapPage step 1 preconditions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Re-scan/ }));
     expect(refreshHosts).toHaveBeenCalledWith(['node-1']);
+  });
+
+  it('shows the re-scan running while a scan is in flight', () => {
+    scanningState.value = true;
+    blocked({
+      automation_eligible: false,
+      agent_elevation: 'AGENT_ELEVATION_NONE',
+      agent_user: 'pmm',
+    });
+
+    renderStep1();
+
+    const button = screen.getByRole('button', { name: 'Scanning…' });
+    expect(button).toBeDisabled();
   });
 
   it('blocks Configure when the selected nodes share no MongoDB version', () => {
