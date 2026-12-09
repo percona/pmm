@@ -32,6 +32,8 @@ func (v *omBootstrapRunConfigTableType) Columns() []string {
 		"environment",
 		"cluster",
 		"created_at",
+		"registration_started_at",
+		"registration_checked_at",
 		"registered_at",
 		"registration_errors",
 	}
@@ -62,6 +64,8 @@ var OmBootstrapRunConfigTable = &omBootstrapRunConfigTableType{
 			{Name: "Environment", Type: "string", Column: "environment"},
 			{Name: "Cluster", Type: "string", Column: "cluster"},
 			{Name: "CreatedAt", Type: "time.Time", Column: "created_at"},
+			{Name: "RegistrationStartedAt", Type: "*time.Time", Column: "registration_started_at"},
+			{Name: "RegistrationCheckedAt", Type: "*time.Time", Column: "registration_checked_at"},
 			{Name: "RegisteredAt", Type: "*time.Time", Column: "registered_at"},
 			{Name: "RegistrationErrors", Type: "OmRegistrationErrors", Column: "registration_errors"},
 		},
@@ -72,13 +76,15 @@ var OmBootstrapRunConfigTable = &omBootstrapRunConfigTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmBootstrapRunConfig) String() string {
-	res := make([]string, 6)
+	res := make([]string, 8)
 	res[0] = "RunID: " + reform.Inspect(s.RunID, true)
 	res[1] = "Environment: " + reform.Inspect(s.Environment, true)
 	res[2] = "Cluster: " + reform.Inspect(s.Cluster, true)
 	res[3] = "CreatedAt: " + reform.Inspect(s.CreatedAt, true)
-	res[4] = "RegisteredAt: " + reform.Inspect(s.RegisteredAt, true)
-	res[5] = "RegistrationErrors: " + reform.Inspect(s.RegistrationErrors, true)
+	res[4] = "RegistrationStartedAt: " + reform.Inspect(s.RegistrationStartedAt, true)
+	res[5] = "RegistrationCheckedAt: " + reform.Inspect(s.RegistrationCheckedAt, true)
+	res[6] = "RegisteredAt: " + reform.Inspect(s.RegisteredAt, true)
+	res[7] = "RegistrationErrors: " + reform.Inspect(s.RegistrationErrors, true)
 	return strings.Join(res, ", ")
 }
 
@@ -90,6 +96,8 @@ func (s *OmBootstrapRunConfig) Values() []interface{} {
 		s.Environment,
 		s.Cluster,
 		s.CreatedAt,
+		s.RegistrationStartedAt,
+		s.RegistrationCheckedAt,
 		s.RegisteredAt,
 		s.RegistrationErrors,
 	}
@@ -103,6 +111,8 @@ func (s *OmBootstrapRunConfig) Pointers() []interface{} {
 		&s.Environment,
 		&s.Cluster,
 		&s.CreatedAt,
+		&s.RegistrationStartedAt,
+		&s.RegistrationCheckedAt,
 		&s.RegisteredAt,
 		&s.RegistrationErrors,
 	}

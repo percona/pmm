@@ -787,19 +787,8 @@ type CancelBootstrapRunOKBodyRunHostsItems0 struct {
 	// "pending" unless the run actually rolls this host back.
 	RollbackSteps []*CancelBootstrapRunOKBodyRunHostsItems0RollbackStepsItems0 `json:"rollback_steps"`
 
-	// This host's post-install steps, dispatched only once every run-level step has
-	// succeeded -- e.g. enabling MongoDB authorization once the run's own
-	// create_pmm_monitoring_user step has created the first user. See
-	// om_bootstrap's own HostBootstrapState doc comment for why these are a
-	// distinct phase from `steps` rather than appended to them.
-	//
-	// The last entry, named "confirm_monitoring", is PMM's own -- PMM Extensions never
-	// dispatches it. It stays "pending" until the run itself has succeeded, then
-	// "running" until PMM's inventory app lists this host's service or PMM has
-	// finished registering the run, and "succeeded" from then on. A host whose
-	// service PMM could not register or see within a few minutes is the exception:
-	// it reads "failed", with the reason in its detail, whenever the inventory app
-	// does not list its service.
+	// This host's post-install steps, run once every run-level step has succeeded.
+	// The last one, confirm_monitoring, is PMM's own and fails with a reason if PMM could not register the service.
 	FinalizeSteps []*CancelBootstrapRunOKBodyRunHostsItems0FinalizeStepsItems0 `json:"finalize_steps"`
 }
 

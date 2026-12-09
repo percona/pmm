@@ -32,13 +32,16 @@ type OmBootstrapRunConfig struct {
 	Environment string    `reform:"environment"`
 	Cluster     string    `reform:"cluster"`
 	CreatedAt   time.Time `reform:"created_at"`
+	// RegistrationStartedAt is when the stepper first tried to register the run's hosts.
+	RegistrationStartedAt *time.Time `reform:"registration_started_at"`
+	// RegistrationCheckedAt is when the stepper last read the inventory app for the run.
+	RegistrationCheckedAt *time.Time `reform:"registration_checked_at"`
 	// RegisteredAt is nil until PMM has finished registering the run's hosts, successfully or not.
-	RegisteredAt *time.Time `reform:"registered_at"`
-	// RegistrationErrors holds, by executor host, why PMM could not register or see that host's service by then.
+	RegisteredAt       *time.Time           `reform:"registered_at"`
 	RegistrationErrors OmRegistrationErrors `reform:"registration_errors"`
 }
 
-// OmRegistrationErrors maps an executor host to why PMM gave up registering its MongoDB service.
+// OmRegistrationErrors maps an executor host to why PMM has not registered or seen its MongoDB service.
 type OmRegistrationErrors map[string]string
 
 // Value implements database/sql/driver.Valuer interface, storing an empty map as NULL.
@@ -61,9 +64,14 @@ func (c *OmBootstrapRunConfig) BeforeInsert() error {
 // AfterFind implements reform.AfterFinder.
 func (c *OmBootstrapRunConfig) AfterFind() error {
 	c.CreatedAt = c.CreatedAt.UTC()
+	if c.RegistrationStartedAt != nil {
+		c.RegistrationStartedAt = new(c.RegistrationStartedAt.UTC())
+	}
+	if c.RegistrationCheckedAt != nil {
+		c.RegistrationCheckedAt = new(c.RegistrationCheckedAt.UTC())
+	}
 	if c.RegisteredAt != nil {
-		registeredAt := c.RegisteredAt.UTC()
-		c.RegisteredAt = &registeredAt
+		c.RegisteredAt = new(c.RegisteredAt.UTC())
 	}
 	return nil
 }

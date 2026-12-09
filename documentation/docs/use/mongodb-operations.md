@@ -298,7 +298,7 @@ Expand the running install and abort it. PMM rolls back the install the same way
 
 ### A node isn't monitored after an install
 
-After the install succeeds, it shows **Confirming PMM monitoring** while PMM adds the new MongoDB services. If PMM can't add a node's service within 5 minutes, this step fails on that node and shows why, and PMM stops trying. The install still shows **Succeeded**.
+After the install succeeds, it shows **Confirming PMM monitoring** while PMM adds the new MongoDB services. If PMM can't add a node's service within about 5 minutes, this step fails on that node and shows why, and PMM stops trying. The install still shows **Succeeded**.
 
 To monitor the node, fix the reason shown, then [add its MongoDB service to PMM](../install-pmm/install-pmm-client/connect-database/mongodb.md) manually.
 

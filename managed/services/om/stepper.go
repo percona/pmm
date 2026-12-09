@@ -25,22 +25,16 @@ import (
 	"slices"
 	"time"
 
+	"google.golang.org/grpc/status"
+
 	"github.com/percona/pmm/managed/models"
 )
 
 const bootstrapPollInterval = 15 * time.Second
 
-// bootstrapInventoryRefreshWindow bounds how long a registered run waits in the sweep for the inventory
-// app to show its service, so a host whose service never appears cannot pin the run there forever.
+// bootstrapInventoryRefreshWindow bounds how long a succeeded run waits in the sweep for the inventory
+// app to show its services, and how long a failure must last before the stepper settles the run.
 const bootstrapInventoryRefreshWindow = 5 * time.Minute
-
-// A run with no finish time cannot be aged, so it is not held.
-func refreshRetryWindowOpen(run *extensionsBootstrapRun, now time.Time) bool {
-	if run.FinishedAt == nil {
-		return false
-	}
-	return now.Sub(*run.FinishedAt) < bootstrapInventoryRefreshWindow
-}
 
 const (
 	bootstrapMongoDBUsername = "pmm"
@@ -219,18 +213,30 @@ func (s *Service) finishBootstrapRun(ctx context.Context, run *extensionsBootstr
 	}
 }
 
-// completeSucceededRun registers a succeeded run's hosts with PMM and marks the run registered once the
-// inventory app shows each host's own service, or, with what is missing, once the refresh window has passed.
+// completeSucceededRun registers a succeeded run's hosts and settles the run once they are confirmed or the window closes.
 func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBootstrapRun) {
-	windowOpen := refreshRetryWindowOpen(run, time.Now())
-	// giveUp settles the run past the window with one reason for every host, so a lasting failure cannot keep it open.
+	config, err := models.StartOmBootstrapRunRegistration(s.db.Querier, run.ID)
+	if err != nil {
+		s.l.Warnf("bootstrap run %s: failed to load its registration state: %s", run.ID, err)
+		return
+	}
+	now := time.Now()
+	windowOpen := now.Sub(*config.RegistrationStartedAt) < bootstrapInventoryRefreshWindow
+	// giveUp settles the run once a failure has outlasted the window, keeping what the last good check found.
 	giveUp := func(reason string) {
-		if windowOpen {
+		lastGood := config.RegistrationStartedAt
+		if config.RegistrationCheckedAt != nil {
+			lastGood = config.RegistrationCheckedAt
+		}
+		if now.Sub(*lastGood) < bootstrapInventoryRefreshWindow {
 			return
 		}
-		problems := make(models.OmRegistrationErrors, len(run.Hosts))
-		for _, host := range run.Hosts {
-			problems[host.Host] = reason
+		problems := config.RegistrationErrors
+		if len(problems) == 0 {
+			problems = make(models.OmRegistrationErrors, len(run.Hosts))
+			for _, host := range run.Hosts {
+				problems[host.Host] = reason
+			}
 		}
 		s.markRunRegistered(run.ID, problems)
 	}
@@ -241,20 +247,15 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 		if errors.Is(err, models.ErrNotFound) {
 			giveUp("Couldn't start monitoring this node: the monitoring credentials are missing. Add its MongoDB service to PMM manually.")
 		} else {
-			giveUp("Couldn't start monitoring this node: " + err.Error() + ". Add its MongoDB service to PMM manually.")
+			giveUp("Couldn't start monitoring this node: " + status.Convert(err).Message() + ". Add its MongoDB service to PMM manually.")
 		}
-		return
-	}
-	config, err := s.bootstrapRunConfig(run.ID)
-	if err != nil {
-		s.l.Warnf("bootstrap run %s: %s", run.ID, err)
 		return
 	}
 
 	hostsByExecutor, err := s.inventoryHostsByExecutor(ctx)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to look up the inventory app's hosts: %s", run.ID, err)
-		giveUp("Couldn't start monitoring this node: " + err.Error() + ". Add its MongoDB service to PMM manually.")
+		giveUp("Couldn't start monitoring this node: " + status.Convert(err).Message() + ". Add its MongoDB service to PMM manually.")
 		return
 	}
 
@@ -286,9 +287,12 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 		s.triggerScopedInventoryRefresh(ctx, unconfirmed)
 	}
 
-	if len(problems) > 0 && windowOpen {
-		// The sync answers 202 and completes in the background, so this tick's probe can miss the service;
-		// keep the run in the sweep until a later tick sees it.
+	// This tick's lookup predates its registrations and syncs, so only a later tick can confirm them.
+	if len(problems) > 0 && (windowOpen || config.RegistrationCheckedAt == nil) {
+		err = models.RecordOmBootstrapRunRegistrationCheck(s.db.Querier, run.ID, problems)
+		if err != nil {
+			s.l.Warnf("bootstrap run %s: failed to record its registration check: %s", run.ID, err)
+		}
 		return
 	}
 	s.markRunRegistered(run.ID, problems)

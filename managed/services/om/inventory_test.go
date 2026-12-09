@@ -2204,18 +2204,12 @@ func TestCancelBootstrapRun(t *testing.T) {
 	t.Run("proxies to PMM Extensions' :cancel route and reports cancel_requested", func(t *testing.T) {
 		t.Parallel()
 
-		stub := newSEPStub(t, http.StatusOK, `{
-			"id": "run-abc",
-			"status": "running",
-			"install_method": "packages",
-			"os": "ubuntu",
-			"mongodb_version": "7.0.8",
-			"replica_set_name": "rs-orders-prod",
-			"started_at": "2026-01-01T00:00:00Z",
-			"hosts": [],
-			"run_steps": [],
-			"cancel_requested": true
-		}`)
+		run := func(cancelRequested bool) string {
+			return `{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu",
+				"mongodb_version": "7.0.8", "replica_set_name": "rs-orders-prod", "started_at": "2026-01-01T00:00:00Z",
+				"hosts": [], "run_steps": [], "cancel_requested": ` + strconv.FormatBool(cancelRequested) + `}`
+		}
+		stub := newSEPStubSeq(t, http.StatusOK, run(false), run(true))
 		svc := stub.service(t)
 
 		response, err := svc.CancelBootstrapRun(callerContext(t),
@@ -2275,18 +2269,19 @@ func TestCancelBootstrapRun(t *testing.T) {
 		})
 	}
 
-	t.Run("passes a repeated cancel through, which PMM Extensions answers as a no-op", func(t *testing.T) {
+	t.Run("answers a repeated cancel during the rollback with the run, without reaching PMM Extensions' :cancel", func(t *testing.T) {
 		t.Parallel()
 
 		stub := newSEPStub(t, http.StatusOK, `{"id": "run-abc", "status": "running", "cancel_requested": true,
 			"hosts": [{"host": "n1", "rollback_steps": [{"name": "stop_service", "status": "running", "attempt_count": 1}]}], "run_steps": []}`)
 		svc := stub.service(t).WithBootstrapSource(stub.server.URL, "test-token")
 
-		_, err := svc.CancelBootstrapRun(callerContext(t), &omv1.CancelBootstrapRunRequest{RunId: "run-abc"})
+		response, err := svc.CancelBootstrapRun(callerContext(t), &omv1.CancelBootstrapRunRequest{RunId: "run-abc"})
 
 		require.NoError(t, err)
-		require.Len(t, stub.calls, 2)
-		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[1].path)
+		assert.True(t, response.GetRun().GetCancelRequested())
+		require.Len(t, stub.calls, 1)
+		assert.Equal(t, http.MethodGet, stub.calls[0].method)
 	})
 }
 

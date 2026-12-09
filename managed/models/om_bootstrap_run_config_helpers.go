@@ -47,31 +47,51 @@ func FindOmBootstrapRunConfigByRunID(q *reform.Querier, runID string) (*OmBootst
 	return config, nil
 }
 
-// MarkOmBootstrapRunRegistered records that PMM has finished registering one bootstrap run, with what failed if anything.
-// It upserts because a run triggered without environment or cluster has no row yet.
-func MarkOmBootstrapRunRegistered(q *reform.Querier, runID string, registrationErrors OmRegistrationErrors) error {
-	if runID == "" {
-		return NewInvalidArgumentError("run_id shouldn't be empty")
-	}
+// StartOmBootstrapRunRegistration returns a run's config with the time the stepper first tried to register it.
+func StartOmBootstrapRunRegistration(q *reform.Querier, runID string) (*OmBootstrapRunConfig, error) {
+	return upsertOmBootstrapRunConfig(q, runID, func(config *OmBootstrapRunConfig) {
+		if config.RegistrationStartedAt == nil {
+			config.RegistrationStartedAt = new(Now())
+		}
+	})
+}
 
-	registeredAt := Now()
+// RecordOmBootstrapRunRegistrationCheck stores what one stepper tick could not register or see yet.
+func RecordOmBootstrapRunRegistrationCheck(q *reform.Querier, runID string, registrationErrors OmRegistrationErrors) error {
+	_, err := upsertOmBootstrapRunConfig(q, runID, func(config *OmBootstrapRunConfig) {
+		config.RegistrationCheckedAt = new(Now())
+		config.RegistrationErrors = registrationErrors
+	})
+	return err
+}
+
+// MarkOmBootstrapRunRegistered takes a bootstrap run out of the stepper's sweep.
+func MarkOmBootstrapRunRegistered(q *reform.Querier, runID string, registrationErrors OmRegistrationErrors) error {
+	_, err := upsertOmBootstrapRunConfig(q, runID, func(config *OmBootstrapRunConfig) {
+		config.RegisteredAt = new(Now())
+		config.RegistrationErrors = registrationErrors
+	})
+	return err
+}
+
+// upsertOmBootstrapRunConfig creates the row of a run triggered without environment or cluster.
+func upsertOmBootstrapRunConfig(q *reform.Querier, runID string, update func(*OmBootstrapRunConfig)) (*OmBootstrapRunConfig, error) {
 	config, err := FindOmBootstrapRunConfigByRunID(q, runID)
 	if errors.Is(err, ErrNotFound) {
-		return CreateOmBootstrapRunConfig(q, &OmBootstrapRunConfig{
-			RunID: runID, RegisteredAt: &registeredAt, RegistrationErrors: registrationErrors,
-		})
+		config = &OmBootstrapRunConfig{RunID: runID}
+		update(config)
+		return config, CreateOmBootstrapRunConfig(q, config)
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	config.RegisteredAt = &registeredAt
-	config.RegistrationErrors = registrationErrors
+	update(config)
 	err = q.Update(config)
 	if err != nil {
-		return fmt.Errorf("failed to update OM bootstrap run config: %w", err)
+		return nil, fmt.Errorf("failed to update OM bootstrap run config: %w", err)
 	}
-	return nil
+	return config, nil
 }
 
 // FindRegisteredOmBootstrapRunIDs returns the ID of every run PMM has finished registering.

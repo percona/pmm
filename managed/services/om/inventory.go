@@ -933,14 +933,15 @@ func (s *Service) CancelBootstrapRun(ctx context.Context, req *omv1.CancelBootst
 	if err != nil {
 		return nil, err
 	}
-	// PMM Extensions stops every running step on a cancel, which would fail a rollback step mid-way.
-	if run.Status == bootstrapRunRunning && !run.CancelRequested && runIsRollingBack(*run) {
-		return nil, status.Errorf(codes.FailedPrecondition, "bootstrap run %s is rolling back and can no longer be aborted", run.ID)
-	}
-
-	run, err = bootstrap.cancelRun(ctx, run.ID)
-	if err != nil {
-		return nil, err
+	// PMM Extensions stops every running step on each cancel, rollback steps included, so only the first one reaches it.
+	if !run.CancelRequested {
+		if run.Status == bootstrapRunRunning && runIsRollingBack(*run) {
+			return nil, status.Errorf(codes.FailedPrecondition, "bootstrap run %s is rolling back and can no longer be aborted", run.ID)
+		}
+		run, err = bootstrap.cancelRun(ctx, run.ID)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	response, err := s.bootstrapRunResponse(ctx, run)
@@ -1034,8 +1035,7 @@ func (s *Service) confirmMonitoringLookup(ctx context.Context, needed bool) map[
 // has noticed the registered service. It is appended to finalize_steps so it renders wherever steps do.
 const confirmMonitoringStepName = "confirm_monitoring"
 
-// confirmMonitoringStep is final once the stepper has marked the run registered, whatever later happens to
-// its services; a host the stepper gave up on reads failed with its reason unless the inventory app lists it.
+// confirmMonitoringStep reads the stepper's recorded outcome before the live inventory.
 func confirmMonitoringStep(
 	run *extensionsBootstrapRun, config models.OmBootstrapRunConfig, executorHost string, hostsByExecutor map[string]extensionsHost,
 ) *omv1.BootstrapStep {

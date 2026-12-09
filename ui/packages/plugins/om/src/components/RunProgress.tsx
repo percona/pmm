@@ -312,16 +312,7 @@ function isStarting(run: OmGetBootstrapRunResponse): boolean {
   );
 }
 
-/**
- * Ask for confirmation, then request cancellation of `run`.
- *
- * A separate confirm step because this is destructive in the same sense
- * NodesPage's Forget dialog is: an operator's second thought should be caught
- * before the request goes out, not after. Renders nothing once the run is no
- * longer cancellable (`canCancelBootstrapRun`) - once cancellation has already
- * been requested, {@link RunProgress} shows that as a warning line instead;
- * once the run is terminal, there is nothing left to offer.
- */
+/** Asks for confirmation before cancelling a cancellable run, and shows a disabled button once its install has finished. */
 const AbortButton = ({ run }: { run: OmGetBootstrapRunResponse }) => {
   const [confirming, setConfirming] = useState(false);
   const cancelRun = useCancelBootstrapRun();
