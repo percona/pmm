@@ -25,6 +25,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -145,19 +146,7 @@ func (s *Service) StartDump(params *Params) (string, error) {
 		"--click-house-url="+s.urls.ClickhouseURL,
 		"--victoria-metrics-url="+s.urls.VMURL,
 		"--dump-path="+getDumpFilePath(dump.ID, false))
-
-	if params.Token != "" {
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--pmm-token="+params.Token)
-	}
-
-	if params.Cookie != "" {
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--pmm-cookie="+params.Cookie)
-	}
-
-	if params.User != "" {
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--pmm-user="+params.User)
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--pmm-pass="+params.Password)
-	}
+	pmmDumpCmd.Env = append(os.Environ(), pmmDumpCredentials(params)...)
 
 	for _, instance := range instances {
 		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--instance="+instance)
@@ -181,7 +170,6 @@ func (s *Service) StartDump(params *Params) (string, error) {
 
 	if params.EnableEncryption {
 		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--encryption")
-		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--pass="+params.EncryptionPassword)
 	} else {
 		pmmDumpCmd.Args = append(pmmDumpCmd.Args, "--no-encryption")
 	}
@@ -193,7 +181,7 @@ func (s *Service) StartDump(params *Params) (string, error) {
 	go func() {
 		defer pReader.Close() //nolint:errcheck
 
-		err := s.persistLogs(dump.ID, pReader)
+		err := s.persistLogs(dump.ID, pReader, params.EncryptionPassword)
 		if err != nil && !errors.Is(err, context.Canceled) {
 			l.Errorf("Dump logs persisting failed: %v", err)
 		}
@@ -282,13 +270,36 @@ func (s *Service) setDumpStatus(dumpID string, status models.DumpStatus) {
 	}
 }
 
-func (s *Service) persistLogs(dumpID string, r io.Reader) error {
+// pmmDumpCredentials passes credentials as environment variables, because pmm-dump records its arguments in the archive.
+func pmmDumpCredentials(params *Params) []string {
+	var env []string
+	if params.Token != "" {
+		env = append(env, "PMM_TOKEN="+params.Token)
+	}
+	if params.Cookie != "" {
+		env = append(env, "PMM_COOKIE="+params.Cookie)
+	}
+	if params.User != "" {
+		env = append(env, "PMM_USER="+params.User, "PMM_PASS="+params.Password)
+	}
+	if params.EnableEncryption {
+		env = append(env, "PMM_DUMP_PASS="+params.EncryptionPassword)
+	}
+	return env
+}
+
+// persistLogs saves pmm-dump output without the encryption password, which pmm-dump prints when it finishes.
+func (s *Service) persistLogs(dumpID string, r io.Reader, encryptionPassword string) error {
 	scanner := bufio.NewScanner(r)
 	var err error
 	var chunkN atomic.Uint32
 
 	for scanner.Scan() {
-		nErr := s.saveLogChunk(dumpID, chunkN.Add(1)-1, scanner.Text(), false)
+		line := scanner.Text()
+		if encryptionPassword != "" {
+			line = strings.ReplaceAll(line, encryptionPassword, "***")
+		}
+		nErr := s.saveLogChunk(dumpID, chunkN.Add(1)-1, line, false)
 		if nErr != nil {
 			s.l.Warnf("Failed to read pmm-dump logs: %v", nErr)
 			return nErr

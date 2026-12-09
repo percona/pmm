@@ -16,8 +16,103 @@
 package dump
 
 import (
+	"strings"
 	"testing"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
+	"gopkg.in/reform.v1/dialects/postgresql"
 )
+
+func TestPMMDumpCredentials(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name   string
+		params Params
+		want   []string
+	}{
+		{
+			name:   "cookie",
+			params: Params{Cookie: "session"},
+			want:   []string{"PMM_COOKIE=session"},
+		},
+		{
+			name:   "token",
+			params: Params{Token: "glsa_token"},
+			want:   []string{"PMM_TOKEN=glsa_token"},
+		},
+		{
+			name:   "basic auth",
+			params: Params{User: "admin", Password: "secret"},
+			want:   []string{"PMM_USER=admin", "PMM_PASS=secret"},
+		},
+		{
+			name:   "encryption",
+			params: Params{Cookie: "session", EnableEncryption: true, EncryptionPassword: "Password1!"},
+			want:   []string{"PMM_COOKIE=session", "PMM_DUMP_PASS=Password1!"},
+		},
+		{
+			name:   "password without encryption",
+			params: Params{Cookie: "session", EncryptionPassword: "Password1!"},
+			want:   []string{"PMM_COOKIE=session"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tc.want, pmmDumpCredentials(&tc.params))
+		})
+	}
+}
+
+func TestPersistLogs(t *testing.T) {
+	t.Parallel()
+
+	const logs = "INF Exporting\nINF Password: Password1!\n"
+
+	for _, tc := range []struct {
+		name     string
+		password string
+		want     []string
+	}{
+		{
+			name:     "hides the encryption password",
+			password: "Password1!",
+			want:     []string{"INF Exporting", "INF Password: ***"},
+		},
+		{
+			name: "keeps logs of an unencrypted dump",
+			want: []string{"INF Exporting", "INF Password: Password1!"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			sqlDB, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				require.NoError(t, mock.ExpectationsWereMet())
+				mock.ExpectClose()
+				require.NoError(t, sqlDB.Close())
+			})
+			for i, line := range tc.want {
+				mock.ExpectExec(`INSERT INTO "dump_logs"`).
+					WithArgs("dump-id", uint32(i), line, false).
+					WillReturnResult(sqlmock.NewResult(0, 1))
+			}
+			mock.ExpectExec(`INSERT INTO "dump_logs"`).
+				WithArgs("dump-id", uint32(len(tc.want)), "", true).
+				WillReturnResult(sqlmock.NewResult(0, 1))
+
+			s := New(reform.NewDB(sqlDB, postgresql.Dialect, reform.NewPrintfLogger(t.Logf)), nil)
+
+			require.NoError(t, s.persistLogs("dump-id", strings.NewReader(logs), tc.password))
+		})
+	}
+}
 
 func Test_getDumpFilePath(t *testing.T) {
 	t.Parallel()
