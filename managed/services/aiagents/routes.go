@@ -19,6 +19,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 )
 
 // extraRoutes are the API parts that live in other files: RCA, discovery, identities, the token endpoint, evals.
@@ -31,6 +32,8 @@ func (s *Service) extraRoutes() []route {
 		{http.MethodGet, "oauth/metadata", func(w http.ResponseWriter, _ *http.Request, _ []string) {
 			writeJSON(w, http.StatusOK, s.OAuthMetadata())
 		}},
+		{http.MethodGet, "incidents", s.incidents},
+		{http.MethodGet, "observed", s.observed},
 		{http.MethodGet, "identities", s.listIdentities},
 		{http.MethodPost, "identities/*/adopt", s.adoptIdentity},
 		{http.MethodPost, "identities/*/reject", s.rejectIdentity},
@@ -105,4 +108,37 @@ func (s *Service) identityOf(agent string) any {
 		return nil
 	}
 	return ref
+}
+
+func (s *Service) incidents(w http.ResponseWriter, r *http.Request, _ []string) {
+	hours := 3.0
+	if v, err := strconv.ParseFloat(r.URL.Query().Get("hours"), 64); err == nil {
+		hours = v
+	}
+	var end time.Time
+	if v, err := strconv.ParseFloat(r.URL.Query().Get("end"), 64); err == nil && v > 0 {
+		end = fromEpoch(v)
+	}
+	res, err := s.Incidents(r.Context(), hours, end)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Service) observed(w http.ResponseWriter, r *http.Request, _ []string) {
+	days := 7
+	if v, err := strconv.Atoi(r.URL.Query().Get("days")); err == nil {
+		days = v
+	}
+	res, err := s.Observed(r.Context(), days)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	if res == nil {
+		res = []ObservedAgent{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"agents": res, "days": days})
 }
