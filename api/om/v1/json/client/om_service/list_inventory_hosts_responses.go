@@ -617,6 +617,22 @@ type ListInventoryHostsOKBodyHostsItems0 struct {
 	// uninstalling for the whole teardown even after its service is forgotten.
 	Uninstalling bool `json:"uninstalling,omitempty"`
 
+	// AgentElevation is how a host's pmm-agent can become root to manage MongoDB, as the
+	// capability probe measured it. Only ROOT and SUDO_ALL can; the rest cannot, and
+	// UNSPECIFIED is a node whose elevation has not been measured yet.
+	//
+	//  - AGENT_ELEVATION_ROOT: The agent already runs as root.
+	//  - AGENT_ELEVATION_SUDO_ALL: The agent may sudo any command without a password.
+	//  - AGENT_ELEVATION_SUDO_LIMITED: The agent may sudo only specific commands, which is not the access Operations needs.
+	//  - AGENT_ELEVATION_NO_NEW_PRIVILEGES: The agent runs under NoNewPrivileges, so nothing it runs can gain root.
+	//  - AGENT_ELEVATION_NONE: No elevation path exists.
+	// Enum: ["AGENT_ELEVATION_UNSPECIFIED","AGENT_ELEVATION_ROOT","AGENT_ELEVATION_SUDO_ALL","AGENT_ELEVATION_SUDO_LIMITED","AGENT_ELEVATION_NO_NEW_PRIVILEGES","AGENT_ELEVATION_NONE"]
+	AgentElevation *string `json:"agent_elevation,omitempty"`
+
+	// The agent's own username, for the sudoers rule an operator adds when it cannot elevate.
+	// Unset when the elevation was not measured or the probe read no valid username.
+	AgentUser *string `json:"agent_user,omitempty"`
+
 	// executor
 	Executor *ListInventoryHostsOKBodyHostsItems0Executor `json:"executor,omitempty"`
 
@@ -633,6 +649,10 @@ func (o *ListInventoryHostsOKBodyHostsItems0) Validate(formats strfmt.Registry) 
 	}
 
 	if err := o.validateServices(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateAgentElevation(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -705,6 +725,60 @@ func (o *ListInventoryHostsOKBodyHostsItems0) validateServices(formats strfmt.Re
 			}
 		}
 
+	}
+
+	return nil
+}
+
+var listInventoryHostsOkBodyHostsItems0TypeAgentElevationPropEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["AGENT_ELEVATION_UNSPECIFIED","AGENT_ELEVATION_ROOT","AGENT_ELEVATION_SUDO_ALL","AGENT_ELEVATION_SUDO_LIMITED","AGENT_ELEVATION_NO_NEW_PRIVILEGES","AGENT_ELEVATION_NONE"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		listInventoryHostsOkBodyHostsItems0TypeAgentElevationPropEnum = append(listInventoryHostsOkBodyHostsItems0TypeAgentElevationPropEnum, v)
+	}
+}
+
+const (
+
+	// ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONUNSPECIFIED captures enum value "AGENT_ELEVATION_UNSPECIFIED"
+	ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONUNSPECIFIED string = "AGENT_ELEVATION_UNSPECIFIED"
+
+	// ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONROOT captures enum value "AGENT_ELEVATION_ROOT"
+	ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONROOT string = "AGENT_ELEVATION_ROOT"
+
+	// ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONSUDOALL captures enum value "AGENT_ELEVATION_SUDO_ALL"
+	ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONSUDOALL string = "AGENT_ELEVATION_SUDO_ALL"
+
+	// ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONSUDOLIMITED captures enum value "AGENT_ELEVATION_SUDO_LIMITED"
+	ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONSUDOLIMITED string = "AGENT_ELEVATION_SUDO_LIMITED"
+
+	// ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONNONEWPRIVILEGES captures enum value "AGENT_ELEVATION_NO_NEW_PRIVILEGES"
+	ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONNONEWPRIVILEGES string = "AGENT_ELEVATION_NO_NEW_PRIVILEGES"
+
+	// ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONNONE captures enum value "AGENT_ELEVATION_NONE"
+	ListInventoryHostsOKBodyHostsItems0AgentElevationAGENTELEVATIONNONE string = "AGENT_ELEVATION_NONE"
+)
+
+// prop value enum
+func (o *ListInventoryHostsOKBodyHostsItems0) validateAgentElevationEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, listInventoryHostsOkBodyHostsItems0TypeAgentElevationPropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *ListInventoryHostsOKBodyHostsItems0) validateAgentElevation(formats strfmt.Registry) error {
+	if swag.IsZero(o.AgentElevation) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := o.validateAgentElevationEnum("agent_elevation", "body", *o.AgentElevation); err != nil {
+		return err
 	}
 
 	return nil
