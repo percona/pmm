@@ -21,11 +21,8 @@ import messenger from 'lib/messenger';
 import { useSettings, useFrontendSettings } from 'hooks/api/useSettings';
 import { useServiceTypes } from 'hooks/api/useServices';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  USER_INFO_QUERY_KEY,
-  USER_PREFERENCES_QUERY_KEY,
-} from 'hooks/api/useUser';
-import { STARRED_DASHBOARDS_QUERY_KEY } from 'hooks/api/useStarredDashboards';
+import { USER_PREFERENCES_QUERY_KEY } from 'hooks/api/useUser';
+import { refreshStarredDashboards } from 'hooks/api/useStarredDashboards';
 import { isGrafanaLoginPath } from 'contexts/auth/auth.clientSession';
 import { handleGrafanaUserLoggedOut } from 'contexts/auth/auth.grafanaLogout';
 
@@ -164,13 +161,7 @@ export const GrafanaProvider: FC<PropsWithChildren> = ({ children }) => {
 
     messenger.addListener({
       type: 'DASHBOARD_STARS_CHANGED',
-      onMessage: () => {
-        queryClient.invalidateQueries({
-          queryKey: STARRED_DASHBOARDS_QUERY_KEY,
-        });
-        // Merging the new star into a stale order would undo a reorder made in another tab.
-        queryClient.invalidateQueries({ queryKey: USER_INFO_QUERY_KEY });
-      },
+      onMessage: () => refreshStarredDashboards(queryClient),
     });
 
     // Cleanup once provider unmounts

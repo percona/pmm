@@ -4,7 +4,12 @@ import type { StarredDashboard } from 'types/dashboards.types';
 import type { UserInfo } from 'types/user.types';
 import { TEST_USER_ADMIN } from 'utils/testStubs';
 import { wrapWithQueryProvider } from 'utils/testUtils';
-import { useOrderedStarredDashboards } from './useStarredDashboards';
+import {
+  refreshStarredDashboards,
+  STARRED_DASHBOARDS_QUERY_KEY,
+  useOrderedStarredDashboards,
+} from './useStarredDashboards';
+import { USER_INFO_QUERY_KEY } from './useUser';
 
 const { getStarredDashboards, getUserInfo, updateUserInfo } = vi.hoisted(
   () => ({
@@ -207,5 +212,19 @@ describe('useOrderedStarredDashboards', () => {
     });
 
     expect(updateUserInfo).toHaveBeenCalledOnce();
+  });
+});
+
+describe('refreshStarredDashboards', () => {
+  it('reloads the saved order together with the stars', async () => {
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    await refreshStarredDashboards(client);
+
+    expect(invalidate.mock.calls).toEqual([
+      [{ queryKey: STARRED_DASHBOARDS_QUERY_KEY }],
+      [{ queryKey: USER_INFO_QUERY_KEY }],
+    ]);
   });
 });

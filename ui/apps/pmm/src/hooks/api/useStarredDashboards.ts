@@ -1,8 +1,12 @@
-import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useQuery,
+  type UseQueryOptions,
+} from '@tanstack/react-query';
 import { getStarredDashboards } from 'api/dashboards';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { StarredDashboard } from 'types/dashboards.types';
-import { useUpdateUserInfo, useUserInfo } from './useUser';
+import { USER_INFO_QUERY_KEY, useUpdateUserInfo, useUserInfo } from './useUser';
 
 export const STARRED_DASHBOARDS_QUERY_KEY = ['dashboards:starred'];
 
@@ -14,6 +18,14 @@ export const useStarredDashboards = (
     queryFn: () => getStarredDashboards(),
     ...options,
   });
+
+// Reloads the order with the stars: merging a star change into a stale order
+// would undo a reorder made in another tab.
+export const refreshStarredDashboards = (queryClient: QueryClient) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: STARRED_DASHBOARDS_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: USER_INFO_QUERY_KEY }),
+  ]);
 
 // Sorts the dashboards by the UIDs' order; those it lacks go last, as they came.
 const inOrder = (dashboards: StarredDashboard[], order: string[]) => {
