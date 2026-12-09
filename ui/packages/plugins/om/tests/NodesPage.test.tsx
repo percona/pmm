@@ -359,6 +359,45 @@ describe('NodesPage', () => {
     expect(within(row).queryByText('Needs attention')).toBeNull();
   });
 
+  it('calls a healthy monitored member Ready, not a non-target', () => {
+    renderPage([
+      host({
+        services: [managedService()],
+        automation_eligible: false,
+        automation_blocked_by_design: true,
+        automation_blocked_reasons: [
+          'a MongoDB service is already registered on this node',
+        ],
+      }),
+    ]);
+
+    const row = rowFor('node00');
+    expect(within(row).getByText('Ready')).toBeInTheDocument();
+    expect(within(row).queryByText('Not a target')).toBeNull();
+  });
+
+  it('does not call a monitored member with failing scans Ready', () => {
+    renderPage([
+      host({
+        services: [managedService()],
+        automation_eligible: false,
+        automation_blocked_by_design: true,
+        automation_blocked_reasons: [
+          'a MongoDB service is already registered on this node',
+        ],
+        freshness: {
+          consecutive_failures: 3,
+          failing_since: '2026-10-06T09:00:00Z',
+          last_error: 'host is not reachable',
+        },
+      }),
+    ]);
+
+    const row = rowFor('node00');
+    expect(within(row).queryByText('Ready')).toBeNull();
+    expect(within(row).getByText('Not a target')).toBeInTheDocument();
+  });
+
   it('still says needs attention when the block is a fault', () => {
     renderPage([
       host({
