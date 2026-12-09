@@ -1133,6 +1133,23 @@ describe('NodesPage', () => {
       );
     });
 
+    it('stays enabled when a selected node only needs root', () => {
+      renderPage([
+        host({
+          node_id: 'n1',
+          name: 'node00',
+          automation_eligible: false,
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      selectRows('node00');
+
+      expect(bulkInstall()).toBeEnabled();
+      fireEvent.click(bulkInstall());
+      expect(currentLocation()).toBe('/nodes/install?nodes=n1');
+    });
+
     it('is the only bulk Install: the selection bar has none', () => {
       renderPage(nodes(3));
 
