@@ -206,6 +206,8 @@ else
     # the environment that supervisord and its children are started with.
     (
         export POSTGRES_DATA_DIR POSTGRES_OLD_DATA_DIR POSTGRES_PASSWORD_FILE POSTGRES_BIN_DIR
+        # pg_ctl stops waiting after 60 s by default, which a checkpoint or crash recovery on slow storage can exceed.
+        export PGCTLTIMEOUT=600
         bash /opt/ansible/roles/postgres/files/postgres-migration
         bash /opt/ansible/roles/postgres/files/postgres-extensions
     )
