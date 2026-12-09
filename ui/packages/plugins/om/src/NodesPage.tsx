@@ -60,6 +60,7 @@ import { ScanProgress } from './components/ScanProgress';
 import { NotOnboardedDialog } from './components/NotOnboardedDialog';
 import { OmHeader } from './components/OmHeader';
 import { ScanFailureDetail } from './components/ScanFailureDetail';
+import { ElevationFix, needsElevationFix } from './components/ElevationFix';
 import { Unavailable } from './components/Unavailable';
 import { formatCompactDuration, pluralize } from './format';
 import {
@@ -670,6 +671,23 @@ const HostDetail = ({ row }: { row: OmHostRow }) => {
           </Stack>
         )}
       </Box>
+      {needsElevationFix(row.agent_elevation) && !row.is_pmm_server_node && (
+        <Box>
+          <Typography variant="subtitle2" gutterBottom color="warning.main">
+            Automation access
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            This node's pmm-agent cannot gain the root access Operations needs
+            to install and manage MongoDB. Grant it, then Scan the node to
+            re-check.
+          </Typography>
+          <ElevationFix
+            host={row.name}
+            user={row.agent_user}
+            elevation={row.agent_elevation}
+          />
+        </Box>
+      )}
       {row.unregistered_mongods.length > 0 && (
         <Box>
           <Typography variant="subtitle2" gutterBottom color="warning.main">

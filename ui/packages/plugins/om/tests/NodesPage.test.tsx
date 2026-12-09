@@ -29,6 +29,7 @@ import { browserTimezone } from '@pmm-extensions/framework';
 import { OmApiError } from '../src/api';
 import { NodesPage } from '../src/NodesPage';
 import { ADMIN_REQUIRED } from '../src/components/AdminAction';
+import { sudoersCommand } from '../src/components/ElevationFix';
 import { asReadOnlyReader } from './auth';
 import type {
   OmInventoryHost,
@@ -612,6 +613,37 @@ describe('NodesPage', () => {
       'href',
       expect.stringMatching(/\/automations\?tab=scans$/)
     );
+  });
+
+  describe('a node whose agent cannot elevate', () => {
+    const expand = (name: string) =>
+      fireEvent.click(
+        within(rowFor(name)).getByRole('button', { name: /expand/i })
+      );
+
+    it('offers the sudoers drop-in in the expanded row, naming the agent user', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          automation_blocked_reasons: [
+            "this node's pmm-agent cannot gain the root access Operations needs to manage MongoDB",
+          ],
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+          agent_user: 'pmm',
+        }),
+      ]);
+      expand('node00');
+
+      expect(screen.getByText('Automation access')).toBeInTheDocument();
+      expect(screen.getByRole('textbox')).toHaveValue(sudoersCommand('pmm'));
+    });
+
+    it('does not offer it for an eligible node', () => {
+      renderPage([host({ agent_elevation: 'AGENT_ELEVATION_ROOT' })]);
+      expand('node00');
+
+      expect(screen.queryByText('Automation access')).toBeNull();
+    });
   });
 
   describe('a node whose scans are failing', () => {
