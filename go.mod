@@ -34,6 +34,7 @@ require (
 	github.com/go-openapi/validate v1.0.1
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/gogo/status v1.1.1
+	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/gomodule/redigo v1.9.2
 	github.com/google/go-cmp v0.7.0
@@ -209,7 +210,6 @@ require (
 	github.com/gofrs/flock v0.13.1 // indirect
 	github.com/gogo/googleapis v0.0.0-20180223154316-0cd9801be74a // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
-	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
 	github.com/golang-sql/civil v0.0.0-20220223132316-b832511892a9 // indirect
 	github.com/golang-sql/sqlexp v0.1.0 // indirect
 	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
