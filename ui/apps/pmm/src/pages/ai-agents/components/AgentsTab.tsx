@@ -7,6 +7,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
+import Link from '@mui/material/Link';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Menu from '@mui/material/Menu';
@@ -29,6 +30,7 @@ import {
   useGovernedAgents,
 } from 'hooks/api/useAiGovernance';
 import { useTableUrlState } from 'hooks/utils/useTableUrlState';
+import { aiAgentDetailsUrl } from 'lib/constants';
 import { enqueueSnackbar } from 'notistack';
 import { type FC, useCallback, useMemo, useState } from 'react';
 import {
@@ -248,9 +250,14 @@ export const AgentsTab: FC = () => {
         header: Messages.agents.columns.name,
         Cell: ({ row: { original } }) => (
           <Stack>
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            <Link
+              href={aiAgentDetailsUrl(original.name)}
+              variant="body2"
+              sx={{ fontWeight: 600 }}
+              data-testid={`ai-agent-details-${original.name}`}
+            >
               {original.name}
-            </Typography>
+            </Link>
             {!original.hasLlmKey && (
               <Typography variant="caption" color="text.secondary">
                 {Messages.agents.noLlmKey}

@@ -294,6 +294,16 @@ describe('AiAgentsPage', () => {
       'href',
       '/graph/d/ai-agent-llm'
     );
+    expect(
+      screen.getByRole('link', { name: 'Claude Code usage' })
+    ).toHaveAttribute('href', '/graph/d/claude-code-usage');
+    // each agent opens its own details dashboard
+    expect(
+      await screen.findByTestId('ai-agent-details-sql-analyst')
+    ).toHaveAttribute(
+      'href',
+      '/graph/d/ai-agent-details?var-agent=sql-analyst'
+    );
   });
 
   it('blocks an agent and reloads the list', async () => {

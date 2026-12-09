@@ -32,7 +32,11 @@ export const AI_AGENTS_DASHBOARDS = [
   { uid: 'ai-agents-overview', title: 'AI agents overview' },
   { uid: 'ai-agent-sql', title: 'Agent SQL' },
   { uid: 'ai-agent-llm', title: 'Agent LLM' },
+  { uid: 'ai-agent-details', title: 'Agent details' },
+  { uid: 'claude-code-usage', title: 'Claude Code usage' },
 ];
+export const aiAgentDetailsUrl = (agent: string) =>
+  `/graph/d/ai-agent-details?var-agent=${encodeURIComponent(agent)}`;
 export const PMM_HELP_PATH = `${PMM_NEW_NAV_PATH}/help`;
 export const PMM_NEW_NAV_UPDATES_PATH = `${PMM_NEW_NAV_PATH}/updates`;
 export const PMM_SUPPORT_URL = 'https://per.co.na/pmm_documentation';
