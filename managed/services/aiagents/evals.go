@@ -39,7 +39,7 @@ const (
 	changeInterval     = 20 * time.Second
 	latestScoresMaxAge = 5 * time.Minute
 	evalQueryTimeout   = 10 * time.Second
-	recallQueryTimeout = 50 * time.Second
+	recallQueryTimeout = 20 * time.Second
 )
 
 // EvalsConfig says what the evals look at. Recall is off until a probe is configured, since it needs a vector table
@@ -448,16 +448,28 @@ func (s *Service) recallEvalOnce(ctx context.Context) (string, error) {
 	if n <= 0 {
 		n = 20
 	}
-	// The "+ 0" keeps the planner from using the vector index, so the second list is the exact top 10.
-	q := fmt.Sprintf(`SELECT
-  (SELECT string_agg(d.id::text, ',') FROM (SELECT id FROM %[1]s ORDER BY %[2]s <=> q.e LIMIT 10) d),
-  (SELECT string_agg(d.id::text, ',') FROM (SELECT id FROM %[1]s ORDER BY (%[2]s <=> q.e) + 0 LIMIT 10) d)
-FROM (SELECT %[4]s AS e FROM %[3]s WHERE %[4]s IS NOT NULL ORDER BY id LIMIT %[5]d) q`,
-		p.Table, p.Column, p.QuestionsTable, p.QuestionsColumn, n)
-	// exact neighbours scan the whole table once per question, so this one gets most of the interval
-	res, err := s.evalExecTimeout(ctx, recallQueryTimeout, p.Database, q, true)
+	questions, err := s.evalExec(ctx, p.Database, fmt.Sprintf(
+		`SELECT %[2]s::text FROM %[1]s WHERE %[2]s IS NOT NULL ORDER BY id LIMIT %[3]d`, p.QuestionsTable, p.QuestionsColumn, n), true)
 	if err != nil {
 		return "", err
+	}
+	// One statement per question (an HNSW scan rescanned with a per-row embedding returns wrong neighbours); "+ 0" keeps
+	// the exact list off the index.
+	q := fmt.Sprintf(`SELECT
+  (SELECT string_agg(d.id::text, ',') FROM (SELECT id FROM %[1]s ORDER BY %[2]s <=> $1::vector LIMIT 10) d),
+  (SELECT string_agg(d.id::text, ',') FROM (SELECT id FROM %[1]s ORDER BY (%[2]s <=> $1::vector) + 0 LIMIT 10) d),
+  current_setting('hnsw.ef_search', true)`,
+		p.Table, p.Column)
+	res := &ExecResult{}
+	for _, row := range questions.Rows {
+		if len(row) == 0 {
+			continue
+		}
+		r, err := s.evalExecTimeout(ctx, recallQueryTimeout, p.Database, q, true, cellString(row[0]))
+		if err != nil {
+			return "", err
+		}
+		res.Rows = append(res.Rows, r.Rows...)
 	}
 	var sum float64
 	for _, row := range res.Rows {
@@ -477,9 +489,10 @@ FROM (SELECT %[4]s AS e FROM %[3]s WHERE %[4]s IS NOT NULL ORDER BY id LIMIT %[5
 		return "recall@10 None", nil
 	}
 	recall := math.Round(sum/float64(len(res.Rows))*10000) / 10000
+	// the setting exists only once pgvector is loaded in the session, so it is read in the same statement
 	ef := -1
-	if r, err := s.evalExec(ctx, p.Database, "SHOW hnsw.ef_search", false); err == nil && len(r.Rows) > 0 {
-		if v, err := strconv.Atoi(cellString(r.Rows[0][0])); err == nil {
+	if len(res.Rows[0]) > 2 {
+		if v, err := strconv.Atoi(cellString(res.Rows[0][2])); err == nil {
 			ef = v
 		}
 	}
