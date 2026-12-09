@@ -20,6 +20,7 @@ import { useState } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BootstrapPage } from '../src/BootstrapPage';
+import { sudoersCommand } from '../src/components/ElevationFix';
 import type { OmHostBootstrapAccepted, OmInventoryHost } from '../src/types';
 
 const host = (i: number): OmInventoryHost => ({
@@ -64,7 +65,10 @@ const hostsState: { data: OmInventoryHost[]; isError: boolean } = {
 /** What the wizard actually asked for, so a test can assert the request itself. */
 const triggerCalls: Record<string, unknown>[] = [];
 
-const { enqueueSnackbar } = vi.hoisted(() => ({ enqueueSnackbar: vi.fn() }));
+const { enqueueSnackbar, refreshHosts } = vi.hoisted(() => ({
+  enqueueSnackbar: vi.fn(),
+  refreshHosts: vi.fn(),
+}));
 vi.mock('notistack', () => ({ enqueueSnackbar }));
 
 vi.mock('../src/inventoryHooks', () => ({
@@ -74,6 +78,7 @@ vi.mock('../src/inventoryHooks', () => ({
     isError: hostsState.isError,
     error: hostsState.isError ? new Error('refresh failed') : null,
   }),
+  useRefreshInventory: () => ({ refreshHosts, isPending: false }),
   // Keeps the accepted run as `data`, re-rendering like useMutation does.
   useTriggerHostBootstrap: () => {
     const [data, setData] = useState<OmHostBootstrapAccepted>();
@@ -367,6 +372,25 @@ describe('BootstrapPage step 1 preconditions', () => {
     expect(
       screen.getByText(/1 selected node cannot be installed onto/)
     ).toBeInTheDocument();
+  });
+
+  it('offers the sudoers fix and a re-scan for a node that only needs root', () => {
+    refreshHosts.mockClear();
+    blocked({
+      automation_eligible: false,
+      agent_elevation: 'AGENT_ELEVATION_NONE',
+      agent_user: 'pmm',
+    });
+
+    renderStep1();
+
+    expect(screen.getByRole('button', { name: 'Configure' })).toBeDisabled();
+    // The in-wizard remediation, not the "fix it on the node and come back" refusal.
+    expect(screen.queryByText(/cannot be installed onto/)).toBeNull();
+    expect(screen.getByRole('textbox')).toHaveValue(sudoersCommand('pmm'));
+
+    fireEvent.click(screen.getByRole('button', { name: /Re-scan/ }));
+    expect(refreshHosts).toHaveBeenCalledWith(['node-1']);
   });
 
   it('blocks Configure when the selected nodes share no MongoDB version', () => {
