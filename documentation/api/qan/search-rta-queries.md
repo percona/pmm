@@ -270,6 +270,7 @@ RTA lists at most 1000 PostgreSQL sessions per collection, longest-running first
 | `queries[].postgresql_payload.query_text_truncated` | boolean | `query_text` is cut at `track_activity_query_size` bytes (1024 by default) |
 | `queries[].postgresql_payload.blocked_status` | string | `BLOCKED_STATUS_BLOCKED` while the session, or one of its parallel workers, waits for a heavyweight lock, otherwise `BLOCKED_STATUS_NOT_BLOCKED`. `BLOCKED_STATUS_UNSPECIFIED` when a session in a lock cycle did not fit the limit |
 | `queries[].postgresql_payload.blocked_by` | array | Sessions holding up this one, ordered by process ID. Same fields as `my_sql_payload.blocked_by[]` except `blocking_lock_mode` |
+| `queries[].postgresql_payload.blocked_by[].awaited` | boolean | Whether this session waits for the blocking session's transaction to end, which makes that session, not the head of the chain, the one holding it up |
 
 #### Read `my_sql_payload` fields
 

@@ -177,10 +177,21 @@ export const blockingRoots = (
   blockers: BlockingTransaction[]
 ): BlockingTransaction[] => blockers.filter((blocker) => blocker.root);
 
+// Blockers whose transaction the statement waits for, as PostgreSQL reports them; the head of their chain only
+// holds them up, while a blocker merely queued ahead is not one.
+export const awaitedBlockers = (
+  blockers: BlockingTransaction[]
+): BlockingTransaction[] => blockers.filter((blocker) => blocker.awaited);
+
 // Shared by the table chip, CSV column and details pane so they agree on who is to blame.
 export const soleBlockerOf = (
   blockers: BlockingTransaction[]
 ): BlockingTransaction | undefined => {
+  const awaited = awaitedBlockers(blockers);
+  if (awaited.length === 1) {
+    return awaited[0];
+  }
+
   // Named even when itself waiting: a lone non-root blocker is a lock chain, not a cycle.
   if (blockers.length === 1) {
     return blockers[0];
@@ -195,6 +206,11 @@ export const soleBlockerOf = (
 // Shared by the table chip and the details pane so they quote the same number; non-roots are
 // queued behind the roots.
 export const culpritCountOf = (blockers: BlockingTransaction[]): number => {
+  const awaited = awaitedBlockers(blockers);
+  if (awaited.length > 0) {
+    return awaited.length;
+  }
+
   const roots = blockingRoots(blockers);
 
   return roots.length > 1 ? roots.length : blockers.length;

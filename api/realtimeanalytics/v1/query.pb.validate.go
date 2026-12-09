@@ -272,6 +272,8 @@ func (m *BlockingTransaction) validate(all bool) error {
 
 	// no validation rules for BlockingQueryTruncated
 
+	// no validation rules for Awaited
+
 	if len(errors) > 0 {
 		return BlockingTransactionMultiError(errors)
 	}
