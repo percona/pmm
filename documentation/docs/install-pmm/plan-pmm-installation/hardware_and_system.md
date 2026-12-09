@@ -48,6 +48,7 @@ Adjust storage calculations based on your data retention period and the number o
 - **Base formula**: `nodes × retention_period_in_weeks × 1 GB`
 - **Quick estimate**: for the default 30-day retention period, use the formula `number_of_nodes x 4 GB`
 - **High-precision monitoring**: increase estimates by 20-50% when using 1-second collection intervals
+- **MongoDB 8.3**: increase estimates by about 20-25% for each MongoDB 8.3 service, because 8.3 reports more metrics than 8.0
 
 ### Storage optimization
 
