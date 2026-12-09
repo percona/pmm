@@ -28,7 +28,8 @@ import (
 	"github.com/percona/pmm/managed/models"
 )
 
-// Services that are part of the stack itself, not agents; "seed" loads the demo's help center.
+// Services that are part of the stack itself, not agents; "seed" loads the demo's help center. Any service named
+// llm-gateway* is left out too: a LiteLLM proxy writes GenAI client spans for the calls it forwards.
 var notAgents = []string{"llm-gateway", "pmm-agent-governance", "agent-platform", "seed"}
 
 // The scripted demo agents the governed ones replaced.
@@ -46,7 +47,7 @@ SELECT ServiceName AS name, 'traces' AS source, count() AS events,
 FROM otel.otel_traces
 WHERE Timestamp > now() - INTERVAL {days} DAY
   AND (SpanName LIKE 'invoke_agent%' OR SpanAttributes['gen_ai.operation.name'] != '')
-  AND ServiceName NOT IN {exclude}
+  AND ServiceName NOT IN {exclude} AND NOT startsWith(ServiceName, 'llm-gateway')
 GROUP BY name`
 
 const observedMetricsSQL = `
@@ -55,7 +56,7 @@ SELECT ServiceName AS name, 'metrics' AS source, count() AS events,
        if(countIf(MetricName LIKE 'claude_code.%') > 0, 'Claude Code', 'OpenTelemetry GenAI metrics') AS kind
 FROM otel.otel_metrics_sum
 WHERE TimeUnix > now() - INTERVAL {days} DAY AND (MetricName LIKE 'claude_code.%' OR MetricName LIKE 'gen_ai.%')
-  AND ServiceName NOT IN {exclude}
+  AND ServiceName NOT IN {exclude} AND NOT startsWith(ServiceName, 'llm-gateway')
 GROUP BY name`
 
 const observedQANSQL = `
