@@ -562,6 +562,10 @@ export interface OmInventoryHost {
    * major.minor and oldest first. Empty when it installs none there.
    */
   supported_mongodb_versions: string[];
+  /** How this node's pmm-agent can become root; absent when the scan did not measure it. */
+  agent_elevation?: OmAgentElevation | null;
+  /** The OS user this node's pmm-agent runs as, when measured. */
+  agent_user?: string | null;
 }
 
 /** Whether a host can fetch packages, and why not when it cannot. */
