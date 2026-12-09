@@ -132,7 +132,7 @@ func (x StartActionRequest_RestartSystemServiceParams_SystemService) Number() pr
 
 // Deprecated: Use StartActionRequest_RestartSystemServiceParams_SystemService.Descriptor instead.
 func (StartActionRequest_RestartSystemServiceParams_SystemService) EnumDescriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{14, 20, 0}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{14, 21, 0}
 }
 
 // TextFiles contains files which can be used to connect to DB (certificates, keys and etc).
@@ -1023,6 +1023,7 @@ type StartActionRequest struct {
 	//	*StartActionRequest_MongodbQueryGetcmdlineoptsParams
 	//	*StartActionRequest_MongodbQueryReplsetgetstatusParams
 	//	*StartActionRequest_MongodbQueryGetdiagnosticdataParams
+	//	*StartActionRequest_PostgresqlExecuteParams
 	//	*StartActionRequest_RestartSysServiceParams
 	Params        isStartActionRequest_Params `protobuf_oneof:"params"`
 	unknownFields protoimpl.UnknownFields
@@ -1260,6 +1261,15 @@ func (x *StartActionRequest) GetMongodbQueryGetdiagnosticdataParams() *StartActi
 	return nil
 }
 
+func (x *StartActionRequest) GetPostgresqlExecuteParams() *StartActionRequest_PostgreSQLExecuteParams {
+	if x != nil {
+		if x, ok := x.Params.(*StartActionRequest_PostgresqlExecuteParams); ok {
+			return x.PostgresqlExecuteParams
+		}
+	}
+	return nil
+}
+
 func (x *StartActionRequest) GetRestartSysServiceParams() *StartActionRequest_RestartSystemServiceParams {
 	if x != nil {
 		if x, ok := x.Params.(*StartActionRequest_RestartSysServiceParams); ok {
@@ -1353,6 +1363,10 @@ type StartActionRequest_MongodbQueryGetdiagnosticdataParams struct {
 	MongodbQueryGetdiagnosticdataParams *StartActionRequest_MongoDBQueryGetDiagnosticDataParams `protobuf:"bytes,29,opt,name=mongodb_query_getdiagnosticdata_params,json=mongodbQueryGetdiagnosticdataParams,proto3,oneof"`
 }
 
+type StartActionRequest_PostgresqlExecuteParams struct {
+	PostgresqlExecuteParams *StartActionRequest_PostgreSQLExecuteParams `protobuf:"bytes,30,opt,name=postgresql_execute_params,json=postgresqlExecuteParams,proto3,oneof"`
+}
+
 type StartActionRequest_RestartSysServiceParams struct {
 	RestartSysServiceParams *StartActionRequest_RestartSystemServiceParams `protobuf:"bytes,50,opt,name=restart_sys_service_params,json=restartSysServiceParams,proto3,oneof"`
 }
@@ -1396,6 +1410,8 @@ func (*StartActionRequest_MongodbQueryGetcmdlineoptsParams) isStartActionRequest
 func (*StartActionRequest_MongodbQueryReplsetgetstatusParams) isStartActionRequest_Params() {}
 
 func (*StartActionRequest_MongodbQueryGetdiagnosticdataParams) isStartActionRequest_Params() {}
+
+func (*StartActionRequest_PostgresqlExecuteParams) isStartActionRequest_Params() {}
 
 func (*StartActionRequest_RestartSysServiceParams) isStartActionRequest_Params() {}
 
@@ -5278,6 +5294,124 @@ func (x *StartActionRequest_MongoDBQueryGetDiagnosticDataParams) GetTextFiles() 
 	return nil
 }
 
+// PostgreSQLExecuteParams describes PostgreSQL execute action parameters: one statement of any kind.
+type StartActionRequest_PostgreSQLExecuteParams struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// DSN for the service. May contain connection (dial) timeout.
+	Dsn string `protobuf:"bytes,1,opt,name=dsn,proto3" json:"dsn,omitempty"`
+	// Contains files and their contents which can be used in DSN.
+	TlsFiles *TextFiles `protobuf:"bytes,2,opt,name=tls_files,json=tlsFiles,proto3" json:"tls_files,omitempty"`
+	// TLS certificate wont be verified.
+	TlsSkipVerify bool `protobuf:"varint,3,opt,name=tls_skip_verify,json=tlsSkipVerify,proto3" json:"tls_skip_verify,omitempty"`
+	// A single SQL statement; $n placeholders take their values from args.
+	Statement string `protobuf:"bytes,4,opt,name=statement,proto3" json:"statement,omitempty"`
+	// Text values of the statement's $n placeholders.
+	Args []string `protobuf:"bytes,5,rep,name=args,proto3" json:"args,omitempty"`
+	// Run the statement in a read-only transaction.
+	ReadOnly bool `protobuf:"varint,6,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
+	// Run the statement outside a transaction block, as CREATE INDEX CONCURRENTLY needs.
+	Autocommit bool `protobuf:"varint,7,opt,name=autocommit,proto3" json:"autocommit,omitempty"`
+	// Statement timeout. If zero or absent, the server's setting applies.
+	StatementTimeout *durationpb.Duration `protobuf:"bytes,8,opt,name=statement_timeout,json=statementTimeout,proto3" json:"statement_timeout,omitempty"`
+	// Maximum number of rows returned. If zero, 100.
+	MaxRows       uint32 `protobuf:"varint,9,opt,name=max_rows,json=maxRows,proto3" json:"max_rows,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) Reset() {
+	*x = StartActionRequest_PostgreSQLExecuteParams{}
+	mi := &file_agent_v1_agent_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartActionRequest_PostgreSQLExecuteParams) ProtoMessage() {}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartActionRequest_PostgreSQLExecuteParams.ProtoReflect.Descriptor instead.
+func (*StartActionRequest_PostgreSQLExecuteParams) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{14, 20}
+}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) GetDsn() string {
+	if x != nil {
+		return x.Dsn
+	}
+	return ""
+}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) GetTlsFiles() *TextFiles {
+	if x != nil {
+		return x.TlsFiles
+	}
+	return nil
+}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) GetTlsSkipVerify() bool {
+	if x != nil {
+		return x.TlsSkipVerify
+	}
+	return false
+}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) GetStatement() string {
+	if x != nil {
+		return x.Statement
+	}
+	return ""
+}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) GetArgs() []string {
+	if x != nil {
+		return x.Args
+	}
+	return nil
+}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) GetReadOnly() bool {
+	if x != nil {
+		return x.ReadOnly
+	}
+	return false
+}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) GetAutocommit() bool {
+	if x != nil {
+		return x.Autocommit
+	}
+	return false
+}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) GetStatementTimeout() *durationpb.Duration {
+	if x != nil {
+		return x.StatementTimeout
+	}
+	return nil
+}
+
+func (x *StartActionRequest_PostgreSQLExecuteParams) GetMaxRows() uint32 {
+	if x != nil {
+		return x.MaxRows
+	}
+	return 0
+}
+
 // RestartSystemServiceParams describes an action request to restart a systemctl service on a node.
 type StartActionRequest_RestartSystemServiceParams struct {
 	state         protoimpl.MessageState                                      `protogen:"open.v1"`
@@ -5288,7 +5422,7 @@ type StartActionRequest_RestartSystemServiceParams struct {
 
 func (x *StartActionRequest_RestartSystemServiceParams) Reset() {
 	*x = StartActionRequest_RestartSystemServiceParams{}
-	mi := &file_agent_v1_agent_proto_msgTypes[70]
+	mi := &file_agent_v1_agent_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5300,7 +5434,7 @@ func (x *StartActionRequest_RestartSystemServiceParams) String() string {
 func (*StartActionRequest_RestartSystemServiceParams) ProtoMessage() {}
 
 func (x *StartActionRequest_RestartSystemServiceParams) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[70]
+	mi := &file_agent_v1_agent_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5313,7 +5447,7 @@ func (x *StartActionRequest_RestartSystemServiceParams) ProtoReflect() protorefl
 
 // Deprecated: Use StartActionRequest_RestartSystemServiceParams.ProtoReflect.Descriptor instead.
 func (*StartActionRequest_RestartSystemServiceParams) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{14, 20}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{14, 21}
 }
 
 func (x *StartActionRequest_RestartSystemServiceParams) GetSystemService() StartActionRequest_RestartSystemServiceParams_SystemService {
@@ -5334,7 +5468,7 @@ type CheckConnectionResponse_Stats struct {
 
 func (x *CheckConnectionResponse_Stats) Reset() {
 	*x = CheckConnectionResponse_Stats{}
-	mi := &file_agent_v1_agent_proto_msgTypes[71]
+	mi := &file_agent_v1_agent_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5346,7 +5480,7 @@ func (x *CheckConnectionResponse_Stats) String() string {
 func (*CheckConnectionResponse_Stats) ProtoMessage() {}
 
 func (x *CheckConnectionResponse_Stats) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[71]
+	mi := &file_agent_v1_agent_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5398,7 +5532,7 @@ type StartJobRequest_MySQLBackup struct {
 
 func (x *StartJobRequest_MySQLBackup) Reset() {
 	*x = StartJobRequest_MySQLBackup{}
-	mi := &file_agent_v1_agent_proto_msgTypes[72]
+	mi := &file_agent_v1_agent_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5410,7 +5544,7 @@ func (x *StartJobRequest_MySQLBackup) String() string {
 func (*StartJobRequest_MySQLBackup) ProtoMessage() {}
 
 func (x *StartJobRequest_MySQLBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[72]
+	mi := &file_agent_v1_agent_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5522,7 +5656,7 @@ type StartJobRequest_MySQLRestoreBackup struct {
 
 func (x *StartJobRequest_MySQLRestoreBackup) Reset() {
 	*x = StartJobRequest_MySQLRestoreBackup{}
-	mi := &file_agent_v1_agent_proto_msgTypes[73]
+	mi := &file_agent_v1_agent_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5534,7 +5668,7 @@ func (x *StartJobRequest_MySQLRestoreBackup) String() string {
 func (*StartJobRequest_MySQLRestoreBackup) ProtoMessage() {}
 
 func (x *StartJobRequest_MySQLRestoreBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[73]
+	mi := &file_agent_v1_agent_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5627,7 +5761,7 @@ type StartJobRequest_MongoDBBackup struct {
 
 func (x *StartJobRequest_MongoDBBackup) Reset() {
 	*x = StartJobRequest_MongoDBBackup{}
-	mi := &file_agent_v1_agent_proto_msgTypes[74]
+	mi := &file_agent_v1_agent_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5639,7 +5773,7 @@ func (x *StartJobRequest_MongoDBBackup) String() string {
 func (*StartJobRequest_MongoDBBackup) ProtoMessage() {}
 
 func (x *StartJobRequest_MongoDBBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[74]
+	mi := &file_agent_v1_agent_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5768,7 +5902,7 @@ type StartJobRequest_MongoDBRestoreBackup struct {
 
 func (x *StartJobRequest_MongoDBRestoreBackup) Reset() {
 	*x = StartJobRequest_MongoDBRestoreBackup{}
-	mi := &file_agent_v1_agent_proto_msgTypes[75]
+	mi := &file_agent_v1_agent_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5780,7 +5914,7 @@ func (x *StartJobRequest_MongoDBRestoreBackup) String() string {
 func (*StartJobRequest_MongoDBRestoreBackup) ProtoMessage() {}
 
 func (x *StartJobRequest_MongoDBRestoreBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[75]
+	mi := &file_agent_v1_agent_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5891,7 +6025,7 @@ type JobResult_Error struct {
 
 func (x *JobResult_Error) Reset() {
 	*x = JobResult_Error{}
-	mi := &file_agent_v1_agent_proto_msgTypes[76]
+	mi := &file_agent_v1_agent_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5903,7 +6037,7 @@ func (x *JobResult_Error) String() string {
 func (*JobResult_Error) ProtoMessage() {}
 
 func (x *JobResult_Error) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[76]
+	mi := &file_agent_v1_agent_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5938,7 +6072,7 @@ type JobResult_MongoDBBackup struct {
 
 func (x *JobResult_MongoDBBackup) Reset() {
 	*x = JobResult_MongoDBBackup{}
-	mi := &file_agent_v1_agent_proto_msgTypes[77]
+	mi := &file_agent_v1_agent_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5950,7 +6084,7 @@ func (x *JobResult_MongoDBBackup) String() string {
 func (*JobResult_MongoDBBackup) ProtoMessage() {}
 
 func (x *JobResult_MongoDBBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[77]
+	mi := &file_agent_v1_agent_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5991,7 +6125,7 @@ type JobResult_MySQLBackup struct {
 
 func (x *JobResult_MySQLBackup) Reset() {
 	*x = JobResult_MySQLBackup{}
-	mi := &file_agent_v1_agent_proto_msgTypes[78]
+	mi := &file_agent_v1_agent_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6003,7 +6137,7 @@ func (x *JobResult_MySQLBackup) String() string {
 func (*JobResult_MySQLBackup) ProtoMessage() {}
 
 func (x *JobResult_MySQLBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[78]
+	mi := &file_agent_v1_agent_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6035,7 +6169,7 @@ type JobResult_MySQLRestoreBackup struct {
 
 func (x *JobResult_MySQLRestoreBackup) Reset() {
 	*x = JobResult_MySQLRestoreBackup{}
-	mi := &file_agent_v1_agent_proto_msgTypes[79]
+	mi := &file_agent_v1_agent_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6047,7 +6181,7 @@ func (x *JobResult_MySQLRestoreBackup) String() string {
 func (*JobResult_MySQLRestoreBackup) ProtoMessage() {}
 
 func (x *JobResult_MySQLRestoreBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[79]
+	mi := &file_agent_v1_agent_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6072,7 +6206,7 @@ type JobResult_MongoDBRestoreBackup struct {
 
 func (x *JobResult_MongoDBRestoreBackup) Reset() {
 	*x = JobResult_MongoDBRestoreBackup{}
-	mi := &file_agent_v1_agent_proto_msgTypes[80]
+	mi := &file_agent_v1_agent_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6084,7 +6218,7 @@ func (x *JobResult_MongoDBRestoreBackup) String() string {
 func (*JobResult_MongoDBRestoreBackup) ProtoMessage() {}
 
 func (x *JobResult_MongoDBRestoreBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[80]
+	mi := &file_agent_v1_agent_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6109,7 +6243,7 @@ type JobProgress_MySQLBackup struct {
 
 func (x *JobProgress_MySQLBackup) Reset() {
 	*x = JobProgress_MySQLBackup{}
-	mi := &file_agent_v1_agent_proto_msgTypes[81]
+	mi := &file_agent_v1_agent_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6121,7 +6255,7 @@ func (x *JobProgress_MySQLBackup) String() string {
 func (*JobProgress_MySQLBackup) ProtoMessage() {}
 
 func (x *JobProgress_MySQLBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[81]
+	mi := &file_agent_v1_agent_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6146,7 +6280,7 @@ type JobProgress_MySQLRestoreBackup struct {
 
 func (x *JobProgress_MySQLRestoreBackup) Reset() {
 	*x = JobProgress_MySQLRestoreBackup{}
-	mi := &file_agent_v1_agent_proto_msgTypes[82]
+	mi := &file_agent_v1_agent_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6158,7 +6292,7 @@ func (x *JobProgress_MySQLRestoreBackup) String() string {
 func (*JobProgress_MySQLRestoreBackup) ProtoMessage() {}
 
 func (x *JobProgress_MySQLRestoreBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[82]
+	mi := &file_agent_v1_agent_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6186,7 +6320,7 @@ type JobProgress_Logs struct {
 
 func (x *JobProgress_Logs) Reset() {
 	*x = JobProgress_Logs{}
-	mi := &file_agent_v1_agent_proto_msgTypes[83]
+	mi := &file_agent_v1_agent_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6198,7 +6332,7 @@ func (x *JobProgress_Logs) String() string {
 func (*JobProgress_Logs) ProtoMessage() {}
 
 func (x *JobProgress_Logs) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[83]
+	mi := &file_agent_v1_agent_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6244,7 +6378,7 @@ type GetVersionsRequest_MySQLd struct {
 
 func (x *GetVersionsRequest_MySQLd) Reset() {
 	*x = GetVersionsRequest_MySQLd{}
-	mi := &file_agent_v1_agent_proto_msgTypes[84]
+	mi := &file_agent_v1_agent_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6256,7 +6390,7 @@ func (x *GetVersionsRequest_MySQLd) String() string {
 func (*GetVersionsRequest_MySQLd) ProtoMessage() {}
 
 func (x *GetVersionsRequest_MySQLd) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[84]
+	mi := &file_agent_v1_agent_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6281,7 +6415,7 @@ type GetVersionsRequest_Xtrabackup struct {
 
 func (x *GetVersionsRequest_Xtrabackup) Reset() {
 	*x = GetVersionsRequest_Xtrabackup{}
-	mi := &file_agent_v1_agent_proto_msgTypes[85]
+	mi := &file_agent_v1_agent_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6293,7 +6427,7 @@ func (x *GetVersionsRequest_Xtrabackup) String() string {
 func (*GetVersionsRequest_Xtrabackup) ProtoMessage() {}
 
 func (x *GetVersionsRequest_Xtrabackup) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[85]
+	mi := &file_agent_v1_agent_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6318,7 +6452,7 @@ type GetVersionsRequest_Xbcloud struct {
 
 func (x *GetVersionsRequest_Xbcloud) Reset() {
 	*x = GetVersionsRequest_Xbcloud{}
-	mi := &file_agent_v1_agent_proto_msgTypes[86]
+	mi := &file_agent_v1_agent_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6330,7 +6464,7 @@ func (x *GetVersionsRequest_Xbcloud) String() string {
 func (*GetVersionsRequest_Xbcloud) ProtoMessage() {}
 
 func (x *GetVersionsRequest_Xbcloud) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[86]
+	mi := &file_agent_v1_agent_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6355,7 +6489,7 @@ type GetVersionsRequest_Qpress struct {
 
 func (x *GetVersionsRequest_Qpress) Reset() {
 	*x = GetVersionsRequest_Qpress{}
-	mi := &file_agent_v1_agent_proto_msgTypes[87]
+	mi := &file_agent_v1_agent_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6367,7 +6501,7 @@ func (x *GetVersionsRequest_Qpress) String() string {
 func (*GetVersionsRequest_Qpress) ProtoMessage() {}
 
 func (x *GetVersionsRequest_Qpress) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[87]
+	mi := &file_agent_v1_agent_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6392,7 +6526,7 @@ type GetVersionsRequest_MongoDB struct {
 
 func (x *GetVersionsRequest_MongoDB) Reset() {
 	*x = GetVersionsRequest_MongoDB{}
-	mi := &file_agent_v1_agent_proto_msgTypes[88]
+	mi := &file_agent_v1_agent_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6404,7 +6538,7 @@ func (x *GetVersionsRequest_MongoDB) String() string {
 func (*GetVersionsRequest_MongoDB) ProtoMessage() {}
 
 func (x *GetVersionsRequest_MongoDB) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[88]
+	mi := &file_agent_v1_agent_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6429,7 +6563,7 @@ type GetVersionsRequest_PBM struct {
 
 func (x *GetVersionsRequest_PBM) Reset() {
 	*x = GetVersionsRequest_PBM{}
-	mi := &file_agent_v1_agent_proto_msgTypes[89]
+	mi := &file_agent_v1_agent_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6441,7 +6575,7 @@ func (x *GetVersionsRequest_PBM) String() string {
 func (*GetVersionsRequest_PBM) ProtoMessage() {}
 
 func (x *GetVersionsRequest_PBM) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[89]
+	mi := &file_agent_v1_agent_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6475,7 +6609,7 @@ type GetVersionsRequest_Software struct {
 
 func (x *GetVersionsRequest_Software) Reset() {
 	*x = GetVersionsRequest_Software{}
-	mi := &file_agent_v1_agent_proto_msgTypes[90]
+	mi := &file_agent_v1_agent_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6487,7 +6621,7 @@ func (x *GetVersionsRequest_Software) String() string {
 func (*GetVersionsRequest_Software) ProtoMessage() {}
 
 func (x *GetVersionsRequest_Software) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[90]
+	mi := &file_agent_v1_agent_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6616,7 +6750,7 @@ type GetVersionsResponse_Version struct {
 
 func (x *GetVersionsResponse_Version) Reset() {
 	*x = GetVersionsResponse_Version{}
-	mi := &file_agent_v1_agent_proto_msgTypes[91]
+	mi := &file_agent_v1_agent_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6628,7 +6762,7 @@ func (x *GetVersionsResponse_Version) String() string {
 func (*GetVersionsResponse_Version) ProtoMessage() {}
 
 func (x *GetVersionsResponse_Version) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[91]
+	mi := &file_agent_v1_agent_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6757,7 +6891,7 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x11QueryActionResult\x12\x18\n" +
 	"\acolumns\x18\x01 \x03(\tR\acolumns\x12.\n" +
 	"\x04rows\x18\x02 \x03(\v2\x1a.agent.v1.QueryActionSliceR\x04rows\x12,\n" +
-	"\x04docs\x18\x03 \x03(\v2\x18.agent.v1.QueryActionMapR\x04docs\"\xb0-\n" +
+	"\x04docs\x18\x03 \x03(\v2\x18.agent.v1.QueryActionMapR\x04docs\"\x841\n" +
 	"\x12StartActionRequest\x12\x1b\n" +
 	"\taction_id\x18\x01 \x01(\tR\bactionId\x123\n" +
 	"\atimeout\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\atimeout\x12c\n" +
@@ -6781,7 +6915,8 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x1emongodb_query_buildinfo_params\x18\x1a \x01(\v28.agent.v1.StartActionRequest.MongoDBQueryBuildInfoParamsH\x00R\x1bmongodbQueryBuildinfoParams\x12\x8e\x01\n" +
 	"#mongodb_query_getcmdlineopts_params\x18\x1b \x01(\v2=.agent.v1.StartActionRequest.MongoDBQueryGetCmdLineOptsParamsH\x00R mongodbQueryGetcmdlineoptsParams\x12\x94\x01\n" +
 	"%mongodb_query_replsetgetstatus_params\x18\x1c \x01(\v2?.agent.v1.StartActionRequest.MongoDBQueryReplSetGetStatusParamsH\x00R\"mongodbQueryReplsetgetstatusParams\x12\x97\x01\n" +
-	"&mongodb_query_getdiagnosticdata_params\x18\x1d \x01(\v2@.agent.v1.StartActionRequest.MongoDBQueryGetDiagnosticDataParamsH\x00R#mongodbQueryGetdiagnosticdataParams\x12v\n" +
+	"&mongodb_query_getdiagnosticdata_params\x18\x1d \x01(\v2@.agent.v1.StartActionRequest.MongoDBQueryGetDiagnosticDataParamsH\x00R#mongodbQueryGetdiagnosticdataParams\x12r\n" +
+	"\x19postgresql_execute_params\x18\x1e \x01(\v24.agent.v1.StartActionRequest.PostgreSQLExecuteParamsH\x00R\x17postgresqlExecuteParams\x12v\n" +
 	"\x1arestart_sys_service_params\x182 \x01(\v27.agent.v1.StartActionRequest.RestartSystemServiceParamsH\x00R\x17restartSysServiceParams\x1a\x95\x02\n" +
 	"\x12MySQLExplainParams\x12\x16\n" +
 	"\x03dsn\x18\x01 \x01(\tB\x04\x88\xb5\x18\x03R\x03dsn\x12\x14\n" +
@@ -6877,7 +7012,19 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"#MongoDBQueryGetDiagnosticDataParams\x12\x16\n" +
 	"\x03dsn\x18\x01 \x01(\tB\x04\x88\xb5\x18\x03R\x03dsn\x122\n" +
 	"\n" +
-	"text_files\x18\x02 \x01(\v2\x13.agent.v1.TextFilesR\ttextFiles\x1a\xf4\x01\n" +
+	"text_files\x18\x02 \x01(\v2\x13.agent.v1.TextFilesR\ttextFiles\x1a\xdd\x02\n" +
+	"\x17PostgreSQLExecuteParams\x12\x16\n" +
+	"\x03dsn\x18\x01 \x01(\tB\x04\x88\xb5\x18\x03R\x03dsn\x120\n" +
+	"\ttls_files\x18\x02 \x01(\v2\x13.agent.v1.TextFilesR\btlsFiles\x12&\n" +
+	"\x0ftls_skip_verify\x18\x03 \x01(\bR\rtlsSkipVerify\x12\x1c\n" +
+	"\tstatement\x18\x04 \x01(\tR\tstatement\x12\x12\n" +
+	"\x04args\x18\x05 \x03(\tR\x04args\x12\x1b\n" +
+	"\tread_only\x18\x06 \x01(\bR\breadOnly\x12\x1e\n" +
+	"\n" +
+	"autocommit\x18\a \x01(\bR\n" +
+	"autocommit\x12F\n" +
+	"\x11statement_timeout\x18\b \x01(\v2\x19.google.protobuf.DurationR\x10statementTimeout\x12\x19\n" +
+	"\bmax_rows\x18\t \x01(\rR\amaxRows\x1a\xf4\x01\n" +
 	"\x1aRestartSystemServiceParams\x12l\n" +
 	"\x0esystem_service\x18\x01 \x01(\x0e2E.agent.v1.StartActionRequest.RestartSystemServiceParams.SystemServiceR\rsystemService\"h\n" +
 	"\rSystemService\x12\x1e\n" +
@@ -7144,7 +7291,7 @@ func file_agent_v1_agent_proto_rawDescGZIP() []byte {
 
 var (
 	file_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-	file_agent_v1_agent_proto_msgTypes  = make([]protoimpl.MessageInfo, 92)
+	file_agent_v1_agent_proto_msgTypes  = make([]protoimpl.MessageInfo, 93)
 	file_agent_v1_agent_proto_goTypes   = []any{
 		MysqlExplainOutputFormat(0),                                    // 0: agent.v1.MysqlExplainOutputFormat
 		StartActionRequest_RestartSystemServiceParams_SystemService(0), // 1: agent.v1.StartActionRequest.RestartSystemServiceParams.SystemService
@@ -7218,50 +7365,51 @@ var (
 		(*StartActionRequest_MongoDBQueryGetCmdLineOptsParams)(nil),    // 69: agent.v1.StartActionRequest.MongoDBQueryGetCmdLineOptsParams
 		(*StartActionRequest_MongoDBQueryReplSetGetStatusParams)(nil),  // 70: agent.v1.StartActionRequest.MongoDBQueryReplSetGetStatusParams
 		(*StartActionRequest_MongoDBQueryGetDiagnosticDataParams)(nil), // 71: agent.v1.StartActionRequest.MongoDBQueryGetDiagnosticDataParams
-		(*StartActionRequest_RestartSystemServiceParams)(nil),          // 72: agent.v1.StartActionRequest.RestartSystemServiceParams
-		(*CheckConnectionResponse_Stats)(nil),                          // 73: agent.v1.CheckConnectionResponse.Stats
-		(*StartJobRequest_MySQLBackup)(nil),                            // 74: agent.v1.StartJobRequest.MySQLBackup
-		(*StartJobRequest_MySQLRestoreBackup)(nil),                     // 75: agent.v1.StartJobRequest.MySQLRestoreBackup
-		(*StartJobRequest_MongoDBBackup)(nil),                          // 76: agent.v1.StartJobRequest.MongoDBBackup
-		(*StartJobRequest_MongoDBRestoreBackup)(nil),                   // 77: agent.v1.StartJobRequest.MongoDBRestoreBackup
-		(*JobResult_Error)(nil),                                        // 78: agent.v1.JobResult.Error
-		(*JobResult_MongoDBBackup)(nil),                                // 79: agent.v1.JobResult.MongoDBBackup
-		(*JobResult_MySQLBackup)(nil),                                  // 80: agent.v1.JobResult.MySQLBackup
-		(*JobResult_MySQLRestoreBackup)(nil),                           // 81: agent.v1.JobResult.MySQLRestoreBackup
-		(*JobResult_MongoDBRestoreBackup)(nil),                         // 82: agent.v1.JobResult.MongoDBRestoreBackup
-		(*JobProgress_MySQLBackup)(nil),                                // 83: agent.v1.JobProgress.MySQLBackup
-		(*JobProgress_MySQLRestoreBackup)(nil),                         // 84: agent.v1.JobProgress.MySQLRestoreBackup
-		(*JobProgress_Logs)(nil),                                       // 85: agent.v1.JobProgress.Logs
-		(*GetVersionsRequest_MySQLd)(nil),                              // 86: agent.v1.GetVersionsRequest.MySQLd
-		(*GetVersionsRequest_Xtrabackup)(nil),                          // 87: agent.v1.GetVersionsRequest.Xtrabackup
-		(*GetVersionsRequest_Xbcloud)(nil),                             // 88: agent.v1.GetVersionsRequest.Xbcloud
-		(*GetVersionsRequest_Qpress)(nil),                              // 89: agent.v1.GetVersionsRequest.Qpress
-		(*GetVersionsRequest_MongoDB)(nil),                             // 90: agent.v1.GetVersionsRequest.MongoDB
-		(*GetVersionsRequest_PBM)(nil),                                 // 91: agent.v1.GetVersionsRequest.PBM
-		(*GetVersionsRequest_Software)(nil),                            // 92: agent.v1.GetVersionsRequest.Software
-		(*GetVersionsResponse_Version)(nil),                            // 93: agent.v1.GetVersionsResponse.Version
-		(*timestamppb.Timestamp)(nil),                                  // 94: google.protobuf.Timestamp
-		(*MetricsBucket)(nil),                                          // 95: agent.v1.MetricsBucket
-		v1.AgentStatus(0),                                              // 96: inventory.v1.AgentStatus
-		(*durationpb.Duration)(nil),                                    // 97: google.protobuf.Duration
-		v1.ServiceType(0),                                              // 98: inventory.v1.ServiceType
-		(*status.Status)(nil),                                          // 99: google.rpc.Status
-		v1.AgentType(0),                                                // 100: inventory.v1.AgentType
-		(*v1.RTAOptions)(nil),                                          // 101: inventory.v1.RTAOptions
-		v11.DataModel(0),                                               // 102: backup.v1.DataModel
-		(*v11.PbmMetadata)(nil),                                        // 103: backup.v1.PbmMetadata
-		(*v11.Metadata)(nil),                                           // 104: backup.v1.Metadata
+		(*StartActionRequest_PostgreSQLExecuteParams)(nil),             // 72: agent.v1.StartActionRequest.PostgreSQLExecuteParams
+		(*StartActionRequest_RestartSystemServiceParams)(nil),          // 73: agent.v1.StartActionRequest.RestartSystemServiceParams
+		(*CheckConnectionResponse_Stats)(nil),                          // 74: agent.v1.CheckConnectionResponse.Stats
+		(*StartJobRequest_MySQLBackup)(nil),                            // 75: agent.v1.StartJobRequest.MySQLBackup
+		(*StartJobRequest_MySQLRestoreBackup)(nil),                     // 76: agent.v1.StartJobRequest.MySQLRestoreBackup
+		(*StartJobRequest_MongoDBBackup)(nil),                          // 77: agent.v1.StartJobRequest.MongoDBBackup
+		(*StartJobRequest_MongoDBRestoreBackup)(nil),                   // 78: agent.v1.StartJobRequest.MongoDBRestoreBackup
+		(*JobResult_Error)(nil),                                        // 79: agent.v1.JobResult.Error
+		(*JobResult_MongoDBBackup)(nil),                                // 80: agent.v1.JobResult.MongoDBBackup
+		(*JobResult_MySQLBackup)(nil),                                  // 81: agent.v1.JobResult.MySQLBackup
+		(*JobResult_MySQLRestoreBackup)(nil),                           // 82: agent.v1.JobResult.MySQLRestoreBackup
+		(*JobResult_MongoDBRestoreBackup)(nil),                         // 83: agent.v1.JobResult.MongoDBRestoreBackup
+		(*JobProgress_MySQLBackup)(nil),                                // 84: agent.v1.JobProgress.MySQLBackup
+		(*JobProgress_MySQLRestoreBackup)(nil),                         // 85: agent.v1.JobProgress.MySQLRestoreBackup
+		(*JobProgress_Logs)(nil),                                       // 86: agent.v1.JobProgress.Logs
+		(*GetVersionsRequest_MySQLd)(nil),                              // 87: agent.v1.GetVersionsRequest.MySQLd
+		(*GetVersionsRequest_Xtrabackup)(nil),                          // 88: agent.v1.GetVersionsRequest.Xtrabackup
+		(*GetVersionsRequest_Xbcloud)(nil),                             // 89: agent.v1.GetVersionsRequest.Xbcloud
+		(*GetVersionsRequest_Qpress)(nil),                              // 90: agent.v1.GetVersionsRequest.Qpress
+		(*GetVersionsRequest_MongoDB)(nil),                             // 91: agent.v1.GetVersionsRequest.MongoDB
+		(*GetVersionsRequest_PBM)(nil),                                 // 92: agent.v1.GetVersionsRequest.PBM
+		(*GetVersionsRequest_Software)(nil),                            // 93: agent.v1.GetVersionsRequest.Software
+		(*GetVersionsResponse_Version)(nil),                            // 94: agent.v1.GetVersionsResponse.Version
+		(*timestamppb.Timestamp)(nil),                                  // 95: google.protobuf.Timestamp
+		(*MetricsBucket)(nil),                                          // 96: agent.v1.MetricsBucket
+		v1.AgentStatus(0),                                              // 97: inventory.v1.AgentStatus
+		(*durationpb.Duration)(nil),                                    // 98: google.protobuf.Duration
+		v1.ServiceType(0),                                              // 99: inventory.v1.ServiceType
+		(*status.Status)(nil),                                          // 100: google.rpc.Status
+		v1.AgentType(0),                                                // 101: inventory.v1.AgentType
+		(*v1.RTAOptions)(nil),                                          // 102: inventory.v1.RTAOptions
+		v11.DataModel(0),                                               // 103: backup.v1.DataModel
+		(*v11.PbmMetadata)(nil),                                        // 104: backup.v1.PbmMetadata
+		(*v11.Metadata)(nil),                                           // 105: backup.v1.Metadata
 	}
 )
 
 var file_agent_v1_agent_proto_depIdxs = []int32{
 	44,  // 0: agent.v1.TextFiles.files:type_name -> agent.v1.TextFiles.FilesEntry
-	94,  // 1: agent.v1.Pong.current_time:type_name -> google.protobuf.Timestamp
-	95,  // 2: agent.v1.QANCollectRequest.metrics_bucket:type_name -> agent.v1.MetricsBucket
-	96,  // 3: agent.v1.StateChangedRequest.status:type_name -> inventory.v1.AgentStatus
+	95,  // 1: agent.v1.Pong.current_time:type_name -> google.protobuf.Timestamp
+	96,  // 2: agent.v1.QANCollectRequest.metrics_bucket:type_name -> agent.v1.MetricsBucket
+	97,  // 3: agent.v1.StateChangedRequest.status:type_name -> inventory.v1.AgentStatus
 	46,  // 4: agent.v1.SetStateRequest.agent_processes:type_name -> agent.v1.SetStateRequest.AgentProcessesEntry
 	48,  // 5: agent.v1.SetStateRequest.builtin_agents:type_name -> agent.v1.SetStateRequest.BuiltinAgentsEntry
-	94,  // 6: agent.v1.QueryActionValue.timestamp:type_name -> google.protobuf.Timestamp
+	95,  // 6: agent.v1.QueryActionValue.timestamp:type_name -> google.protobuf.Timestamp
 	12,  // 7: agent.v1.QueryActionValue.slice:type_name -> agent.v1.QueryActionSlice
 	13,  // 8: agent.v1.QueryActionValue.map:type_name -> agent.v1.QueryActionMap
 	14,  // 9: agent.v1.QueryActionValue.binary:type_name -> agent.v1.QueryActionBinary
@@ -7269,7 +7417,7 @@ var file_agent_v1_agent_proto_depIdxs = []int32{
 	51,  // 11: agent.v1.QueryActionMap.map:type_name -> agent.v1.QueryActionMap.MapEntry
 	12,  // 12: agent.v1.QueryActionResult.rows:type_name -> agent.v1.QueryActionSlice
 	13,  // 13: agent.v1.QueryActionResult.docs:type_name -> agent.v1.QueryActionMap
-	97,  // 14: agent.v1.StartActionRequest.timeout:type_name -> google.protobuf.Duration
+	98,  // 14: agent.v1.StartActionRequest.timeout:type_name -> google.protobuf.Duration
 	52,  // 15: agent.v1.StartActionRequest.mysql_explain_params:type_name -> agent.v1.StartActionRequest.MySQLExplainParams
 	53,  // 16: agent.v1.StartActionRequest.mysql_show_create_table_params:type_name -> agent.v1.StartActionRequest.MySQLShowCreateTableParams
 	54,  // 17: agent.v1.StartActionRequest.mysql_show_table_status_params:type_name -> agent.v1.StartActionRequest.MySQLShowTableStatusParams
@@ -7290,121 +7438,124 @@ var file_agent_v1_agent_proto_depIdxs = []int32{
 	69,  // 32: agent.v1.StartActionRequest.mongodb_query_getcmdlineopts_params:type_name -> agent.v1.StartActionRequest.MongoDBQueryGetCmdLineOptsParams
 	70,  // 33: agent.v1.StartActionRequest.mongodb_query_replsetgetstatus_params:type_name -> agent.v1.StartActionRequest.MongoDBQueryReplSetGetStatusParams
 	71,  // 34: agent.v1.StartActionRequest.mongodb_query_getdiagnosticdata_params:type_name -> agent.v1.StartActionRequest.MongoDBQueryGetDiagnosticDataParams
-	72,  // 35: agent.v1.StartActionRequest.restart_sys_service_params:type_name -> agent.v1.StartActionRequest.RestartSystemServiceParams
-	2,   // 36: agent.v1.PBMSwitchPITRRequest.text_files:type_name -> agent.v1.TextFiles
-	98,  // 37: agent.v1.CheckConnectionRequest.type:type_name -> inventory.v1.ServiceType
-	97,  // 38: agent.v1.CheckConnectionRequest.timeout:type_name -> google.protobuf.Duration
-	2,   // 39: agent.v1.CheckConnectionRequest.text_files:type_name -> agent.v1.TextFiles
-	98,  // 40: agent.v1.ServiceInfoRequest.type:type_name -> inventory.v1.ServiceType
-	97,  // 41: agent.v1.ServiceInfoRequest.timeout:type_name -> google.protobuf.Duration
-	2,   // 42: agent.v1.ServiceInfoRequest.text_files:type_name -> agent.v1.TextFiles
-	97,  // 43: agent.v1.StartJobRequest.timeout:type_name -> google.protobuf.Duration
-	74,  // 44: agent.v1.StartJobRequest.mysql_backup:type_name -> agent.v1.StartJobRequest.MySQLBackup
-	75,  // 45: agent.v1.StartJobRequest.mysql_restore_backup:type_name -> agent.v1.StartJobRequest.MySQLRestoreBackup
-	76,  // 46: agent.v1.StartJobRequest.mongodb_backup:type_name -> agent.v1.StartJobRequest.MongoDBBackup
-	77,  // 47: agent.v1.StartJobRequest.mongodb_restore_backup:type_name -> agent.v1.StartJobRequest.MongoDBRestoreBackup
-	94,  // 48: agent.v1.JobResult.timestamp:type_name -> google.protobuf.Timestamp
-	78,  // 49: agent.v1.JobResult.error:type_name -> agent.v1.JobResult.Error
-	80,  // 50: agent.v1.JobResult.mysql_backup:type_name -> agent.v1.JobResult.MySQLBackup
-	81,  // 51: agent.v1.JobResult.mysql_restore_backup:type_name -> agent.v1.JobResult.MySQLRestoreBackup
-	79,  // 52: agent.v1.JobResult.mongodb_backup:type_name -> agent.v1.JobResult.MongoDBBackup
-	82,  // 53: agent.v1.JobResult.mongodb_restore_backup:type_name -> agent.v1.JobResult.MongoDBRestoreBackup
-	94,  // 54: agent.v1.JobProgress.timestamp:type_name -> google.protobuf.Timestamp
-	83,  // 55: agent.v1.JobProgress.mysql_backup:type_name -> agent.v1.JobProgress.MySQLBackup
-	84,  // 56: agent.v1.JobProgress.mysql_restore_backup:type_name -> agent.v1.JobProgress.MySQLRestoreBackup
-	85,  // 57: agent.v1.JobProgress.logs:type_name -> agent.v1.JobProgress.Logs
-	92,  // 58: agent.v1.GetVersionsRequest.softwares:type_name -> agent.v1.GetVersionsRequest.Software
-	93,  // 59: agent.v1.GetVersionsResponse.versions:type_name -> agent.v1.GetVersionsResponse.Version
-	99,  // 60: agent.v1.AgentMessage.status:type_name -> google.rpc.Status
-	3,   // 61: agent.v1.AgentMessage.ping:type_name -> agent.v1.Ping
-	7,   // 62: agent.v1.AgentMessage.state_changed:type_name -> agent.v1.StateChangedRequest
-	5,   // 63: agent.v1.AgentMessage.qan_collect:type_name -> agent.v1.QANCollectRequest
-	20,  // 64: agent.v1.AgentMessage.action_result:type_name -> agent.v1.ActionResultRequest
-	38,  // 65: agent.v1.AgentMessage.job_result:type_name -> agent.v1.JobResult
-	39,  // 66: agent.v1.AgentMessage.job_progress:type_name -> agent.v1.JobProgress
-	4,   // 67: agent.v1.AgentMessage.pong:type_name -> agent.v1.Pong
-	10,  // 68: agent.v1.AgentMessage.set_state:type_name -> agent.v1.SetStateResponse
-	17,  // 69: agent.v1.AgentMessage.start_action:type_name -> agent.v1.StartActionResponse
-	19,  // 70: agent.v1.AgentMessage.stop_action:type_name -> agent.v1.StopActionResponse
-	27,  // 71: agent.v1.AgentMessage.check_connection:type_name -> agent.v1.CheckConnectionResponse
-	35,  // 72: agent.v1.AgentMessage.start_job:type_name -> agent.v1.StartJobResponse
-	37,  // 73: agent.v1.AgentMessage.stop_job:type_name -> agent.v1.StopJobResponse
-	31,  // 74: agent.v1.AgentMessage.job_status:type_name -> agent.v1.JobStatusResponse
-	41,  // 75: agent.v1.AgentMessage.get_versions:type_name -> agent.v1.GetVersionsResponse
-	23,  // 76: agent.v1.AgentMessage.pbm_switch_pitr:type_name -> agent.v1.PBMSwitchPITRResponse
-	25,  // 77: agent.v1.AgentMessage.agent_logs:type_name -> agent.v1.AgentLogsResponse
-	29,  // 78: agent.v1.AgentMessage.service_info:type_name -> agent.v1.ServiceInfoResponse
-	99,  // 79: agent.v1.ServerMessage.status:type_name -> google.rpc.Status
-	4,   // 80: agent.v1.ServerMessage.pong:type_name -> agent.v1.Pong
-	8,   // 81: agent.v1.ServerMessage.state_changed:type_name -> agent.v1.StateChangedResponse
-	6,   // 82: agent.v1.ServerMessage.qan_collect:type_name -> agent.v1.QANCollectResponse
-	21,  // 83: agent.v1.ServerMessage.action_result:type_name -> agent.v1.ActionResultResponse
-	3,   // 84: agent.v1.ServerMessage.ping:type_name -> agent.v1.Ping
-	9,   // 85: agent.v1.ServerMessage.set_state:type_name -> agent.v1.SetStateRequest
-	16,  // 86: agent.v1.ServerMessage.start_action:type_name -> agent.v1.StartActionRequest
-	18,  // 87: agent.v1.ServerMessage.stop_action:type_name -> agent.v1.StopActionRequest
-	26,  // 88: agent.v1.ServerMessage.check_connection:type_name -> agent.v1.CheckConnectionRequest
-	34,  // 89: agent.v1.ServerMessage.start_job:type_name -> agent.v1.StartJobRequest
-	36,  // 90: agent.v1.ServerMessage.stop_job:type_name -> agent.v1.StopJobRequest
-	30,  // 91: agent.v1.ServerMessage.job_status:type_name -> agent.v1.JobStatusRequest
-	40,  // 92: agent.v1.ServerMessage.get_versions:type_name -> agent.v1.GetVersionsRequest
-	22,  // 93: agent.v1.ServerMessage.pbm_switch_pitr:type_name -> agent.v1.PBMSwitchPITRRequest
-	24,  // 94: agent.v1.ServerMessage.agent_logs:type_name -> agent.v1.AgentLogsRequest
-	28,  // 95: agent.v1.ServerMessage.service_info:type_name -> agent.v1.ServiceInfoRequest
-	100, // 96: agent.v1.SetStateRequest.AgentProcess.type:type_name -> inventory.v1.AgentType
-	49,  // 97: agent.v1.SetStateRequest.AgentProcess.text_files:type_name -> agent.v1.SetStateRequest.AgentProcess.TextFilesEntry
-	45,  // 98: agent.v1.SetStateRequest.AgentProcessesEntry.value:type_name -> agent.v1.SetStateRequest.AgentProcess
-	100, // 99: agent.v1.SetStateRequest.BuiltinAgent.type:type_name -> inventory.v1.AgentType
-	2,   // 100: agent.v1.SetStateRequest.BuiltinAgent.text_files:type_name -> agent.v1.TextFiles
-	50,  // 101: agent.v1.SetStateRequest.BuiltinAgent.env:type_name -> agent.v1.SetStateRequest.BuiltinAgent.EnvEntry
-	101, // 102: agent.v1.SetStateRequest.BuiltinAgent.rta_options:type_name -> inventory.v1.RTAOptions
-	94,  // 103: agent.v1.SetStateRequest.BuiltinAgent.rta_session_start_time:type_name -> google.protobuf.Timestamp
-	47,  // 104: agent.v1.SetStateRequest.BuiltinAgentsEntry.value:type_name -> agent.v1.SetStateRequest.BuiltinAgent
-	11,  // 105: agent.v1.QueryActionMap.MapEntry.value:type_name -> agent.v1.QueryActionValue
-	0,   // 106: agent.v1.StartActionRequest.MySQLExplainParams.output_format:type_name -> agent.v1.MysqlExplainOutputFormat
-	2,   // 107: agent.v1.StartActionRequest.MySQLExplainParams.tls_files:type_name -> agent.v1.TextFiles
-	2,   // 108: agent.v1.StartActionRequest.MySQLShowCreateTableParams.tls_files:type_name -> agent.v1.TextFiles
-	2,   // 109: agent.v1.StartActionRequest.MySQLShowTableStatusParams.tls_files:type_name -> agent.v1.TextFiles
-	2,   // 110: agent.v1.StartActionRequest.MySQLShowIndexParams.tls_files:type_name -> agent.v1.TextFiles
-	2,   // 111: agent.v1.StartActionRequest.PostgreSQLShowCreateTableParams.tls_files:type_name -> agent.v1.TextFiles
-	2,   // 112: agent.v1.StartActionRequest.PostgreSQLShowIndexParams.tls_files:type_name -> agent.v1.TextFiles
-	2,   // 113: agent.v1.StartActionRequest.MongoDBExplainParams.text_files:type_name -> agent.v1.TextFiles
-	2,   // 114: agent.v1.StartActionRequest.MySQLQueryShowParams.tls_files:type_name -> agent.v1.TextFiles
-	2,   // 115: agent.v1.StartActionRequest.MySQLQuerySelectParams.tls_files:type_name -> agent.v1.TextFiles
-	2,   // 116: agent.v1.StartActionRequest.PostgreSQLQueryShowParams.tls_files:type_name -> agent.v1.TextFiles
-	2,   // 117: agent.v1.StartActionRequest.PostgreSQLQuerySelectParams.tls_files:type_name -> agent.v1.TextFiles
-	2,   // 118: agent.v1.StartActionRequest.MongoDBQueryGetParameterParams.text_files:type_name -> agent.v1.TextFiles
-	2,   // 119: agent.v1.StartActionRequest.MongoDBQueryBuildInfoParams.text_files:type_name -> agent.v1.TextFiles
-	2,   // 120: agent.v1.StartActionRequest.MongoDBQueryGetCmdLineOptsParams.text_files:type_name -> agent.v1.TextFiles
-	2,   // 121: agent.v1.StartActionRequest.MongoDBQueryReplSetGetStatusParams.text_files:type_name -> agent.v1.TextFiles
-	2,   // 122: agent.v1.StartActionRequest.MongoDBQueryGetDiagnosticDataParams.text_files:type_name -> agent.v1.TextFiles
-	1,   // 123: agent.v1.StartActionRequest.RestartSystemServiceParams.system_service:type_name -> agent.v1.StartActionRequest.RestartSystemServiceParams.SystemService
-	32,  // 124: agent.v1.StartJobRequest.MySQLBackup.s3_config:type_name -> agent.v1.S3LocationConfig
-	32,  // 125: agent.v1.StartJobRequest.MySQLRestoreBackup.s3_config:type_name -> agent.v1.S3LocationConfig
-	2,   // 126: agent.v1.StartJobRequest.MongoDBBackup.text_files:type_name -> agent.v1.TextFiles
-	102, // 127: agent.v1.StartJobRequest.MongoDBBackup.data_model:type_name -> backup.v1.DataModel
-	32,  // 128: agent.v1.StartJobRequest.MongoDBBackup.s3_config:type_name -> agent.v1.S3LocationConfig
-	33,  // 129: agent.v1.StartJobRequest.MongoDBBackup.filesystem_config:type_name -> agent.v1.FilesystemLocationConfig
-	2,   // 130: agent.v1.StartJobRequest.MongoDBRestoreBackup.text_files:type_name -> agent.v1.TextFiles
-	103, // 131: agent.v1.StartJobRequest.MongoDBRestoreBackup.pbm_metadata:type_name -> backup.v1.PbmMetadata
-	94,  // 132: agent.v1.StartJobRequest.MongoDBRestoreBackup.pitr_timestamp:type_name -> google.protobuf.Timestamp
-	32,  // 133: agent.v1.StartJobRequest.MongoDBRestoreBackup.s3_config:type_name -> agent.v1.S3LocationConfig
-	33,  // 134: agent.v1.StartJobRequest.MongoDBRestoreBackup.filesystem_config:type_name -> agent.v1.FilesystemLocationConfig
-	104, // 135: agent.v1.JobResult.MongoDBBackup.metadata:type_name -> backup.v1.Metadata
-	104, // 136: agent.v1.JobResult.MySQLBackup.metadata:type_name -> backup.v1.Metadata
-	86,  // 137: agent.v1.GetVersionsRequest.Software.mysqld:type_name -> agent.v1.GetVersionsRequest.MySQLd
-	87,  // 138: agent.v1.GetVersionsRequest.Software.xtrabackup:type_name -> agent.v1.GetVersionsRequest.Xtrabackup
-	88,  // 139: agent.v1.GetVersionsRequest.Software.xbcloud:type_name -> agent.v1.GetVersionsRequest.Xbcloud
-	89,  // 140: agent.v1.GetVersionsRequest.Software.qpress:type_name -> agent.v1.GetVersionsRequest.Qpress
-	90,  // 141: agent.v1.GetVersionsRequest.Software.mongod:type_name -> agent.v1.GetVersionsRequest.MongoDB
-	91,  // 142: agent.v1.GetVersionsRequest.Software.pbm:type_name -> agent.v1.GetVersionsRequest.PBM
-	42,  // 143: agent.v1.AgentService.Connect:input_type -> agent.v1.AgentMessage
-	43,  // 144: agent.v1.AgentService.Connect:output_type -> agent.v1.ServerMessage
-	144, // [144:145] is the sub-list for method output_type
-	143, // [143:144] is the sub-list for method input_type
-	143, // [143:143] is the sub-list for extension type_name
-	143, // [143:143] is the sub-list for extension extendee
-	0,   // [0:143] is the sub-list for field type_name
+	72,  // 35: agent.v1.StartActionRequest.postgresql_execute_params:type_name -> agent.v1.StartActionRequest.PostgreSQLExecuteParams
+	73,  // 36: agent.v1.StartActionRequest.restart_sys_service_params:type_name -> agent.v1.StartActionRequest.RestartSystemServiceParams
+	2,   // 37: agent.v1.PBMSwitchPITRRequest.text_files:type_name -> agent.v1.TextFiles
+	99,  // 38: agent.v1.CheckConnectionRequest.type:type_name -> inventory.v1.ServiceType
+	98,  // 39: agent.v1.CheckConnectionRequest.timeout:type_name -> google.protobuf.Duration
+	2,   // 40: agent.v1.CheckConnectionRequest.text_files:type_name -> agent.v1.TextFiles
+	99,  // 41: agent.v1.ServiceInfoRequest.type:type_name -> inventory.v1.ServiceType
+	98,  // 42: agent.v1.ServiceInfoRequest.timeout:type_name -> google.protobuf.Duration
+	2,   // 43: agent.v1.ServiceInfoRequest.text_files:type_name -> agent.v1.TextFiles
+	98,  // 44: agent.v1.StartJobRequest.timeout:type_name -> google.protobuf.Duration
+	75,  // 45: agent.v1.StartJobRequest.mysql_backup:type_name -> agent.v1.StartJobRequest.MySQLBackup
+	76,  // 46: agent.v1.StartJobRequest.mysql_restore_backup:type_name -> agent.v1.StartJobRequest.MySQLRestoreBackup
+	77,  // 47: agent.v1.StartJobRequest.mongodb_backup:type_name -> agent.v1.StartJobRequest.MongoDBBackup
+	78,  // 48: agent.v1.StartJobRequest.mongodb_restore_backup:type_name -> agent.v1.StartJobRequest.MongoDBRestoreBackup
+	95,  // 49: agent.v1.JobResult.timestamp:type_name -> google.protobuf.Timestamp
+	79,  // 50: agent.v1.JobResult.error:type_name -> agent.v1.JobResult.Error
+	81,  // 51: agent.v1.JobResult.mysql_backup:type_name -> agent.v1.JobResult.MySQLBackup
+	82,  // 52: agent.v1.JobResult.mysql_restore_backup:type_name -> agent.v1.JobResult.MySQLRestoreBackup
+	80,  // 53: agent.v1.JobResult.mongodb_backup:type_name -> agent.v1.JobResult.MongoDBBackup
+	83,  // 54: agent.v1.JobResult.mongodb_restore_backup:type_name -> agent.v1.JobResult.MongoDBRestoreBackup
+	95,  // 55: agent.v1.JobProgress.timestamp:type_name -> google.protobuf.Timestamp
+	84,  // 56: agent.v1.JobProgress.mysql_backup:type_name -> agent.v1.JobProgress.MySQLBackup
+	85,  // 57: agent.v1.JobProgress.mysql_restore_backup:type_name -> agent.v1.JobProgress.MySQLRestoreBackup
+	86,  // 58: agent.v1.JobProgress.logs:type_name -> agent.v1.JobProgress.Logs
+	93,  // 59: agent.v1.GetVersionsRequest.softwares:type_name -> agent.v1.GetVersionsRequest.Software
+	94,  // 60: agent.v1.GetVersionsResponse.versions:type_name -> agent.v1.GetVersionsResponse.Version
+	100, // 61: agent.v1.AgentMessage.status:type_name -> google.rpc.Status
+	3,   // 62: agent.v1.AgentMessage.ping:type_name -> agent.v1.Ping
+	7,   // 63: agent.v1.AgentMessage.state_changed:type_name -> agent.v1.StateChangedRequest
+	5,   // 64: agent.v1.AgentMessage.qan_collect:type_name -> agent.v1.QANCollectRequest
+	20,  // 65: agent.v1.AgentMessage.action_result:type_name -> agent.v1.ActionResultRequest
+	38,  // 66: agent.v1.AgentMessage.job_result:type_name -> agent.v1.JobResult
+	39,  // 67: agent.v1.AgentMessage.job_progress:type_name -> agent.v1.JobProgress
+	4,   // 68: agent.v1.AgentMessage.pong:type_name -> agent.v1.Pong
+	10,  // 69: agent.v1.AgentMessage.set_state:type_name -> agent.v1.SetStateResponse
+	17,  // 70: agent.v1.AgentMessage.start_action:type_name -> agent.v1.StartActionResponse
+	19,  // 71: agent.v1.AgentMessage.stop_action:type_name -> agent.v1.StopActionResponse
+	27,  // 72: agent.v1.AgentMessage.check_connection:type_name -> agent.v1.CheckConnectionResponse
+	35,  // 73: agent.v1.AgentMessage.start_job:type_name -> agent.v1.StartJobResponse
+	37,  // 74: agent.v1.AgentMessage.stop_job:type_name -> agent.v1.StopJobResponse
+	31,  // 75: agent.v1.AgentMessage.job_status:type_name -> agent.v1.JobStatusResponse
+	41,  // 76: agent.v1.AgentMessage.get_versions:type_name -> agent.v1.GetVersionsResponse
+	23,  // 77: agent.v1.AgentMessage.pbm_switch_pitr:type_name -> agent.v1.PBMSwitchPITRResponse
+	25,  // 78: agent.v1.AgentMessage.agent_logs:type_name -> agent.v1.AgentLogsResponse
+	29,  // 79: agent.v1.AgentMessage.service_info:type_name -> agent.v1.ServiceInfoResponse
+	100, // 80: agent.v1.ServerMessage.status:type_name -> google.rpc.Status
+	4,   // 81: agent.v1.ServerMessage.pong:type_name -> agent.v1.Pong
+	8,   // 82: agent.v1.ServerMessage.state_changed:type_name -> agent.v1.StateChangedResponse
+	6,   // 83: agent.v1.ServerMessage.qan_collect:type_name -> agent.v1.QANCollectResponse
+	21,  // 84: agent.v1.ServerMessage.action_result:type_name -> agent.v1.ActionResultResponse
+	3,   // 85: agent.v1.ServerMessage.ping:type_name -> agent.v1.Ping
+	9,   // 86: agent.v1.ServerMessage.set_state:type_name -> agent.v1.SetStateRequest
+	16,  // 87: agent.v1.ServerMessage.start_action:type_name -> agent.v1.StartActionRequest
+	18,  // 88: agent.v1.ServerMessage.stop_action:type_name -> agent.v1.StopActionRequest
+	26,  // 89: agent.v1.ServerMessage.check_connection:type_name -> agent.v1.CheckConnectionRequest
+	34,  // 90: agent.v1.ServerMessage.start_job:type_name -> agent.v1.StartJobRequest
+	36,  // 91: agent.v1.ServerMessage.stop_job:type_name -> agent.v1.StopJobRequest
+	30,  // 92: agent.v1.ServerMessage.job_status:type_name -> agent.v1.JobStatusRequest
+	40,  // 93: agent.v1.ServerMessage.get_versions:type_name -> agent.v1.GetVersionsRequest
+	22,  // 94: agent.v1.ServerMessage.pbm_switch_pitr:type_name -> agent.v1.PBMSwitchPITRRequest
+	24,  // 95: agent.v1.ServerMessage.agent_logs:type_name -> agent.v1.AgentLogsRequest
+	28,  // 96: agent.v1.ServerMessage.service_info:type_name -> agent.v1.ServiceInfoRequest
+	101, // 97: agent.v1.SetStateRequest.AgentProcess.type:type_name -> inventory.v1.AgentType
+	49,  // 98: agent.v1.SetStateRequest.AgentProcess.text_files:type_name -> agent.v1.SetStateRequest.AgentProcess.TextFilesEntry
+	45,  // 99: agent.v1.SetStateRequest.AgentProcessesEntry.value:type_name -> agent.v1.SetStateRequest.AgentProcess
+	101, // 100: agent.v1.SetStateRequest.BuiltinAgent.type:type_name -> inventory.v1.AgentType
+	2,   // 101: agent.v1.SetStateRequest.BuiltinAgent.text_files:type_name -> agent.v1.TextFiles
+	50,  // 102: agent.v1.SetStateRequest.BuiltinAgent.env:type_name -> agent.v1.SetStateRequest.BuiltinAgent.EnvEntry
+	102, // 103: agent.v1.SetStateRequest.BuiltinAgent.rta_options:type_name -> inventory.v1.RTAOptions
+	95,  // 104: agent.v1.SetStateRequest.BuiltinAgent.rta_session_start_time:type_name -> google.protobuf.Timestamp
+	47,  // 105: agent.v1.SetStateRequest.BuiltinAgentsEntry.value:type_name -> agent.v1.SetStateRequest.BuiltinAgent
+	11,  // 106: agent.v1.QueryActionMap.MapEntry.value:type_name -> agent.v1.QueryActionValue
+	0,   // 107: agent.v1.StartActionRequest.MySQLExplainParams.output_format:type_name -> agent.v1.MysqlExplainOutputFormat
+	2,   // 108: agent.v1.StartActionRequest.MySQLExplainParams.tls_files:type_name -> agent.v1.TextFiles
+	2,   // 109: agent.v1.StartActionRequest.MySQLShowCreateTableParams.tls_files:type_name -> agent.v1.TextFiles
+	2,   // 110: agent.v1.StartActionRequest.MySQLShowTableStatusParams.tls_files:type_name -> agent.v1.TextFiles
+	2,   // 111: agent.v1.StartActionRequest.MySQLShowIndexParams.tls_files:type_name -> agent.v1.TextFiles
+	2,   // 112: agent.v1.StartActionRequest.PostgreSQLShowCreateTableParams.tls_files:type_name -> agent.v1.TextFiles
+	2,   // 113: agent.v1.StartActionRequest.PostgreSQLShowIndexParams.tls_files:type_name -> agent.v1.TextFiles
+	2,   // 114: agent.v1.StartActionRequest.MongoDBExplainParams.text_files:type_name -> agent.v1.TextFiles
+	2,   // 115: agent.v1.StartActionRequest.MySQLQueryShowParams.tls_files:type_name -> agent.v1.TextFiles
+	2,   // 116: agent.v1.StartActionRequest.MySQLQuerySelectParams.tls_files:type_name -> agent.v1.TextFiles
+	2,   // 117: agent.v1.StartActionRequest.PostgreSQLQueryShowParams.tls_files:type_name -> agent.v1.TextFiles
+	2,   // 118: agent.v1.StartActionRequest.PostgreSQLQuerySelectParams.tls_files:type_name -> agent.v1.TextFiles
+	2,   // 119: agent.v1.StartActionRequest.MongoDBQueryGetParameterParams.text_files:type_name -> agent.v1.TextFiles
+	2,   // 120: agent.v1.StartActionRequest.MongoDBQueryBuildInfoParams.text_files:type_name -> agent.v1.TextFiles
+	2,   // 121: agent.v1.StartActionRequest.MongoDBQueryGetCmdLineOptsParams.text_files:type_name -> agent.v1.TextFiles
+	2,   // 122: agent.v1.StartActionRequest.MongoDBQueryReplSetGetStatusParams.text_files:type_name -> agent.v1.TextFiles
+	2,   // 123: agent.v1.StartActionRequest.MongoDBQueryGetDiagnosticDataParams.text_files:type_name -> agent.v1.TextFiles
+	2,   // 124: agent.v1.StartActionRequest.PostgreSQLExecuteParams.tls_files:type_name -> agent.v1.TextFiles
+	98,  // 125: agent.v1.StartActionRequest.PostgreSQLExecuteParams.statement_timeout:type_name -> google.protobuf.Duration
+	1,   // 126: agent.v1.StartActionRequest.RestartSystemServiceParams.system_service:type_name -> agent.v1.StartActionRequest.RestartSystemServiceParams.SystemService
+	32,  // 127: agent.v1.StartJobRequest.MySQLBackup.s3_config:type_name -> agent.v1.S3LocationConfig
+	32,  // 128: agent.v1.StartJobRequest.MySQLRestoreBackup.s3_config:type_name -> agent.v1.S3LocationConfig
+	2,   // 129: agent.v1.StartJobRequest.MongoDBBackup.text_files:type_name -> agent.v1.TextFiles
+	103, // 130: agent.v1.StartJobRequest.MongoDBBackup.data_model:type_name -> backup.v1.DataModel
+	32,  // 131: agent.v1.StartJobRequest.MongoDBBackup.s3_config:type_name -> agent.v1.S3LocationConfig
+	33,  // 132: agent.v1.StartJobRequest.MongoDBBackup.filesystem_config:type_name -> agent.v1.FilesystemLocationConfig
+	2,   // 133: agent.v1.StartJobRequest.MongoDBRestoreBackup.text_files:type_name -> agent.v1.TextFiles
+	104, // 134: agent.v1.StartJobRequest.MongoDBRestoreBackup.pbm_metadata:type_name -> backup.v1.PbmMetadata
+	95,  // 135: agent.v1.StartJobRequest.MongoDBRestoreBackup.pitr_timestamp:type_name -> google.protobuf.Timestamp
+	32,  // 136: agent.v1.StartJobRequest.MongoDBRestoreBackup.s3_config:type_name -> agent.v1.S3LocationConfig
+	33,  // 137: agent.v1.StartJobRequest.MongoDBRestoreBackup.filesystem_config:type_name -> agent.v1.FilesystemLocationConfig
+	105, // 138: agent.v1.JobResult.MongoDBBackup.metadata:type_name -> backup.v1.Metadata
+	105, // 139: agent.v1.JobResult.MySQLBackup.metadata:type_name -> backup.v1.Metadata
+	87,  // 140: agent.v1.GetVersionsRequest.Software.mysqld:type_name -> agent.v1.GetVersionsRequest.MySQLd
+	88,  // 141: agent.v1.GetVersionsRequest.Software.xtrabackup:type_name -> agent.v1.GetVersionsRequest.Xtrabackup
+	89,  // 142: agent.v1.GetVersionsRequest.Software.xbcloud:type_name -> agent.v1.GetVersionsRequest.Xbcloud
+	90,  // 143: agent.v1.GetVersionsRequest.Software.qpress:type_name -> agent.v1.GetVersionsRequest.Qpress
+	91,  // 144: agent.v1.GetVersionsRequest.Software.mongod:type_name -> agent.v1.GetVersionsRequest.MongoDB
+	92,  // 145: agent.v1.GetVersionsRequest.Software.pbm:type_name -> agent.v1.GetVersionsRequest.PBM
+	42,  // 146: agent.v1.AgentService.Connect:input_type -> agent.v1.AgentMessage
+	43,  // 147: agent.v1.AgentService.Connect:output_type -> agent.v1.ServerMessage
+	147, // [147:148] is the sub-list for method output_type
+	146, // [146:147] is the sub-list for method input_type
+	146, // [146:146] is the sub-list for extension type_name
+	146, // [146:146] is the sub-list for extension extendee
+	0,   // [0:146] is the sub-list for field type_name
 }
 
 func init() { file_agent_v1_agent_proto_init() }
@@ -7446,6 +7597,7 @@ func file_agent_v1_agent_proto_init() {
 		(*StartActionRequest_MongodbQueryGetcmdlineoptsParams)(nil),
 		(*StartActionRequest_MongodbQueryReplsetgetstatusParams)(nil),
 		(*StartActionRequest_MongodbQueryGetdiagnosticdataParams)(nil),
+		(*StartActionRequest_PostgresqlExecuteParams)(nil),
 		(*StartActionRequest_RestartSysServiceParams)(nil),
 	}
 	file_agent_v1_agent_proto_msgTypes[27].OneofWrappers = []any{}
@@ -7505,21 +7657,21 @@ func file_agent_v1_agent_proto_init() {
 		(*ServerMessage_AgentLogs)(nil),
 		(*ServerMessage_ServiceInfo)(nil),
 	}
-	file_agent_v1_agent_proto_msgTypes[72].OneofWrappers = []any{
+	file_agent_v1_agent_proto_msgTypes[73].OneofWrappers = []any{
 		(*StartJobRequest_MySQLBackup_S3Config)(nil),
 	}
-	file_agent_v1_agent_proto_msgTypes[73].OneofWrappers = []any{
+	file_agent_v1_agent_proto_msgTypes[74].OneofWrappers = []any{
 		(*StartJobRequest_MySQLRestoreBackup_S3Config)(nil),
 	}
-	file_agent_v1_agent_proto_msgTypes[74].OneofWrappers = []any{
+	file_agent_v1_agent_proto_msgTypes[75].OneofWrappers = []any{
 		(*StartJobRequest_MongoDBBackup_S3Config)(nil),
 		(*StartJobRequest_MongoDBBackup_FilesystemConfig)(nil),
 	}
-	file_agent_v1_agent_proto_msgTypes[75].OneofWrappers = []any{
+	file_agent_v1_agent_proto_msgTypes[76].OneofWrappers = []any{
 		(*StartJobRequest_MongoDBRestoreBackup_S3Config)(nil),
 		(*StartJobRequest_MongoDBRestoreBackup_FilesystemConfig)(nil),
 	}
-	file_agent_v1_agent_proto_msgTypes[90].OneofWrappers = []any{
+	file_agent_v1_agent_proto_msgTypes[91].OneofWrappers = []any{
 		(*GetVersionsRequest_Software_Mysqld)(nil),
 		(*GetVersionsRequest_Software_Xtrabackup)(nil),
 		(*GetVersionsRequest_Software_Xbcloud)(nil),
@@ -7533,7 +7685,7 @@ func file_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_v1_agent_proto_rawDesc), len(file_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   92,
+			NumMessages:   93,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

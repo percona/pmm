@@ -2889,6 +2889,47 @@ func (m *StartActionRequest) validate(all bool) error {
 			}
 		}
 
+	case *StartActionRequest_PostgresqlExecuteParams:
+		if v == nil {
+			err := StartActionRequestValidationError{
+				field:  "Params",
+				reason: "oneof value cannot be a typed-nil",
+			}
+			if !all {
+				return err
+			}
+			errors = append(errors, err)
+		}
+
+		if all {
+			switch v := interface{}(m.GetPostgresqlExecuteParams()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, StartActionRequestValidationError{
+						field:  "PostgresqlExecuteParams",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, StartActionRequestValidationError{
+						field:  "PostgresqlExecuteParams",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetPostgresqlExecuteParams()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return StartActionRequestValidationError{
+					field:  "PostgresqlExecuteParams",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
 	case *StartActionRequest_RestartSysServiceParams:
 		if v == nil {
 			err := StartActionRequestValidationError{
@@ -11160,6 +11201,182 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = StartActionRequest_MongoDBQueryGetDiagnosticDataParamsValidationError{}
+
+// Validate checks the field values on
+// StartActionRequest_PostgreSQLExecuteParams with the rules defined in the
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *StartActionRequest_PostgreSQLExecuteParams) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on
+// StartActionRequest_PostgreSQLExecuteParams with the rules defined in the
+// proto definition for this message. If any rules are violated, the result is
+// a list of violation errors wrapped in
+// StartActionRequest_PostgreSQLExecuteParamsMultiError, or nil if none found.
+func (m *StartActionRequest_PostgreSQLExecuteParams) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *StartActionRequest_PostgreSQLExecuteParams) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Dsn
+
+	if all {
+		switch v := interface{}(m.GetTlsFiles()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, StartActionRequest_PostgreSQLExecuteParamsValidationError{
+					field:  "TlsFiles",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, StartActionRequest_PostgreSQLExecuteParamsValidationError{
+					field:  "TlsFiles",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetTlsFiles()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return StartActionRequest_PostgreSQLExecuteParamsValidationError{
+				field:  "TlsFiles",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for TlsSkipVerify
+
+	// no validation rules for Statement
+
+	// no validation rules for ReadOnly
+
+	// no validation rules for Autocommit
+
+	if all {
+		switch v := interface{}(m.GetStatementTimeout()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, StartActionRequest_PostgreSQLExecuteParamsValidationError{
+					field:  "StatementTimeout",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, StartActionRequest_PostgreSQLExecuteParamsValidationError{
+					field:  "StatementTimeout",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetStatementTimeout()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return StartActionRequest_PostgreSQLExecuteParamsValidationError{
+				field:  "StatementTimeout",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for MaxRows
+
+	if len(errors) > 0 {
+		return StartActionRequest_PostgreSQLExecuteParamsMultiError(errors)
+	}
+
+	return nil
+}
+
+// StartActionRequest_PostgreSQLExecuteParamsMultiError is an error wrapping
+// multiple validation errors returned by
+// StartActionRequest_PostgreSQLExecuteParams.ValidateAll() if the designated
+// constraints aren't met.
+type StartActionRequest_PostgreSQLExecuteParamsMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m StartActionRequest_PostgreSQLExecuteParamsMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m StartActionRequest_PostgreSQLExecuteParamsMultiError) AllErrors() []error { return m }
+
+// StartActionRequest_PostgreSQLExecuteParamsValidationError is the validation
+// error returned by StartActionRequest_PostgreSQLExecuteParams.Validate if
+// the designated constraints aren't met.
+type StartActionRequest_PostgreSQLExecuteParamsValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e StartActionRequest_PostgreSQLExecuteParamsValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e StartActionRequest_PostgreSQLExecuteParamsValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e StartActionRequest_PostgreSQLExecuteParamsValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e StartActionRequest_PostgreSQLExecuteParamsValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e StartActionRequest_PostgreSQLExecuteParamsValidationError) ErrorName() string {
+	return "StartActionRequest_PostgreSQLExecuteParamsValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e StartActionRequest_PostgreSQLExecuteParamsValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sStartActionRequest_PostgreSQLExecuteParams.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = StartActionRequest_PostgreSQLExecuteParamsValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = StartActionRequest_PostgreSQLExecuteParamsValidationError{}
 
 // Validate checks the field values on
 // StartActionRequest_RestartSystemServiceParams with the rules defined in the
