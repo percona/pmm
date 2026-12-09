@@ -1,0 +1,360 @@
+{
+ "classify": [
+  [
+   "SELECT * FROM customers WHERE id = 1",
+   "read",
+   "read-only statement",
+   "SELECT * FROM customers WHERE id = 1"
+  ],
+  [
+   "select 1;",
+   "read",
+   "read-only statement",
+   "select 1"
+  ],
+  [
+   "  /* agent='x' */ -- note\n SELECT 1",
+   "read",
+   "read-only statement",
+   "SELECT 1"
+  ],
+  [
+   "WITH t AS (SELECT 1) SELECT * FROM t",
+   "read",
+   "read-only statement",
+   "WITH t AS (SELECT 1) SELECT * FROM t"
+  ],
+  [
+   "WITH d AS (DELETE FROM orders WHERE id = 1 RETURNING *) SELECT * FROM d",
+   "destructive",
+   "DELETE inside a CTE",
+   "WITH d AS (DELETE FROM orders WHERE id = 1 RETURNING *) SELECT * FROM d"
+  ],
+  [
+   "WITH u AS (UPDATE orders SET a = 1 RETURNING *) SELECT 1",
+   "destructive",
+   "UPDATE inside a CTE",
+   "WITH u AS (UPDATE orders SET a = 1 RETURNING *) SELECT 1"
+  ],
+  [
+   "SHOW work_mem",
+   "read",
+   "read-only statement",
+   "SHOW work_mem"
+  ],
+  [
+   "EXPLAIN SELECT 1",
+   "read",
+   "read-only statement",
+   "EXPLAIN SELECT 1"
+  ],
+  [
+   "VALUES (1), (2)",
+   "read",
+   "read-only statement",
+   "VALUES (1), (2)"
+  ],
+  [
+   "TABLE customers",
+   "read",
+   "read-only statement",
+   "TABLE customers"
+  ],
+  [
+   "SELECT * FROM t WHERE note = 'drop table x'",
+   "read",
+   "read-only statement",
+   "SELECT * FROM t WHERE note = 'drop table x'"
+  ],
+  [
+   "SELECT 1; SELECT 2",
+   "refused",
+   "one statement per call",
+   "SELECT 1; SELECT 2"
+  ],
+  [
+   "SELECT ';'",
+   "read",
+   "read-only statement",
+   "SELECT ';'"
+  ],
+  [
+   "",
+   "refused",
+   "empty statement",
+   ""
+  ],
+  [
+   "  ;  ",
+   "refused",
+   "empty statement",
+   ""
+  ],
+  [
+   "DROP TABLE customers",
+   "destructive",
+   "DROP removes data",
+   "DROP TABLE customers"
+  ],
+  [
+   "truncate orders",
+   "destructive",
+   "TRUNCATE removes data",
+   "truncate orders"
+  ],
+  [
+   "ALTER TABLE customers DROP COLUMN email",
+   "destructive",
+   "ALTER ... DROP removes a column, constraint or object",
+   "ALTER TABLE customers DROP COLUMN email"
+  ],
+  [
+   "ALTER TABLE customers ADD COLUMN email2 text",
+   "write",
+   "write statement",
+   "ALTER TABLE customers ADD COLUMN email2 text"
+  ],
+  [
+   "DELETE FROM orders",
+   "destructive",
+   "DELETE without WHERE touches every row",
+   "DELETE FROM orders"
+  ],
+  [
+   "DELETE FROM orders WHERE id = 5",
+   "write",
+   "write statement",
+   "DELETE FROM orders WHERE id = 5"
+  ],
+  [
+   "UPDATE products SET price = 0",
+   "destructive",
+   "UPDATE without WHERE touches every row",
+   "UPDATE products SET price = 0"
+  ],
+  [
+   "UPDATE products SET price = 0 WHERE id = 3",
+   "write",
+   "write statement",
+   "UPDATE products SET price = 0 WHERE id = 3"
+  ],
+  [
+   "INSERT INTO t VALUES (1)",
+   "write",
+   "write statement",
+   "INSERT INTO t VALUES (1)"
+  ],
+  [
+   "CREATE INDEX ON t (a)",
+   "write",
+   "write statement",
+   "CREATE INDEX ON t (a)"
+  ],
+  [
+   "COMMENT ON TABLE t IS 'x'",
+   "write",
+   "write statement",
+   "COMMENT ON TABLE t IS 'x'"
+  ],
+  [
+   "GRANT SELECT ON t TO public",
+   "write",
+   "write statement",
+   "GRANT SELECT ON t TO public"
+  ],
+  [
+   "REVOKE SELECT ON t FROM public",
+   "write",
+   "write statement",
+   "REVOKE SELECT ON t FROM public"
+  ],
+  [
+   "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE",
+   "refused",
+   "MERGE is not supported by run_sql",
+   "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE"
+  ],
+  [
+   "VACUUM t",
+   "refused",
+   "VACUUM is not supported by run_sql",
+   "VACUUM t"
+  ],
+  [
+   "COPY t TO STDOUT",
+   "refused",
+   "COPY is not supported by run_sql",
+   "COPY t TO STDOUT"
+  ],
+  [
+   "SET ROLE postgres",
+   "refused",
+   "SET is not supported by run_sql",
+   "SET ROLE postgres"
+  ],
+  [
+   "SELECT set_config('role', 'postgres', false)",
+   "read",
+   "read-only statement",
+   "SELECT set_config('role', 'postgres', false)"
+  ],
+  [
+   "select(1)",
+   "refused",
+   "SELECT(1) is not supported by run_sql",
+   "select(1)"
+  ],
+  [
+   "SELECT * FROM t WHERE created_at > now()",
+   "read",
+   "read-only statement",
+   "SELECT * FROM t WHERE created_at > now()"
+  ],
+  [
+   "SELECT * INTO new_t FROM t",
+   "read",
+   "read-only statement",
+   "SELECT * INTO new_t FROM t"
+  ],
+  [
+   "WITH x AS (SELECT 1) INSERT INTO t SELECT * FROM x",
+   "refused",
+   "WITH is not supported by run_sql",
+   "WITH x AS (SELECT 1) INSERT INTO t SELECT * FROM x"
+  ],
+  [
+   "BEGIN",
+   "refused",
+   "BEGIN is not supported by run_sql",
+   "BEGIN"
+  ],
+  [
+   "DO $$ BEGIN END $$",
+   "refused",
+   "DO is not supported by run_sql",
+   "DO $$ BEGIN END $$"
+  ],
+  [
+   "CALL p()",
+   "refused",
+   "CALL is not supported by run_sql",
+   "CALL p()"
+  ],
+  [
+   "update t set a = 'where' ",
+   "destructive",
+   "UPDATE without WHERE touches every row",
+   "update t set a = 'where'"
+  ]
+ ],
+ "single_select": [
+  [
+   "SELECT 1",
+   "SELECT 1",
+   ""
+  ],
+  [
+   "select * from t where a = %s and b = %s;",
+   "select * from t where a = $1 and b = $2",
+   ""
+  ],
+  [
+   "/* c */ WITH x AS (SELECT 1) SELECT * FROM x",
+   "WITH x AS (SELECT 1) SELECT * FROM x",
+   ""
+  ],
+  [
+   "UPDATE t SET a = 1",
+   "",
+   "only a single SELECT statement can be explained"
+  ],
+  [
+   "SELECT * FROM t; DROP TABLE t",
+   "",
+   "only read-only queries can be explained"
+  ],
+  [
+   "SELECT * FROM t WHERE a = 'delete'",
+   "SELECT * FROM t WHERE a = 'delete'",
+   ""
+  ],
+  [
+   "SELECT 1 FOR UPDATE",
+   "",
+   "only read-only queries can be explained"
+  ],
+  [
+   "select * from t where x = 'a;b'",
+   "select * from t where x = 'a;b'",
+   ""
+  ],
+  [
+   "EXPLAIN SELECT 1",
+   "",
+   "only a single SELECT statement can be explained"
+  ],
+  [
+   "SELECT 1;;",
+   "SELECT 1",
+   ""
+  ]
+ ],
+ "filter_column": [
+  [
+   "(customer_id = 42)",
+   "customer_id"
+  ],
+  [
+   "((email)::text = 'a@b.c'::text)",
+   "email"
+  ],
+  [
+   "(lower((email)::text) = 'x'::text)",
+   "email"
+  ],
+  [
+   "(o.status = 'x')",
+   "status"
+  ],
+  [
+   "(a.b(x) = 1)",
+   "a"
+  ],
+  [
+   "((status)::text = ANY ('{a,b}'::text[]))",
+   "status"
+  ],
+  [
+   "(NOT is_active)",
+   "is_active"
+  ],
+  [
+   "($1 = id)",
+   "id"
+  ],
+  [
+   "(price > $1)",
+   "price"
+  ],
+  [
+   "((created_at)::date = CURRENT_DATE)",
+   "created_at"
+  ],
+  [
+   "(true)",
+   ""
+  ],
+  [
+   "(c.total IS NULL)",
+   "total"
+  ],
+  [
+   "(\"Weird\" = 1)",
+   "Weird"
+  ],
+  [
+   "(x_1 between 1 and 2)",
+   "x_1"
+  ]
+ ]
+}
