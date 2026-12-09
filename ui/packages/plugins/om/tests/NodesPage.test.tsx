@@ -530,7 +530,7 @@ describe('NodesPage', () => {
     expect(screen.getByText('node01')).toBeInTheDocument();
   });
 
-  it('searches node names and addresses by substring, nothing else', async () => {
+  it('searches node names, and addresses while shown, by substring', async () => {
     renderPage(
       [
         host({
@@ -566,11 +566,29 @@ describe('NodesPage', () => {
 
     expect(shown()).toEqual(['sharded-cluster-shard01svr0']);
 
+    // Every address holds a 0, but Address is hidden, so only the names count.
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Search name or address' }),
+      { target: { value: '0' } }
+    );
+    await waitFor(() =>
+      expect(shown()).toEqual([
+        'sharded-cluster-cfg01',
+        'sharded-cluster-mongos01',
+        'sharded-cluster-shard00svr1',
+        'sharded-cluster-shard01svr0',
+      ])
+    );
+
     // The only 9 in rs-node is in its node ID, which is not searched.
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Search name or address' }),
       { target: { value: '9' } }
     );
+    await waitFor(() => expect(shown()).toEqual([]));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show/Hide columns' }));
+    fireEvent.click(within(screen.getByRole('menu')).getByLabelText('Address'));
     await waitFor(() => expect(shown()).toEqual(['arbiter']));
   });
 
@@ -672,6 +690,39 @@ describe('NodesPage', () => {
       fireEvent.mouseOver(rowScan('node00').parentElement as HTMLElement);
       expect(await screen.findByRole('tooltip')).toHaveTextContent(
         'A scan request is being sent.'
+      );
+    });
+
+    it('says why Scan all is disabled, while sending and while a scan runs', async () => {
+      useRefreshInventory.mockReturnValue({
+        refreshAll: vi.fn(),
+        refreshHosts: vi.fn(),
+        isPending: true,
+        isError: false,
+        variables: ['n2'],
+      });
+      const { unmount } = renderPage(fleet3());
+      const scanAll = (name: string) =>
+        screen.getByRole('button', { name }).parentElement as HTMLElement;
+
+      fireEvent.mouseOver(scanAll('Scan all'));
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'A scan request is being sent.'
+      );
+      unmount();
+
+      useRefreshInventory.mockReturnValue({
+        refreshAll: vi.fn(),
+        refreshHosts: vi.fn(),
+        isPending: false,
+        isError: false,
+      });
+      hold(['n1']);
+      renderPage(fleet3());
+
+      fireEvent.mouseOver(scanAll('Scanning…'));
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'A scan is already running.'
       );
     });
   });

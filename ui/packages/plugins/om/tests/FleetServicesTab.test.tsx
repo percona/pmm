@@ -117,7 +117,7 @@ describe('FleetServicesTab', () => {
     });
   });
 
-  it('searches service, node and endpoint by substring, nothing else', async () => {
+  it('searches service, node, and endpoint while shown, by substring', async () => {
     const named = (name: string, id: string, endpoint = `${name}:27017`) =>
       service({ service_name: name, service_id: id, host: name, endpoint });
     serve(
@@ -142,7 +142,7 @@ describe('FleetServicesTab', () => {
     renderTab();
     const shown = () =>
       screen
-        .getAllByRole('row')
+        .queryAllByRole('row')
         .filter((row) => within(row).queryByTestId('om-service-status'))
         .map((row) => within(row).getByRole('link').textContent);
 
@@ -156,8 +156,14 @@ describe('FleetServicesTab', () => {
     );
 
     // Every service's version (7.0.39) and free connections (99) hold a 9; neither is
-    // searched.
+    // searched, and neither is arbiter's endpoint while Endpoint is hidden.
     fireEvent.change(search, { target: { value: '9' } });
+    await waitFor(() => expect(shown()).toEqual([]));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show/Hide columns' }));
+    const chooser = screen.getByRole('menu');
+    fireEvent.click(within(chooser).getByLabelText('Endpoint'));
+    fireEvent.keyDown(chooser, { key: 'Escape' });
     await waitFor(() => expect(shown()).toEqual(['arbiter']));
   });
 

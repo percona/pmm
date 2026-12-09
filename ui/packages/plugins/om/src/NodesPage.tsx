@@ -83,7 +83,7 @@ import { AdminAction } from './components/AdminAction';
 import { useOmBase } from './useOmBase';
 import type { OmHostRow } from './types';
 import { OmError } from './components/OmError';
-import { substringSearch } from './tableSearch';
+import { substringSearch, useSearchedColumns } from './tableSearch';
 
 /**
  * The columns a row opens with: which node, what is on it, whether Operations can
@@ -928,9 +928,11 @@ export const NodesPage = () => {
   // destination is a row here, not a new view.
   const focusNode = searchParams.get('node') ?? '';
 
+  const searched = useSearchedColumns(filteredRows, HIDDEN_BY_DEFAULT);
+
   const table = useMaterialReactTable({
     columns,
-    data: filteredRows,
+    data: searched.data,
     // The server-issued id, not MRT's default row index. These rows are refetched on a
     // timer and again whenever a refresh lands, so an insertion or a reorder would move
     // an open detail panel onto a different host. The run and cluster tables already
@@ -1004,7 +1006,8 @@ export const NodesPage = () => {
     positionToolbarAlertBanner: 'none',
     positionActionsColumn: 'last',
     onRowSelectionChange: setRowSelection,
-    state: { rowSelection },
+    onColumnVisibilityChange: searched.onColumnVisibilityChange,
+    state: { rowSelection, columnVisibility: searched.columnVisibility },
     renderDetailPanel: ({ row }) => <HostDetail row={row.original} />,
     renderRowActions: ({ row }) => {
       const held = isScanHeld([row.original.node_id]);
@@ -1092,7 +1095,6 @@ export const NodesPage = () => {
     },
     initialState: {
       density: 'compact',
-      columnVisibility: HIDDEN_BY_DEFAULT,
       sorting: [{ id: 'name', desc: false }],
       // Seeded from ?node=, so an error elsewhere can link to the one node it is
       // about and land on that row rather than on a fleet the reader has to search.
@@ -1148,7 +1150,15 @@ export const NodesPage = () => {
           <Stack direction="row" alignItems="center" gap={2}>
             <HostFilterChips value={hostFilter} onChange={setHostFilter} />
             <ScanProgress />
-            <AdminAction title="Scan every node. Starts one job per node and takes tens of seconds.">
+            <AdminAction
+              title={
+                isScanHeld([])
+                  ? refresh.isPending
+                    ? SCAN_SENDING_TITLE
+                    : 'A scan is already running.'
+                  : 'Scan every node. Starts one job per node and takes tens of seconds.'
+              }
+            >
               <Button
                 variant="contained"
                 startIcon={<PlayArrowIcon />}

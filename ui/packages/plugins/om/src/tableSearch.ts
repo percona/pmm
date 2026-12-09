@@ -15,11 +15,16 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { MRT_RowData, MRT_TableOptions } from 'material-react-table';
+import { useMemo, useState } from 'react';
+import type {
+  MRT_RowData,
+  MRT_TableOptions,
+  MRT_VisibilityState,
+} from 'material-react-table';
 
 /**
- * Table options that search the columns setting `enableGlobalFilter: true` by plain
- * substring, rather than MRT's fuzzy match over every column, hidden ones included.
+ * Table options that search the shown columns setting `enableGlobalFilter: true` by
+ * plain substring, rather than MRT's fuzzy match over every column.
  */
 export function substringSearch<T extends MRT_RowData>(
   label: string
@@ -28,11 +33,29 @@ export function substringSearch<T extends MRT_RowData>(
     globalFilterFn: 'contains',
     defaultColumn: { enableGlobalFilter: false },
     // TanStack only searches a column whose first row holds a string.
-    getColumnCanGlobalFilter: () => true,
+    getColumnCanGlobalFilter: (column) => column.getIsVisible(),
     enableFilterMatchHighlighting: false,
     muiSearchTextFieldProps: {
       placeholder: label,
       inputProps: { 'aria-label': label },
     },
+  };
+}
+
+/**
+ * Column visibility for a table using `substringSearch`, with its rows copied on each
+ * change, since TanStack reruns a search only for new rows or filters.
+ */
+export function useSearchedColumns<T extends MRT_RowData>(
+  rows: T[],
+  hiddenByDefault: MRT_VisibilityState
+) {
+  const [columnVisibility, setColumnVisibility] = useState(hiddenByDefault);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const data = useMemo(() => rows.slice(), [rows, columnVisibility]);
+  return {
+    data,
+    columnVisibility,
+    onColumnVisibilityChange: setColumnVisibility,
   };
 }

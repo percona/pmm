@@ -507,7 +507,7 @@ export const AutomationsScansTab = () => {
     limit: isBoundedPeriod(period) ? WINDOWED_RUN_LIMIT : DEFAULT_RUN_LIMIT,
   });
   // Consecutive scans that ended the same way are one row: a node broken since
-  // Tuesday reads as one row, not one per scan. Its id outlasts the scans joining it.
+  // Tuesday reads as one row, not one per scan.
   const earlier = useRef<OmRunGroup[]>([]);
   const rows = useMemo(
     () => keepGroupIds(groupRuns(runs ?? []), earlier.current),

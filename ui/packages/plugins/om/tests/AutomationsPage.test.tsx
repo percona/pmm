@@ -136,9 +136,15 @@ describe('AutomationsPage status chip', () => {
 
     fireEvent.mouseOver(screen.getByText('Running'));
 
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Rolling back. Why: Error setting up listener: setup bind (on node03)'
-    );
+    const tooltip = await screen.findByRole('tooltip');
+    expect(
+      [...tooltip.querySelectorAll('div')]
+        .filter((line) => line.childElementCount === 0)
+        .map((line) => line.textContent)
+    ).toEqual([
+      'Rolling back.',
+      'Why: Error setting up listener: setup bind (on node03)',
+    ]);
   });
 
   it('takes keyboard focus, and stops saying rolling back once a rollback step is out of retries', async () => {
@@ -189,6 +195,51 @@ describe('AutomationsPage status chip', () => {
     const tooltip = await screen.findByRole('tooltip');
     expect(tooltip).toHaveTextContent(
       'Rollback failed: rm: Device or resource busy (on node03)'
+    );
+    expect(tooltip).not.toHaveTextContent('Rolling back');
+  });
+
+  it('stops saying rolling back once a rollback step is out of retries, even with no detail', async () => {
+    useOmBootstrapRuns.mockReturnValue({
+      data: [
+        {
+          ...run('stuck', RECENT),
+          status: 'running',
+          finished_at: null,
+          hosts: [
+            {
+              host: 'node03',
+              steps: [
+                {
+                  name: 'start_service',
+                  status: 'failed',
+                  attempt_count: 2,
+                  detail:
+                    'Error setting up listener: setup bind (task history 7)',
+                },
+              ],
+              rollback_steps: [
+                { name: 'remove_data', status: 'failed', attempt_count: 2 },
+              ],
+              finalize_steps: [],
+            },
+          ],
+        },
+      ],
+      isLoading: false,
+      error: null,
+    });
+    render(
+      <MemoryRouter initialEntries={['/operations/automations']}>
+        <AutomationsPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.mouseOver(screen.getByText('Running'));
+
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent(
+      'Why: Error setting up listener: setup bind (on node03)'
     );
     expect(tooltip).not.toHaveTextContent('Rolling back');
   });

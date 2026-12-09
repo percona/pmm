@@ -126,6 +126,12 @@ function finalFailures(run: OmGetBootstrapRunResponse) {
   };
 }
 
+/** Whether a rollback step of this run failed for good, with or without a detail. */
+export function runRollbackFailed(run: OmGetBootstrapRunResponse): boolean {
+  const isFinal = finalFailures(run);
+  return run.hosts.some((host) => host.rollback_steps.some(isFinal.rollback));
+}
+
 /** The nodes a phase's steps matching `pick` are on, by name. */
 function failedNodes(
   phase: RunPhase,
@@ -186,7 +192,7 @@ export function runHasFailure(run: OmGetBootstrapRunResponse): boolean {
     ].some(isFinal.forward) ||
     // A teardown step out of retries can leave the run waiting on an operator
     // with no forward step failed - an aborted run, for one.
-    run.hosts.some((host) => host.rollback_steps.some(isFinal.rollback))
+    runRollbackFailed(run)
   );
 }
 

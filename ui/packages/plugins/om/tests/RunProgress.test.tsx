@@ -416,6 +416,41 @@ describe('RunProgress', () => {
       ).toBeInTheDocument();
     });
 
+    it('shows a step output excerpt only for a failed step that has one', () => {
+      renderWithClient(
+        <RunProgress
+          run={run({
+            status: 'failed',
+            finished_at: '2026-01-01T00:05:00Z',
+            hosts: [
+              host({
+                host: 'n2',
+                steps: [
+                  {
+                    ...step('pre_check', 'succeeded'),
+                    detail: 'Checked disk\nChecked ports',
+                  },
+                  {
+                    ...step('install_package', 'failed'),
+                    detail: ' (task history 42)',
+                  },
+                ],
+              }),
+            ],
+          })}
+        />
+      );
+
+      expect(
+        screen.getByLabelText(
+          /^Checking the node: Succeeded \S Checked disk Checked ports$/
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.getByLabelText('Installing packages: Failed')
+      ).toBeInTheDocument();
+    });
+
     it('puts the same reason in place of the raw run error, with both one click away', async () => {
       const error = `start_service failed on n2 after 2 attempts: ${BIND}; every host was rolled back`;
       renderWithClient(<RunProgress run={failed('rolled_back', error)} />);

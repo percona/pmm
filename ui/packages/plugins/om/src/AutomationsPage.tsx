@@ -46,7 +46,7 @@ import { FOCUS_RING_SX } from './focusRing';
 import { formatRunElapsed, runDurationSeconds } from './format';
 import { useOmBootstrapRuns } from './inventoryHooks';
 import { tabPanelProps, tabProps } from './tabA11y';
-import { runFailures, runReasons } from './runSummary';
+import { runFailures, runReasons, runRollbackFailed } from './runSummary';
 import { useOmBase } from './useOmBase';
 import { useNow } from './useNow';
 import type { OmGetBootstrapRunResponse } from './types';
@@ -82,17 +82,22 @@ const RunDuration = ({ run }: { run: OmGetBootstrapRunResponse }) => {
   return <>{formatRunElapsed(run.started_at, run.finished_at, now)}</>;
 };
 
-/** Why a run failed or is failing, for its status chip's hover. */
+/** Why a run failed or is failing, one line per reason, for its status chip's hover. */
 const RunWhy = ({ run }: { run: OmGetBootstrapRunResponse }) => {
   const nodeName = useNodeNames();
-  const failures = runFailures(run, nodeName);
-  const why = runReasons(run, failures).join(' ');
+  const reasons = runReasons(run, runFailures(run, nodeName));
   // A rollback step out of retries waits on an operator rather than rolling back.
   const rollingBack =
     bootstrapRunDisplayStatus(run) === 'running' &&
     run.hosts.some(isHostRollingBack) &&
-    !failures.some((failure) => failure.rollback && failure.final);
-  return <>{rollingBack ? `Rolling back. ${why}` : why}</>;
+    !runRollbackFailed(run);
+  return (
+    <>
+      {[...(rollingBack ? ['Rolling back.'] : []), ...reasons].map((line) => (
+        <Box key={line}>{line}</Box>
+      ))}
+    </>
+  );
 };
 
 const RunStatusChip = ({ run }: { run: OmGetBootstrapRunResponse }) => {

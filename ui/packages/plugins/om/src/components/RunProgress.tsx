@@ -95,9 +95,13 @@ import { OmError } from './OmError';
 
 /** One step's icon: grey for not-yet/skipped, spinner while running, green/red on a terminal outcome. */
 const StepStatusIcon = ({ step }: { step: OmBootstrapStep }) => {
+  const detail =
+    step.status === 'failed' && step.detail
+      ? stepFailureReason(step.detail).excerpt
+      : step.detail;
   const label = `${bootstrapStepLabel(step.name)}: ${BOOTSTRAP_STEP_LABEL[step.status] ?? step.status}${
     step.attempt_count > 1 ? ` (attempt ${step.attempt_count})` : ''
-  }${step.detail ? ` — ${stepFailureReason(step.detail).excerpt}` : ''}`;
+  }${detail ? ` — ${detail}` : ''}`;
   return (
     <Tooltip title={label}>
       <Box

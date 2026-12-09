@@ -88,7 +88,7 @@ import {
   useTableUrlState,
   type TableUrlStateOptions,
 } from './useTableUrlState';
-import { substringSearch } from './tableSearch';
+import { substringSearch, useSearchedColumns } from './tableSearch';
 
 /** Label for an environment or cluster the services carry no name for. */
 const UNNAMED_ENVIRONMENT = 'Unassigned environment';
@@ -768,10 +768,11 @@ const ClustersTable = ({ rows }: { rows: OmClusterRow[] }) => {
   // filter hides it and brings it back.
   const { expanded, onExpandedChange } = useGroupedExpansion(rows, grouping);
   const columns = useColumns();
+  const searched = useSearchedColumns(rows, HIDDEN_BY_DEFAULT);
   const table = useMaterialReactTable({
     ...tableProps,
     columns,
-    data: rows,
+    data: searched.data,
     enablePagination: false,
     enableDensityToggle: false,
     enableExpanding: true,
@@ -869,11 +870,12 @@ const ClustersTable = ({ rows }: { rows: OmClusterRow[] }) => {
       ...tableProps.state,
       grouping: grouping === NO_GROUPING ? [] : [grouping],
       expanded,
+      columnVisibility: searched.columnVisibility,
     },
     onExpandedChange,
+    onColumnVisibilityChange: searched.onColumnVisibilityChange,
     initialState: {
       density: 'compact',
-      columnVisibility: HIDDEN_BY_DEFAULT,
     },
   });
 

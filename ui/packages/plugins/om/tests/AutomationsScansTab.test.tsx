@@ -209,6 +209,10 @@ describe('AutomationsScansTab', () => {
       });
     });
 
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('shows three scans that failed the same way as one row, with how long', () => {
       renderAt('/automations?tab=scans');
 
@@ -397,7 +401,6 @@ describe('AutomationsScansTab', () => {
         })
       );
       act(() => vi.advanceTimersByTime(1000));
-      vi.useRealTimers();
 
       expect(
         within(screen.getByTestId('om-run-group')).queryAllByRole('button', {

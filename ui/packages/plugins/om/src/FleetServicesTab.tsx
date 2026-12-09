@@ -78,7 +78,7 @@ import type {
   OmServiceStatus,
 } from './types';
 import { OmError } from './components/OmError';
-import { substringSearch } from './tableSearch';
+import { substringSearch, useSearchedColumns } from './tableSearch';
 
 /** A full `mongod` command line is a paragraph; the cell shows it on hover. */
 const TRUNCATED = {
@@ -650,10 +650,11 @@ export const FleetServicesTab = () => {
     [joined, estate]
   );
 
+  const searched = useSearchedColumns(joined, HIDDEN_BY_DEFAULT);
   const table = useMaterialReactTable({
     ...tableProps,
     columns,
-    data: joined,
+    data: searched.data,
     enableGrouping: true,
     // Grouping is the toolbar select's job: no drag handle on any header, and no
     // "grouped by" banner offering a second way to change it. The grouped column
@@ -758,15 +759,16 @@ export const FleetServicesTab = () => {
           },
     }),
     onShowColumnFiltersChange: setShowColumnFilters,
+    onColumnVisibilityChange: searched.onColumnVisibilityChange,
     state: {
       ...tableProps.state,
       showColumnFilters,
       grouping: grouping === NO_GROUPING ? [] : [grouping],
       columnSizing: grouping === NO_GROUPING ? {} : GROUPED_COLUMN_SIZING,
+      columnVisibility: searched.columnVisibility,
     },
     initialState: {
       density: 'compact',
-      columnVisibility: HIDDEN_BY_DEFAULT,
       expanded: true,
     },
   });
