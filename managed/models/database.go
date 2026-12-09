@@ -2312,6 +2312,78 @@ $old$`,
 	155: {
 		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
 	},
+	156: {
+		`CREATE TABLE ai_agents (
+			name VARCHAR NOT NULL,
+			info JSONB NOT NULL,
+			llm_key VARCHAR,
+			llm_key_hash VARCHAR UNIQUE,
+			blocked BOOLEAN NOT NULL,
+			max_budget DOUBLE PRECISION NOT NULL,
+			permissions JSONB NOT NULL,
+			prompt_version VARCHAR NOT NULL,
+			burst_until TIMESTAMP,
+			created_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (name)
+		)`,
+		`CREATE TABLE ai_agent_approvals (
+			id BIGSERIAL PRIMARY KEY,
+			agent VARCHAR NOT NULL,
+			tool VARCHAR NOT NULL,
+			args JSONB NOT NULL,
+			status VARCHAR NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+			decided_at TIMESTAMP,
+			result TEXT NOT NULL
+		)`,
+		`CREATE INDEX ai_agent_approvals_status_idx ON ai_agent_approvals (status)`,
+		`CREATE TABLE ai_agent_audit (
+			id BIGSERIAL PRIMARY KEY,
+			ts TIMESTAMP NOT NULL,
+			actor VARCHAR NOT NULL,
+			agent VARCHAR NOT NULL,
+			action VARCHAR NOT NULL,
+			tool VARCHAR NOT NULL,
+			result VARCHAR NOT NULL,
+			detail TEXT NOT NULL
+		)`,
+		`CREATE INDEX ai_agent_audit_ts_idx ON ai_agent_audit (ts)`,
+		`CREATE TABLE ai_agent_platforms (
+			issuer VARCHAR NOT NULL,
+			name VARCHAR NOT NULL,
+			jwks_uri VARCHAR NOT NULL,
+			required_claims JSONB NOT NULL,
+
+			PRIMARY KEY (issuer)
+		)`,
+		`CREATE TABLE ai_agent_identities (
+			id BIGSERIAL PRIMARY KEY,
+			iss VARCHAR NOT NULL,
+			sub VARCHAR NOT NULL,
+			nickname VARCHAR NOT NULL,
+			agent VARCHAR NOT NULL,
+			status VARCHAR NOT NULL,
+			first_seen TIMESTAMP NOT NULL,
+			last_seen TIMESTAMP NOT NULL,
+			seen BIGINT NOT NULL,
+
+			UNIQUE (iss, sub)
+		)`,
+		`CREATE TABLE ai_agent_used_jti (
+			iss VARCHAR NOT NULL,
+			jti VARCHAR NOT NULL,
+			exp TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (iss, jti)
+		)`,
+		`CREATE TABLE ai_agent_settings (
+			key VARCHAR NOT NULL,
+			value JSONB NOT NULL,
+
+			PRIMARY KEY (key)
+		)`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^
