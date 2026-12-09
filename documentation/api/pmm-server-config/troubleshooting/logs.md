@@ -67,8 +67,8 @@ The downloaded logs package contains the following structure:
 ├── victoriametrics.ini
 ├── victoriametrics.log
 ├── victoriametrics_targets.json
-├── vmalert.ini
-└── vmalert.log
+├── vmproxy.ini
+└── vmproxy.log
 ```
 
 
