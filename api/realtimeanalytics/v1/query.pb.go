@@ -279,8 +279,12 @@ type BlockingTransaction struct {
 	BlockingLockMode string `protobuf:"bytes,8,opt,name=blocking_lock_mode,json=blockingLockMode,proto3" json:"blocking_lock_mode,omitempty"`
 	// True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.
 	BlockingQueryTruncated bool `protobuf:"varint,9,opt,name=blocking_query_truncated,json=blockingQueryTruncated,proto3" json:"blocking_query_truncated,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// True when the statement waits for this blocker's transaction to end, so that this blocker, not the head of
+	// its chain, holds the statement up: for PostgreSQL, the session it waits for with the wait event
+	// transactionid. A session that is only ahead of it in a lock queue is not one. Not set for MySQL.
+	Awaited       bool `protobuf:"varint,10,opt,name=awaited,proto3" json:"awaited,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BlockingTransaction) Reset() {
@@ -372,6 +376,13 @@ func (x *BlockingTransaction) GetBlockingLockMode() string {
 func (x *BlockingTransaction) GetBlockingQueryTruncated() bool {
 	if x != nil {
 		return x.BlockingQueryTruncated
+	}
+	return false
+}
+
+func (x *BlockingTransaction) GetAwaited() bool {
+	if x != nil {
+		return x.Awaited
 	}
 	return false
 }
@@ -938,7 +949,7 @@ const file_realtimeanalytics_v1_query_proto_rawDesc = "" +
 	"\toperation\x18\x05 \x01(\tR\toperation\x12L\n" +
 	"\x14operation_start_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x12operationStartTime\x12 \n" +
 	"\busername\x18\a \x01(\tB\x04\x88\xb5\x18\x01R\busername\x12!\n" +
-	"\fplan_summary\x18\b \x01(\tR\vplanSummary\"\xdd\x03\n" +
+	"\fplan_summary\x18\b \x01(\tR\vplanSummary\"\xf7\x03\n" +
 	"\x13BlockingTransaction\x12(\n" +
 	"\x10blocking_conn_id\x18\x01 \x01(\x03R\x0eblockingConnId\x12%\n" +
 	"\x0eblocking_query\x18\x02 \x01(\tR\rblockingQuery\x12)\n" +
@@ -948,7 +959,9 @@ const file_realtimeanalytics_v1_query_proto_rawDesc = "" +
 	"\x1cblocker_transaction_duration\x18\x06 \x01(\v2\x19.google.protobuf.DurationR\x1ablockerTransactionDuration\x12\x12\n" +
 	"\x04root\x18\a \x01(\bR\x04root\x12,\n" +
 	"\x12blocking_lock_mode\x18\b \x01(\tR\x10blockingLockMode\x128\n" +
-	"\x18blocking_query_truncated\x18\t \x01(\bR\x16blockingQueryTruncated\"\xa9\x06\n" +
+	"\x18blocking_query_truncated\x18\t \x01(\bR\x16blockingQueryTruncated\x12\x18\n" +
+	"\aawaited\x18\n" +
+	" \x01(\bR\aawaited\"\xa9\x06\n" +
 	"\x0eQueryMySQLData\x12.\n" +
 	"\x13db_instance_address\x18\x01 \x01(\tR\x11dbInstanceAddress\x12!\n" +
 	"\fprogram_name\x18\x02 \x01(\tR\vprogramName\x12#\n" +

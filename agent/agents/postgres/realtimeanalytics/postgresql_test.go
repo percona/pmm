@@ -253,6 +253,55 @@ func TestCollect(t *testing.T) {
 	assert.True(t, behindWorker.BlockedBy[0].Root)
 }
 
+func TestCollectMarksAwaitedBlockers(t *testing.T) {
+	t.Parallel()
+
+	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	started := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+	rows := sqlmock.NewRows(activityColumns).
+		// A chain: 11 holds row 1; 12 holds row 2 and waits for row 1; 13 waits for row 2, so for 12's transaction.
+		AddRow(11, true, `{"pid": 11}`, "db", "app", "", "idle in transaction", "client backend",
+			"Client", "ClientRead", "", "UPDATE t SET v = 1 WHERE id = 1", "", started, started, 30.0, 30.0, false, nil, nil).
+		AddRow(12, true, `{"pid": 12}`, "db", "app", "", "active", "client backend",
+			"Lock", "transactionid", "", "UPDATE t SET v = 2 WHERE id = 1", "", started, started, 20.0, 20.0, false, "{11}", 10.0).
+		AddRow(13, true, `{"pid": 13}`, "db", "app", "", "active", "client backend",
+			"Lock", "transactionid", "", "UPDATE t SET v = 3 WHERE id = 2", "", started, started, 5.0, 5.0, false, "{12}", 4.0).
+		// A queue on one row: 21 holds row 5; 22 waits for it; 23 waits behind 22, which holds the row's tuple lock.
+		AddRow(21, true, `{"pid": 21}`, "db", "app", "", "idle in transaction", "client backend",
+			"Client", "ClientRead", "", "UPDATE t SET v = 1 WHERE id = 5", "", started, started, 30.0, 30.0, false, nil, nil).
+		AddRow(22, true, `{"pid": 22}`, "db", "app", "", "active", "client backend",
+			"Lock", "transactionid", "", "UPDATE t SET v = 2 WHERE id = 5", "", started, started, 20.0, 20.0, false, "{21}", 10.0).
+		AddRow(23, true, `{"pid": 23}`, "db", "app", "", "active", "client backend",
+			"Lock", "tuple", "", "UPDATE t SET v = 3 WHERE id = 5", "", started, started, 5.0, 5.0, false, "{22}", 4.0)
+	mock.ExpectQuery(activityQuery).WillReturnRows(rows)
+
+	m := &PostgreSQLRTA{db: db, l: logrus.NewEntry(logrus.New()), collectInterval: time.Second}
+	res, err := m.collect(t.Context())
+	require.NoError(t, err)
+	require.Len(t, res, 6)
+
+	type blocker struct {
+		id            int64
+		awaited, root bool
+	}
+	blockers := func(q *rtav1.QueryData) []blocker {
+		res := make([]blocker, 0, len(q.GetPostgresqlPayload().BlockedBy))
+		for _, b := range q.GetPostgresqlPayload().BlockedBy {
+			res = append(res, blocker{b.BlockingConnId, b.Awaited, b.Root})
+		}
+		return res
+	}
+
+	assert.Equal(t, []blocker{{11, true, true}}, blockers(res[1]))
+	// 13 waits for 12's transaction, and for 11 only through 12.
+	assert.Equal(t, []blocker{{11, false, true}, {12, true, false}}, blockers(res[2]))
+	// 23 is only queued behind 22, so the head of the queue holds it up.
+	assert.Equal(t, []blocker{{21, false, true}, {22, false, false}}, blockers(res[5]))
+}
+
 func TestCollectRedactsPasswords(t *testing.T) {
 	t.Parallel()
 

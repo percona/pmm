@@ -1227,6 +1227,11 @@ type SearchQueriesOKBodyQueriesItems0MySQLPayloadBlockedByItems0 struct {
 
 	// True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.
 	BlockingQueryTruncated bool `json:"blocking_query_truncated,omitempty"`
+
+	// True when the statement waits for this blocker's transaction to end, so that this blocker, not the head of
+	// its chain, holds the statement up: for PostgreSQL, the session it waits for with the wait event
+	// transactionid. A session that is only ahead of it in a lock queue is not one. Not set for MySQL.
+	Awaited bool `json:"awaited,omitempty"`
 }
 
 // Validate validates this search queries OK body queries items0 my SQL payload blocked by items0
@@ -1545,6 +1550,11 @@ type SearchQueriesOKBodyQueriesItems0PostgresqlPayloadBlockedByItems0 struct {
 
 	// True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.
 	BlockingQueryTruncated bool `json:"blocking_query_truncated,omitempty"`
+
+	// True when the statement waits for this blocker's transaction to end, so that this blocker, not the head of
+	// its chain, holds the statement up: for PostgreSQL, the session it waits for with the wait event
+	// transactionid. A session that is only ahead of it in a lock queue is not one. Not set for MySQL.
+	Awaited bool `json:"awaited,omitempty"`
 }
 
 // Validate validates this search queries OK body queries items0 postgresql payload blocked by items0

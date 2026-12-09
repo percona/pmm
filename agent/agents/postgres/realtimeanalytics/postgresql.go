@@ -382,6 +382,7 @@ func (m *PostgreSQLRTA) setBlockers(
 
 			blocker = proto.CloneOf(blocker)
 			blocker.WaitDuration = waited[pid]
+			blocker.Awaited = p.WaitEvent == "transactionid" && slices.Contains(blk[pid], b)
 			p.BlockedBy = append(p.BlockedBy, blocker)
 		}
 	}

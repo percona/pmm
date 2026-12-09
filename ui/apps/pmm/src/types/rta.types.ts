@@ -153,6 +153,9 @@ export interface BlockingTransaction {
   blockerTransactionDuration?: string | null;
   // Not itself waiting, so resolving it releases everything queued behind it.
   root?: boolean;
+  // PostgreSQL: the statement waits for this blocker's transaction to end, so this blocker, not the head of its
+  // chain, holds it up.
+  awaited?: boolean;
   // E.g. "X,REC_NOT_GAP" for a row lock, "SHARED_READ" for a metadata lock.
   blockingLockMode?: string;
   // blockingQuery is incomplete; see QueryMySQLData.queryTextTruncated.

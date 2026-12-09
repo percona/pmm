@@ -430,6 +430,56 @@ describe('BlockedByPanel', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('names the PostgreSQL session whose transaction the statement waits for, not the head of its chain', () => {
+    // 4472 holds row 1; 4480 holds row 2 and waits for row 1; this statement waits for row 2, so for 4480.
+    renderPostgreSQLPanel([
+      PG_IDLE_ROOT,
+      {
+        ...PG_IDLE_ROOT,
+        blockingConnId: '4480',
+        blockingCommand: 'active',
+        blockingQuery: 'UPDATE rta_t SET v = v + 1 WHERE id = 1;',
+        root: false,
+        awaited: true,
+      },
+    ]);
+
+    expect(screen.getByTestId('blocked-by-heading')).toHaveTextContent(
+      /^Blocked by 4480$/
+    );
+    expect(screen.getByText(Messages.otherBlockers(1))).toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.otherRootBlockers(1))
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(Messages.resolveHintWaiting('4480'))
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(Messages.resolveHintPostgreSql('4472'))
+    ).not.toBeInTheDocument();
+  });
+
+  it('names the head of a PostgreSQL lock queue', () => {
+    // 4480 is only ahead of this statement in the queue for the row 4472 holds.
+    renderPostgreSQLPanel([
+      PG_IDLE_ROOT,
+      {
+        ...PG_IDLE_ROOT,
+        blockingConnId: '4480',
+        blockingCommand: 'active',
+        root: false,
+      },
+    ]);
+
+    expect(screen.getByTestId('blocked-by-heading')).toHaveTextContent(
+      /^Blocked by 4472$/
+    );
+    expect(screen.getByText(Messages.otherBlockers(1))).toBeInTheDocument();
+    expect(
+      screen.getByText(Messages.resolveHintPostgreSql('4472'))
+    ).toBeInTheDocument();
+  });
+
   it('names both lock scopes for an active PostgreSQL blocker', () => {
     renderPostgreSQLPanel([
       {

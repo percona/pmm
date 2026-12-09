@@ -11,6 +11,7 @@ import { BlockingTransaction, LockType } from 'types/rta.types';
 import { ServiceType } from 'types/services.types';
 import { formatDurationSeconds, parseDuration } from 'utils/duration.utils';
 import {
+  awaitedBlockers,
   blockingRoots,
   culpritCountOf,
   isPreparedTransaction,
@@ -169,11 +170,15 @@ const BlockedByPanel: FC<Props> = ({
   const culpritCount = culpritCountOf(blockers);
   // With no single culprit, still lead with a concrete statement from the head of the chain.
   const primary = sole ?? roots[0] ?? blockers[0];
-  // A second root must be resolved too, while a non-root clears on its own.
+  // A second root must be resolved too, while a non-root clears on its own; behind a transaction the statement
+  // waits for, every other blocker is further along that transaction's chain.
   const others = blockers.filter((blocker) => blocker !== primary);
-  const otherRoots = others.filter((blocker) => blocker.root);
+  const otherRoots =
+    awaitedBlockers(blockers).length > 0
+      ? []
+      : others.filter((blocker) => blocker.root);
   // No root is a lock chain: InnoDB and MDL roll a real deadlock back at once.
-  const queuedAhead = others.filter((blocker) => !blocker.root);
+  const queuedAhead = others.filter((blocker) => !otherRoots.includes(blocker));
 
   if (!primary) {
     return (

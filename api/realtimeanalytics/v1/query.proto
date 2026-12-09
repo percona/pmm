@@ -81,6 +81,10 @@ message BlockingTransaction {
   string blocking_lock_mode = 8;
   // True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.
   bool blocking_query_truncated = 9;
+  // True when the statement waits for this blocker's transaction to end, so that this blocker, not the head of
+  // its chain, holds the statement up: for PostgreSQL, the session it waits for with the wait event
+  // transactionid. A session that is only ahead of it in a lock queue is not one. Not set for MySQL.
+  bool awaited = 10;
 }
 
 // QueryMySQLData holds MySQL-specific Real-Time Analytics query information, read from

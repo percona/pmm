@@ -256,6 +256,22 @@ describe('soleBlocker', () => {
     expect(soleBlocker(allWaiting)).toBeUndefined();
   });
 
+  it('names the transaction the statement waits for rather than the head of its chain', () => {
+    const blockers = blockedQuery.mySqlPayload!.blockedBy!;
+    const chain: RawQueryData = {
+      ...blockedQuery,
+      mySqlPayload: undefined,
+      postgresqlPayload: {
+        blockedBy: [
+          { ...blockers[0], root: true },
+          { ...blockers[1], root: false, awaited: true },
+        ],
+      } as RawQueryData['postgresqlPayload'],
+    };
+
+    expect(soleBlocker(chain)?.blockingConnId).toBe(blockers[1].blockingConnId);
+  });
+
   it('returns nothing for an unblocked statement', () => {
     expect(soleBlocker(TEST_MYSQL_QUERY_DATA)).toBeUndefined();
     expect(
