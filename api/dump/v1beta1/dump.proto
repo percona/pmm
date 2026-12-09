@@ -35,7 +35,7 @@ message StartDumpRequest {
   // If true, the dump will be encrypted. Note that enabling encryption may increase the time required to create the dump.
   bool enable_encryption = 6;
   // The password used for encryption. It must be at least 8 characters long. This field is required if enable_encryption is true.
-  string encryption_password = 7;
+  string encryption_password = 7 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
 }
 
 message StartDumpResponse {
