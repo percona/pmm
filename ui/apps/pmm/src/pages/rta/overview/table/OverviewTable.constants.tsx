@@ -174,10 +174,12 @@ export const HIDE_TRANSACTION_CONTROL_FILTER = {
 };
 export const BLOCKED_ONLY_FILTER = { id: 'blockedOrUndecided', value: 'true' };
 
-export const TOGGLE_FILTER_COLUMN_IDS = [
-  HIDE_TRANSACTION_CONTROL_FILTER.id,
-  BLOCKED_ONLY_FILTER.id,
+export const TOGGLE_FILTERS = [
+  HIDE_TRANSACTION_CONTROL_FILTER,
+  BLOCKED_ONLY_FILTER,
 ];
+
+export const TOGGLE_FILTER_COLUMN_IDS = TOGGLE_FILTERS.map(({ id }) => id);
 
 const TOGGLE_FILTER_COLUMN: Partial<MRT_ColumnDef<QueryData>> = {
   filterFn: 'equals',

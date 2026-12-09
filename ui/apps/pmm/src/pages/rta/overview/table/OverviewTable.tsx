@@ -11,6 +11,7 @@ import { ServiceType } from 'types/services.types';
 import {
   getOverviewTableColumns,
   TOGGLE_FILTER_COLUMN_IDS,
+  TOGGLE_FILTERS,
 } from './OverviewTable.constants';
 import { RealtimeTableWrapper } from 'pages/rta/components/rta-table-wrapper';
 import Box, { boxClasses } from '@mui/material/Box';
@@ -84,14 +85,18 @@ const OverviewTable: FC<Props> = ({
     [serviceType]
   );
   const urlColumnFilters = urlStateTableProps.state.columnFilters;
-  // The toolbar toggles are MySQL-only; their filters stay in the URL for when MySQL is back.
+  // The toolbar toggles are MySQL-only, and a toggle that reads off must not filter its hidden
+  // column; their filters stay in the URL for when MySQL is back.
   const columnFilters = useMemo(
     () =>
-      serviceType === ServiceType.mysql
-        ? urlColumnFilters
-        : urlColumnFilters.filter(
-            (filter) => !TOGGLE_FILTER_COLUMN_IDS.includes(filter.id)
-          ),
+      urlColumnFilters.filter((filter) => {
+        const toggle = TOGGLE_FILTERS.find(({ id }) => id === filter.id);
+
+        return (
+          !toggle ||
+          (serviceType === ServiceType.mysql && toggle.value === filter.value)
+        );
+      }),
     [serviceType, urlColumnFilters]
   );
 

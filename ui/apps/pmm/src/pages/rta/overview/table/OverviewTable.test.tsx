@@ -198,13 +198,14 @@ describe('OverviewTable toolbar toggle filters', () => {
     { ...TEST_MYSQL_QUERY_DATA, queryId: 'commit', queryText: 'COMMIT' },
   ];
 
-  const renderWithToggleFilters = (serviceType?: ServiceType) =>
+  const renderWithToggleFilters = (
+    serviceType?: ServiceType,
+    search = 'overview.f.transactionControl=false&overview.f.blockedOrUndecided=true'
+  ) =>
     render(
       <TestWrapper
         routerProps={{
-          initialEntries: [
-            '/rta/overview?overview.f.transactionControl=false&overview.f.blockedOrUndecided=true',
-          ],
+          initialEntries: [`/rta/overview?${search}`],
         }}
       >
         <OverviewTable
@@ -225,6 +226,16 @@ describe('OverviewTable toolbar toggle filters', () => {
 
   it('ignores the toggle filters in the URL when the selection is not MySQL', () => {
     renderWithToggleFilters();
+
+    expect(screen.getByTestId('query-select-row')).toBeInTheDocument();
+    expect(screen.getByTestId('query-commit-row')).toBeInTheDocument();
+  });
+
+  it('ignores toggle filters whose URL value is not the on value', () => {
+    renderWithToggleFilters(
+      ServiceType.mysql,
+      'overview.f.transactionControl=true&overview.f.blockedOrUndecided=false'
+    );
 
     expect(screen.getByTestId('query-select-row')).toBeInTheDocument();
     expect(screen.getByTestId('query-commit-row')).toBeInTheDocument();
