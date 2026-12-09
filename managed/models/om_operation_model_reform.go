@@ -54,6 +54,7 @@ func (v *omOperationTableType) Columns() []string {
 		"finished_at",
 		"confirm_phrase",
 		"residual_hosts",
+		"rescan_requested_at",
 	}
 }
 
@@ -104,6 +105,7 @@ var OmOperationTable = &omOperationTableType{
 			{Name: "FinishedAt", Type: "*time.Time", Column: "finished_at"},
 			{Name: "ConfirmPhrase", Type: "*string", Column: "confirm_phrase"},
 			{Name: "ResidualHosts", Type: "[]uint8", Column: "residual_hosts"},
+			{Name: "RescanRequestedAt", Type: "*time.Time", Column: "rescan_requested_at"},
 		},
 		PKFieldIndex: 0,
 	},
@@ -112,7 +114,7 @@ var OmOperationTable = &omOperationTableType{
 
 // String returns a string representation of this struct or record.
 func (s OmOperation) String() string {
-	res := make([]string, 26)
+	res := make([]string, 27)
 	res[0] = "ID: " + reform.Inspect(s.ID, true)
 	res[1] = "Kind: " + reform.Inspect(s.Kind, true)
 	res[2] = "KindVersion: " + reform.Inspect(s.KindVersion, true)
@@ -139,6 +141,7 @@ func (s OmOperation) String() string {
 	res[23] = "FinishedAt: " + reform.Inspect(s.FinishedAt, true)
 	res[24] = "ConfirmPhrase: " + reform.Inspect(s.ConfirmPhrase, true)
 	res[25] = "ResidualHosts: " + reform.Inspect(s.ResidualHosts, true)
+	res[26] = "RescanRequestedAt: " + reform.Inspect(s.RescanRequestedAt, true)
 	return strings.Join(res, ", ")
 }
 
@@ -172,6 +175,7 @@ func (s *OmOperation) Values() []interface{} {
 		s.FinishedAt,
 		s.ConfirmPhrase,
 		s.ResidualHosts,
+		s.RescanRequestedAt,
 	}
 }
 
@@ -205,6 +209,7 @@ func (s *OmOperation) Pointers() []interface{} {
 		&s.FinishedAt,
 		&s.ConfirmPhrase,
 		&s.ResidualHosts,
+		&s.RescanRequestedAt,
 	}
 }
 
