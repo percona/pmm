@@ -40,9 +40,16 @@ export const needsElevationFix = (
 export const ELEVATION_REASON =
   "This node's pmm-agent cannot gain the root access Operations needs to install and manage MongoDB.";
 
+/** A username safe to place verbatim in the root sudoers command below; anything else is not pasted raw. */
+const AGENT_USER = /^[a-zA-Z_][a-zA-Z0-9_-]*\$?$/;
+
+/** The agent's measured username when it is a safe sudoers token, else the pmm-agent default. */
+export const safeAgentUser = (user?: string | null): string =>
+  user && user.length <= 32 && AGENT_USER.test(user) ? user : 'pmm-agent';
+
 /** The root-run drop-in that grants a host's pmm-agent the sudo access Operations needs. */
 export const sudoersCommand = (user: string) =>
-  `sudo install -o root -g root -m 0440 /dev/stdin /etc/sudoers.d/pmm-agent <<'EOF'\n${user} ALL=(root) NOPASSWD: ALL\nEOF\nsudo visudo -cf /etc/sudoers.d/pmm-agent`;
+  `sudo install -o root -g root -m 0440 /dev/stdin /etc/sudoers.d/pmm-agent <<'EOF'\n${safeAgentUser(user)} ALL=(root) NOPASSWD: ALL\nEOF\nsudo visudo -cf /etc/sudoers.d/pmm-agent`;
 
 /** One host's remediation: who its pmm-agent runs as and the sudoers drop-in to run on it. */
 export const ElevationFix = ({
@@ -55,7 +62,7 @@ export const ElevationFix = ({
   elevation?: OmAgentElevation | null;
 }) => {
   const clipboard = useCopyToClipboard();
-  const agentUser = user ?? 'pmm-agent';
+  const agentUser = safeAgentUser(user);
   const command = sudoersCommand(agentUser);
   const label = clipboard.copied ? 'Copied' : 'Copy command';
   return (

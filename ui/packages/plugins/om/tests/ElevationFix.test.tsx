@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ElevationFix,
   needsElevationFix,
+  safeAgentUser,
   sudoersCommand,
 } from '../src/components/ElevationFix';
 
@@ -67,5 +68,35 @@ describe('ElevationFix', () => {
     );
 
     expect(screen.getByText(/NoNewPrivileges/)).toBeInTheDocument();
+  });
+
+  it('never pastes an unsafe measured username into the root command', () => {
+    render(
+      <ElevationFix
+        host="node00"
+        user={'evil\nEOF\nrm -rf /'}
+        elevation="AGENT_ELEVATION_NONE"
+      />
+    );
+
+    const value = (screen.getByRole('textbox') as HTMLTextAreaElement).value;
+    expect(value).toBe(sudoersCommand('pmm-agent'));
+    expect(value).not.toContain('rm -rf');
+  });
+});
+
+describe('safeAgentUser', () => {
+  it('passes a plain username through', () => {
+    expect(safeAgentUser('mongod')).toBe('mongod');
+    expect(safeAgentUser('pmm-agent')).toBe('pmm-agent');
+    expect(safeAgentUser('_svc$')).toBe('_svc$');
+  });
+
+  it('refuses a value that could break out of the sudoers heredoc', () => {
+    expect(safeAgentUser('user\nEOF')).toBe('pmm-agent');
+    expect(safeAgentUser('pmm ALL=(ALL) NOPASSWD: ALL')).toBe('pmm-agent');
+    expect(safeAgentUser('-leading')).toBe('pmm-agent');
+    expect(safeAgentUser(null)).toBe('pmm-agent');
+    expect(safeAgentUser(undefined)).toBe('pmm-agent');
   });
 });
