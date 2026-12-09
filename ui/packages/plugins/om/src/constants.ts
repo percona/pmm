@@ -285,7 +285,7 @@ export const UNAVAILABLE_PHRASE: Record<OmUnavailableReason, string> = {
   not_applicable:
     'Not applicable — a standalone or a router has no replica-set oplog',
   no_replication_lag:
-    'Not applicable: only a secondary trails the primary, so a primary, a standalone, a router and a single-member set have no replication lag',
+    'Not applicable — only a secondary trails the primary, so a primary, a standalone, a router and a single-member set have no replication lag',
   // The two the fleet view adds. Both mean "no scan has an answer", and they are kept
   // apart because they need different things done about them: one is a service
   // Operations has never been asked about, the other is a node a scan cannot reach.

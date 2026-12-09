@@ -101,8 +101,6 @@ describe('ServiceDetailDrawer', () => {
     ).toBeInTheDocument();
   });
 
-  // P17's last bullet: a detail view links out to where the rest of PMM
-  // describes the same service.
   it("says why a primary's replication lag is a dash", () => {
     renderDrawer();
 
@@ -111,6 +109,8 @@ describe('ServiceDetailDrawer', () => {
     ).toBeInTheDocument();
   });
 
+  // P17's last bullet: a detail view links out to where the rest of PMM
+  // describes the same service.
   it('links to the service elsewhere in PMM', () => {
     renderDrawer();
 
