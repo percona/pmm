@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -151,9 +152,16 @@ func NewExecutor(db *reform.DB, actions Actions) *Executor {
 
 func (e *Executor) postgreSQLServices() ([]*models.Service, error) {
 	t := models.PostgreSQLServiceType
-	svcs, err := models.FindServices(e.db.Querier, models.ServiceFilters{ServiceType: &t})
+	all, err := models.FindServices(e.db.Querier, models.ServiceFilters{ServiceType: &t})
 	if err != nil {
 		return nil, err
+	}
+	// PMM Server's own database holds no agent data and its pmm-agent is not the one governance targets.
+	var svcs []*models.Service
+	for _, svc := range all {
+		if svc.NodeID != models.PMMServerNodeID {
+			svcs = append(svcs, svc)
+		}
 	}
 	if len(svcs) == 0 {
 		return nil, errors.New("PMM monitors no PostgreSQL service")
@@ -364,7 +372,7 @@ func (e *Executor) roleServices(ctx context.Context, role string) ([]*models.Ser
 		if a.Info.DBRole != role {
 			continue
 		}
-		for _, d := range a.Info.Databases {
+		for _, d := range agentDatabases(a) {
 			svc, err := e.service(ctx, "", d)
 			if err != nil {
 				e.l.Debugf("Database %s of %s: %v.", d, a.Name, err)
@@ -531,3 +539,14 @@ func createIndexStatement(name, table, column string) string {
 
 // check interfaces.
 var _ DBExecutor = (*Executor)(nil)
+
+// agentDatabases are the databases an agent was given or depends on ("db:<name>").
+func agentDatabases(a *models.AIAgent) []string {
+	res := append([]string{}, a.Info.Databases...)
+	for _, d := range a.Info.Depends {
+		if name, ok := strings.CutPrefix(d, "db:"); ok && !slices.Contains(res, name) {
+			res = append(res, name)
+		}
+	}
+	return res
+}

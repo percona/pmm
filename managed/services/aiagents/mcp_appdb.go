@@ -236,13 +236,8 @@ func toolOutcome(a *models.AIAgent, tool string, fn func(a *models.AIAgent) (map
 }
 
 func agentDatabase(a *models.AIAgent) string {
-	if len(a.Info.Databases) > 0 {
-		return a.Info.Databases[0]
-	}
-	for _, d := range a.Info.Depends {
-		if name, ok := strings.CutPrefix(d, "db:"); ok {
-			return name
-		}
+	if dbs := agentDatabases(a); len(dbs) > 0 {
+		return dbs[0]
 	}
 	return ""
 }
