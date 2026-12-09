@@ -162,7 +162,7 @@
             "pluginVersion": "11.6.4",
             "targets": [
                 {
-                    "expr": "avg by (node_name,mountpoint) (1 - (max_over_time(node_filesystem_free_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[$interval]) or max_over_time(node_filesystem_free_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[5m])) / \n(max_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[$interval]) or\nmax_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[5m])))",
+                    "expr": "avg by (node_name,mountpoint) (1 - (max_over_time(node_filesystem_avail_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[$interval]) or max_over_time(node_filesystem_avail_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[5m])) / ((max_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[$interval]) or max_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[5m])) - (max_over_time(node_filesystem_free_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[$interval]) or max_over_time(node_filesystem_free_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[5m])) + (max_over_time(node_filesystem_avail_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[$interval]) or max_over_time(node_filesystem_avail_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[5m]))))",
                     "interval": "$interval",
                     "legendFormat": "{{mountpoint}}",
                     "refId": "A"
@@ -178,7 +178,7 @@
             "type": "timeseries"
         },
         {
-            "description": "Shows information about the disk space usage of the specified mountpoint.\n\n**Used** is the amount of space used.\n\n**Free** is the amount of space not in use.\n\n**Used+Free** is the total disk space allocated to the mountpoint.\n\n**Total** is that same capacity as reported by the filesystem itself. It is drawn as an unstacked reference line along the top of the *Used+Free* stack, not as another layer, because *Used+Free* already adds up to it.\n\nHaving *Free* close to 0 B is not good because of the risk to have a “disk full” error that can block one of the services or even cause a crash of the entire system.\n\nIn case Free is close to 0 B consider to remove unused files or to expand the space allocated to the mountpoint.",
+            "description": "Shows information about the disk space usage of the specified mountpoint.\n\n**Used** is the amount of space used.\n\n**Free** is the amount of space available to applications, the *Avail* column of `df`. It doesn't include space the filesystem reserves for the root user.\n\n**Total** is the capacity reported by the filesystem. It is drawn as an unstacked reference line, not as another layer. On filesystems that reserve space for the root user, such as ext4, the *Used+Free* stack ends below *Total*; the gap is the reserved space.\n\nHaving *Free* close to 0 B is not good because of the risk to have a “disk full” error that can block one of the services or even cause a crash of the entire system.\n\nIn case Free is close to 0 B consider to remove unused files or to expand the space allocated to the mountpoint.",
             "fieldConfig": {
                 "defaults": {
                     "color": {
@@ -292,7 +292,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "avg by (node_name,device,fstype,mountpoint) ((max_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[$interval]) or max_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[5m])) - (max_over_time(node_filesystem_free_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[$interval]) or max_over_time(node_filesystem_free_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[5m])))",
+                    "expr": "avg by (node_name,device,fstype,mountpoint) ((max_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[$interval]) or max_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[5m])) - (max_over_time(node_filesystem_free_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[$interval]) or max_over_time(node_filesystem_free_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[5m])))",
                     "hide": false,
                     "interval": "$interval",
                     "legendFormat": "Used (device {{ device }}, {{ fstype }})",
@@ -301,7 +301,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "avg by (node_name,device,fstype,mountpoint) (max_over_time(node_filesystem_free_bytes{node_name=~\"$node_name\", mountpoint=\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[$interval]) or max_over_time(node_filesystem_free_bytes{node_name=~\"$node_name\", mountpoint=\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[5m]) or (storage_limit_bytes_average{node_name=~\"$node_name\"} - azure_storage_used_bytes_average{node_name=~\"$node_name\"}))",
+                    "expr": "avg by (node_name,device,fstype,mountpoint) (max_over_time(node_filesystem_avail_bytes{node_name=~\"$node_name\", mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[$interval]) or max_over_time(node_filesystem_avail_bytes{node_name=~\"$node_name\", mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[5m]) or (storage_limit_bytes_average{node_name=~\"$node_name\"} - azure_storage_used_bytes_average{node_name=~\"$node_name\"}))",
                     "hide": false,
                     "interval": "$interval",
                     "legendFormat": "Free (device {{ device }}, {{ fstype }})",
@@ -310,7 +310,7 @@
                 },
                 {
                     "editorMode": "code",
-                    "expr": "avg by (node_name,device,fstype,mountpoint) ((max_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[$interval]) or max_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}[5m])))",
+                    "expr": "avg by (node_name,device,fstype,mountpoint) ((max_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[$interval]) or max_over_time(node_filesystem_size_bytes{node_name=~\"$node_name\",mountpoint=~\"$mountpoint\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}[5m])))",
                     "hide": false,
                     "interval": "$interval",
                     "legendFormat": "Total (device {{ device }}, {{ fstype }})",
@@ -520,7 +520,7 @@
                     "calculatedInterval": "2m",
                     "datasourceErrors": {},
                     "errors": {},
-                    "expr": "sum(\n(rate(node_disk_read_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) / \nrate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0 or \n(irate(node_disk_read_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) / \nirate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0 or\navg_over_time(aws_rds_read_latency_average{node_name=\"$node_name\"}[$interval])/1000 or \navg_over_time(aws_rds_read_latency_average{node_name=\"$node_name\"}[5m])/1000 or\navg_over_time(rdsosmetrics_diskIO_readLatency{node_name=\"$node_name\"}[$interval])/1000 or \navg_over_time(rdsosmetrics_diskIO_readLatency{node_name=\"$node_name\"}[5m])/1000 or vector(0)\n)",
+                    "expr": "sum((sum(rate(node_disk_read_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) / sum(rate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0) or (sum(irate(node_disk_read_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) / sum(irate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0) or avg by (node_name) (avg_over_time(aws_rds_read_latency_average{node_name=\"$node_name\"}[$interval])) or avg by (node_name) (avg_over_time(aws_rds_read_latency_average{node_name=\"$node_name\"}[5m])) or avg by (node_name) (avg_over_time(rdsosmetrics_diskIO_readLatency{node_name=\"$node_name\"}[$interval]) / 1000) or avg by (node_name) (avg_over_time(rdsosmetrics_diskIO_readLatency{node_name=\"$node_name\"}[5m]) / 1000) or vector(0))",
                     "format": "time_series",
                     "interval": "$interval",
                     "intervalFactor": 1,
@@ -534,7 +534,7 @@
                     "calculatedInterval": "2m",
                     "datasourceErrors": {},
                     "errors": {},
-                    "expr": "sum(\n(rate(node_disk_write_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) / \nrate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0 or \n(irate(node_disk_write_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) / \nirate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0 or \n(avg_over_time(aws_rds_write_latency_average{node_name=\"$node_name\"}[$interval])/1000 or \navg_over_time(aws_rds_write_latency_average{node_name=\"$node_name\"}[5m])/1000) or\n(avg_over_time(rdsosmetrics_diskIO_writeLatency{node_name=\"$node_name\"}[$interval])/1000 or \navg_over_time(rdsosmetrics_diskIO_writeLatency{node_name=\"$node_name\"}[5m])/1000)\n)",
+                    "expr": "sum((sum(rate(node_disk_write_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) / sum(rate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0) or (sum(irate(node_disk_write_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) / sum(irate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0) or avg by (node_name) (avg_over_time(aws_rds_write_latency_average{node_name=\"$node_name\"}[$interval])) or avg by (node_name) (avg_over_time(aws_rds_write_latency_average{node_name=\"$node_name\"}[5m])) or avg by (node_name) (avg_over_time(rdsosmetrics_diskIO_writeLatency{node_name=\"$node_name\"}[$interval]) / 1000) or avg by (node_name) (avg_over_time(rdsosmetrics_diskIO_writeLatency{node_name=\"$node_name\"}[5m]) / 1000) or vector(0))",
                     "format": "time_series",
                     "hide": false,
                     "interval": "$interval",
@@ -680,7 +680,7 @@
                     "calculatedInterval": "2m",
                     "datasourceErrors": {},
                     "errors": {},
-                    "expr": "avg by (node_name) (sum(\n(rate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) or \nirate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) or\n(max_over_time(rdsosmetrics_diskIO_readIOsPS{node_name=\"$node_name\"}[$interval]) or\nmax_over_time(rdsosmetrics_diskIO_readIOsPS{node_name=\"$node_name\"}[5m])) \n))",
+                    "expr": "sum by (node_name) (rate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) or irate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) or max_over_time(rdsosmetrics_diskIO_readIOsPS{device=~\"$device|\", node_name=\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_readIOsPS{device=~\"$device|\", node_name=\"$node_name\"}[5m]))",
                     "format": "time_series",
                     "interval": "$interval",
                     "intervalFactor": 1,
@@ -694,7 +694,7 @@
                     "calculatedInterval": "2m",
                     "datasourceErrors": {},
                     "errors": {},
-                    "expr": "avg by (node_name) (sum(\n(rate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) or \nirate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) or\n(max_over_time(rdsosmetrics_diskIO_writeIOsPS{node_name=\"$node_name\"}[$interval]) or\nmax_over_time(rdsosmetrics_diskIO_writeIOsPS{node_name=\"$node_name\"}[5m]) \n))",
+                    "expr": "sum by (node_name) (rate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) or irate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) or max_over_time(rdsosmetrics_diskIO_writeIOsPS{device=~\"$device|\", node_name=\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_writeIOsPS{device=~\"$device|\", node_name=\"$node_name\"}[5m]))",
                     "format": "time_series",
                     "interval": "$interval",
                     "intervalFactor": 1,
@@ -971,7 +971,7 @@
                     "datasourceErrors": {},
                     "editorMode": "code",
                     "errors": {},
-                    "expr": "sum(rate(node_disk_io_time_weighted_seconds_total{node_name=~\"$node_name\",device=~\"$device\"}[$interval]) or \nirate(node_disk_io_time_weighted_seconds_total{node_name=~\"$node_name\",device=~\"$device\"}[5m]) or\nrate(rdsosmetrics_diskIO_diskQueueDepth{node_name=~\"$node_name\"}[$interval]) or \nirate(rdsosmetrics_diskIO_diskQueueDepth{node_name=~\"$node_name\"}[5m]))",
+                    "expr": "sum(rate(node_disk_io_time_weighted_seconds_total{node_name=~\"$node_name\",device=~\"$device\"}[$interval]) or irate(node_disk_io_time_weighted_seconds_total{node_name=~\"$node_name\",device=~\"$device\"}[5m]) or avg_over_time(rdsosmetrics_diskIO_diskQueueDepth{node_name=~\"$node_name\",device=~\"$device|\"}[$interval]) or avg_over_time(rdsosmetrics_diskIO_diskQueueDepth{node_name=~\"$node_name\",device=~\"$device|\"}[5m]))",
                     "format": "time_series",
                     "interval": "$interval",
                     "intervalFactor": 1,
@@ -1116,7 +1116,7 @@
             "targets": [
                 {
                     "editorMode": "code",
-                    "expr": "sum by (node_name) (rate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or irate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[5m]) or\n(max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[5m]))/100)",
+                    "expr": "max by (node_name) (rate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or irate(node_disk_io_time_seconds_total{device=~\"$device\",node_name=~\"$node_name\"}[5m]) or (max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[$interval]) or max_over_time(rdsosmetrics_diskIO_util{device=~\"$device\",node_name=~\"$node_name\"}[5m]))/100)",
                     "interval": "$interval",
                     "legendFormat": "Util",
                     "range": true,
@@ -1508,7 +1508,7 @@
                     "calculatedInterval": "2m",
                     "datasourceErrors": {},
                     "errors": {},
-                    "expr": "sum(\n(rate(node_disk_read_bytes_total{node_name=\"$node_name\", device=~\"$device\"}[$interval]) / \nrate(node_disk_reads_completed_total{node_name=\"$node_name\", device=~\"$device\"}[$interval])) > 0 or \n(irate(node_disk_read_bytes_total{node_name=\"$node_name\", device=~\"$device\"}[5m]) / \nirate(node_disk_reads_completed_total{node_name=\"$node_name\", device=~\"$device\"}[5m])) > 0\n) ",
+                    "expr": "(sum(rate(node_disk_read_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) / sum(rate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0) or (sum(irate(node_disk_read_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) / sum(irate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0)",
                     "interval": "$interval",
                     "intervalFactor": 1,
                     "legendFormat": "Read size",
@@ -1521,7 +1521,7 @@
                     "calculatedInterval": "2m",
                     "datasourceErrors": {},
                     "errors": {},
-                    "expr": "sum(\n(rate(node_disk_written_bytes_total{node_name=\"$node_name\", device=~\"$device\"}[$interval]) / \nrate(node_disk_writes_completed_total{node_name=\"$node_name\", device=~\"$device\"}[$interval])) > 0 or \n(irate(node_disk_written_bytes_total{node_name=\"$node_name\", device=~\"$device\"}[5m]) / \nirate(node_disk_writes_completed_total{node_name=\"$node_name\", device=~\"$device\"}[5m])) > 0\n) ",
+                    "expr": "(sum(rate(node_disk_written_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) / sum(rate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0) or (sum(irate(node_disk_written_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) / sum(irate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0)",
                     "interval": "$interval",
                     "intervalFactor": 1,
                     "legendFormat": "Write size",
@@ -1705,7 +1705,7 @@
                     "calculatedInterval": "2m",
                     "datasourceErrors": {},
                     "errors": {},
-                    "expr": "avg(\n(1 + rate(node_disk_reads_merged_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) / rate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0 or (1 + irate(node_disk_reads_merged_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) / irate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0\n)",
+                    "expr": "(1 + sum(rate(node_disk_reads_merged_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) / sum(rate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0) or (1 + sum(irate(node_disk_reads_merged_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) / sum(irate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0)",
                     "interval": "$interval",
                     "intervalFactor": 1,
                     "legendFormat": "Read Ratio",
@@ -1718,7 +1718,7 @@
                     "calculatedInterval": "2m",
                     "datasourceErrors": {},
                     "errors": {},
-                    "expr": "avg(\n(1 + rate(node_disk_writes_merged_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) / rate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0 or (1 + irate(node_disk_writes_merged_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) / irate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0\n)",
+                    "expr": "(1 + sum(rate(node_disk_writes_merged_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) / sum(rate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0) or (1 + sum(irate(node_disk_writes_merged_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) / sum(irate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0)",
                     "interval": "$interval",
                     "intervalFactor": 1,
                     "legendFormat": "Write Ratio",
@@ -1873,7 +1873,7 @@
                             "calculatedInterval": "2m",
                             "datasourceErrors": {},
                             "errors": {},
-                            "expr": "avg by (node_name,device) ((rate(node_disk_read_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) / \nrate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0 or \n(irate(node_disk_read_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) / \nirate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0 or\navg_over_time(aws_rds_read_latency_average{node_name=\"$node_name\"}[$interval])/1000 or \navg_over_time(aws_rds_read_latency_average{node_name=\"$node_name\"}[5m])/1000 or\navg_over_time(rdsosmetrics_diskIO_readLatency{node_name=\"$node_name\"}[$interval])/1000 or \navg_over_time(rdsosmetrics_diskIO_readLatency{node_name=\"$node_name\"}[5m])/1000)",
+                            "expr": "avg by (node_name,device) ((rate(node_disk_read_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) / \nrate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0 or \n(irate(node_disk_read_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) / \nirate(node_disk_reads_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0 or\navg by (node_name) (avg_over_time(aws_rds_read_latency_average{node_name=\"$node_name\"}[$interval])) or \navg by (node_name) (avg_over_time(aws_rds_read_latency_average{node_name=\"$node_name\"}[5m])) or\navg by (node_name) (avg_over_time(rdsosmetrics_diskIO_readLatency{node_name=\"$node_name\"}[$interval]) / 1000) or \navg by (node_name) (avg_over_time(rdsosmetrics_diskIO_readLatency{node_name=\"$node_name\"}[5m]) / 1000))",
                             "format": "time_series",
                             "interval": "$interval",
                             "intervalFactor": 1,
@@ -1887,7 +1887,7 @@
                             "calculatedInterval": "2m",
                             "datasourceErrors": {},
                             "errors": {},
-                            "expr": "avg by (node_name,device) ((rate(node_disk_write_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) / \nrate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0 or \n(irate(node_disk_write_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) / \nirate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0 or \n(avg_over_time(aws_rds_write_latency_average{node_name=\"$node_name\"}[$interval])/1000 or \navg_over_time(aws_rds_write_latency_average{node_name=\"$node_name\"}[5m])/1000) or\n(avg_over_time(rdsosmetrics_diskIO_writeLatency{node_name=\"$node_name\"}[$interval])/1000 or \navg_over_time(rdsosmetrics_diskIO_writeLatency{node_name=\"$node_name\"}[5m])/1000))",
+                            "expr": "avg by (node_name,device) ((rate(node_disk_write_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) / \nrate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[$interval])) > 0 or \n(irate(node_disk_write_time_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) / \nirate(node_disk_writes_completed_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) > 0 or \n(avg by (node_name) (avg_over_time(aws_rds_write_latency_average{node_name=\"$node_name\"}[$interval])) or \navg by (node_name) (avg_over_time(aws_rds_write_latency_average{node_name=\"$node_name\"}[5m]))) or\n(avg by (node_name) (avg_over_time(rdsosmetrics_diskIO_writeLatency{node_name=\"$node_name\"}[$interval]) / 1000) or \navg by (node_name) (avg_over_time(rdsosmetrics_diskIO_writeLatency{node_name=\"$node_name\"}[5m]) / 1000)))",
                             "format": "time_series",
                             "interval": "$interval",
                             "intervalFactor": 1,
@@ -2153,7 +2153,7 @@
                             "datasourceErrors": {},
                             "editorMode": "code",
                             "errors": {},
-                            "expr": "avg by (node_name,device) ((rate(node_disk_read_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) or \nirate(node_disk_read_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) or\n(rate(rdsosmetrics_diskIO_readThroughput{device=~\"$device\",node_name=\"$node_name\"}[$interval]) or\nirate(rdsosmetrics_diskIO_readThroughput{device=~\"$device\",node_name=\"$node_name\"}[5m])))",
+                            "expr": "avg by (node_name,device) ((rate(node_disk_read_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) or irate(node_disk_read_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) or (avg_over_time(rdsosmetrics_diskIO_readThroughput{device=~\"$device\",node_name=\"$node_name\"}[$interval]) or avg_over_time(rdsosmetrics_diskIO_readThroughput{device=~\"$device\",node_name=\"$node_name\"}[5m])))",
                             "format": "time_series",
                             "interval": "$interval",
                             "intervalFactor": 1,
@@ -2169,7 +2169,7 @@
                             "datasourceErrors": {},
                             "editorMode": "code",
                             "errors": {},
-                            "expr": "avg by (node_name,device) (rate(node_disk_written_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) or \nirate(node_disk_written_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) or\n(rate(rdsosmetrics_diskIO_writeThroughput{device=~\"$device\",node_name=\"$node_name\"}[$interval]) or\nirate(rdsosmetrics_diskIO_writeThroughput{device=~\"$device\",node_name=\"$node_name\"}[5m])))",
+                            "expr": "avg by (node_name,device) (rate(node_disk_written_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) or irate(node_disk_written_bytes_total{device=~\"$device\", node_name=\"$node_name\"}[5m]) or (avg_over_time(rdsosmetrics_diskIO_writeThroughput{device=~\"$device\",node_name=\"$node_name\"}[$interval]) or avg_over_time(rdsosmetrics_diskIO_writeThroughput{device=~\"$device\",node_name=\"$node_name\"}[5m])))",
                             "format": "time_series",
                             "interval": "$interval",
                             "intervalFactor": 1,
@@ -2236,7 +2236,7 @@
                                     }
                                 ]
                             },
-                            "unit": "Bps"
+                            "unit": "none"
                         },
                         "overrides": [
                             {
@@ -2313,7 +2313,7 @@
                             "datasourceErrors": {},
                             "editorMode": "code",
                             "errors": {},
-                            "expr": "avg by (node_name,device) ((rate(node_disk_io_time_weighted_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) or \nirate(node_disk_io_time_weighted_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) or\n(rate(rdsosmetrics_diskIO_diskQueueDepth{device=~\"$device\", node_name=\"$node_name\"}[$interval]) or\nirate(rdsosmetrics_diskIO_diskQueueDepth{device=~\"$device\", node_name=\"$node_name\"}[5m])))",
+                            "expr": "avg by (node_name,device) ((rate(node_disk_io_time_weighted_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[$interval]) or irate(node_disk_io_time_weighted_seconds_total{device=~\"$device\", node_name=\"$node_name\"}[5m])) or (avg_over_time(rdsosmetrics_diskIO_diskQueueDepth{device=~\"$device\", node_name=\"$node_name\"}[$interval]) or avg_over_time(rdsosmetrics_diskIO_diskQueueDepth{device=~\"$device\", node_name=\"$node_name\"}[5m])))",
                             "format": "time_series",
                             "interval": "$interval",
                             "intervalFactor": 1,
@@ -3150,7 +3150,7 @@
                     "value": "$__all"
                 },
                 "datasource": "Metrics",
-                "definition": "label_values(node_filesystem_avail_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}, mountpoint)",
+                "definition": "label_values(node_filesystem_avail_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}, mountpoint)",
                 "hide": 2,
                 "includeAll": true,
                 "label": "Mountpoint",
@@ -3158,7 +3158,7 @@
                 "name": "mountpoint",
                 "options": [],
                 "query": {
-                    "query": "label_values(node_filesystem_avail_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs\"}, mountpoint)",
+                    "query": "label_values(node_filesystem_avail_bytes{node_name=~\"$node_name\", fstype!~\"rootfs|selinuxfs|autofs|rpc_pipefs|tmpfs|shm|overlay|squashfs\"}, mountpoint)",
                     "refId": "Metrics-mountpoint-Variable-Query"
                 },
                 "refresh": 2,
