@@ -15,7 +15,11 @@
 
 package aiagents
 
-import "net/http"
+import (
+	"errors"
+	"net/http"
+	"strconv"
+)
 
 // extraRoutes are the API parts that live in other files: RCA, discovery, identities, the token endpoint, evals.
 func (s *Service) extraRoutes() []route {
@@ -23,8 +27,82 @@ func (s *Service) extraRoutes() []route {
 		{http.MethodGet, "evals", func(w http.ResponseWriter, _ *http.Request, _ []string) {
 			writeJSON(w, http.StatusOK, map[string]any{"sql": []any{}, "recall": nil, "status": map[string]any{}})
 		}},
+		{http.MethodPost, "oauth/token", s.oauthToken},
+		{http.MethodGet, "oauth/metadata", func(w http.ResponseWriter, _ *http.Request, _ []string) {
+			writeJSON(w, http.StatusOK, s.OAuthMetadata())
+		}},
+		{http.MethodGet, "identities", s.listIdentities},
+		{http.MethodPost, "identities/*/adopt", s.adoptIdentity},
+		{http.MethodPost, "identities/*/reject", s.rejectIdentity},
 	}
 }
 
+func (s *Service) oauthToken(w http.ResponseWriter, r *http.Request, _ []string) {
+	w.Header().Set("Cache-Control", "no-store")
+	if err := r.ParseForm(); err != nil {
+		writeJSON(w, http.StatusBadRequest, &GrantError{Code: "invalid_request", Description: "the body must be form-encoded"})
+		return
+	}
+	res, gerr := s.Token(r.Context(), r.PostForm)
+	if gerr != nil {
+		writeJSON(w, gerr.HTTPStatus(), gerr)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Service) listIdentities(w http.ResponseWriter, _ *http.Request, _ []string) {
+	res, err := s.ListIdentities()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Service) identityResult(w http.ResponseWriter, res *WorkloadIdentity, err error) {
+	switch {
+	case errors.Is(err, ErrIdentityNotFound), errors.Is(err, ErrIdentityAgentNotFound):
+		writeError(w, http.StatusNotFound, err.Error())
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, err.Error())
+	default:
+		writeJSON(w, http.StatusOK, res)
+	}
+}
+
+func (s *Service) adoptIdentity(w http.ResponseWriter, r *http.Request, p []string) {
+	id, err := strconv.ParseInt(p[0], 10, 64)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "unknown identity "+p[0])
+		return
+	}
+	var body struct {
+		Agent string `json:"agent"`
+	}
+	if err := readJSON(r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	res, err := s.AdoptIdentity(s.actor(r), id, body.Agent)
+	s.identityResult(w, res, err)
+}
+
+func (s *Service) rejectIdentity(w http.ResponseWriter, r *http.Request, p []string) {
+	id, err := strconv.ParseInt(p[0], 10, 64)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "unknown identity "+p[0])
+		return
+	}
+	res, err := s.RejectIdentity(s.actor(r), id)
+	s.identityResult(w, res, err)
+}
+
 // identityOf is the workload identity an agent last used, for the agents table.
-func (s *Service) identityOf(string) any { return nil }
+func (s *Service) identityOf(agent string) any {
+	ref, err := s.IdentityOf(agent)
+	if err != nil || ref == nil {
+		return nil
+	}
+	return ref
+}

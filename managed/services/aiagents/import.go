@@ -44,6 +44,21 @@ type ImportData struct {
 		DecidedAt *float64       `json:"decided_at"`
 		Result    string         `json:"result"`
 	} `json:"approvals"`
+	Platforms []struct {
+		Issuer         string         `json:"issuer"`
+		Name           string         `json:"name"`
+		JWKSURI        string         `json:"jwks_uri"`
+		RequiredClaims map[string]any `json:"required_claims"`
+	} `json:"platforms"`
+	Identities []struct {
+		Iss       string  `json:"iss"`
+		Sub       string  `json:"sub"`
+		Nickname  string  `json:"nickname"`
+		Agent     string  `json:"agent"`
+		Status    string  `json:"status"`
+		FirstSeen float64 `json:"first_seen"`
+		LastSeen  float64 `json:"last_seen"`
+	} `json:"identities"`
 	Audit []struct {
 		TS     float64 `json:"ts"`
 		Actor  string  `json:"actor"`
@@ -101,6 +116,30 @@ func (s *Service) importState(w http.ResponseWriter, r *http.Request, _ []string
 				return err
 			}
 			counts["approvals"]++
+		}
+		for _, p := range data.Platforms {
+			if err := models.UpsertAIAgentPlatform(tx.Querier, &models.AIAgentPlatform{
+				Issuer: p.Issuer, Name: p.Name, JWKSURI: p.JWKSURI, RequiredClaims: p.RequiredClaims,
+			}); err != nil {
+				return err
+			}
+			counts["platforms"]++
+		}
+		for _, i := range data.Identities {
+			if existing, err := models.FindAIAgentIdentity(tx.Querier, i.Iss, i.Sub); err != nil || existing != nil {
+				if err != nil {
+					return err
+				}
+				continue
+			}
+			row, err := models.SeeAIAgentIdentity(tx.Querier, i.Iss, i.Sub, i.Nickname, fromEpoch(i.LastSeen))
+			if err != nil {
+				return err
+			}
+			if _, err := models.SetAIAgentIdentityStatus(tx.Querier, row.ID, i.Status, i.Agent); err != nil {
+				return err
+			}
+			counts["identities"]++
 		}
 		for _, e := range data.Audit {
 			if err := models.InsertAIAgentAudit(tx.Querier, &models.AIAgentAudit{

@@ -129,6 +129,9 @@ func (s *Service) Run(ctx context.Context) {
 	if err := s.loadGateway(ctx); err != nil {
 		s.l.Warnf("Failed to load the gateway mode: %v.", err)
 	}
+	if err := s.LoadPlatforms(ctx); err != nil {
+		s.l.Warnf("Failed to load the agent platforms: %v.", err)
+	}
 	t := time.NewTimer(0)
 	defer t.Stop()
 	for {
