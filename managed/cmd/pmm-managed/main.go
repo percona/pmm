@@ -81,6 +81,7 @@ import (
 	"github.com/percona/pmm/managed/services/adre"
 	"github.com/percona/pmm/managed/services/agents"
 	agentgrpc "github.com/percona/pmm/managed/services/agents/grpc"
+	"github.com/percona/pmm/managed/services/aiagents"
 	"github.com/percona/pmm/managed/services/alerting"
 	"github.com/percona/pmm/managed/services/autoinvestigate"
 	"github.com/percona/pmm/managed/services/backup"
@@ -466,6 +467,7 @@ type http1ServerDeps struct {
 	vmClient      *metrics.Client
 	clickhouse    adre.ClickHousePools
 	mcpHandler    http.Handler
+	aiAgents      *aiagents.Service
 }
 
 // runHTTP1Server runs grpc-gateway and other HTTP 1.1 APIs (like auth_request and logs.zip)
@@ -555,6 +557,7 @@ func runHTTP1Server(ctx context.Context, deps *http1ServerDeps) {
 	addLogsHandler(mux, deps.logs)
 	addAdreHandlers(ctx, mux, deps.db, deps.grafanaClient, v1.NewAPI(*deps.vmClient), deps.clickhouse)
 	go adre.RunAdreChatRetentionLoop(ctx, deps.db, logrus.WithField("component", "adre-retention"), 24*time.Hour) //nolint:mnd
+	mux.Handle(aiagents.APIPrefix+"/", deps.aiAgents.Handler())
 	mux.Handle("/v1/grafana/render", grafana.NewLegacyGETRenderGoneHandler())
 	mux.Handle("/v1/grafana/render/resolve", grafana.NewResolveHandler(deps.grafanaClient))
 	mux.Handle("/v1/grafana/observability-map", grafana.NewObservabilityMapHandler(deps.grafanaClient))
@@ -921,6 +924,10 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	traceF := kingpin.Flag("trace", "[DEPRECATED] Enable trace logging (implies debug)").Envar("PMM_TRACE").Bool()
 
 	clickHouseDatabaseF := kingpin.Flag("clickhouse-name", "Clickhouse database name").Default("pmm").Envar("PMM_CLICKHOUSE_DATABASE").String()
+	aiAgentsGatewayURLF := kingpin.Flag("ai-agents-gateway-url", "Admin URL of the built-in LLM gateway that governs AI agents").
+		Default("http://127.0.0.1:4000").Envar("PMM_AI_AGENTS_GATEWAY_URL").String()
+	aiAgentsGatewayKeyF := kingpin.Flag("ai-agents-gateway-key", "Admin (master) key of the built-in LLM gateway").
+		Envar("PMM_AI_AGENTS_GATEWAY_KEY").String()
 	clickhouseAddrF := kingpin.Flag("clickhouse-addr", "Clickhouse database address").Default("127.0.0.1:9000").Envar("PMM_CLICKHOUSE_ADDR").String()
 	clickhouseUsernameF := kingpin.Flag("clickhouse-username", "Clickhouse database user").Default("default").Envar("PMM_CLICKHOUSE_USER").String()
 	clickhousePasswordF := kingpin.Flag("clickhouse-password", "Clickhouse database user password; read from "+secrets.Dir+" when unset").
@@ -1208,6 +1215,14 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		l.Fatalf("Could not create Clickhouse otel client: %s", err)
 	}
 	adreClickHouse := adre.ClickHousePools{PMM: clickhouseClient, OTel: clickhouseOTelClient}
+	aiAgentsService := aiagents.New(aiagents.Params{
+		DB:                db,
+		Grafana:           grafanaClient,
+		OTel:              clickhouseOTelClient,
+		QAN:               clickhouseClient,
+		BuiltinGatewayURL: *aiAgentsGatewayURLF,
+		BuiltinGatewayKey: *aiAgentsGatewayKeyF,
+	})
 	externalExporterStatusSvc := agents.NewExternalExporterStatusService(db, v1.NewAPI(vmClient))
 
 	checksService := checks.New(db, actionsService, v1.NewAPI(vmClient), clickhouseClient)
@@ -1386,6 +1401,11 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		externalExporterStatusSvc.Run(ctx)
 	})
 
+	haService.AddLeaderService(ha.NewContextService("ai-agents", func(ctx context.Context) error {
+		aiAgentsService.Run(ctx)
+		return nil
+	}))
+
 	haService.AddLeaderService(ha.NewContextService("checks", func(ctx context.Context) error {
 		checksService.Run(ctx)
 		return nil
@@ -1485,6 +1505,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 			vmClient:      &vmClient,
 			clickhouse:    adreClickHouse,
 			mcpHandler:    mcpService.Handler(),
+			aiAgents:      aiAgentsService,
 		})
 	})
 

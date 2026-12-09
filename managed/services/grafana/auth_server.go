@@ -171,6 +171,13 @@ var rules = map[string]role{
 	// actions, so all of it is admin-only.
 	"/ai-governance": admin,
 
+	// AI agent governance in pmm-managed. Agents call the token endpoint, their own config and the app_db MCP server
+	// with their own credentials, which the handlers check.
+	"/v1/ai-agents":       admin,
+	"/v1/ai-agents/oauth": none,
+	"/v1/ai-agents/self":  none,
+	"/v1/ai-agents/mcp":   none,
+
 	// "/auth_request"  has auth_request disabled in nginx config
 
 	// "/" is a special case in this code

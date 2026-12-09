@@ -1,0 +1,131 @@
+// Copyright (C) 2023 Percona LLC
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+
+package aiagents
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/percona/pmm/managed/models"
+)
+
+func TestMatch(t *testing.T) {
+	t.Parallel()
+	p, ok := match("agents/*/config", []string{"agents", "dba-agent", "config"})
+	require.True(t, ok)
+	assert.Equal(t, []string{"dba-agent"}, p)
+	_, ok = match("agents/*/config", []string{"agents", "", "config"})
+	assert.False(t, ok)
+	_, ok = match("agents", []string{"agents", "x"})
+	assert.False(t, ok)
+}
+
+func TestAgentModels(t *testing.T) {
+	t.Parallel()
+	info := models.AIAgentInfo{Model: "mac-agent", Depends: []string{"model:local-embed", "db:shop", "model:mac-agent"}}
+	assert.Equal(t, []string{"mac-agent", "local-embed"}, AgentModels(info))
+}
+
+// fakeLiteLLM records the admin calls and answers like LiteLLM does.
+func fakeLiteLLM(t *testing.T, calls *[]map[string]any) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "Bearer sk-master", r.Header.Get("Authorization"))
+		body := map[string]any{"_path": r.URL.Path}
+		if r.Body != nil {
+			b, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(b, &body)
+			body["_path"] = r.URL.Path
+		}
+		*calls = append(*calls, body)
+		switch r.URL.Path {
+		case "/key/generate":
+			_, _ = io.WriteString(w, `{"key":"sk-new"}`)
+		case "/model/info":
+			_, _ = io.WriteString(w, `{"data":[{"model_name":"b"},{"model_name":"a"},{"model_name":"a"}]}`)
+		case "/v1/mcp/server":
+			_, _ = io.WriteString(w, `[{"server_name":"app_db"}]`)
+		default:
+			_, _ = io.WriteString(w, `{}`)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestGatewayKeyPolicy(t *testing.T) {
+	t.Parallel()
+	var calls []map[string]any
+	srv := fakeLiteLLM(t, &calls)
+	gw := NewGateway(srv.URL, "sk-master")
+	ctx := context.Background()
+
+	ms, err := gw.Models(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a", "b"}, ms)
+
+	gw.Reconfigure(srv.URL, "sk-master", gw.MCPServers(ctx))
+	a := &models.AIAgent{Name: "dba-agent", MaxBudget: 3, Blocked: true, Info: models.AIAgentInfo{
+		Model: "m", RPMLimit: 40, MCPGrants: map[string][]string{"pmm": {"pmm_inventory"}, "app_db": {"create_index"}},
+	}}
+	key, created, err := gw.EnsureKey(ctx, a)
+	require.NoError(t, err)
+	assert.True(t, created)
+	assert.Equal(t, "sk-new", key)
+
+	gen := calls[len(calls)-2]
+	assert.Equal(t, "/key/generate", gen["_path"])
+	assert.Equal(t, "dba-agent", gen["key_alias"])
+	assert.InDelta(t, 40, gen["rpm_limit"], 0)
+	perm := gen["object_permission"].(map[string]any) //nolint:forcetypeassert
+	assert.Equal(t, []any{"app_db"}, perm["mcp_servers"], "a server the gateway lacks is left out")
+	assert.Equal(t, "/key/block", calls[len(calls)-1]["_path"], "a blocked agent's new key is blocked at once")
+}
+
+func TestGatewayNoGrants(t *testing.T) {
+	t.Parallel()
+	gw := NewGateway("http://unused", "k")
+	p := gw.policy(&models.AIAgent{Name: "x", Info: models.AIAgentInfo{Model: "m"}})
+	perm := p["object_permission"].(map[string]any) //nolint:forcetypeassert
+	assert.Equal(t, []string{"no-mcp-servers"}, perm["mcp_servers"])
+	assert.Equal(t, defaultRPMLimit, p["rpm_limit"])
+}
+
+func TestGuide(t *testing.T) {
+	t.Parallel()
+	s := guide(guideParams{
+		agent: "team-claude", harness: "claude-code", gatewayKey: "sk-1", pmmToken: "glsa_1", model: "m",
+		team: "pmm", repo: "percona/pmm", pmmURL: "https://pmm.example", gatewayURL: "https://pmm.example/llm",
+	})
+	assert.Equal(t, "https://pmm.example/llm", s.Env["ANTHROPIC_BASE_URL"])
+	assert.Equal(t, "team=pmm,repo=percona/pmm", s.Env["OTEL_RESOURCE_ATTRIBUTES"])
+	assert.Equal(t, "Authorization=Bearer glsa_1", s.Env["OTEL_EXPORTER_OTLP_HEADERS"])
+	assert.Contains(t, s.Prompt, "CREATE ROLE agent_team_claude")
+	assert.True(t, strings.HasSuffix(s.Dashboard, "var-agent=team-claude"))
+
+	s = guide(guideParams{agent: "bot", harness: "openai-sdk", gatewayURL: "https://gw", pmmURL: "https://p"})
+	assert.Equal(t, "https://gw/v1", s.Env["OPENAI_BASE_URL"])
+	assert.NotContains(t, s.Env, "OTEL_RESOURCE_ATTRIBUTES")
+}

@@ -437,3 +437,14 @@ func EncryptAIAgentSecret(name, value string) (string, error) {
 func DecryptAIAgentSecret(name, stored string) string {
 	return decryptField("ai_agent_settings."+name, stored)
 }
+
+// InsertAIAgentApproval stores an approval as it is, for imports.
+func InsertAIAgentApproval(q reform.DBTX, a *AIAgentApproval) error {
+	args, err := json.Marshal(a.Args)
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(`INSERT INTO ai_agent_approvals (agent, tool, args, status, created_at, decided_at, result)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`, a.Agent, a.Tool, args, a.Status, a.CreatedAt, a.DecidedAt, a.Result)
+	return errors.Wrap(err, "failed to insert ai_agent_approvals")
+}
