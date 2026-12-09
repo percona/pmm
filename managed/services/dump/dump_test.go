@@ -150,20 +150,27 @@ func Test_getDumpFilePath(t *testing.T) {
 func TestPMMDumpCommand(t *testing.T) {
 	t.Parallel()
 
-	const vmURL = "http://vmuser:q7v-secret@vmauth:8427/"
-	urls := &URLs{ClickhouseURL: "tcp://127.0.0.1:9000/pmm", VMURL: vmURL}
+	const (
+		vmURL = "http://vmuser:q7v-secret@vmauth:8427/"
+		chURL = "tcp://default:c8h-secret@127.0.0.1:9000/pmm"
+	)
+	urls := &URLs{ClickhouseURL: chURL, VMURL: vmURL}
 	params := &Params{ExportQAN: true, Cookie: "c9k-session", EnableEncryption: true, EncryptionPassword: "p4s-Secret!"}
 	cmd := pmmDumpCommand(t.Context(), urls, "d1", []string{"pmm-server-postgresql"}, params)
 
 	assert.Contains(t, cmd.Env, "PMM_DUMP_VICTORIA_METRICS_URL="+vmURL)
+	assert.Contains(t, cmd.Env, "PMM_DUMP_CLICK_HOUSE_URL="+chURL)
 	assert.Contains(t, cmd.Env, "PMM_COOKIE=c9k-session")
 	assert.Contains(t, cmd.Env, "PMM_DUMP_PASS=p4s-Secret!")
 	assert.Contains(t, cmd.Args, "--instance=pmm-server-postgresql")
 	assert.Contains(t, cmd.Args, "--dump-qan")
 	assert.Contains(t, cmd.Args, "--encryption")
+	assert.Contains(t, cmd.Args, "--no-just-key")
 	for _, arg := range cmd.Args {
 		assert.NotContains(t, arg, "victoria-metrics-url")
 		assert.NotContains(t, arg, "q7v-secret")
+		assert.NotContains(t, arg, "click-house-url")
+		assert.NotContains(t, arg, "c8h-secret")
 		assert.NotContains(t, arg, "c9k-session")
 		assert.NotContains(t, arg, "p4s-Secret!")
 	}

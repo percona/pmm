@@ -183,10 +183,11 @@ func pmmDumpCommand(ctx context.Context, urls *URLs, dumpID string, instances []
 		pmmDumpBin,
 		"export",
 		"--pmm-url=http://127.0.0.1:8080",
-		"--click-house-url="+urls.ClickhouseURL,
 		"--dump-path="+getDumpFilePath(dumpID, false))
-	// The VictoriaMetrics URL can carry its password, so it goes into this process's environment, not its command line.
-	cmd.Env = append(os.Environ(), "PMM_DUMP_VICTORIA_METRICS_URL="+urls.VMURL)
+	// The ClickHouse and VictoriaMetrics URLs can carry passwords, so they go into this process's environment, not its command line.
+	cmd.Env = append(os.Environ(),
+		"PMM_DUMP_CLICK_HOUSE_URL="+urls.ClickhouseURL,
+		"PMM_DUMP_VICTORIA_METRICS_URL="+urls.VMURL)
 	cmd.Env = append(cmd.Env, pmmDumpCredentials(params)...)
 
 	for _, instance := range instances {
@@ -210,7 +211,8 @@ func pmmDumpCommand(ctx context.Context, urls *URLs, dumpID string, instances []
 	}
 
 	if params.EnableEncryption {
-		cmd.Args = append(cmd.Args, "--encryption")
+		// Without --no-just-key, pmm-dump logs only errors and the password of an encrypted export.
+		cmd.Args = append(cmd.Args, "--encryption", "--no-just-key")
 	} else {
 		cmd.Args = append(cmd.Args, "--no-encryption")
 	}
