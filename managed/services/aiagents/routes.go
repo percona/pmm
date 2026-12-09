@@ -25,9 +25,9 @@ import (
 // extraRoutes are the API parts that live in other files: RCA, discovery, identities, the token endpoint, evals.
 func (s *Service) extraRoutes() []route {
 	return []route{
-		{http.MethodGet, "evals", func(w http.ResponseWriter, _ *http.Request, _ []string) {
-			writeJSON(w, http.StatusOK, map[string]any{"sql": []any{}, "recall": nil, "status": map[string]any{}})
-		}},
+		{http.MethodGet, "evals", s.evalsView},
+		{http.MethodGet, "evals/config", s.getEvalsConfig},
+		{http.MethodPut, "evals/config", s.setEvalsConfig},
 		{http.MethodPost, "oauth/token", s.oauthToken},
 		{http.MethodGet, "oauth/metadata", func(w http.ResponseWriter, _ *http.Request, _ []string) {
 			writeJSON(w, http.StatusOK, s.OAuthMetadata())

@@ -93,6 +93,7 @@ type Service struct {
 	mu       sync.RWMutex
 	executor DBExecutor
 	settings GatewaySettings
+	ev       *evalState
 }
 
 // New returns the service; Run starts its background work.
@@ -104,6 +105,7 @@ func New(p Params) *Service {
 		qan:     p.QAN,
 		gw:      NewGateway(p.BuiltinGatewayURL, p.BuiltinGatewayKey),
 		l:       logrus.WithField("component", "ai-agents"),
+		ev:      newEvalState(),
 	}
 	s.builtin.url = strings.TrimRight(p.BuiltinGatewayURL, "/")
 	s.builtin.key = p.BuiltinGatewayKey
@@ -132,6 +134,7 @@ func (s *Service) Run(ctx context.Context) {
 	if err := s.LoadPlatforms(ctx); err != nil {
 		s.l.Warnf("Failed to load the agent platforms: %v.", err)
 	}
+	s.runEvals(ctx)
 	t := time.NewTimer(0)
 	defer t.Stop()
 	for {
