@@ -66,9 +66,10 @@ func importSealPlan(op *models.OmOperation, _ map[string]any, subjectFacts map[s
 	return SealOutcome{Params: sealed, Changed: true}, nil
 }
 
-// annotateMemberElevation copies each member's measured agent elevation and user from the subject facts
-// the gate reads, keyed by member host; it reports whether any value was newly set so the seal converges.
+// annotateMemberElevation copies each member's measured agent elevation, user and arbiter role from the
+// subject facts keyed by member host, reporting whether any value was newly set so the seal converges.
 func annotateMemberElevation(members []importMember, subjectFacts map[string]map[string]any) bool {
+	sharedHosts := membersSharingHost(members)
 	changed := false
 	for i := range members {
 		facts, ok := subjectFacts[members[i].Host]
@@ -83,6 +84,10 @@ func annotateMemberElevation(members []importMember, subjectFacts map[string]map
 		if ok && validAgentUser(user) && (members[i].AgentUser == nil || *members[i].AgentUser != user) {
 			value := user
 			members[i].AgentUser = &value
+			changed = true
+		}
+		if arbiter, ok := facts[factImportIsArbiter].(bool); ok && arbiter && !sharedHosts[members[i].Host] && !members[i].IsArbiter {
+			members[i].IsArbiter = true
 			changed = true
 		}
 	}
