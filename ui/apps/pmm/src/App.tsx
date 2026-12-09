@@ -5,6 +5,7 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFnsV3';
 import {
   NotistackMuiSnackbar,
   ThemeContextProvider,
+  pmmRefreshThemeOptions,
   pmmThemeOptions,
 } from '@percona/peak-ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -25,9 +26,18 @@ const queryClient = new QueryClient({
 
 const DARK_BACKGROUND_COLOR = 'rgb(17, 18, 23)';
 
+// PROTOTYPE: the refreshed theme is the default; localStorage pmmClassicTheme=1 restores the old one.
+const isClassicTheme = (() => {
+  try {
+    return localStorage.getItem('pmmClassicTheme') === '1';
+  } catch {
+    return false;
+  }
+})();
+
 // pmmThemeOptions with the dark background overridden; `paper` is included
 // because most page surfaces (RTA, Grafana frame, settings) paint with it
-const themeOptions = (mode: PaletteMode): ThemeOptions => {
+const classicThemeOptions = (mode: PaletteMode): ThemeOptions => {
   const options = pmmThemeOptions(mode);
 
   if (mode !== 'dark') {
@@ -46,6 +56,10 @@ const themeOptions = (mode: PaletteMode): ThemeOptions => {
     },
   };
 };
+
+const themeOptions = isClassicTheme
+  ? classicThemeOptions
+  : pmmRefreshThemeOptions;
 
 const App = () => {
   return (
