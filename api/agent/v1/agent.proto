@@ -347,6 +347,27 @@ message StartActionRequest {
     // Contains files and their contents which can be used in DSN.
     TextFiles text_files = 2;
   }
+  // PostgreSQLExecuteParams describes PostgreSQL execute action parameters: one statement of any kind.
+  message PostgreSQLExecuteParams {
+    // DSN for the service. May contain connection (dial) timeout.
+    string dsn = 1 [(extensions.v1.sensitive) = REDACT_TYPE_DSN];
+    // Contains files and their contents which can be used in DSN.
+    TextFiles tls_files = 2;
+    // TLS certificate wont be verified.
+    bool tls_skip_verify = 3;
+    // A single SQL statement; $n placeholders take their values from args.
+    string statement = 4;
+    // Text values of the statement's $n placeholders.
+    repeated string args = 5;
+    // Run the statement in a read-only transaction.
+    bool read_only = 6;
+    // Run the statement outside a transaction block, as CREATE INDEX CONCURRENTLY needs.
+    bool autocommit = 7;
+    // Statement timeout. If zero or absent, the server's setting applies.
+    google.protobuf.Duration statement_timeout = 8;
+    // Maximum number of rows returned. If zero, 100.
+    uint32 max_rows = 9;
+  }
 
   // RestartSystemServiceParams describes an action request to restart a systemctl service on a node.
   message RestartSystemServiceParams {
@@ -383,6 +404,7 @@ message StartActionRequest {
     MongoDBQueryGetCmdLineOptsParams mongodb_query_getcmdlineopts_params = 27;
     MongoDBQueryReplSetGetStatusParams mongodb_query_replsetgetstatus_params = 28;
     MongoDBQueryGetDiagnosticDataParams mongodb_query_getdiagnosticdata_params = 29;
+    PostgreSQLExecuteParams postgresql_execute_params = 30;
     RestartSystemServiceParams restart_sys_service_params = 50;
   }
 }

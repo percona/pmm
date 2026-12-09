@@ -329,6 +329,24 @@ func (s *ActionsService) StartPostgreSQLQuerySelectAction(ctx context.Context, i
 	return s.sendActionRequest(ctx, pmmAgentID, aRequest)
 }
 
+// StartPostgreSQLExecuteAction starts an action on pmm-agent that runs one PostgreSQL statement of any kind.
+func (s *ActionsService) StartPostgreSQLExecuteAction(
+	ctx context.Context,
+	id, pmmAgentID string,
+	timeout time.Duration,
+	params *agentv1.StartActionRequest_PostgreSQLExecuteParams,
+) error {
+	aRequest := &agentv1.StartActionRequest{
+		ActionId: id,
+		Params: &agentv1.StartActionRequest_PostgresqlExecuteParams{
+			PostgresqlExecuteParams: params,
+		},
+		Timeout: durationpb.New(timeout),
+	}
+
+	return s.sendActionRequest(ctx, pmmAgentID, aRequest)
+}
+
 // StartMongoDBQueryGetParameterAction starts MongoDB getParameter query action on pmm-agent.
 func (s *ActionsService) StartMongoDBQueryGetParameterAction(ctx context.Context, id, pmmAgentID, dsn string, files map[string]string, tdp *models.DelimiterPair) error {
 	aRequest := &agentv1.StartActionRequest{
