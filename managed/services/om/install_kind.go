@@ -105,7 +105,7 @@ func InstallKind() OperationKind {
 		OnEnterRunning: installOnEnterRunning,
 		OnSucceeded:    installOnSucceeded,
 		OnTerminal:     installOnTerminal,
-		CheckSet:       func(*models.OmOperation) CheckSet { return installReadinessCheckSet() },
+		CheckSet:       func(op *models.OmOperation) CheckSet { return installReadinessCheckSet(installParamsOf(op)) },
 		Subjects: func(op *models.OmOperation) []CheckSubject {
 			params := installParamsOf(op)
 			subjects := make([]CheckSubject, 0, len(params.NodeIDs))
@@ -119,20 +119,40 @@ func InstallKind() OperationKind {
 
 // installReadinessCheckSet declares install readiness's facts and rules, aggregated across the nodes so
 // a boolean passes only when every node does; the OS and version checks stay in the synchronous trigger.
-func installReadinessCheckSet() CheckSet {
-	return CheckSet{
-		Facts: []CheckFact{
-			{Name: factRepoReachable, MaxAge: installFactMaxAge},
-			{Name: factPackageManagerPresent, MaxAge: installFactMaxAge},
-			{Name: factNoMongod, MaxAge: installFactMaxAge},
-			{Name: factFreeSpaceBytes, MaxAge: installFactMaxAge},
-		},
-		Rules: []BlockingRule{
-			boolFactRule(factRepoReachable, "the package repository is unreachable from a target node"),
-			boolFactRule(factPackageManagerPresent, "a target node has no usable package manager"),
-			boolFactRule(factNoMongod, "a target node already runs mongod"),
-			freeSpaceRule(factFreeSpaceBytes, installMinFreeSpaceBytes),
-		},
+func installReadinessCheckSet(params installParams) CheckSet {
+	facts := []CheckFact{
+		{Name: factRepoReachable, MaxAge: installFactMaxAge},
+		{Name: factPackageManagerPresent, MaxAge: installFactMaxAge},
+		{Name: factNoMongod, MaxAge: installFactMaxAge},
+		{Name: factFreeSpaceBytes, MaxAge: installFactMaxAge},
+	}
+	rules := []BlockingRule{
+		boolFactRule(factRepoReachable, "the package repository is unreachable from a target node"),
+		boolFactRule(factPackageManagerPresent, "a target node has no usable package manager"),
+		boolFactRule(factNoMongod, "a target node already runs mongod"),
+		freeSpaceRule(factFreeSpaceBytes, installMinFreeSpaceBytes),
+	}
+	if len(params.NodeIDs) > 0 {
+		facts = append(facts, CheckFact{Name: factAgentElevation, MaxAge: installFactMaxAge})
+		rules = append(rules, installElevationRule(params))
+	}
+	return CheckSet{Facts: facts, Rules: rules}
+}
+
+// installElevationRule refuses an install whose target node runs a pmm-agent that cannot become root to
+// install and manage mongod; a node with no elevation fact yet is left for a later scan rather than blocked.
+func installElevationRule(params installParams) BlockingRule {
+	return func(ctx CheckContext) RuleResult {
+		for _, nodeID := range params.NodeIDs {
+			elevation, ok := ctx.SubjectFacts[nodeID][factAgentElevation].(string)
+			if !ok || elevation == "" {
+				continue
+			}
+			if reason := importElevationReason(elevation); reason != "" {
+				return RuleResult{Blocked: true, Reason: reason, Path: nodeID}
+			}
+		}
+		return RuleResult{}
 	}
 }
 
