@@ -327,3 +327,21 @@ func TestExtensionsHostStepParamsOmitAnEmptyLogPath(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(body), `"log_path":"/var/log/mongodb/mongod.log"`)
 }
+
+func TestValidAgentUser(t *testing.T) {
+	for _, user := range []string{"pmm-agent", "mongod", "root", "_svc", "user$"} {
+		assert.True(t, validAgentUser(user), user)
+	}
+	for _, user := range []string{
+		"",
+		"-leading",
+		"has space",
+		"pmm\nALL ALL=(ALL) NOPASSWD: ALL",
+		"user\nEOF",
+		"a;b",
+		"name.with.dots",
+		"domain\\user",
+	} {
+		assert.False(t, validAgentUser(user), user)
+	}
+}
