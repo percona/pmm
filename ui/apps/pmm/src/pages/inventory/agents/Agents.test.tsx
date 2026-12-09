@@ -1,4 +1,6 @@
+import { QueryClient } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -10,7 +12,7 @@ import { getNode } from 'api/nodes';
 import { getService } from 'api/services';
 import { Route, Routes } from 'react-router-dom';
 import { AgentStatus, AgentType, type ManagedAgent } from 'types/agent.types';
-import { NodeType } from 'types/nodes.types';
+import { type ManagedNode, NodeType } from 'types/nodes.types';
 import { ServiceStatus } from 'types/services.types';
 import { TEST_MANAGED_SERVICE } from 'utils/testStubs';
 import {
@@ -47,7 +49,37 @@ const AGENTS: ManagedAgent[] = [
   },
 ];
 
-const renderAgents = (path: string) =>
+const PMM_AGENT: ManagedAgent = {
+  agentId: 'pmm-agent-1',
+  agentType: AgentType.pmmAgent,
+  status: AgentStatus.running,
+  isConnected: true,
+  disabled: false,
+  properties: {},
+};
+
+const NODE: ManagedNode = {
+  nodeId: 'node-1',
+  nodeName: 'node-1',
+  nodeType: NodeType.generic,
+  address: '',
+  status: ServiceStatus.up,
+  customLabels: {},
+  isPmmServerNode: false,
+  isPmmProtectedNode: false,
+  agents: [],
+  services: [],
+  properties: {},
+};
+
+const getRowCheckbox = (agentId: string) =>
+  within(
+    screen
+      .getAllByRole('row')
+      .find((row) => within(row).queryByText(agentId)) as HTMLElement
+  ).getByRole('checkbox', { name: 'Toggle select row' });
+
+const renderAgents = (path: string, client?: QueryClient) =>
   render(
     <TestWrapper routerProps={{ initialEntries: [path] }}>
       {wrapWithQueryProvider(
@@ -62,7 +94,8 @@ const renderAgents = (path: string) =>
               element={<Agents />}
             />
           </Routes>
-        )
+        ),
+        client
       )}
     </TestWrapper>
   );
@@ -76,18 +109,7 @@ describe('Agents', () => {
       ...TEST_MANAGED_SERVICE,
       serviceName: 'mysql-1',
     });
-    vi.mocked(getNode).mockResolvedValue({
-      nodeId: 'node-1',
-      nodeName: 'node-1',
-      nodeType: NodeType.generic,
-      address: '',
-      status: ServiceStatus.up,
-      customLabels: {},
-      isPmmServerNode: false,
-      agents: [],
-      services: [],
-      properties: {},
-    });
+    vi.mocked(getNode).mockResolvedValue(NODE);
   });
 
   it("lists a service's agents", async () => {
@@ -120,6 +142,35 @@ describe('Agents', () => {
       'href',
       '/inventory/nodes'
     );
+  });
+
+  it('does not offer to delete the pmm-agent of a node PMM protects', async () => {
+    vi.mocked(listAgents).mockResolvedValue([...AGENTS, PMM_AGENT]);
+    vi.mocked(getNode).mockResolvedValue({ ...NODE, isPmmProtectedNode: true });
+    renderAgents('/inventory/nodes/node-1/agents');
+
+    await waitFor(() => expect(getRowCheckbox('pmm-agent-1')).toBeDisabled());
+    expect(getRowCheckbox('agent-1')).toBeEnabled();
+  });
+
+  it('unselects the pmm-agent once PMM protects its node', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    vi.mocked(listAgents).mockResolvedValue([...AGENTS, PMM_AGENT]);
+    renderAgents('/inventory/nodes/node-1/agents', client);
+
+    await screen.findByText('pmm-agent-1');
+    fireEvent.click(getRowCheckbox('pmm-agent-1'));
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+
+    vi.mocked(getNode).mockResolvedValue({ ...NODE, isPmmProtectedNode: true });
+    await act(() => client.refetchQueries());
+
+    await waitFor(() => expect(getRowCheckbox('pmm-agent-1')).toBeDisabled());
+    expect(getRowCheckbox('pmm-agent-1')).not.toBeChecked();
+    expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
+    expect(screen.getByTestId('delete-agents-button')).toBeDisabled();
   });
 
   it('filters on agents that failed to start', async () => {
