@@ -81,6 +81,7 @@ const NODE: ManagedNode = {
   status: ServiceStatus.up,
   customLabels: {},
   isPmmServerNode: false,
+  isPmmProtectedNode: false,
   agents: [],
   services: [],
   properties: {},
