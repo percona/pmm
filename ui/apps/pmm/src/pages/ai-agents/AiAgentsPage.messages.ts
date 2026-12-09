@@ -7,6 +7,7 @@ export const Messages = {
     evals: 'Evals',
     audit: 'Audit',
     rca: 'Root cause',
+    gateway: 'Gateway',
   },
   errors: {
     unreachable:
@@ -183,5 +184,42 @@ export const Messages = {
     evidence: 'Evidence',
     timeline: 'Timeline',
     event: { change: 'Change', anomaly: 'Anomaly', recovered: 'Recovered' },
+  },
+  gateway: {
+    intro:
+      'PMM governs one LLM gateway at a time: it holds every agent key, and all model and MCP calls go through it. Use the gateway built into PMM, or your own LiteLLM. The gateway that is not active gets no agent keys.',
+    active: (mode: string) =>
+      mode === 'external'
+        ? 'Active: your LiteLLM gateway'
+        : 'Active: the gateway built into PMM',
+    reachable: 'Reachable',
+    unreachable: 'Unreachable',
+    agentUrl: 'Agents send model and MCP calls to',
+    models: (models: string[]) =>
+      `Models it serves: ${models.join(', ') || 'none'}`,
+    missingModels: (models: string[]) =>
+      `This gateway does not serve ${models.join(', ')}, which agents use. Add these model names to it, or the agents that use them fail.`,
+    changedAt: (time: string) => `Changed ${time}`,
+    builtin: (url: string) => `Built into PMM (${url})`,
+    external: 'Your own LiteLLM gateway',
+    url: 'Gateway URL',
+    urlHelp:
+      'The URL PMM uses to manage keys, for example http://litellm:4000. PMM calls its admin API.',
+    masterKey: 'Admin (master) key',
+    masterKeyHelp:
+      'PMM uses it to create, limit and block agent keys. It is stored in PMM and never shown again.',
+    masterKeySaved: 'A key is saved. Leave empty to keep it.',
+    publicUrl: 'URL for agents (optional)',
+    publicUrlHelp:
+      'The URL agents outside PMM use, if it differs from the gateway URL.',
+    mcpNote:
+      'Agents get only the MCP servers that this gateway has. To give them the database tools of PMM, register the app_db server of PMM on your gateway.',
+    switchWarning:
+      'Saving moves every agent: PMM deletes their keys on the current gateway and creates new keys on the other one. Agents pick up the new gateway on their next token exchange. The PMM Assistant moves too.',
+    save: 'Save',
+    saved: (mode: string) =>
+      mode === 'external'
+        ? 'PMM now governs your LiteLLM gateway.'
+        : 'PMM now governs its built-in gateway.',
   },
 };

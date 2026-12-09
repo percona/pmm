@@ -4,6 +4,7 @@ import type {
   Approval,
   AuditRow,
   EvalState,
+  GatewayState,
   GovernedAgent,
   IdentitiesState,
   Incident,
@@ -32,6 +33,8 @@ const api = vi.hoisted(() => ({
   removeAgent: vi.fn(),
   adoptIdentity: vi.fn(),
   rejectIdentity: vi.fn(),
+  getGateway: vi.fn(),
+  setGateway: vi.fn(),
 }));
 
 vi.mock('api/aiGovernance', () => api);
@@ -185,6 +188,19 @@ const INCIDENTS: Incident[] = [
   },
 ];
 
+const GATEWAY: GatewayState = {
+  mode: 'builtin',
+  externalUrl: '',
+  externalPublicUrl: '',
+  hasMasterKey: false,
+  builtinUrl: 'https://pmm.example/llm',
+  agentUrl: 'https://pmm.example/llm',
+  reachable: true,
+  models: ['mac-agent'],
+  neededModels: ['mac-agent', 'mac-assistant'],
+  changedAt: null,
+};
+
 const renderPage = (path = '/ai-agents', user = TEST_USER_ADMIN) =>
   render(
     wrapWithQueryProvider(
@@ -221,6 +237,11 @@ describe('AiAgentsPage', () => {
     api.getEvalState.mockResolvedValue(EVALS);
     api.getIncidents.mockResolvedValue({ incidents: INCIDENTS, notes: [] });
     api.listIdentities.mockResolvedValue(IDENTITIES);
+    api.getGateway.mockResolvedValue(GATEWAY);
+    api.setGateway.mockImplementation(async (u: { mode: string }) => ({
+      ...GATEWAY,
+      mode: u.mode,
+    }));
     api.listObservedAgents.mockResolvedValue([
       {
         name: 'team-claude',
@@ -515,6 +536,78 @@ describe('AiAgentsPage', () => {
     expect(ask).toContain('Likely root cause (high confidence): vector store');
     expect(ask).toContain('Preceded by: shop: setting hnsw.ef_search set');
     expect(ask).toContain('Suggested fix:');
+  });
+
+  it('shows the governed gateway and the models it lacks', async () => {
+    renderPage('/ai-agents/gateway');
+
+    expect(await screen.findByTestId('ai-gateway-status')).toHaveTextContent(
+      'Active: the gateway built into PMM'
+    );
+    expect(screen.getByTestId('ai-gateway-agent-url')).toHaveTextContent(
+      'https://pmm.example/llm'
+    );
+    expect(screen.getByTestId('ai-gateway-missing-models')).toHaveTextContent(
+      'mac-assistant'
+    );
+    expect(screen.getByTestId('ai-gateway-save')).toBeDisabled();
+  });
+
+  it('switches to an external gateway with its URL and admin key', async () => {
+    renderPage('/ai-agents/gateway');
+
+    fireEvent.click(
+      await screen.findByRole('radio', { name: Messages.gateway.external })
+    );
+    expect(screen.getByTestId('ai-gateway-switch-warning')).toBeInTheDocument();
+    expect(screen.getByTestId('ai-gateway-save')).toBeDisabled();
+
+    fireEvent.change(screen.getByTestId('ai-gateway-url'), {
+      target: { value: 'http://litellm.corp:4000' },
+    });
+    fireEvent.change(screen.getByTestId('ai-gateway-master-key'), {
+      target: { value: 'sk-admin' },
+    });
+    fireEvent.click(screen.getByTestId('ai-gateway-save'));
+
+    await waitFor(() =>
+      expect(api.setGateway).toHaveBeenCalledWith({
+        mode: 'external',
+        url: 'http://litellm.corp:4000',
+        masterKey: 'sk-admin',
+        publicUrl: '',
+      })
+    );
+    await waitFor(() =>
+      expect(enqueueSnackbar).toHaveBeenCalledWith(
+        Messages.gateway.saved('external'),
+        { variant: 'success' }
+      )
+    );
+  });
+
+  it('keeps the saved admin key when the URL does not change', async () => {
+    api.getGateway.mockResolvedValue({
+      ...GATEWAY,
+      mode: 'external',
+      externalUrl: 'http://litellm.corp:4000',
+      hasMasterKey: true,
+    });
+    renderPage('/ai-agents/gateway');
+
+    fireEvent.change(await screen.findByTestId('ai-gateway-public-url'), {
+      target: { value: 'https://llm.corp' },
+    });
+    fireEvent.click(screen.getByTestId('ai-gateway-save'));
+
+    await waitFor(() =>
+      expect(api.setGateway).toHaveBeenCalledWith({
+        mode: 'external',
+        url: 'http://litellm.corp:4000',
+        masterKey: undefined,
+        publicUrl: 'https://llm.corp',
+      })
+    );
   });
 
   it('is restricted to admins', () => {

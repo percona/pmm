@@ -196,3 +196,29 @@ export interface HarnessOptions {
   harnesses: { id: AgentHarness; name: string }[];
   models: string[];
 }
+
+export type GatewayMode = 'builtin' | 'external';
+
+/** The LLM gateway PMM governs; only one of the two gets agent keys. */
+export interface GatewayState {
+  mode: GatewayMode;
+  externalUrl: string;
+  externalPublicUrl: string;
+  hasMasterKey: boolean;
+  builtinUrl: string;
+  /** Where agents send model and MCP calls, from outside PMM. */
+  agentUrl: string;
+  reachable: boolean;
+  error?: string;
+  models: string[];
+  neededModels: string[];
+  changedAt: number | null;
+}
+
+export interface GatewayUpdate {
+  mode: GatewayMode;
+  url?: string;
+  /** Empty keeps the saved key when the URL is unchanged. */
+  masterKey?: string;
+  publicUrl?: string;
+}

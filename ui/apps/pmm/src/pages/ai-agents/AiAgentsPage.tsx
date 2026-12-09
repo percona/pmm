@@ -17,9 +17,17 @@ import { AgentsTab } from './components/AgentsTab';
 import { ApprovalsTab } from './components/ApprovalsTab';
 import { AuditTab } from './components/AuditTab';
 import { EvalsTab } from './components/EvalsTab';
+import { GatewayTab } from './components/GatewayTab';
 import { RcaTab } from './components/RcaTab';
 
-const TABS = ['agents', 'approvals', 'evals', 'audit', 'rca'] as const;
+const TABS = [
+  'agents',
+  'approvals',
+  'evals',
+  'audit',
+  'rca',
+  'gateway',
+] as const;
 
 type AiAgentsTab = (typeof TABS)[number];
 
@@ -76,6 +84,7 @@ export const AiAgentsPage: FC = () => {
         {activeTab === 'evals' && <EvalsTab />}
         {activeTab === 'audit' && <AuditTab />}
         {activeTab === 'rca' && <RcaTab />}
+        {activeTab === 'gateway' && <GatewayTab />}
       </Stack>
     </Page>
   );

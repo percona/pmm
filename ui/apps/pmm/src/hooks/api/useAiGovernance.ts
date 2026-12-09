@@ -5,6 +5,7 @@ import {
   blockAgent,
   decideApproval,
   getEvalState,
+  getGateway,
   listApprovals,
   listAuditRows,
   listGovernedAgents,
@@ -16,10 +17,12 @@ import {
   rejectIdentity,
   setAgentBudget,
   setAgentPromptVersion,
+  setGateway,
   unblockAgent,
 } from 'api/aiGovernance';
 import type {
   ApprovalDecision,
+  GatewayUpdate,
   NewAgent,
   PromptVersion,
 } from 'types/aiGovernance.types';
@@ -180,5 +183,23 @@ export const useRemoveAgent = () => {
     mutationFn: (name: string) => removeAgent(name),
     onSettled: () =>
       invalidate(AI_GOVERNANCE_KEYS.agents, ['aiGovernance:observed']),
+  });
+};
+
+export const useGateway = () =>
+  useQuery({
+    queryKey: ['aiGovernance:gateway'],
+    queryFn: getGateway,
+    refetchInterval: 30_000,
+  });
+
+export const useSetGateway = () => {
+  const invalidate = useInvalidate();
+
+  return useMutation({
+    mutationKey: ['aiGovernance:setGateway'],
+    mutationFn: (update: GatewayUpdate) => setGateway(update),
+    onSettled: () =>
+      invalidate(['aiGovernance:gateway'], AI_GOVERNANCE_KEYS.agents),
   });
 };
