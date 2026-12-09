@@ -295,6 +295,36 @@ func TestAdminPasswordSpent(t *testing.T) {
 	}
 }
 
+func TestRunSecretsSpent(t *testing.T) {
+	exhaustedHost := extensionsBootstrapHost{
+		Host:  "node00",
+		Steps: []extensionsBootstrapStep{step("install_package", bootstrapStepFailed, bootstrapMaxAttempts)},
+	}
+	retryingHost := extensionsBootstrapHost{
+		Host:  "node00",
+		Steps: []extensionsBootstrapStep{step("distribute_keyfile", bootstrapStepFailed, 1)},
+	}
+
+	for _, tc := range []struct {
+		name string
+		run  extensionsBootstrapRun
+		want bool
+	}{
+		{"kept while the run goes forward", extensionsBootstrapRun{Status: bootstrapRunRunning}, false},
+		{"kept while a failed step still has a retry left", extensionsBootstrapRun{Status: bootstrapRunRunning, Hosts: []extensionsBootstrapHost{retryingHost}}, false},
+		{"kept until a succeeded run is registered", extensionsBootstrapRun{Status: bootstrapRunSucceeded}, false},
+		{"spent once a cancel turns the run to rollback", extensionsBootstrapRun{Status: bootstrapRunRunning, CancelRequested: true}, true},
+		{"spent once a host runs out of retries", extensionsBootstrapRun{Status: bootstrapRunRunning, Hosts: []extensionsBootstrapHost{exhaustedHost}}, true},
+		{"spent once the run failed", extensionsBootstrapRun{Status: bootstrapRunFailed}, true},
+		{"spent once the run rolled back", extensionsBootstrapRun{Status: bootstrapRunRolledBack}, true},
+		{"kept for a status this PMM does not know", extensionsBootstrapRun{Status: "paused"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, runSecretsSpent(tc.run))
+		})
+	}
+}
+
 func TestRunRollbackDone(t *testing.T) {
 	t.Run("false while any host's rollback is still in flight", func(t *testing.T) {
 		run := extensionsBootstrapRun{

@@ -401,6 +401,8 @@ func TestCompleteSucceededRun(t *testing.T) {
 		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
 		require.NoError(t, err)
 		assert.Contains(t, registered, "run-abc")
+		_, err = models.FindOmBootstrapSecretByRunID(db.Querier, "run-abc")
+		require.ErrorIs(t, err, models.ErrNotFound, "nothing reads a registered run's secret")
 	})
 
 	t.Run("leaves a run whose host the inventory app has not seen for the next tick", func(t *testing.T) {

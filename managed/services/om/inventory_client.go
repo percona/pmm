@@ -238,6 +238,12 @@ func extensionsStatusError(resp *http.Response, token string, callers bool) erro
 	}
 }
 
+// extensionsFieldError is the part of a validation failure's entry that is kept: never the value it rejected.
+type extensionsFieldError struct {
+	Loc []any  `json:"loc,omitempty"`
+	Msg string `json:"msg,omitempty"`
+}
+
 func extensionsErrorDetail(resp *http.Response) string {
 	var envelope extensionsError
 	err := json.NewDecoder(resp.Body).Decode(&envelope)
@@ -247,7 +253,20 @@ func extensionsErrorDetail(resp *http.Response) string {
 	if text, ok := envelope.Detail.(string); ok {
 		return text
 	}
-	encoded, err := json.Marshal(envelope.Detail)
+	entries, _ := envelope.Detail.([]any)
+	fields := make([]extensionsFieldError, 0, len(entries))
+	for _, entry := range entries {
+		object, _ := entry.(map[string]any)
+		loc, _ := object["loc"].([]any)
+		msg, _ := object["msg"].(string)
+		if loc != nil || msg != "" {
+			fields = append(fields, extensionsFieldError{Loc: loc, Msg: msg})
+		}
+	}
+	if len(fields) == 0 {
+		return resp.Status
+	}
+	encoded, err := json.Marshal(fields)
 	if err != nil {
 		return resp.Status
 	}
