@@ -39,6 +39,7 @@ const (
 	changeInterval     = 20 * time.Second
 	latestScoresMaxAge = 5 * time.Minute
 	evalQueryTimeout   = 10 * time.Second
+	recallQueryTimeout = 50 * time.Second
 )
 
 // EvalsConfig says what the evals look at. Recall is off until a probe is configured, since it needs a vector table
@@ -177,11 +178,15 @@ func (s *Service) runEvals(ctx context.Context) {
 
 // evalExec runs read-only SQL for the evals; admin connects as the governance admin role, which may read user tables.
 func (s *Service) evalExec(ctx context.Context, database, statement string, admin bool, args ...string) (*ExecResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, evalQueryTimeout+5*time.Second)
+	return s.evalExecTimeout(ctx, evalQueryTimeout, database, statement, admin, args...)
+}
+
+func (s *Service) evalExecTimeout(ctx context.Context, timeout time.Duration, database, statement string, admin bool, args ...string) (*ExecResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout+5*time.Second)
 	defer cancel()
 	return s.exec(ctx, ExecRequest{
 		Database: database, Statement: statement, Args: args, Admin: admin, ReadOnly: true,
-		Timeout: evalQueryTimeout, MaxRows: 1000,
+		Timeout: timeout, MaxRows: 1000,
 	})
 }
 
@@ -449,7 +454,8 @@ func (s *Service) recallEvalOnce(ctx context.Context) (string, error) {
   (SELECT string_agg(d.id::text, ',') FROM (SELECT id FROM %[1]s ORDER BY (%[2]s <=> q.e) + 0 LIMIT 10) d)
 FROM (SELECT %[4]s AS e FROM %[3]s WHERE %[4]s IS NOT NULL ORDER BY id LIMIT %[5]d) q`,
 		p.Table, p.Column, p.QuestionsTable, p.QuestionsColumn, n)
-	res, err := s.evalExec(ctx, p.Database, q, true)
+	// exact neighbours scan the whole table once per question, so this one gets most of the interval
+	res, err := s.evalExecTimeout(ctx, recallQueryTimeout, p.Database, q, true)
 	if err != nil {
 		return "", err
 	}
