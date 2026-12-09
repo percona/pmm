@@ -18,6 +18,7 @@ import {
   Box,
   Button,
   Chip,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -185,6 +186,7 @@ export const ImportDialog = ({
   const [adminPassword, setAdminPassword] = useState('');
   const [authSource, setAuthSource] = useState('admin');
   const [projectId, setProjectId] = useState('');
+  const [recheckBase, setRecheckBase] = useState<number | null>(null);
   const clipboard = useCopyToClipboard();
   const projects = useOmProjects();
 
@@ -219,6 +221,22 @@ export const ImportDialog = ({
   const elevationBlocked =
     status === 'failed' &&
     ELEVATION_ERROR_CODES.includes(operation?.error_code ?? '');
+
+  // A re-check runs a resume then a slow member scan; hold one progress state across both so the wizard
+  // never flashes back mid-scan and invites repeated clicks, which only restart the scan and stale the confirm.
+  const rechecking = recheckBase !== null;
+  useEffect(() => {
+    if (recheckBase === null || !operation) {
+      return;
+    }
+    const settled =
+      awaiting ||
+      running ||
+      (terminal && (status !== 'failed' || operation.version > recheckBase));
+    if (settled) {
+      setRecheckBase(null);
+    }
+  }, [awaiting, running, terminal, status, operation, recheckBase]);
 
   const reportEnabled =
     status === 'checking' ||
@@ -263,7 +281,11 @@ export const ImportDialog = ({
     if (!operation) {
       return;
     }
-    resume.mutate({ operationId: operation.id, version: operation.version });
+    setRecheckBase(operation.version);
+    resume.mutate(
+      { operationId: operation.id, version: operation.version },
+      { onError: () => setRecheckBase(null) }
+    );
   };
 
   const onConfirm = () => {
@@ -324,7 +346,7 @@ export const ImportDialog = ({
           </Alert>
         )}
 
-        {elevationBlocked && (
+        {elevationBlocked && !rechecking && (
           <Stack spacing={1.5}>
             <Alert severity="warning">
               Operations manages a member through its pmm-agent, and{' '}
@@ -392,12 +414,22 @@ export const ImportDialog = ({
           </Stack>
         )}
 
-        {scanning && (
+        {scanning && !rechecking && (
           <Stack spacing={1}>
             <Typography variant="body2">
               {route === 'show_command'
                 ? 'Waiting for the command to run. PMM is verifying…'
                 : 'Scanning the replica set…'}
+            </Typography>
+            <LinearProgress />
+          </Stack>
+        )}
+
+        {rechecking && (
+          <Stack spacing={1}>
+            <Typography variant="body2">
+              Re-checking the members&apos; agents. This can take up to a
+              minute.
             </Typography>
             <LinearProgress />
           </Stack>
@@ -523,13 +555,20 @@ export const ImportDialog = ({
             Import
           </Button>
         )}
-        {elevationBlocked && (
+        {(elevationBlocked || rechecking) && !awaiting && !running && (
           <Button
             variant="contained"
-            disabled={resume.isPending}
+            disabled={rechecking || resume.isPending}
             onClick={onRecheck}
+            startIcon={
+              rechecking || resume.isPending ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : undefined
+            }
           >
-            Re-check and retry
+            {rechecking || resume.isPending
+              ? 'Re-checking…'
+              : 'Re-check and retry'}
           </Button>
         )}
       </DialogActions>

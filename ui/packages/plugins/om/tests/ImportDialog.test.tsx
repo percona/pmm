@@ -340,10 +340,29 @@ describe('ImportDialog', () => {
     fireEvent.click(
       screen.getByRole('button', { name: /Re-check and retry/i })
     );
-    expect(resumeMutate).toHaveBeenCalledWith({
-      operationId: 'op-1',
-      version: 4,
-    });
+    expect(resumeMutate).toHaveBeenCalledWith(
+      { operationId: 'op-1', version: 4 },
+      expect.objectContaining({ onError: expect.any(Function) })
+    );
     expect(triggerMutate).not.toHaveBeenCalled();
+  });
+
+  it('holds a re-checking progress state so the wizard does not invite repeated clicks', () => {
+    withOperation(
+      operation({ status: 'failed', error_code: 'agent_cannot_elevate' })
+    );
+    useImportReport.mockReturnValue({ data: blockedReport() });
+    open();
+    fillAndStart();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    );
+    expect(screen.getByRole('button', { name: /Re-checking/i })).toBeDisabled();
+    expect(
+      screen.getByText(/Re-checking the members. agents/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Re-check and retry/i })
+    ).not.toBeInTheDocument();
   });
 });
