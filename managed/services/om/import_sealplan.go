@@ -80,7 +80,7 @@ func annotateMemberElevation(members []importMember, subjectFacts map[string]map
 			changed = true
 		}
 		user, ok := facts[factAgentUser].(string)
-		if ok && (members[i].AgentUser == nil || *members[i].AgentUser != user) {
+		if ok && validAgentUser(user) && (members[i].AgentUser == nil || *members[i].AgentUser != user) {
 			value := user
 			members[i].AgentUser = &value
 			changed = true
