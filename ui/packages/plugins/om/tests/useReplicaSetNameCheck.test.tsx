@@ -18,7 +18,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useReplicaSetNameCheck } from '../src/inventoryHooks';
 
 const IN_USE =
@@ -34,14 +34,19 @@ const fetchMock = vi.fn(async (url: string) => {
   );
 });
 
+let queryClient: QueryClient;
+
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <QueryClientProvider client={new QueryClient()}>
-    {children}
-  </QueryClientProvider>
+  <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 );
 
 describe('useReplicaSetNameCheck', () => {
+  beforeEach(() => {
+    queryClient = new QueryClient();
+  });
+
   afterEach(() => {
+    queryClient.clear();
     vi.unstubAllGlobals();
     fetchMock.mockClear();
   });

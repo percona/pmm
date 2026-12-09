@@ -747,8 +747,11 @@ func (s *Service) replicaSetNameInUse(ctx context.Context, environment, cluster,
 			continue
 		}
 		state := "is still running"
-		if run.Status == bootstrapRunSucceeded {
+		switch {
+		case run.Status == bootstrapRunSucceeded:
 			state = "has finished, but PMM has not registered its members yet"
+		case runIsRollingBack(run):
+			state = "is being rolled back"
 		}
 		return fmt.Sprintf("Replica set name %s is already used in this environment and cluster by an install "+
 			"that %s. Choose another name.", name, state), nil
@@ -771,6 +774,21 @@ func (s *Service) replicaSetNameInUse(ctx context.Context, environment, cluster,
 			"service(s) %s. Choose another name.", name, strings.Join(holders, ", ")), nil
 	}
 	return "", nil
+}
+
+// takeTriggerSlot waits for the trigger slot until ctx ends, so a request whose client gave up stops waiting.
+func (s *Service) takeTriggerSlot(ctx context.Context) error {
+	s.triggerSlotOnce.Do(func() { s.triggerSlot = make(chan struct{}, 1) })
+	select {
+	case s.triggerSlot <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return status.FromContextError(ctx.Err()).Err()
+	}
+}
+
+func (s *Service) releaseTriggerSlot() {
+	<-s.triggerSlot
 }
 
 // CheckReplicaSetName says why TriggerHostBootstrap would refuse a replica set name, so the wizard can say it first.
@@ -826,8 +844,11 @@ func (s *Service) TriggerHostBootstrap(ctx context.Context, req *omv1.TriggerHos
 		return nil, support.err
 	}
 	// Held until the run's labels are stored, so a concurrent trigger's name check sees this run.
-	s.triggerMu.Lock()
-	defer s.triggerMu.Unlock()
+	err = s.takeTriggerSlot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer s.releaseTriggerSlot()
 
 	// Enforced here, not only in the UI: automation_eligible is advisory, can be minutes stale,
 	// and a direct API call never reads it.

@@ -2455,13 +2455,16 @@ func TestCheckReplicaSetName(t *testing.T) {
 	  {"id": "run-unregistrable", "status": "succeeded", "replica_set_name": "rs-stuck", "finished_at": "` + longFinished + `", "hosts": [], "run_steps": []},
 	  {"id": "run-registered", "status": "succeeded", "replica_set_name": "rs-moved", "finished_at": "` + justFinished + `", "hosts": [], "run_steps": []},
 	  {"id": "run-failed", "status": "failed", "replica_set_name": "rs-failed", "hosts": [], "run_steps": []},
-	  {"id": "run-unlabelled", "status": "running", "replica_set_name": "rs-api", "hosts": [], "run_steps": []}
+	  {"id": "run-unlabelled", "status": "running", "replica_set_name": "rs-api", "hosts": [], "run_steps": []},
+	  {"id": "run-rolling-back", "status": "running", "replica_set_name": "rs-undo", "run_steps": [], "hosts": [{"host": "n1",
+	    "rollback_steps": [{"name": "stop_service", "status": "running", "attempt_count": 1}]}]}
 	]`
 	configs := map[string]*models.OmBootstrapRunConfig{
 		"run-running":       {RunID: "run-running", Environment: "prod", Cluster: "rs-new"},
 		"run-unregistered":  {RunID: "run-unregistered", Environment: "prod", Cluster: "payments"},
 		"run-unregistrable": {RunID: "run-unregistrable", Environment: "prod", Cluster: "payments"},
 		"run-registered":    {RunID: "run-registered", Environment: "prod", Cluster: "rs-moved", RegisteredAt: &registered},
+		"run-rolling-back":  {RunID: "run-rolling-back", Environment: "prod", Cluster: "rs-undo"},
 	}
 
 	check := func(t *testing.T, environment, cluster, name string) string {
@@ -2471,7 +2474,7 @@ func TestCheckReplicaSetName(t *testing.T) {
 		stub.serveRuns(runs)
 		svc := stub.service(t)
 		db, mock := pmmInventoryDB(t, nil, services...)
-		for _, runID := range []string{"run-running", "run-unregistered", "run-unregistrable", "run-registered", "run-unlabelled"} {
+		for _, runID := range []string{"run-running", "run-unregistered", "run-unregistrable", "run-registered", "run-unlabelled", "run-rolling-back"} {
 			rows := sqlmock.NewRows(models.OmBootstrapRunConfigTable.Columns())
 			config, ok := configs[runID]
 			if ok {
@@ -2514,6 +2517,11 @@ func TestCheckReplicaSetName(t *testing.T) {
 			"an install that finished but is not registered yet", "prod", "payments", "rs-done",
 			"Replica set name rs-done is already used in this environment and cluster by an install that has " +
 				"finished, but PMM has not registered its members yet. Choose another name.",
+		},
+		{
+			"an install being rolled back", "prod", "", "rs-undo",
+			"Replica set name rs-undo is already used in this environment and cluster by an install that is being " +
+				"rolled back. Choose another name.",
 		},
 		{"an install PMM has not registered once the registration window has passed", "prod", "payments", "rs-stuck", ""},
 		{"an install PMM has registered is judged by its services instead", "prod", "", "rs-moved", ""},
@@ -2642,6 +2650,21 @@ func TestTriggerHostBootstrapConcurrentName(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Len(t, runs, 1)
+}
+
+func TestTriggerSlot(t *testing.T) {
+	t.Parallel()
+
+	svc := &Service{l: logrus.WithField("test", t.Name())}
+	require.NoError(t, svc.takeTriggerSlot(t.Context()))
+
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	err := svc.takeTriggerSlot(ctx)
+	assert.Equal(t, codes.DeadlineExceeded, status.Code(err), "a trigger queued behind another stops waiting when its request ends")
+
+	svc.releaseTriggerSlot()
+	require.NoError(t, svc.takeTriggerSlot(t.Context()))
 }
 
 func TestTriggerHostBootstrapReplicaSetName(t *testing.T) {
