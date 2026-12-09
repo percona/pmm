@@ -27,7 +27,7 @@ export const PMM_ASSISTANT_CONFIG_PATH = `${PMM_NEW_NAV_PATH}/configuration/assi
 export const PMM_ASSISTANT_CONFIG_URL = `/pmm-ui${PMM_ASSISTANT_CONFIG_PATH}/configuration`;
 export const PMM_AI_AGENTS_PATH = `${PMM_NEW_NAV_PATH}/ai-agents`;
 // The AI agent governance side-car, proxied by nginx.
-export const AI_GOVERNANCE_API_URL = '/ai-governance/api/';
+export const AI_GOVERNANCE_API_URL = '/v1/ai-agents/';
 export const AI_AGENTS_DASHBOARDS = [
   { uid: 'ai-agents-overview', title: 'AI agents overview' },
   { uid: 'ai-agent-sql', title: 'Agent SQL' },
