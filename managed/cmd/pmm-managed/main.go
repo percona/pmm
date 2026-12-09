@@ -558,6 +558,8 @@ func runHTTP1Server(ctx context.Context, deps *http1ServerDeps) {
 	addAdreHandlers(ctx, mux, deps.db, deps.grafanaClient, v1.NewAPI(*deps.vmClient), deps.clickhouse)
 	go adre.RunAdreChatRetentionLoop(ctx, deps.db, logrus.WithField("component", "adre-retention"), 24*time.Hour) //nolint:mnd
 	mux.Handle(aiagents.APIPrefix+"/", deps.aiAgents.Handler())
+	mux.Handle(aiagents.APIPrefix+"/mcp", deps.aiAgents.AppDBMCPHandler())
+	mux.Handle(aiagents.APIPrefix+"/mcp/", deps.aiAgents.AppDBMCPHandler())
 	mux.Handle("/v1/grafana/render", grafana.NewLegacyGETRenderGoneHandler())
 	mux.Handle("/v1/grafana/render/resolve", grafana.NewResolveHandler(deps.grafanaClient))
 	mux.Handle("/v1/grafana/observability-map", grafana.NewObservabilityMapHandler(deps.grafanaClient))
@@ -1223,6 +1225,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		BuiltinGatewayURL: *aiAgentsGatewayURLF,
 		BuiltinGatewayKey: *aiAgentsGatewayKeyF,
 	})
+	aiAgentsService.SetDBExecutor(aiagents.NewExecutor(db, actionsService))
 	externalExporterStatusSvc := agents.NewExternalExporterStatusService(db, v1.NewAPI(vmClient))
 
 	checksService := checks.New(db, actionsService, v1.NewAPI(vmClient), clickhouseClient)
