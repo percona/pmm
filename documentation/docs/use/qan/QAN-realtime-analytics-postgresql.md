@@ -179,7 +179,7 @@ To view it, click the session's row and open the **Raw data** tab. A password in
 
 When a session is waiting for a lock, it has a **Blocked by** label that names its blocker by process ID:
 
-- If the session waits for another session's transaction to end, for example for a row that session updated, the label names that session, even when it is waiting itself. Ending a transaction further along the chain doesn't release the waiting session, because that session keeps its row until its own transaction ends.
+- If the session waits for another session's transaction to end, for example for a row that session updated, the label names that session, even if it's waiting too.
 - Otherwise the session is queued for a lock, and the label names the root blocker: the session at the head of the chain, which isn't waiting for anything and is the one to resolve.
 
 The **Details** tab of a blocked session shows its blocker:
@@ -190,7 +190,7 @@ To find the root blocker:
 {.power-number}
 
 1. Click the row of a session with a **Blocked by** label to open its **Details** tab.
-2. Check **Blocked by**. It shows the root blocker's process ID and, on PostgreSQL 14 and later, how long this session has waited.
+2. Check **Blocked by**. It shows the blocker's process ID and, on PostgreSQL 14 and later, how long this session has waited.
 3. Check the sessions listed under **more transactions ahead**. They're further along the chain: queued for the same lock, they clear on their own once the root blocker releases it. If the named blocker is waiting itself, open its row to see what it waits for.
 
 If the label shows a number of transactions instead of a process ID, several sessions hold the lock independently. The pane shows one of them and lists the others under **more transactions holding it independently**, each marked **Root**. The waiting session stays blocked until you resolve all of them.
