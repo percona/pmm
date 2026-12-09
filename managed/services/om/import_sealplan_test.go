@@ -160,6 +160,54 @@ func TestImportSealPlan(t *testing.T) {
 		assert.Equal(t, "mongod", *sealed.Members[1].AgentUser)
 	})
 
+	t.Run("flags a member its scan reports as an arbiter", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
+			Members: []importMember{
+				{MemberID: "m-1", Host: "mongo-1:27017"},
+				{MemberID: "m-2", Host: "mongo-2:27017"},
+			},
+		})
+		facts := map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationRoot},
+			"mongo-2:27017": {factAgentElevation: elevationNone, factImportIsArbiter: true},
+		}
+		outcome, err := importSealPlan(op, nil, facts)
+		require.NoError(t, err)
+		require.True(t, outcome.Changed)
+
+		var sealed importParams
+		require.NoError(t, json.Unmarshal(outcome.Params, &sealed))
+		require.Len(t, sealed.Members, 2)
+		assert.False(t, sealed.Members[0].IsArbiter)
+		assert.True(t, sealed.Members[1].IsArbiter)
+
+		settled, err := importSealPlan(opWith(sealed), nil, facts)
+		require.NoError(t, err)
+		assert.False(t, settled.Changed)
+	})
+
+	t.Run("does not flag a shared-host member its scan reports as an arbiter", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
+			Members: []importMember{
+				{MemberID: "m-1", Host: "node-a"},
+				{MemberID: "m-2", Host: "node-a"},
+			},
+		})
+		facts := map[string]map[string]any{
+			"node-a": {factAgentElevation: elevationNone, factImportIsArbiter: true},
+		}
+		outcome, err := importSealPlan(op, nil, facts)
+		require.NoError(t, err)
+
+		var sealed importParams
+		require.NoError(t, json.Unmarshal(outcome.Params, &sealed))
+		require.Len(t, sealed.Members, 2)
+		assert.False(t, sealed.Members[0].IsArbiter)
+		assert.False(t, sealed.Members[1].IsArbiter)
+	})
+
 	t.Run("annotates elevation onto already-sealed members, then reaches fixpoint", func(t *testing.T) {
 		op := opWith(importParams{
 			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
