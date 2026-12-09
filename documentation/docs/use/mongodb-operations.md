@@ -80,9 +80,9 @@ PMM checks these requirements during scans and reports the results so you can fi
 
 ### How scans connect to MongoDB
 
-Scans connect to each `mongod` without credentials, so you don't need to create a MongoDB user or the `/root/.mongodb_uri` file on your nodes for scans. Scans read the replica set state and the running MongoDB version with commands that MongoDB answers without authentication. MongoDB 8.1 and later answers the version command only after authentication. If authentication is enabled on those versions, scans don't report the running version.
+Starting with PMM 3.12.0, scans connect to each `mongod` without credentials, so you don't need to create a MongoDB user or the `/root/.mongodb_uri` file on your nodes for scans. In earlier versions, scans log in to MongoDB with the `/root/.mongodb_uri` file on each MongoDB node. Scans read the replica set state with `hello` and the running version with `buildInfo`. MongoDB answers both commands without authentication. The exception is MongoDB 8.1 and later with authentication enabled, which answers `buildInfo` only after a login, so scans of those servers don't report the running version.
 
-To check what a scan read, go to **MongoDB > Operations > Automations**, select the **Scans** tab, and expand the latest scan. If the scan shows **Partial** and a service shows **(no answer)** in red, the scan couldn't connect to that `mongod`. To see the error, hover over the service.
+To check what a scan read, go to **MongoDB > Operations > Automations**, select the **Scans** tab, and expand the latest scan. If the scan shows **Partial** and a service shows **(no answer)** in red, the scan got no answer from that `mongod`. To see why, hover over the service.
 
 #### Scan without connecting to MongoDB
 
@@ -248,7 +248,7 @@ If a node shows no data, or **Needs attention** in the **Automation** column on 
 
 1. Read the reason under the node's status, and fix it on the node.
 2. If the reason isn't clear, open **MongoDB > Operations > Automations**, select the **Scans** tab, and check the scan errors for the node.
-3. If a scan shows **Partial**, the scan couldn't connect to a `mongod` on the node. Check [the node's service](#a-service-is-failing).
+3. If a scan shows **Partial**, some of what it scanned didn't answer. Check [the node's service](#a-service-is-failing).
 
 ### A service is failing
 

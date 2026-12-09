@@ -245,10 +245,8 @@ const SettingField = ({
  * - **Only runtime-changeable fields appear at all.** A field needing a restart would
  *   promise a change it cannot deliver, and showing one read-only beside editable ones
  *   just raises the question of why. `reload === 'SETTING_RELOAD_HOT'` is the filter, and it is what
- *   drops the ones that are not: `CREDENTIALS_PATH`, deliberately not overridable
- *   because it names a file read on every database host and handed to a driver as a
- *   URI, `FASTAPI_ENV`, which is the framework's rather than OM's, and `ENABLED`,
- *   which PMM sets from its own switch.
+ *   drops the ones that are not: `FASTAPI_ENV`, which is the framework's rather than
+ *   OM's, and `ENABLED`, which PMM sets from its own switch.
  * - **The effective value is shown, never the submitted one.** The form re-reads after
  *   writing and re-seeds from what comes back. Beat runs as a forked side-car process,
  *   and a form that echoed the submission would look identical whether or not the
