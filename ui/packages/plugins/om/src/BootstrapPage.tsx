@@ -68,6 +68,7 @@ import {
 } from './installForm';
 import { dataDirFreeBytes, toHostRows } from './inventory';
 import {
+  useIsEstateRefreshing,
   useOmInventoryHosts,
   useRefreshInventory,
   useTriggerHostBootstrap,
@@ -340,6 +341,7 @@ export const BootstrapPage = () => {
     [blockedHosts]
   );
   const refresh = useRefreshInventory();
+  const scanning = useIsEstateRefreshing();
 
   // The scan measures the default data path only, so this says nothing about another.
   const lowDiskHosts = useMemo(
@@ -727,15 +729,16 @@ export const BootstrapPage = () => {
               <Box>
                 <Button
                   variant="outlined"
-                  disabled={refresh.isPending}
+                  disabled={refresh.isPending || scanning}
                   onClick={() =>
                     refresh.refreshHosts(
                       elevationBlockedHosts.map((host) => host.node_id)
                     )
                   }
                 >
-                  Re-scan{' '}
-                  {elevationBlockedHosts.length === 1 ? 'node' : 'nodes'}
+                  {scanning
+                    ? 'Scanning…'
+                    : `Re-scan ${elevationBlockedHosts.length === 1 ? 'node' : 'nodes'}`}
                 </Button>
               </Box>
             </Stack>
