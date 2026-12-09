@@ -6,6 +6,7 @@ import {
   EXTENSIONS_ATW_PATH,
   EXTENSIONS_MYSQL_BACKUPS_PATH,
   OM_PATH,
+  PMM_APPS_PATH,
   PMM_ADD_SERVICE_URL,
   PMM_INVENTORY_NODES_PATH,
   PMM_INVENTORY_PATH,
@@ -876,6 +877,13 @@ export const NAV_APPS: NavItem = {
   id: 'apps',
   icon: AppsRounded,
   text: 'Apps',
+};
+
+export const NAV_APPS_CATALOG: NavItem = {
+  id: 'apps-catalog',
+  text: 'Browse apps',
+  url: PMM_APPS_PATH,
+  matches: ['*'],
 };
 
 export const NAV_OM: NavItem = {

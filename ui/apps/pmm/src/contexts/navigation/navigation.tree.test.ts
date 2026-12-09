@@ -252,11 +252,15 @@ describe('buildNavTree', () => {
     ]);
   });
 
-  it('lists the real apps only, each app with several pages as a group', () => {
+  it('lists the catalog first, then the real apps, each app with several pages as a group', () => {
     const apps = findById(build(), 'apps')?.children;
     const om = findById(apps, 'om');
 
-    expect(ids(apps)).toEqual(['extensions-mysql-backups', 'om']);
+    expect(ids(apps)).toEqual([
+      'apps-catalog',
+      'extensions-mysql-backups',
+      'om',
+    ]);
     expect(ids(om?.children)).toEqual([
       'om-fleet',
       'om-nodes',
@@ -317,7 +321,7 @@ describe('buildNavTree', () => {
     }
   );
 
-  it('drops Apps when no app is available', () => {
+  it('keeps only the catalog under Apps when no app is available', () => {
     const tree = build({
       settings: {
         ...SETTINGS,
@@ -326,7 +330,7 @@ describe('buildNavTree', () => {
       },
     });
 
-    expect(ids(tree)).not.toContain('apps');
+    expect(ids(findById(tree, 'apps')?.children)).toEqual(['apps-catalog']);
   });
 
   it('offers a quick add only on Services, since nodes come with services', () => {
@@ -441,6 +445,7 @@ describe('buildNavTree', () => {
     expect(ids(tree)).not.toContain('explore');
     expect(ids(tree)).not.toContain('inventory');
     expect(ids(findById(tree, 'apps')?.children)).toEqual([
+      'apps-catalog',
       'extensions-mysql-backups',
       'om',
     ]);

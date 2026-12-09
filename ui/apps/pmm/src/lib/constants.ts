@@ -35,6 +35,9 @@ export const PMM_NEW_NAV_USER_HOME_URL = `${PMM_NEW_NAV_GRAFANA_PATH}/`;
 export const PMM_INVENTORY_PATH = `${PMM_NEW_NAV_PATH}/inventory`;
 export const PMM_INVENTORY_SERVICES_PATH = `${PMM_INVENTORY_PATH}/services`;
 export const PMM_INVENTORY_NODES_PATH = `${PMM_INVENTORY_PATH}/nodes`;
+export const PMM_APPS_PATH = `${PMM_NEW_NAV_PATH}/apps`;
+export const PMM_APPS_ENABLED_PATH = `${PMM_APPS_PATH}/enabled`;
+export const PMM_APPS_UPDATES_PATH = `${PMM_APPS_PATH}/updates`;
 export const PMM_ADD_SERVICE_URL = `${PMM_NEW_NAV_GRAFANA_PATH}/add-instance`;
 export const PMM_QAN_URL = `${PMM_NEW_NAV_GRAFANA_PATH}/d/pmm-qan/pmm-query-analytics`;
 

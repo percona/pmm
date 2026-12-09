@@ -10,6 +10,7 @@ import type { User } from 'types/user.types';
 import {
   METRICS_DRILLDOWN_APP,
   NAV_APPS,
+  NAV_APPS_CATALOG,
   NAV_BACKUPS,
   NAV_DIAGNOSTICS,
   NAV_EXPLORE,
@@ -138,7 +139,7 @@ export const buildNavTree = ({
     analysis.push(NAV_DIAGNOSTICS);
   }
 
-  const apps: NavItem[] = [];
+  const apps: NavItem[] = user ? [NAV_APPS_CATALOG] : [];
 
   if (extensions) {
     apps.push(NAV_EXTENSIONS_MYSQL_BACKUPS);
