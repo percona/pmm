@@ -597,15 +597,15 @@ func TestUnexpectedResponseIdFromAgent(t *testing.T) {
 	require.NoError(t, err)
 	close(invalidIDSent)
 
-	// This is a request with a proper id.
+	// Reply only after the request arrives, as pmm-managed drops a response it isn't subscribed to yet.
+	_, err = stream.Recv()
+	require.NoError(t, err)
+
 	pong = &agentv1.Pong{}
 	err = stream.Send(&agentv1.AgentMessage{
 		Id:      9898,
 		Payload: pong.AgentMessageResponsePayload(),
 	})
-	require.NoError(t, err)
-
-	_, err = stream.Recv()
 	require.NoError(t, err)
 }
 
