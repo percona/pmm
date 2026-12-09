@@ -97,9 +97,11 @@ func setup(t *testing.T, connect func(context.Context, *Channel) error, expected
 	require.NoError(t, err, "failed to create stream")
 
 	t.Cleanup(func() {
+		// A failed assertion ends this cleanup; without the stop the serveError cleanup would hang.
+		defer server.GracefulStop()
+
 		require.NotNil(t, channel, "Test exited before first message reached connect handler.")
 		require.ErrorContains(t, channel.Wait(), expected.Error())
-		server.GracefulStop()
 	})
 
 	return stream, cc
