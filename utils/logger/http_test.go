@@ -31,6 +31,7 @@ func TestRedactHTTPDump(t *testing.T) {
 		"Set-Cookie: grafana_session=rotated-secret; Path=/\r\n" +
 		"X-Original-Uri: /v1/dumps\r\n" +
 		"\r\n" +
+		"Cookie: a body line, not a header\r\n" +
 		"body"
 	want := "GET /v1/dumps HTTP/1.1\r\n" +
 		"Host: 127.0.0.1\r\n" +
@@ -40,6 +41,7 @@ func TestRedactHTTPDump(t *testing.T) {
 		"Set-Cookie: ***REDACTED***\r\n" +
 		"X-Original-Uri: /v1/dumps\r\n" +
 		"\r\n" +
+		"Cookie: a body line, not a header\r\n" +
 		"body"
 
 	assert.Equal(t, want, string(RedactHTTPDump([]byte(dump))))

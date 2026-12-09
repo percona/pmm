@@ -14,11 +14,21 @@
 
 package logger
 
-import "regexp"
+import (
+	"bytes"
+	"regexp"
+	"slices"
+)
 
 var credentialHeaderRE = regexp.MustCompile(`(?im)^((?:proxy-)?authorization|cookie|set-cookie):[^\r\n]*`)
 
-// RedactHTTPDump hides the credential headers of an HTTP request or response dumped by net/http/httputil.
+// RedactHTTPDump hides the credential headers of an HTTP request or response dumped by net/http/httputil, leaving its body as is.
 func RedactHTTPDump(dump []byte) []byte {
-	return credentialHeaderRE.ReplaceAll(dump, []byte("$1: "+maskedString))
+	separator := []byte("\r\n\r\n")
+	head, body, hasBody := bytes.Cut(dump, separator)
+	head = credentialHeaderRE.ReplaceAll(head, []byte("$1: "+maskedString))
+	if !hasBody {
+		return head
+	}
+	return slices.Concat(head, separator, body)
 }
