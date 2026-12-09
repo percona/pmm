@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  adoptIdentity,
   blockAgent,
   decideApproval,
   getEvalState,
@@ -7,6 +8,8 @@ import {
   listAuditRows,
   listGovernedAgents,
   getIncidents,
+  listIdentities,
+  rejectIdentity,
   setAgentBudget,
   setAgentPromptVersion,
   unblockAgent,
@@ -21,6 +24,7 @@ export const AI_GOVERNANCE_KEYS = {
   evals: ['aiGovernance:getEvals'] as const,
   allAudit: ['aiGovernance:listAudit'] as const,
   audit: (limit: number) => ['aiGovernance:listAudit', { limit }] as const,
+  identities: ['aiGovernance:listIdentities'] as const,
 };
 
 export const useGovernedAgents = () =>
@@ -110,3 +114,26 @@ export const useIncidents = (hours: number) =>
     queryFn: () => getIncidents(hours),
     refetchInterval: 60_000,
   });
+
+export const useIdentities = () =>
+  useQuery({
+    queryKey: AI_GOVERNANCE_KEYS.identities,
+    queryFn: listIdentities,
+    refetchInterval: AI_GOVERNANCE_REFETCH_INTERVAL,
+  });
+
+export type IdentityDecision =
+  | { type: 'adopt'; id: number; agent: string }
+  | { type: 'reject'; id: number };
+
+export const useIdentityDecision = () => {
+  const invalidate = useInvalidate();
+
+  return useMutation({
+    mutationKey: ['aiGovernance:decideIdentity'],
+    mutationFn: (d: IdentityDecision) =>
+      d.type === 'adopt' ? adoptIdentity(d.id, d.agent) : rejectIdentity(d.id),
+    onSettled: () =>
+      invalidate(AI_GOVERNANCE_KEYS.identities, AI_GOVERNANCE_KEYS.agents),
+  });
+};

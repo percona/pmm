@@ -5,6 +5,7 @@ import type {
   AuditRow,
   EvalState,
   GovernedAgent,
+  IdentitiesState,
   Incident,
 } from 'types/aiGovernance.types';
 import { wrapWithQueryProvider } from 'utils/testUtils';
@@ -24,6 +25,9 @@ const api = vi.hoisted(() => ({
   listAuditRows: vi.fn(),
   getEvalState: vi.fn(),
   getIncidents: vi.fn(),
+  listIdentities: vi.fn(),
+  adoptIdentity: vi.fn(),
+  rejectIdentity: vi.fn(),
 }));
 
 vi.mock('api/aiGovernance', () => api);
@@ -42,6 +46,11 @@ const AGENTS: GovernedAgent[] = [
     permissions: ['top_queries', 'explain'],
     pendingApprovals: 1,
     hasLlmKey: true,
+    identity: {
+      iss: 'https://agent-platform.example',
+      sub: 'shop/agents/sql-analyst',
+      lastSeen: 1_765_000_000,
+    },
   },
   {
     name: 'rag-assistant',
@@ -52,8 +61,28 @@ const AGENTS: GovernedAgent[] = [
     permissions: [],
     pendingApprovals: 0,
     hasLlmKey: false,
+    identity: null,
   },
 ];
+
+const IDENTITIES: IdentitiesState = {
+  platforms: [
+    { issuer: 'https://agent-platform.example', name: 'Demo agent platform' },
+  ],
+  identities: [
+    {
+      id: 4,
+      iss: 'https://agent-platform.example',
+      sub: 'shop/dev-tools/rag-assistant',
+      nickname: 'rag-assistant',
+      agent: null,
+      status: 'discovered',
+      firstSeen: 1_765_000_000,
+      lastSeen: 1_765_000_100,
+      seen: 3,
+    },
+  ],
+};
 
 const APPROVALS: Approval[] = [
   {
@@ -187,6 +216,12 @@ describe('AiAgentsPage', () => {
     api.listAuditRows.mockResolvedValue(AUDIT);
     api.getEvalState.mockResolvedValue(EVALS);
     api.getIncidents.mockResolvedValue({ incidents: INCIDENTS, notes: [] });
+    api.listIdentities.mockResolvedValue(IDENTITIES);
+    api.adoptIdentity.mockResolvedValue({
+      ...IDENTITIES.identities[0],
+      status: 'adopted',
+      agent: 'rag-assistant',
+    });
   });
 
   it('lists the agents with their spend, budget and status', async () => {
@@ -206,6 +241,25 @@ describe('AiAgentsPage', () => {
     ).toHaveTextContent(Messages.agents.blocked);
     expect(screen.getByText('top_queries')).toBeInTheDocument();
     expect(screen.getByText(Messages.agents.noLlmKey)).toBeInTheDocument();
+    expect(
+      screen.getByTestId('ai-agent-identity-sql-analyst')
+    ).toHaveTextContent(Messages.agents.verified);
+    expect(screen.getByText(Messages.agents.notVerified)).toBeInTheDocument();
+  });
+
+  it('adopts an identity an agent platform vouched for', async () => {
+    renderPage();
+
+    const adopt = await screen.findByTestId('ai-identity-adopt-4');
+    // its nickname matches a known agent, so that agent is preselected
+    expect(screen.getByTestId('ai-identity-agent-4')).toHaveValue(
+      'rag-assistant'
+    );
+    fireEvent.click(adopt);
+
+    await waitFor(() =>
+      expect(api.adoptIdentity).toHaveBeenCalledWith(4, 'rag-assistant')
+    );
   });
 
   it('offers block for an active agent and unblock for a blocked one', async () => {

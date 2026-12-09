@@ -43,6 +43,7 @@ describe('aiGovernance API', () => {
         permissions: ['explain'],
         pendingApprovals: 2,
         hasLlmKey: true,
+        identity: null,
       },
     ]);
     expect(get).toHaveBeenCalledWith('/agents');

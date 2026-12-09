@@ -17,6 +17,7 @@ export const Messages = {
     empty: 'No agents are registered with the governance service',
     columns: {
       name: 'Agent',
+      identity: 'Identity',
       spend: 'Spend / budget (USD)',
       status: 'Status',
       promptVersion: 'Prompt version',
@@ -24,6 +25,25 @@ export const Messages = {
       pendingApprovals: 'Pending approvals',
     },
     noLlmKey: 'No LLM key yet',
+    verified: 'Verified',
+    notVerified: 'Not verified',
+    identityTooltip: (iss: string, sub: string, seen: string) =>
+      `${sub}, vouched for by ${iss}; last token ${seen}`,
+    discovered: {
+      title: (n: number) =>
+        n === 1
+          ? 'An agent platform vouched for 1 agent PMM does not know yet'
+          : `Agent platforms vouched for ${n} agents PMM does not know yet`,
+      help: 'It gets no gateway access until you adopt it as one of the agents below.',
+      platform: (name: string) => `via ${name}`,
+      seen: (n: number, first: string) =>
+        `${n} token request${n === 1 ? '' : 's'} since ${first}`,
+      adoptAs: 'Adopt as',
+      adopt: 'Adopt',
+      reject: 'Reject',
+      adopted: (sub: string, agent: string) => `${sub} is now ${agent}`,
+      rejected: (sub: string) => `${sub} is rejected`,
+    },
     active: 'Active',
     blocked: 'Blocked',
     noPermissions: 'None',

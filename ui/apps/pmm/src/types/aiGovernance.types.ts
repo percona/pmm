@@ -12,6 +12,40 @@ export interface GovernedAgent {
   permissions: string[];
   pendingApprovals: number;
   hasLlmKey: boolean;
+  /** The verified workload identity the agent last got gateway access with; null when it never used one. */
+  identity: AgentIdentity | null;
+}
+
+export interface AgentIdentity {
+  /** The agent platform that vouched for the agent. */
+  iss: string;
+  sub: string;
+  lastSeen: number;
+}
+
+export type IdentityStatus = 'discovered' | 'adopted' | 'rejected';
+
+/** An identity an agent platform vouched for in a Workload Authorization Grant. */
+export interface WorkloadIdentity {
+  id: number;
+  iss: string;
+  sub: string;
+  nickname: string | null;
+  agent: string | null;
+  status: IdentityStatus;
+  firstSeen: number;
+  lastSeen: number;
+  seen: number;
+}
+
+export interface AgentPlatform {
+  issuer: string;
+  name: string;
+}
+
+export interface IdentitiesState {
+  identities: WorkloadIdentity[];
+  platforms: AgentPlatform[];
 }
 
 export type ApprovalStatus =

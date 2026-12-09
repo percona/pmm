@@ -38,7 +38,12 @@ import {
   type PromptVersion,
 } from 'types/aiGovernance.types';
 import { Messages } from '../AiAgentsPage.messages';
-import { formatUsd, governanceErrorMessage } from '../aiAgents.utils';
+import {
+  formatTime,
+  formatUsd,
+  governanceErrorMessage,
+} from '../aiAgents.utils';
+import { DiscoveredAgents } from './DiscoveredAgents';
 import { GovernanceErrorAlert } from './GovernanceErrorAlert';
 
 const doneMessage = (action: AgentAction): string => {
@@ -255,6 +260,33 @@ export const AgentsTab: FC = () => {
         ),
       },
       {
+        id: 'identity',
+        accessorFn: ({ identity }) => identity?.sub ?? '',
+        header: Messages.agents.columns.identity,
+        Cell: ({ row: { original } }) =>
+          original.identity ? (
+            <Tooltip
+              title={Messages.agents.identityTooltip(
+                original.identity.iss,
+                original.identity.sub,
+                formatTime(original.identity.lastSeen)
+              )}
+            >
+              <Chip
+                size="small"
+                variant="outlined"
+                color="success"
+                label={Messages.agents.verified}
+                data-testid={`ai-agent-identity-${original.name}`}
+              />
+            </Tooltip>
+          ) : (
+            <Typography variant="caption" color="text.secondary">
+              {Messages.agents.notVerified}
+            </Typography>
+          ),
+      },
+      {
         id: 'spend',
         accessorFn: ({ spend }) => spend ?? -1,
         header: Messages.agents.columns.spend,
@@ -355,6 +387,7 @@ export const AgentsTab: FC = () => {
   return (
     <Stack sx={{ gap: 2 }}>
       {error && <GovernanceErrorAlert error={error} />}
+      <DiscoveredAgents agents={(data ?? []).map(({ name }) => name)} />
       <Table
         {...tableProps}
         state={{ ...tableProps.state, isLoading }}

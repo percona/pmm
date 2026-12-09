@@ -7,8 +7,10 @@ import type {
   EvalState,
   GovernedAgent,
   PromptVersion,
+  IdentitiesState,
   Incident,
   IncidentReport,
+  WorkloadIdentity,
   RecallSample,
   SqlScore,
 } from 'types/aiGovernance.types';
@@ -24,6 +26,19 @@ interface RawAgent {
   permissions?: string[];
   pending_approvals?: number;
   has_llm_key?: boolean;
+  identity?: { iss: string; sub: string; last_seen: number } | null;
+}
+
+interface RawIdentity {
+  id: number;
+  iss: string;
+  sub: string;
+  nickname?: string | null;
+  agent?: string | null;
+  status: WorkloadIdentity['status'];
+  first_seen: number;
+  last_seen: number;
+  seen?: number;
 }
 
 interface RawApproval {
@@ -82,7 +97,58 @@ const toAgent = (a: RawAgent): GovernedAgent => ({
   permissions: a.permissions ?? [],
   pendingApprovals: a.pending_approvals ?? 0,
   hasLlmKey: !!a.has_llm_key,
+  identity: a.identity
+    ? {
+        iss: a.identity.iss,
+        sub: a.identity.sub,
+        lastSeen: a.identity.last_seen,
+      }
+    : null,
 });
+
+const toIdentity = (i: RawIdentity): WorkloadIdentity => ({
+  id: i.id,
+  iss: i.iss,
+  sub: i.sub,
+  nickname: i.nickname ?? null,
+  agent: i.agent ?? null,
+  status: i.status,
+  firstSeen: i.first_seen,
+  lastSeen: i.last_seen,
+  seen: i.seen ?? 1,
+});
+
+export const listIdentities = async (): Promise<IdentitiesState> => {
+  const res = await aiGovernanceApi.get<{
+    identities?: RawIdentity[];
+    platforms?: { issuer: string; name: string }[];
+  }>('/identities');
+  return {
+    identities: (res.data.identities ?? []).map(toIdentity),
+    platforms: (res.data.platforms ?? []).map(({ issuer, name }) => ({
+      issuer,
+      name,
+    })),
+  };
+};
+
+export const adoptIdentity = async (
+  id: number,
+  agent: string
+): Promise<WorkloadIdentity> => {
+  const res = await aiGovernanceApi.post<RawIdentity>(
+    `/identities/${id}/adopt`,
+    { agent }
+  );
+  return toIdentity(res.data);
+};
+
+export const rejectIdentity = async (id: number): Promise<WorkloadIdentity> => {
+  const res = await aiGovernanceApi.post<RawIdentity>(
+    `/identities/${id}/reject`
+  );
+  return toIdentity(res.data);
+};
 
 const toApproval = (a: RawApproval): Approval => ({
   id: a.id,
