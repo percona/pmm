@@ -285,10 +285,20 @@ export const ImportDialog = ({
         {elevationBlocked && !rechecking && (
           <Stack spacing={1.5}>
             <Alert severity="warning">
-              Operations manages a member through its pmm-agent, and{' '}
-              {blockedMembers.length === 1 ? 'one member' : 'some members'} run
-              an agent that cannot become root. Grant it the sudo access below,
-              then re-check.
+              {blockedMembers.length > 0 ? (
+                <>
+                  Operations manages a member through its pmm-agent, and{' '}
+                  {blockedMembers.length === 1 ? 'one member' : 'some members'}{' '}
+                  run an agent that cannot become root. Grant it the sudo access
+                  below, then re-check.
+                </>
+              ) : (
+                <>
+                  Operations manages a member through its pmm-agent, and one
+                  runs an agent that cannot become root. Open the member on the
+                  Nodes page to see what it needs, grant it, then re-check.
+                </>
+              )}
             </Alert>
             {blockedMembers.map((member) => (
               <ElevationFix

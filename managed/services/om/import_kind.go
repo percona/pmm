@@ -47,8 +47,9 @@ const subjectKindImportCandidate = "import_candidate"
 // Import discovery facts the import_check scan stores for the seed subject: the replica set's name and
 // its members, from replSetGetConfig; SealPlan expands the plan from them.
 const (
-	factReplSetName   = "import.replset_name"
-	factReplSetConfig = "import.replset_config"
+	factReplSetName     = "import.replset_name"
+	factReplSetConfig   = "import.replset_config"
+	factImportIsArbiter = "import.is_arbiter"
 )
 
 // Import eligibility reason-codes stored in om_operations.error_code when the elevation gate refuses an
@@ -175,6 +176,7 @@ func importCheckSet(op *models.OmOperation) CheckSet {
 	facts := []CheckFact{}
 	if len(params.Members) > 0 {
 		facts = append(facts, CheckFact{Name: factAgentElevation, MaxAge: importFactMaxAge})
+		facts = append(facts, CheckFact{Name: factImportIsArbiter, MaxAge: importFactMaxAge})
 	}
 	return CheckSet{
 		Facts: facts,
@@ -185,11 +187,15 @@ func importCheckSet(op *models.OmOperation) CheckSet {
 	}
 }
 
-// importElevationRule refuses an import whose member reports a pmm-agent that cannot become root to
-// manage its mongod; a member with no elevation fact yet is left for a later scan rather than blocked.
+// importElevationRule refuses an import whose data member reports a pmm-agent that cannot become root to
+// manage its mongod; a member with no elevation fact is left for a later scan, and an arbiter is skipped.
 func importElevationRule(params importParams) BlockingRule {
+	sharedHosts := membersSharingHost(params.Members)
 	return func(ctx CheckContext) RuleResult {
 		for _, member := range params.Members {
+			if member.IsArbiter || (!sharedHosts[member.Host] && subjectReportsArbiter(ctx.SubjectFacts[member.Host])) {
+				continue
+			}
 			elevation, ok := ctx.SubjectFacts[member.Host][factAgentElevation].(string)
 			if !ok || elevation == "" {
 				continue
@@ -200,6 +206,29 @@ func importElevationRule(params importParams) BlockingRule {
 		}
 		return RuleResult{}
 	}
+}
+
+// subjectReportsArbiter reports whether a member's own import_check facts mark it an arbiter, which its
+// credential-free hello reveals before discovery has recorded the role.
+func subjectReportsArbiter(facts map[string]any) bool {
+	arbiter, _ := facts[factImportIsArbiter].(bool)
+	return arbiter
+}
+
+// membersSharingHost reports the member hosts more than one member shares, where a per-service arbiter fact
+// keyed by host cannot tell those members apart, so the scan-reported role is not trusted for them.
+func membersSharingHost(members []importMember) map[string]bool {
+	count := make(map[string]int, len(members))
+	for _, member := range members {
+		count[member.Host]++
+	}
+	shared := make(map[string]bool)
+	for host, n := range count {
+		if n > 1 {
+			shared[host] = true
+		}
+	}
+	return shared
 }
 
 // importElevationReason returns the reason a measured elevation blocks an import, or empty when the
