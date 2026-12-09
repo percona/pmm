@@ -31,17 +31,18 @@ func passingInstallFacts() map[string]any {
 		factPackageManagerPresent: true,
 		factNoMongod:              true,
 		factFreeSpaceBytes:        installMinFreeSpaceBytes,
+		factAgentElevation:        elevationRoot,
 	}
 }
 
 func TestInstallReadinessPasses(t *testing.T) {
-	got := runBlockingRules(installReadinessCheckSet(), CheckContext{Facts: passingInstallFacts()})
+	got := runBlockingRules(installReadinessCheckSet(installParams{}), CheckContext{Facts: passingInstallFacts()})
 	assert.False(t, got.Blocked)
 }
 
 func TestInstallReadinessBlocksEachFailedBoolFact(t *testing.T) {
 	facts := []string{factRepoReachable, factPackageManagerPresent, factNoMongod}
-	set := installReadinessCheckSet()
+	set := installReadinessCheckSet(installParams{})
 	for _, fact := range facts {
 		t.Run(fact, func(t *testing.T) {
 			values := passingInstallFacts()
@@ -56,14 +57,84 @@ func TestInstallReadinessBlocksEachFailedBoolFact(t *testing.T) {
 func TestInstallReadinessBlocksLowFreeSpace(t *testing.T) {
 	values := passingInstallFacts()
 	values[factFreeSpaceBytes] = installMinFreeSpaceBytes - 1
-	got := runBlockingRules(installReadinessCheckSet(), CheckContext{Facts: values})
+	got := runBlockingRules(installReadinessCheckSet(installParams{}), CheckContext{Facts: values})
 	assert.True(t, got.Blocked)
 	assert.Equal(t, factFreeSpaceBytes, got.Path)
 }
 
 func TestInstallReadinessBlocksMissingFacts(t *testing.T) {
-	got := runBlockingRules(installReadinessCheckSet(), CheckContext{Facts: map[string]any{}})
+	got := runBlockingRules(installReadinessCheckSet(installParams{}), CheckContext{Facts: map[string]any{}})
 	assert.True(t, got.Blocked)
+}
+
+func TestInstallElevationRule(t *testing.T) {
+	params := installParams{NodeIDs: []string{"node-a", "node-b"}}
+	rule := installElevationRule(params)
+
+	t.Run("passes when every node runs root or full sudo", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"node-a": {factAgentElevation: elevationRoot},
+			"node-b": {factAgentElevation: elevationSudoAll},
+		}})
+		assert.False(t, result.Blocked)
+	})
+
+	t.Run("passes when a node has no elevation fact yet", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"node-a": {factAgentElevation: elevationRoot},
+		}})
+		assert.False(t, result.Blocked)
+	})
+
+	t.Run("blocks a node whose agent cannot escalate", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"node-a": {factAgentElevation: elevationRoot},
+			"node-b": {factAgentElevation: elevationNone},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, "node-b", result.Path)
+	})
+
+	t.Run("names the no-new-privileges reason", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"node-a": {factAgentElevation: elevationNoNewPrivileges},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonNoNewPrivileges, result.Reason)
+	})
+
+	t.Run("blocks a limited sudo agent as not the sanctioned config", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"node-a": {factAgentElevation: elevationSudoLimited},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonSudoLimited, result.Reason)
+	})
+
+	t.Run("fails closed on an unrecognised elevation value", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"node-a": {factAgentElevation: "something-new"},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonCannotElevate, result.Reason)
+	})
+}
+
+func TestInstallReadinessDeclaresElevationWhenNodesPresent(t *testing.T) {
+	set := installReadinessCheckSet(installParams{NodeIDs: []string{"node-a"}})
+	names := make([]string, 0, len(set.Facts))
+	for _, fact := range set.Facts {
+		names = append(names, fact.Name)
+	}
+	assert.Contains(t, names, factAgentElevation)
+
+	blocked := runBlockingRules(set, CheckContext{
+		Facts:        passingInstallFacts(),
+		SubjectFacts: map[string]map[string]any{"node-a": {factAgentElevation: elevationNone}},
+	})
+	assert.True(t, blocked.Blocked)
+	assert.Equal(t, importReasonCannotElevate, blocked.Reason)
 }
 
 func TestInstallKindLocksTargetNodesExclusively(t *testing.T) {
