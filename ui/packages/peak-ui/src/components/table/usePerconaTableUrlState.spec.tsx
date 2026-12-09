@@ -360,7 +360,9 @@ describe('usePerconaTableUrlState', () => {
             onClick={() => {
               const next = queueRef.current.shift();
               setQueued(queueRef.current.length);
-              if (next) setSearchParams(next);
+              if (next) {
+                setSearchParams(next);
+              }
             }}
           />
           <button
@@ -370,13 +372,33 @@ describe('usePerconaTableUrlState', () => {
               const next = queueRef.current.at(-1);
               queueRef.current = [];
               setQueued(0);
-              if (next) setSearchParams(next);
+              if (next) {
+                setSearchParams(next);
+              }
             }}
           />
           <button
             type="button"
             data-testid="sync-from-url"
             onClick={() => setSearchParams(new URLSearchParams('q=from-url'))}
+          />
+          <button
+            type="button"
+            data-testid="sync-min-23-from-url"
+            onClick={() => setSearchParams(new URLSearchParams(CPU_MIN_23))}
+          />
+          <button
+            type="button"
+            data-testid="go-back-to-first-write"
+            onClick={() => {
+              const first = queueRef.current[0];
+              queueRef.current = [];
+              setQueued(0);
+              window.dispatchEvent(new PopStateEvent('popstate'));
+              if (first) {
+                setSearchParams(first);
+              }
+            }}
           />
         </>
       );
@@ -450,6 +472,53 @@ describe('usePerconaTableUrlState', () => {
       expect(screen.getByTestId('filters').textContent).toBe('');
 
       await click('deliver-next');
+      expect(screen.getByTestId('search').textContent).toBe(CPU_MIN_2);
+      expect(screen.getByTestId('filters').textContent).toBe('cpu=2,');
+    });
+
+    it('holds a write that repeats a pending URL until the router catches up', async () => {
+      render(<DelayedRouterHarness />);
+
+      await click('set-min-2');
+      await click('set-min-23');
+      await click('set-min-2');
+      expect(screen.getByTestId('queued').textContent).toBe('2');
+
+      await click('deliver-next');
+      await click('deliver-next');
+      expect(screen.getByTestId('search').textContent).toBe(CPU_MIN_23);
+      expect(screen.getByTestId('filters').textContent).toBe('cpu=2,');
+      expect(screen.getByTestId('queued').textContent).toBe('1');
+
+      await click('deliver-next');
+      expect(screen.getByTestId('search').textContent).toBe(CPU_MIN_2);
+
+      await click('sync-min-23-from-url');
+      expect(screen.getByTestId('filters').textContent).toBe('cpu=23,');
+    });
+
+    it('follows an external URL that repeats a skipped write', async () => {
+      render(<DelayedRouterHarness />);
+
+      await click('set-min-2');
+      await click('set-min-23');
+      await click('set-min-2');
+      await click('deliver-latest-only');
+      await click('deliver-latest-only');
+      expect(screen.getByTestId('search').textContent).toBe(CPU_MIN_2);
+      expect(screen.getByTestId('filters').textContent).toBe('cpu=2,');
+
+      await click('sync-min-23-from-url');
+      expect(screen.getByTestId('filters').textContent).toBe('cpu=23,');
+    });
+
+    it('follows Back to a URL it wrote before the write rendered', async () => {
+      render(<DelayedRouterHarness />);
+
+      await click('set-min-2');
+      await click('set-min-23');
+      await click('go-back-to-first-write');
+
       expect(screen.getByTestId('search').textContent).toBe(CPU_MIN_2);
       expect(screen.getByTestId('filters').textContent).toBe('cpu=2,');
     });

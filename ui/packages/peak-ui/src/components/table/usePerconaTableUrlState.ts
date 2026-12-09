@@ -206,15 +206,40 @@ export function usePerconaTableUrlState({
   const columnFilterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
-  // Keys written to the URL that the router has not rendered yet, oldest first.
+  // Keys written to the URL that the router has not rendered yet, oldest first, never repeated.
   const pendingWrittenKeysRef = useRef<string[]>([]);
+  // A write whose key is already pending, held until the queue drains.
+  const deferredWriteRef = useRef<URLSearchParams | null>(null);
   // The URL as it will be once pending writes land; the base for the next write.
   const latestSearchParamsRef = useRef(searchParams);
   const latestTableStateRef = useRef(state);
 
+  const sendUrlWrite = useCallback(
+    (nextParams: URLSearchParams) => {
+      pendingWrittenKeysRef.current.push(normalizeSearchParamsKey(nextParams));
+      setSearchParams(nextParams, { replace });
+    },
+    [replace, setSearchParams]
+  );
+  const sendUrlWriteRef = useRef(sendUrlWrite);
+
+  useEffect(() => {
+    sendUrlWriteRef.current = sendUrlWrite;
+  }, [sendUrlWrite]);
+
   useEffect(() => {
     latestTableStateRef.current = state;
   }, [state]);
+
+  useEffect(() => {
+    // Back and Forward land on another history entry, so no pending write will render as sent.
+    const forgetPendingWrites = () => {
+      pendingWrittenKeysRef.current = [];
+      deferredWriteRef.current = null;
+    };
+    window.addEventListener('popstate', forgetPendingWrites);
+    return () => window.removeEventListener('popstate', forgetPendingWrites);
+  }, []);
 
   useEffect(() => {
     const incomingKey = normalizeSearchParamsKey(searchParams);
@@ -223,13 +248,24 @@ export function usePerconaTableUrlState({
     if (pendingIndex !== -1) {
       // The router may skip superseded writes, so drop every older pending key too.
       pendingKeys.splice(0, pendingIndex + 1);
-      if (pendingKeys.length === 0) {
-        latestSearchParamsRef.current = searchParams;
+      if (pendingKeys.length > 0) {
+        return;
       }
+      const deferredWrite = deferredWriteRef.current;
+      deferredWriteRef.current = null;
+      if (
+        deferredWrite &&
+        normalizeSearchParamsKey(deferredWrite) !== incomingKey
+      ) {
+        sendUrlWriteRef.current(deferredWrite);
+        return;
+      }
+      latestSearchParamsRef.current = searchParams;
       return;
     }
 
     pendingWrittenKeysRef.current = [];
+    deferredWriteRef.current = null;
     latestSearchParamsRef.current = searchParams;
     clearDebouncedUrlWriteTimers(columnFilterTimerRef, globalFilterTimerRef);
 
@@ -253,11 +289,16 @@ export function usePerconaTableUrlState({
       if (nextKey === currentKey) {
         return;
       }
-      pendingWrittenKeysRef.current.push(nextKey);
       latestSearchParamsRef.current = nextParams;
-      setSearchParams(nextParams, { replace });
+      // A repeated pending key would make its two renders indistinguishable.
+      if (pendingWrittenKeysRef.current.includes(nextKey)) {
+        deferredWriteRef.current = nextParams;
+        return;
+      }
+      deferredWriteRef.current = null;
+      sendUrlWrite(nextParams);
     },
-    [replace, setSearchParams, urlOptions]
+    [sendUrlWrite, urlOptions]
   );
 
   const scheduleDebouncedUrlWrite = useCallback(
