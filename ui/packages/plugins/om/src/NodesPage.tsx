@@ -406,9 +406,21 @@ const AutomationCell = ({ row, busy }: { row: OmHostRow; busy: boolean }) => {
       </Tooltip>
     );
   }
-  // Two kinds of ineligible, and conflating them was a false alarm: a healthy
-  // replica-set member and the PMM Server's own node are not things to go and fix,
-  // they are nodes Operations deliberately leaves alone. Only a fault gets the
+  // A monitored member cannot be installed onto, but automation still applies to it:
+  // its cluster can be imported and managed. So a healthy one is in good standing,
+  // "Ready", not a non-target - the Database column already says it is monitored. One
+  // whose scans are failing keeps the by-design label rather than claiming readiness.
+  if (
+    row.database_state === 'has_service' &&
+    !row.is_pmm_server_node &&
+    !describeScanFailure(row.freshness)
+  ) {
+    return (
+      <Chip size="small" color="success" variant="outlined" label="Ready" />
+    );
+  }
+  // The rest of by-design is genuinely off limits to automation: the PMM Server's own
+  // node, or a node carrying a mongod Operations did not install. Only a fault gets the
   // warning colour and the word "attention".
   if (row.automation_blocked_by_design) {
     return (
