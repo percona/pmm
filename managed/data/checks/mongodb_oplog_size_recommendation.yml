@@ -10,7 +10,7 @@ checks:
     queries:
       - type: MONGODB_GETDIAGNOSTICDATA
       - type: METRICS_RANGE
-        query: avg by(cluster,node_name) ((mongodb_mongod_replset_oplog_head_timestamp{node_name=~"{{.NodeName}}"} - mongodb_mongod_replset_oplog_tail_timestamp{node_name=~"{{.NodeName}}"}) / 3600)
+        query: max by (service_id) ((mongodb_mongod_replset_oplog_head_timestamp{service_id="{{.ServiceID}}"} - mongodb_mongod_replset_oplog_tail_timestamp{service_id="{{.ServiceID}}"}) / 3600)
         parameters:
           range: 24h
           step: 15m
@@ -18,20 +18,29 @@ checks:
       read_url = "https://docs.percona.com/percona-monitoring-and-management/3/advisors/checks/{}.html"
 
       def check_context(docs, context):
+          flatten_diagnostic_data = context.get("flatten_diagnostic_data", fail)
           results = []
           window = []
           window_sum = 0
           window_total = 0
 
+          # no diagnostic data or no oplog window yet
+          if not docs[0] or not docs[1]:
+              return results
+
           for row in docs[0]:
               #Calculate the configured Oplog size(GB), 95% of configured Oplog size(GB) & current Oplog size(GB)
-              if "local.oplog.rs.stats" not in row["data"]:
+              data = flatten_diagnostic_data(row["data"])
+              if "local.oplog.rs.stats" not in data:
                   # No oplog (standalone / non-replica-set); nothing to recommend
                   return results
-              oplog_size = row["data"]["local.oplog.rs.stats"]["maxSize"]
+              # MongoDB 8.3 reports the oplog stats in $collStats form, under storageStats
+              oplog_stats = data["local.oplog.rs.stats"]
+              oplog_stats = oplog_stats.get("storageStats", oplog_stats)
+              oplog_size = oplog_stats["maxSize"]
               oplog_size_GB = float(float(oplog_size) / (1024*1024*1024))
               oplog_size_GB_95per = float(oplog_size_GB * 0.95)
-              oplog_curr_size = row["data"]["local.oplog.rs.stats"]["size"]
+              oplog_curr_size = oplog_stats["size"]
               oplog_curr_size_GB = float(float(oplog_curr_size) / (1024*1024*1024))
 
           for type in docs[1][0]["values"]:
