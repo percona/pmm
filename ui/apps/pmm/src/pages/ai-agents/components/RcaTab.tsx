@@ -1,3 +1,4 @@
+import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -10,6 +11,7 @@ import { getMarkdownComponents } from 'components/adre/adre-chat-markdown.helper
 import { useIncidents } from 'hooks/api/useAiGovernance';
 import { type FC, type ReactNode, useMemo, useState } from 'react';
 import Markdown from 'react-markdown';
+import { Link as RouterLink } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
 import type {
   Incident,
@@ -17,7 +19,11 @@ import type {
   RcaConfidence,
 } from 'types/aiGovernance.types';
 import { Messages } from '../AiAgentsPage.messages';
-import { formatTime, type StatusColor } from '../aiAgents.utils';
+import {
+  assistantRcaUrl,
+  formatTime,
+  type StatusColor,
+} from '../aiAgents.utils';
 import { GovernanceErrorAlert } from './GovernanceErrorAlert';
 
 const LOOKBACK_HOURS = [1, 3, 6, 24];
@@ -76,6 +82,18 @@ const IncidentDetails: FC<{ incident: Incident }> = ({ incident }) => {
           </Typography>
         )}
       </Section>
+      <Box>
+        <Button
+          variant="outlined"
+          size="small"
+          component={RouterLink}
+          to={assistantRcaUrl(incident)}
+          startIcon={<AutoAwesomeOutlinedIcon />}
+          data-testid={`ai-incident-ask-${incident.id}`}
+        >
+          {Messages.rca.askAssistant}
+        </Button>
+      </Box>
       <Section title={Messages.rca.fix}>
         <Box sx={{ '& p': { m: 0 } }} data-testid="ai-incident-fix">
           <InlineMarkdown text={rootCause.fix} />

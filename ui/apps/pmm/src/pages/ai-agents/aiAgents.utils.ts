@@ -1,7 +1,7 @@
 import { isAxiosError } from 'axios';
 import { format } from 'date-fns';
-import { TIME_FORMAT } from 'lib/constants';
-import type { ApprovalStatus } from 'types/aiGovernance.types';
+import { PMM_ASSISTANT_PATH, TIME_FORMAT } from 'lib/constants';
+import type { ApprovalStatus, Incident } from 'types/aiGovernance.types';
 import { Messages } from './AiAgentsPage.messages';
 
 export type StatusColor = 'success' | 'warning' | 'error' | 'default';
@@ -72,4 +72,32 @@ export const APPROVAL_STATUS_COLORS: Record<ApprovalStatus, StatusColor> = {
   executed: 'success',
   rejected: 'error',
   failed: 'error',
+};
+
+const MAX_EVIDENCE = 8;
+const MAX_TIMELINE = 15;
+
+/** The PMM Assistant with the incident's analysis as context, so it starts from the evidence instead of from scratch. */
+export const assistantRcaUrl = (incident: Incident): string => {
+  const rc = incident.rootCause;
+  const time = (ts: number) => new Date(ts * 1000).toISOString();
+  const ask = [
+    `PMM's root cause analysis of AI agents found this incident. Check the cause against PMM's data (agent and gateway traces, QAN, the SQL evals, vector recall), say whether you agree, and give the next steps.`,
+    '',
+    `Incident: ${incident.title} (${incident.status}, started ${time(incident.started)}${incident.resolved ? `, resolved ${time(incident.resolved)}` : ''})`,
+    `What users see: ${incident.symptom}`,
+    `Likely root cause (${rc.confidence} confidence): ${rc.layer} / ${rc.entity}: ${rc.summary}`,
+    ...(rc.change ? [`Preceded by: ${rc.change}`] : []),
+    `Suggested fix: ${rc.fix}`,
+    `Agents affected: ${incident.affectedAgents.join(', ') || '-'}`,
+    '',
+    'Evidence:',
+    ...incident.evidence.slice(0, MAX_EVIDENCE).map((e) => `- ${e}`),
+    '',
+    'Timeline (UTC):',
+    ...incident.timeline
+      .slice(0, MAX_TIMELINE)
+      .map((e) => `- ${time(e.ts)} ${e.type}: ${e.text}`),
+  ].join('\n');
+  return `${PMM_ASSISTANT_PATH}?${new URLSearchParams({ ask })}`;
 };

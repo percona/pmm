@@ -179,6 +179,7 @@ export const Messages = {
     rootCause: 'Likely root cause',
     precededBy: 'Preceded by',
     fix: 'Suggested fix',
+    askAssistant: 'Ask the Assistant about this incident',
     evidence: 'Evidence',
     timeline: 'Timeline',
     event: { change: 'Change', anomaly: 'Anomaly', recovered: 'Recovered' },

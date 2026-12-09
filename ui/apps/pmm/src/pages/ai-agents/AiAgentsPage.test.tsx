@@ -501,6 +501,22 @@ describe('AiAgentsPage', () => {
     expect(api.getIncidents).toHaveBeenCalledWith(3);
   });
 
+  it('hands an incident to the Assistant with its analysis', async () => {
+    renderPage('/ai-agents/rca');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Expand' }));
+    const href =
+      (
+        await screen.findByTestId('ai-incident-ask-1796800000-recall-docs')
+      ).getAttribute('href') ?? '';
+    const ask = new URLSearchParams(href.split('?')[1]).get('ask') ?? '';
+
+    expect(href.split('?')[0]).toMatch(/assistant$/);
+    expect(ask).toContain('Likely root cause (high confidence): vector store');
+    expect(ask).toContain('Preceded by: shop: setting hnsw.ef_search set');
+    expect(ask).toContain('Suggested fix:');
+  });
+
   it('is restricted to admins', () => {
     renderPage('/ai-agents', TEST_USER_EDITOR);
 
