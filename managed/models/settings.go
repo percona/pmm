@@ -352,7 +352,7 @@ func (s *Settings) GetOtelLogsRetentionDays() int {
 	if s.Otel.LogsRetentionDays != nil && *s.Otel.LogsRetentionDays > 0 {
 		return *s.Otel.LogsRetentionDays
 	}
-	return OtelLogsRetentionDaysDefault
+	return s.otelDefaultRetentionDays(OtelLogsRetentionDaysDefault)
 }
 
 // IsAdreEnabled returns true if ADRE (HolmesGPT) integration is enabled.
@@ -456,7 +456,7 @@ func (s *Settings) GetOtelTracesRetentionDays() int {
 	if s.Otel.TracesRetentionDays != nil && *s.Otel.TracesRetentionDays > 0 {
 		return *s.Otel.TracesRetentionDays
 	}
-	return OtelTracesRetentionDaysDefault
+	return s.otelDefaultRetentionDays(OtelTracesRetentionDaysDefault)
 }
 
 // GetOtelMetricsRetentionDays returns the TTL in days for otel.otel_metrics_sum in ClickHouse.
@@ -464,7 +464,16 @@ func (s *Settings) GetOtelMetricsRetentionDays() int {
 	if s.Otel.MetricsRetentionDays != nil && *s.Otel.MetricsRetentionDays > 0 {
 		return *s.Otel.MetricsRetentionDays
 	}
-	return OtelClickHouseMetricsRetentionDaysDefault
+	return s.otelDefaultRetentionDays(OtelClickHouseMetricsRetentionDaysDefault)
+}
+
+// otelDefaultRetentionDays is the OTEL retention that nobody set: the same as PMM's data retention, so agents'
+// telemetry is kept as long as the metrics and queries it explains.
+func (s *Settings) otelDefaultRetentionDays(fallback int) int {
+	if days := s.DataRetentionDays(); days > 0 {
+		return days
+	}
+	return fallback
 }
 
 // DataRetentionDays returns the retention period in whole days, which is the unit both
@@ -508,16 +517,6 @@ func (s *Settings) fillDefaults() {
 
 	if len(s.AWSPartitions) == 0 {
 		s.AWSPartitions = []string{awsPartitionID}
-	}
-
-	if s.Otel.LogsRetentionDays == nil || (s.Otel.LogsRetentionDays != nil && *s.Otel.LogsRetentionDays <= 0) {
-		s.Otel.LogsRetentionDays = new(OtelLogsRetentionDaysDefault)
-	}
-	if s.Otel.TracesRetentionDays == nil || (s.Otel.TracesRetentionDays != nil && *s.Otel.TracesRetentionDays <= 0) {
-		s.Otel.TracesRetentionDays = new(OtelTracesRetentionDaysDefault)
-	}
-	if s.Otel.MetricsRetentionDays == nil || (s.Otel.MetricsRetentionDays != nil && *s.Otel.MetricsRetentionDays <= 0) {
-		s.Otel.MetricsRetentionDays = new(OtelClickHouseMetricsRetentionDaysDefault)
 	}
 
 	if s.Adre.Enabled == nil {

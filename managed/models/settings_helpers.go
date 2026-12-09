@@ -427,12 +427,21 @@ func UpdateSettings(q reform.DBTX, params *ChangeSettingsParams) (*Settings, err
 	}
 	if params.OtelLogsRetentionDays != nil {
 		settings.Otel.LogsRetentionDays = params.OtelLogsRetentionDays
+		if *params.OtelLogsRetentionDays == 0 {
+			settings.Otel.LogsRetentionDays = nil
+		}
 	}
 	if params.OtelTracesRetentionDays != nil {
 		settings.Otel.TracesRetentionDays = params.OtelTracesRetentionDays
+		if *params.OtelTracesRetentionDays == 0 {
+			settings.Otel.TracesRetentionDays = nil
+		}
 	}
 	if params.OtelMetricsRetentionDays != nil {
 		settings.Otel.MetricsRetentionDays = params.OtelMetricsRetentionDays
+		if *params.OtelMetricsRetentionDays == 0 {
+			settings.Otel.MetricsRetentionDays = nil
+		}
 	}
 
 	if params.EnableAdre != nil && !*params.EnableAdre {
@@ -754,8 +763,8 @@ func validateOtelSettingsParams(params *ChangeSettingsParams) error {
 		if days == nil {
 			return nil
 		}
-		if *days <= 0 || *days > 365 {
-			return fmt.Errorf("%s: must be between 1 and 365 days", name)
+		if *days < 0 || *days > 365 {
+			return fmt.Errorf("%s: must be between 1 and 365 days, or 0 to follow the data retention", name)
 		}
 		return nil
 	}

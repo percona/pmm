@@ -16,7 +16,7 @@ import type { Settings } from 'types/settings.types';
 import { Messages } from '../../Settings.messages';
 import { SettingsSubmitButton } from '../settings-submit-button';
 
-const MIN_RETENTION = 1;
+const MIN_RETENTION = 0;
 const MAX_RETENTION = 365;
 
 type ServerOtelForm = {
@@ -42,7 +42,13 @@ export const ServerOtelSection: FC<{ settings: Settings }> = ({ settings }) => {
   const methods = useForm<ServerOtelForm>({
     defaultValues: readOtel(settings),
   });
-  const { handleSubmit, reset, register, watch } = methods;
+  const {
+    handleSubmit,
+    reset,
+    register,
+    watch,
+    formState: { dirtyFields },
+  } = methods;
   const collectorEnabled = watch('collectorEnabled');
 
   useEffect(() => {
@@ -52,11 +58,19 @@ export const ServerOtelSection: FC<{ settings: Settings }> = ({ settings }) => {
   const onSubmit = async (values: ServerOtelForm) => {
     await updateSettings(
       {
+        // An untouched retention stays unset on the server, where it follows the data retention; the API reads
+        // 0 as "unchanged", so 0 entered here goes as -1, which asks to follow it again.
         otel: {
           collectorEnabled: values.collectorEnabled,
-          logsRetentionDays: values.logsRetentionDays,
-          tracesRetentionDays: values.tracesRetentionDays,
-          metricsRetentionDays: values.metricsRetentionDays,
+          ...(dirtyFields.logsRetentionDays && {
+            logsRetentionDays: values.logsRetentionDays || -1,
+          }),
+          ...(dirtyFields.tracesRetentionDays && {
+            tracesRetentionDays: values.tracesRetentionDays || -1,
+          }),
+          ...(dirtyFields.metricsRetentionDays && {
+            metricsRetentionDays: values.metricsRetentionDays || -1,
+          }),
         },
       },
       {
@@ -121,6 +135,9 @@ export const ServerOtelSection: FC<{ settings: Settings }> = ({ settings }) => {
                 {...register('metricsRetentionDays', { valueAsNumber: true })}
               />
             </Stack>
+            <Typography variant="body2" color="text.secondary">
+              {m.retentionHelp}
+            </Typography>
             <Box>
               <SettingsSubmitButton testId="otel-server-button" />
             </Box>
