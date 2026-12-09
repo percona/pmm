@@ -268,6 +268,13 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/CancelBootstrapRun", admin},
 		{http.MethodPost, "/om.v1.OmService/GetBootstrapRun", viewer},
 
+		// PMM Dump archives need the same role as the dumps API that lists them.
+		{http.MethodGet, "/v1/dumps", admin},
+		{http.MethodGet, "/dump/d0c5e1b2-6f3a-4c1e-9a7b-2f8e4d6c1a90.tar.gz", admin},
+		{http.MethodGet, "/dump/d0c5e1b2-6f3a-4c1e-9a7b-2f8e4d6c1a90.tar.gz.enc", admin},
+		// A look-alike prefix doesn't reach the archive rule.
+		{http.MethodGet, "/dumpX/archive.tar.gz", grafanaAdmin},
+
 		// No matching rule falls back to grafanaAdmin.
 		{http.MethodGet, "/v1/unknown", grafanaAdmin},
 	} {
@@ -668,20 +675,23 @@ func TestAuthServerAddVMGatewayToken(t *testing.T) {
 	// filter header, so a filtered user must be refused rather than served unfiltered.
 	//nolint:paralleltest
 	t.Run("shall refuse a filtered user a route that drops the filters", func(t *testing.T) {
-		const uri = "/graph/api/v1/rule/test/PA58DA793C7250F1B"
+		for _, uri := range []string{
+			"/graph/api/v1/rule/test/PA58DA793C7250F1B",
+			"/dump/d0c5e1b2-6f3a-4c1e-9a7b-2f8e4d6c1a90.tar.gz",
+		} {
+			for userID, wantErr := range map[int]bool{1337: true, 1339: false} {
+				rw := httptest.NewRecorder()
+				req, err := http.NewRequestWithContext(ctx, http.MethodPost, uri, nil)
+				require.NoError(t, err)
 
-		for userID, wantErr := range map[int]bool{1337: true, 1339: false} {
-			rw := httptest.NewRecorder()
-			req, err := http.NewRequestWithContext(ctx, http.MethodPost, uri, nil)
-			require.NoError(t, err)
-
-			err = s.maybeAddLBACFilters(ctx, rw, req, uri, userID, logrus.WithField("test", t.Name()))
-			if wantErr {
-				require.ErrorIsf(t, err, errFiltersDropped, "userID=%d", userID)
-			} else {
-				require.NoErrorf(t, err, "userID=%d", userID)
+				err = s.maybeAddLBACFilters(ctx, rw, req, uri, userID, logrus.WithField("test", t.Name()))
+				if wantErr {
+					require.ErrorIsf(t, err, errFiltersDropped, "uri=%s userID=%d", uri, userID)
+				} else {
+					require.NoErrorf(t, err, "uri=%s userID=%d", uri, userID)
+				}
+				require.Emptyf(t, rw.Header().Get(lbacHeaderName), "uri=%s userID=%d", uri, userID)
 			}
-			require.Emptyf(t, rw.Header().Get(lbacHeaderName), "userID=%d", userID)
 		}
 	})
 }
@@ -708,19 +718,24 @@ func TestAuthServerFilteredRouteWithoutUser(t *testing.T) {
 	s.accessControl = &accessControl{enabled: true, lastUpdated: time.Now()}
 
 	for name, tc := range map[string]struct {
+		uri           string
 		authorization string
 		wantStatus    int
 		wantMessage   string
 	}{
-		"anonymous visitor":            {"", http.StatusUnauthorized, "Unauthorized"},
-		"service account token":        {"Bearer glsa_valid", http.StatusForbidden, "Access denied"},
-		"Grafana fails to check token": {"Bearer glsa_broken", http.StatusUnauthorized, "Internal server error."},
+		"anonymous visitor":            {"/graph/api/ds/query", "", http.StatusUnauthorized, "Unauthorized"},
+		"service account token":        {"/graph/api/ds/query", "Bearer glsa_valid", http.StatusForbidden, "Access denied"},
+		"Grafana fails to check token": {"/graph/api/ds/query", "Bearer glsa_broken", http.StatusUnauthorized, "Internal server error."},
+		// An archive isn't filtered, so it is refused to a caller who can't be checked for filters.
+		"service account token on a PMM Dump archive": {
+			"/dump/d0c5e1b2-6f3a-4c1e-9a7b-2f8e4d6c1a90.tar.gz", "Bearer glsa_valid", http.StatusForbidden, "Access denied",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth_request", nil)
-			req.Header.Set("X-Original-Uri", "/graph/api/ds/query")
+			req.Header.Set("X-Original-Uri", tc.uri)
 			req.Header.Set("X-Original-Method", http.MethodPost)
 			if tc.authorization != "" {
 				req.Header.Set("Authorization", tc.authorization)
@@ -746,6 +761,10 @@ func TestDropsFilters(t *testing.T) {
 		"/graph/api/v1/rule/test/grafana/":          false,
 		"/graph/api/v1/eval":                        false,
 		"/graph/api/ds/query":                       false,
+		// pmm-dump exports archives straight from ClickHouse and VictoriaMetrics.
+		"/dump/d0c5e1b2-6f3a-4c1e-9a7b-2f8e4d6c1a90.tar.gz":     true,
+		"/dump/d0c5e1b2-6f3a-4c1e-9a7b-2f8e4d6c1a90.tar.gz.enc": true,
+		"/dumpX/archive.tar.gz":                                 false,
 	} {
 		assert.Equalf(t, want, dropsFilters(p), "dropsFilters(%s)", p)
 	}
