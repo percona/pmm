@@ -17,6 +17,7 @@ checks:
           """
           This check returns warnings if the Replica Set member is more than 10 sec behind the primary
           """
+          flatten_diagnostic_data = context.get("flatten_diagnostic_data", fail)
 
           rows = docs[0]
           if len(rows) != 1:
@@ -26,7 +27,7 @@ checks:
 
           # getDiagnosticData includes replSetGetStatus only for replica-set members;
           # on a standalone it is absent, so there is nothing to check.
-          repl_status = rows[0]["data"].get("replSetGetStatus")
+          repl_status = flatten_diagnostic_data(rows[0]["data"]).get("replSetGetStatus")
           if not repl_status:
               return results
 
@@ -47,7 +48,8 @@ checks:
           if not pri_last_opt_t or not this_last_opt_t:
               return "Cannot determine the last operation times"
 
-          this_lag = pri_last_opt_t - this_last_opt_t
+          # optimeDate arrives as a date, which reaches the script in nanoseconds
+          this_lag = (pri_last_opt_t - this_last_opt_t) // 1000000000
           if (this_lag > 10):
               results.append({
                   "summary": "MongoDB Replica Set member more than 10 sec behind the primary",
