@@ -698,6 +698,9 @@ func (c *Client) handleStartActionRequest(p *agentv1.StartActionRequest) error {
 	case *agentv1.StartActionRequest_PostgresqlQuerySelectParams:
 		action, err = actions.NewPostgreSQLQuerySelectAction(p.ActionId, timeout, params.PostgresqlQuerySelectParams, cfg.Paths.TempDir)
 
+	case *agentv1.StartActionRequest_PostgresqlExecuteParams:
+		action, err = actions.NewPostgreSQLExecuteAction(p.ActionId, timeout, params.PostgresqlExecuteParams, cfg.Paths.TempDir)
+
 	case *agentv1.StartActionRequest_MongodbQueryGetparameterParams:
 		action, err = actions.NewMongoDBQueryAdmincommandAction(
 			p.ActionId,
