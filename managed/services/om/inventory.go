@@ -1357,7 +1357,7 @@ func inventoryHostToProto(
 		SupportedMongodbVersions:  support.release(host.Observed).versions,
 		Uninstalling:              removingNodes[host.NodeID],
 		AgentElevation:            agentElevationToProto(elevation),
-		AgentUser:                 observedString(host.Observed, factAgentUser),
+		AgentUser:                 sanitizedAgentUser(host.Observed),
 	}
 	for _, service := range host.Services {
 		out.Services = append(out.Services, inventoryServiceToProto(service, serviceClusters))
