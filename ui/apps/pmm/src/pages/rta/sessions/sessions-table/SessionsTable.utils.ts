@@ -30,7 +30,7 @@ export const getSessionRows = (sessions: RealtimeSession[]): SessionRow[] => {
         ),
         status: areAllRunning
           ? RealtimeSessionStatus.running
-          : RealtimeSessionStatus.unspecified,
+          : getWorstStatus(services),
         statusMessage: areAllRunning ? getClusterWarnings(services) : undefined,
         startTime: earliestStartedAt,
         serviceSessions: services,
@@ -39,6 +39,22 @@ export const getSessionRows = (sessions: RealtimeSession[]): SessionRow[] => {
   }
 
   return rows;
+};
+
+// A cluster that is not fully running takes its most severe service status, so an Error or
+// Down service is not hidden behind the others; the cell lists every service's status.
+const getWorstStatus = (services: SessionRow[]): RealtimeSessionStatus => {
+  const statuses = new Set(services.map((service) => service.status));
+
+  if (statuses.has(RealtimeSessionStatus.error)) {
+    return RealtimeSessionStatus.error;
+  }
+
+  if (statuses.has(RealtimeSessionStatus.down)) {
+    return RealtimeSessionStatus.down;
+  }
+
+  return RealtimeSessionStatus.unspecified;
 };
 
 // Each finding of the cluster's services on its own line, prefixed with the service name
