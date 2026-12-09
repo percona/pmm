@@ -5,6 +5,12 @@ export const Messages = {
   tabs: {
     services: 'Services',
     nodes: 'Nodes',
+    aiAgents: 'AI agents',
+  },
+  aiAgents: {
+    help: 'AI agents that use your databases. Block them, set budgets and approve their risky SQL in',
+    manage: 'AI > Agents',
+    add: 'Add AI agent',
   },
   status: {
     [ServiceStatus.up]: 'Up',

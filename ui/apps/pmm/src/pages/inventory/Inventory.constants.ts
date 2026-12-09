@@ -22,6 +22,7 @@ export const INVENTORY_URL_PREFIX: Record<InventoryEntity, string> = {
   services: 'services',
   nodes: 'nodes',
   agents: 'agents',
+  'ai-agents': 'aiAgents',
 };
 
 export const getUrlStateOptions = (

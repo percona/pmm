@@ -1,0 +1,1 @@
+export { AiAgentsInventory } from './AiAgentsInventory';

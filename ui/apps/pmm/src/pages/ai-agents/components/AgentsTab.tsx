@@ -1,3 +1,4 @@
+import AddIcon from '@mui/icons-material/Add';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
@@ -45,8 +46,10 @@ import {
   formatUsd,
   governanceErrorMessage,
 } from '../aiAgents.utils';
+import { AddAgentDialog } from './AddAgentDialog';
 import { DiscoveredAgents } from './DiscoveredAgents';
 import { GovernanceErrorAlert } from './GovernanceErrorAlert';
+import { ObservedAgents } from './ObservedAgents';
 
 const doneMessage = (action: AgentAction): string => {
   switch (action.type) {
@@ -227,6 +230,7 @@ export const AgentsTab: FC = () => {
   const { data, isLoading, error } = useGovernedAgents();
   const { mutate } = useAgentAction();
   const { tableProps } = useTableUrlState({ paramPrefix: 'agents' });
+  const [adding, setAdding] = useState(false);
 
   const run = useCallback(
     (action: AgentAction) =>
@@ -394,6 +398,16 @@ export const AgentsTab: FC = () => {
   return (
     <Stack sx={{ gap: 2 }}>
       {error && <GovernanceErrorAlert error={error} />}
+      <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          onClick={() => setAdding(true)}
+          data-testid="ai-add-agent"
+        >
+          {Messages.add.title}
+        </Button>
+      </Stack>
       <DiscoveredAgents agents={(data ?? []).map(({ name }) => name)} />
       <Table
         {...tableProps}
@@ -411,6 +425,8 @@ export const AgentsTab: FC = () => {
           <AgentActionsMenu agent={row.original} onAction={run} />
         )}
       />
+      <ObservedAgents />
+      {adding && <AddAgentDialog open onClose={() => setAdding(false)} />}
     </Stack>
   );
 };

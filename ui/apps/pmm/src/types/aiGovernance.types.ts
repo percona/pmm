@@ -156,3 +156,43 @@ export interface AgentChangeResult {
   /** "ok", or the LLM gateway's error when it did not apply the change. */
   gateway: string;
 }
+
+export type AgentHarness = 'claude-code' | 'openai-sdk' | 'other';
+
+/** An agent PMM sees in its telemetry (traces, OTLP metrics, QAN tags) but does not govern. */
+export interface ObservedAgent {
+  name: string;
+  /** traces, metrics or qan */
+  sources: string[];
+  /** What the telemetry says it is: "Claude Code", "OpenTelemetry GenAI agent", ... */
+  kinds: string[];
+  events: number;
+  firstSeen: number;
+  lastSeen: number;
+}
+
+export interface NewAgent {
+  name: string;
+  harness: AgentHarness;
+  description?: string;
+  model?: string;
+  team?: string;
+  repo?: string;
+  maxBudget?: number;
+  databases?: string[];
+}
+
+/** What to set up on the agent's side; the two tokens are shown once. */
+export interface AgentSetup {
+  agent: string;
+  harness: AgentHarness;
+  env: Record<string, string>;
+  /** Instructions an AI assistant can follow to wire the agent to PMM. */
+  prompt: string;
+  dashboard: string;
+}
+
+export interface HarnessOptions {
+  harnesses: { id: AgentHarness; name: string }[];
+  models: string[];
+}

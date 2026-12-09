@@ -66,6 +66,41 @@ export const Messages = {
     gatewayFailed: (gateway: string) =>
       `Saved, but the LLM gateway did not apply it: ${gateway}`,
   },
+  add: {
+    title: 'Add AI agent',
+    help: 'PMM creates the agent, its gateway key and a PMM token for its telemetry, then gives you a prompt your AI assistant can follow to wire the agent up.',
+    name: 'Name',
+    nameHelp:
+      'Lowercase letters, digits and dashes, as it appears in traces (service.name)',
+    harness: 'Runs on',
+    description: 'What it does',
+    model: 'Model (gateway name)',
+    budget: 'Budget (USD)',
+    team: 'Team (optional)',
+    repo: 'Repository (optional)',
+    submit: 'Add agent',
+    done: 'Done',
+    created: (name: string) =>
+      `${name} is added. It shows up in the dashboards after its first task.`,
+    secretsOnce:
+      'The gateway key and the PMM token below are shown only now. Copy them before you close this.',
+    prompt: 'Prompt for your AI assistant',
+    env: 'Environment variables',
+    copy: 'Copy',
+    copied: 'Copied',
+    dashboard: 'Open its dashboard',
+  },
+  observed: {
+    title: 'Seen in telemetry, not managed',
+    help: 'These agents send traces, metrics or tagged SQL to PMM, so PMM monitors them. To give them budgets, blocking and approvals, manage them in PMM.',
+    manage: 'Manage in PMM',
+    columns: {
+      name: 'Agent',
+      kind: 'What it is',
+      sources: 'Seen in',
+      lastSeen: 'Last seen',
+    },
+  },
   approvals: {
     empty: 'No approval requests',
     columns: {

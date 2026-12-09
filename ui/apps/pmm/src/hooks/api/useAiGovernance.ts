@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  addAgent,
   adoptIdentity,
   blockAgent,
   decideApproval,
@@ -7,14 +8,21 @@ import {
   listApprovals,
   listAuditRows,
   listGovernedAgents,
+  getHarnessOptions,
   getIncidents,
+  listObservedAgents,
+  removeAgent,
   listIdentities,
   rejectIdentity,
   setAgentBudget,
   setAgentPromptVersion,
   unblockAgent,
 } from 'api/aiGovernance';
-import type { ApprovalDecision, PromptVersion } from 'types/aiGovernance.types';
+import type {
+  ApprovalDecision,
+  NewAgent,
+  PromptVersion,
+} from 'types/aiGovernance.types';
 
 export const AI_GOVERNANCE_REFETCH_INTERVAL = 10_000;
 
@@ -135,5 +143,42 @@ export const useIdentityDecision = () => {
       d.type === 'adopt' ? adoptIdentity(d.id, d.agent) : rejectIdentity(d.id),
     onSettled: () =>
       invalidate(AI_GOVERNANCE_KEYS.identities, AI_GOVERNANCE_KEYS.agents),
+  });
+};
+
+// Discovery reads days of telemetry, so it refreshes less often than the tables.
+export const useObservedAgents = () =>
+  useQuery({
+    queryKey: ['aiGovernance:observed'],
+    queryFn: () => listObservedAgents(),
+    refetchInterval: 60_000,
+  });
+
+export const useHarnessOptions = () =>
+  useQuery({
+    queryKey: ['aiGovernance:harnesses'],
+    queryFn: getHarnessOptions,
+    staleTime: Infinity,
+  });
+
+export const useAddAgent = () => {
+  const invalidate = useInvalidate();
+
+  return useMutation({
+    mutationKey: ['aiGovernance:addAgent'],
+    mutationFn: (agent: NewAgent) => addAgent(agent),
+    onSettled: () =>
+      invalidate(AI_GOVERNANCE_KEYS.agents, ['aiGovernance:observed']),
+  });
+};
+
+export const useRemoveAgent = () => {
+  const invalidate = useInvalidate();
+
+  return useMutation({
+    mutationKey: ['aiGovernance:removeAgent'],
+    mutationFn: (name: string) => removeAgent(name),
+    onSettled: () =>
+      invalidate(AI_GOVERNANCE_KEYS.agents, ['aiGovernance:observed']),
   });
 };

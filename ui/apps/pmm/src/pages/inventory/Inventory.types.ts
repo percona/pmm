@@ -4,6 +4,6 @@ export enum MonitoringStatus {
   warning = 'Warning',
 }
 
-export type InventoryTab = 'services' | 'nodes';
+export type InventoryTab = 'services' | 'nodes' | 'ai-agents';
 
 export type InventoryEntity = InventoryTab | 'agents';

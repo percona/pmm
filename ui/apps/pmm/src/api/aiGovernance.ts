@@ -7,8 +7,12 @@ import type {
   EvalState,
   GovernedAgent,
   PromptVersion,
+  AgentSetup,
+  HarnessOptions,
   IdentitiesState,
   Incident,
+  NewAgent,
+  ObservedAgent,
   IncidentReport,
   WorkloadIdentity,
   RecallSample,
@@ -305,4 +309,53 @@ export const getIncidents = async (hours: number): Promise<IncidentReport> => {
     incidents: (res.data.incidents ?? []).map(toIncident),
     notes: res.data.notes ?? [],
   };
+};
+
+interface RawObservedAgent {
+  name: string;
+  sources?: string[];
+  kinds?: string[];
+  events?: number;
+  first_seen: number;
+  last_seen: number;
+}
+
+export const listObservedAgents = async (
+  days = 7
+): Promise<ObservedAgent[]> => {
+  const res = await aiGovernanceApi.get<{ agents?: RawObservedAgent[] }>(
+    '/observed',
+    { params: { days } }
+  );
+  return (res.data.agents ?? []).map((a) => ({
+    name: a.name,
+    sources: a.sources ?? [],
+    kinds: a.kinds ?? [],
+    events: a.events ?? 0,
+    firstSeen: a.first_seen,
+    lastSeen: a.last_seen,
+  }));
+};
+
+export const getHarnessOptions = async (): Promise<HarnessOptions> => {
+  const res = await aiGovernanceApi.get<HarnessOptions>('/harnesses');
+  return { harnesses: res.data.harnesses ?? [], models: res.data.models ?? [] };
+};
+
+export const addAgent = async (agent: NewAgent): Promise<AgentSetup> => {
+  const res = await aiGovernanceApi.post<AgentSetup>('/agents', {
+    name: agent.name,
+    harness: agent.harness,
+    description: agent.description,
+    model: agent.model,
+    team: agent.team,
+    repo: agent.repo,
+    max_budget: agent.maxBudget,
+    databases: agent.databases,
+  });
+  return res.data;
+};
+
+export const removeAgent = async (name: string): Promise<void> => {
+  await aiGovernanceApi.delete(`/agents/${encodeURIComponent(name)}`);
 };

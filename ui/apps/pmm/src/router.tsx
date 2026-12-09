@@ -28,6 +28,7 @@ import {
   Agents,
   EditService,
   Inventory,
+  AiAgentsInventory,
   Nodes,
   Services,
 } from 'pages/inventory';
@@ -186,6 +187,10 @@ const router = createBrowserRouter(
                     {
                       path: 'nodes',
                       element: <Nodes />,
+                    },
+                    {
+                      path: 'ai-agents',
+                      element: <AiAgentsInventory />,
                     },
                   ],
                 },

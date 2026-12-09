@@ -18,6 +18,7 @@ const renderInventory = (path: string, user = TEST_USER_ADMIN) =>
         <Route path="/inventory" element={<Inventory />}>
           <Route path="services" element={<LocationProbe />} />
           <Route path="nodes" element={<LocationProbe />} />
+          <Route path="ai-agents" element={<LocationProbe />} />
         </Route>
       </Routes>
     </TestWrapper>
@@ -38,6 +39,20 @@ describe('Inventory', () => {
       '/inventory/nodes'
     );
     expect(screen.getByTestId('inventory-tab-nodes')).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+  });
+
+  it('has a tab for AI agents', () => {
+    renderInventory('/inventory/services');
+
+    fireEvent.click(screen.getByTestId('inventory-tab-ai-agents'));
+
+    expect(screen.getByTestId('location-probe')).toHaveTextContent(
+      '/inventory/ai-agents'
+    );
+    expect(screen.getByTestId('inventory-tab-ai-agents')).toHaveAttribute(
       'aria-selected',
       'true'
     );

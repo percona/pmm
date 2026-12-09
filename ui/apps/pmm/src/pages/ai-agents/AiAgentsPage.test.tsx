@@ -26,6 +26,10 @@ const api = vi.hoisted(() => ({
   getEvalState: vi.fn(),
   getIncidents: vi.fn(),
   listIdentities: vi.fn(),
+  listObservedAgents: vi.fn(),
+  getHarnessOptions: vi.fn(),
+  addAgent: vi.fn(),
+  removeAgent: vi.fn(),
   adoptIdentity: vi.fn(),
   rejectIdentity: vi.fn(),
 }));
@@ -217,6 +221,30 @@ describe('AiAgentsPage', () => {
     api.getEvalState.mockResolvedValue(EVALS);
     api.getIncidents.mockResolvedValue({ incidents: INCIDENTS, notes: [] });
     api.listIdentities.mockResolvedValue(IDENTITIES);
+    api.listObservedAgents.mockResolvedValue([
+      {
+        name: 'team-claude',
+        sources: ['metrics'],
+        kinds: ['Claude Code'],
+        events: 40,
+        firstSeen: 1_765_000_000,
+        lastSeen: 1_765_000_500,
+      },
+    ]);
+    api.getHarnessOptions.mockResolvedValue({
+      harnesses: [
+        { id: 'claude-code', name: 'Claude Code' },
+        { id: 'openai-sdk', name: 'OpenAI-compatible SDK' },
+      ],
+      models: ['mac-agent'],
+    });
+    api.addAgent.mockResolvedValue({
+      agent: 'team-claude',
+      harness: 'claude-code',
+      env: { ANTHROPIC_BASE_URL: 'https://pmm/llm' },
+      prompt: 'Connect the AI agent `team-claude` to PMM.',
+      dashboard: '/graph/d/ai-agent-details?var-agent=team-claude',
+    });
     api.adoptIdentity.mockResolvedValue({
       ...IDENTITIES.identities[0],
       status: 'adopted',
@@ -245,6 +273,31 @@ describe('AiAgentsPage', () => {
       screen.getByTestId('ai-agent-identity-sql-analyst')
     ).toHaveTextContent(Messages.agents.verified);
     expect(screen.getByText(Messages.agents.notVerified)).toBeInTheDocument();
+  });
+
+  it('lists agents seen only in telemetry and manages one in PMM', async () => {
+    renderPage();
+
+    fireEvent.click(
+      await screen.findByTestId('ai-observed-manage-team-claude')
+    );
+    expect(screen.getByTestId('ai-add-agent-name')).toHaveValue('team-claude');
+    fireEvent.click(screen.getByTestId('ai-add-agent-submit'));
+
+    await waitFor(() =>
+      expect(api.addAgent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'team-claude',
+          harness: 'claude-code',
+        })
+      )
+    );
+    expect(await screen.findByTestId('ai-add-agent-prompt')).toHaveTextContent(
+      'Connect the AI agent `team-claude` to PMM.'
+    );
+    expect(screen.getByTestId('ai-add-agent-env')).toHaveTextContent(
+      'export ANTHROPIC_BASE_URL=https://pmm/llm'
+    );
   });
 
   it('adopts an identity an agent platform vouched for', async () => {
