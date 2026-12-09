@@ -36,6 +36,10 @@ export const needsElevationFix = (
   elevation?: OmAgentElevation | null
 ): boolean => elevation != null && ELEVATION_CANNOT_MANAGE.includes(elevation);
 
+/** The one-line statement of an elevation block, for a chip tooltip or a wizard heading. */
+export const ELEVATION_REASON =
+  "This node's pmm-agent cannot gain the root access Operations needs to install and manage MongoDB.";
+
 /** The root-run drop-in that grants a host's pmm-agent the sudo access Operations needs. */
 export const sudoersCommand = (user: string) =>
   `sudo install -o root -g root -m 0440 /dev/stdin /etc/sudoers.d/pmm-agent <<'EOF'\n${user} ALL=(root) NOPASSWD: ALL\nEOF\nsudo visudo -cf /etc/sudoers.d/pmm-agent`;
