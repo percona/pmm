@@ -104,7 +104,7 @@ describe('DeleteModal', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('reopens ready for the next delete', async () => {
+  it('resets Force mode after a delete', async () => {
     const { promise, resolve } = deferred();
     render(<Harness onConfirm={() => promise} />);
 
