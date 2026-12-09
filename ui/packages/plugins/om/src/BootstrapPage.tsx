@@ -67,8 +67,17 @@ import {
   replicaSetNameError,
 } from './installForm';
 import { dataDirFreeBytes, toHostRows } from './inventory';
-import { useOmInventoryHosts, useTriggerHostBootstrap } from './inventoryHooks';
+import {
+  useOmInventoryHosts,
+  useRefreshInventory,
+  useTriggerHostBootstrap,
+} from './inventoryHooks';
 import { useOmProjects } from './projectHooks';
+import {
+  ElevationFix,
+  ELEVATION_REASON,
+  needsElevationFix,
+} from './components/ElevationFix';
 import { NodeNamesLinked } from './components/NodeNamesLinked';
 import { SecurityPosture } from './components/SecurityPosture';
 import { HostReadiness } from './components/HostReadiness';
@@ -317,6 +326,20 @@ export const BootstrapPage = () => {
     () => hosts.filter((host) => !host.automation_eligible),
     [hosts]
   );
+  // A missing-root block is fixable here, in the wizard, so it is held apart from the
+  // blocks that can only be fixed on the node itself: the operator grants root below
+  // and re-scans, rather than being sent back to change the selection.
+  const elevationBlockedHosts = useMemo(
+    () =>
+      blockedHosts.filter((host) => needsElevationFix(host.agent_elevation)),
+    [blockedHosts]
+  );
+  const otherBlockedHosts = useMemo(
+    () =>
+      blockedHosts.filter((host) => !needsElevationFix(host.agent_elevation)),
+    [blockedHosts]
+  );
+  const refresh = useRefreshInventory();
 
   // The scan measures the default data path only, so this says nothing about another.
   const lowDiskHosts = useMemo(
@@ -483,11 +506,11 @@ export const BootstrapPage = () => {
   const selectionBlockers = [
     !isSupportedHostCount(hosts.length) &&
       `Select exactly one node for a single-member replica set, or three for a three-member one. ${hosts.length} selected.`,
-    blockedHosts.length > 0 &&
+    otherBlockedHosts.length > 0 &&
       `${
-        blockedHosts.length === 1
+        otherBlockedHosts.length === 1
           ? '1 selected node cannot'
-          : `${blockedHosts.length} selected nodes cannot`
+          : `${otherBlockedHosts.length} selected nodes cannot`
       } be installed onto. Fix each one on the node itself, or go back and change the selection.`,
     blockedHosts.length === 0 &&
       mongodbVersions.length === 0 &&
@@ -683,6 +706,40 @@ export const BootstrapPage = () => {
               ))}
             </TableBody>
           </Table>
+          {elevationBlockedHosts.length > 0 && (
+            <Stack spacing={1}>
+              <Alert severity="warning">
+                {elevationBlockedHosts.length === 1
+                  ? ELEVATION_REASON
+                  : "Some selected nodes' pmm-agents cannot gain the root access Operations needs to install and manage MongoDB."}{' '}
+                Grant it on{' '}
+                {elevationBlockedHosts.length === 1 ? 'the node' : 'each node'}{' '}
+                below, then re-scan.
+              </Alert>
+              {elevationBlockedHosts.map((host) => (
+                <ElevationFix
+                  key={host.node_id}
+                  host={host.name}
+                  user={host.agent_user}
+                  elevation={host.agent_elevation}
+                />
+              ))}
+              <Box>
+                <Button
+                  variant="outlined"
+                  disabled={refresh.isPending}
+                  onClick={() =>
+                    refresh.refreshHosts(
+                      elevationBlockedHosts.map((host) => host.node_id)
+                    )
+                  }
+                >
+                  Re-scan{' '}
+                  {elevationBlockedHosts.length === 1 ? 'node' : 'nodes'}
+                </Button>
+              </Box>
+            </Stack>
+          )}
         </Stack>
       )}
 
@@ -1101,8 +1158,11 @@ export const BootstrapPage = () => {
               // Blocks rather than warns. Every one of these conditions describes
               // a run that cannot succeed, so letting the user through would only
               // move the failure to the final button - which is the complaint
-              // itself.
-              disabled={selectionBlockers.length > 0}
+              // itself. A missing-root block holds Configure too, until the fix
+              // above has been granted and a re-scan clears it.
+              disabled={
+                selectionBlockers.length > 0 || elevationBlockedHosts.length > 0
+              }
               onClick={() => {
                 if (selectedVersion === '') {
                   setMongodbVersion(initialMongodbVersion(mongodbVersions));

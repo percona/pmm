@@ -644,6 +644,54 @@ describe('NodesPage', () => {
 
       expect(screen.queryByText('Automation access')).toBeNull();
     });
+
+    it('says Needs attention without spelling the reason inline', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          automation_blocked_reasons: [
+            "this node's pmm-agent cannot gain the root access Operations needs to manage MongoDB",
+          ],
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      const row = rowFor('node00');
+      expect(within(row).getByText('Needs attention')).toBeInTheDocument();
+      expect(within(row).queryByText(/cannot gain the root access/)).toBeNull();
+    });
+
+    it('needs attention even on a monitored member that cannot elevate', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          automation_blocked_by_design: true,
+          automation_blocked_reasons: [
+            'a MongoDB service is already registered on this node',
+          ],
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      const row = rowFor('node00');
+      expect(within(row).getByText('Needs attention')).toBeInTheDocument();
+      expect(within(row).queryByText('Not a target')).toBeNull();
+    });
+
+    it('keeps Install MongoDB usable on an installable node that only needs root', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      expect(
+        within(rowFor('node00')).getByRole('button', {
+          name: 'Install MongoDB',
+        })
+      ).toBeEnabled();
+    });
   });
 
   describe('a node whose scans are failing', () => {

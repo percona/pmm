@@ -60,7 +60,11 @@ import { ScanProgress } from './components/ScanProgress';
 import { NotOnboardedDialog } from './components/NotOnboardedDialog';
 import { OmHeader } from './components/OmHeader';
 import { ScanFailureDetail } from './components/ScanFailureDetail';
-import { ElevationFix, needsElevationFix } from './components/ElevationFix';
+import {
+  ElevationFix,
+  ELEVATION_REASON,
+  needsElevationFix,
+} from './components/ElevationFix';
 import { Unavailable } from './components/Unavailable';
 import { formatCompactDuration, pluralize } from './format';
 import {
@@ -361,6 +365,17 @@ function failureStatement(failure: ScanFailure): string {
   return `${parts.join(', ')}: ${failure.shortReason}`;
 }
 
+/**
+ * A bare node that only its agent's missing root keeps out of automation, so the
+ * install wizard can open and walk the operator through granting it rather than the
+ * row refusing the button outright.
+ */
+const installableAfterElevationFix = (row: OmHostRow): boolean =>
+  !row.automation_eligible &&
+  !row.is_pmm_server_node &&
+  row.database_state === 'installable' &&
+  needsElevationFix(row.agent_elevation);
+
 const AutomationCell = ({ row, busy }: { row: OmHostRow; busy: boolean }) => {
   if (busy) {
     return (
@@ -379,6 +394,16 @@ const AutomationCell = ({ row, busy }: { row: OmHostRow; busy: boolean }) => {
   if (row.automation_eligible) {
     return (
       <Chip size="small" color="success" variant="outlined" label="Ready" />
+    );
+  }
+  // An agent that cannot gain root needs attention wherever it sits, a monitored
+  // member included: import still needs that access. The fix lives in the row's
+  // detail panel and the install wizard, so the chip carries the reason on hover.
+  if (needsElevationFix(row.agent_elevation) && !row.is_pmm_server_node) {
+    return (
+      <Tooltip title={ELEVATION_REASON}>
+        <Chip size="small" color="warning" label="Needs attention" />
+      </Tooltip>
     );
   }
   // Two kinds of ineligible, and conflating them was a false alarm: a healthy
@@ -677,9 +702,7 @@ const HostDetail = ({ row }: { row: OmHostRow }) => {
             Automation access
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            This node's pmm-agent cannot gain the root access Operations needs
-            to install and manage MongoDB. Grant it, then Scan the node to
-            re-check.
+            {ELEVATION_REASON} Grant it, then Scan the node to re-check.
           </Typography>
           <ElevationFix
             host={row.name}
@@ -1116,16 +1139,20 @@ export const NodesPage = () => {
               ? BUSY_TITLE
               : row.original.automation_eligible
                 ? 'Install MongoDB on this node and initialize a single-member replica set.'
-                : automationBlockedTitle(
-                    row.original.automation_blocked_reasons
-                  )
+                : installableAfterElevationFix(row.original)
+                  ? 'The install wizard walks you through granting this node the root access it needs first.'
+                  : automationBlockedTitle(
+                      row.original.automation_blocked_reasons
+                    )
           }
         >
           <Button
             size="small"
             variant="outlined"
             disabled={
-              !row.original.automation_eligible || isHostBusy(row.original)
+              (!row.original.automation_eligible &&
+                !installableAfterElevationFix(row.original)) ||
+              isHostBusy(row.original)
             }
             onClick={() =>
               navigate(
