@@ -377,7 +377,7 @@ export const SETTING_HELP: Record<string, string> = {
   SCHEDULE__every:
     'How often every node is scanned. Each scan sends a job to every node.',
   PROBE_DATABASE:
-    'On also asks each mongod for its replica-set state and running version, without a login, so it needs no credentials. With authentication enabled, MongoDB 8.1 and later does not report its running version without a login. Off collects process and OS facts only - and still yields the installed version.',
+    "Read each mongod's replica set state and running version without credentials, so a MongoDB 8.1 or later server that requires a login doesn't report its version. Turn off to collect only OS, process and installed version details.",
   REPO_URL:
     'The file each node fetches to prove it can install packages. Point it at a mirror on an air-gapped network, or every node reports as failing.',
   REPO_TIMEOUT:

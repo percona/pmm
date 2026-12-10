@@ -76,11 +76,11 @@ PMM checks these requirements during scans and reports the results so you can fi
     | HTTPS access to `repo.percona.com` and OS package mirrors | Reported only | Required |
     | HTTPS access to the `/extensions` URL on PMM Server | Not needed | Required |
 
-<a id="provide-mongodb-credentials-for-scans"></a>
-
 ### How scans connect to MongoDB
 
-Starting with PMM 3.12.0, scans connect to each `mongod` without credentials, so you don't need to create a MongoDB user or the `/root/.mongodb_uri` file on your nodes for scans. In earlier versions, scans log in to MongoDB with the `/root/.mongodb_uri` file on each MongoDB node. Scans read the replica set state with `hello` and the running version with `buildInfo`. MongoDB answers both commands without authentication. The exception is MongoDB 8.1 and later with authentication enabled, which answers `buildInfo` only after a login, so scans of those servers don't report the running version.
+Scans connect to each `mongod` without credentials, so you don't need a MongoDB user for them. They read the replica set state with `hello` and the running version with `buildInfo`, which MongoDB answers without a login.
+
+On MongoDB 8.1 and later, if the server requires a login, scans can't show its running version, because MongoDB answers `buildInfo` only after a login.
 
 To check what a scan read, go to **MongoDB > Operations > Automations**, select the **Scans** tab, and expand the latest scan. If the scan shows **Partial** and a service shows **(no answer)** in red, the scan got no answer from that `mongod`. To see why, hover over the service.
 
@@ -88,7 +88,7 @@ To check what a scan read, go to **MongoDB > Operations > Automations**, select 
 
 To keep scans from connecting to `mongod`, go to **MongoDB > Operations > Settings > General**, turn off **Connect to MongoDB**, and click **Save**. The change applies to the next scan, without a restart. A scan that starts within about 30 seconds of saving can still use the previous setting.
 
-With **Connect to MongoDB** off, scans collect only process and OS details and the installed MongoDB version. Scans won't report replica set state or running version.
+With **Connect to MongoDB** off, scans collect only process and OS details and the installed MongoDB version. Scans don't report the replica set state or the running version.
 
 ## Scan nodes
 
@@ -248,7 +248,13 @@ If a node shows no data, or **Needs attention** in the **Automation** column on 
 
 1. Read the reason under the node's status, and fix it on the node.
 2. If the reason isn't clear, open **MongoDB > Operations > Automations**, select the **Scans** tab, and check the scan errors for the node.
-3. If a scan shows **Partial**, some of what it scanned didn't answer. Check [the node's service](#a-service-is-failing).
+3. If a scan shows **Partial**, some nodes or services didn't answer. Check [the node's service](#a-service-is-failing).
+
+<a id="provide-mongodb-credentials-for-scans"></a>
+
+### Scans don't report replica set state in PMM 3.11
+
+In PMM 3.11, scans log in to MongoDB with the `/root/.mongodb_uri` file on each MongoDB node. Without it, a `mongod` that needs authentication doesn't report its replica set state. To scan without credentials, upgrade to PMM 3.12.0 or later.
 
 ### A service is failing
 
