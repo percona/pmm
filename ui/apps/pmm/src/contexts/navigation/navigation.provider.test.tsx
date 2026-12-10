@@ -1,6 +1,10 @@
 import { renderHook } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import type { AuthContextProps } from 'contexts/auth';
+import {
+  DEFAULT_EXTENSIONS_APP_ICON,
+  type ExtensionsApp,
+} from 'extensions/extensionsApps';
 import { ServiceType } from 'types/services.types';
 import type { User } from 'types/user.types';
 import { TEST_USER_ADMIN, TEST_USER_VIEWER } from 'utils/testStubs';
@@ -41,6 +45,14 @@ vi.mock('hooks/theme', () => ({
   useColorMode: () => ({ colorMode: 'light', toggleColorMode: () => {} }),
 }));
 
+const extensionsApps = vi.hoisted(() => ({
+  current: undefined as ExtensionsApp[] | undefined,
+}));
+
+vi.mock('hooks/api/useExtensionsApps', () => ({
+  useExtensionsApps: () => ({ data: extensionsApps.current }),
+}));
+
 const ANONYMOUS_AUTH: AuthContextProps = {
   isLoading: false,
   isLoggedIn: false,
@@ -73,6 +85,7 @@ const renderNavTree = (
 describe('NavigationProvider', () => {
   afterEach(() => {
     serviceTypes.current = [];
+    extensionsApps.current = undefined;
   });
 
   it('serves the sectioned sidebar to a signed-in admin', () => {
@@ -94,6 +107,25 @@ describe('NavigationProvider', () => {
     expect(ids).toContain('mysql');
     expect(ids).not.toContain('mongo');
     expect(ids).toContain('system');
+  });
+
+  it('follows the PMM Extensions app list', () => {
+    expect(renderNavTree()).toContain(NAV_DIAGNOSTICS.id);
+
+    extensionsApps.current = [
+      {
+        key: 'atw',
+        slug: 'atw',
+        label: 'ATW',
+        icon: DEFAULT_EXTENSIONS_APP_ICON,
+        order: 3,
+        enabled: false,
+        customUi: true,
+        blockedBy: [],
+      },
+    ];
+
+    expect(renderNavTree()).not.toContain(NAV_DIAGNOSTICS.id);
   });
 
   it('withholds administration from a viewer', () => {

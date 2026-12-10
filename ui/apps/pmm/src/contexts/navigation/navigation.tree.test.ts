@@ -1,7 +1,12 @@
 import type { CombinedSettings } from 'contexts/settings';
 import {
+  DEFAULT_EXTENSIONS_APP_ICON,
+  type ExtensionsApp,
+} from 'extensions/extensionsApps';
+import {
   EXTENSIONS_ATW_PATH,
   EXTENSIONS_MYSQL_BACKUPS_PATH,
+  EXTENSIONS_PATH,
   OM_PATH,
   PMM_NEW_NAV_GRAFANA_PATH,
 } from 'lib/constants';
@@ -58,6 +63,30 @@ const build = (overrides: Partial<NavTreeInput> = {}) =>
   });
 
 const ids = (items: NavItem[] = []) => items.map((item) => item.id);
+
+const listedApp = (overrides: Partial<ExtensionsApp>): ExtensionsApp => ({
+  key: 'pg_backups',
+  slug: 'pg-backups',
+  label: 'PostgreSQL Backups',
+  icon: DEFAULT_EXTENSIONS_APP_ICON,
+  order: 10,
+  enabled: true,
+  customUi: false,
+  blockedBy: [],
+  ...overrides,
+});
+
+const LISTED_ATW = listedApp({
+  key: 'atw',
+  slug: 'atw',
+  order: 3,
+  customUi: true,
+});
+const LISTED_MYSQL_BACKUPS = listedApp({
+  key: 'mysql_backups',
+  slug: 'mysql-backups',
+  order: 8,
+});
 
 const findById = (items: NavItem[] = [], id: string) =>
   items.find((item) => item.id === id);
@@ -327,6 +356,68 @@ describe('buildNavTree', () => {
     });
 
     expect(ids(tree)).not.toContain('apps');
+  });
+
+  describe('once the PMM Extensions app list arrives', () => {
+    it('adds the listed apps to Apps, keeping Diagnostics with the analysis tools', () => {
+      const tree = build({
+        extensionsApps: [LISTED_ATW, LISTED_MYSQL_BACKUPS, listedApp({})],
+      });
+      const apps = findById(tree, 'apps')?.children;
+
+      expect(ids(tree)).toContain('extensions-atw');
+      expect(ids(apps)).toEqual([
+        'extensions-mysql-backups',
+        'extensions-pg-backups',
+        'om',
+      ]);
+      expect(findById(apps, 'extensions-pg-backups')).toMatchObject({
+        text: 'PostgreSQL Backups',
+        url: `${EXTENSIONS_PATH}/pg-backups`,
+      });
+    });
+
+    it('leaves out the apps the list reports as disabled, Diagnostics included', () => {
+      const tree = build({
+        extensionsApps: [
+          { ...LISTED_ATW, enabled: false },
+          LISTED_MYSQL_BACKUPS,
+        ],
+      });
+
+      expect(ids(tree)).not.toContain('extensions-atw');
+      expect(ids(findById(tree, 'apps')?.children)).toEqual([
+        'extensions-mysql-backups',
+        'om',
+      ]);
+    });
+
+    it('drops Apps when the list enables no app and OM is off', () => {
+      const tree = build({
+        settings: { ...SETTINGS, omEnabled: false },
+        extensionsApps: [listedApp({ enabled: false })],
+      });
+
+      expect(ids(tree)).not.toContain('apps');
+    });
+
+    it('withholds the listed apps while PMM Extensions is disabled', () => {
+      const tree = build({
+        settings: { ...SETTINGS, extensionsEnabled: false },
+        extensionsApps: [LISTED_ATW, listedApp({})],
+      });
+
+      expect(ids(tree)).not.toContain('extensions-atw');
+      expect(ids(findById(tree, 'apps')?.children)).toEqual(['om']);
+    });
+
+    it('highlights a listed app on the pages below it', () => {
+      const tree = build({ extensionsApps: [listedApp({})] });
+
+      expect(
+        findActiveNavItem(tree, `${EXTENSIONS_PATH}/pg-backups/backups/123`)?.id
+      ).toBe('extensions-pg-backups');
+    });
   });
 
   it('offers a quick add only on Services, since nodes come with services', () => {

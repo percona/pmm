@@ -521,7 +521,7 @@ export const NAV_EXPLORE_METRICS: NavItem = {
 // PMM Extensions apps
 //
 // They are a technical preview.
-const TECH_PREVIEW: Pick<NavItem, 'badge' | 'badgeAlwaysVisible'> = {
+export const TECH_PREVIEW: Pick<NavItem, 'badge' | 'badgeAlwaysVisible'> = {
   badge: createElement(PreviewChip, { level: 'tech' }),
   badgeAlwaysVisible: true,
 };
@@ -947,3 +947,17 @@ export const NAV_EXTENSIONS_MYSQL_BACKUPS: NavItem = {
   matches: ['*'],
   ...TECH_PREVIEW,
 };
+
+// Apps with a dedicated route keep their own entry; the side-car's list decides
+// only whether they show and where. Keyed by app key.
+export const NAV_EXTENSIONS_DEDICATED_APPS: Record<string, NavItem> = {
+  atw: NAV_DIAGNOSTICS,
+  mysql_backups: NAV_EXTENSIONS_MYSQL_BACKUPS,
+};
+
+// Shown while the app list loads or when it cannot be fetched, in the list's
+// own order (by `nav_order`), so the menu does not reorder when it arrives.
+export const NAV_EXTENSIONS_FALLBACK_APPS: NavItem[] = [
+  NAV_DIAGNOSTICS,
+  NAV_EXTENSIONS_MYSQL_BACKUPS,
+];

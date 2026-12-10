@@ -12,6 +12,7 @@ import { useLocalStorage } from 'hooks/utils/useLocalStorage';
 import { useHaInfo } from 'hooks/api/useHA';
 import { useAuth } from 'contexts/auth';
 import { ServiceType } from 'types/services.types';
+import { useExtensionsApps } from 'hooks/api/useExtensionsApps';
 import { buildNavTree } from './navigation.tree';
 
 export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
@@ -32,6 +33,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
   const { data: haInfo } = useHaInfo({
     enabled: !!user,
   });
+  const { data: extensionsApps } = useExtensionsApps();
 
   const navTree = useMemo<NavItem[]>(
     () =>
@@ -50,6 +52,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
         versionInfo,
         colorMode,
         toggleColorMode,
+        extensionsApps,
       }),
     [
       user,
@@ -63,6 +66,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
       versionInfo,
       colorMode,
       toggleColorMode,
+      extensionsApps,
     ]
   );
 

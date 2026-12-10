@@ -34,12 +34,19 @@ import {
   NAV_ALERTS_GROUPS,
   NAV_HIGH_AVAILABILITY,
   NAV_ACCESS_CONTROL,
+  NAV_EXTENSIONS_DEDICATED_APPS,
+  NAV_EXTENSIONS_FALLBACK_APPS,
+  TECH_PREVIEW,
 } from './navigation.constants';
 import { CombinedSettings } from 'contexts/settings';
 import { GetUpdatesResponse, UpdateStatus } from 'types/updates.types';
 import { HighAvailabilityIcon } from 'components/ha-icon';
 import { HighAvailabilityBadge } from 'components/ha-badge';
 import { HAInfo } from 'types/ha.types';
+import {
+  type ExtensionsApp,
+  extensionsAppPath,
+} from 'extensions/extensionsApps';
 
 export const addAlerting = (
   alertingEnabled = false,
@@ -205,3 +212,36 @@ export const addHighAvailability = ({ health, namespace }: HAInfo): NavItem => {
 
   return item;
 };
+
+const toExtensionsAppNavItems = (app: ExtensionsApp): NavItem[] => {
+  if (!app.enabled) {
+    return [];
+  }
+
+  const dedicated = NAV_EXTENSIONS_DEDICATED_APPS[app.key];
+
+  if (dedicated) {
+    return [dedicated];
+  }
+
+  // A custom page needs a dedicated route; the generic one cannot render it.
+  if (app.customUi) {
+    return [];
+  }
+
+  return [
+    {
+      id: `extensions-${app.slug}`,
+      text: app.label,
+      url: extensionsAppPath(app.slug),
+      matches: ['*'],
+      ...TECH_PREVIEW,
+    },
+  ];
+};
+
+// The PMM Extensions entries, from the side-car's app list (already in nav order).
+// Until the list arrives, or when it cannot be fetched, `apps` is undefined and
+// the apps with a dedicated route stand in for it.
+export const addExtensionsApps = (apps?: ExtensionsApp[]): NavItem[] =>
+  apps ? apps.flatMap(toExtensionsAppNavItems) : NAV_EXTENSIONS_FALLBACK_APPS;

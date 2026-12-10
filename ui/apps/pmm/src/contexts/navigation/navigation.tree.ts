@@ -1,6 +1,7 @@
 import type { ColorMode } from '@pmm/shared';
 import type { CombinedSettings } from 'contexts/settings';
 import { PMM_NEW_NAV_GRAFANA_PATH } from 'lib/constants';
+import type { ExtensionsApp } from 'extensions/extensionsApps';
 import type { DashboardFolder } from 'types/folders.types';
 import type { HAInfo } from 'types/ha.types';
 import type { NavItem } from 'types/navigation.types';
@@ -14,7 +15,6 @@ import {
   NAV_DIAGNOSTICS,
   NAV_EXPLORE,
   NAV_EXPLORE_METRICS,
-  NAV_EXTENSIONS_MYSQL_BACKUPS,
   NAV_FOLDER_MAP,
   NAV_HELP,
   NAV_INVENTORY,
@@ -36,6 +36,7 @@ import {
   addAlerting,
   addConfiguration,
   addDashboards,
+  addExtensionsApps,
   addHighAvailability,
 } from './navigation.utils';
 
@@ -81,6 +82,7 @@ export interface NavTreeInput {
   versionInfo?: GetUpdatesResponse;
   colorMode: ColorMode;
   toggleColorMode: () => void;
+  extensionsApps?: ExtensionsApp[];
 }
 
 // A section label is listed only above at least one entry.
@@ -99,6 +101,7 @@ export const buildNavTree = ({
   versionInfo,
   colorMode,
   toggleColorMode,
+  extensionsApps,
 }: NavTreeInput): NavItem[] => {
   const extensions = !!user && !!settings?.extensionsEnabled;
 
@@ -134,15 +137,14 @@ export const buildNavTree = ({
     }
   }
 
-  if (extensions) {
+  // Diagnostics is listed with the analysis tools, every other app under Apps.
+  const extensionsItems = extensions ? addExtensionsApps(extensionsApps) : [];
+
+  if (extensionsItems.includes(NAV_DIAGNOSTICS)) {
     analysis.push(NAV_DIAGNOSTICS);
   }
 
-  const apps: NavItem[] = [];
-
-  if (extensions) {
-    apps.push(NAV_EXTENSIONS_MYSQL_BACKUPS);
-  }
+  const apps = extensionsItems.filter((item) => item !== NAV_DIAGNOSTICS);
 
   // OM is served by pmm-managed, so it is not gated with PMM Extensions: any
   // signed-in user while the switch is on. Actions inside are admin-only.

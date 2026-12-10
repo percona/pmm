@@ -12,6 +12,8 @@ PMM Apps extend PMM with database management capabilities. They enable you to ru
 
 More operations and database types will be added in future releases.
 
+The main menu follows PMM Extensions: it lists each app that is enabled there, so an app you disable in PMM Extensions leaves the menu. Support diagnostics is listed as **Diagnostics** in the **Analyze** section, and every other app under **Apps**. If PMM can't reach PMM Extensions when it loads, the menu still shows **Diagnostics** and **MySQL Backups**.
+
 ## Get started
 
 To enable the available apps and the **Apps** menu, [deploy PMM Extensions](deploy-pmm-extensions.md).

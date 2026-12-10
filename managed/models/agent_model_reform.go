@@ -45,6 +45,7 @@ func (v *agentTableType) Columns() []string {
 		"process_exec_path",
 		"is_connected",
 		"status_message",
+		"connection_id",
 		"username",
 		"password",
 		"agent_password",
@@ -101,6 +102,7 @@ var AgentTable = &agentTableType{
 			{Name: "ProcessExecPath", Type: "*string", Column: "process_exec_path"},
 			{Name: "IsConnected", Type: "bool", Column: "is_connected"},
 			{Name: "StatusMessage", Type: "*string", Column: "status_message"},
+			{Name: "ConnectionID", Type: "*string", Column: "connection_id"},
 			{Name: "Username", Type: "*AgentUsername", Column: "username"},
 			{Name: "Password", Type: "*AgentPassword", Column: "password"},
 			{Name: "AgentPassword", Type: "*AgentAgentPassword", Column: "agent_password"},
@@ -124,7 +126,7 @@ var AgentTable = &agentTableType{
 
 // String returns a string representation of this struct or record.
 func (s Agent) String() string {
-	res := make([]string, 32)
+	res := make([]string, 33)
 	res[0] = "AgentID: " + reform.Inspect(s.AgentID, true)
 	res[1] = "AgentType: " + reform.Inspect(s.AgentType, true)
 	res[2] = "RunsOnNodeID: " + reform.Inspect(s.RunsOnNodeID, true)
@@ -142,21 +144,22 @@ func (s Agent) String() string {
 	res[14] = "ProcessExecPath: " + reform.Inspect(s.ProcessExecPath, true)
 	res[15] = "IsConnected: " + reform.Inspect(s.IsConnected, true)
 	res[16] = "StatusMessage: " + reform.Inspect(s.StatusMessage, true)
-	res[17] = "Username: " + reform.Inspect(s.Username, true)
-	res[18] = "Password: " + reform.Inspect(s.Password, true)
-	res[19] = "AgentPassword: " + reform.Inspect(s.AgentPassword, true)
-	res[20] = "TLS: " + reform.Inspect(s.TLS, true)
-	res[21] = "TLSSkipVerify: " + reform.Inspect(s.TLSSkipVerify, true)
-	res[22] = "LogLevel: " + reform.Inspect(s.LogLevel, true)
-	res[23] = "ExporterOptions: " + reform.Inspect(s.ExporterOptions, true)
-	res[24] = "QANOptions: " + reform.Inspect(s.QANOptions, true)
-	res[25] = "RTAOptions: " + reform.Inspect(s.RTAOptions, true)
-	res[26] = "AWSOptions: " + reform.Inspect(s.AWSOptions, true)
-	res[27] = "AzureOptions: " + reform.Inspect(s.AzureOptions, true)
-	res[28] = "MongoDBOptions: " + reform.Inspect(s.MongoDBOptions, true)
-	res[29] = "MySQLOptions: " + reform.Inspect(s.MySQLOptions, true)
-	res[30] = "PostgreSQLOptions: " + reform.Inspect(s.PostgreSQLOptions, true)
-	res[31] = "ValkeyOptions: " + reform.Inspect(s.ValkeyOptions, true)
+	res[17] = "ConnectionID: " + reform.Inspect(s.ConnectionID, true)
+	res[18] = "Username: " + reform.Inspect(s.Username, true)
+	res[19] = "Password: " + reform.Inspect(s.Password, true)
+	res[20] = "AgentPassword: " + reform.Inspect(s.AgentPassword, true)
+	res[21] = "TLS: " + reform.Inspect(s.TLS, true)
+	res[22] = "TLSSkipVerify: " + reform.Inspect(s.TLSSkipVerify, true)
+	res[23] = "LogLevel: " + reform.Inspect(s.LogLevel, true)
+	res[24] = "ExporterOptions: " + reform.Inspect(s.ExporterOptions, true)
+	res[25] = "QANOptions: " + reform.Inspect(s.QANOptions, true)
+	res[26] = "RTAOptions: " + reform.Inspect(s.RTAOptions, true)
+	res[27] = "AWSOptions: " + reform.Inspect(s.AWSOptions, true)
+	res[28] = "AzureOptions: " + reform.Inspect(s.AzureOptions, true)
+	res[29] = "MongoDBOptions: " + reform.Inspect(s.MongoDBOptions, true)
+	res[30] = "MySQLOptions: " + reform.Inspect(s.MySQLOptions, true)
+	res[31] = "PostgreSQLOptions: " + reform.Inspect(s.PostgreSQLOptions, true)
+	res[32] = "ValkeyOptions: " + reform.Inspect(s.ValkeyOptions, true)
 	return strings.Join(res, ", ")
 }
 
@@ -181,6 +184,7 @@ func (s *Agent) Values() []interface{} {
 		s.ProcessExecPath,
 		s.IsConnected,
 		s.StatusMessage,
+		s.ConnectionID,
 		s.Username,
 		s.Password,
 		s.AgentPassword,
@@ -220,6 +224,7 @@ func (s *Agent) Pointers() []interface{} {
 		&s.ProcessExecPath,
 		&s.IsConnected,
 		&s.StatusMessage,
+		&s.ConnectionID,
 		&s.Username,
 		&s.Password,
 		&s.AgentPassword,

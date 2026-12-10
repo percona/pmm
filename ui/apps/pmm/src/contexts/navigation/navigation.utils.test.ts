@@ -6,12 +6,23 @@ import {
 import { findActiveNavItem } from 'utils/navigation.utils';
 import { ServiceType } from 'types/services.types';
 import { UpdateStatus } from 'types/updates.types';
+import { EXTENSIONS_PATH } from 'lib/constants';
+import { PreviewChip } from 'components/preview-chip';
+import {
+  DEFAULT_EXTENSIONS_APP_ICON,
+  type ExtensionsApp,
+} from 'extensions/extensionsApps';
 import {
   addAlerting,
   addConfiguration,
   addDashboards,
+  addExtensionsApps,
 } from './navigation.utils';
-import { NAV_CONFIGURATION } from './navigation.constants';
+import {
+  NAV_CONFIGURATION,
+  NAV_DIAGNOSTICS,
+  NAV_EXTENSIONS_MYSQL_BACKUPS,
+} from './navigation.constants';
 
 const childIds = (item: ReturnType<typeof addAlerting>) =>
   (item.children || []).map((c) => c.id);
@@ -181,5 +192,102 @@ describe('addDashboards', () => {
     const dashboards = addDashboards([ServiceType.proxysql], TEST_USER_ADMIN);
 
     expect(findActiveNavItem(dashboards, pathname)?.id).toBe(id);
+  });
+});
+
+const extensionsApp = (overrides: Partial<ExtensionsApp>): ExtensionsApp => ({
+  key: 'pg_backups',
+  slug: 'pg-backups',
+  label: 'PostgreSQL Backups',
+  icon: DEFAULT_EXTENSIONS_APP_ICON,
+  order: 10,
+  enabled: true,
+  customUi: false,
+  blockedBy: [],
+  ...overrides,
+});
+
+const LISTED_ATW = extensionsApp({
+  key: 'atw',
+  slug: 'atw',
+  label: 'ATW',
+  order: 3,
+  customUi: true,
+});
+const LISTED_MYSQL_BACKUPS = extensionsApp({
+  key: 'mysql_backups',
+  slug: 'mysql-backups',
+  label: 'MySQL backups',
+  order: 8,
+});
+
+const itemIds = (items: ReturnType<typeof addExtensionsApps>) =>
+  items.map((item) => item.id);
+
+describe('addExtensionsApps', () => {
+  it('shows the apps with a dedicated route until the app list arrives', () => {
+    expect(addExtensionsApps()).toEqual([
+      NAV_DIAGNOSTICS,
+      NAV_EXTENSIONS_MYSQL_BACKUPS,
+    ]);
+  });
+
+  it('adds a listed schema-driven app under its slug, as a tech preview', () => {
+    expect(addExtensionsApps([extensionsApp({})])).toEqual([
+      {
+        id: 'extensions-pg-backups',
+        text: 'PostgreSQL Backups',
+        url: `${EXTENSIONS_PATH}/pg-backups`,
+        matches: ['*'],
+        badgeAlwaysVisible: true,
+        badge: expect.objectContaining({
+          type: PreviewChip,
+          props: { level: 'tech' },
+        }),
+      },
+    ]);
+  });
+
+  it('follows the order of the list', () => {
+    const items = addExtensionsApps([
+      LISTED_ATW,
+      LISTED_MYSQL_BACKUPS,
+      extensionsApp({}),
+    ]);
+
+    expect(itemIds(items)).toEqual([
+      'extensions-atw',
+      'extensions-mysql-backups',
+      'extensions-pg-backups',
+    ]);
+  });
+
+  it('keeps the entry of an app with a dedicated route', () => {
+    const [atw, mysqlBackups] = addExtensionsApps([
+      LISTED_ATW,
+      LISTED_MYSQL_BACKUPS,
+    ]);
+
+    expect(atw).toBe(NAV_DIAGNOSTICS);
+    expect(mysqlBackups).toBe(NAV_EXTENSIONS_MYSQL_BACKUPS);
+  });
+
+  it('drops a disabled app, including one with a dedicated route', () => {
+    const items = addExtensionsApps([
+      { ...LISTED_ATW, enabled: false },
+      LISTED_MYSQL_BACKUPS,
+      extensionsApp({ enabled: false }),
+    ]);
+
+    expect(itemIds(items)).toEqual(['extensions-mysql-backups']);
+  });
+
+  it('drops a custom-page app that has no dedicated route', () => {
+    const items = addExtensionsApps([
+      LISTED_MYSQL_BACKUPS,
+      extensionsApp({ customUi: true }),
+    ]);
+
+    expect(itemIds(items)).toEqual(['extensions-mysql-backups']);
   });
 });
