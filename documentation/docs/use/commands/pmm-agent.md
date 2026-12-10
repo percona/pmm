@@ -137,6 +137,16 @@ To authenticate with a service account token:
 
 The configuration file stores this token in plain text. To protect it, [encrypt the PMM Client configuration file](../../admin/security/client_config_encryption.md).
 
+You can't edit an encrypted configuration file. To change its token, run `pmm-agent setup` with the key instead. It writes the token to the file without registering the node again, and reloads `pmm-agent`:
+
+```sh
+pmm-agent setup --config-file=/usr/local/percona/pmm/config/pmm-agent.yaml \
+  --config-file-key-file=<path-to-key> --skip-registration \
+  --server-username=service_token --server-password=<your-service-account-token>
+```
+
+If the key has a password, also pass it with `--config-file-key-password`.
+
 ## Install PMM Client files in a custom location
 
 By default, PMM Client keeps its exporters and tools in `/usr/local/percona/pmm`, which needs root permissions. To run PMM Client without root, or to keep its files somewhere else, set a different base path when you register `pmm-agent`. All exporters and tools then use that path.
