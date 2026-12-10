@@ -4386,6 +4386,7 @@ func (x *TriggerHostBootstrapResponse) GetGeneratedAdminPassword() string {
 	return ""
 }
 
+// CheckReplicaSetNameRequest names the replica set an install would create, with the labels it would carry.
 type CheckReplicaSetNameRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The environment label the install would carry; empty for none.
@@ -4449,6 +4450,7 @@ func (x *CheckReplicaSetNameRequest) GetReplicaSetName() string {
 	return ""
 }
 
+// CheckReplicaSetNameResponse says whether TriggerHostBootstrap would refuse the name.
 type CheckReplicaSetNameResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Why TriggerHostBootstrap would refuse the name, or unset when it would not.

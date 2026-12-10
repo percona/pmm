@@ -139,7 +139,11 @@ const countsAsFailing = (row: OmHostRow) =>
  * is not a place a fresh install can safely target, but it is also not one PMM is
  * monitoring — grouping it with `has_service` would hide it from both filters.
  */
-function matchesHostFilter(row: OmHostRow, filter: HostFilter): boolean {
+function matchesHostFilter(
+  row: OmHostRow,
+  filter: HostFilter,
+  busy: boolean
+): boolean {
   if (filter === 'all') {
     return true;
   }
@@ -147,7 +151,7 @@ function matchesHostFilter(row: OmHostRow, filter: HostFilter): boolean {
     return countsAsFailing(row);
   }
   if (filter === 'ready') {
-    return row.automation_eligible;
+    return row.automation_eligible && !busy;
   }
   const monitored = row.database_state === 'has_service';
   return filter === 'monitored' ? monitored : !monitored;
@@ -837,7 +841,7 @@ export const NodesPage = () => {
   const [forgetting, setForgetting] = useState<OmHostRow[]>([]);
   const { enqueueSnackbar } = useSnackbar();
   // In the URL rather than in state, so another page can link straight to a filtered
-  // view (Automations' Install MongoDB opens this page on `unmonitored`).
+  // view (Automations' Install MongoDB opens this page on `ready`).
   const [searchParams, setSearchParams] = useSearchParams();
   const hostFilter = parseHostFilter(searchParams.get('filter'));
   const setHostFilter = (next: HostFilter) => {
@@ -885,8 +889,15 @@ export const NodesPage = () => {
   // Filtered for the table only — the counts below stay whole-estate so switching
   // filters does not make the headline numbers look like they changed too.
   const filteredRows = useMemo(
-    () => rows.filter((row) => matchesHostFilter(row, hostFilter)),
-    [rows, hostFilter]
+    () =>
+      rows.filter((row) =>
+        matchesHostFilter(
+          row,
+          hostFilter,
+          Boolean(row.executor_host && busyExecutorHosts.has(row.executor_host))
+        )
+      ),
+    [rows, hostFilter, busyExecutorHosts]
   );
   // Only the selected rows that are currently visible: a selection made under one
   // filter should not let a bulk action reach into rows the reader cannot see.

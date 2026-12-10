@@ -415,8 +415,7 @@ func (s *Service) TriggerInventoryRefresh(ctx context.Context, req *omv1.Trigger
 	return response, nil
 }
 
-// memberConfigViolations checks per-member settings against node_ids and the rules rs.initiate() enforces,
-// so a set it would refuse fails here rather than minutes into a run, naming each node as names does.
+// memberConfigViolations lists the member settings rs.initiate() would refuse, and any set for a host outside node_ids.
 func memberConfigViolations(nodeIDs, names []string, memberConfigs map[string]*omv1.BootstrapMemberConfig) []string {
 	var violations []string
 	for _, nodeID := range slices.Sorted(maps.Keys(memberConfigs)) {
@@ -564,8 +563,7 @@ func executorReason(host extensionsHost, executor *omv1.InventoryExecutor) strin
 	return ""
 }
 
-// hostNotReadyReasons returns why an install on this node would fail (hostNotATargetReasons says why it must not be tried),
-// and whether those reasons are properties of the node rather than faults.
+// hostNotReadyReasons returns why an install on this node would fail, and whether those reasons are properties of the node.
 func hostNotReadyReasons(
 	host extensionsHost,
 	node pmmNodeFacts,

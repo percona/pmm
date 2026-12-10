@@ -51,7 +51,7 @@ describe('useReplicaSetNameCheck', () => {
     fetchMock.mockClear();
   });
 
-  it('asks about the name, environment and cluster once typing pauses', async () => {
+  it('asks about the name, environment and cluster', async () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const { result } = renderHook(

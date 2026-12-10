@@ -602,6 +602,7 @@ describe('BootstrapPage security posture', () => {
 
   afterEach(() => {
     triggerCalls.length = 0;
+    nameCheckState.calls.length = 0;
   });
 
   it('defaults to each node binding its own address, and warns about neither', () => {
@@ -872,7 +873,6 @@ describe('BootstrapPage configure guidance', () => {
     typeInto(/Replica set name/, 'rs 0');
 
     expect(nameCheckState.calls.at(-1)?.enabled).toBe(false);
-    nameCheckState.calls.length = 0;
   });
 
   it('offers only the supported versions, with 7.0 selected', () => {

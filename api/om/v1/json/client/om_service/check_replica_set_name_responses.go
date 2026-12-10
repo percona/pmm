@@ -413,7 +413,7 @@ func (o *CheckReplicaSetNameDefaultBodyDetailsItems0) UnmarshalBinary(b []byte) 
 }
 
 /*
-CheckReplicaSetNameOKBody check replica set name OK body
+CheckReplicaSetNameOKBody CheckReplicaSetNameResponse says whether TriggerHostBootstrap would refuse the name.
 swagger:model CheckReplicaSetNameOKBody
 */
 type CheckReplicaSetNameOKBody struct {

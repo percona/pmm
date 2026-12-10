@@ -2219,6 +2219,8 @@ func TestTriggerHostBootstrap(t *testing.T) {
 			})
 
 		assert.Equal(t, codes.Internal, status.Code(err))
+		assert.Equal(t, "failed to store the run's credentials, so the run has been cancelled: failed to insert OM bootstrap secret: "+
+			`pq: duplicate key value violates unique constraint "om_bootstrap_secrets_pkey" (23505)`, status.Convert(err).Message())
 		require.Len(t, stub.calls, 3)
 		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[2].path)
 	})
@@ -2358,7 +2360,6 @@ func TestTriggerHostBootstrapPreconditions(t *testing.T) {
 		assert.Contains(t, message, "the last scan found no package manager on this node")
 	})
 
-	// PMM Extensions' copy of the services lags PMM's own by up to one sync.
 	// A name check that cannot finish is one more problem, not a reason to drop the others.
 	t.Run("reports a name check it could not finish beside every other problem", func(t *testing.T) {
 		t.Parallel()
@@ -2523,6 +2524,8 @@ func TestCheckReplicaSetName(t *testing.T) {
 			"Replica set name rs-undo is already used in this environment and cluster by an install that is being " +
 				"rolled back. Choose another name.",
 		},
+		{"a running install in another environment", "staging", "", "rs-new", ""},
+		{"an unregistered install in another cluster", "prod", "orders", "rs-done", ""},
 		{"an install PMM has not registered once the registration window has passed", "prod", "payments", "rs-stuck", ""},
 		{"an install PMM has registered is judged by its services instead", "prod", "", "rs-moved", ""},
 		{"an install that failed", "prod", "", "rs-failed", ""},
@@ -2548,6 +2551,7 @@ func TestCheckReplicaSetName(t *testing.T) {
 		_, err := svc.CheckReplicaSetName(callerContext(t), &omv1.CheckReplicaSetNameRequest{ReplicaSetName: "rs0"})
 
 		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+		assert.Equal(t, extensionsNotConfigured, status.Convert(err).Message())
 	})
 }
 

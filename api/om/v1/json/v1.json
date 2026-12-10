@@ -2233,6 +2233,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
+              "description": "CheckReplicaSetNameResponse says whether TriggerHostBootstrap would refuse the name.",
               "type": "object",
               "properties": {
                 "in_use": {

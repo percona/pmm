@@ -995,6 +995,7 @@ message TriggerHostBootstrapResponse {
   string generated_admin_password = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
 }
 
+// CheckReplicaSetNameRequest names the replica set an install would create, with the labels it would carry.
 message CheckReplicaSetNameRequest {
   // The environment label the install would carry; empty for none.
   string environment = 1;
@@ -1008,6 +1009,7 @@ message CheckReplicaSetNameRequest {
   }];
 }
 
+// CheckReplicaSetNameResponse says whether TriggerHostBootstrap would refuse the name.
 message CheckReplicaSetNameResponse {
   // Why TriggerHostBootstrap would refuse the name, or unset when it would not.
   optional string in_use = 1;
