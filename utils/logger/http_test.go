@@ -47,6 +47,12 @@ func TestRedactHTTPDump(t *testing.T) {
 	assert.Equal(t, want, string(RedactHTTPDump([]byte(dump))))
 }
 
+func TestRedactHTTPDumpEmpty(t *testing.T) {
+	t.Parallel()
+
+	assert.Empty(t, RedactHTTPDump(nil))
+}
+
 func TestRedactHTTPDumpJSONBody(t *testing.T) {
 	t.Parallel()
 
