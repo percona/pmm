@@ -20,9 +20,14 @@ import (
 	"slices"
 )
 
-var credentialHeaderRE = regexp.MustCompile(`(?im)^((?:proxy-)?authorization|cookie|set-cookie):[^\r\n]*`)
+var (
+	credentialHeaderRE = regexp.MustCompile(`(?im)^((?:proxy-)?authorization|cookie|set-cookie):[^\r\n]*`)
+	// Matches a JSON string field whose name contains key, password, token or secret, such as Grafana's service token "key".
+	credentialFieldRE = regexp.MustCompile(`(?i)("[^"]*(?:key|password|token|secret)[^"]*"\s*:\s*)"(?:[^"\\]|\\.)*"`)
+)
 
-// RedactHTTPDump hides the credential headers of an HTTP request or response dumped by net/http/httputil, leaving its body as is.
+// RedactHTTPDump hides the credential headers, and the JSON body fields named like credentials,
+// of an HTTP request or response dumped by net/http/httputil.
 func RedactHTTPDump(dump []byte) []byte {
 	separator := []byte("\r\n\r\n")
 	head, body, hasBody := bytes.Cut(dump, separator)
@@ -30,5 +35,6 @@ func RedactHTTPDump(dump []byte) []byte {
 	if !hasBody {
 		return head
 	}
+	body = credentialFieldRE.ReplaceAll(body, []byte(`${1}"`+maskedString+`"`))
 	return slices.Concat(head, separator, body)
 }

@@ -46,3 +46,18 @@ func TestRedactHTTPDump(t *testing.T) {
 
 	assert.Equal(t, want, string(RedactHTTPDump([]byte(dump))))
 }
+
+func TestRedactHTTPDumpJSONBody(t *testing.T) {
+	t.Parallel()
+
+	dump := "HTTP/1.1 200 OK\r\n" +
+		"Content-Type: application/json\r\n" +
+		"\r\n" +
+		`{"id":1,"name":"pmm-agent-node","key":"glsa_secret","Password" : "pass\"word","api_token":"tok","clientSecret":"sec","count":2}`
+	want := "HTTP/1.1 200 OK\r\n" +
+		"Content-Type: application/json\r\n" +
+		"\r\n" +
+		`{"id":1,"name":"pmm-agent-node","key":"***REDACTED***","Password" : "***REDACTED***","api_token":"***REDACTED***","clientSecret":"***REDACTED***","count":2}`
+
+	assert.Equal(t, want, string(RedactHTTPDump([]byte(dump))))
+}

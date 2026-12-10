@@ -42,7 +42,7 @@ func TestLoggerRedactsCredentials(t *testing.T) {
 			ProtoMajor: 1,
 			ProtoMinor: 1,
 			Header:     http.Header{"Set-Cookie": {"grafana_session=rotated-secret"}},
-			Body:       io.NopCloser(strings.NewReader("ok")),
+			Body:       io.NopCloser(strings.NewReader(`{"id":1,"name":"pmm-agent-node","key":"glsa_token-secret"}`)),
 			Request:    req,
 		}, nil
 	}), func(format string, v ...any) {
@@ -60,7 +60,8 @@ func TestLoggerRedactsCredentials(t *testing.T) {
 
 	assert.Contains(t, logged.String(), "Authorization: ***REDACTED***")
 	assert.Contains(t, logged.String(), "Set-Cookie: ***REDACTED***")
-	for _, secret := range []string{"YWRtaW46YmFzaWMtc2VjcmV0", "session-secret", "rotated-secret"} {
+	assert.Contains(t, logged.String(), `"key":"***REDACTED***"`)
+	for _, secret := range []string{"YWRtaW46YmFzaWMtc2VjcmV0", "session-secret", "rotated-secret", "glsa_token-secret"} {
 		assert.NotContains(t, logged.String(), secret)
 	}
 }
