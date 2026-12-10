@@ -2,13 +2,13 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { AdreChatStreamOptions } from 'api/adre';
 import { mapServerRowsToChat, useAdreChat } from './useAdreChat';
 
-const { listAdreConversations, getAdreMessages, adreChatStream } = vi.hoisted(
-  () => ({
+const { listAdreConversations, getAdreMessages, adreChatStream, enqueueSnackbar } =
+  vi.hoisted(() => ({
     listAdreConversations: vi.fn(),
     getAdreMessages: vi.fn(),
     adreChatStream: vi.fn(),
-  })
-);
+    enqueueSnackbar: vi.fn(),
+  }));
 
 vi.mock('api/adre', async (importOriginal) => ({
   ...(await importOriginal<typeof import('api/adre')>()),
@@ -21,8 +21,9 @@ vi.mock('hooks/api/useAdre', () => ({
   useAdreSettings: () => ({ data: { enabled: true } }),
 }));
 
+// notistack's enqueueSnackbar is stable; a new one per render would rerun the hook's effects without end.
 vi.mock('notistack', () => ({
-  useSnackbar: () => ({ enqueueSnackbar: vi.fn() }),
+  useSnackbar: () => ({ enqueueSnackbar }),
 }));
 
 describe('useAdreChat', () => {
@@ -52,6 +53,8 @@ describe('useAdreChat', () => {
     );
     const { result } = renderHook(() => useAdreChat());
     await waitFor(() => expect(result.current.conversationId).toBe(5));
+    await waitFor(() => expect(getAdreMessages).toHaveBeenCalled());
+    await act(async () => {});
 
     act(() => {
       void result.current.handleSend('Why is the replica lagging?');
@@ -63,8 +66,9 @@ describe('useAdreChat', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.chatError).toBeNull();
-    const last = result.current.history[result.current.history.length - 1];
-    expect(last.role).toBe('assistant');
+    expect(enqueueSnackbar).not.toHaveBeenCalled();
+    expect(result.current.history.map((m) => m.role)).toEqual(['user', 'assistant']);
+    const last = result.current.history[1];
     expect(last.content).toBe('_Stopped before the answer was finished._');
     expect(last.progressSteps).toEqual([
       expect.objectContaining({
