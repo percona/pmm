@@ -39,7 +39,7 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-15283](https://perconadev.atlassian.net/browse/PMM-15283): [Real-time Query Analytics](../use/qan/QAN-realtime-analytics-mysql.md) now works with MySQL, Percona Server for MySQL and MariaDB services, so you can see the statements running right now and find the transaction that's holding a lock they're waiting for. For MongoDB services, RTA now shows elapsed times under 10 seconds with millisecond precision, for example `1.500 s`, and the sessions list has a new **Technology** column.
 - [PMM-15948](https://perconadev.atlassian.net/browse/PMM-15948): The **Apps** menu now lists the apps that are enabled in PMM Extensions, so a new app can appear in PMM without a PMM upgrade, and an app you disable in PMM Extensions leaves the menu. Opening a disabled app's page tells you that it's disabled. For details, see [Database management apps](../apps/index.md).
 
-- [PMM-12362](https://perconadev.atlassian.net/browse/PMM-12362): PMM Client from RPM or DEB packages no longer runs as `root`, so a security flaw in PMM Client can't give an attacker full control of your hosts. After you upgrade, some features stop working until you [give PMM Client access to them](../install-pmm/install-pmm-client/service-permissions.md#features-that-need-more-access), such as Query Analytics from the MySQL slow query log, MySQL backups and MongoDB Operations.
+- [PMM-12362](https://perconadev.atlassian.net/browse/PMM-12362): PMM Client from RPM or DEB packages no longer runs as `root`, so a security flaw in PMM Client can't give an attacker full control of your hosts. Some features need more access after the upgrade, see [Breaking changes](#breaking-changes).
 
 ## ✅ Fixed issues
 
@@ -55,6 +55,16 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed the **Queued Operations** and **Reads & Writes** panels on the [MongoDB Router Summary](../reference/dashboards/dashboard-mongodb-router-summary.md) dashboard showing no data for mongos routers on MongoDB 8.1 and later. On these versions, the panels now show the operations queued and running at the router's normal-priority ingress admission queue.
 
 ## 🔶 Known issues
+
+## ⚠️ Breaking changes {% raw %}{#breaking-changes}{% endraw %}
+
+Check these changes before you upgrade. Some need you to do something first, and others change how PMM works afterwards.
+
+=== "Before you upgrade"
+
+    Do these first, so that PMM starts and works as expected after the upgrade:
+
+    - **PMM Client no longer runs as `root`:** if you installed it from RPM or DEB packages, some features stop working until you [give PMM Client access to them](../install-pmm/install-pmm-client/service-permissions.md#features-that-need-more-access), such as Query Analytics from the MySQL slow query log, MySQL backups and MongoDB Operations.
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 
