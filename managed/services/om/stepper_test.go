@@ -544,50 +544,64 @@ func TestCompleteSucceededRun(t *testing.T) {
 	})
 
 	t.Run("looks again after an outage that outlasted the window before recording what it could not register", func(t *testing.T) {
-		db := storeTestDB(t)
-		node00, _ := registerTestNode(t, db, "node00")
-		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
-			RunID:           "run-abc",
-			MongoDBUsername: "admin",
-			MongoDBPassword: "secret",
-			KeyFile:         "keyfile-content",
-		}))
+		for _, tc := range []struct {
+			name          string
+			tickedThrough bool
+		}{
+			{name: "after a restart"},
+			{name: "while the stepper kept ticking", tickedThrough: true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				db := storeTestDB(t)
+				node00, _ := registerTestNode(t, db, "node00")
+				require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+					RunID:           "run-abc",
+					MongoDBUsername: "admin",
+					MongoDBPassword: "secret",
+					KeyFile:         "keyfile-content",
+				}))
 
-		stub := newSEPStub(t, http.StatusOK,
-			fmt.Sprintf(`{"items": [{"node_id": %q, "executor_host": "node00", "services": []}], "total": 1, "offset": 0, "limit": 200}`, node00))
-		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
-			WithProbeSource(stub.server.URL, "test-token")
-		run := &extensionsBootstrapRun{
-			ID:             "run-abc",
-			Status:         bootstrapRunSucceeded,
-			ReplicaSetName: "rs-test",
-			Port:           27017,
-			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
+				stub := newSEPStub(t, http.StatusOK,
+					fmt.Sprintf(`{"items": [{"node_id": %q, "executor_host": "node00", "services": []}], "total": 1, "offset": 0, "limit": 200}`, node00))
+				svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+					WithProbeSource(stub.server.URL, "test-token")
+				run := &extensionsBootstrapRun{
+					ID:             "run-abc",
+					Status:         bootstrapRunSucceeded,
+					ReplicaSetName: "rs-test",
+					Port:           27017,
+					Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
+				}
+				require.NoError(t, models.RecordOmBootstrapRunRegistrationCheck(db.Querier, "run-abc", models.OmRegistrationErrors{}))
+				config, err := models.StartOmBootstrapRunRegistration(db.Querier, "run-abc")
+				require.NoError(t, err)
+				beforeOutage := models.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute)
+				config.RegistrationStartedAt = &beforeOutage
+				config.RegistrationCheckedAt = &beforeOutage
+				require.NoError(t, db.Update(config))
+				if tc.tickedThrough {
+					svc.beginTick(beforeOutage)
+					svc.beginTick(models.Now().Add(-bootstrapPollInterval))
+				}
+
+				stepSucceededRun(t, svc, run)
+
+				config, err = models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
+				require.NoError(t, err)
+				assert.Nil(t, config.RegisteredAt, "a check from before the outage cannot settle the run")
+				require.NotNil(t, config.RegistrationCheckedAt)
+				assert.WithinDuration(t, time.Now(), *config.RegistrationCheckedAt, time.Minute)
+
+				stepSucceededRun(t, svc, run)
+
+				config, err = models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
+				require.NoError(t, err)
+				assert.NotNil(t, config.RegisteredAt)
+				assert.Equal(t, models.OmRegistrationErrors{
+					"node00": "This node's MongoDB service isn't showing as monitored yet. If it's missing from PMM Inventory, add it to PMM manually.",
+				}, config.RegistrationErrors)
+			})
 		}
-		require.NoError(t, models.RecordOmBootstrapRunRegistrationCheck(db.Querier, "run-abc", models.OmRegistrationErrors{}))
-		config, err := models.StartOmBootstrapRunRegistration(db.Querier, "run-abc")
-		require.NoError(t, err)
-		beforeOutage := models.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute)
-		config.RegistrationStartedAt = &beforeOutage
-		config.RegistrationCheckedAt = &beforeOutage
-		require.NoError(t, db.Update(config))
-
-		stepSucceededRun(t, svc, run)
-
-		config, err = models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
-		require.NoError(t, err)
-		assert.Nil(t, config.RegisteredAt, "a check from before the outage cannot settle the run")
-		require.NotNil(t, config.RegistrationCheckedAt)
-		assert.WithinDuration(t, time.Now(), *config.RegistrationCheckedAt, time.Minute)
-
-		stepSucceededRun(t, svc, run)
-
-		config, err = models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
-		require.NoError(t, err)
-		assert.NotNil(t, config.RegisteredAt)
-		assert.Equal(t, models.OmRegistrationErrors{
-			"node00": "This node's MongoDB service isn't showing as monitored yet. If it's missing from PMM Inventory, add it to PMM manually.",
-		}, config.RegistrationErrors)
 	})
 
 	t.Run("settles on a check from the previous tick, however long that tick took", func(t *testing.T) {
