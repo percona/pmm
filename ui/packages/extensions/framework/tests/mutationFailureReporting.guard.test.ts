@@ -87,6 +87,10 @@ const REPORTS_ITS_OWN_WAY: Record<string, string> = {
     'inline alert above the header reading the in-place rename / case-reference error',
   'plugins/om/src/NodesPage.tsx':
     'inline Alert rendering the forget and refresh mutation errors',
+  'plugins/om/src/components/ImportDialog.tsx':
+    'in-dialog OmError rendering the trigger, confirm, resume and abandon mutation errors',
+  'plugins/om/src/components/ReleaseDialog.tsx':
+    'in-dialog OmError rendering the trigger, confirm, resume and abandon mutation errors',
   'plugins/om/src/components/ConfigForm.tsx':
     'inline Alert rendering the update and reset mutation errors',
   'plugins/om/src/components/SyncButton.tsx':
