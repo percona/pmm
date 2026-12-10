@@ -1,0 +1,3 @@
+---
+# Node.js that the Prisma CLI runs on; LiteLLM runs the CLI to migrate its schema.
+litellm_node_version: 22.24.0
