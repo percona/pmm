@@ -330,6 +330,10 @@ func (m *Cluster) validate(all bool) error {
 		// no validation rules for Name
 	}
 
+	if m.ProjectId != nil {
+		// no validation rules for ProjectId
+	}
+
 	if len(errors) > 0 {
 		return ClusterMultiError(errors)
 	}
@@ -3042,6 +3046,10 @@ func (m *InventoryService) validate(all bool) error {
 
 	if m.ClusterKind != nil {
 		// no validation rules for ClusterKind
+	}
+
+	if m.ProjectId != nil {
+		// no validation rules for ProjectId
 	}
 
 	if len(errors) > 0 {

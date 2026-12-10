@@ -207,6 +207,8 @@ message Cluster {
   // Whether Operations manages this cluster: at least one observed service is a live
   // member of a managed cluster record. A plain monitored cluster is false.
   bool managed = 6;
+  // The id of the project the managed cluster belongs to; unset for a monitored cluster.
+  optional string project_id = 8;
 }
 
 // Environment represents one monitoring environment.
@@ -529,6 +531,8 @@ message InventoryService {
   optional string cluster_origin = 17;
   // The owning cluster's kind, "replica_set" or "sharded". Unset when om_cluster_id is.
   optional string cluster_kind = 18;
+  // The id of the project the owning managed cluster belongs to, unset when om_cluster_id is.
+  optional string project_id = 20;
 }
 
 // InventoryHost is one machine OM knows about, with the services on it.

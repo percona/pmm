@@ -910,7 +910,9 @@ type Cluster struct {
 	Health ClusterHealth `protobuf:"varint,5,opt,name=health,proto3,enum=om.v1.ClusterHealth" json:"health,omitempty"`
 	// Whether Operations manages this cluster: at least one observed service is a live
 	// member of a managed cluster record. A plain monitored cluster is false.
-	Managed       bool `protobuf:"varint,6,opt,name=managed,proto3" json:"managed,omitempty"`
+	Managed bool `protobuf:"varint,6,opt,name=managed,proto3" json:"managed,omitempty"`
+	// The id of the project the managed cluster belongs to; unset for a monitored cluster.
+	ProjectId     *string `protobuf:"bytes,8,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -985,6 +987,13 @@ func (x *Cluster) GetManaged() bool {
 		return x.Managed
 	}
 	return false
+}
+
+func (x *Cluster) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
+	}
+	return ""
 }
 
 // Environment represents one monitoring environment.
@@ -2296,7 +2305,9 @@ type InventoryService struct {
 	// The owning cluster's origin, "installed" or "imported". Unset when om_cluster_id is.
 	ClusterOrigin *string `protobuf:"bytes,17,opt,name=cluster_origin,json=clusterOrigin,proto3,oneof" json:"cluster_origin,omitempty"`
 	// The owning cluster's kind, "replica_set" or "sharded". Unset when om_cluster_id is.
-	ClusterKind   *string `protobuf:"bytes,18,opt,name=cluster_kind,json=clusterKind,proto3,oneof" json:"cluster_kind,omitempty"`
+	ClusterKind *string `protobuf:"bytes,18,opt,name=cluster_kind,json=clusterKind,proto3,oneof" json:"cluster_kind,omitempty"`
+	// The id of the project the owning managed cluster belongs to, unset when om_cluster_id is.
+	ProjectId     *string `protobuf:"bytes,20,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2453,6 +2464,13 @@ func (x *InventoryService) GetClusterOrigin() string {
 func (x *InventoryService) GetClusterKind() string {
 	if x != nil && x.ClusterKind != nil {
 		return *x.ClusterKind
+	}
+	return ""
+}
+
+func (x *InventoryService) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
 	}
 	return ""
 }
@@ -7927,15 +7945,18 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\f_config_pathB\a\n" +
 	"\x05_argvB\x0e\n" +
 	"\f_observed_atB\r\n" +
-	"\v_last_up_at\"\xdf\x01\n" +
+	"\v_last_up_at\"\x92\x02\n" +
 	"\aCluster\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tH\x00R\x04name\x88\x01\x01\x122\n" +
 	"\bservices\x18\x02 \x03(\v2\x16.om.v1.TopologyServiceR\bservices\x12\x0e\n" +
 	"\x02id\x18\x03 \x01(\tR\x02id\x12&\n" +
 	"\x04type\x18\x04 \x01(\x0e2\x12.om.v1.ClusterTypeR\x04type\x12,\n" +
 	"\x06health\x18\x05 \x01(\x0e2\x14.om.v1.ClusterHealthR\x06health\x12\x18\n" +
-	"\amanaged\x18\x06 \x01(\bR\amanagedB\a\n" +
-	"\x05_name\"f\n" +
+	"\amanaged\x18\x06 \x01(\bR\amanaged\x12\"\n" +
+	"\n" +
+	"project_id\x18\b \x01(\tH\x01R\tprojectId\x88\x01\x01B\a\n" +
+	"\x05_nameB\r\n" +
+	"\v_project_id\"f\n" +
 	"\vEnvironment\x12\x1e\n" +
 	"\benv_name\x18\x01 \x01(\tH\x00R\aenvName\x88\x01\x01\x12*\n" +
 	"\bclusters\x18\x02 \x03(\v2\x0e.om.v1.ClusterR\bclustersB\v\n" +
@@ -8043,7 +8064,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\vlast_run_id\x18\b \x01(\tH\x02R\tlastRunId\x88\x01\x01B\r\n" +
 	"\v_last_errorB\x12\n" +
 	"\x10_last_error_codeB\x0e\n" +
-	"\f_last_run_id\"\x9e\a\n" +
+	"\f_last_run_id\"\xd1\a\n" +
 	"\x10InventoryService\x12\x1d\n" +
 	"\n" +
 	"service_id\x18\x01 \x01(\tR\tserviceId\x12\x17\n" +
@@ -8066,7 +8087,9 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\rom_cluster_id\x18\x10 \x01(\tH\n" +
 	"R\vomClusterId\x88\x01\x01\x12*\n" +
 	"\x0ecluster_origin\x18\x11 \x01(\tH\vR\rclusterOrigin\x88\x01\x01\x12&\n" +
-	"\fcluster_kind\x18\x12 \x01(\tH\fR\vclusterKind\x88\x01\x01B\a\n" +
+	"\fcluster_kind\x18\x12 \x01(\tH\fR\vclusterKind\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"project_id\x18\x14 \x01(\tH\rR\tprojectId\x88\x01\x01B\a\n" +
 	"\x05_portB\a\n" +
 	"\x05_roleB\x14\n" +
 	"\x12_installed_versionB\x12\n" +
@@ -8079,7 +8102,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x10_replication_setB\x10\n" +
 	"\x0e_om_cluster_idB\x11\n" +
 	"\x0f_cluster_originB\x0f\n" +
-	"\r_cluster_kind\"\xfd\x06\n" +
+	"\r_cluster_kindB\r\n" +
+	"\v_project_id\"\xfd\x06\n" +
 	"\rInventoryHost\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +

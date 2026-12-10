@@ -1154,6 +1154,9 @@ type GetInventoryHostOKBodyHostServicesItems0 struct {
 	// The owning cluster's kind, "replica_set" or "sharded". Unset when om_cluster_id is.
 	ClusterKind *string `json:"cluster_kind,omitempty"`
 
+	// The id of the project the owning managed cluster belongs to, unset when om_cluster_id is.
+	ProjectID *string `json:"project_id,omitempty"`
+
 	// freshness
 	Freshness *GetInventoryHostOKBodyHostServicesItems0Freshness `json:"freshness,omitempty"`
 }

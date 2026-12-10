@@ -808,6 +808,9 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0 struct {
 	// Whether Operations manages this cluster: at least one observed service is a live
 	// member of a managed cluster record. A plain monitored cluster is false.
 	Managed bool `json:"managed,omitempty"`
+
+	// The id of the project the managed cluster belongs to; unset for a monitored cluster.
+	ProjectID *string `json:"project_id,omitempty"`
 }
 
 // Validate validates this get topology OK body environments items0 clusters items0
