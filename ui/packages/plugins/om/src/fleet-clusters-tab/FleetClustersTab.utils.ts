@@ -108,7 +108,8 @@ const typeRank = (row: OmClusterRow) => {
 const versionRank = (row: OmClusterRow) =>
   [MIXED_VERSIONS, UNKNOWN_VERSION].indexOf(GROUP_VALUE.versions(row));
 
-const GROUP_ORDER: Record<
+/** The order of the groups, which a sort by the grouping column keeps too. */
+export const GROUP_ORDER: Record<
   GroupingColumn,
   (a: OmClusterRow, b: OmClusterRow) => number
 > = {
