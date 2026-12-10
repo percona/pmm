@@ -237,27 +237,7 @@ const SettingField = ({
   );
 };
 
-/**
- * OM's configuration, as a form.
- *
- * Three rules, each of which is a way for this form to lie:
- *
- * - **Only runtime-changeable fields appear at all.** A field needing a restart would
- *   promise a change it cannot deliver, and showing one read-only beside editable ones
- *   just raises the question of why. `reload === 'SETTING_RELOAD_HOT'` is the filter, and it is what
- *   drops the ones that are not: `FASTAPI_ENV`, which is the framework's rather than
- *   OM's, and `ENABLED`, which PMM sets from its own switch.
- * - **The effective value is shown, never the submitted one.** The form re-reads after
- *   writing and re-seeds from what comes back. Beat runs as a forked side-car process,
- *   and a form that echoed the submission would look identical whether or not the
- *   change reached it.
- * - **Units and costs are stated.** "1800" beside "wedged after" is ambiguous in a way
- *   that matters, and an interval that dispatches a job to every host is an
- *   operational choice rather than a preference.
- *
- * Saved as one batch, because the app applies one: a single bad key rejects all of it
- * and writes nothing, so per-field saves would misrepresent what the API does.
- */
+/** Edits the OM settings that apply without a restart, one tab at a time, and saves every tab's changes in one request. */
 export const ConfigForm = ({
   group,
 }: {
