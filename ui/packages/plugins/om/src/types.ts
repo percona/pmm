@@ -810,6 +810,20 @@ export interface OmInventorySetting {
   has_override: boolean;
   is_advanced: boolean;
   description?: string | null;
+  /** What the app enforces on the value, where it declares anything. */
+  constraints?: OmInventorySettingConstraints | null;
+}
+
+/** What the app enforces on a setting's value, in the value's unit; `ge`/`le` are inclusive, `gt`/`lt` exclusive. */
+export interface OmInventorySettingConstraints {
+  ge?: unknown;
+  gt?: unknown;
+  le?: unknown;
+  lt?: unknown;
+  multiple_of?: unknown;
+  min_length?: number | null;
+  max_length?: number | null;
+  pattern?: string | null;
 }
 
 /** A firing alert from Grafana's Alertmanager; its labels include its rule's. */
