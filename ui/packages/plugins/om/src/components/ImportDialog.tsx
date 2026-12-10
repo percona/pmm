@@ -42,6 +42,7 @@ import { useCopyToClipboard } from '@pmm-extensions/framework';
 import { OmError } from './OmError';
 import {
   isOperationBusy,
+  useAbandonOperation,
   useCancelOperation,
   useConfirmOperation,
   useImportReport,
@@ -115,6 +116,7 @@ export const ImportDialog = ({
 }) => {
   const trigger = useTriggerImport();
   const resume = useResumeOperation();
+  const abandon = useAbandonOperation();
   const [operationId, setOperationId] = useState<string | null>(null);
   const [route, setRoute] = useState<ImportRoute>('admin_creds');
   const [command, setCommand] = useState<string | null>(null);
@@ -123,6 +125,7 @@ export const ImportDialog = ({
   const [authSource, setAuthSource] = useState('admin');
   const [projectId, setProjectId] = useState('');
   const [recheckBase, setRecheckBase] = useState<number | null>(null);
+  const [confirmingAbandon, setConfirmingAbandon] = useState(false);
   const clipboard = useCopyToClipboard();
   const projects = useOmProjects();
 
@@ -231,6 +234,22 @@ export const ImportDialog = ({
     confirm.mutate({ operationId: operation.id, version: operation.version });
   };
 
+  // Resume a failed import that is not blocked on elevation, so it re-enters checking and runs on.
+  const onResume = () => {
+    if (!operation) {
+      return;
+    }
+    resume.mutate({ operationId: operation.id, version: operation.version });
+  };
+
+  // Abandon gives up a failed import, releasing the seed so a fresh import can be triggered.
+  const onAbandon = () => {
+    if (!operation) {
+      return;
+    }
+    abandon.mutate({ operationId: operation.id, version: operation.version });
+  };
+
   const dismiss = () => {
     // Cancel an operation still holding the seed before it runs, so a dismissed trigger does not
     // block the next attempt; never cancel a running import or one already settled.
@@ -248,7 +267,11 @@ export const ImportDialog = ({
     !trigger.isPending &&
     (route === 'show_command' ||
       (adminUsername.trim() !== '' && adminPassword !== ''));
-  const busy = confirm.isPending || cancel.isPending;
+  const busy =
+    confirm.isPending ||
+    cancel.isPending ||
+    resume.isPending ||
+    abandon.isPending;
   const title = `Import ${replicaSetName ?? 'replica set'}`;
   const copyLabel = clipboard.copied ? 'Copied' : 'Copy command';
 
@@ -265,21 +288,30 @@ export const ImportDialog = ({
         )}
 
         {terminal && !elevationBlocked && (
-          <Alert
-            severity={
-              status === 'succeeded'
-                ? 'success'
+          <Stack spacing={1.5}>
+            <Alert
+              severity={
+                status === 'succeeded'
+                  ? 'success'
+                  : status === 'failed'
+                    ? 'error'
+                    : 'info'
+              }
+            >
+              {status === 'succeeded'
+                ? `${replicaSetName ?? 'The replica set'} is now a managed cluster.`
                 : status === 'failed'
-                  ? 'error'
-                  : 'info'
-            }
-          >
-            {status === 'succeeded'
-              ? `${replicaSetName ?? 'The replica set'} is now a managed cluster.`
-              : status === 'failed'
-                ? 'The import did not finish. Review it in Automations and resume or abandon it.'
-                : `The import is ${status?.replace('_', ' ')}.`}
-          </Alert>
+                  ? 'The import did not finish. Resume to retry it, or abandon it to free the replica set.'
+                  : `The import is ${status?.replace('_', ' ')}.`}
+            </Alert>
+            {status === 'failed' && (resume.isError || abandon.isError) && (
+              <OmError
+                placement="item"
+                title="Could not recover the import"
+                messages={(resume.error ?? abandon.error)?.message ?? ''}
+              />
+            )}
+          </Stack>
         )}
 
         {elevationBlocked && !rechecking && (
@@ -522,6 +554,40 @@ export const ImportDialog = ({
               : 'Re-check and retry'}
           </Button>
         )}
+        {status === 'failed' && !elevationBlocked && !rechecking && (
+          <Button
+            variant="contained"
+            disabled={busy}
+            onClick={onResume}
+            startIcon={
+              resume.isPending ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : undefined
+            }
+          >
+            {resume.isPending ? 'Resuming…' : 'Resume'}
+          </Button>
+        )}
+        {status === 'failed' &&
+          !rechecking &&
+          (confirmingAbandon ? (
+            <Button
+              variant="contained"
+              color="error"
+              disabled={busy}
+              onClick={onAbandon}
+            >
+              {abandon.isPending ? 'Abandoning…' : 'Confirm abandon'}
+            </Button>
+          ) : (
+            <Button
+              color="error"
+              disabled={busy}
+              onClick={() => setConfirmingAbandon(true)}
+            >
+              Abandon
+            </Button>
+          ))}
       </DialogActions>
     </Dialog>
   );

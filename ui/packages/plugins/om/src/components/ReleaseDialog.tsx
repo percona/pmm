@@ -31,10 +31,12 @@ import {
 import { OmError } from './OmError';
 import {
   isOperationBusy,
+  useAbandonOperation,
   useCancelOperation,
   useConfirmOperation,
   useOmOperation,
   useRefreshAfterOperation,
+  useResumeOperation,
   useTriggerRelease,
 } from '../operationHooks';
 
@@ -79,14 +81,18 @@ export const ReleaseDialog = ({
   useRefreshAfterOperation(operation);
   const confirm = useConfirmOperation();
   const cancel = useCancelOperation();
+  const resume = useResumeOperation();
+  const abandon = useAbandonOperation();
+  const [confirmingAbandon, setConfirmingAbandon] = useState(false);
 
   const status = operation?.status;
   const awaiting = status === 'awaiting_confirmation';
   const running =
     status === 'running' || status === 'queued' || status === 'cancelling';
+  const failed = status === 'failed';
   const terminal =
     status === 'succeeded' ||
-    status === 'failed' ||
+    failed ||
     status === 'cancelled' ||
     status === 'rolled_back' ||
     status === 'abandoned';
@@ -111,7 +117,27 @@ export const ReleaseDialog = ({
     confirm.mutate({ operationId: operation.id, version: operation.version });
   };
 
-  const busy = confirm.isPending || cancel.isPending;
+  // Resume re-opens a failed release so the one short step runs again; the view tracks it onward.
+  const onResume = () => {
+    if (!operation) {
+      return;
+    }
+    resume.mutate({ operationId: operation.id, version: operation.version });
+  };
+
+  // Abandon gives up a failed release, releasing its locks so the cluster can be released afresh.
+  const onAbandon = () => {
+    if (!operation) {
+      return;
+    }
+    abandon.mutate({ operationId: operation.id, version: operation.version });
+  };
+
+  const busy =
+    confirm.isPending ||
+    cancel.isPending ||
+    resume.isPending ||
+    abandon.isPending;
   const title = `Stop managing ${clusterName ?? 'cluster'}`;
 
   return (
@@ -138,10 +164,18 @@ export const ReleaseDialog = ({
           >
             {status === 'succeeded'
               ? `${clusterName ?? 'The cluster'} is no longer managed. It keeps running and returns to monitored.`
-              : status === 'failed'
-                ? 'The release did not finish. Its automation user may still be present; retry the release to drop it.'
+              : failed
+                ? 'The release did not finish. Its automation user may still be present. Resume to retry it, or abandon it.'
                 : `The release is ${status?.replace('_', ' ')}.`}
           </Alert>
+        )}
+
+        {failed && (resume.isError || abandon.isError) && (
+          <OmError
+            placement="item"
+            title="Could not recover the release"
+            messages={(resume.error ?? abandon.error)?.message ?? ''}
+          />
         )}
 
         {running && (
@@ -192,6 +226,40 @@ export const ReleaseDialog = ({
           >
             Stop managing
           </Button>
+        )}
+        {failed && (
+          <>
+            <Button
+              variant="contained"
+              disabled={busy}
+              onClick={onResume}
+              startIcon={
+                resume.isPending ? (
+                  <CircularProgress size={16} color="inherit" />
+                ) : undefined
+              }
+            >
+              {resume.isPending ? 'Resuming…' : 'Resume'}
+            </Button>
+            {confirmingAbandon ? (
+              <Button
+                variant="contained"
+                color="error"
+                disabled={busy}
+                onClick={onAbandon}
+              >
+                {abandon.isPending ? 'Abandoning…' : 'Confirm abandon'}
+              </Button>
+            ) : (
+              <Button
+                color="error"
+                disabled={busy}
+                onClick={() => setConfirmingAbandon(true)}
+              >
+                Abandon
+              </Button>
+            )}
+          </>
         )}
       </DialogActions>
     </Dialog>
