@@ -132,6 +132,32 @@ describe('ExportDataset', () => {
     expect(createButton()).toBeDisabled();
   });
 
+  it('says when a typed time is in the future', async () => {
+    renderForm();
+    await waitFor(() => expect(createButton()).toBeEnabled());
+
+    fireEvent.change(screen.getByTestId('dump-end-time-input'), {
+      target: { value: '12/31/2099 11:59 PM' },
+    });
+
+    expect(
+      await screen.findByText('Dates cannot be in the future.')
+    ).toBeVisible();
+    expect(createButton()).toBeDisabled();
+  });
+
+  it('says when the end is before the start', async () => {
+    renderForm();
+    await waitFor(() => expect(createButton()).toBeEnabled());
+
+    fireEvent.change(screen.getByTestId('dump-end-time-input'), {
+      target: { value: '01/01/2020 12:00 AM' },
+    });
+
+    expect(await screen.findByText('Select a valid time range.')).toBeVisible();
+    expect(createButton()).toBeDisabled();
+  });
+
   it('names the time zone of the time range', async () => {
     render(
       <TestWrapper
