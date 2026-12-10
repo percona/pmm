@@ -76,6 +76,10 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 ## 🔶 Known issues
 
+### No WAL receiver metrics on replicas without a repmgr slot ([PMM-16143](https://perconadev.atlassian.net/browse/PMM-16143))
+
+If you turn on the `stat_wal_receiver` collector with [`--enable-collectors`](../use/commands/pmm-admin/add.md#collector-options), a replica sends no `pg_stat_wal_receiver_*` metrics unless its replication slot is a repmgr slot named `repmgr_slot_<node>`. This affects replicas without a replication slot and replicas set up by other tools, such as Patroni. On a replica with a repmgr slot, `pg_stat_wal_receiver_flushed_lsn` and `pg_stat_wal_receiver_receive_start_tli` show each other's values.
+
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 
 - [New installation](../quickstart/quickstart.md)
