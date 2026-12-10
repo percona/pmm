@@ -9,8 +9,12 @@ fi
 
 case "$1" in
     configure)
+        # The old agent runs until #DEBHELPER# restarts it; stop it so the files it writes on exit get the owners set below.
+        if [ -n "$2" ] && [ -d /run/systemd/system ]; then
+            systemctl stop pmm-agent.service >/dev/null 2>&1 || :
+        fi
         chown root:pmm-agent /usr/local/percona
-        chmod g+rx,go-w /usr/local/percona
+        chmod 0755 /usr/local/percona
         chown root:root /usr/local/percona/pmm
         chown -R root:root /usr/local/percona/pmm/bin /usr/local/percona/pmm/exporters /usr/local/percona/pmm/tools
         install -d -m 0755 -o pmm-agent -g pmm-agent /usr/local/percona/pmm/config

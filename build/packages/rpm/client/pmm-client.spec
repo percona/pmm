@@ -155,7 +155,7 @@ do
 done
 %systemd_post pmm-agent.service
 install -d -m 0700 -o pmm-agent -g pmm-agent /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
-chown -R pmm-agent:pmm-agent /usr/local/percona/pmm/config /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
+chown -R pmm-agent:pmm-agent /usr/local/percona/pmm/config /usr/local/percona/pmm/collectors /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
 if [ $1 -eq 1 ]; then
     if [ ! -f /usr/local/percona/pmm/config/pmm-agent.yaml ]; then
         install -m 0660 -o pmm-agent -g pmm-agent /dev/null /usr/local/percona/pmm/config/pmm-agent.yaml
