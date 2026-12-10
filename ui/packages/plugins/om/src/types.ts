@@ -809,11 +809,11 @@ export interface OmInventorySetting {
   has_override: boolean;
   is_advanced: boolean;
   description?: string | null;
-  /** What the app enforces on the value, where it declares anything. */
+  /** Null or absent when the app declares nothing. */
   constraints?: OmInventorySettingConstraints | null;
 }
 
-/** What the app enforces on a setting's value, in the value's unit; `ge`/`le` are inclusive, `gt`/`lt` exclusive. */
+/** What the app enforces on a setting's value, in its unit, with `ge` and `le` inclusive and `gt` and `lt` exclusive. */
 export interface OmInventorySettingConstraints {
   ge?: unknown;
   gt?: unknown;

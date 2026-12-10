@@ -187,7 +187,7 @@ describe('ConfigForm', () => {
 
     expect(screen.getByText('A whole number from 1 to 8.')).toBeInTheDocument();
     expect(
-      screen.getByText('A whole number from 1 to 86400.')
+      screen.getByText('A whole number greater than zero, at most 86400.')
     ).toBeInTheDocument();
     expect(
       screen.getByText('A whole number from 60 to 300.')

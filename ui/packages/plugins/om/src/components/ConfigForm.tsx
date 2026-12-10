@@ -128,17 +128,22 @@ function intRange(setting: OmInventorySetting): {
   appMin: boolean;
 } {
   const constraints = setting.constraints;
+  const ge = asNumber(constraints?.ge);
   const gt = asNumber(constraints?.gt);
   const lt = asNumber(constraints?.lt);
   const lower = tightest(Math.max, [
-    asNumber(constraints?.ge),
+    ge,
     gt === undefined ? undefined : Math.floor(gt) + 1,
   ]);
   const upper = tightest(Math.min, [
     asNumber(constraints?.le),
     lt === undefined ? undefined : Math.ceil(lt) - 1,
   ]);
-  return { min: lower ?? 1, max: upper, appMin: lower !== undefined };
+  return {
+    min: lower ?? 1,
+    max: upper,
+    appMin: ge !== undefined || (gt !== undefined && gt !== 0),
+  };
 }
 
 /** The rule an integer field states under its box. */
@@ -149,7 +154,7 @@ function intHint(setting: OmInventorySetting): string {
       ? 'A whole number greater than zero.'
       : `A whole number of at least ${min}.`;
   }
-  // Without a lower bound from the app, 1 is only this form's floor, not a rule to state.
+  // With no lower bound from the app, or gt 0, "greater than zero" states the floor of 1.
   return appMin
     ? `A whole number from ${min} to ${max}.`
     : `A whole number greater than zero, at most ${max}.`;

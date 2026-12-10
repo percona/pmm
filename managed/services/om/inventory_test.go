@@ -2446,7 +2446,7 @@ func TestInventoryConfig(t *testing.T) {
 
 		body := `[{"key": "TASK_TIMEOUT", "value": 180, "default_value": 180, "type": "int",
 		           "reload": "hot", "has_override": false, "is_advanced": true, "description": null,
-		           "constraints": {"ge": 60, "gt": null, "le": 300, "lt": null, "multiple_of": null,
+		           "constraints": {"ge": 60, "gt": null, "le": null, "lt": 301, "multiple_of": 5,
 		                           "min_length": null, "max_length": null, "pattern": null}},
 		          {"key": "STALE_RUN_AFTER", "value": 14400, "default_value": 14400, "type": "int",
 		           "reload": "hot", "has_override": false, "is_advanced": true, "description": null,
@@ -2463,8 +2463,10 @@ func TestInventoryConfig(t *testing.T) {
 		require.Len(t, response.GetSettings(), 3)
 		timeout := response.GetSettings()[0].GetConstraints()
 		assert.InDelta(t, 60.0, timeout.GetGe().GetNumberValue(), 0.001)
-		assert.InDelta(t, 300.0, timeout.GetLe().GetNumberValue(), 0.001)
+		assert.InDelta(t, 301.0, timeout.GetLt().GetNumberValue(), 0.001)
+		assert.InDelta(t, 5.0, timeout.GetMultipleOf().GetNumberValue(), 0.001)
 		assert.Nil(t, timeout.GetGt())
+		assert.Nil(t, timeout.GetLe())
 		assert.Nil(t, timeout.Pattern)
 		stale := response.GetSettings()[1].GetConstraints()
 		assert.Nil(t, stale.GetGe())
