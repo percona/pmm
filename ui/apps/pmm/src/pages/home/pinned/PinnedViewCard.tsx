@@ -1,9 +1,8 @@
 import { FC, useState } from 'react';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
-import CardActions from '@mui/material/CardActions';
-import CardContent from '@mui/material/CardContent';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import {
@@ -13,12 +12,16 @@ import {
 } from 'hooks/api/useHome';
 import { Pin, TimeWindow } from 'types/home.types';
 import { PromptBox } from '../ask/PromptBox';
-import { StepList } from '../ask/StepList';
-import { stepTitles } from '../ask/steps';
 import { useAssistantStream } from '../ask/useAssistantStream';
-import { formatWrittenAt, isCompleteView } from '../home.utils';
+import {
+  firstSentence,
+  formatWrittenAt,
+  isCompleteView,
+  ownRange,
+} from '../home.utils';
 import { ShareDialog } from '../share/ShareDialog';
-import { ViewRenderer } from '../view/ViewRenderer';
+import { AnswerCard } from '../view/AnswerCard';
+import { PinSparkline } from './PinSparkline';
 
 interface PinnedViewCardProps {
   pin: Pin;
@@ -35,6 +38,7 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
 }) => {
   const { id, spec } = pin;
   const { data: hasModel } = useAssistantStatus();
+  const [open, setOpen] = useState(false);
   const [following, setFollowing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const stream = useAssistantStream(spec);
@@ -52,6 +56,11 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
     setFollowing(false);
   };
 
+  const close = () => {
+    closeFollowUp();
+    setOpen(false);
+  };
+
   const updatePin = () => {
     if (!isCompleteView(stream.view)) {
       return;
@@ -64,26 +73,69 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
   const changed = stream.view !== null && stream.view !== spec;
   const writtenAt = formatWrittenAt(spec.writtenAt);
 
+  if (!open) {
+    const text = spec.blocks.find((b) => b.type === 'text')?.text ?? '';
+    const summary = firstSentence(text);
+    return (
+      <Paper variant="outlined" sx={{ borderRadius: 3, p: 2 }}>
+        <Stack spacing={1.5}>
+          <Box>
+            <Typography variant="h6">{spec.title}</Typography>
+            <Typography variant="caption" color="text.secondary">
+              {ownRange(spec) ? `Last ${ownRange(spec)}` : 'Home range'}
+            </Typography>
+          </Box>
+          {summary && <Typography variant="body2">{summary}</Typography>}
+          <PinSparkline view={spec} window={window} />
+          <div>
+            <Button size="small" onClick={() => setOpen(true)}>
+              Open
+            </Button>
+          </div>
+        </Stack>
+      </Paper>
+    );
+  }
+
+  const showStream =
+    running ||
+    changed ||
+    stream.steps.length > 0 ||
+    !!stream.message ||
+    !!stream.error;
+
   return (
-    <Card variant="outlined">
-      <CardContent>
-        <Stack spacing={2}>
-          <Stack spacing={0.5}>
-            <Typography variant="h3">{spec.title}</Typography>
-            {writtenAt && (
-              <Typography variant="caption" color="text.secondary">
-                {writtenAt}
-              </Typography>
+    <Box sx={{ gridColumn: '1 / -1' }}>
+      <AnswerCard
+        view={spec}
+        window={window}
+        meta={writtenAt}
+        onClearRange={() => update.mutate({ id, spec: { ...spec, range: '' } })}
+        actions={
+          <Stack direction="row" spacing={1}>
+            {hasModel && !following && (
+              <Button size="small" onClick={startFollowUp}>
+                Ask a follow-up
+              </Button>
             )}
+            <Button size="small" onClick={() => setSharing(true)}>
+              Share
+            </Button>
+            <Button
+              size="small"
+              color="error"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate(id)}
+            >
+              Unpin
+            </Button>
+            <Button size="small" onClick={close}>
+              Close
+            </Button>
           </Stack>
-          <ViewRenderer
-            view={spec}
-            window={window}
-            onClearRange={() =>
-              update.mutate({ id, spec: { ...spec, range: '' } })
-            }
-          />
-          {following && (
+        }
+        footer={
+          following && (
             <Stack spacing={1}>
               {complete && (
                 <PromptBox
@@ -95,21 +147,17 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
                   }
                 />
               )}
-              {(running || stream.steps.length > 0) && (
-                <StepList
-                  steps={stream.steps}
-                  titles={stepTitles(stream.view?.blocks)}
+              {showStream && (
+                <AnswerCard
+                  view={changed ? stream.view : null}
+                  window={window}
                   running={running}
+                  steps={stream.steps}
                   onStop={stream.stop}
+                  message={stream.message}
+                  error={stream.error}
                 />
               )}
-              {changed && stream.view && (
-                <ViewRenderer view={stream.view} window={window} />
-              )}
-              {stream.message && (
-                <Typography variant="body2">{stream.message}</Typography>
-              )}
-              {stream.error && <Alert severity="error">{stream.error}</Alert>}
               {update.error && (
                 <Alert severity="error">{update.error.message}</Alert>
               )}
@@ -126,22 +174,9 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
                 <Button onClick={closeFollowUp}>Cancel</Button>
               </Stack>
             </Stack>
-          )}
-        </Stack>
-      </CardContent>
-      <CardActions>
-        {hasModel && !following && (
-          <Button onClick={startFollowUp}>Ask a follow-up</Button>
-        )}
-        <Button onClick={() => setSharing(true)}>Share</Button>
-        <Button
-          color="error"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate(id)}
-        >
-          Unpin
-        </Button>
-      </CardActions>
+          )
+        }
+      />
       {sharing && (
         <ShareDialog
           spec={spec}
@@ -149,6 +184,6 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
           onClose={() => setSharing(false)}
         />
       )}
-    </Card>
+    </Box>
   );
 };

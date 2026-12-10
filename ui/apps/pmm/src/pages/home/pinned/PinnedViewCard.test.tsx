@@ -20,17 +20,8 @@ vi.mock('api/home.stream', () => ({
   streamAssistant: (...args: unknown[]) => streamAssistant(...args),
 }));
 vi.mock('../view/ViewRenderer', () => ({
-  ViewRenderer: ({
-    view,
-    onClearRange,
-  }: {
-    view: View;
-    onClearRange?: () => void;
-  }) => (
-    <div>
-      {`rendered ${view.title}`}
-      {onClearRange && <button onClick={onClearRange}>clear range</button>}
-    </div>
+  ViewRenderer: ({ view }: { view: View }) => (
+    <div>{`rendered ${view.title}`}</div>
   ),
 }));
 
@@ -61,6 +52,9 @@ const renderCard = () =>
     </QueryClientProvider>
   );
 
+const openCard = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+
 describe('PinnedViewCard', () => {
   beforeEach(() => {
     updatePin.mockReset().mockResolvedValue(undefined);
@@ -70,21 +64,57 @@ describe('PinnedViewCard', () => {
     refreshWindow.mockClear();
   });
 
-  it('shows the title, when it was written and its actions', async () => {
+  it('is closed at first: title, range, first sentence and Open', () => {
     renderCard();
 
     expect(screen.getByText('Load')).toBeInTheDocument();
+    expect(screen.getByText('Last 15m')).toBeInTheDocument();
+    expect(screen.getByText('conclusion')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument();
+    expect(screen.queryByText('rendered Load')).not.toBeInTheDocument();
+  });
+
+  it('shows only the title, the range and Open without text or chart', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TestWrapper>
+          <PinnedViewCard
+            pin={{ ...pin, spec: { title: 'Empty', blocks: [] } }}
+            window={window_}
+            pageRange="1h"
+            refreshWindow={refreshWindow}
+          />
+        </TestWrapper>
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByText('Empty')).toBeInTheDocument();
+    expect(screen.getByText('Home range')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument();
+  });
+
+  it('opens into the answer card with its actions and closes', async () => {
+    renderCard();
+    openCard();
+
+    expect(screen.getByText('rendered Load')).toBeInTheDocument();
     expect(screen.getByText('written at 15:02')).toBeInTheDocument();
     expect(
       await screen.findByRole('button', { name: 'Ask a follow-up' })
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Unpin' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByText('rendered Load')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument();
   });
 
   it('offers no follow-up without a model', async () => {
     getAssistantStatus.mockResolvedValue(false);
     renderCard();
+    openCard();
 
     await waitFor(() => expect(getAssistantStatus).toHaveBeenCalled());
     expect(screen.getByRole('button', { name: 'Unpin' })).toBeInTheDocument();
@@ -95,8 +125,9 @@ describe('PinnedViewCard', () => {
 
   it('removes the pinned range with the chip x', async () => {
     renderCard();
+    openCard();
 
-    fireEvent.click(screen.getByRole('button', { name: 'clear range' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear range' }));
 
     await waitFor(() => expect(updatePin).toHaveBeenCalledTimes(1));
     expect(updatePin).toHaveBeenCalledWith('p1', { ...spec, range: '' });
@@ -104,6 +135,7 @@ describe('PinnedViewCard', () => {
 
   it('unpins the answer', async () => {
     renderCard();
+    openCard();
 
     fireEvent.click(screen.getByRole('button', { name: 'Unpin' }));
 
@@ -113,6 +145,7 @@ describe('PinnedViewCard', () => {
 
   it('opens and cancels the follow-up box', async () => {
     renderCard();
+    openCard();
 
     expect(screen.queryByLabelText('Ask a follow-up')).not.toBeInTheDocument();
     fireEvent.click(
@@ -136,6 +169,7 @@ describe('PinnedViewCard', () => {
       onEvent({ type: 'done', view: updated });
     });
     renderCard();
+    openCard();
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'Ask a follow-up' })
@@ -174,6 +208,7 @@ describe('PinnedViewCard', () => {
       await new Promise(() => {});
     });
     renderCard();
+    openCard();
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'Ask a follow-up' })

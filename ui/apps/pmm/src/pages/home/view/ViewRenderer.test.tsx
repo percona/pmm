@@ -285,44 +285,6 @@ describe('ViewRenderer', () => {
     expect(screen.getByTestId('block-f')).toHaveAttribute('data-columns', '12');
   });
 
-  it('uses the view range and clears it', () => {
-    const onClearRange = vi.fn();
-    renderView({ title: 'T', range: '1h', blocks: [all[2]] }, { onClearRange });
-
-    expect(screen.getByText('Last 1h')).toBeInTheDocument();
-    screen.getByRole('button', { name: 'Clear range' }).click();
-    expect(onClearRange).toHaveBeenCalledTimes(1);
-    expect((instantQuery.mock.calls[0][1] as Date).getTime()).toBe(
-      to.getTime()
-    );
-  });
-
-  it('hides the clear button without onClearRange and ignores range when shared', () => {
-    const { rerender } = renderView({ title: 'T', range: '1h', blocks: [] });
-    expect(screen.getByText('Last 1h')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Clear range' })).toBeNull();
-
-    rerender(
-      <TestWrapper>
-        <ViewRenderer
-          view={{ title: 'T', range: '1h', blocks: [] }}
-          window={window_}
-          shared
-        />
-      </TestWrapper>
-    );
-    expect(screen.queryByText('Last 1h')).toBeNull();
-  });
-
-  it('hides the range chip with hideRange', () => {
-    renderView(
-      { title: 'T', range: '1h', blocks: [] },
-      { hideRange: true, onClearRange: vi.fn() }
-    );
-    expect(screen.queryByText('Last 1h')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Clear range' })).toBeNull();
-  });
-
   it('draws a view whose range the server would refuse over the page window', () => {
     expect(() =>
       renderView({ title: 'T', range: '1h30m', blocks: [all[2]] })

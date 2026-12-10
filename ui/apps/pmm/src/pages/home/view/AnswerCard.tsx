@@ -166,7 +166,6 @@ export const AnswerCard: FC<AnswerCardProps> = ({
             view={view}
             window={window}
             shared={shared}
-            hideRange
             onEmptyChange={onEmptyChange}
           />
         )}

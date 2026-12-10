@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { View } from 'types/home.types';
 import {
   formatAgo,
+  firstSentence,
   formatValue,
   isCompleteView,
   ownRange,
@@ -173,5 +174,24 @@ describe('severityCounts', () => {
       warnings: 1,
       notices: 3,
     });
+  });
+});
+
+describe('firstSentence', () => {
+  it('strips markdown and keeps the first sentence', () => {
+    expect(
+      firstSentence('**Likely cause:** a burst from `demo-hold`. More text.')
+    ).toBe('Likely cause: a burst from demo-hold.');
+    expect(firstSentence('- [Link](http://x) here! Then')).toBe('Link here!');
+  });
+
+  it('cuts a long text with an ellipsis', () => {
+    const out = firstSentence('a'.repeat(300));
+    expect(out).toHaveLength(160);
+    expect(out.endsWith('…')).toBe(true);
+  });
+
+  it('returns an empty string for an empty text', () => {
+    expect(firstSentence('')).toBe('');
   });
 });

@@ -183,3 +183,15 @@ export function severityCounts(problems: Problem[]): {
   }
   return counts;
 }
+
+// The first sentence of a markdown text as plain text, cut to max characters with an ellipsis.
+export function firstSentence(markdown: string, max = 160): string {
+  const plain = markdown
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(?:[-*+]|#{1,6}|\d+\.)\s+/gm, '')
+    .replace(/[*_`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const sentence = /^.*?[.!?](?=\s|$)/.exec(plain)?.[0] ?? plain;
+  return sentence.length > max ? `${sentence.slice(0, max - 1)}…` : sentence;
+}

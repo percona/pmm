@@ -13,11 +13,6 @@ vi.mock('api/home', () => ({
   deleteView: vi.fn(),
   createShare: vi.fn(),
 }));
-vi.mock('../view/ViewRenderer', () => ({
-  ViewRenderer: ({ view }: { view: { title: string } }) => (
-    <div>{`rendered ${view.title}`}</div>
-  ),
-}));
 
 const to = new Date('2026-01-01T12:00:00Z');
 const window_: TimeWindow = { from: new Date(to.getTime() - 3600000), to };
@@ -65,12 +60,14 @@ describe('PinnedViews', () => {
         </TestWrapper>
       </QueryClientProvider>
     );
-    expect(await screen.findByText('rendered First')).toBeInTheDocument();
+    expect(await screen.findByText('First')).toBeInTheDocument();
+    expect(screen.getByText('Pinned · 1')).toBeInTheDocument();
 
     listPins.mockResolvedValue(pins('First', 'Second'));
     await act(() => client.invalidateQueries({ queryKey: ['home:pins'] }));
 
-    expect(await screen.findByText('rendered Second')).toBeInTheDocument();
-    expect(screen.getByText('rendered First')).toBeInTheDocument();
+    expect(await screen.findByText('Second')).toBeInTheDocument();
+    expect(screen.getByText('First')).toBeInTheDocument();
+    expect(screen.getByText('Pinned · 2')).toBeInTheDocument();
   });
 });

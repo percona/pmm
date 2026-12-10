@@ -34,7 +34,10 @@ vi.mock('api/home', () => ({
       views: [
         {
           id: 'p1',
-          spec: { title: 'Pinned answer', blocks: [] },
+          spec: {
+            title: 'Pinned answer',
+            blocks: [{ id: 'p', type: 'text', text: 'x' }],
+          },
           updatedAt: '2026-01-01T12:00:00Z',
         },
       ],
@@ -50,6 +53,9 @@ vi.mock('./view/ViewRenderer', () => ({
     return <div>view</div>;
   },
 }));
+
+const openPinned = async () =>
+  fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
 
 const renderHome = (url: string) =>
   render(
@@ -85,6 +91,7 @@ describe('HomePage', () => {
   it('passes the window of the range in the URL to the blocks', async () => {
     renderHome('/home?range=6h');
 
+    await openPinned();
     await screen.findByText('view');
     const w = drawn[0].window;
     expect(w.to.getTime() - w.from.getTime()).toBe(6 * 3600000);
@@ -93,6 +100,7 @@ describe('HomePage', () => {
   it('defaults to one hour', async () => {
     renderHome('/home');
 
+    await openPinned();
     await screen.findByText('view');
     const w = drawn[0].window;
     expect(w.to.getTime() - w.from.getTime()).toBe(3600000);
@@ -124,6 +132,7 @@ describe('HomePage', () => {
       onEvent({ type: 'done', view: answer });
     });
     renderHome('/home');
+    await openPinned();
     await screen.findByText('view');
     expect(drawn[0].window.to).toEqual(opened);
 

@@ -1,8 +1,7 @@
 import { FC } from 'react';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
 import { Block, TimeWindow, View } from 'types/home.types';
-import { ownRange, viewWindow } from '../home.utils';
+import { viewWindow } from '../home.utils';
 import { BarsBlock } from './blocks/BarsBlock';
 import { BlockProps } from './blocks/blocks.types';
 import { ProblemsBlock } from './blocks/ProblemsBlock';
@@ -16,8 +15,6 @@ interface ViewRendererProps {
   view: View;
   window: TimeWindow;
   shared?: boolean;
-  hideRange?: boolean;
-  onClearRange?: () => void;
   onEmptyChange?: (blockId: string, empty: boolean) => void;
 }
 
@@ -46,31 +43,13 @@ export const ViewRenderer: FC<ViewRendererProps> = ({
   view,
   window,
   shared,
-  hideRange,
-  onClearRange,
   onEmptyChange,
 }) => {
-  const range = shared || hideRange ? undefined : ownRange(view);
   const effective = shared ? window : viewWindow(view, window);
   const leadId = view.blocks.find((b) => b.type === 'text')?.id;
 
   return (
     <Box>
-      {range && (
-        <Chip
-          size="small"
-          label={`Last ${range}`}
-          onDelete={onClearRange}
-          deleteIcon={
-            onClearRange ? (
-              <span role="button" aria-label="Clear range">
-                ×
-              </span>
-            ) : undefined
-          }
-          sx={{ mb: 2 }}
-        />
-      )}
       <Box
         sx={{
           display: 'grid',
