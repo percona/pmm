@@ -81,22 +81,7 @@ export type OmUnavailableReason =
   | 'inventory_pending';
 
 /**
- * One monitored MongoDB service.
- *
- * Two conventions for "no value" the table depends on, and they differ on purpose:
- *
- * - `cpu_usage_percent` / `connections_free_percent` are **-1 when not measured**, never
- *   absent and never 0 — zero CPU is a real reading, so the numeric sentinel is what
- *   keeps "idle" and "unknown" apart in a numeric column.
- * - `replication_lag_seconds` / `oplog_window_seconds` are **absent when they do not
- *   apply** — a router and a standalone have no replica-set oplog, and a primary has no
- *   primary to trail. That is a different
- *   statement from -1's "we could not measure it".
- *
- * The optional fields are `optional` scalars in `om.proto`, and protojson omits an unset
- * one rather than emitting null, so they arrive as a missing key. They are typed
- * `?: T | null` because `null` is still worth tolerating and every reader here already
- * uses `== null`, which catches both.
+ * One monitored MongoDB service; a CPU or Conn. free of -1 means not measured, and a missing lag or oplog window means it does not apply.
  */
 export interface OmService {
   service_name: string;
