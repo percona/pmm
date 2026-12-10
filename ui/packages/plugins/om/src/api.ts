@@ -147,20 +147,7 @@ export function isRunActive(status: OmTopologyRunStatus | undefined): boolean {
   return status === 'RUN_STATUS_RUNNING';
 }
 
-/**
- * True while any host's confirm_monitoring finalize step (PMM's own, appended
- * to finalize_steps -- see its own proto comment) has not yet reached a
- * terminal state. Shared by {@link isBootstrapRunActive} (should we keep
- * polling) and {@link bootstrapRunDisplayStatus} (what should the badge say)
- * -- both are asking the same underlying question of the same field.
- *
- * `pending` counts as unconfirmed alongside `running`. Nothing dispatches
- * confirm_monitoring -- pmm-managed synthesizes it on every read from the run's
- * own status (confirmMonitoringStep, and the field's own proto comment), so
- * today a payload cannot report a succeeded run with the step still `pending`,
- * and there is no window between the two to fall through. Accepting `pending`
- * keeps that true if the step ever becomes something actually dispatched.
- */
+/** True while any host's confirm_monitoring step is pending or running. */
 function hasUnconfirmedMonitoring(
   hosts: OmGetBootstrapRunResponse['hosts']
 ): boolean {
@@ -179,13 +166,7 @@ export function isBootstrapRunActive(
   if (!run) {
     return false;
   }
-  if (run.status === 'running') {
-    return true;
-  }
-  if (run.status !== 'succeeded') {
-    return false;
-  }
-  return hasUnconfirmedMonitoring(run.hosts);
+  return run.status === 'running' || isConfirmingMonitoring(run);
 }
 
 /**
@@ -199,27 +180,28 @@ export function isBootstrapRunActive(
 export function bootstrapRunDisplayStatus(
   run: Pick<OmGetBootstrapRunResponse, 'status' | 'hosts'>
 ): OmBootstrapRunStatus {
-  if (run.status === 'succeeded' && hasUnconfirmedMonitoring(run.hosts)) {
+  if (isConfirmingMonitoring(run)) {
     return 'running';
   }
   return run.status;
 }
 
-/**
- * True while a run can still be cancelled.
- *
- * Checks `status` directly rather than {@link bootstrapRunDisplayStatus}'s
- * reinterpreted one: PMM Extensions' own `:cancel` route 409s the instant its `status`
- * has left `running`, including the moment it flips to `succeeded` but
- * `confirm_monitoring` hasn't caught up yet - the case where the display
- * status still reads "running" for a different reason. Also false once
- * `cancel_requested` is already set - see `useCancelBootstrapRun`'s own
- * idempotency note; there is nothing left for a second click to request.
- */
-export function canCancelBootstrapRun(
-  run: Pick<OmGetBootstrapRunResponse, 'status' | 'cancel_requested'>
+/** True while an install that has finished waits for PMM to confirm its monitoring. */
+export function isConfirmingMonitoring(
+  run: Pick<OmGetBootstrapRunResponse, 'status' | 'hosts'>
 ): boolean {
-  return run.status === 'running' && !run.cancel_requested;
+  return run.status === 'succeeded' && hasUnconfirmedMonitoring(run.hosts);
+}
+
+/** True while the run is running, not yet cancelled, and no host is rolling back. */
+export function canCancelBootstrapRun(
+  run: Pick<OmGetBootstrapRunResponse, 'status' | 'cancel_requested' | 'hosts'>
+): boolean {
+  return (
+    run.status === 'running' &&
+    !run.cancel_requested &&
+    !run.hosts.some(isHostRollingBack)
+  );
 }
 
 export function isHostRollingBack(host: OmBootstrapHost): boolean {
