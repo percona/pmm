@@ -11,6 +11,8 @@ import {
 } from '../charts.constants';
 import { defaultValueFormatter, resolveTimeZone } from '../charts.utils';
 import {
+  SPARKLINE_FLAT_SX,
+  SPARKLINE_FLAT_Y_AXIS,
   SPARKLINE_HIDDEN,
   SPARKLINE_MARGIN,
   SPARKLINE_SLOTS,
@@ -80,20 +82,30 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
       );
     }
 
-    if (values.every((value) => value === 0)) {
+    const flat = values.every((value) => value === 0);
+    const baseline = (
+      <Box
+        data-flat
+        position="absolute"
+        left={0}
+        right={0}
+        bottom={0}
+        borderBottom={`2px dotted ${markColor}`}
+      />
+    );
+
+    if (flat && decorative) {
       return (
         <Box
           ref={ref}
           height={height}
           width={width}
-          display="flex"
-          alignItems="flex-end"
-          data-flat
-          {...(decorative ? a11y : { role: 'img', ...a11y })}
+          position="relative"
+          {...a11y}
           {...rest}
           sx={sx}
         >
-          <Box width="100%" borderBottom={`2px dotted ${markColor}`} />
+          {baseline}
         </Box>
       );
     }
@@ -103,6 +115,7 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
         ref={ref}
         width={width}
         minWidth={0}
+        position="relative"
         {...(decorative ? a11y : { role: 'group', ...a11y })}
         {...rest}
         sx={[CHART_FOCUS_RING, ...(Array.isArray(sx) ? sx : [sx])]}
@@ -123,12 +136,20 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
           plotType={bars ? 'bar' : 'line'}
           area={!bars}
           curve="linear"
+          yAxis={flat ? SPARKLINE_FLAT_Y_AXIS : undefined}
           sx={
-            bars
-              ? undefined
-              : { [`& .${lineClasses.area}`]: { fill: alpha(markColor, 0.2) } }
+            flat
+              ? SPARKLINE_FLAT_SX
+              : bars
+                ? undefined
+                : {
+                    [`& .${lineClasses.area}`]: {
+                      fill: alpha(markColor, 0.2),
+                    },
+                  }
           }
         />
+        {flat && baseline}
       </Box>
     );
   }

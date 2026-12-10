@@ -14,39 +14,85 @@ import type { TimeSeriesChartSeries } from './time-series-chart.types';
 const toMs = (timestamp: Date | number | string) =>
   typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime();
 
-const median = (numbers: number[]) => {
+export const median = (numbers: number[]) => {
   const sorted = [...numbers].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)];
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[middle - 1] + sorted[middle]) / 2
+    : sorted[middle];
 };
 
-// Adds one time with no value inside each gap, so no line is drawn across it.
+// Puts every series on one time list. A series breaks only at gaps in its own samples; between
+// two of its samples it is interpolated at other series' times, marked as not measured.
 export const alignSeries = (series: TimeSeriesChartSeries[], step?: number) => {
-  const byTime = series.map(
-    ({ data }) =>
-      new Map(data.map((point) => [toMs(point.timestamp), point.value]))
+  const samples = series.map(({ data }) =>
+    [
+      ...new Map(
+        data.map((point) => [toMs(point.timestamp), point.value])
+      ).entries(),
+    ]
+      .map(([time, value]) => ({ time, value }))
+      .sort((a, b) => a.time - b.time)
   );
-  const sampled = [
-    ...new Set(byTime.flatMap((points) => [...points.keys()])),
+  const spacings = samples.map(
+    (points) =>
+      step ??
+      median(
+        points.slice(1).map((point, index) => point.time - points[index].time)
+      )
+  );
+  const gaps = spacings.map(
+    (spacing) =>
+      spacing *
+      (step ? TIME_SERIES_CHART_GAP_STEPS : TIME_SERIES_CHART_GAP_SPACINGS)
+  );
+  const times = [
+    ...new Set([
+      ...samples.flatMap((points) => points.map(({ time }) => time)),
+      ...samples.flatMap((points, index) =>
+        points
+          .slice(1)
+          .flatMap((point, at) =>
+            point.time - points[at].time > gaps[index]
+              ? [points[at].time + spacings[index]]
+              : []
+          )
+      ),
+    ]),
   ].sort((a, b) => a - b);
-  const spacing =
-    step ??
-    median(sampled.slice(1).map((time, index) => time - sampled[index]));
-  const gap =
-    spacing *
-    (step ? TIME_SERIES_CHART_GAP_STEPS : TIME_SERIES_CHART_GAP_SPACINGS);
-  const times = sampled.flatMap((time, index) =>
-    index > 0 && time - sampled[index - 1] > gap
-      ? [sampled[index - 1] + spacing, time]
-      : [time]
-  );
+  const aligned = samples.map((points, index) => {
+    let next = 0;
+    return times.map((time) => {
+      while (next < points.length && points[next].time < time) {
+        next += 1;
+      }
+      const after = points[next];
+      if (after?.time === time) {
+        return Number.isFinite(after.value)
+          ? { value: after.value, measured: true }
+          : { value: null, measured: false };
+      }
+      const before = points[next - 1];
+      if (
+        !before ||
+        !after ||
+        after.time - before.time > gaps[index] ||
+        !Number.isFinite(before.value) ||
+        !Number.isFinite(after.value)
+      ) {
+        return { value: null, measured: false };
+      }
+      const share = (time - before.time) / (after.time - before.time);
+      return {
+        value: before.value + (after.value - before.value) * share,
+        measured: false,
+      };
+    });
+  });
   return {
     times: times.map((time) => new Date(time)),
-    values: byTime.map((points) =>
-      times.map((time) => {
-        const value = points.get(time);
-        return value !== undefined && Number.isFinite(value) ? value : null;
-      })
-    ),
+    values: aligned.map((row) => row.map(({ value }) => value)),
+    measured: aligned.map((row) => row.map(({ measured }) => measured)),
   };
 };
 
@@ -149,17 +195,26 @@ export const zoneTicks = (
     ? TIME_SERIES_CHART_DAY_STEPS.map((step) => step * DAY_MS)
     : TIME_SERIES_CHART_MINUTE_STEPS.map((step) => step * MINUTE_MS);
   const step = steps.find((size) => size >= span) ?? steps[steps.length - 1];
+  const edges = [offsetAt(from), offsetAt(to)];
   const ticks = new Set<number>();
   for (
-    let wall = Math.ceil((from + offsetAt(from)) / step) * step;
-    wall <= to + offsetAt(to);
+    let wall = Math.ceil((from + Math.min(...edges)) / step) * step;
+    wall <= to + Math.max(...edges);
     wall += step
   ) {
-    // A wall time skipped by daylight saving resolves to a neighbour, which the set drops.
-    const time = wall - offsetAt(wall - offsetAt(wall));
-    if (time >= from && time <= to) {
-      ticks.add(time);
+    // A wall time repeated at fall-back has two instants, one skipped at spring-forward has none.
+    const near = wall - offsetAt(wall);
+    for (const offset of [
+      offsetAt(near - DAY_MS / 2),
+      offsetAt(near + DAY_MS / 2),
+    ]) {
+      const time = wall - offset;
+      if (time >= from && time <= to && offsetAt(time) === offset) {
+        ticks.add(time);
+      }
     }
   }
-  return ticks.size > 0 ? [...ticks].map((time) => new Date(time)) : [start];
+  return ticks.size > 0
+    ? [...ticks].sort((a, b) => a - b).map((time) => new Date(time))
+    : [start];
 };

@@ -111,17 +111,48 @@ describe('Sparkline', () => {
 
   it('draws a dotted baseline in the mark color when every value is 0', () => {
     const flat = data.map((point) => ({ ...point, value: 0 }));
-    const { container } = renderInTheme(<Sparkline data={flat} height={40} />);
+    const { container } = renderInTheme(
+      <Sparkline data={flat} height={40} width={200} />
+    );
 
-    expect(screen.getByRole('img')).toHaveAccessibleName(
+    expect(screen.getByRole('group')).toHaveAccessibleName(
       'Latest 0, lowest 0, highest 0'
     );
-    const baseline = container.querySelector('[data-flat]');
-    expect(baseline).toHaveStyle({ height: '40px' });
-    expect(baseline?.firstElementChild).toHaveStyle({
+    expect(container.querySelector('[data-flat]')).toHaveStyle({
       borderBottom: `2px dotted ${testTheme.palette.primary.main}`,
     });
+  });
+
+  it('keeps an all-zero chart navigable by keyboard', async () => {
+    const flat = data.map((point) => ({ ...point, value: 0 }));
+    const { container } = renderInTheme(
+      <Sparkline
+        data={flat}
+        width={200}
+        timeFormatter={(time) => `minute ${time.getTime() / 60_000}`}
+      />
+    );
+    const proxy = container.querySelector<HTMLElement>(
+      '[role="group"] [tabindex="0"]'
+    )!;
+
+    await act(async () => {
+      proxy.focus();
+      fireEvent.keyDown(proxy, { key: 'ArrowRight' });
+    });
+
+    expect(await screen.findByText('minute 0')).toBeInTheDocument();
+  });
+
+  it('draws only the baseline for a decorative all-zero chart', () => {
+    const flat = data.map((point) => ({ ...point, value: 0 }));
+    const { container } = renderInTheme(
+      <Sparkline data={flat} height={40} decorative />
+    );
+
+    expect(container.querySelector('[data-flat]')).toBeInTheDocument();
     expect(container.querySelector('svg')).not.toBeInTheDocument();
+    expect(container.querySelector('[tabindex="0"]')).not.toBeInTheDocument();
   });
 
   it('says there is no data when there are no points, without a zero baseline', () => {

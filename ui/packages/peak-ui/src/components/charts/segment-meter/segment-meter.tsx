@@ -25,7 +25,7 @@ const SegmentMeter = forwardRef<HTMLDivElement, SegmentMeterProps>(
     ref
   ) => {
     const theme = useTheme();
-    const segments = Math.max(2, requestedSegments);
+    const segments = Math.max(2, Math.floor(requestedSegments));
     const share = Math.min(1, Math.max(0, value));
     const filled = getFilledSegments(share, segments);
     const fill = getChartColor(theme, color);

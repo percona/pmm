@@ -63,7 +63,7 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
     const theme = useTheme();
     const titleId = useId();
     const thresholdColor = theme.palette.text.secondary;
-    const { times, values } = useMemo(
+    const { times, values, measured } = useMemo(
       () => alignSeries(series, step),
       [series, step]
     );
@@ -160,14 +160,19 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
           color: colors[index],
           area: item.area,
           showMark: ({ index: point }: { index: number }) =>
-            values[index][point] !== null &&
+            measured[index][point] &&
             (values[index][point - 1] ?? null) === null &&
             (values[index][point + 1] ?? null) === null,
           connectNulls: false,
-          valueFormatter: (value: number | null) =>
-            value === null ? '' : valueFormatter(value),
+          valueFormatter: (
+            value: number | null,
+            { dataIndex }: { dataIndex: number }
+          ) =>
+            value === null || !measured[index][dataIndex]
+              ? null
+              : valueFormatter(value),
         })),
-      [series, values, colors, valueFormatter]
+      [series, values, measured, colors, valueFormatter]
     );
 
     const legend: LegendItem[] = [

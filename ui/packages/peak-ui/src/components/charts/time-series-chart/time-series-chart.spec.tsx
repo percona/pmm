@@ -9,7 +9,7 @@ import {
   TIME_SERIES_CHART_DATE_TICK,
   TIME_SERIES_CHART_TIME_TICK,
 } from './time-series-chart.constants';
-import { valueRange, zoneTicks } from './time-series-chart.utils';
+import { median, valueRange, zoneTicks } from './time-series-chart.utils';
 
 const HOUR = 60 * 60 * 1000;
 const points = (values: number[]) =>
@@ -302,7 +302,12 @@ describe('TimeSeriesChart', () => {
       />
     );
 
-    expect(xTicks(container)).toContain('13:00');
+    const utc = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(undefined, {
+        ...options,
+        timeZone: 'UTC',
+      }).format(13 * HOUR);
+    expect(xTicks(container)).toContain(utc(TIME_SERIES_CHART_TIME_TICK));
     expect(xTicks(container).join(' ')).not.toMatch(/AM|PM/);
     const proxy = container.querySelector(
       '[role="group"] [tabindex="0"]'
@@ -312,7 +317,7 @@ describe('TimeSeriesChart', () => {
       fireEvent.keyDown(proxy, { key: 'ArrowRight' });
       fireEvent.keyDown(proxy, { key: 'ArrowRight' });
     });
-    const times = await screen.findAllByText(/13:00:00/);
+    const times = await screen.findAllByText(utc(CHARTS_TOOLTIP_TIME));
     expect(times.map((time) => time.textContent).join(' ')).not.toMatch(
       /AM|PM/
     );
@@ -405,6 +410,53 @@ describe('TimeSeriesChart', () => {
       Date.UTC(2026, 10, 2, 5),
       Date.UTC(2026, 10, 3, 5),
     ]);
+  });
+
+  it('finds ticks inside the hour that falls back', () => {
+    const ticks = zoneTicks(
+      new Date(Date.UTC(2026, 10, 1, 5, 47)),
+      new Date(Date.UTC(2026, 10, 1, 6, 13)),
+      'America/New_York',
+      false
+    );
+
+    expect(ticks.map((tick) => tick.getTime())).toEqual(
+      [50, 55, 60, 65, 70].map((minute) => Date.UTC(2026, 10, 1, 5, minute))
+    );
+  });
+
+  it('takes the middle of an even number of spacings as their mean', () => {
+    expect(median([1, 1, 4, 7])).toBe(2.5);
+    expect(median([3, 1, 2])).toBe(2);
+  });
+
+  it('draws series sampled at different times as lines, with only measured values in the tooltip', async () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[
+          { label: 'Primary', data: at([0, 2, 4, 6]) },
+          { label: 'Secondary', data: at([1, 3, 5, 7]) },
+        ]}
+        timeFormatter={(time) => `hour ${time.getTime() / HOUR}`}
+        width={400}
+      />
+    );
+
+    expect(lines(container)).toHaveLength(2);
+    expect(container.querySelectorAll('.MuiLineChart-mark')).toHaveLength(0);
+    const proxy = container.querySelector(
+      '[role="group"] [tabindex="0"]'
+    ) as HTMLElement;
+    await act(async () => {
+      proxy.focus();
+      fireEvent.keyDown(proxy, { key: 'ArrowRight' });
+      fireEvent.keyDown(proxy, { key: 'ArrowRight' });
+    });
+    const tooltip = (await screen.findByText('hour 1')).closest(
+      '.MuiChartsTooltip-paper'
+    );
+    expect(tooltip).toHaveTextContent('Secondary');
+    expect(tooltip).not.toHaveTextContent('Primary');
   });
 
   it("skips the hour that daylight saving removes from the zone's hour ticks", () => {
