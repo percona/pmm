@@ -97,7 +97,7 @@ type ClientService interface {
 /*
 CancelBootstrapRun cancels a bootstrap run po c
 
-Requests that a running bootstrap run stop and roll back every host. Returns as soon as the request is recorded; PMM's own stepper drives the rollback forward in the background. Idempotent while the run is still running.
+Asks a running bootstrap run to roll back every host, returning once the request is recorded; a repeat is a no-op, and a run already rolling back is refused.
 */
 func (a *Client) CancelBootstrapRun(params *CancelBootstrapRunParams, opts ...ClientOption) (*CancelBootstrapRunOK, error) {
 	// NOTE: parameters are not validated before sending

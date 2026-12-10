@@ -4478,16 +4478,7 @@ type BootstrapHost struct {
 	// om_bootstrap's own HostBootstrapState doc comment. Every entry stays
 	// "pending" unless the run actually rolls this host back.
 	RollbackSteps []*BootstrapStep `protobuf:"bytes,3,rep,name=rollback_steps,json=rollbackSteps,proto3" json:"rollback_steps,omitempty"`
-	// This host's post-install steps, dispatched only once every run-level step has
-	// succeeded -- e.g. enabling MongoDB authorization once the run's own
-	// create_pmm_monitoring_user step has created the first user. See
-	// om_bootstrap's own HostBootstrapState doc comment for why these are a
-	// distinct phase from `steps` rather than appended to them.
-	//
-	// The last entry, named "confirm_monitoring", is PMM's own -- PMM Extensions never
-	// dispatches it. It stays "pending" until the run itself has succeeded, then
-	// "running" until PMM's inventory app notices the registered service, then
-	// "succeeded".
+	// This host's post-install steps, ending with PMM's own confirm_monitoring.
 	FinalizeSteps []*BootstrapStep `protobuf:"bytes,4,rep,name=finalize_steps,json=finalizeSteps,proto3" json:"finalize_steps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5688,7 +5679,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x1aSETTING_RELOAD_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12SETTING_RELOAD_HOT\x10\x01\x12\x1e\n" +
 	"\x1aSETTING_RELOAD_NESTED_ONLY\x10\x02\x12\"\n" +
-	"\x1eSETTING_RELOAD_NOT_OVERRIDABLE\x10\x032\xb60\n" +
+	"\x1eSETTING_RELOAD_NOT_OVERRIDABLE\x10\x032\xf7/\n" +
 	"\tOmService\x12\x89\x02\n" +
 	"\vGetTopology\x12\x19.om.v1.GetTopologyRequest\x1a\x1a.om.v1.GetTopologyResponse\"\xc2\x01\x92A\xa7\x01\x12\x18Get the MongoDB topology\x1a\x8a\x01Returns every monitored MongoDB service, grouped by environment then cluster, with its identity, replica-set state, reachability and load.\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/om/topology\x12\xee\x01\n" +
 	"\x10ListTopologyRuns\x12\x1e.om.v1.ListTopologyRunsRequest\x1a\x1f.om.v1.ListTopologyRunsResponse\"\x98\x01\x92Ay\x12\x14List collection runs\x1aaReturns the recorded collection runs, newest first, with what each one saw and any errors it hit.\x82\xd3\xe4\x93\x02\x16\x12\x14/v1/om/topology/runs\x12\xf7\x01\n" +
@@ -5705,8 +5696,8 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x17TriggerInventoryRefresh\x12%.om.v1.TriggerInventoryRefreshRequest\x1a&.om.v1.TriggerInventoryRefreshResponse\"\xb6\x02\x92A\x8a\x02\x12\x15Refresh the inventory\x1a\xf0\x01Dispatches an on-host probe per executor host and returns as soon as the refresh is accepted. Takes tens of seconds, unlike /v1/om/topology/runs. Pass node_ids to refresh only those hosts; 409 when another refresh already holds one of them.\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/om/inventory/runs:trigger\x12\xd1\x03\n" +
 	"\x14TriggerHostBootstrap\x12\".om.v1.TriggerHostBootstrapRequest\x1a#.om.v1.TriggerHostBootstrapResponse\"\xef\x02\x92A\xc0\x02\x12\"Bootstrap one or three hosts (PoC)\x1a\x99\x02Plans installing MongoDB on one or three hosts through the Nomad client and initializing them as one replica set, monitored by PMM once it comes up. PMM-15347 proof-of-concept scope only. Returns as soon as the run is planned; PMM's own stepper drives it forward in the background.\x82\xd3\xe4\x93\x02%:\x01*\" /v1/om/inventory/hosts:bootstrap\x12\xf9\x02\n" +
 	"\x0fGetBootstrapRun\x12\x1d.om.v1.GetBootstrapRunRequest\x1a\x1e.om.v1.GetBootstrapRunResponse\"\xa6\x02\x92A\xf2\x01\x12$Get a bootstrap run's progress (PoC)\x1a\xc9\x01Returns one bootstrap run's current status and every host's step-by-step progress, reconciled against its in-flight dispatches as of this call. Poll this to watch a run started by TriggerHostBootstrap.\x82\xd3\xe4\x93\x02*\x12(/v1/om/inventory/bootstrap-runs/{run_id}\x12\x8e\x02\n" +
-	"\x11ListBootstrapRuns\x12\x1f.om.v1.ListBootstrapRunsRequest\x1a .om.v1.ListBootstrapRunsResponse\"\xb5\x01\x92A\x8a\x01\x12\x19List bootstrap runs (PoC)\x1amReturns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.\x82\xd3\xe4\x93\x02!\x12\x1f/v1/om/inventory/bootstrap-runs\x12\x94\x03\n" +
-	"\x12CancelBootstrapRun\x12 .om.v1.CancelBootstrapRunRequest\x1a!.om.v1.CancelBootstrapRunResponse\"\xb8\x02\x92A\xfd\x01\x12\x1cCancel a bootstrap run (PoC)\x1a\xdc\x01Requests that a running bootstrap run stop and roll back every host. Returns as soon as the request is recorded; PMM's own stepper drives the rollback forward in the background. Idempotent while the run is still running.\x82\xd3\xe4\x93\x021\"//v1/om/inventory/bootstrap-runs/{run_id}:cancel\x12\x94\x02\n" +
+	"\x11ListBootstrapRuns\x12\x1f.om.v1.ListBootstrapRunsRequest\x1a .om.v1.ListBootstrapRunsResponse\"\xb5\x01\x92A\x8a\x01\x12\x19List bootstrap runs (PoC)\x1amReturns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.\x82\xd3\xe4\x93\x02!\x12\x1f/v1/om/inventory/bootstrap-runs\x12\xd5\x02\n" +
+	"\x12CancelBootstrapRun\x12 .om.v1.CancelBootstrapRunRequest\x1a!.om.v1.CancelBootstrapRunResponse\"\xf9\x01\x92A\xbe\x01\x12\x1cCancel a bootstrap run (PoC)\x1a\x9d\x01Asks a running bootstrap run to roll back every host, returning once the request is recorded; a repeat is a no-op, and a run already rolling back is refused.\x82\xd3\xe4\x93\x021\"//v1/om/inventory/bootstrap-runs/{run_id}:cancel\x12\x94\x02\n" +
 	"\x12GetInventoryConfig\x12 .om.v1.GetInventoryConfigRequest\x1a!.om.v1.GetInventoryConfigResponse\"\xb8\x01\x92A\x95\x01\x12\x1fGet the inventory configuration\x1arReturns every configuration field of the inventory app, its effective value, and whether an override is in effect.\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/om/inventory/config\x12\xd6\x02\n" +
 	"\x15UpdateInventoryConfig\x12#.om.v1.UpdateInventoryConfigRequest\x1a$.om.v1.UpdateInventoryConfigResponse\"\xf1\x01\x92A\xc6\x01\x12\"Change the inventory configuration\x1a\x9f\x01Applies a batch of configuration changes atomically: one invalid field rejects the whole batch and writes nothing. Only runtime-changeable fields are accepted.\x82\xd3\xe4\x93\x02!:\x06values\x1a\x17/v1/om/inventory/config\x12\xbe\x02\n" +
 	"\x1dDeleteInventoryConfigOverride\x12+.om.v1.DeleteInventoryConfigOverrideRequest\x1a,.om.v1.DeleteInventoryConfigOverrideResponse\"\xc1\x01\x92A\x8e\x01\x12'Revert an inventory configuration field\x1acRemoves the override for one field so it returns to whatever the deployment configured. Idempotent.\x82\xd3\xe4\x93\x02)*'/v1/om/inventory/config/overrides/{key}Bp\n" +

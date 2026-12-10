@@ -284,9 +284,25 @@ A service marked **not running** had no `mongod` or `mongos` running when PMM la
 
 ### An install fails or has to stop
 
-If an install step fails, PMM retries it once. If the retry also fails, PMM rolls back what it installed on all nodes: packages, configuration, and data. PMM doesn't retry failed pre-checks.
+To see what happened to an install, go to **MongoDB > Operations > Automations**, select the **Installs** tab, and expand the install to see the status of each node.
 
-To stop an install that's running, expand it on the **Installs** tab and abort it. PMM then rolls back the install in the same way.
+#### The install failed
+
+When a step fails, PMM tries it once more. If it fails again, PMM rolls back the install on all nodes and removes the packages, configuration, and data it added. Failed pre-checks aren't retried.
+
+Starting with PMM 3.12.0, if a rollback step also fails twice, PMM stops the rollback and marks the install **Failed**. The install's error names the node and the step that failed. Clean up that node by hand before you install on it again.
+
+#### You need to stop an install
+
+Expand the running install and abort it. PMM rolls back the install the same way as after a failure. Starting with PMM 3.12.0, you can't abort an install once its rollback starts, so that the rollback isn't stopped halfway.
+
+### A node isn't monitored after an install
+
+After the install succeeds, it shows **Confirming PMM monitoring** while PMM adds the new MongoDB services. Starting with PMM 3.12.0, if PMM can't add a node's service within about 5 minutes, this step fails on that node and shows why. PMM then stops trying, and the install still shows **Succeeded**.
+
+To monitor the node, fix the reason shown, then [add its MongoDB service to PMM](../install-pmm/install-pmm-client/connect-database/mongodb.md) manually. For the step to turn green, name the service `<host>-mongod`, where `<host>` is the node as the install lists it, and use the install's port.
+
+After PMM confirms monitoring, the install stays **Succeeded**, even if you later delete its MongoDB service from PMM.
 
 ### Installs are blocked on every node
 

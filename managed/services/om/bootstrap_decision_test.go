@@ -317,6 +317,43 @@ func TestRunRollbackDone(t *testing.T) {
 	})
 }
 
+func TestRunRollbackFailed(t *testing.T) {
+	stuck := []extensionsBootstrapStep{step("remove_config", bootstrapStepFailed, bootstrapMaxAttempts)}
+	for _, tc := range []struct {
+		name string
+		run  extensionsBootstrapRun
+		want bool
+	}{
+		{
+			name: "true once nothing runs and a rollback step is out of retries",
+			run:  extensionsBootstrapRun{Hosts: []extensionsBootstrapHost{{RollbackSteps: stuck}}},
+			want: true,
+		},
+		{
+			name: "false while a run-level step is still running",
+			run: extensionsBootstrapRun{
+				RunSteps: []extensionsBootstrapStep{step("rs_initiate", bootstrapStepRunning, 1)},
+				Hosts:    []extensionsBootstrapHost{{RollbackSteps: stuck}},
+			},
+		},
+		{
+			name: "false while a host's forward or finalize step is still running",
+			run: extensionsBootstrapRun{Hosts: []extensionsBootstrapHost{
+				{RollbackSteps: stuck},
+				{FinalizeSteps: []extensionsBootstrapStep{step("enable_auth", bootstrapStepRunning, 1)}},
+			}},
+		},
+		{
+			name: "false when every rollback step succeeded",
+			run:  extensionsBootstrapRun{Hosts: []extensionsBootstrapHost{{RollbackSteps: []extensionsBootstrapStep{step("stop_service", bootstrapStepSucceeded, 1)}}}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, runRollbackFailed(tc.run))
+		})
+	}
+}
+
 func TestNextRollbackAction(t *testing.T) {
 	t.Run("dispatches the first pending rollback step", func(t *testing.T) {
 		host := extensionsBootstrapHost{RollbackSteps: []extensionsBootstrapStep{

@@ -513,16 +513,7 @@ export function useTriggerHostBootstrap() {
   });
 }
 
-/**
- * Ask a running bootstrap run to stop and roll back every host, from
- * `POST /inventory/bootstrap-runs/{id}:cancel`.
- *
- * Idempotent on the server while the run is still running - a caller does not
- * need to guard against clicking Abort twice. Invalidates
- * {@link useOmBootstrapRuns}/{@link useBootstrapRun} rather than relying on
- * their own poll to notice: an operator who just clicked Abort should see
- * `cancel_requested` reflected immediately, not up to REFRESH_POLL_MS later.
- */
+/** Asks the server to cancel a run; a repeat returns the run, and a run already rolling back is refused. */
 export function useCancelBootstrapRun() {
   const queryClient = useQueryClient();
   return useMutation<OmCancelBootstrapRunResponse, Error, string>({
