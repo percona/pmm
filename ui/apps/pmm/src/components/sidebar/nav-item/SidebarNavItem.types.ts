@@ -1,3 +1,4 @@
+import type { ListItemProps } from '@mui/material/ListItem';
 import type { ReactNode } from 'react';
 import type { NavItem } from 'types/navigation.types';
 
@@ -13,4 +14,6 @@ export interface NavItemProps {
   trailingControl?: ReactNode;
   // Keeps the entry in view but stops it from being a link.
   disableLink?: boolean;
+  // Passed on to an entry's row, such as what makes it sortable.
+  rowProps?: ListItemProps;
 }

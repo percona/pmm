@@ -37,23 +37,16 @@ export const getStyles = (theme: Theme) => {
       '& [data-item-id]': {
         cursor: 'grab',
         touchAction: 'none',
-        transition: theme.transitions.create(
-          ['transform', 'box-shadow'],
-          quick
-        ),
       },
+    },
+    // The dragged row follows the pointer and lifts above the others.
+    dragging: {
+      zIndex: 1,
+      cursor: 'grabbing',
 
-      // The dragged row follows the pointer and lifts above the others.
-      '& [data-dragging]': {
-        position: 'relative',
-        zIndex: 1,
-        cursor: 'grabbing',
-        transition: 'none',
-
-        [`.${listItemButtonClasses.root}`]: {
-          backgroundColor: theme.palette.background.paper,
-          boxShadow: theme.shadows[4],
-        },
+      [`& .${listItemButtonClasses.root}`]: {
+        backgroundColor: theme.palette.background.paper,
+        boxShadow: theme.shadows[4],
       },
     },
     // Icon buttons are 40px wide and the handle's icon is narrow, so the

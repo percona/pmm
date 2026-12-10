@@ -1,3 +1,16 @@
+import {
+  DndContext,
+  type DragEndEvent,
+  type DragStartEvent,
+  type Modifier,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import DeleteOutlineOutlined from '@mui/icons-material/DeleteOutlineOutlined';
 import EditOffOutlined from '@mui/icons-material/EditOffOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
@@ -16,12 +29,25 @@ import { visuallyHidden } from 'utils/styles.utils';
 import { drawerTransition } from '../drawer/Drawer.styles';
 import SidebarNavItem from '../nav-item/SidebarNavItem';
 import ReorderHandle from './ReorderHandle';
+import SortableNavItem from './SortableNavItem';
 import { getStyles } from './StarredSection.styles';
-import { useSortableDrag } from './useSortableDrag';
 import { useStarredOrder } from './useStarredOrder';
 
 const HEADING = NAV_SECTIONS.starred;
 const INSTRUCTIONS_ID = `${HEADING.id}-reorder-help`;
+
+// How far the pointer travels before a press becomes a drag, so a click stays
+// a click.
+const DRAG_DISTANCE = 4;
+
+// The section announces each move itself.
+const silent = () => undefined;
+const ANNOUNCEMENTS = {
+  onDragStart: silent,
+  onDragOver: silent,
+  onDragEnd: silent,
+  onDragCancel: silent,
+};
 
 const handleId = (item: NavItem) => `${item.id}-reorder`;
 const removeId = (item: NavItem) => `${item.id}-remove`;
@@ -50,6 +76,11 @@ const StarredSection: FC<Props> = ({
   const [ordered, reorder] = useStarredOrder(items, onReorder);
   const [editing, setEditing] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  // How far up and down the dragged row can go, while one is.
+  const [dragRange, setDragRange] = useState<{
+    min: number;
+    max: number;
+  } | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const empty = !items.length;
@@ -67,33 +98,60 @@ const StarredSection: FC<Props> = ({
     );
   };
 
-  const drag = useSortableDrag({
-    listRef,
-    ids: ordered.map(({ id }) => id),
-    enabled: editing && canReorder,
-    onMove: move,
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: DRAG_DISTANCE },
+    })
+  );
+
+  // Keeps the dragged row upright and within the first and last rows.
+  const restrictToRows: Modifier = ({ transform }) => ({
+    ...transform,
+    x: 0,
+    y: dragRange
+      ? Math.min(Math.max(transform.y, dragRange.min), dragRange.max)
+      : transform.y,
   });
 
+  const handleDragStart = ({ active }: DragStartEvent) => {
+    const rows = Array.from(
+      listRef.current?.querySelectorAll('[data-item-id]') ?? [],
+      (row) => row.getBoundingClientRect()
+    );
+    const own = rows[ordered.findIndex(({ id }) => id === active.id)];
+
+    setDragRange({
+      min: rows[0].top - own.top,
+      max: rows[rows.length - 1].bottom - own.bottom,
+    });
+  };
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    const from = ordered.findIndex(({ id }) => id === active.id);
+    const to = ordered.findIndex(({ id }) => id === over?.id);
+
+    setDragRange(null);
+
+    if (to !== -1 && to !== from) {
+      move(from, to);
+    }
+  };
+
   const stopEditing = () => {
-    drag.cancel();
     setEditing(false);
     setAnnouncement('');
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
-    if (!editing || event.key !== 'Escape') {
+    // Mid-drag, Escape is left to reach dnd-kit, which cancels the drag.
+    if (!editing || event.key !== 'Escape' || dragRange) {
       return;
     }
 
     event.stopPropagation();
-
-    if (drag.isDragging()) {
-      drag.cancel();
-    } else {
-      stopEditing();
-      // The handle that had focus goes away with editing.
-      toggleRef.current?.focus();
-    }
+    stopEditing();
+    // The handle that had focus goes away with editing.
+    toggleRef.current?.focus();
   };
 
   const moveFromHandle = (item: NavItem, from: number, to: number) => {
@@ -162,10 +220,6 @@ const StarredSection: FC<Props> = ({
           ref={listRef}
           disablePadding
           aria-label={HEADING.text}
-          onPointerDown={drag.onPointerDown}
-          onPointerMove={drag.onPointerMove}
-          onPointerUp={drag.onPointerUp}
-          onPointerCancel={drag.onPointerCancel}
           onDragStart={(event) => editing && event.preventDefault()}
         >
           <SidebarNavItem
@@ -187,49 +241,64 @@ const StarredSection: FC<Props> = ({
               </Paper>
             </Box>
           )}
-          {ordered.map((item, index) => (
-            <SidebarNavItem
-              key={item.id}
-              item={item}
-              activeItem={activeItem}
-              drawerOpen={drawerOpen}
-              onClick={onItemClick}
-              disableLink={editing}
-              trailingControl={
-                editing && (
-                  <Box sx={styles.rowControls}>
-                    {canReorder && (
-                      <ReorderHandle
-                        id={handleId(item)}
-                        text={item.text ?? ''}
-                        index={index}
-                        count={ordered.length}
-                        describedBy={INSTRUCTIONS_ID}
-                        onMove={(to) => moveFromHandle(item, index, to)}
-                        testId={`navitem-${item.id}-handle`}
-                      />
-                    )}
-                    <Tooltip
-                      title={`Remove from ${HEADING.text}`}
-                      placement="right"
-                      arrow
-                    >
-                      <IconButton
-                        id={removeId(item)}
-                        size="small"
-                        color="secondary"
-                        aria-label={`Remove ${item.text} from ${HEADING.text}`}
-                        onClick={() => remove(index)}
-                        data-testid={`navitem-${item.id}-remove`}
-                      >
-                        <DeleteOutlineOutlined fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  </Box>
-                )
-              }
-            />
-          ))}
+          <DndContext
+            sensors={sensors}
+            modifiers={[restrictToRows]}
+            accessibility={{ announcements: ANNOUNCEMENTS }}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragCancel={() => setDragRange(null)}
+          >
+            <SortableContext
+              items={ordered.map(({ id }) => id)}
+              strategy={verticalListSortingStrategy}
+            >
+              {ordered.map((item, index) => (
+                <SortableNavItem
+                  key={item.id}
+                  sortable={editing && canReorder}
+                  item={item}
+                  activeItem={activeItem}
+                  drawerOpen={drawerOpen}
+                  onClick={onItemClick}
+                  disableLink={editing}
+                  trailingControl={
+                    editing && (
+                      <Box sx={styles.rowControls}>
+                        {canReorder && (
+                          <ReorderHandle
+                            id={handleId(item)}
+                            text={item.text ?? ''}
+                            index={index}
+                            count={ordered.length}
+                            describedBy={INSTRUCTIONS_ID}
+                            onMove={(to) => moveFromHandle(item, index, to)}
+                            testId={`navitem-${item.id}-handle`}
+                          />
+                        )}
+                        <Tooltip
+                          title={`Remove from ${HEADING.text}`}
+                          placement="right"
+                          arrow
+                        >
+                          <IconButton
+                            id={removeId(item)}
+                            size="small"
+                            color="secondary"
+                            aria-label={`Remove ${item.text} from ${HEADING.text}`}
+                            onClick={() => remove(index)}
+                            data-testid={`navitem-${item.id}-remove`}
+                          >
+                            <DeleteOutlineOutlined fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </Box>
+                    )
+                  }
+                />
+              ))}
+            </SortableContext>
+          </DndContext>
         </List>
       </Collapse>
       <Box id={INSTRUCTIONS_ID} sx={visuallyHidden}>

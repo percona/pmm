@@ -41,6 +41,7 @@ const SidebarNavItem: FC<NavItemProps> = ({
   inFlyout,
   trailingControl,
   disableLink,
+  rowProps,
 }) => {
   const hasActiveChild = useMemo(
     () => hasChildMatch(item, activeItem),
@@ -297,6 +298,7 @@ const SidebarNavItem: FC<NavItemProps> = ({
 
   return (
     <ListItem
+      {...rowProps}
       disablePadding
       data-testid={dataTestid + '-list-item'}
       data-item-id={item.id}

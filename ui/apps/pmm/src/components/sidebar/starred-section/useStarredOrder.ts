@@ -1,6 +1,6 @@
+import { arrayMove } from '@dnd-kit/sortable';
 import { useState } from 'react';
 import type { NavItem } from 'types/navigation.types';
-import { moveItem } from './StarredSection.utils';
 
 // The entries in the order they come in. A move shows at once and is handed on
 // to be saved; the order that comes back in then replaces it.
@@ -17,7 +17,7 @@ export const useStarredOrder = (
   }
 
   const move = (from: number, to: number) => {
-    const next = moveItem(ordered, from, to);
+    const next = arrayMove(ordered, from, to);
 
     setOrdered(next);
     onReorder(next.map(({ id }) => id));

@@ -44,6 +44,34 @@ const startEditing = () =>
     screen.getByRole('button', { name: 'Edit starred dashboards' })
   );
 
+const ROW_HEIGHT = 40;
+
+// jsdom lays nothing out, so the entries' rows are stacked by hand.
+const layOutRows = () =>
+  vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: Element) {
+      const index = Array.from(
+        document.querySelectorAll('[data-item-id]')
+      ).indexOf(this);
+      const top = Math.max(index, 0) * ROW_HEIGHT;
+      const height = index === -1 ? 0 : ROW_HEIGHT;
+
+      return DOMRect.fromRect({ x: 0, y: top, width: 200, height });
+    });
+
+const drag = (id: string, x: number, y: number) => {
+  fireEvent.pointerDown(screen.getByTestId(`navitem-${id}`), {
+    isPrimary: true,
+    button: 0,
+    clientX: 10,
+    clientY: 20,
+  });
+  // The first move past the threshold picks the row up, the next one moves it.
+  fireEvent.pointerMove(document, { clientX: 10, clientY: 30 });
+  fireEvent.pointerMove(document, { clientX: 10 + x, clientY: 20 + y });
+};
+
 describe('StarredSection', () => {
   it('lists the entries as links under a Starred heading', () => {
     render(section());
@@ -82,6 +110,81 @@ describe('StarredSection', () => {
     expect(
       screen.queryByRole('button', { name: /^Reorder/ })
     ).not.toBeInTheDocument();
+  });
+
+  describe('dragged with the pointer', () => {
+    // dnd-kit stops clicks for 50ms after a drop, which would eat the next
+    // test's first click.
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('moves an entry to where it is dropped, and announces it', () => {
+      const onReorder = vi.fn();
+      render(section(ITEMS, { onReorder }));
+      startEditing();
+      layOutRows();
+
+      drag('first', 0, 50);
+      fireEvent.pointerUp(document);
+
+      expect(entryNames()).toEqual(['Second', 'First', 'Third']);
+      expect(onReorder).toHaveBeenCalledWith(['second', 'first', 'third']);
+      expect(
+        screen.getByText('First moved to position 2 of 3.')
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the row upright and within the first and last rows', () => {
+      render(section());
+      startEditing();
+      layOutRows();
+
+      drag('first', 30, 500);
+
+      expect(
+        screen.getByTestId('navitem-first-list-item').style.transform
+      ).toBe('translate3d(0px, 80px, 0)');
+
+      fireEvent.pointerUp(document);
+
+      expect(entryNames()).toEqual(['Second', 'Third', 'First']);
+    });
+
+    it('puts the row back on Escape, and keeps editing', () => {
+      const onReorder = vi.fn();
+      render(section(ITEMS, { onReorder }));
+      startEditing();
+      layOutRows();
+
+      drag('first', 0, 50);
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder First' }), {
+        key: 'Escape',
+        code: 'Escape',
+      });
+      fireEvent.pointerUp(document);
+
+      expect(entryNames()).toEqual(['First', 'Second', 'Third']);
+      expect(onReorder).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('button', { name: 'Done editing' })
+      ).toBeInTheDocument();
+    });
+
+    it('does nothing while the section is not being edited', () => {
+      const onReorder = vi.fn();
+      render(section(ITEMS, { onReorder }));
+      layOutRows();
+
+      drag('first', 0, 50);
+      fireEvent.pointerUp(document);
+
+      expect(entryNames()).toEqual(['First', 'Second', 'Third']);
+      expect(onReorder).not.toHaveBeenCalled();
+    });
   });
 
   it('moves an entry with the arrow keys, keeping focus on it, and announces it', async () => {
