@@ -98,6 +98,15 @@ describe('AskPmm', () => {
     expect(screen.queryByLabelText('Ask PMM')).not.toBeInTheDocument();
   });
 
+  it('keeps the card header when there is no model', async () => {
+    getAssistantStatus.mockResolvedValue(false);
+    renderAsk();
+
+    expect(await screen.findByText(NO_MODEL_TEXT)).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Ask PMM' })).toBeVisible();
+    expect(screen.getByText('AI · answers with live data')).toBeVisible();
+  });
+
   it('shows the card header and the suggestions before anything is asked', async () => {
     getAssistantStatus.mockResolvedValue(true);
     renderAsk();

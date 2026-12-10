@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useRef, useState } from 'react';
+import { FC, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
@@ -40,6 +40,35 @@ interface PinnedAnswer {
 
 export const NO_MODEL_TEXT =
   "Configure a model, or connect your own agent to PMM's MCP endpoint to pin answers to your Home.";
+
+const AskCard: FC<{ children: ReactNode }> = ({ children }) => (
+  <Paper
+    variant="outlined"
+    sx={(theme) => ({
+      borderColor: 'primary.main',
+      bgcolor: alpha(theme.palette.primary.main, 0.04),
+      borderRadius: 3,
+      p: 2,
+    })}
+  >
+    <Stack spacing={2}>
+      <Stack direction="row" spacing={1} alignItems="center">
+        <AutoAwesomeIcon sx={{ color: 'primary.main' }} />
+        <Typography variant="h6" component="h2">
+          Ask PMM
+        </Typography>
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ ml: 'auto !important' }}
+        >
+          AI · answers with live data
+        </Typography>
+      </Stack>
+      {children}
+    </Stack>
+  </Paper>
+);
 
 export const AskPmm: FC<AskPmmProps> = ({
   pageRange,
@@ -89,9 +118,11 @@ export const AskPmm: FC<AskPmmProps> = ({
 
   if (!hasModel) {
     return (
-      <Typography variant="body2" color="text.secondary">
-        {NO_MODEL_TEXT}
-      </Typography>
+      <AskCard>
+        <Typography variant="body2" color="text.secondary">
+          {NO_MODEL_TEXT}
+        </Typography>
+      </AskCard>
     );
   }
 
@@ -156,54 +187,31 @@ export const AskPmm: FC<AskPmmProps> = ({
   );
 
   return (
-    <Paper
-      variant="outlined"
-      sx={(theme) => ({
-        borderColor: 'primary.main',
-        bgcolor: alpha(theme.palette.primary.main, 0.04),
-        borderRadius: 3,
-        p: 2,
-      })}
-    >
-      <Stack spacing={2}>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <AutoAwesomeIcon sx={{ color: 'primary.main' }} />
-          <Typography variant="h6" component="h2">
-            Ask PMM
-          </Typography>
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ ml: 'auto !important' }}
-          >
-            AI · answers with live data
-          </Typography>
-        </Stack>
-        <PromptBox
-          label="Ask PMM"
-          buttonLabel="Ask"
-          placeholder="Ask about your databases…"
-          suggestions={status === 'idle' && !view ? ASK_SUGGESTIONS : undefined}
-          disabled={running}
-          onSubmit={submit}
+    <AskCard>
+      <PromptBox
+        label="Ask PMM"
+        buttonLabel="Ask"
+        placeholder="Ask about your databases…"
+        suggestions={status === 'idle' && !view ? ASK_SUGGESTIONS : undefined}
+        disabled={running}
+        onSubmit={submit}
+      />
+      {hasAnswer && (
+        <AnswerCard
+          view={view}
+          window={window}
+          prompt={prompt}
+          running={running}
+          steps={steps}
+          onStop={stop}
+          message={message}
+          error={error}
+          meta={view ? formatWrittenAt(view.writtenAt) : undefined}
+          onClearRange={clearRange}
+          actions={actions || undefined}
+          footer={footer || undefined}
         />
-        {hasAnswer && (
-          <AnswerCard
-            view={view}
-            window={window}
-            prompt={prompt}
-            running={running}
-            steps={steps}
-            onStop={stop}
-            message={message}
-            error={error}
-            meta={view ? formatWrittenAt(view.writtenAt) : undefined}
-            onClearRange={clearRange}
-            actions={actions || undefined}
-            footer={footer || undefined}
-          />
-        )}
-      </Stack>
+      )}
       {sharing && isCompleteView(view) && (
         <ShareDialog
           spec={view}
@@ -211,6 +219,6 @@ export const AskPmm: FC<AskPmmProps> = ({
           onClose={() => setSharing(false)}
         />
       )}
-    </Paper>
+    </AskCard>
   );
 };
