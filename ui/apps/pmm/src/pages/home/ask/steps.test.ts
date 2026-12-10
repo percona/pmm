@@ -51,6 +51,21 @@ describe('groupSteps', () => {
     ]);
   });
 
+  it('keeps consecutive puts of different blocks in different groups', () => {
+    const groups = groupSteps(
+      ['a', 'b', 'c'].map((id) =>
+        step('view_put_block', true, `Added block ${id}.`)
+      ),
+      { a: 'A', b: 'B', c: 'C' }
+    );
+
+    expect(groups.map((g) => [g.label, g.count])).toEqual([
+      ['Added "A"', 1],
+      ['Added "B"', 1],
+      ['Added "C"', 1],
+    ]);
+  });
+
   it('keeps different tools in different groups', () => {
     const groups = groupSteps(
       [step('pmm_inventory'), step('pmm_query_metrics'), step('pmm_inventory')],

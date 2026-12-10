@@ -42,24 +42,23 @@ export function groupSteps(
   titles: Record<string, string>
 ): StepGroup[] {
   const groups: StepGroup[] = [];
-  let previousTool = '';
   for (const step of steps) {
+    const label = stepLabel(step, titles);
     const last = groups.at(-1);
-    if (last && previousTool === step.tool) {
+    if (last && last.label === label) {
       last.count += 1;
       last.failed += step.ok ? 0 : 1;
       last.lastOk = step.ok;
       last.steps.push(step);
     } else {
       groups.push({
-        label: stepLabel(step, titles),
+        label,
         count: 1,
         failed: step.ok ? 0 : 1,
         lastOk: step.ok,
         steps: [step],
       });
     }
-    previousTool = step.tool;
   }
   return groups;
 }
