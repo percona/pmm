@@ -102,6 +102,30 @@ func TestConfigCredentialFiles(t *testing.T) {
 	assert.Contains(t, configs["grafana"], `cfg:security.secret_key=$__file{/run/pmm/secrets/grafana-secret-key}`)
 }
 
+func TestConfigLiteLLM(t *testing.T) {
+	t.Parallel()
+
+	vmParams, err := models.NewVictoriaMetricsParams(models.BasePrometheusConfigPath, models.VMBaseURL)
+	require.NoError(t, err)
+	s := New(t.TempDir(), &models.Params{VMParams: vmParams, PGParams: &models.PGParams{}, HAParams: &models.HAParams{Enabled: true}}, nil)
+	s.secretExists = func(secrets.Name) bool { return false }
+
+	for _, otel := range []bool{false, true} {
+		settings := &models.Settings{DataRetention: 30 * 24 * time.Hour}
+		settings.Otel.CollectorEnabled = new(otel)
+		b, err := s.marshalConfig(templates.Lookup("litellm"), settings)
+		require.NoError(t, err)
+		cfg := string(b)
+		// Only pmm-managed starts the built-in gateway, when an admin turns it on.
+		assert.Contains(t, cfg, "autostart = false\n")
+		assert.Contains(t, cfg, "command = /usr/local/percona/litellm/bin/pmm-litellm\n")
+		assert.Contains(t, cfg, "startsecs = 10\n")
+		assert.Contains(t, cfg, "stopwaitsecs = 30\n")
+		assert.Contains(t, cfg, "stdout_logfile = /srv/logs/litellm.log\n")
+		assert.NotContains(t, cfg, "environment", "secrets reach LiteLLM through files, not its supervisord config")
+	}
+}
+
 func TestConfigVictoriaMetricsEnvvars(t *testing.T) {
 	configDir := filepath.Join("..", "..", "testdata", "supervisord.d")
 	vmParams, err := models.NewVictoriaMetricsParams(models.BasePrometheusConfigPath, models.VMBaseURL)
@@ -271,17 +295,18 @@ func TestProgramRunningStatuses(t *testing.T) {
 		output   string
 		exitCode int
 		running  bool
+		status   string
 	}{
-		{"running", "nginx                            RUNNING   pid 87, uptime 0:02:44", 0, true},
-		{"starting", "t-starting                       STARTING  ", 0, true},
-		{"backoff", "t-backoff                        BACKOFF   Exited too quickly (process log may have details)", 0, true},
-		{"stopping", "t-stopping                       STOPPING  ", 0, true},
-		{"stopped", "t-starting                       STOPPED   Aug 26 06:51 AM", 3, false},
-		{"exited", "pmm-init                         EXITED    Aug 26 06:49 AM", 3, false},
-		{"fatal", "t-fatal                          FATAL     Exited too quickly (process log may have details)", 3, false},
-		{"unknown", "t-unknown                        UNKNOWN   ", 3, false},
-		{"no such process", "no-such-program: ERROR (no such process)", 4, false},
-		{"no output", "", 4, false},
+		{"running", "nginx                            RUNNING   pid 87, uptime 0:02:44", 0, true, "RUNNING"},
+		{"starting", "t-starting                       STARTING  ", 0, true, "STARTING"},
+		{"backoff", "t-backoff                        BACKOFF   Exited too quickly (process log may have details)", 0, true, "BACKOFF"},
+		{"stopping", "t-stopping                       STOPPING  ", 0, true, "STOPPING"},
+		{"stopped", "t-starting                       STOPPED   Aug 26 06:51 AM", 3, false, "STOPPED"},
+		{"exited", "pmm-init                         EXITED    Aug 26 06:49 AM", 3, false, "EXITED"},
+		{"fatal", "t-fatal                          FATAL     Exited too quickly (process log may have details)", 3, false, "FATAL"},
+		{"unknown", "t-unknown                        UNKNOWN   ", 3, false, "UNKNOWN"},
+		{"no such process", "no-such-program: ERROR (no such process)", 4, false, ""},
+		{"no output", "", 4, false, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := &Service{
@@ -289,6 +314,7 @@ func TestProgramRunningStatuses(t *testing.T) {
 				l:                 logrus.WithField("component", "supervisord-test"),
 			}
 			assert.Equal(t, tc.running, s.ProgramRunning(t.Context(), "program"))
+			assert.Equal(t, tc.status, s.ProgramStatus(t.Context(), "program"))
 		})
 	}
 }

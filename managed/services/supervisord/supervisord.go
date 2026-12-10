@@ -223,20 +223,12 @@ func (s *Service) ProgramRunning(ctx context.Context, program string) bool {
 //
 // See http://supervisord.org/subprocess.html#process-states
 func (s *Service) ProgramState(ctx context.Context, program string) *bool {
-	// supervisorctl exits with a non-zero code when the program is not running, so the exit code
-	// cannot tell a stopped program from a failed command. The output is what matters.
-	b, err := s.supervisorctl(ctx, "status", program)
-	if err != nil {
-		s.l.Debugf("Status command for '%s' failed: %s", program, err)
-	}
-
-	f := strings.Fields(string(b))
-	if len(f) < 2 { //nolint:mnd
-		s.l.Debugf("Cannot parse status of '%s': %s", program, b)
+	status := s.ProgramStatus(ctx, program)
+	if status == "" {
 		return nil
 	}
 
-	switch status := f[1]; status {
+	switch status {
 	case "STARTING", "RUNNING", "BACKOFF", "STOPPING":
 		return new(true)
 	case "STOPPED", "FATAL":
@@ -247,6 +239,24 @@ func (s *Service) ProgramState(ctx context.Context, program string) *bool {
 		s.l.Debugf("Unhandled status '%s' of '%s', leaving it alone.", status, program)
 		return nil
 	}
+}
+
+// ProgramStatus returns the supervisord state of the given program, such as RUNNING or STOPPED, or "" when it is
+// unknown: supervisorctl failed or the program is not configured.
+func (s *Service) ProgramStatus(ctx context.Context, program string) string {
+	// supervisorctl exits with a non-zero code when the program is not running, so the exit code
+	// cannot tell a stopped program from a failed command. The output is what matters.
+	b, err := s.supervisorctl(ctx, "status", program)
+	if err != nil {
+		s.l.Debugf("Status command for '%s' failed: %s", program, err)
+	}
+
+	f := strings.Fields(string(b))
+	if len(f) < 2 || strings.HasSuffix(f[0], ":") {
+		s.l.Debugf("Cannot parse status of '%s': %s", program, b)
+		return ""
+	}
+	return f[1]
 }
 
 // RestartSupervisedService restarts given service.
@@ -548,6 +558,22 @@ startsecs = 1
 stopsignal = INT
 stopwaitsecs = 60
 stdout_logfile = /srv/logs/otel-collector.log
+stdout_logfile_maxbytes = 10MB
+stdout_logfile_backups = 3
+redirect_stderr = true
+{{end}}
+
+{{define "litellm"}}
+[program:litellm]
+priority = 20
+command = /usr/local/percona/litellm/bin/pmm-litellm
+autorestart = true
+autostart = false
+startretries = 10
+startsecs = 10
+stopsignal = TERM
+stopwaitsecs = 30
+stdout_logfile = /srv/logs/litellm.log
 stdout_logfile_maxbytes = 10MB
 stdout_logfile_backups = 3
 redirect_stderr = true
