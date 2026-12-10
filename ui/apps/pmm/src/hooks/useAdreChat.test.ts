@@ -1,15 +1,20 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { AdreChatStreamOptions } from 'api/adre';
 import { mapServerRowsToChat, useAdreChat } from './useAdreChat';
 
-const { listAdreConversations, getAdreMessages } = vi.hoisted(() => ({
-  listAdreConversations: vi.fn(),
-  getAdreMessages: vi.fn(),
-}));
+const { listAdreConversations, getAdreMessages, adreChatStream } = vi.hoisted(
+  () => ({
+    listAdreConversations: vi.fn(),
+    getAdreMessages: vi.fn(),
+    adreChatStream: vi.fn(),
+  })
+);
 
 vi.mock('api/adre', async (importOriginal) => ({
   ...(await importOriginal<typeof import('api/adre')>()),
   listAdreConversations,
   getAdreMessages,
+  adreChatStream,
 }));
 
 vi.mock('hooks/api/useAdre', () => ({
@@ -33,6 +38,42 @@ describe('useAdreChat', () => {
   it('reopens the latest conversation', async () => {
     const { result } = renderHook(() => useAdreChat());
     await waitFor(() => expect(result.current.conversationId).toBe(5));
+  });
+
+  it('stops a running answer and keeps its steps', async () => {
+    adreChatStream.mockImplementation(
+      (_body: unknown, options: AdreChatStreamOptions) =>
+        new Promise<void>((_resolve, reject) => {
+          options.onProgress?.({ type: 'start_tool', id: 't1', toolName: 'pmm_list_services' });
+          options.signal?.addEventListener('abort', () =>
+            reject(new DOMException('The user aborted a request.', 'AbortError'))
+          );
+        })
+    );
+    const { result } = renderHook(() => useAdreChat());
+    await waitFor(() => expect(result.current.conversationId).toBe(5));
+
+    act(() => {
+      void result.current.handleSend('Why is the replica lagging?');
+    });
+    await waitFor(() => expect(result.current.progressSteps).toHaveLength(1));
+    expect(result.current.loading).toBe(true);
+
+    act(() => result.current.stop());
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.chatError).toBeNull();
+    const last = result.current.history[result.current.history.length - 1];
+    expect(last.role).toBe('assistant');
+    expect(last.content).toBe('_Stopped before the answer was finished._');
+    expect(last.progressSteps).toEqual([
+      expect.objectContaining({
+        toolName: 'pmm_list_services',
+        status: 'done',
+        failed: true,
+        error: 'Stopped',
+      }),
+    ]);
   });
 
   it('opens no conversation when starting fresh', async () => {

@@ -1,5 +1,6 @@
 import Check from '@mui/icons-material/Check';
 import Close from '@mui/icons-material/Close';
+import Remove from '@mui/icons-material/Remove';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import OpenInNew from '@mui/icons-material/OpenInNew';
@@ -49,6 +50,8 @@ const StepItem: FC<{
           <CircularProgress size={14} aria-label="Running" />
         ) : step.failed ? (
           <Close aria-label="Failed" sx={{ fontSize: 16, color: '#FCA5A5' }} />
+        ) : step.empty ? (
+          <Remove aria-label="No data" sx={{ fontSize: 16, color: '#A9A7B0' }} />
         ) : (
           <Check aria-label="Done" sx={{ fontSize: 16, color: '#86EFAC' }} />
         )}
@@ -86,6 +89,9 @@ const StepItem: FC<{
           >
             {step.error}
           </Typography>
+        )}
+        {step.empty && (
+          <Typography sx={{ fontSize: 12, color: '#A9A7B0' }}>No data</Typography>
         )}
         {(query || link) && (
           <Stack direction="row" flexWrap="wrap" sx={{ ml: -0.75 }}>

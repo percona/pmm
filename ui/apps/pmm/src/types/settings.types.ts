@@ -105,6 +105,13 @@ export interface GetFrontendSettingsResponse {
   auth: {
     disableLogin: boolean;
   };
+  /** The data sources the user can query, by name. */
+  datasources?: Record<string, GrafanaDataSourceRef>;
+}
+
+export interface GrafanaDataSourceRef {
+  uid: string;
+  type: string;
 }
 
 export interface GrafanaBuildInfo {

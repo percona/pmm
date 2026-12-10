@@ -1,9 +1,11 @@
 import type { ProgressStep } from 'hooks/useAdreChat';
 import {
+  readableToolError,
   stepFromToolRow,
   stepLink,
   stepQuery,
   stepSummary,
+  toolOutcome,
 } from './adreToolSteps';
 
 const step = (
@@ -208,5 +210,40 @@ describe('adreToolSteps', () => {
       error: 'ClickHouse timed out',
       params: { min_severity: 17, node_names: 'n1' },
     });
+  });
+});
+
+describe('toolOutcome', () => {
+  it('reads a query that returned no series as empty, not failed', () => {
+    expect(
+      toolOutcome({
+        status: 'error',
+        error: 'The prometheus query returned no result. Is the query correct?',
+      })
+    ).toEqual({ empty: true });
+    expect(toolOutcome({ status: 'no_data' })).toEqual({ empty: true });
+  });
+
+  it('keeps a real failure with its message', () => {
+    expect(toolOutcome({ status: 'error', error: 'Timeout' })).toEqual({
+      failed: true,
+      error: 'Timeout',
+    });
+    expect(toolOutcome({ status: 'success' })).toEqual({});
+  });
+
+  it('decodes an error that embeds a Python bytes response', () => {
+    const raw =
+      'Query execution failed with unexpected status code: 422. Response: ' +
+      'b\'{"status":"error","errorType":"422","error":"error when executing query=\\\\"up{job=\\\\\\\\\\\\"node\\\\\\\\\\\\"}\\\\": duplicate time series on the left side"}\'';
+    expect(readableToolError(raw)).toBe(
+      'Query execution failed with unexpected status code: 422. error when executing query="up{job="node"}": duplicate time series on the left side'
+    );
+  });
+
+  it('shortens a very long error', () => {
+    const text = readableToolError(`boom ${'x'.repeat(600)}`);
+    expect(text).toHaveLength(301);
+    expect(text.endsWith('…')).toBe(true);
   });
 });

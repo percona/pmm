@@ -14,10 +14,13 @@ import {
   applyAdreDeployment,
   provisionAdreDeployment,
   markAdreDeploymentRestarted,
+  queryChartSeries,
   type AdreSettings,
   type AdreDeploymentModelInput,
   type AdreDeploymentSkillInput,
 } from 'api/adre';
+import type { ChartSpec } from 'components/adre/adreChart.utils';
+import { useFrontendSettings } from './useSettings';
 
 export const ADRE_KEYS = {
   settings: ['adre', 'settings'] as const,
@@ -133,5 +136,21 @@ export const useMarkAdreDeploymentRestarted = () => {
     mutationFn: () => markAdreDeploymentRestarted(),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ADRE_KEYS.deployment }),
+  });
+};
+
+/** How many series a chart's query returns over its window; undefined until known or when the check can't run. */
+export const useChartSeriesCount = (
+  spec: ChartSpec,
+  range?: { from: number; to: number }
+) => {
+  const { data: frontend } = useFrontendSettings({ retry: false });
+  const datasource = frontend?.datasources?.[spec.ds];
+  return useQuery({
+    queryKey: ['adre:chartSeries', spec.ds, spec.query, range?.from, range?.to],
+    queryFn: () => queryChartSeries(spec, range!, datasource!),
+    enabled: !!datasource && !!range,
+    staleTime: Infinity,
+    retry: false,
   });
 };

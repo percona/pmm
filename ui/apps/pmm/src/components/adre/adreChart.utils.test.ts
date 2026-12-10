@@ -4,6 +4,7 @@ import {
   panelEmbedUrl,
   panelLinksByImage,
   rangeMs,
+  seriesInQueryResponse,
 } from './adreChart.utils';
 
 const params = (url: string) =>
@@ -143,5 +144,24 @@ describe('panelLinksByImage', () => {
       'https://pmm.test/v1/grafana/render/blob/' + 'a'.repeat(64) + '.png';
     const md = `### Handlers\n![MySQL Handlers](${blob})\n[Open in Grafana](${handlersLink})\n\nOther ![x](/img.png) [link](https://pmm.test/graph/d/home)`;
     expect(panelLinksByImage(md)).toEqual(new Map([[blob, handlersLink]]));
+  });
+});
+
+describe('seriesInQueryResponse', () => {
+  const frame = (rows: number) => ({ data: { values: [Array(rows).fill(1), Array(rows).fill(2)] } });
+
+  it('counts the frames that hold rows', () => {
+    expect(seriesInQueryResponse({ results: { A: { frames: [frame(3), frame(0), frame(1)] } } })).toBe(2);
+  });
+
+  it('is zero when the query matched nothing', () => {
+    expect(seriesInQueryResponse({ results: { A: { frames: [] } } })).toBe(0);
+    expect(seriesInQueryResponse({ results: { A: {} } })).toBe(0);
+  });
+
+  it('throws the error of a failed query', () => {
+    expect(() =>
+      seriesInQueryResponse({ results: { A: { error: 'bad_data: parse error' } } })
+    ).toThrow('bad_data: parse error');
   });
 });

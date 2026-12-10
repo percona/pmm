@@ -23,7 +23,7 @@ import { buildNativeQanPath } from 'utils/nativeQanNav';
 import { compactAdreAlertsForToolResult } from 'utils/adreAlertsCompact';
 import { PMM_ADRE_FRONTEND_TOOLS } from 'utils/adreFrontendTools';
 import { stripQanServiceId } from 'utils/qanServiceId';
-import { stepFromToolRow } from 'components/adre/adreToolSteps';
+import { stepFromToolRow, toolOutcome } from 'components/adre/adreToolSteps';
 
 /** Resume active conversation after navigation (not legacy chat import). */
 const SESSION_CONV_ID_KEY = 'pmm-adre-active-conversation-id';
@@ -52,6 +52,8 @@ export type ProgressStep = {
   /** The arguments the tool ran with, such as its SQL or PromQL. */
   params?: Record<string, unknown>;
   failed?: boolean;
+  /** The tool ran but found nothing, such as a query that matched no series. */
+  empty?: boolean;
   error?: string;
 };
 
@@ -106,6 +108,9 @@ export function mapServerRowsToChat(messages: AdreMessageRow[]): ChatMessage[] {
   return out;
 }
 
+/** The answer kept when the user stops one; the server saves nothing for it. */
+export const STOPPED_ANSWER = '_Stopped before the answer was finished._';
+
 export interface SendOptions {
   model?: string;
   mode?: 'fast' | 'investigation' | 'chat';
@@ -137,6 +142,7 @@ export function useAdreChat(options: UseAdreChatOptions = {}) {
   );
   const streamStartTimeRef = useRef<number | null>(null);
   const progressStepsRef = useRef<ProgressStep[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
 
   const refreshConversations = useCallback(async () => {
     setConversationsLoading(true);
@@ -373,6 +379,8 @@ export function useAdreChat(options: UseAdreChatOptions = {}) {
         }
       }
 
+      const controller = new AbortController();
+      abortRef.current = controller;
       setLoading(true);
       setChatError(null);
       setResponse('');
@@ -423,15 +431,14 @@ export function useAdreChat(options: UseAdreChatOptions = {}) {
             progressStepsRef.current = next;
             setProgressSteps(next);
           } else {
-            const { params, status, error } = event.result ?? {};
+            const { params } = event.result ?? {};
             const next = progressStepsRef.current.map((s: ProgressStep) =>
               s.id === event.id
                 ? {
                     ...s,
                     status: 'done' as const,
                     ...(params && { params }),
-                    ...(status === 'error' && { failed: true }),
-                    ...(error && { error }),
+                    ...toolOutcome(event.result),
                   }
                 : s
             );
@@ -441,6 +448,7 @@ export function useAdreChat(options: UseAdreChatOptions = {}) {
         };
 
         await adreChatStream(req, {
+          signal: controller.signal,
           onChunk: (contentChunk, reasoningChunk) => {
             if (contentChunk) fullResponse += contentChunk;
             if (reasoningChunk) fullReasoning += reasoningChunk;
@@ -505,6 +513,25 @@ export function useAdreChat(options: UseAdreChatOptions = {}) {
         setReasoning('');
         void refreshConversations();
       } catch (err) {
+        if (controller.signal.aborted) {
+          const stoppedSteps = progressStepsRef.current.map((s) =>
+            s.status === 'running'
+              ? { ...s, status: 'done' as const, failed: true, error: 'Stopped' }
+              : s
+          );
+          setHistory((prev: ChatMessage[]) => [
+            ...prev,
+            {
+              role: 'assistant',
+              content: STOPPED_ANSWER,
+              timestamp: Date.now(),
+              ...(stoppedSteps.length > 0 && { progressSteps: stoppedSteps }),
+            },
+          ]);
+          setResponse('');
+          setReasoning('');
+          return;
+        }
         const rawMessage =
           err instanceof Error ? err.message : 'Chat request failed';
         const normalizedMessage = normalizeChatError(rawMessage);
@@ -516,6 +543,7 @@ export function useAdreChat(options: UseAdreChatOptions = {}) {
           /* ignore */
         }
       } finally {
+        abortRef.current = null;
         setLoading(false);
         setProgressSteps([]);
         progressStepsRef.current = [];
@@ -546,6 +574,8 @@ export function useAdreChat(options: UseAdreChatOptions = {}) {
       : []),
   ];
 
+  const stop = useCallback(() => abortRef.current?.abort(), []);
+
   const clearHistory = useCallback(() => {
     void newChat();
     clearPanelImageCache();
@@ -561,6 +591,7 @@ export function useAdreChat(options: UseAdreChatOptions = {}) {
     settings,
     chatError,
     handleSend,
+    stop,
     clearHistory,
     resetEphemeralChat,
     conversationId,

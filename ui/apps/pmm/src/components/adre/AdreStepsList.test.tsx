@@ -51,4 +51,27 @@ describe('AdreStepsList', () => {
     expect(explore.getAttribute('href')).toMatch(/^\/graph\/explore\?/);
     expect(explore).toHaveAttribute('target', '_blank');
   });
+
+  it('marks a step that found nothing as no data, not failed', () => {
+    render(
+      <MemoryRouter>
+        <AdreStepsList
+          working={false}
+          steps={[
+            {
+              id: '1',
+              toolName: 'execute_prometheus_instant_query',
+              status: 'done',
+              empty: true,
+              params: { query: 'mysql_slave_status_sql_running', description: 'Find replicas' },
+            },
+          ]}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText('No data')).toBeInTheDocument();
+    expect(screen.getByText('No data')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Failed')).not.toBeInTheDocument();
+  });
 });

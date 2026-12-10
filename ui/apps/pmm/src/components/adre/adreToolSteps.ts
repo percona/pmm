@@ -187,6 +187,44 @@ export const stepLink = (
   return undefined;
 };
 
+const MAX_ERROR_LENGTH = 300;
+const PYTHON_BYTES_RE = /^(.*?)\s*Response: b'(.*)'\s*$/s;
+const PYTHON_ESCAPES: Record<string, string> = { '\\': '\\', "'": "'", n: '\n', t: '\t' };
+
+/** A tool error as people read it: a Python bytes response decoded to its message, then shortened. */
+export const readableToolError = (raw: string): string => {
+  let text = raw.trim();
+  const m = PYTHON_BYTES_RE.exec(text);
+  if (m) {
+    const body = m[2].replace(/\\(.)/g, (all, c: string) => PYTHON_ESCAPES[c] ?? all);
+    try {
+      const parsed = JSON.parse(body) as { error?: unknown; message?: unknown };
+      const message = parsed.error ?? parsed.message;
+      if (typeof message === 'string') {
+        text = `${m[1]} ${message.replace(/\\"/g, '"')}`.trim();
+      }
+    } catch {
+      // not JSON: keep the error as it came
+    }
+  }
+  return text.length > MAX_ERROR_LENGTH ? `${text.slice(0, MAX_ERROR_LENGTH)}…` : text;
+};
+
+// HolmesGPT reports a query that matched no series as an error; for a step that only checked something, empty is an answer.
+const EMPTY_RESULT_RE = /returned no result/i;
+
+/** How a finished tool call went: failed with a readable error, empty, or fine. */
+export const toolOutcome = (result?: {
+  status?: string;
+  error?: string | null;
+}): Pick<ProgressStep, 'failed' | 'empty' | 'error'> => {
+  if (result?.status === 'no_data') return { empty: true };
+  if (result?.status !== 'error') return {};
+  const error = String(result.error ?? '');
+  if (EMPTY_RESULT_RE.test(error)) return { empty: true };
+  return { failed: true, ...(error && { error: readableToolError(error) }) };
+};
+
 const snakeCase = (key: string) =>
   key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
@@ -215,8 +253,7 @@ export const stepFromToolRow = (
     id: json?.toolCallId || String(row.id),
     toolName: row.toolName ?? '',
     status: 'done',
-    ...(result?.status === 'error' && { failed: true }),
-    ...(result?.error && { error: String(result.error) }),
+    ...toolOutcome(result),
     ...(params && { params }),
   };
 };

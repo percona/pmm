@@ -2,6 +2,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TestWrapper } from 'utils/testWrapper';
 import AdreChart from './AdreChart';
 
+const { useChartSeriesCount } = vi.hoisted(() => ({
+  useChartSeriesCount: vi.fn(() => ({ data: undefined as number | undefined })),
+}));
+vi.mock('hooks/api/useAdre', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('hooks/api/useAdre')>()),
+  useChartSeriesCount,
+}));
+
 const spec = {
   ds: 'Metrics',
   title: 'Handlers by service',
@@ -20,6 +28,8 @@ const renderChart = (s = spec) =>
   );
 
 describe('AdreChart', () => {
+  beforeEach(() => useChartSeriesCount.mockReturnValue({ data: undefined }));
+
   it('embeds the Assistant Chart panel over the fixed window', () => {
     renderChart();
 
@@ -51,6 +61,28 @@ describe('AdreChart', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
     );
+  });
+
+  it('warns when the query matched no series', () => {
+    useChartSeriesCount.mockReturnValue({ data: 0 });
+    renderChart();
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'This query matched no series in this window'
+    );
+    expect(useChartSeriesCount).toHaveBeenCalledWith(spec, {
+      from: Date.parse(spec.from),
+      to: Date.parse(spec.to),
+    });
+  });
+
+  it('shows no warning while the check runs or when it found series', () => {
+    useChartSeriesCount.mockReturnValue({ data: undefined });
+    const { unmount } = renderChart();
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    unmount();
+    useChartSeriesCount.mockReturnValue({ data: 2 });
+    renderChart();
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
   it('says when the window cannot be read and shows the query', () => {

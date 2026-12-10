@@ -1,4 +1,11 @@
-import { api } from './api';
+import { api, grafanaApi } from './api';
+import {
+  type ChartSpec,
+  type DsQueryResponse,
+  chartExploreQuery,
+  seriesInQueryResponse,
+} from 'components/adre/adreChart.utils';
+import type { GrafanaDataSourceRef } from 'types/settings.types';
 
 /** Holmes behavior_controls keys supported by PMM (see Holmes HTTP API — fast mode / prompt controls). */
 export const ADRE_BEHAVIOR_CONTROL_KEYS = [
@@ -315,6 +322,8 @@ export interface AdreStreamProgressEvent {
 
 export interface AdreChatStreamOptions {
   onChunk: AdreChatStreamCallback;
+  /** Aborting it stops the request; the server then stops HolmesGPT and saves no answer. */
+  signal?: AbortSignal;
   onProgress?: (event: AdreStreamProgressEvent) => void;
   onFrontendToolsRequired?: (payload: {
     pending_frontend_tool_calls: Array<{
@@ -350,6 +359,10 @@ export const adreChatStream = async (
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
     body: JSON.stringify({ ...body, stream: true }),
+    signal:
+      typeof onChunkOrOptions === 'function'
+        ? undefined
+        : onChunkOrOptions.signal,
   });
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
@@ -872,4 +885,26 @@ export const provisionAdreDeployment = async (): Promise<void> => {
 /** Acknowledge that the HolmesGPT container was recreated, clearing the restart requirement. */
 export const markAdreDeploymentRestarted = async (): Promise<void> => {
   await api.post('/adre/deployment/restarted', {});
+};
+
+/** Runs a chart's query through Grafana, under the user's own access, and counts the series it returns. */
+export const queryChartSeries = async (
+  spec: ChartSpec,
+  range: { from: number; to: number },
+  datasource: GrafanaDataSourceRef
+): Promise<number> => {
+  const res = await grafanaApi.post<DsQueryResponse>('/ds/query', {
+    queries: [
+      {
+        refId: 'A',
+        datasource,
+        ...chartExploreQuery(spec),
+        intervalMs: Math.max(1000, Math.round((range.to - range.from) / 300)),
+        maxDataPoints: 300,
+      },
+    ],
+    from: String(range.from),
+    to: String(range.to),
+  });
+  return seriesInQueryResponse(res.data);
 };

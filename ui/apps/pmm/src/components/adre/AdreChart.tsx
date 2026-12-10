@@ -8,6 +8,7 @@ import {
   rangeMs,
 } from './adreChart.utils';
 import { explore } from './adreToolSteps';
+import { useChartSeriesCount } from 'hooks/api/useAdre';
 import { EmbedLink, GrafanaPanelEmbed } from './GrafanaPanelEmbed';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -31,6 +32,7 @@ const AdreChart: FC<{ spec: ChartSpec }> = ({ spec }) => {
     () => rangeMs(spec.from, spec.to),
     [spec.from, spec.to]
   );
+  const { data: series } = useChartSeriesCount(spec, range);
 
   if (!range) {
     return (
@@ -59,7 +61,7 @@ const AdreChart: FC<{ spec: ChartSpec }> = ({ spec }) => {
     );
   }
 
-  return (
+  const embed = (
     <GrafanaPanelEmbed
       src={chartEmbedUrl(spec, range)}
       title={spec.title ?? 'Chart'}
@@ -76,6 +78,18 @@ const AdreChart: FC<{ spec: ChartSpec }> = ({ spec }) => {
         </EmbedLink>
       }
     />
+  );
+
+  if (series !== 0) return embed;
+
+  return (
+    <Box>
+      {embed}
+      <Typography role="note" sx={{ mt: -0.5, mb: 1.5, fontSize: 12, color: '#FCD34D' }}>
+        This query matched no series in this window, so the chart is empty. A metric or label name in it may be
+        wrong: open it in Explore to check.
+      </Typography>
+    </Box>
   );
 };
 

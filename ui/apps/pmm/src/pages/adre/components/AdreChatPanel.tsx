@@ -23,6 +23,7 @@ import ContentCopy from '@mui/icons-material/ContentCopy';
 import Check from '@mui/icons-material/Check';
 import Add from '@mui/icons-material/Add';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
+import StopRounded from '@mui/icons-material/StopRounded';
 import KeyboardDoubleArrowLeft from '@mui/icons-material/KeyboardDoubleArrowLeft';
 import KeyboardDoubleArrowRight from '@mui/icons-material/KeyboardDoubleArrowRight';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
@@ -62,6 +63,7 @@ import {
 } from 'components/adre/adre-chat-markdown.helpers';
 import { HolmesUsageFooter } from 'components/adre/HolmesUsageFooter';
 import { AdreStepsList } from 'components/adre/AdreStepsList';
+import { AdreWorkingStatus } from 'components/adre/AdreWorkingStatus';
 import { answerSx } from 'components/adre/adreAnswerSx';
 import {
   loadAdreChatUiPreferences,
@@ -126,6 +128,7 @@ export const AdreChatPanel: FC<AdreChatPanelProps> = ({ alerts = [] }) => {
     settings,
     chatError,
     handleSend,
+    stop,
     conversationId,
     conversations,
     conversationsLoading,
@@ -234,11 +237,11 @@ export const AdreChatPanel: FC<AdreChatPanelProps> = ({ alerts = [] }) => {
   }, [scrollToMessageId, allMessages.length, clearScrollToMessage]);
 
   const onSend = useCallback(async () => {
-    if (!ask.trim()) return;
+    if (!ask.trim() || loading) return;
     const userAsk = ask;
     setAsk('');
     await handleSend(userAsk, { model: model || undefined, mode });
-  }, [ask, model, mode, handleSend]);
+  }, [ask, loading, model, mode, handleSend]);
 
   useEffect(
     () => () => {
@@ -707,9 +710,10 @@ export const AdreChatPanel: FC<AdreChatPanelProps> = ({ alerts = [] }) => {
                         </Markdown>
                       </Box>
                     ) : msg.streaming && loading && !response ? (
-                      <Typography sx={{ fontSize: 14, color: '#A9A7B0' }}>
-                        {progressSteps.length > 0 ? 'Working…' : 'Typing...'}
-                      </Typography>
+                      <AdreWorkingStatus
+                        startedAt={msg.timestamp ?? Date.now()}
+                        steps={progressSteps.length}
+                      />
                     ) : null}
                     {!msg.streaming && msg.usage ? (
                       <HolmesUsageFooter usage={msg.usage} align="left" />
@@ -824,24 +828,41 @@ export const AdreChatPanel: FC<AdreChatPanelProps> = ({ alerts = [] }) => {
                 </Button>
               </Box>
               <Box sx={{ flex: 1 }} />
-              <IconButton
-                type="submit"
-                aria-label="Send"
-                disabled={loading || !ask.trim()}
-                sx={{
-                  width: 38,
-                  height: 38,
-                  bgcolor: 'primary.main',
-                  color: 'primary.contrastText',
-                  '&:hover': { bgcolor: 'primary.dark' },
-                  '&.Mui-disabled': {
-                    bgcolor: 'rgba(255,255,255,0.08)',
-                    color: 'rgba(255,255,255,0.3)',
-                  },
-                }}
-              >
-                <ArrowUpward fontSize="small" />
-              </IconButton>
+              {loading ? (
+                <IconButton
+                  aria-label="Stop"
+                  title="Stop the answer"
+                  onClick={stop}
+                  sx={{
+                    width: 38,
+                    height: 38,
+                    bgcolor: 'rgba(255,255,255,0.12)',
+                    color: '#F4F3F6',
+                    '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' },
+                  }}
+                >
+                  <StopRounded fontSize="small" />
+                </IconButton>
+              ) : (
+                <IconButton
+                  type="submit"
+                  aria-label="Send"
+                  disabled={loading || !ask.trim()}
+                  sx={{
+                    width: 38,
+                    height: 38,
+                    bgcolor: 'primary.main',
+                    color: 'primary.contrastText',
+                    '&:hover': { bgcolor: 'primary.dark' },
+                    '&.Mui-disabled': {
+                      bgcolor: 'rgba(255,255,255,0.08)',
+                      color: 'rgba(255,255,255,0.3)',
+                    },
+                  }}
+                >
+                  <ArrowUpward fontSize="small" />
+                </IconButton>
+              )}
             </Stack>
           </Box>
           <Popper

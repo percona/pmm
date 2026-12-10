@@ -132,3 +132,20 @@ export const panelLinksByImage = (content: string) => {
   }
   return pairs;
 };
+
+/** Grafana's /api/ds/query answer, as far as counting series needs it. */
+export interface DsQueryResponse {
+  results?: Record<
+    string,
+    { error?: string; frames?: Array<{ data?: { values?: unknown[][] } }> }
+  >;
+}
+
+/** How many series (frames with rows) the chart's query returned; throws the query's error. */
+export const seriesInQueryResponse = (resp: DsQueryResponse): number => {
+  const result = resp.results?.A;
+  if (result?.error) throw new Error(result.error);
+  return (result?.frames ?? []).filter(
+    (f) => (f.data?.values?.[0]?.length ?? 0) > 0
+  ).length;
+};

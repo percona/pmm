@@ -87,6 +87,8 @@ export const GrafanaProvider: FC<PropsWithChildren> = ({ children }) => {
 
     // Look the iframe up on each send so the iframe is looked up each time a message is sent
     messenger.setTargetWindow(undefined, '#grafana-iframe');
+    // Chart and panel iframes run pmm-compat too; their location and title must not drive the shell.
+    messenger.acceptOnlyFrom('#grafana-iframe');
     messenger.register();
 
     // -------- INCOMING FROM GRAFANA --------

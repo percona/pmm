@@ -12,8 +12,9 @@ import { adreTheme } from './adreTheme';
 import { adreColors } from './adreAnswerSx';
 import ChatIcon from '@mui/icons-material/Chat';
 import CloseIcon from '@mui/icons-material/Close';
-import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
+import AddCommentOutlined from '@mui/icons-material/AddCommentOutlined';
 import SendIcon from '@mui/icons-material/Send';
+import StopRounded from '@mui/icons-material/StopRounded';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import ContentCopy from '@mui/icons-material/ContentCopy';
@@ -31,7 +32,6 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import { useLocation } from 'react-router-dom';
-import { useSnackbar } from 'notistack';
 import {
   useAdreChat,
   formatTimestamp,
@@ -42,6 +42,7 @@ import { useGrafana } from 'contexts/grafana';
 import { PanelScrollRootProvider } from 'components/adre/adre-chat-markdown';
 import { getMarkdownComponents } from 'components/adre/adre-chat-markdown.helpers';
 import { HolmesUsageFooter } from 'components/adre/HolmesUsageFooter';
+import { AdreWorkingStatus } from 'components/adre/AdreWorkingStatus';
 import { buildGrafanaDashboardContext } from 'components/adre/grafana-context';
 import { showsAdreWidget } from './adreWidgetVisibility';
 
@@ -312,13 +313,10 @@ const ChatMessageBubble = memo<ChatMessageBubbleProps>(
                   {msg.content || response}
                 </Markdown>
               ) : msg.streaming && loading && !response ? (
-                <Typography
-                  color="text.secondary"
-                  variant="body2"
-                  sx={{ fontSize: '0.8rem' }}
-                >
-                  {progressSteps.length > 0 ? 'Working…' : 'Typing...'}
-                </Typography>
+                <AdreWorkingStatus
+                  startedAt={msg.timestamp ?? Date.now()}
+                  steps={progressSteps.length}
+                />
               ) : null}
               {!msg.streaming && msg.role === 'assistant' && msg.usage ? (
                 <HolmesUsageFooter usage={msg.usage} />
@@ -340,9 +338,11 @@ const AdreChatWidgetContent: FC = () => {
     response,
     reasoning,
     handleSend,
+    stop,
     clearHistory,
+    conversationId,
+    conversations,
   } = useAdreChat();
-  const { enqueueSnackbar } = useSnackbar();
   const location = useLocation();
   const { grafanaDocumentTitle } = useGrafana();
   const [open, setOpen] = useState(false);
@@ -360,7 +360,11 @@ const AdreChatWidgetContent: FC = () => {
   const copyResetTimerRef = useRef<number | null>(null);
 
   const isConfigured = settings?.enabled && !!settings?.url;
-  const chatViaLabel = isConfigured ? 'PMM Assistant' : 'Not configured';
+  // The widget continues the Assistant page's current conversation, so say which one it is.
+  const conversationTitle =
+    conversations.find((c) => c.id === conversationId)?.title ||
+    'New conversation';
+  const chatViaLabel = isConfigured ? conversationTitle : 'Not configured';
 
   const scrollToBottom = useCallback((instant?: boolean) => {
     const now = Date.now();
@@ -413,7 +417,7 @@ const AdreChatWidgetContent: FC = () => {
   }, []);
 
   const onSend = useCallback(async () => {
-    if (!ask.trim() || !isConfigured) return;
+    if (!ask.trim() || !isConfigured || loading) return;
     const userAsk = ask;
     setAsk('');
     const dashboardContext = buildGrafanaDashboardContext(
@@ -428,6 +432,7 @@ const AdreChatWidgetContent: FC = () => {
   }, [
     ask,
     isConfigured,
+    loading,
     location.pathname,
     location.search,
     handleSend,
@@ -487,18 +492,18 @@ const AdreChatWidgetContent: FC = () => {
             <Stack direction="row" gap={0.5}>
               <IconButton
                 size="small"
-                onClick={() => {
-                  clearHistory();
-                  enqueueSnackbar('Conversation cleared', {
-                    variant: 'info',
-                    autoHideDuration: 2000,
-                  });
-                }}
+                onClick={clearHistory}
+                disabled={loading}
                 title="New conversation"
+                aria-label="New conversation"
               >
-                <DeleteSweepIcon fontSize="small" />
+                <AddCommentOutlined fontSize="small" />
               </IconButton>
-              <IconButton size="small" onClick={() => setOpen(false)}>
+              <IconButton
+                size="small"
+                onClick={() => setOpen(false)}
+                aria-label="Close Assistant chat"
+              >
                 <CloseIcon />
               </IconButton>
             </Stack>
@@ -562,13 +567,24 @@ const AdreChatWidgetContent: FC = () => {
                 },
               }}
             />
-            <IconButton
-              color="primary"
-              onClick={onSend}
-              disabled={loading || !ask.trim()}
-            >
-              <SendIcon />
-            </IconButton>
+            {loading ? (
+              <IconButton
+                onClick={stop}
+                aria-label="Stop"
+                title="Stop the answer"
+              >
+                <StopRounded />
+              </IconButton>
+            ) : (
+              <IconButton
+                color="primary"
+                onClick={onSend}
+                disabled={!ask.trim()}
+                aria-label="Send"
+              >
+                <SendIcon />
+              </IconButton>
+            )}
           </Stack>
         </Paper>
       )}
