@@ -403,8 +403,8 @@ describe('NavigationProvider', () => {
 });
 
 describe('NavigationProvider AI entries', () => {
-  const aiChildIds = (navTree: NavItem[]) =>
-    findById(navTree, 'ai')?.children?.map((child) => child.id);
+  const childIds = (navTree: NavItem[], id: string) =>
+    findById(navTree, id)?.children?.map((child) => child.id);
 
   it('shows Logs to viewers', () => {
     const ids = renderNavTree(TEST_USER_VIEWER).map((item) => item.id);
@@ -412,44 +412,56 @@ describe('NavigationProvider AI entries', () => {
     expect(ids).toContain('logs');
   });
 
-  it('groups the AI pages under one AI item, right after Logs', () => {
-    const ids = renderNavTree(TEST_USER_ADMIN).map((item) => item.id);
+  it('groups the Assistant and Investigations under one AI item, right after Logs', () => {
+    const navTree = renderNavTree(TEST_USER_ADMIN);
+    const ids = navTree.map((item) => item.id);
 
     expect(ids.indexOf('ai')).toBe(ids.indexOf('logs') + 1);
     expect(ids).not.toContain('assistant');
     expect(ids).not.toContain('investigations');
+    expect(childIds(navTree, 'ai')).toEqual(['assistant', 'investigations']);
+  });
+
+  it('puts the AI agents section right above Operating system', () => {
+    const ids = renderNavTree(TEST_USER_ADMIN).map((item) => item.id);
+
+    expect(ids.indexOf('ai-agents-section')).toBe(ids.indexOf(NAV_OS.id) - 1);
     expect(ids).not.toContain('ai-agents');
   });
 
-  it('shows AI Agents to admins, after the Assistant and Investigations', () => {
-    expect(aiChildIds(renderNavTree(TEST_USER_ADMIN))).toEqual([
-      'assistant',
-      'investigations',
+  it('shows the control page to admins, after the dashboards', () => {
+    expect(
+      childIds(renderNavTree(TEST_USER_ADMIN), 'ai-agents-section')
+    ).toEqual([
+      'ai-agents-overview',
+      'ai-agent-details',
+      'ai-agent-sql',
+      'ai-agent-llm',
+      'coding-agents',
       'ai-agents',
     ]);
   });
 
   it.each([TEST_USER_EDITOR, TEST_USER_VIEWER])(
-    'hides AI Agents from $orgRole',
+    'shows only the dashboards to $orgRole',
     (user) => {
-      expect(aiChildIds(renderNavTree(user))).toEqual([
-        'assistant',
-        'investigations',
-      ]);
+      expect(childIds(renderNavTree(user), 'ai-agents-section')).not.toContain(
+        'ai-agents'
+      );
     }
   );
 
   it.each([
-    ['assistant', PMM_ASSISTANT_PATH],
-    ['investigations', `${PMM_NEW_NAV_PATH}/investigations/abc`],
-    ['ai-agents', `${PMM_AI_AGENTS_PATH}/approvals`],
-  ])('marks %s active inside the AI item for %s', (childId, path) => {
+    ['assistant', 'ai', PMM_ASSISTANT_PATH],
+    ['investigations', 'ai', `${PMM_NEW_NAV_PATH}/investigations/abc`],
+    ['ai-agents', 'ai-agents-section', `${PMM_AI_AGENTS_PATH}/approvals`],
+  ])('marks %s active inside %s for %s', (childId, sectionId, path) => {
     const navTree = renderNavTree(TEST_USER_ADMIN, {
       initialEntries: [path],
     });
     const active = findActiveNavItem(navTree, path);
 
     expect(active?.id).toBe(childId);
-    expect(findById(navTree, 'ai')?.children).toContain(active);
+    expect(findById(navTree, sectionId)?.children).toContain(active);
   });
 });

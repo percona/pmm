@@ -530,10 +530,46 @@ export const NAV_INVESTIGATIONS: NavItem = {
 export const NAV_AI_AGENTS: NavItem = {
   id: 'ai-agents',
   icon: SmartToyOutlined,
-  // Shown inside the AI group, which already says "AI".
   text: 'Agents',
   url: PMM_AI_AGENTS_PATH,
   matches: [PMM_AI_AGENTS_PATH, `${PMM_AI_AGENTS_PATH}/*`],
+};
+
+// AI agents use the databases PMM monitors, so they sit with the database sections; names are short because the
+// section already says "AI agents".
+export const NAV_AI_AGENTS_SECTION: NavItem = {
+  id: 'ai-agents-section',
+  icon: SmartToyOutlined,
+  text: 'AI agents',
+  url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/ai-agents-overview`,
+  children: [
+    {
+      id: 'ai-agents-overview',
+      icon: PageviewOutlined,
+      text: 'Agent overview',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/ai-agents-overview`,
+    },
+    {
+      id: 'ai-agent-details',
+      text: 'Agent details',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/ai-agent-details`,
+    },
+    {
+      id: 'ai-agent-sql',
+      text: 'Agent SQL',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/ai-agent-sql`,
+    },
+    {
+      id: 'ai-agent-llm',
+      text: 'Model calls',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/ai-agent-llm`,
+    },
+    {
+      id: 'coding-agents',
+      text: 'Coding agents',
+      url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/claude-code-usage`,
+    },
+  ],
 };
 
 // Groups the AI pages. Like Apps it has no page of its own: the header opens its first child.

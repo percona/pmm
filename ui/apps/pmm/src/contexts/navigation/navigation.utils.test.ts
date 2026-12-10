@@ -5,6 +5,7 @@ import {
 } from 'utils/testStubs';
 import {
   addAi,
+  addAiAgents,
   addAlerting,
   addSection,
   addExtensionsApps,
@@ -229,17 +230,26 @@ describe('addExtensionsApps', () => {
 });
 
 describe('addAi', () => {
-  it('groups the Assistant, Investigations and AI Agents for an admin', () => {
-    const ai = addAi(TEST_USER_ADMIN);
+  it('groups the Assistant and Investigations', () => {
+    const ai = addAi();
 
     expect(ai.text).toBe('AI');
-    expect(childIds(ai)).toEqual(['assistant', 'investigations', 'ai-agents']);
+    expect(childIds(ai)).toEqual(['assistant', 'investigations']);
+  });
+});
+
+describe('addAiAgents', () => {
+  it('adds the control page for an admin', () => {
+    const section = addAiAgents(TEST_USER_ADMIN);
+
+    expect(section.text).toBe('AI agents');
+    expect(childIds(section).at(-1)).toBe('ai-agents');
   });
 
   it.each([TEST_USER_EDITOR, TEST_USER_VIEWER])(
-    'leaves AI Agents out for $orgRole',
+    'leaves the control page out for $orgRole',
     (user) => {
-      expect(childIds(addAi(user))).toEqual(['assistant', 'investigations']);
+      expect(childIds(addAiAgents(user))).not.toContain('ai-agents');
     }
   );
 });

@@ -11,6 +11,7 @@ import {
   NAV_ADVISORS,
   NAV_AI,
   NAV_AI_AGENTS,
+  NAV_AI_AGENTS_SECTION,
   NAV_ASSISTANT,
   NAV_INVESTIGATIONS,
   NAV_ADVISORS_CHECKS,
@@ -154,6 +155,10 @@ export const addDashboardItems = (
   if (types.includes(ServiceType.valkey)) {
     addOtherDashboardsItem(NAV_VALKEY, folders);
     children.push(NAV_VALKEY);
+  }
+
+  if (user) {
+    children.push(addAiAgents(user));
   }
 
   addOtherDashboardsItem(NAV_OS, folders);
@@ -326,15 +331,20 @@ export const addHomePage = (preferences?: UserPreferences): NavItem => {
   return NAV_HOME_PAGE;
 };
 
-export const addAi = (user: User): NavItem => {
-  const children: NavItem[] = [NAV_ASSISTANT, NAV_INVESTIGATIONS];
+export const addAi = (): NavItem => ({
+  ...NAV_AI,
+  children: [NAV_ASSISTANT, NAV_INVESTIGATIONS],
+});
 
-  // Manages the agents (blocks them, sets budgets), so the side-car is admin-only.
+export const addAiAgents = (user: User): NavItem => {
+  const children: NavItem[] = [...(NAV_AI_AGENTS_SECTION.children ?? [])];
+
+  // The control page blocks agents and sets budgets, so it is admin-only.
   if (user.isPMMAdmin) {
     children.push(NAV_AI_AGENTS);
   }
 
-  return { ...NAV_AI, children };
+  return { ...NAV_AI_AGENTS_SECTION, children };
 };
 
 // A collapsible with no children renders as an expandable shell that opens on

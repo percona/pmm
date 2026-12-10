@@ -87,7 +87,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
 
       if (settings) {
         items.push(NAV_LOGS);
-        items.push(addAi(user));
+        items.push(addAi());
       }
 
       if (settings?.frontend.exploreEnabled && user.isEditor) {
