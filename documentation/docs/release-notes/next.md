@@ -57,6 +57,7 @@ As before, you see only the entries that your role and PMM settings allow. [Find
 - [PMM-15283](https://perconadev.atlassian.net/browse/PMM-15283): [Real-time Query Analytics](../use/qan/QAN-realtime-analytics-mysql.md) now works with MySQL, Percona Server for MySQL and MariaDB services, so you can see the statements running right now and find the transaction that's holding a lock they're waiting for. For MongoDB services, RTA now shows elapsed times under 10 seconds with millisecond precision, for example `1.500 s`, and the sessions list has a new **Technology** column.
 
 - [PMM-15909](https://perconadev.atlassian.net/browse/PMM-15909): The main menu is now shorter and grouped into sections, and some entries have moved. [Find out where they are now](#shorter-main-menu-grouped-by-task).
+- [PMM-16064](https://perconadev.atlassian.net/browse/PMM-16064): The dashboards that you star now appear in **Starred** at the top of the main menu, in the order that you choose. PMM saves the order with your user account, so it follows you to any browser. You can also unstar a dashboard from there. [Reorder or unstar your starred dashboards](../reference/ui/ui_components.md#starred-dashboards).
 
 ## ✅ Fixed issues
 
@@ -66,6 +67,10 @@ As before, you see only the entries that your role and PMM settings allow. [Find
 - [PMM-15919](https://perconadev.atlassian.net/browse/PMM-15919): Fixed the PMM UI becoming unavailable after upgrading from PMM 3.9.1 or earlier with your own Grafana database password in `GF_DATABASE_PASSWORD`, which the upgrade reset to the default. PMM now also creates its built-in alert rules when Grafana uses an external PostgreSQL database without TLS through `GF_DATABASE_URL`. PMM Server no longer records its database passwords in `pg_stat_statements` either, where Query Analytics for PMM Server's own PostgreSQL database could show them.
 
 ## 🔶 Known issues
+
+### Dashboard star stays filled after you unstar the open dashboard ([PMM-16064](https://perconadev.atlassian.net/browse/PMM-16064))
+
+If you unstar the open dashboard from **Starred** in the main menu, the star in the dashboard header stays filled until you reload the page. To star the dashboard again without a reload, click that star twice.
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 

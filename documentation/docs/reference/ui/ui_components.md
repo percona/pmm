@@ -14,7 +14,7 @@ Here's how the UI is laid out, and what the controls do:
 
 ## 1. Main menu
 
-The main menu groups its entries under four sections: **Monitor**, **Analyze**, **Browse** and **Administer**. **Account** and **Help** follow the last section.
+The main menu starts with your [starred dashboards](#starred-dashboards), then groups its entries under four sections: **Monitor**, **Analyze**, **Browse** and **Administer**. **Account** and **Help** follow the last section.
 
 Some entries appear only when they apply. A database appears under **Monitor** only when PMM monitors at least one service of that type, and **PMM HA** appears only when PMM runs as a High Availability cluster. Your role and the PMM settings decide which other entries you see.
 
@@ -43,6 +43,20 @@ Some entries appear only when they apply. A database appears under **Monitor** o
 
 To open your home dashboard, click the PMM logo at the top of the menu. To collapse the menu to icons, click :material-chevron-double-left: next to the logo. In the collapsed menu, an entry with sub-pages opens them in a panel next to it.
 
+### Starred dashboards
+
+**Starred** at the top of the main menu lists the dashboards that you starred, so you can open them in one click. To star a dashboard, click :material-star-outline: in its header. When you star or unstar a dashboard, **Starred** updates right away.
+
+A newly starred dashboard goes to the end of the list. PMM saves the order with your user account, so you see the same order in every browser that you sign in from.
+
+To reorder or unstar your starred dashboards:
+{.power-number}
+
+1. Expand the main menu, hover over **Starred** and click :material-pencil-outline: (**Edit starred dashboards**).
+2. To move a dashboard, drag it to a new place. You can also select its handle and press the arrow keys, or click the handle and choose **Move up** or **Move down**.
+3. To unstar a dashboard, click :material-trash-can-outline: next to it.
+4. When you're done, click :material-pencil-off-outline: (**Done editing**).
+
 ## 2. Top navigation bar
 
 The top bar helps you navigate and understand your current location:
@@ -55,7 +69,7 @@ The top bar helps you navigate and understand your current location:
 
 ## 3. Dashboard actions
 
-- **Star**: Mark the dashboard as a favorite for quick access.
+- **Star**: Add the dashboard to [**Starred**](#starred-dashboards) at the top of the main menu.
 - **Make editable**:  Unlock the dashboard for editing. Built-in dashboards are read-only by default.
 - **Export**: Download the dashboard as a JSON file for backup or import into another PMM instance. 
 - **Share**: Share dashboards or panels via direct or shortened links, or export panels as rendered PNG images.
