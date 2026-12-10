@@ -121,11 +121,7 @@ const tightest = (
   return present.length ? pick(...present) : undefined;
 };
 
-/**
- * The inclusive range an integer field accepts. An exclusive bound narrows to the next
- * whole number. Without a lower bound from the app the range starts at 1, because zero
- * breaks every count and duration here; `appMin` says whether the app set it.
- */
+/** The inclusive integer range a field accepts, starting at 1 when the app gives no lower bound. */
 function intRange(setting: OmInventorySetting): {
   min: number;
   max?: number;
@@ -159,12 +155,7 @@ function intHint(setting: OmInventorySetting): string {
     : `A whole number greater than zero, at most ${max}.`;
 }
 
-/**
- * Whether a draft can be submitted.
- *
- * The app rejects anything outside the range too - refusing here saves a round trip
- * and says so beside the field rather than in a banner.
- */
+/** Whether a draft can be submitted, so an out-of-range value is refused beside its field. */
 function isValid(setting: OmInventorySetting, draft: string): boolean {
   if (draft.trim().length === 0) {
     return false;

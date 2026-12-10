@@ -813,10 +813,7 @@ export interface OmInventorySetting {
   constraints?: OmInventorySettingConstraints | null;
 }
 
-/**
- * What the app enforces on a setting's value. Numeric bounds come in the unit the value
- * does; `ge`/`le` are inclusive, `gt`/`lt` exclusive.
- */
+/** What the app enforces on a setting's value, in the value's unit; `ge`/`le` are inclusive, `gt`/`lt` exclusive. */
 export interface OmInventorySettingConstraints {
   ge?: unknown;
   gt?: unknown;
