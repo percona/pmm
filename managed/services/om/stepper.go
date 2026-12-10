@@ -222,13 +222,9 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 	}
 	now := time.Now()
 	windowOpen := now.Sub(*config.RegistrationStartedAt) < bootstrapInventoryRefreshWindow
-	// giveUp settles the run once a failure has outlasted the window, keeping what the last good check found.
+	// giveUp settles the run once this process has seen a failure last a window, keeping what the last good check found.
 	giveUp := func(reason string) {
-		lastGood := config.RegistrationStartedAt
-		if config.RegistrationCheckedAt != nil {
-			lastGood = config.RegistrationCheckedAt
-		}
-		if now.Sub(*lastGood) < bootstrapInventoryRefreshWindow {
+		if now.Sub(s.registrationFailureStarted(run.ID, now)) < bootstrapInventoryRefreshWindow {
 			return
 		}
 		problems := config.RegistrationErrors
@@ -258,6 +254,7 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 		giveUp("Couldn't start monitoring this node: " + status.Convert(err).Message() + ". Add its MongoDB service to PMM manually.")
 		return
 	}
+	s.clearRegistrationFailure(run.ID)
 
 	problems := make(models.OmRegistrationErrors)
 	unconfirmed := make([]string, 0, len(run.Hosts))
@@ -287,8 +284,9 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 		s.triggerScopedInventoryRefresh(ctx, unconfirmed)
 	}
 
-	// This tick's lookup predates its registrations and syncs, so only a later tick can confirm them.
-	if len(problems) > 0 && (windowOpen || config.RegistrationCheckedAt == nil) {
+	// This tick's lookup predates its registrations and syncs, so a run settles only after a check one or two ticks ago.
+	checkedRecently := config.RegistrationCheckedAt != nil && now.Sub(*config.RegistrationCheckedAt) <= 2*bootstrapPollInterval
+	if len(problems) > 0 && (windowOpen || !checkedRecently) {
 		err = models.RecordOmBootstrapRunRegistrationCheck(s.db.Querier, run.ID, problems)
 		if err != nil {
 			s.l.Warnf("bootstrap run %s: failed to record its registration check: %s", run.ID, err)
@@ -300,6 +298,7 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 
 // markRunRegistered takes the run out of the sweep, recording what PMM could not register or confirm.
 func (s *Service) markRunRegistered(runID string, problems models.OmRegistrationErrors) {
+	s.clearRegistrationFailure(runID)
 	for _, host := range slices.Sorted(maps.Keys(problems)) {
 		s.l.Warnf("bootstrap run %s: gave up registering %s with PMM: %s", runID, host, problems[host])
 	}
@@ -307,6 +306,29 @@ func (s *Service) markRunRegistered(runID string, problems models.OmRegistration
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to record its registration: %s", runID, err)
 	}
+}
+
+// registrationFailureStarted returns when the stepper first saw the run's current registration failure.
+func (s *Service) registrationFailureStarted(runID string, now time.Time) time.Time {
+	s.registrationFailingSinceMu.Lock()
+	defer s.registrationFailingSinceMu.Unlock()
+
+	since, ok := s.registrationFailingSince[runID]
+	if ok {
+		return since
+	}
+	if s.registrationFailingSince == nil {
+		s.registrationFailingSince = make(map[string]time.Time)
+	}
+	s.registrationFailingSince[runID] = now
+	return now
+}
+
+func (s *Service) clearRegistrationFailure(runID string) {
+	s.registrationFailingSinceMu.Lock()
+	defer s.registrationFailingSinceMu.Unlock()
+
+	delete(s.registrationFailingSince, runID)
 }
 
 func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (map[string]string, error) {

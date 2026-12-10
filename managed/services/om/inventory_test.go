@@ -2257,6 +2257,7 @@ func TestCancelBootstrapRun(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Equal(t, codes.Aborted, status.Code(err))
+		assert.Equal(t, "Run run-abc is already rolled_back", status.Convert(err).Message())
 	})
 
 	for name, hosts := range map[string]string{
@@ -2275,6 +2276,7 @@ func TestCancelBootstrapRun(t *testing.T) {
 
 			require.Error(t, err)
 			assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+			assert.Equal(t, "bootstrap run run-abc is rolling back and can no longer be aborted", status.Convert(err).Message())
 			require.Len(t, stub.calls, 1)
 			assert.Equal(t, http.MethodGet, stub.calls[0].method)
 		})
@@ -2448,6 +2450,7 @@ func TestBootstrapRunRegistered(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Equal(t, codes.Internal, status.Code(err))
+		assert.Equal(t, "failed to load the stored configuration of bootstrap run run-abc: failed to select OM bootstrap run config: sql: database is closed", status.Convert(err).Message())
 	})
 }
 

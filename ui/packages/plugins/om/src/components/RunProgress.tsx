@@ -312,7 +312,7 @@ function isStarting(run: OmGetBootstrapRunResponse): boolean {
   );
 }
 
-/** Asks for confirmation before cancelling a cancellable run, and shows a disabled button once its install has finished. */
+/** Asks for confirmation before cancelling a cancellable run, disabled while PMM confirms a succeeded run's monitoring and hidden otherwise. */
 const AbortButton = ({ run }: { run: OmGetBootstrapRunResponse }) => {
   const [confirming, setConfirming] = useState(false);
   const cancelRun = useCancelBootstrapRun();

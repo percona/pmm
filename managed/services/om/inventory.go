@@ -921,8 +921,7 @@ func (s *Service) GetBootstrapRun(ctx context.Context, req *omv1.GetBootstrapRun
 	return s.bootstrapRunResponse(ctx, run)
 }
 
-// CancelBootstrapRun asks PMM Extensions to flag a run for cancellation and, best-effort, stop its
-// current step. Rolling the hosts back is left to the stepper.
+// CancelBootstrapRun asks PMM Extensions once to cancel a run, refusing a run that is already rolling back.
 func (s *Service) CancelBootstrapRun(ctx context.Context, req *omv1.CancelBootstrapRunRequest) (*omv1.CancelBootstrapRunResponse, error) {
 	bootstrap, err := s.bootstrapProbe()
 	if err != nil {

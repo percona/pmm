@@ -81,6 +81,10 @@ type Service struct {
 	refreshRequested   map[string]time.Time
 	refreshRequestedMu sync.Mutex
 
+	// registrationFailingSince holds when the stepper first saw each run's current registration failure.
+	registrationFailingSince   map[string]time.Time
+	registrationFailingSinceMu sync.Mutex
+
 	restored sync.Once
 
 	// running serialises collection.
