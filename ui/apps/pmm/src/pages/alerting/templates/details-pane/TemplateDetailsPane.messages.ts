@@ -32,6 +32,7 @@ export const Messages = {
     source: 'Source',
   },
   param: {
+    default: 'Default',
     range: 'Allowed range',
     anyValue: 'Any value',
     noDefault: 'No default',

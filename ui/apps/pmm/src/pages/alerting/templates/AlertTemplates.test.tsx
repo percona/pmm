@@ -646,7 +646,7 @@ describe('AlertTemplates', () => {
     renderPage('/?details=cpu_one');
 
     const param = await screen.findByTestId('template-param-threshold');
-    expect(param).toHaveTextContent('CPU threshold80%');
+    expect(param).toHaveTextContent('CPU thresholdDefault80%');
     expect(param).toHaveTextContent('Allowed range0 – 100%');
     expect(param).toHaveTextContent('Per-node overrideDynamic');
     expect(param).toHaveTextContent('Parameter IDthreshold');
