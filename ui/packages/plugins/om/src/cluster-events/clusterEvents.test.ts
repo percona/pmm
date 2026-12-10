@@ -247,11 +247,15 @@ describe('clusterEvents', () => {
             scan(10, failingOn('n1')),
           ],
           inventoryServices: [
-            inventory({ service_id: 'rpt-1-id', node_id: 'n1' }),
+            inventory({
+              service_id: 'rpt-1-id',
+              node_id: 'n1',
+              freshness: failingNow,
+            }),
             inventory({ service_id: 'billing-id', node_id: 'n1' }),
           ],
-        })
-      ).toEqual([]);
+        }).map((event) => [event.at, event.text])
+      ).toEqual([['2026-11-30T10:05:00Z', 'Inventory scan failed']]);
     });
 
     it('drops a finished streak on a node that runs another cluster’s service', () => {
