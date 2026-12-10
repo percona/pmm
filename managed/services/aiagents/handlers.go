@@ -415,7 +415,7 @@ func (s *Service) removeAgent(w http.ResponseWriter, r *http.Request, p []string
 }
 
 func burstValue(a *models.AIAgent) float64 {
-	if a.BurstUntil == nil {
+	if a.BurstUntil == nil || a.BurstUntil.IsZero() {
 		return 0
 	}
 	return epoch(*a.BurstUntil)
@@ -481,7 +481,10 @@ func (s *Service) setConfig(w http.ResponseWriter, r *http.Request, p []string) 
 			until = time.Now().Add(time.Duration(minutes * float64(time.Minute)))
 		}
 		upd.BurstUntil = &until
-		fields["burst_until"] = epoch(until)
+		fields["burst_until"] = 0.0
+		if !until.IsZero() {
+			fields["burst_until"] = epoch(until)
+		}
 	}
 	if len(fields) == 0 {
 		writeError(w, http.StatusBadRequest, "nothing to change")
