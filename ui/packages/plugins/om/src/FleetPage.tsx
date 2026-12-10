@@ -139,7 +139,7 @@ export const FleetPage = () => {
                   to={`${base}/${OM_ROUTE_PROJECTS}`}
                   size="small"
                 >
-                  Manage
+                  Manage projects
                 </Button>
               </>
             )}
