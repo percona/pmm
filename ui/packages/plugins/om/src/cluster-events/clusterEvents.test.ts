@@ -29,7 +29,12 @@ import {
   topology,
 } from '../../tests/fixtures';
 import { clusterEvents, pendingRestarts } from './clusterEvents';
-import { inventoryById, memberInventory, sharedNodes } from './members';
+import {
+  inventoryById,
+  memberInventory,
+  servicesByNode,
+  sharedNodes,
+} from './members';
 
 const NOW = Date.parse('2026-11-30T12:00:00Z');
 
@@ -55,7 +60,7 @@ const events = ({
     members: members(inventoryServices, cluster),
     sharedNodes: sharedNodes(
       members(inventoryServices, cluster),
-      inventoryServices
+      servicesByNode(inventoryServices)
     ),
     installs: [],
     scans: [],
@@ -203,15 +208,35 @@ describe('clusterEvents', () => {
       ]);
     });
 
-    it('drops a node’s ongoing failure when no member of this cluster fails itself', () => {
+    it('keeps an ongoing failure on a node only this cluster uses', () => {
       expect(
         events({
-          scans: [scan(10, failingOn('n1')), scan(5), scan(4, failingOn('n1'))],
+          scans: [scan(10, failingOn('n1'))],
           inventoryServices: [
             inventory({ service_id: 'rpt-1-id', node_id: 'n1' }),
           ],
         }).map((event) => [event.at, event.text])
-      ).toEqual([['2026-11-30T04:05:00Z', 'Inventory scan failed']]);
+      ).toEqual([['2026-11-30T10:05:00Z', 'Inventory scan failed']]);
+    });
+
+    it('on a shared node, keeps only an ongoing failure of a member’s own', () => {
+      const failures = (memberFreshness = {}) =>
+        events({
+          scans: [scan(10, failingOn('n1')), scan(5), scan(4, failingOn('n1'))],
+          inventoryServices: [
+            inventory({
+              service_id: 'rpt-1-id',
+              node_id: 'n1',
+              ...memberFreshness,
+            }),
+            inventory({ service_id: 'billing-id', node_id: 'n1' }),
+          ],
+        }).map((event) => [event.at, event.text]);
+
+      expect(failures()).toEqual([]);
+      expect(failures({ freshness: failingNow })).toEqual([
+        ['2026-11-30T10:05:00Z', 'Inventory scan failed'],
+      ]);
     });
 
     it('keeps a streak ongoing past a newer failed run that never reached the node', () => {
@@ -223,6 +248,7 @@ describe('clusterEvents', () => {
           ],
           inventoryServices: [
             inventory({ service_id: 'rpt-1-id', node_id: 'n1' }),
+            inventory({ service_id: 'billing-id', node_id: 'n1' }),
           ],
         })
       ).toEqual([]);
@@ -321,6 +347,15 @@ describe('pendingRestarts', () => {
     expect(
       pending({ installed_version: '8.0.4-2.el9', running_version: '8.0.4-1' })
     ).toEqual([['rpt-1-id', '8.0.4-2.el9', '8.0.4-1']]);
+  });
+
+  it('ignores a Debian epoch on the installed package', () => {
+    expect(
+      pending({
+        installed_version: '1:8.0.4-1.noble',
+        running_version: '8.0.4-1',
+      })
+    ).toEqual([]);
   });
 
   it('ignores a package suffix, a stopped server and other clusters', () => {

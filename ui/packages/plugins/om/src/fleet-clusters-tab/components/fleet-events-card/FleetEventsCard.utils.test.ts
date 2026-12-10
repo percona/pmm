@@ -132,8 +132,27 @@ describe('summarizeFleetEvents', () => {
       at: '2026-11-30T10:00:00.000Z',
       category: 'stateChange',
       text: 'mongod restarted, running 8.0.3-1',
-      cluster: 'reporting',
+      cluster: 'reporting (production)',
     });
+  });
+
+  it('counts a finished failure on a node whose other inventory row is stale', () => {
+    const summary = summarize({
+      scans: [
+        {
+          ...SCANS[0],
+          run_id: 'passed',
+          status: 'RUN_STATUS_SUCCESS',
+          failing_nodes: [],
+          start_time: '2026-11-30T09:00:00Z',
+          end_time: '2026-11-30T09:05:00Z',
+        },
+        SCANS[0],
+      ],
+      inventoryServices: [...INVENTORY, inventory('gone-id', 'n9')],
+    });
+
+    expect(summary.byCategory.operation).toBe(1);
   });
 
   it('counts the members failing their own scans, and pending restarts', () => {

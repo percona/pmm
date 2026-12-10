@@ -22,6 +22,7 @@ import {
   inventoryById,
   memberInventory,
   pendingRestarts,
+  servicesByNode,
   sharedNodes,
 } from '../../../cluster-events';
 import { WINDOWED_RUN_LIMIT, isFailing, periodSince } from '../../../inventory';
@@ -32,6 +33,7 @@ import type {
   OmInventoryService,
 } from '../../../types';
 import { clusterDisplayName } from '../../FleetClustersTab.utils';
+import { Messages } from '../../FleetClustersTab.messages';
 import { INSTALL_RUN_LIMIT } from './FleetEventsCard.constants';
 
 export interface FleetEventsSummary {
@@ -79,6 +81,13 @@ export const summarizeFleetEvents = (
   }
 ): FleetEventsSummary => {
   const byId = inventoryById(inventoryServices);
+  // Inventory can keep rows for services PMM no longer has; only current ones share a node.
+  const current = new Set(
+    rows.flatMap((row) => row.services.map((service) => service.service_id))
+  );
+  const byNode = servicesByNode(
+    inventoryServices.filter((inventory) => current.has(inventory.service_id))
+  );
   const summary: FleetEventsSummary = {
     events: 0,
     clusters: 0,
@@ -94,7 +103,7 @@ export const summarizeFleetEvents = (
     const events = clusterEvents({
       cluster: row,
       members,
-      sharedNodes: sharedNodes(members, inventoryServices),
+      sharedNodes: sharedNodes(members, byNode),
       installs,
       scans,
       now,
@@ -112,7 +121,13 @@ export const summarizeFleetEvents = (
       newest &&
       (!summary.latest || Date.parse(newest.at) > Date.parse(summary.latest.at))
     ) {
-      summary.latest = { ...newest, cluster: clusterDisplayName(row) };
+      summary.latest = {
+        ...newest,
+        cluster: Messages.eventsCard.latestCluster(
+          clusterDisplayName(row),
+          row.env_name
+        ),
+      };
     }
     summary.failingMembers += members.filter(isFailing).length;
     summary.pendingRestart += pendingRestarts(members).length;

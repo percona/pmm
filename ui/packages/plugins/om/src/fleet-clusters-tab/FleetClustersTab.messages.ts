@@ -81,10 +81,12 @@ export const Messages = {
       `${count} ${pluralize(count, 'member')} waiting for a restart`,
     latest: (cluster: string, text: string, age: string) =>
       `Latest: ${cluster} · ${text} · ${age}`,
+    latestCluster: (cluster: string, environment?: string | null) =>
+      environment ? `${cluster} (${environment})` : cluster,
     scansCutShort: (scans: number, age: string) =>
-      `Failed scans counted from the last ${scans} scans only, back to ${age}`,
+      `Failed scans counted from the last ${scans} scans, back to ${age}; any older ones this week aren't counted`,
     installsCutShort: (runs: number, age: string) =>
-      `Installs counted from the last ${runs} install runs only, back to ${age}`,
+      `Installs counted from the last ${runs} install runs, back to ${age}; any older ones this week aren't counted`,
     installsUnavailable: 'Installs not counted: install history unavailable',
     needsExtensions: 'Scan history needs PMM Extensions',
     unavailable: 'Scan history unavailable',

@@ -85,15 +85,17 @@ const scanFailureEvents = (
         streaks.push(streak);
       }
     }
-    // A run lists a node when any service on it failed. Only a member failing now ties an
-    // ongoing streak to this cluster, and nothing ties a finished one on a shared node.
+    // A run lists a node when any service on it failed, so on a shared node only a
+    // member failing now ties a streak to this cluster.
     return streaks
-      .filter((_, i) =>
-        i === 0 && open
-          ? members.some(
+      .filter(
+        (_, i) =>
+          !sharedNodes.has(nodeId) ||
+          (i === 0 &&
+            open &&
+            members.some(
               (member) => member.node_id === nodeId && isFailing(member)
-            )
-          : !sharedNodes.has(nodeId)
+            ))
       )
       .map(({ latest, count }) => ({
         at: latest.end_time ?? latest.start_time,
@@ -182,12 +184,12 @@ export const clusterEvents = ({
 };
 
 /**
- * Whether two versions name one build: `8.0.4-1.el9` matches `8.0.4-1`, and
- * `7.0.14-1.el9` matches `7.0.14`.
+ * Whether two versions name one build: `8.0.4-1.el9` and `1:8.0.4-1.noble` match
+ * `8.0.4-1`, and `7.0.14-1.el9` matches `7.0.14`.
  */
 const sameVersion = (installed: string, running: string) => {
   const [a, b] = [installed, running].map((version) =>
-    /^(\d+\.\d+\.\d+)(?:-(\d+))?/.exec(version)
+    /^(?:\d+:)?(\d+\.\d+\.\d+)(?:-(\d+))?/.exec(version)
   );
   if (!a || !b) {
     return installed === running;
