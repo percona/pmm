@@ -74,6 +74,19 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 ## 🔶 Known issues
 
+## ⚠️ Breaking changes {% raw %}{#breaking-changes}{% endraw %}
+
+Check these changes before you upgrade. Some need you to do something first, and others change how PMM works afterwards.
+
+### 🗓️ Plan ahead
+
+PMM 3.13.0 (expected January 2027) removes features that [PMM 3.11.0 deprecated](3.11.0.md). Check whether they affect you, so you can prepare before you upgrade to it:
+
+| What's removed | What to do |
+|----------------|------------|
+| VictoriaMetrics downsampling and reading Prometheus data files | [Prepare if you use downsampling](../reference/third-party/victoria.md#prepare-for-the-end-of-downsampling) |
+| PostgreSQL 14 in PMM Server. External PostgreSQL needs version 15 or later. | [Upgrade from PMM 3.9.1 or earlier before 3.13.0](../pmm-upgrade/prepare_postgresql_14_removal.md) |
+
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 
 - [New installation](../quickstart/quickstart.md)
