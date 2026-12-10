@@ -113,6 +113,7 @@ func (s *Service) TriggerImport(ctx context.Context, req *omv1.TriggerImportRequ
 			KindVersion:    1,
 			ClusterID:      nil,
 			Status:         models.OmOperationChecking,
+			DeadlineAt:     deadlineFromNow(importDeadline),
 			Version:        1,
 			ParamsRevision: 1,
 			Trigger:        models.OmTriggerUser,
