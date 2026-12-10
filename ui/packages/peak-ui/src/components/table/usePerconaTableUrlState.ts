@@ -34,7 +34,7 @@ import {
 } from './tableUrlState.utils';
 
 export interface UsePerconaTableUrlStateOptions extends TableUrlStateOptions {
-  /** Current URL query parameters, for example from React Router's `useSearchParams`. */
+  /** Current URL query parameters, as a new object for every navigation, even one to the same URL, for example memoized on React Router's `useLocation()`. */
   searchParams: URLSearchParams;
   /** Writes updated query parameters back to the URL. */
   setSearchParams: (
@@ -212,6 +212,8 @@ export function usePerconaTableUrlState({
   const deferredWriteRef = useRef<URLSearchParams | null>(null);
   // The URL as it will be once pending writes land; the base for the next write.
   const latestSearchParamsRef = useRef(searchParams);
+  // The URL the router last rendered.
+  const renderedKeyRef = useRef(normalizeSearchParamsKey(searchParams));
   const latestTableStateRef = useRef(state);
 
   const sendUrlWrite = useCallback(
@@ -243,6 +245,7 @@ export function usePerconaTableUrlState({
 
   useEffect(() => {
     const incomingKey = normalizeSearchParamsKey(searchParams);
+    renderedKeyRef.current = incomingKey;
     const pendingKeys = pendingWrittenKeysRef.current;
     const pendingIndex = pendingKeys.indexOf(incomingKey);
     if (pendingIndex !== -1) {
@@ -290,10 +293,15 @@ export function usePerconaTableUrlState({
         return;
       }
       latestSearchParamsRef.current = nextParams;
+      const pendingKeys = pendingWrittenKeysRef.current;
       // A repeated pending key would make its two renders indistinguishable.
-      if (pendingWrittenKeysRef.current.includes(nextKey)) {
-        deferredWriteRef.current = nextParams;
-        return;
+      if (pendingKeys.includes(nextKey)) {
+        // When the newest pending write is the URL on screen, a router that skipped the older ones renders nothing to release them.
+        if (pendingKeys[pendingKeys.length - 1] !== renderedKeyRef.current) {
+          deferredWriteRef.current = nextParams;
+          return;
+        }
+        pendingKeys.splice(0, pendingKeys.length - 1);
       }
       deferredWriteRef.current = null;
       sendUrlWrite(nextParams);

@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { usePerconaTableUrlState } from './usePerconaTableUrlState';
 
 function UrlStateHarness({
@@ -314,9 +314,14 @@ describe('usePerconaTableUrlState', () => {
     const CPU_MIN_23 = 'f.cpu=%5B%2223%22%2C%22%22%5D';
 
     function DelayedRouterHarness() {
-      const [searchParams, setSearchParams] = useState(
-        () => new URLSearchParams()
+      // Like React Router: a navigation that leaves the search string unchanged keeps the same object.
+      const [location, setLocation] = useState({ search: '' });
+      const searchParams = useMemo(
+        () => new URLSearchParams(location.search),
+        [location.search]
       );
+      const navigate = (next: URLSearchParams) =>
+        setLocation({ search: next.toString() });
       const queueRef = useRef<URLSearchParams[]>([]);
       const [queued, setQueued] = useState(0);
       const { tableProps } = usePerconaTableUrlState({
@@ -361,7 +366,7 @@ describe('usePerconaTableUrlState', () => {
               const next = queueRef.current.shift();
               setQueued(queueRef.current.length);
               if (next) {
-                setSearchParams(next);
+                navigate(next);
               }
             }}
           />
@@ -373,19 +378,19 @@ describe('usePerconaTableUrlState', () => {
               queueRef.current = [];
               setQueued(0);
               if (next) {
-                setSearchParams(next);
+                navigate(next);
               }
             }}
           />
           <button
             type="button"
             data-testid="sync-from-url"
-            onClick={() => setSearchParams(new URLSearchParams('q=from-url'))}
+            onClick={() => navigate(new URLSearchParams('q=from-url'))}
           />
           <button
             type="button"
             data-testid="sync-min-23-from-url"
-            onClick={() => setSearchParams(new URLSearchParams(CPU_MIN_23))}
+            onClick={() => navigate(new URLSearchParams(CPU_MIN_23))}
           />
           <button
             type="button"
@@ -396,7 +401,7 @@ describe('usePerconaTableUrlState', () => {
               setQueued(0);
               window.dispatchEvent(new PopStateEvent('popstate'));
               if (first) {
-                setSearchParams(first);
+                navigate(first);
               }
             }}
           />
@@ -519,6 +524,22 @@ describe('usePerconaTableUrlState', () => {
       await click('set-min-23');
       await click('go-back-to-first-write');
 
+      expect(screen.getByTestId('search').textContent).toBe(CPU_MIN_2);
+      expect(screen.getByTestId('filters').textContent).toBe('cpu=2,');
+    });
+
+    it('writes a value again after the router skipped it and stayed on the same URL', async () => {
+      render(<DelayedRouterHarness />);
+
+      await click('set-min-2');
+      await click('clear-min');
+      await click('deliver-latest-only');
+      expect(screen.getByTestId('search').textContent).toBe('');
+
+      await click('set-min-2');
+      expect(screen.getByTestId('queued').textContent).toBe('1');
+
+      await click('deliver-next');
       expect(screen.getByTestId('search').textContent).toBe(CPU_MIN_2);
       expect(screen.getByTestId('filters').textContent).toBe('cpu=2,');
     });
