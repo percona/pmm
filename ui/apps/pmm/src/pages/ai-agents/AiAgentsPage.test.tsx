@@ -233,6 +233,7 @@ describe('AiAgentsPage', () => {
     api.unblockAgent.mockResolvedValue({ gateway: 'ok' });
     api.setAgentBudget.mockResolvedValue({ gateway: 'ok' });
     api.setAgentPromptVersion.mockResolvedValue({ gateway: 'ok' });
+    api.removeAgent.mockResolvedValue({ gateway: 'ok', telemetryToken: 'ok' });
     api.listApprovals.mockResolvedValue(APPROVALS);
     api.decideApproval.mockResolvedValue({
       ...APPROVALS[0],
@@ -432,6 +433,65 @@ describe('AiAgentsPage', () => {
     expect(
       screen.queryByTestId('ai-agent-budget-dialog-sql-analyst')
     ).not.toBeInTheDocument();
+  });
+
+  it('removes an agent only once confirmed, then reloads the list', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId('ai-agent-actions-sql-analyst'));
+    fireEvent.click(await screen.findByTestId('ai-agent-remove-sql-analyst'));
+    expect(
+      await screen.findByTestId('ai-agent-remove-message')
+    ).toHaveTextContent('By removing agent “sql-analyst”');
+    for (const effect of Messages.agents.remove.effects) {
+      expect(screen.getByText(effect)).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByTestId('ai-agent-remove-cancel'));
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('ai-agent-remove-dialog')
+      ).not.toBeInTheDocument()
+    );
+    expect(api.removeAgent).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('ai-agent-actions-sql-analyst'));
+    fireEvent.click(await screen.findByTestId('ai-agent-remove-sql-analyst'));
+    fireEvent.click(await screen.findByTestId('ai-agent-remove-confirm'));
+
+    await waitFor(() =>
+      expect(api.removeAgent).toHaveBeenCalledWith('sql-analyst')
+    );
+    await waitFor(() =>
+      expect(api.listGovernedAgents).toHaveBeenCalledTimes(2)
+    );
+    expect(enqueueSnackbar).toHaveBeenCalledWith(
+      Messages.agents.remove.done('sql-analyst'),
+      { variant: 'success' }
+    );
+    expect(
+      screen.queryByTestId('ai-agent-remove-dialog')
+    ).not.toBeInTheDocument();
+  });
+
+  it('warns when a removed agent may keep a working key', async () => {
+    api.removeAgent.mockResolvedValue({
+      gateway: 'ok',
+      telemetryToken: 'grafana error: 403',
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId('ai-agent-actions-sql-analyst'));
+    fireEvent.click(await screen.findByTestId('ai-agent-remove-sql-analyst'));
+    fireEvent.click(await screen.findByTestId('ai-agent-remove-confirm'));
+
+    await waitFor(() =>
+      expect(enqueueSnackbar).toHaveBeenCalledWith(
+        Messages.agents.remove.partlyDone('sql-analyst', [
+          Messages.agents.remove.telemetryFailed('grafana error: 403'),
+        ]),
+        { variant: 'warning' }
+      )
+    );
   });
 
   it('switches the prompt version of an agent', async () => {

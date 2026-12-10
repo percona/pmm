@@ -159,6 +159,11 @@ export interface AgentChangeResult {
   gateway: string;
 }
 
+export interface AgentRemoveResult extends AgentChangeResult {
+  /** "ok", or why the agent's telemetry token may still work; absent from servers that do not delete it. */
+  telemetryToken?: string;
+}
+
 export type AgentHarness = 'claude-code' | 'openai-sdk' | 'other';
 
 /** An agent PMM sees in its telemetry (traces, OTLP metrics, QAN tags) but does not govern. */

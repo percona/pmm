@@ -1,5 +1,6 @@
 import AddIcon from '@mui/icons-material/Add';
 import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import PaidOutlinedIcon from '@mui/icons-material/PaidOutlined';
@@ -51,6 +52,7 @@ import { AddAgentDialog } from './AddAgentDialog';
 import { DiscoveredAgents } from './DiscoveredAgents';
 import { GovernanceErrorAlert } from './GovernanceErrorAlert';
 import { ObservedAgents } from './ObservedAgents';
+import { RemoveAgentDialog } from './RemoveAgentDialog';
 
 const doneMessage = (action: AgentAction): string => {
   switch (action.type) {
@@ -142,6 +144,7 @@ const AgentActionsMenu: FC<{
 }> = ({ agent, onAction }) => {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [budgetOpen, setBudgetOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
   const open = Boolean(anchorEl);
   const menuId = `ai-agent-actions-menu-${agent.name}`;
   const buttonId = `ai-agent-actions-${agent.name}`;
@@ -212,7 +215,27 @@ const AgentActionsMenu: FC<{
             <ListItemText>{Messages.agents.block}</ListItemText>
           </MenuItem>
         )}
+        <Divider />
+        <MenuItem
+          onClick={() => {
+            close();
+            setRemoveOpen(true);
+          }}
+          sx={{ color: 'error.main' }}
+          data-testid={`ai-agent-remove-${agent.name}`}
+        >
+          <ListItemIcon sx={{ color: 'inherit' }}>
+            <DeleteOutlineIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>{Messages.agents.remove.menu}</ListItemText>
+        </MenuItem>
       </Menu>
+      {removeOpen && (
+        <RemoveAgentDialog
+          name={agent.name}
+          onClose={() => setRemoveOpen(false)}
+        />
+      )}
       {budgetOpen && (
         <BudgetDialog
           agent={agent}

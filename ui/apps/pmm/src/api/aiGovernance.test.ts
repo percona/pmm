@@ -4,18 +4,22 @@ import {
   getEvalState,
   listGovernedAgents,
   getIncidents,
+  removeAgent,
   setAgentBudget,
   setAgentPromptVersion,
   setBuiltinGateway,
 } from './aiGovernance';
 
-const { get, post, put } = vi.hoisted(() => ({
+const { get, post, put, del } = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   put: vi.fn(),
+  del: vi.fn(),
 }));
 
-vi.mock('./api', () => ({ aiGovernanceApi: { get, post, put } }));
+vi.mock('./api', () => ({
+  aiGovernanceApi: { get, post, put, delete: del },
+}));
 
 describe('aiGovernance API', () => {
   beforeEach(() => {
@@ -98,6 +102,22 @@ describe('aiGovernance API', () => {
     expect(post).toHaveBeenLastCalledWith('/agents/sql-analyst/config', {
       prompt_version: 'v2',
     });
+  });
+
+  it('removes an agent and returns what its keys did', async () => {
+    del.mockResolvedValue({
+      data: {
+        agent: 'rag assistant',
+        gateway: 'ok',
+        telemetry_token: 'grafana error: 403',
+      },
+    });
+
+    expect(await removeAgent('rag assistant')).toEqual({
+      gateway: 'ok',
+      telemetryToken: 'grafana error: 403',
+    });
+    expect(del).toHaveBeenCalledWith('/agents/rag%20assistant');
   });
 
   it('posts a decision to the approval', async () => {

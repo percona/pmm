@@ -1,6 +1,10 @@
 import AddIcon from '@mui/icons-material/Add';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Chip, Table, type MRT_ColumnDef } from '@percona/peak-ui';
@@ -10,6 +14,7 @@ import { Messages as AiMessages } from 'pages/ai-agents/AiAgentsPage.messages';
 import { AddAgentDialog } from 'pages/ai-agents/components/AddAgentDialog';
 import { GovernanceErrorAlert } from 'pages/ai-agents/components/GovernanceErrorAlert';
 import { ObservedAgents } from 'pages/ai-agents/components/ObservedAgents';
+import { RemoveAgentDialog } from 'pages/ai-agents/components/RemoveAgentDialog';
 import { type FC, useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import type { GovernedAgent } from 'types/aiGovernance.types';
@@ -19,6 +24,7 @@ import { Messages } from '../Inventory.messages';
 export const AiAgentsInventory: FC = () => {
   const { data, isLoading, error } = useGovernedAgents();
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
 
   const columns = useMemo<MRT_ColumnDef<GovernedAgent>[]>(
     () => [
@@ -100,9 +106,29 @@ export const AiAgentsInventory: FC = () => {
         getRowId={({ name }) => name}
         noDataMessage={AiMessages.agents.empty}
         enableColumnActions={false}
+        enableRowActions
+        positionActionsColumn="last"
+        renderRowActionMenuItems={({ row: { original }, closeMenu }) => [
+          <MenuItem
+            key="remove"
+            onClick={() => {
+              setRemoving(original.name);
+              closeMenu();
+            }}
+            data-testid={`inventory-ai-agent-remove-${original.name}`}
+          >
+            <ListItemIcon>
+              <DeleteOutlineIcon />
+            </ListItemIcon>
+            <ListItemText>{AiMessages.agents.remove.menu}</ListItemText>
+          </MenuItem>,
+        ]}
       />
       <ObservedAgents />
       {adding && <AddAgentDialog open onClose={() => setAdding(false)} />}
+      {removing && (
+        <RemoveAgentDialog name={removing} onClose={() => setRemoving(null)} />
+      )}
     </Stack>
   );
 };
