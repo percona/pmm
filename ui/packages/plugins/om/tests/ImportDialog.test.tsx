@@ -27,6 +27,7 @@ const {
   useConfirmOperation,
   useCancelOperation,
   useResumeOperation,
+  useAbandonOperation,
   useOmProjects,
   useRefreshAfterOperation,
 } = vi.hoisted(() => ({
@@ -36,6 +37,7 @@ const {
   useConfirmOperation: vi.fn(),
   useCancelOperation: vi.fn(),
   useResumeOperation: vi.fn(),
+  useAbandonOperation: vi.fn(),
   useOmProjects: vi.fn(),
   useRefreshAfterOperation: vi.fn(),
 }));
@@ -50,6 +52,7 @@ vi.mock('../src/operationHooks', async () => ({
   useConfirmOperation,
   useCancelOperation,
   useResumeOperation,
+  useAbandonOperation,
   useOmProjects,
   useRefreshAfterOperation,
 }));
@@ -58,6 +61,7 @@ const triggerMutate = vi.fn();
 const confirmMutate = vi.fn();
 const cancelMutate = vi.fn();
 const resumeMutate = vi.fn();
+const abandonMutate = vi.fn();
 
 const operation = (
   overrides: Partial<OmGetOperationResponse['operation']> = {}
@@ -134,6 +138,12 @@ beforeEach(() => {
   });
   useResumeOperation.mockReturnValue({
     mutate: resumeMutate,
+    isPending: false,
+    isError: false,
+    error: null,
+  });
+  useAbandonOperation.mockReturnValue({
+    mutate: abandonMutate,
     isPending: false,
     isError: false,
     error: null,
@@ -396,5 +406,39 @@ describe('ImportDialog', () => {
     expect(
       screen.queryByRole('button', { name: /Re-check and retry/i })
     ).not.toBeInTheDocument();
+  });
+
+  it('offers Resume and Abandon on a generic failed import', () => {
+    withOperation(
+      operation({ status: 'failed', error_code: 'operation_timed_out' })
+    );
+    open();
+    fillAndStart();
+    expect(
+      screen.getByText(/did not finish[\s\S]*Resume/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Re-check and retry/i })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Resume$/i }));
+    expect(resumeMutate).toHaveBeenCalledWith({
+      operationId: 'op-1',
+      version: 4,
+    });
+  });
+
+  it('abandons a failed import only after a confirmation click', () => {
+    withOperation(
+      operation({ status: 'failed', error_code: 'operation_timed_out' })
+    );
+    open();
+    fillAndStart();
+    fireEvent.click(screen.getByRole('button', { name: /^Abandon$/i }));
+    expect(abandonMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Confirm abandon/i }));
+    expect(abandonMutate).toHaveBeenCalledWith({
+      operationId: 'op-1',
+      version: 4,
+    });
   });
 });
