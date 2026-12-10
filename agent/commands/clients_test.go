@@ -26,12 +26,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-openapi/runtime"
 	httptransport "github.com/go-openapi/runtime/client"
 	"github.com/sirupsen/logrus"
 	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
+
+	agentlocalClient "github.com/percona/pmm/api/agentlocal/v1/json/client"
+	inventoryClient "github.com/percona/pmm/api/inventory/v1/json/client"
 )
 
 // The subtests share the package level API clients, so they cannot run in parallel.
@@ -297,6 +301,33 @@ func TestServerNodeOfAgent(t *testing.T) {
 			assert.Equal(t, tc.refused, serverRefused(err), "whether to ask again with other credentials")
 			assert.Equal(t, tc.node, node)
 		})
+	}
+}
+
+// TestTransportsIgnoreTheDebugEnvironment checks that the variables which switch on go-openapi's own
+// dump, which is not redacted, do not do so, at any log level.
+func TestTransportsIgnoreTheDebugEnvironment(t *testing.T) {
+	// Not parallel: the subtests configure the package level API clients.
+	for _, env := range []string{"DEBUG", "SWAGGER_DEBUG"} {
+		for _, level := range []logrus.Level{logrus.InfoLevel, logrus.DebugLevel} {
+			t.Run(env+" at "+level.String()+" level", func(t *testing.T) {
+				t.Setenv(env, "1")
+				l, _ := logrustest.NewNullLogger()
+				l.SetLevel(level)
+
+				setServerTransport(&url.URL{Scheme: "https", Host: "pmm-server:8443"}, true, logrus.NewEntry(l))
+				setLocalTransport("127.0.0.1", 7777, logrus.NewEntry(l))
+
+				for name, transport := range map[string]runtime.ClientTransport{
+					"PMM Server API":      inventoryClient.Default.Transport,
+					"pmm-agent local API": agentlocalClient.Default.Transport,
+				} {
+					rt, ok := transport.(*httptransport.Runtime)
+					require.True(t, ok, "expected the client of the %s to use a go-openapi runtime", name)
+					assert.False(t, rt.Debug, name)
+				}
+			})
+		}
 	}
 }
 

@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"testing"
 
+	httptransport "github.com/go-openapi/runtime/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -64,4 +65,26 @@ func TestSetTransportDebugRedactsServerCredentials(t *testing.T) {
 	assert.Contains(t, log, "POST /local/Status", "the request has to stay in the debug log")
 	assert.Contains(t, log, `"url": "https://admin:***@pmm-server:8443/"`)
 	assert.NotContains(t, log, serverPassword)
+}
+
+// TestSetTransportIgnoresTheDebugEnvironment checks that the variables which switch on go-openapi's
+// own dump, which is not redacted, do not do so, with and without --debug.
+func TestSetTransportIgnoresTheDebugEnvironment(t *testing.T) {
+	// Not parallel: SetTransport configures the package-level API client.
+	original := client.Default.Transport
+	t.Cleanup(func() { client.Default.SetTransport(original) })
+
+	for _, env := range []string{"DEBUG", "SWAGGER_DEBUG"} {
+		for _, debug := range []bool{false, true} {
+			t.Run(env+" with debug "+strconv.FormatBool(debug), func(t *testing.T) {
+				t.Setenv(env, "1")
+
+				SetTransport(debug, 7777)
+
+				rt, ok := client.Default.Transport.(*httptransport.Runtime)
+				require.True(t, ok, "expected the client to use a go-openapi runtime")
+				assert.False(t, rt.Debug)
+			})
+		}
+	}
 }

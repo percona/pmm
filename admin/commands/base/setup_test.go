@@ -368,6 +368,24 @@ func TestSetupClientsClonesTransport(t *testing.T) {
 	}
 }
 
+// TestSetupClientsWithoutDebugIgnoresTheEnvironment checks that the variables which switch on
+// go-openapi's own dump, which is not redacted, do not do so for a command run without --debug.
+func TestSetupClientsWithoutDebugIgnoresTheEnvironment(t *testing.T) {
+	// Not parallel: SetupClients configures the package-level API clients.
+	for _, env := range []string{"DEBUG", "SWAGGER_DEBUG"} {
+		t.Run(env, func(t *testing.T) {
+			clienttest.RestoreDefaults(t)
+			t.Setenv(env, "1")
+
+			SetupClients(&flags.GlobalFlags{ServerURL: &url.URL{Scheme: "https", Host: "pmm-server:8443"}})
+
+			rt, ok := inventoryClient.Default.Transport.(*httptransport.Runtime)
+			require.True(t, ok, "expected the inventory client to use a go-openapi runtime")
+			assert.False(t, rt.Debug)
+		})
+	}
+}
+
 // TestSetupClientsDebugRedactsSecrets checks that --debug and --trace log a PMM Server request
 // without the passwords in its body and its Authorization header.
 func TestSetupClientsDebugRedactsSecrets(t *testing.T) {
@@ -418,6 +436,8 @@ func TestSetupClientsDebugRedactsSecrets(t *testing.T) {
 			rt, ok := inventoryClient.Default.Transport.(*httptransport.Runtime)
 			require.True(t, ok, "expected the inventory client to use a go-openapi runtime")
 			assert.False(t, rt.Debug, "go-openapi's own dump has to stay off")
+			_, isRetry := rt.Transport.(*retryTransport)
+			assert.False(t, isRetry, "the debug log has to be outside the retries to log a request once")
 
 			res, err := inventoryClient.Default.AgentsService.ChangeAgent(&agents.ChangeAgentParams{
 				AgentID: "agent-1",
