@@ -241,7 +241,7 @@ const SettingField = ({
 export const ConfigForm = ({
   group,
 }: {
-  /** Which tab's fields to render. The drafts and Save span all of them. */
+  /** Which tab's fields to render. */
   group: SettingGroup;
 }) => {
   const { data: settings, isPending, isError, error } = useOmInventoryConfig();
