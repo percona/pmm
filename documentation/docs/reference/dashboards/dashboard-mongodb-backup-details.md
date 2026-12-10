@@ -162,7 +162,7 @@ To look into a node, open its [MongoDB Instance Summary](dashboard-mongodb-insta
 
 ## PBM metrics for custom dashboards and alerts
 
-The panels on this dashboard cover backup configuration, PITR status, agent status, backup sizes, and backup durations. You might want to go beyond them with your own dashboards and alert rules, for example to catch a failed restore, a PITR recovery point that falls behind, or PBM agents that run different versions. 
+The panels on this dashboard cover backup configuration, PITR status, agent status, PBM agent versions, backup sizes, and backup durations. You might want to go beyond them with your own dashboards and alert rules, for example to catch a failed restore, a PITR recovery point that falls behind, or PBM agents that run different versions within one cluster.
 
 To build your own dashboards and alert rules, find the metric you need in the following table, then use its labels to filter and group your queries. 
 
