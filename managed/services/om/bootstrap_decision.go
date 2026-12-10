@@ -252,12 +252,13 @@ func runStep(run extensionsBootstrapRun, name string) (extensionsBootstrapStep, 
 	return run.RunSteps[i], true
 }
 
-// runSecretsSpent reports whether no step of the run can ask for its stored secrets again: rollback steps take none.
+// runSecretsSpent reports whether neither a step nor registration can read the run's stored secrets again.
 func runSecretsSpent(run extensionsBootstrapRun) bool {
 	switch run.Status {
 	case bootstrapRunFailed, bootstrapRunRolledBack:
 		return true
 	case bootstrapRunRunning:
+		// Rollback steps take no params.
 		return runIsRollingBack(run)
 	default:
 		return false

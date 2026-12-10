@@ -365,7 +365,7 @@ func TestCompleteSucceededRun(t *testing.T) {
 		assert.Equal(t, "/api/apps/om_inventory/hosts", stub.calls[0].path)
 	})
 
-	t.Run("registers each host on the run's port and records the run, so the sweep stops revisiting it", func(t *testing.T) {
+	t.Run("registers each host on the run's port, records the run so the sweep stops revisiting it, and deletes its secret", func(t *testing.T) {
 		db := storeTestDB(t)
 		node00, _ := registerTestNode(t, db, "node00")
 		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{

@@ -23,6 +23,9 @@ import (
 	"fmt"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/percona/pmm/managed/models"
 )
 
@@ -103,14 +106,13 @@ func (s *Service) stepBootstrapRuns(ctx context.Context) {
 			s.stepBootstrapRun(ctx, run.ID)
 		}
 	}
-	// A failed list leaves runs unstepped, so the sweep would fetch each in-flight run on its own.
+	// A failed list leaves runs unstepped, so dropLeftoverRunSecrets would fetch each in-flight run on its own.
 	if listed {
 		s.dropLeftoverRunSecrets(ctx, registered, stepped)
 	}
 }
 
-// dropLeftoverRunSecrets deletes the stored secrets of registered or spent runs this tick did not step,
-// such as runs that ended while pmm-managed was stopped or whose delete failed.
+// dropLeftoverRunSecrets deletes the stored secrets of registered or spent runs this tick did not step.
 func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, stepped map[string]struct{}) {
 	runIDs, err := models.FindOmBootstrapSecretRunIDs(s.db.Querier)
 	if err != nil {
@@ -127,6 +129,12 @@ func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, steppe
 			continue
 		}
 		run, err := s.bootstrap.getRun(ctx, runID)
+		if status.Code(err) == codes.NotFound {
+			if _, warned := s.unknownRuns.LoadOrStore(runID, struct{}{}); !warned {
+				s.l.Warnf("bootstrap run %s: PMM Extensions does not know this run; keeping its stored secrets", runID)
+			}
+			continue
+		}
 		if err != nil {
 			s.l.Debugf("bootstrap run %s: failed to fetch to check its stored secrets: %s", runID, err)
 			continue
@@ -314,7 +322,7 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 		s.l.Warnf("bootstrap run %s: registered every host, but failed to record it: %s", run.ID, err)
 		return
 	}
-	// Nothing reads a registered run's secret; if this delete fails, the next tick's sweep retries it.
+	// Nothing reads a registered run's secret; if this delete fails, the next tick's dropLeftoverRunSecrets retries it.
 	s.dropRunSecrets(run.ID)
 }
 

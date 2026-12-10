@@ -238,7 +238,7 @@ func extensionsStatusError(resp *http.Response, token string, callers bool) erro
 	}
 }
 
-// extensionsFieldError is the part of a validation failure's entry that is kept: never the value it rejected.
+// extensionsFieldError keeps a validation failure entry's location and message, never the rejected value.
 type extensionsFieldError struct {
 	Loc []any  `json:"loc,omitempty"`
 	Msg string `json:"msg,omitempty"`

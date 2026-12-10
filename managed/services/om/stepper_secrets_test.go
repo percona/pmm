@@ -104,7 +104,35 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 			"a registered run's secret goes without asking PMM Extensions")
 	})
 
-	t.Run("deletes a run's secret once it rolls back", func(t *testing.T) {
+	t.Run("keeps the secret when it cannot record the registration", func(t *testing.T) {
+		db := storeTestDB(t)
+		node00, _ := registerTestNode(t, db, "node00")
+		storeSecret(t, db, "run-abc")
+		_, err := db.Exec(`ALTER TABLE om_bootstrap_run_configs ADD CONSTRAINT refuse_new_rows CHECK (run_id = '') NOT VALID`)
+		require.NoError(t, err)
+		inventory := newSEPStub(t, http.StatusOK,
+			fmt.Sprintf(`{"items": [{"node_id": %q, "executor_host": "node00", "services": [{"service_id": "s1"}]}], "total": 1, "offset": 0, "limit": 200}`, node00))
+		logger, hook := logrustest.NewNullLogger()
+		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
+			WithProbeSource(inventory.server.URL, "test-token")
+
+		svc.completeSucceededRun(asService(t.Context()), &extensionsBootstrapRun{
+			ID:             "run-abc",
+			Status:         bootstrapRunSucceeded,
+			ReplicaSetName: "rs-test",
+			Port:           27017,
+			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
+		})
+
+		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.NotContains(t, registered, "run-abc")
+		assert.True(t, secretStored(t, db, "run-abc"), "the next tick registers the run again with the stored secret")
+		require.NotNil(t, hook.LastEntry())
+		assert.Contains(t, hook.LastEntry().Message, "bootstrap run run-abc: registered every host, but failed to record it")
+	})
+
+	t.Run("deletes a run's secret once a cancel starts its rollback", func(t *testing.T) {
 		db := storeTestDB(t)
 		storeSecret(t, db, "run-abc")
 		stub := newSEPStub(t, http.StatusOK, runBody("run-abc", bootstrapRunRunning, true))
@@ -118,18 +146,19 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 
 	t.Run("deletes the secrets of runs that ended where no tick saw them, and only those", func(t *testing.T) {
 		db := storeTestDB(t)
-		for _, runID := range []string{"run-ended", "run-going", "run-listed", "run-registered", "run-unknown"} {
+		for _, runID := range []string{"run-ended", "run-flaky", "run-going", "run-listed", "run-registered", "run-unknown"} {
 			storeSecret(t, db, runID)
 		}
 		require.NoError(t, models.MarkOmBootstrapRunRegistered(db.Querier, "run-registered"))
 
 		stub := newSEPStubSeqCodes(t,
-			[]int{http.StatusOK, http.StatusOK, http.StatusOK, http.StatusOK, http.StatusOK, http.StatusNotFound},
+			[]int{http.StatusOK, http.StatusOK, http.StatusOK, http.StatusOK, http.StatusServiceUnavailable, http.StatusOK, http.StatusNotFound},
 			[]string{
 				`[` + runBody("run-listed", bootstrapRunRunning, false) + `]`,
 				runBody("run-listed", bootstrapRunRunning, false),
 				`[]`,
 				runBody("run-ended", bootstrapRunRolledBack, false),
+				`{"detail": "unavailable"}`,
 				runBody("run-going", bootstrapRunRunning, false),
 				`{"detail": "No run with id run-unknown"}`,
 			})
@@ -143,12 +172,13 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 			"/api/apps/om_bootstrap/runs/run-listed",
 			"/api/apps/om_bootstrap/runs",
 			"/api/apps/om_bootstrap/runs/run-ended",
+			"/api/apps/om_bootstrap/runs/run-flaky",
 			"/api/apps/om_bootstrap/runs/run-going",
 			"/api/apps/om_bootstrap/runs/run-unknown",
 		}, callPaths(stub), "a run stepped this tick or registered in PMM needs no second look")
 		runIDs, err := models.FindOmBootstrapSecretRunIDs(db.Querier)
 		require.NoError(t, err)
-		assert.Equal(t, []string{"run-going", "run-listed", "run-unknown"}, runIDs)
+		assert.Equal(t, []string{"run-flaky", "run-going", "run-listed", "run-unknown"}, runIDs)
 	})
 
 	t.Run("skips the sweep on a tick where listing runs failed", func(t *testing.T) {
@@ -166,7 +196,7 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 		assert.True(t, secretStored(t, db, "run-ended"))
 	})
 
-	t.Run("warns and keeps every secret when it cannot list them", func(t *testing.T) {
+	t.Run("warns when it cannot list the stored secrets", func(t *testing.T) {
 		db := storeTestDB(t)
 		_, err := db.Exec(`ALTER TABLE om_bootstrap_secrets RENAME TO om_bootstrap_secrets_moved`)
 		require.NoError(t, err)
@@ -180,5 +210,31 @@ func TestBootstrapRunSecretsDeleted(t *testing.T) {
 		require.NotNil(t, hook.LastEntry())
 		assert.Contains(t, hook.LastEntry().Message,
 			"failed to list the bootstrap runs with stored secrets: failed to select OM bootstrap secret run IDs")
+	})
+
+	t.Run("warns once about a run PMM Extensions does not know, and keeps its secret", func(t *testing.T) {
+		db := storeTestDB(t)
+		storeSecret(t, db, "run-unknown")
+		stub := newSEPStubSeqCodes(t,
+			[]int{http.StatusOK, http.StatusOK, http.StatusNotFound, http.StatusOK, http.StatusOK, http.StatusNotFound},
+			[]string{`[]`, `[]`, `{"detail": "No run with id run-unknown"}`, `[]`, `[]`, `{"detail": "No run with id run-unknown"}`})
+		logger, hook := logrustest.NewNullLogger()
+		svc := (&Service{db: db, l: logger.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+
+		svc.stepBootstrapRuns(asService(t.Context()))
+		svc.stepBootstrapRuns(asService(t.Context()))
+
+		var warnings []string
+		for _, entry := range hook.AllEntries() {
+			if entry.Level == logrus.WarnLevel {
+				warnings = append(warnings, entry.Message)
+			}
+		}
+		assert.Equal(t, []string{
+			"bootstrap run run-unknown: PMM Extensions does not know this run; keeping its stored secrets",
+		}, warnings)
+		assert.Len(t, stub.calls, 6)
+		assert.True(t, secretStored(t, db, "run-unknown"))
 	})
 }
