@@ -22,6 +22,7 @@ import {
   inventoryById,
   memberInventory,
   pendingRestarts,
+  sharedNodes,
 } from '../../../cluster-events';
 import { WINDOWED_RUN_LIMIT, isFailing, periodSince } from '../../../inventory';
 import type {
@@ -93,6 +94,7 @@ export const summarizeFleetEvents = (
     const events = clusterEvents({
       cluster: row,
       members,
+      sharedNodes: sharedNodes(members, inventoryServices),
       installs,
       scans,
       now,

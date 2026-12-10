@@ -55,6 +55,7 @@ const SCANNED: OmTopologyRunStatus[] = [
  */
 const scanFailureEvents = (
   members: OmInventoryService[],
+  sharedNodes: Set<string>,
   scans: OmInventoryRun[]
 ): ClusterEvent[] =>
   [...new Set(members.map((member) => member.node_id))].flatMap((nodeId) => {
@@ -84,19 +85,21 @@ const scanFailureEvents = (
         streaks.push(streak);
       }
     }
-    // A run lists a node when any service on it failed; while that is still the case,
-    // only a member that fails itself ties the failure to this cluster.
-    if (
-      open &&
-      !members.some((member) => member.node_id === nodeId && isFailing(member))
-    ) {
-      streaks.shift();
-    }
-    return streaks.map(({ latest, count }) => ({
-      at: latest.end_time ?? latest.start_time,
-      category: 'operation' as const,
-      text: Messages.scanFailed(count),
-    }));
+    // A run lists a node when any service on it failed. Only a member failing now ties an
+    // ongoing streak to this cluster, and nothing ties a finished one on a shared node.
+    return streaks
+      .filter((_, i) =>
+        i === 0 && open
+          ? members.some(
+              (member) => member.node_id === nodeId && isFailing(member)
+            )
+          : !sharedNodes.has(nodeId)
+      )
+      .map(({ latest, count }) => ({
+        at: latest.end_time ?? latest.start_time,
+        category: 'operation' as const,
+        text: Messages.scanFailed(count),
+      }));
   });
 
 /**
@@ -134,6 +137,7 @@ const restartEvents = (members: OmInventoryService[]): ClusterEvent[] =>
 export const clusterEvents = ({
   cluster,
   members,
+  sharedNodes,
   installs,
   scans,
   now = Date.now(),
@@ -141,6 +145,8 @@ export const clusterEvents = ({
   cluster: OmClusterRow;
   /** The cluster's members' inventory rows, from {@link memberInventory}. */
   members: OmInventoryService[];
+  /** Its members' nodes that run other services too, from {@link sharedNodes}. */
+  sharedNodes: Set<string>;
   installs: OmGetBootstrapRunResponse[];
   /** Newest first. */
   scans: OmInventoryRun[];
@@ -157,7 +163,7 @@ export const clusterEvents = ({
           (run.environment ?? '') === (cluster.env_name ?? '')
       )
       .map(installEvent),
-    ...scanFailureEvents(members, scans),
+    ...scanFailureEvents(members, sharedNodes, scans),
     ...cluster.services
       .filter(
         (service) =>

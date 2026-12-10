@@ -32,3 +32,20 @@ export const memberInventory = (
     const inventory = service.service_id && byId.get(service.service_id);
     return inventory ? [inventory] : [];
   });
+
+/** The members' nodes that also run a service outside them. */
+export const sharedNodes = (
+  members: OmInventoryService[],
+  inventoryServices: OmInventoryService[]
+) => {
+  const memberIds = new Set(members.map((member) => member.service_id));
+  const nodeIds = new Set(members.map((member) => member.node_id));
+  return new Set(
+    inventoryServices
+      .filter(
+        (inventory) =>
+          nodeIds.has(inventory.node_id) && !memberIds.has(inventory.service_id)
+      )
+      .map((inventory) => inventory.node_id)
+  );
+};

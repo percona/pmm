@@ -29,7 +29,7 @@ import {
   topology,
 } from '../../tests/fixtures';
 import { clusterEvents, pendingRestarts } from './clusterEvents';
-import { inventoryById, memberInventory } from './members';
+import { inventoryById, memberInventory, sharedNodes } from './members';
 
 const NOW = Date.parse('2026-11-30T12:00:00Z');
 
@@ -53,6 +53,10 @@ const events = ({
   clusterEvents({
     cluster,
     members: members(inventoryServices, cluster),
+    sharedNodes: sharedNodes(
+      members(inventoryServices, cluster),
+      inventoryServices
+    ),
     installs: [],
     scans: [],
     now: NOW,
@@ -219,6 +223,18 @@ describe('clusterEvents', () => {
           ],
           inventoryServices: [
             inventory({ service_id: 'rpt-1-id', node_id: 'n1' }),
+          ],
+        })
+      ).toEqual([]);
+    });
+
+    it('drops a finished streak on a node that runs another cluster’s service', () => {
+      expect(
+        events({
+          scans: [scan(10), scan(9, failingOn('n1'))],
+          inventoryServices: [
+            inventory({ service_id: 'rpt-1-id', node_id: 'n1' }),
+            inventory({ service_id: 'billing-id', node_id: 'n1' }),
           ],
         })
       ).toEqual([]);
