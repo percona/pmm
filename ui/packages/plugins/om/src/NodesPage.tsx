@@ -1056,14 +1056,8 @@ export const NodesPage = () => {
               Install MongoDB
             </Button>
           </AdminAction>
-          {/* Behind the ellipsis, not beside the daily actions: three text buttons
-              did not fit the row, and Forget was the one falling off the right edge
-              and it belongs behind a menu on its own account too, named for what
-              it is for rather than for what it deletes. */}
-          {/* No actions at all on PMM Server's own node. Forget would clear Operations'
-              record of the machine PMM runs on, the next scan would put it straight
-              back, and in between the fleet would be wrong - so the menu has nothing
-              to show and is not rendered. */}
+          {/* Forget sits behind a menu: the row has no room for it beside the daily actions. */}
+          {/* No menu on PMM Server's own node: Forget would last only until the next scan. */}
           {canMutate && !row.original.is_pmm_server_node && (
             <RowOverflowMenu label={`More actions for ${row.original.name}`}>
               {(close) => [

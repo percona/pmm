@@ -185,10 +185,7 @@ export function pluralize(
   return count === 1 ? singular : plural;
 }
 
-/**
- * Reasons PMM sends as clauses, so it can embed them in a sentence of its own, as
- * sentences: each capitalized and ended with a period, joined by a space.
- */
+/** Joins reasons PMM sends as clauses into sentences, each capitalized and ended with a period. */
 export function reasonSentences(reasons: string[]): string {
   return reasons
     .map((reason) => reason.trim())

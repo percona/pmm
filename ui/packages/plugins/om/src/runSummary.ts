@@ -313,7 +313,7 @@ export function runSummaryLine(
 /** About how long a step's reason may be before it is cut at a word. */
 const EXCERPT_CHARS = 200;
 
-/** A failed step's detail split for reading: what broke, the rest, and its logs. */
+/** A failed step's detail split for reading: what broke, the rest, and its task history ID. */
 interface StepFailureReason {
   /** The last line of the detail, where mongod, apt and dnf say what broke. */
   excerpt: string;

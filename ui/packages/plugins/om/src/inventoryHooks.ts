@@ -49,6 +49,7 @@ import {
   retryTransientRequestErrors,
 } from './api';
 import {
+  DEFAULT_RUN_LIMIT,
   expectedScanSeconds,
   periodSince,
   isScanHeld,
@@ -221,7 +222,7 @@ function toRunsQuery(limit: number, since: string | undefined): string {
  * reload could not show them.
  */
 export function useOmInventoryRuns(filters: OmRunFilters = {}) {
-  const limit = filters.limit ?? 25;
+  const limit = filters.limit ?? DEFAULT_RUN_LIMIT;
   const period = filters.period ?? 'all';
   return useQuery<OmInventoryRun[]>({
     // The period, not the computed `since` -- see OmRunFilters. A fresh `since` on
@@ -313,7 +314,7 @@ export function useIsEstateRefreshing(): boolean {
   return (runs ?? []).some((run) => isRunActive(run.status));
 }
 
-/** {@link isScanHeld} over the newest 25 runs, for the nodes a caller asks about. */
+/** {@link isScanHeld} over the newest {@link DEFAULT_RUN_LIMIT} runs, for the nodes a caller asks about. */
 export function useIsScanHeld(requesting = false) {
   const { data: runs } = useOmInventoryRuns();
   return (wanted: string[]) => isScanHeld(runs ?? [], wanted, requesting);

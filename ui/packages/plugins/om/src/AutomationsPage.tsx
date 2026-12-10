@@ -82,20 +82,23 @@ const RunDuration = ({ run }: { run: OmGetBootstrapRunResponse }) => {
   return <>{formatRunElapsed(run.started_at, run.finished_at, now)}</>;
 };
 
+/** Whether a run is rolling back, not waiting on an operator after a rollback step gave up. */
+const isRollbackGoing = (run: OmGetBootstrapRunResponse) =>
+  bootstrapRunDisplayStatus(run) === 'running' &&
+  run.hosts.some(isHostRollingBack) &&
+  !runRollbackFailed(run);
+
 /** Why a run failed or is failing, one line per reason, for its status chip's hover. */
 const RunWhy = ({ run }: { run: OmGetBootstrapRunResponse }) => {
   const nodeName = useNodeNames();
   const reasons = runReasons(run, runFailures(run, nodeName));
-  // A rollback step out of retries waits on an operator rather than rolling back.
-  const rollingBack =
-    bootstrapRunDisplayStatus(run) === 'running' &&
-    run.hosts.some(isHostRollingBack) &&
-    !runRollbackFailed(run);
   return (
     <>
-      {[...(rollingBack ? ['Rolling back.'] : []), ...reasons].map((line) => (
-        <Box key={line}>{line}</Box>
-      ))}
+      {[...(isRollbackGoing(run) ? ['Rolling back.'] : []), ...reasons].map(
+        (line) => (
+          <Box key={line}>{line}</Box>
+        )
+      )}
     </>
   );
 };
@@ -103,7 +106,9 @@ const RunWhy = ({ run }: { run: OmGetBootstrapRunResponse }) => {
 const RunStatusChip = ({ run }: { run: OmGetBootstrapRunResponse }) => {
   const status = bootstrapRunDisplayStatus(run);
   // The hover asks for node names only once it opens: a row each asking would poll.
-  const hasWhy = runReasons(run, runFailures(run, String)).length > 0;
+  const hasWhy =
+    isRollbackGoing(run) ||
+    runReasons(run, runFailures(run, String)).length > 0;
   const chip = (
     <Chip
       size="small"

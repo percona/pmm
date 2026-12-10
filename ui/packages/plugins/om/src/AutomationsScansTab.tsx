@@ -132,10 +132,7 @@ const FailingNodes = ({ nodes }: { nodes: OmInventoryRunFailingNode[] }) => {
   );
 };
 
-/**
- * The scans a group stands for, each opening to its own receipt, mounted only while
- * open, and kept open by the tab, since the group's row remounts as it moves.
- */
+/** The scans a group stands for; the tab holds which are open, since the group's row remounts as it moves. */
 const GroupRuns = ({
   group,
   openRuns,

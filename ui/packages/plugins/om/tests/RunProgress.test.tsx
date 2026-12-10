@@ -515,6 +515,27 @@ describe('RunProgress', () => {
     expect(screen.getByText('Rolling back every node.')).toBeInTheDocument();
   });
 
+  it('leaves a rollback out of retries to the summary line, while waiting and once ended', () => {
+    const gaveUp = host({
+      steps: [step('install_package', 'failed')],
+      rollback_steps: [{ ...step('stop_service', 'failed'), attempt_count: 2 }],
+    });
+    const { unmount } = renderWithClient(
+      <RunProgress run={run({ hosts: [gaveUp] })} />
+    );
+
+    expect(
+      screen.getByText(/^Rollback failed at step 1 of 1/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Rolling back every node.')).toBeNull();
+    unmount();
+
+    renderWithClient(
+      <RunProgress run={run({ status: 'failed', hosts: [gaveUp] })} />
+    );
+    expect(screen.queryByText('Every node was rolled back.')).toBeNull();
+  });
+
   it('says an abort landed', async () => {
     const fetchStub = vi
       .spyOn(globalThis, 'fetch')

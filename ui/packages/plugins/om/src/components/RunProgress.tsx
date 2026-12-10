@@ -67,6 +67,7 @@ import {
   runFailures,
   runHasFailure,
   runReasons,
+  runRollbackFailed,
   runSummaryLine,
   stepFailureReason,
   type StepFailure,
@@ -548,8 +549,8 @@ const Disclosure = ({
 );
 
 /**
- * Why the run failed or is failing, in place of its raw error once there is one, with
- * that error and every failed step's full output and task history behind a toggle.
+ * Why the run failed or is failing, with its error and each failed step's stored detail
+ * and task history ID behind a toggle.
  */
 const RunFailure = ({
   run,
@@ -636,6 +637,7 @@ export const RunProgress = ({ run }: { run: OmGetBootstrapRunResponse }) => {
   // would have the whole line re-announced with it.
   const announced = runSummaryLine(run, nodeName, null) ?? '';
   const rollingBack = run.hosts.some(isHostRollingBack);
+  const rollbackFailed = runRollbackFailed(run);
   // A pre_check failure skips every teardown step: nothing was installed to remove.
   const nothingRolledBack =
     rollingBack &&
@@ -679,9 +681,9 @@ export const RunProgress = ({ run }: { run: OmGetBootstrapRunResponse }) => {
           Abort requested - rolling back once the current step stops.
         </Typography>
       )}
-      {/* rollback_steps keep their outcomes once the run ends, so rollingBack alone
-          would still say "Rolling back" on a run that finished doing so. */}
-      {rollingBack && (
+      {/* The summary line reports a failed rollback; rollback_steps keep their outcomes
+          once the run ends, so the status picks between going and done. */}
+      {rollingBack && !rollbackFailed && (
         <Typography variant="body2" color="warning.main">
           {status === 'running'
             ? 'Rolling back every node.'

@@ -147,6 +147,44 @@ describe('AutomationsPage status chip', () => {
     ]);
   });
 
+  it('says an aborted run is rolling back before it has any reason to show', async () => {
+    useOmBootstrapRuns.mockReturnValue({
+      data: [
+        {
+          ...run('aborted', RECENT),
+          status: 'running',
+          finished_at: null,
+          cancel_requested: true,
+          hosts: [
+            {
+              host: 'node03',
+              steps: [
+                { name: 'pre_check', status: 'succeeded', attempt_count: 1 },
+              ],
+              rollback_steps: [
+                { name: 'stop_service', status: 'running', attempt_count: 1 },
+              ],
+              finalize_steps: [],
+            },
+          ],
+        },
+      ],
+      isLoading: false,
+      error: null,
+    });
+    render(
+      <MemoryRouter initialEntries={['/operations/automations']}>
+        <AutomationsPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.mouseOver(screen.getByText('Running'));
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Rolling back.'
+    );
+  });
+
   it('takes keyboard focus, and stops saying rolling back once a rollback step is out of retries', async () => {
     useOmBootstrapRuns.mockReturnValue({
       data: [
