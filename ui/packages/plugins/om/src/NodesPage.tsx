@@ -103,17 +103,7 @@ const HIDDEN_BY_DEFAULT = {
   executor_host: false,
 };
 
-/**
- * The Hosts page's own filter, on top of what the estate returns.
- *
- * `all` is the default: a filter that hides rows by default reads as data loss the
- * first time it hides something a reader expected to see, which is exactly what
- * happened here in review — a host that already had a database on it vanished
- * under the old `available`-by-default and looked like a sync bug. The narrower
- * questions are still one click away: `ready` is "where can I install", and what
- * Install MongoDB on Automations opens; `unmonitored` and `monitored` are "what has
- * no MongoDB service" and "what is PMM already watching".
- */
+/** The Hosts page's own filter on top of the estate, `all` by default so that no host is hidden unasked. */
 type HostFilter = 'ready' | 'unmonitored' | 'monitored' | 'failing' | 'all';
 
 const HOST_FILTERS: { id: HostFilter; label: string }[] = [

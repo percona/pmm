@@ -516,10 +516,7 @@ export function useTriggerHostBootstrap() {
 }
 
 /**
- * Why PMM would refuse to install a replica set under this name, environment and
- * cluster, from `GET /inventory/replicaSetNames:check`: the same check
- * TriggerHostBootstrap makes. Null when the name is free, undefined until a name
- * that passes its own format check has stayed unchanged long enough to ask about.
+ * Why an install would refuse this replica set name here: null when it is free, undefined until a valid name settles.
  */
 export function useReplicaSetNameCheck(
   replicaSetName: string,
