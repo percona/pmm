@@ -64,6 +64,9 @@ packages:
   github.com/percona/pmm/managed/services/management/dump:
     interfaces:
       dumpService:
+  github.com/percona/pmm/managed/services/management/grpc:
+    interfaces:
+      grafanaClient:
   github.com/percona/pmm/managed/services/qan:
     interfaces:
       qanCollectorClient:
