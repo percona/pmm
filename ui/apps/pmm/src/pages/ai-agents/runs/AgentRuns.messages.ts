@@ -14,6 +14,8 @@ export const Messages = {
     emptyHint:
       'Runs appear here once an agent sends OpenTelemetry traces to PMM. Try a longer time range.',
     noMatch: 'No runs match these filters.',
+    limited: (n: number) =>
+      `Only the latest ${n} runs are shown: pick a shorter time range to see all of them`,
     loadError: 'Could not load agent runs',
     showMore: (n: number) => `Show ${n} more`,
     columns: {
@@ -76,11 +78,12 @@ export const Messages = {
       subagents: 'Subagents',
       tokens: 'Tokens',
       cost: 'Cost',
-      waited: 'Waited for permission',
+      waited: 'Waited',
       errors: 'Errors',
     },
     tokensHint: (input: string, output: string, cache: string) =>
       `${input} in · ${output} out${cache ? ` · ${cache} read from cache` : ''}`,
+    waitedHint: 'Time the agent spent waiting for a permission decision',
     timeSplit: 'Where the time went',
     split: {
       model: 'Model',

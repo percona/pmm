@@ -6,10 +6,21 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
-import { type FC, type KeyboardEvent, type ReactNode, useMemo, useState } from 'react';
+import {
+  type FC,
+  type KeyboardEvent,
+  type ReactNode,
+  useMemo,
+  useState,
+} from 'react';
 import type { RunDetail, RunStep } from 'types/agentRuns.types';
 import { Messages } from '../AgentRuns.messages';
-import { flattenSteps, formatCost, formatDuration, formatTokens } from '../runs.utils';
+import {
+  flattenSteps,
+  formatCost,
+  formatDuration,
+  formatTokens,
+} from '../runs.utils';
 import { hue, Pill, stepColor, StepIcon } from '../runs.styles';
 
 export type StepFilter = 'all' | 'model' | 'tools' | 'problems';
@@ -21,7 +32,8 @@ const matches = (step: RunStep, filter: StepFilter) =>
   filter === 'all' ||
   (filter === 'model' && MODEL_KINDS.includes(step.kind)) ||
   (filter === 'tools' && !NOT_TOOLS.includes(step.kind)) ||
-  (filter === 'problems' && (!!step.error || !!step.flag || step.kind === 'wait'));
+  (filter === 'problems' &&
+    (!!step.error || !!step.flag || step.kind === 'wait'));
 
 interface Row {
   step: RunStep;
@@ -29,10 +41,15 @@ interface Row {
   index: number;
 }
 
-const visibleRows = (steps: RunStep[], collapsed: Set<string>, filter: StepFilter): Row[] => {
+const visibleRows = (
+  steps: RunStep[],
+  collapsed: Set<string>,
+  filter: StepFilter
+): Row[] => {
   const rows: Row[] = [];
   const numbers = new Map(flattenSteps(steps).map((s, i) => [s.id, i + 1]));
-  const keep = (s: RunStep): boolean => matches(s, filter) || s.children.some(keep);
+  const keep = (s: RunStep): boolean =>
+    matches(s, filter) || s.children.some(keep);
   const walk = (list: RunStep[], depth: number) => {
     for (const step of list) {
       if (!keep(step)) {
@@ -52,12 +69,14 @@ const visibleRows = (steps: RunStep[], collapsed: Set<string>, filter: StepFilte
 };
 
 const NICE_STEPS_MS = [
-  1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 15_000, 30_000, 60_000, 120_000, 300_000,
-  600_000, 900_000, 1_800_000, 3_600_000, 7_200_000,
+  1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 15_000, 30_000,
+  60_000, 120_000, 300_000, 600_000, 900_000, 1_800_000, 3_600_000, 7_200_000,
 ];
 
-export const axisTicks = (totalMs: number): number[] => {
-  const step = NICE_STEPS_MS.find((s) => totalMs / s <= 5) ?? NICE_STEPS_MS[NICE_STEPS_MS.length - 1];
+export const axisTicks = (totalMs: number, max = 5): number[] => {
+  const step =
+    NICE_STEPS_MS.find((s) => totalMs / s <= max) ??
+    NICE_STEPS_MS[NICE_STEPS_MS.length - 1];
   const ticks: number[] = [];
 
   for (let t = step; t < totalMs * 0.97; t += step) {
@@ -69,7 +88,11 @@ export const axisTicks = (totalMs: number): number[] => {
 
 const tickLabel = (ms: number) => (ms < 1000 ? `${ms} ms` : formatDuration(ms));
 
-const GRID = '30px minmax(0, 1fr) minmax(150px, 34%) 64px 64px';
+// With the side panel open the steps keep their labels readable and the time axis gives way.
+const gridFor = (compact: boolean) =>
+  compact
+    ? '24px minmax(0, 1fr) minmax(96px, 24%) 52px 60px'
+    : '30px minmax(0, 1fr) minmax(150px, 34%) 64px 64px';
 
 export const StepTimeline: FC<{
   run: RunDetail;
@@ -77,12 +100,19 @@ export const StepTimeline: FC<{
   onSelect: (step: RunStep) => void;
 }> = ({ run, selectedId, onSelect }) => {
   const theme = useTheme();
+  const grid = gridFor(selectedId !== null);
   const [filter, setFilter] = useState<StepFilter>('all');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const rows = useMemo(() => visibleRows(run.steps, collapsed, filter), [run.steps, collapsed, filter]);
-  const groups = useMemo(() => flattenSteps(run.steps).filter((s) => s.children.length), [run.steps]);
+  const rows = useMemo(
+    () => visibleRows(run.steps, collapsed, filter),
+    [run.steps, collapsed, filter]
+  );
+  const groups = useMemo(
+    () => flattenSteps(run.steps).filter((s) => s.children.length),
+    [run.steps]
+  );
   const totalUs = Math.max(1, run.endUs - run.startUs);
-  const ticks = axisTicks(totalUs / 1000);
+  const ticks = axisTicks(totalUs / 1000, selectedId === null ? 5 : 2);
   const total = flattenSteps(run.steps).length;
 
   const toggle = (id: string) => {
@@ -116,12 +146,26 @@ export const StepTimeline: FC<{
 
   return (
     <Box
-      sx={{ borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: 'background.paper', minWidth: 0 }}
+      sx={{
+        borderRadius: 2,
+        border: 1,
+        borderColor: 'divider',
+        bgcolor: 'background.paper',
+        minWidth: 0,
+      }}
       data-testid="run-steps"
     >
       <Stack
         direction="row"
-        sx={{ px: 2, py: 1.5, gap: 1.5, alignItems: 'center', flexWrap: 'wrap', borderBottom: 1, borderColor: 'divider' }}
+        sx={{
+          px: 2,
+          py: 1.5,
+          gap: 1.5,
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          borderBottom: 1,
+          borderColor: 'divider',
+        }}
       >
         <Typography sx={{ fontWeight: 600 }}>{Messages.run.steps}</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
@@ -133,10 +177,21 @@ export const StepTimeline: FC<{
           exclusive
           value={filter}
           onChange={(_, value: StepFilter | null) => value && setFilter(value)}
-          sx={{ '& .MuiToggleButton-root': { textTransform: 'none', py: 0.25, px: 1.25, fontSize: 13 } }}
+          sx={{
+            '& .MuiToggleButton-root': {
+              textTransform: 'none',
+              py: 0.25,
+              px: 1.25,
+              fontSize: 13,
+            },
+          }}
         >
           {(Object.keys(Messages.run.filters) as StepFilter[]).map((key) => (
-            <ToggleButton key={key} value={key} data-testid={`steps-filter-${key}`}>
+            <ToggleButton
+              key={key}
+              value={key}
+              data-testid={`steps-filter-${key}`}
+            >
               {Messages.run.filters[key]}
             </ToggleButton>
           ))}
@@ -144,7 +199,11 @@ export const StepTimeline: FC<{
         {groups.length > 0 && (
           <Button
             size="small"
-            onClick={() => setCollapsed(collapsed.size ? new Set() : new Set(groups.map((g) => g.id)))}
+            onClick={() =>
+              setCollapsed(
+                collapsed.size ? new Set() : new Set(groups.map((g) => g.id))
+              )
+            }
             sx={{ textTransform: 'none' }}
           >
             {collapsed.size ? Messages.run.expandAll : Messages.run.collapseAll}
@@ -155,7 +214,7 @@ export const StepTimeline: FC<{
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: GRID,
+          gridTemplateColumns: grid,
           gap: 1.5,
           px: 2,
           py: 1,
@@ -191,7 +250,9 @@ export const StepTimeline: FC<{
       </Box>
 
       {!rows.length && (
-        <Typography sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>{Messages.run.noSteps}</Typography>
+        <Typography sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>
+          {Messages.run.noSteps}
+        </Typography>
       )}
 
       {rows.map(({ step, depth, index }) => (
@@ -207,6 +268,7 @@ export const StepTimeline: FC<{
           onToggle={() => toggle(step.id)}
           onSelect={() => onSelect(step)}
           gridLines={gridLines}
+          grid={grid}
         />
       ))}
     </Box>
@@ -224,7 +286,20 @@ const StepRow: FC<{
   onToggle: () => void;
   onSelect: () => void;
   gridLines: ReactNode;
-}> = ({ step, depth, index, run, totalUs, selected, collapsed, onToggle, onSelect, gridLines }) => {
+  grid: string;
+}> = ({
+  step,
+  depth,
+  index,
+  run,
+  totalUs,
+  selected,
+  collapsed,
+  onToggle,
+  onSelect,
+  gridLines,
+  grid,
+}) => {
   const theme = useTheme();
   const color = stepColor(theme, step);
   const errorColor = hue(theme, 'error');
@@ -232,7 +307,9 @@ const StepRow: FC<{
   const durationUs = Math.max(0, step.endUs - step.startUs);
   const left = ((step.startUs - run.startUs) * 100) / totalUs;
   const width = (durationUs * 100) / totalUs;
-  const waitShare = durationUs ? Math.min(1, (step.waitedMs * 1000) / durationUs) : 0;
+  const waitShare = durationUs
+    ? Math.min(1, (step.waitedMs * 1000) / durationUs)
+    : 0;
   const tokens = step.inputTokens + step.outputTokens;
   const group = step.children.length > 0;
   const onKey = (e: KeyboardEvent) => {
@@ -252,7 +329,7 @@ const StepRow: FC<{
       data-testid={`step-${step.id}`}
       sx={{
         display: 'grid',
-        gridTemplateColumns: GRID,
+        gridTemplateColumns: grid,
         gap: 1.5,
         px: 2,
         alignItems: 'center',
@@ -271,18 +348,38 @@ const StepRow: FC<{
             ? `inset 3px 0 0 ${errorColor}`
             : 'none',
         '&:last-of-type': { borderBottom: 0 },
-        '&:hover': { bgcolor: selected ? alpha(theme.palette.primary.main, 0.18) : 'action.hover' },
-        '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+        '&:hover': {
+          bgcolor: selected
+            ? alpha(theme.palette.primary.main, 0.18)
+            : 'action.hover',
+        },
+        '&:focus-visible': {
+          outline: `2px solid ${theme.palette.primary.main}`,
+          outlineOffset: -2,
+        },
       }}
     >
       <Typography
         variant="caption"
-        sx={{ color: 'text.disabled', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
+        sx={{
+          color: 'text.disabled',
+          textAlign: 'right',
+          fontVariantNumeric: 'tabular-nums',
+        }}
       >
         {index}
       </Typography>
 
-      <Stack direction="row" sx={{ alignItems: 'center', gap: 1, minWidth: 0, py: 0.75, pl: depth * 2.5 }}>
+      <Stack
+        direction="row"
+        sx={{
+          alignItems: 'center',
+          gap: 1,
+          minWidth: 0,
+          py: 0.75,
+          pl: depth * 2.5,
+        }}
+      >
         {depth > 0 && (
           <Box
             aria-hidden
@@ -294,12 +391,21 @@ const StepRow: FC<{
             }}
           />
         )}
-        <Box sx={{ width: 20, flexShrink: 0, display: 'grid', placeItems: 'center' }}>
+        <Box
+          sx={{
+            width: 20,
+            flexShrink: 0,
+            display: 'grid',
+            placeItems: 'center',
+          }}
+        >
           {group && (
             <Box
               component="button"
               type="button"
-              aria-label={collapsed ? Messages.run.expandAll : Messages.run.collapseAll}
+              aria-label={
+                collapsed ? Messages.run.expandAll : Messages.run.collapseAll
+              }
               aria-expanded={!collapsed}
               data-testid={`step-toggle-${step.id}`}
               onClick={(e) => {
@@ -317,31 +423,56 @@ const StepRow: FC<{
               }}
             >
               <ChevronRight
-                sx={{ fontSize: 20, transition: 'transform 120ms', transform: collapsed ? 'none' : 'rotate(90deg)' }}
+                sx={{
+                  fontSize: 20,
+                  transition: 'transform 120ms',
+                  transform: collapsed ? 'none' : 'rotate(90deg)',
+                }}
               />
             </Box>
           )}
         </Box>
         <StepIcon step={step} />
         <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Stack direction="row" sx={{ alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+          <Stack
+            direction="row"
+            sx={{
+              alignItems: 'center',
+              gap: 0.75,
+              minWidth: 0,
+              flexWrap: 'wrap',
+            }}
+          >
             <Typography
               variant="body2"
               title={step.label}
               sx={{
-                fontWeight: step.kind === 'subagent' || step.kind === 'outcome' ? 600 : 500,
+                fontWeight:
+                  step.kind === 'subagent' || step.kind === 'outcome'
+                    ? 600
+                    : 500,
                 overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
+                display: '-webkit-box',
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: 'vertical',
+                wordBreak: 'break-word',
                 minWidth: 0,
               }}
             >
               {step.label}
             </Typography>
-            {step.error && <Pill label={Messages.step.failed} color={errorColor} />}
-            {step.flag && step.kind !== 'outcome' && <Pill label={step.flag} color={waitColor} />}
+            {step.error && (
+              <Pill label={Messages.step.failed} color={errorColor} />
+            )}
+            {step.flag && step.kind !== 'outcome' && (
+              <Pill label={step.flag} color={waitColor} />
+            )}
             {step.waitedMs >= 1000 && step.kind !== 'wait' && (
-              <Pill label={Messages.step.waited(formatDuration(step.waitedMs))} color={waitColor} outlined />
+              <Pill
+                label={Messages.step.waited(formatDuration(step.waitedMs))}
+                color={waitColor}
+                outlined
+              />
             )}
           </Stack>
           {(step.error || step.detail) && (
@@ -395,24 +526,55 @@ const StepRow: FC<{
             }}
           >
             {waitShare > 0 && (
-              <Box sx={{ width: `${waitShare * 100}%`, bgcolor: waitColor, opacity: 0.9 }} />
+              <Box
+                sx={{
+                  width: `${waitShare * 100}%`,
+                  bgcolor: waitColor,
+                  opacity: 0.9,
+                }}
+              />
             )}
           </Box>
         )}
       </Box>
 
-      <Box sx={{ textAlign: 'right', minWidth: 0 }} title={tokens ? Messages.run.tokensHint(step.inputTokens.toLocaleString('en-US'), step.outputTokens.toLocaleString('en-US'), step.cacheReadTokens ? step.cacheReadTokens.toLocaleString('en-US') : '') : undefined}>
-        <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', color: tokens ? 'text.primary' : 'text.disabled' }}>
+      <Box
+        sx={{ textAlign: 'right', minWidth: 0 }}
+        title={
+          tokens
+            ? Messages.run.tokensHint(
+                step.inputTokens.toLocaleString('en-US'),
+                step.outputTokens.toLocaleString('en-US'),
+                step.cacheReadTokens
+                  ? step.cacheReadTokens.toLocaleString('en-US')
+                  : ''
+              )
+            : undefined
+        }
+      >
+        <Typography
+          variant="body2"
+          sx={{
+            fontVariantNumeric: 'tabular-nums',
+            color: tokens ? 'text.primary' : 'text.disabled',
+          }}
+        >
           {tokens ? formatTokens(tokens) : '—'}
         </Typography>
         {step.cost !== null && step.cost > 0 && (
-          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+          <Typography
+            variant="caption"
+            sx={{ color: 'text.secondary', display: 'block' }}
+          >
             {formatCost(step.cost)}
           </Typography>
         )}
       </Box>
 
-      <Typography variant="body2" sx={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+      <Typography
+        variant="body2"
+        sx={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
+      >
         {step.kind === 'outcome' ? '' : formatDuration(durationUs / 1000)}
       </Typography>
     </Box>

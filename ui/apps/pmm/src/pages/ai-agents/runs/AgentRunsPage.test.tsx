@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { TEST_USER_VIEWER } from 'utils/testStubs';
 import { wrapWithQueryProvider } from 'utils/testUtils';
@@ -10,7 +16,7 @@ import { CLAUDE_TRACE, runSummary, SUPPORT_TRACE } from './runs.fixtures';
 const { listAgentRuns } = vi.hoisted(() => ({ listAgentRuns: vi.fn() }));
 
 vi.mock('api/agentRuns', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('api/agentRuns')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   listAgentRuns,
 }));
 
@@ -65,17 +71,23 @@ describe('AgentRunsPage', () => {
     expect(within(claude).getByText('claude-code-runners')).toBeInTheDocument();
     expect(within(claude).getByText('Claude Code')).toBeInTheDocument();
     expect(within(claude).getByText('dev@example.com')).toBeInTheDocument();
-    expect(within(claude).getByText('percona/pmm-qa · team pmm')).toBeInTheDocument();
+    expect(
+      within(claude).getByText('percona/pmm-qa · team pmm')
+    ).toBeInTheDocument();
     expect(within(claude).getByText('Explore')).toBeInTheDocument();
     expect(within(claude).getByText('pmm-qa:repos')).toBeInTheDocument();
     expect(within(claude).getByText('Bash ×2')).toBeInTheDocument();
-    expect(within(claude).getByText('github: get_file_contents')).toBeInTheDocument();
+    expect(
+      within(claude).getByText('github: get_file_contents')
+    ).toBeInTheDocument();
     expect(within(claude).getByText('waited 2.0 s')).toBeInTheDocument();
 
     const bot = screen.getByTestId(`run-row-${SUPPORT_TRACE}`);
     expect(within(bot).getByText('search_help_center')).toBeInTheDocument();
-    expect(within(bot).getByText(Messages.status.escalated)).toBeInTheDocument();
-    expect(within(bot).getByText('$0.0029')).toBeInTheDocument();
+    expect(
+      within(bot).getByText(Messages.status.escalated)
+    ).toBeInTheDocument();
+    expect(within(bot).getByText(/\$0\.0029/)).toBeInTheDocument();
 
     expect(screen.getByTestId('runs-kpi-runs')).toHaveTextContent('2');
     expect(screen.getByTestId('runs-kpi-problems')).toHaveTextContent('1');
@@ -86,16 +98,22 @@ describe('AgentRunsPage', () => {
 
     fireEvent.click(await screen.findByTestId(`run-row-${SUPPORT_TRACE}`));
 
-    expect(screen.getByTestId('probe')).toHaveTextContent(`/ai-agents/runs/${SUPPORT_TRACE}`);
+    expect(screen.getByTestId('probe')).toHaveTextContent(
+      `/ai-agents/runs/${SUPPORT_TRACE}`
+    );
   });
 
   it('filters by agent from the URL and by runs that need attention', async () => {
     renderPage('/ai-agents/runs?agent=support-bot');
 
     await screen.findByTestId(`run-row-${SUPPORT_TRACE}`);
-    expect(screen.queryByTestId(`run-row-${CLAUDE_TRACE}`)).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId(`run-row-${CLAUDE_TRACE}`)
+    ).not.toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByTestId('runs-problems')).getByRole('checkbox'));
+    fireEvent.click(
+      within(screen.getByTestId('runs-problems')).getByRole('switch')
+    );
     expect(screen.getByTestId(`run-row-${SUPPORT_TRACE}`)).toBeInTheDocument();
   });
 
@@ -103,7 +121,9 @@ describe('AgentRunsPage', () => {
     renderPage('/ai-agents/runs?problems=1');
 
     await screen.findByTestId(`run-row-${SUPPORT_TRACE}`);
-    expect(screen.queryByTestId(`run-row-${CLAUDE_TRACE}`)).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId(`run-row-${CLAUDE_TRACE}`)
+    ).not.toBeInTheDocument();
   });
 
   it('queries the chosen time range', async () => {
@@ -118,7 +138,9 @@ describe('AgentRunsPage', () => {
     listAgentRuns.mockResolvedValue([]);
     renderPage();
 
-    expect(await screen.findByTestId('runs-empty')).toHaveTextContent(Messages.list.empty);
+    expect(await screen.findByTestId('runs-empty')).toHaveTextContent(
+      Messages.list.empty
+    );
   });
 
   it('shows a query error', async () => {

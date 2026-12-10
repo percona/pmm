@@ -34,28 +34,39 @@ const PROMPT_KEYS = [
   'hidden_params',
   'exception',
 ];
-const PROMPT_LIKE = /(^|[._])(user_prompt|prompt|completion|messages|response|result\.text|task)$/;
+const PROMPT_LIKE =
+  /(^|[._])(user_prompt|prompt|completion|messages|response|result\.text|task)$/;
 
-const quotedKeys = (sql: string) => [...sql.matchAll(/\['([^']+)'\]/g)].map((m) => m[1]);
+const quotedKeys = (sql: string) =>
+  [...sql.matchAll(/\['([^']+)'\]/g)].map((m) => m[1]);
 
 describe('agent run queries', () => {
   const queries = [listRunsSql(0, 1000), runSpansSql(TRACE)];
 
-  it.each(queries)('never select a prompt, a response or tool output', (sql) => {
-    for (const key of PROMPT_KEYS) {
-      expect(sql).not.toContain(`'${key}'`);
-    }
+  it.each(queries)(
+    'never select a prompt, a response or tool output',
+    (sql) => {
+      for (const key of PROMPT_KEYS) {
+        expect(sql).not.toContain(`'${key}'`);
+      }
 
-    expect(sql).not.toMatch(/user_prompt/);
-  });
+      expect(sql).not.toMatch(/user_prompt/);
+    }
+  );
 
   it.each(queries)('never select a whole attribute map', (sql) => {
-    expect(sql).not.toMatch(/(?<!\[)\b(SpanAttributes|ResourceAttributes)\b(?!\[)(?!\))/);
-    expect(sql.match(/\bSpanAttributes\)/g)?.length ?? 0).toBeLessThanOrEqual(1);
+    expect(sql).not.toMatch(
+      /(?<!\[)\b(SpanAttributes|ResourceAttributes)\b(?!\[)(?!\))/
+    );
+    expect(sql.match(/\bSpanAttributes\)/g)?.length ?? 0).toBeLessThanOrEqual(
+      1
+    );
   });
 
   it('reads attributes in the list query only by name', () => {
-    expect(quotedKeys(listRunsSql(0, 1000)).every((k) => !PROMPT_LIKE.test(k))).toBe(true);
+    expect(
+      quotedKeys(listRunsSql(0, 1000)).every((k) => !PROMPT_LIKE.test(k))
+    ).toBe(true);
   });
 
   it('keeps every attribute the run page may read off the prompt list', () => {
@@ -149,7 +160,9 @@ describe('agent run API', () => {
   });
 
   it('surfaces a query error', async () => {
-    post.mockResolvedValue({ data: { results: { A: { error: 'table missing' } } } });
+    post.mockResolvedValue({
+      data: { results: { A: { error: 'table missing' } } },
+    });
 
     await expect(listAgentRuns(0, 1)).rejects.toThrow('table missing');
   });
@@ -191,7 +204,14 @@ describe('agent run API', () => {
       status: 'ok',
     });
     expect(
-      toRunSummary({ ...base, tools: ['Bash', 'Read', 'Bash'], client_calls: 3, client_in: 7, cc_spans: 9, priced: 0 })
+      toRunSummary({
+        ...base,
+        tools: ['Bash', 'Read', 'Bash'],
+        client_calls: 3,
+        client_in: 7,
+        cc_spans: 9,
+        priced: 0,
+      })
     ).toMatchObject({
       kind: 'claude-code',
       tools: [
@@ -212,6 +232,8 @@ describe('agent run API', () => {
     [{ pending_approvals: 1 }, 'approval'],
     [{}, 'ok'],
   ])('derives the status from %o', (row, status) => {
-    expect(toRunSummary({ trace_id: TRACE, roots: 1, ...row }).status).toBe(status);
+    expect(toRunSummary({ trace_id: TRACE, roots: 1, ...row }).status).toBe(
+      status
+    );
   });
 });

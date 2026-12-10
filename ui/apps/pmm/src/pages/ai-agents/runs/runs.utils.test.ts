@@ -53,9 +53,16 @@ describe('buildRun for a Claude Code run', () => {
     const wait = run.steps.find((s) => s.kind === 'wait')!;
 
     expect(skill.waitedMs).toBe(2000);
-    expect(skill.facts).toContainEqual({ label: 'Permission', value: 'accept (user temporary)' });
+    expect(skill.facts).toContainEqual({
+      label: 'Permission',
+      value: 'accept (user temporary)',
+    });
     expect(wait.detail).toBe('accept · user temporary');
-    expect(flattenSteps(run.steps).some((s) => s.spanName === 'claude_code.tool.execution')).toBe(false);
+    expect(
+      flattenSteps(run.steps).some(
+        (s) => s.spanName === 'claude_code.tool.execution'
+      )
+    ).toBe(false);
   });
 
   it('keeps a short permission wait off the timeline', () => {
@@ -70,7 +77,11 @@ describe('buildRun for a Claude Code run', () => {
 
     expect(read.error).toBe('File does not exist');
     expect(read.detail).toBe('/src/pkg');
-    expect(read.facts).toContainEqual({ label: 'File', value: '/src/pkg/foo.go', code: true });
+    expect(read.facts).toContainEqual({
+      label: 'File',
+      value: '/src/pkg/foo.go',
+      code: true,
+    });
     expect(run.errors).toBe(1);
     expect(run.status).toBe('error');
   });
@@ -78,8 +89,13 @@ describe('buildRun for a Claude Code run', () => {
   it('labels MCP tools by server and shell commands by what they ran', () => {
     const steps = flattenSteps(run.steps);
 
-    expect(steps.find((s) => s.kind === 'mcp')?.facts).toContainEqual({ label: 'MCP server', value: 'github' });
-    expect(steps.find((s) => s.label.startsWith('Bash: find'))?.detail).toBe('file search');
+    expect(steps.find((s) => s.kind === 'mcp')?.facts).toContainEqual({
+      label: 'MCP server',
+      value: 'github',
+    });
+    expect(steps.find((s) => s.label.startsWith('Bash: find'))?.detail).toBe(
+      'file search'
+    );
   });
 
   it('sums the run', () => {
@@ -138,10 +154,13 @@ describe('buildRun for a support bot run', () => {
     const search = run.steps[1];
 
     expect(search.kind).toBe('sql');
-    expect(search.detail).toBe('SELECT id, title, body FROM docs ORDER BY embedding <=> %s LIMIT 5');
+    expect(search.detail).toBe(
+      'SELECT id, title, body FROM docs ORDER BY embedding <=> %s LIMIT 5'
+    );
     expect(search.facts).toContainEqual({
       label: 'SQL',
-      value: 'SELECT id, title, body\nFROM docs ORDER BY embedding <=> %s LIMIT 5',
+      value:
+        'SELECT id, title, body\nFROM docs ORDER BY embedding <=> %s LIMIT 5',
       code: true,
     });
   });
@@ -151,8 +170,14 @@ describe('buildRun for a support bot run', () => {
 
     expect(chat.cost).toBeCloseTo(0.002943);
     expect(chat.detail).toBe('answered');
-    expect(chat.facts).toContainEqual({ label: 'Provider model', value: 'openai/Qwen4-35B-A3B' });
-    expect(chat.facts).toContainEqual({ label: 'Gateway key', value: 'support-bot' });
+    expect(chat.facts).toContainEqual({
+      label: 'Provider model',
+      value: 'openai/Qwen4-35B-A3B',
+    });
+    expect(chat.facts).toContainEqual({
+      label: 'Gateway key',
+      value: 'support-bot',
+    });
     expect(run.cost).toBeCloseTo(0.0029466);
   });
 
@@ -173,20 +198,47 @@ describe('buildRun for agents that only the gateway sees', () => {
   it('turns gateway model and MCP calls into steps', () => {
     const gw = { service: 'llm-gateway', statusCode: 'Ok' };
     const run = buildRun(SUPPORT_TRACE, [
-      span('root', '', 'invoke_agent coding-agent', 0, 5000, { 'gen_ai.agent.name': 'coding-agent' }, { service: 'coding-agent' }),
+      span(
+        'root',
+        '',
+        'invoke_agent coding-agent',
+        0,
+        5000,
+        { 'gen_ai.agent.name': 'coding-agent' },
+        { service: 'coding-agent' }
+      ),
       span('p1', 'root', 'Received Proxy Server Request', 10, 900, {}, gw),
-      span('c1', 'p1', 'litellm_request', 20, 880, {
-        'gen_ai.request.model': 'Qwen',
-        'litellm.model_group': 'mac-agent',
-        'gen_ai.usage.input_tokens': '2749',
-        'gen_ai.usage.output_tokens': '130',
-        'gen_ai.cost.total_cost': '0.01',
-      }, gw),
+      span(
+        'c1',
+        'p1',
+        'litellm_request',
+        20,
+        880,
+        {
+          'gen_ai.request.model': 'Qwen',
+          'litellm.model_group': 'mac-agent',
+          'gen_ai.usage.input_tokens': '2749',
+          'gen_ai.usage.output_tokens': '130',
+          'gen_ai.cost.total_cost': '0.01',
+        },
+        gw
+      ),
       span('p2', 'root', 'Received Proxy Server Request', 1000, 300, {}, gw),
-      span('c2', 'p2', 'litellm_request', 1010, 250, { 'gen_ai.request.model': 'MCP: app_db-run_sql' }, gw),
+      span(
+        'c2',
+        'p2',
+        'litellm_request',
+        1010,
+        250,
+        { 'gen_ai.request.model': 'MCP: app_db-run_sql' },
+        gw
+      ),
     ])!;
 
-    expect(labels(run.steps)).toEqual(['Model call: mac-agent', 'MCP app_db: run_sql']);
+    expect(labels(run.steps)).toEqual([
+      'Model call: mac-agent',
+      'MCP app_db: run_sql',
+    ]);
     expect(run.inputTokens).toBe(2749);
     expect(run.cost).toBeCloseTo(0.01);
   });
@@ -196,20 +248,40 @@ describe('buildRun for agents that only the gateway sees', () => {
     const dba = { service: 'dba-agent' };
     const run = buildRun(SUPPORT_TRACE, [
       span('root', '', 'invoke_agent dba-agent', 0, 5000, {}, dba),
-      span('t1', 'root', 'execute_tool app_db-create_index', 100, 300, {
-        'gen_ai.operation.name': 'execute_tool',
-        'gen_ai.tool.name': 'app_db-create_index',
-        'mcp.result': 'pending_approval',
-        'mcp.tool.arguments': '{"table": "customers"}',
-      }, dba),
+      span(
+        't1',
+        'root',
+        'execute_tool app_db-create_index',
+        100,
+        300,
+        {
+          'gen_ai.operation.name': 'execute_tool',
+          'gen_ai.tool.name': 'app_db-create_index',
+          'mcp.result': 'pending_approval',
+          'mcp.tool.arguments': '{"table": "customers"}',
+        },
+        dba
+      ),
       span('call', 't1', 'tools/call app_db-create_index', 150, 100, {}, gw),
       span('p', 'root', 'Received Proxy Server Request', 120, 250, {}, gw),
-      span('l', 'p', 'litellm_request', 130, 60, { 'gen_ai.request.model': 'MCP: app_db-create_index' }, gw),
+      span(
+        'l',
+        'p',
+        'litellm_request',
+        130,
+        60,
+        { 'gen_ai.request.model': 'MCP: app_db-create_index' },
+        gw
+      ),
     ])!;
 
     expect(labels(run.steps)).toEqual(['MCP app_db: create_index']);
     expect(run.steps[0].flag).toBe('Needs approval');
-    expect(run.steps[0].facts).toContainEqual({ label: 'Arguments', value: '{"table": "customers"}', code: true });
+    expect(run.steps[0].facts).toContainEqual({
+      label: 'Arguments',
+      value: '{"table": "customers"}',
+      code: true,
+    });
     expect(run.status).toBe('approval');
   });
 });
@@ -235,7 +307,9 @@ it.each([
 });
 
 it('parses MCP tool names', () => {
-  expect(parseMcpToolName('mcp__Atlassian_MCP__searchJiraIssuesUsingJql')).toEqual({
+  expect(
+    parseMcpToolName('mcp__Atlassian_MCP__searchJiraIssuesUsingJql')
+  ).toEqual({
     server: 'Atlassian_MCP',
     tool: 'searchJiraIssuesUsingJql',
   });
@@ -250,6 +324,16 @@ it('formats durations, tokens and cost for people', () => {
     '1 min 5 s',
     '1 h 5 min',
   ]);
-  expect([999, 1676, 271_406, 2_570_220].map(formatTokens)).toEqual(['999', '1.7k', '271k', '2.6M']);
-  expect([null, 0.0000036, 0.002943, 3.456].map(formatCost)).toEqual(['', '<$0.0001', '$0.0029', '$3.46']);
+  expect([999, 1676, 271_406, 2_570_220].map(formatTokens)).toEqual([
+    '999',
+    '1.7k',
+    '271k',
+    '2.6M',
+  ]);
+  expect([null, 0.0000036, 0.002943, 3.456].map(formatCost)).toEqual([
+    '',
+    '<$0.0001',
+    '$0.0029',
+    '$3.46',
+  ]);
 });

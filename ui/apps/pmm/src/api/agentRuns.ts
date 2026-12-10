@@ -109,7 +109,12 @@ const tokens = (cc: string, genAi: string) =>
   `toUInt64OrZero(if(SpanName = 'claude_code.llm_request', SpanAttributes['${cc}'], SpanAttributes['${genAi}']))`;
 const IS_ERROR = `(StatusCode IN ('Error', 'STATUS_CODE_ERROR') OR SpanAttributes['success'] = 'false')`;
 
-const msTime = (ms: number) => `fromUnixTimestamp64Milli(toInt64(${Math.floor(ms)}))`;
+// The gateway names an MCP tool <server>-<tool>; Claude Code's mcp__<server>__<tool> form lets one parser read both.
+const asMcpName = (name: string) =>
+  `if(position(${name}, '-') > 0, concat('mcp__', replaceOne(${name}, '-', '__')), ${name})`;
+
+const msTime = (ms: number) =>
+  `fromUnixTimestamp64Milli(toInt64(${Math.floor(ms)}))`;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -128,8 +133,8 @@ SELECT
   anyIf(ResourceAttributes['user.email'], ResourceAttributes['user.email'] != '') AS person,
   anyIf(ResourceAttributes['repo'], ResourceAttributes['repo'] != '') AS repo,
   anyIf(ResourceAttributes['team'], ResourceAttributes['team'] != '') AS team,
-  groupArrayIf(if(SpanName = 'claude_code.tool', SpanAttributes['tool_name'], SpanAttributes['gen_ai.tool.name']), ${CLIENT_TOOL}) AS tools,
-  groupArrayIf(substring(SpanAttributes['gen_ai.request.model'], 6), ${GATEWAY_MCP} AND SpanAttributes['gen_ai.request.model'] != 'MCP: list_tools') AS gateway_tools,
+  groupArrayIf(multiIf(SpanName = 'claude_code.tool', SpanAttributes['tool_name'], SpanAttributes['mcp.result'] != '', ${asMcpName("SpanAttributes['gen_ai.tool.name']")}, SpanAttributes['gen_ai.tool.name']), ${CLIENT_TOOL}) AS tools,
+  groupArrayIf(${asMcpName("substring(SpanAttributes['gen_ai.request.model'], 6)")}, ${GATEWAY_MCP} AND SpanAttributes['gen_ai.request.model'] != 'MCP: list_tools') AS gateway_tools,
   groupUniqArrayIf(SpanAttributes['skill_name'], SpanAttributes['skill_name'] != '') AS skills,
   arrayConcat(
     groupArrayIf(SpanAttributes['subagent_type'], SpanName = 'claude_code.tool' AND SpanAttributes['subagent_type'] != ''),
@@ -339,9 +344,10 @@ export const toRunSpan = (row: Row): RunSpan => ({
 
 export const listAgentRuns = async (
   fromMs: number,
-  toMs: number
+  toMs: number,
+  limit?: number
 ): Promise<AgentRunSummary[]> =>
-  (await queryOtel(listRunsSql(fromMs, toMs))).map(toRunSummary);
+  (await queryOtel(listRunsSql(fromMs, toMs, limit))).map(toRunSummary);
 
 export const getRunSpans = async (traceId: string): Promise<RunSpan[]> =>
   (await queryOtel(runSpansSql(traceId))).map(toRunSpan);

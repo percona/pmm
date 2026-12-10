@@ -26,6 +26,8 @@ const COMMAND_CLASSES: Record<string, string> = {
   file_search: 'file search',
   fs_mutation: 'changes files',
   fs_read: 'reads files',
+  file_read: 'reads files',
+  lang_runtime: 'runs a script',
   shell_builtin: 'shell',
   text_transform: 'text processing',
   network: 'network',
@@ -65,7 +67,8 @@ const toNumber = (v?: string) => {
   return v && Number.isFinite(n) ? n : 0;
 };
 
-const basename = (path: string) => path.split('/').filter(Boolean).pop() ?? path;
+const basename = (path: string) =>
+  path.split('/').filter(Boolean).pop() ?? path;
 
 const dirname = (path: string) => {
   const parts = path.split('/');
@@ -136,7 +139,11 @@ const statusError = (span: RunSpan): string | null => {
   return null;
 };
 
-const fact = (label: string, value: string | number | undefined, code = false): StepFact[] =>
+const fact = (
+  label: string,
+  value: string | number | undefined,
+  code = false
+): StepFact[] =>
   value === undefined || value === '' || value === 0
     ? []
     : [{ label, value: String(value), ...(code ? { code } : {}) }];
@@ -213,9 +220,20 @@ const llmStep = (span: RunSpan): RunStep => {
     ...fact('Outcome', stop ? (STOP_REASONS[stop] ?? stop) : ''),
     ...fact('Input tokens', step.inputTokens.toLocaleString('en-US')),
     ...fact('Output tokens', step.outputTokens.toLocaleString('en-US')),
-    ...fact('Cache read tokens', step.cacheReadTokens ? step.cacheReadTokens.toLocaleString('en-US') : ''),
-    ...fact('Cache write tokens', toNumber(attrs.cache_creation_tokens) ? toNumber(attrs.cache_creation_tokens).toLocaleString('en-US') : ''),
-    ...fact('Time to first token', attrs.ttft_ms ? formatDuration(toNumber(attrs.ttft_ms)) : ''),
+    ...fact(
+      'Cache read tokens',
+      step.cacheReadTokens ? step.cacheReadTokens.toLocaleString('en-US') : ''
+    ),
+    ...fact(
+      'Cache write tokens',
+      toNumber(attrs.cache_creation_tokens)
+        ? toNumber(attrs.cache_creation_tokens).toLocaleString('en-US')
+        : ''
+    ),
+    ...fact(
+      'Time to first token',
+      attrs.ttft_ms ? formatDuration(toNumber(attrs.ttft_ms)) : ''
+    ),
     ...fact('Called for', sourceLabel || source),
     ...fact('Effort', attrs.effort),
     ...fact('Max tokens', attrs['gen_ai.request.max_tokens']),
@@ -239,24 +257,37 @@ const claudeToolStep = (span: RunSpan): RunStep => {
   }
 
   if (name === 'Skill') {
-    return newStep(span, 'skill', attrs.skill_name ? `Skill ${attrs.skill_name}` : 'Skill');
+    return newStep(
+      span,
+      'skill',
+      attrs.skill_name ? `Skill ${attrs.skill_name}` : 'Skill'
+    );
   }
 
   if (SUBAGENT_TOOLS.includes(name)) {
-    const step = newStep(span, 'subagent', `Subagent ${attrs.subagent_type || name}`);
+    const step = newStep(
+      span,
+      'subagent',
+      `Subagent ${attrs.subagent_type || name}`
+    );
     step.facts = fact('Subagent type', attrs.subagent_type);
     return step;
   }
 
   if (name === 'Bash') {
     const command = attrs.full_command ?? '';
-    const argv0 = attrs.bash_argv0 && attrs.bash_argv0 !== 'other' ? attrs.bash_argv0 : '';
+    const argv0 =
+      attrs.bash_argv0 && attrs.bash_argv0 !== 'other' ? attrs.bash_argv0 : '';
     const cls = attrs.bash_command_class ?? '';
     const step = newStep(
       span,
       'bash',
-      command ? `Bash: ${summarizeCommand(command)}` : argv0 ? `Bash: ${argv0}` : 'Bash command',
-      COMMAND_CLASSES[cls] ?? (cls === 'other' ? '' : cls)
+      command
+        ? `Bash: ${summarizeCommand(command)}`
+        : argv0
+          ? `Bash: ${argv0}`
+          : 'Bash command',
+      COMMAND_CLASSES[cls] ?? (cls === 'other' ? '' : cls.replace(/_/g, ' '))
     );
     step.facts = [
       ...fact('Command', command, true),
@@ -282,14 +313,21 @@ const claudeToolStep = (span: RunSpan): RunStep => {
 
 const genAiToolStep = (span: RunSpan, viaGatewayMcp: boolean): RunStep => {
   const { attrs } = span;
-  const name = attrs['gen_ai.tool.name'] || span.name.replace(/^execute_tool\s*/, '') || 'Tool';
+  const name =
+    attrs['gen_ai.tool.name'] ||
+    span.name.replace(/^execute_tool\s*/, '') ||
+    'Tool';
   const sql = attrs['db.query.text'] ?? '';
   const mcp = viaGatewayMcp || !!attrs['mcp.result'];
   let step: RunStep;
 
   if (mcp) {
     const { server, tool } = parseGatewayToolName(name);
-    step = newStep(span, 'mcp', server ? `MCP ${server}: ${tool}` : `MCP ${tool}`);
+    step = newStep(
+      span,
+      'mcp',
+      server ? `MCP ${server}: ${tool}` : `MCP ${tool}`
+    );
     step.facts = [...fact('MCP server', server), ...fact('Tool', tool)];
   } else {
     step = newStep(span, sql ? 'sql' : 'tool', name, sql ? oneLine(sql) : '');
@@ -322,7 +360,12 @@ const gatewayStep = (span: RunSpan): RunStep => {
 
   if (model.startsWith('MCP: ')) {
     const { server, tool } = parseGatewayToolName(model.slice(5));
-    const step = newStep(span, 'mcp', server ? `MCP ${server}: ${tool}` : `MCP ${tool}`, 'through the gateway');
+    const step = newStep(
+      span,
+      'mcp',
+      server ? `MCP ${server}: ${tool}` : `MCP ${tool}`,
+      'through the gateway'
+    );
     step.facts = [...fact('MCP server', server), ...fact('Tool', tool)];
     mergeGatewayCall(step, span);
     return step;
@@ -363,7 +406,10 @@ const mergeGatewayCall = (step: RunStep, span: RunSpan) => {
   step.facts.push(
     ...fact('Gateway key', attrs['metadata.user_api_key_alias']),
     ...fact('Served by', attrs['server.address']),
-    ...fact('Gateway cache hit', attrs['litellm.cache_hit'] === 'true' ? 'yes' : '')
+    ...fact(
+      'Gateway cache hit',
+      attrs['litellm.cache_hit'] === 'true' ? 'yes' : ''
+    )
   );
 
   for (const [key, value] of Object.entries(attrs)) {
@@ -414,7 +460,11 @@ const buildStep = (tree: Tree, span: RunSpan): RunStep[] => {
         step.facts.push(
           ...fact(
             'Permission',
-            [child.attrs.decision, child.attrs.source && `(${child.attrs.source.replace(/_/g, ' ')})`]
+            [
+              child.attrs.decision,
+              child.attrs.source &&
+                `(${child.attrs.source.replace(/_/g, ' ')})`,
+            ]
               .filter(Boolean)
               .join(' ')
           ),
@@ -422,7 +472,14 @@ const buildStep = (tree: Tree, span: RunSpan): RunStep[] => {
         );
 
         if (waited >= WAIT_STEP_MIN_MS) {
-          const wait = newStep(child, 'wait', 'Waiting for permission', [child.attrs.decision, child.attrs.source?.replace(/_/g, ' ')].filter(Boolean).join(' · '));
+          const wait = newStep(
+            child,
+            'wait',
+            'Waiting for permission',
+            [child.attrs.decision, child.attrs.source?.replace(/_/g, ' ')]
+              .filter(Boolean)
+              .join(' · ')
+          );
           before.push(wait);
         }
       } else if (child.name === 'claude_code.tool.execution') {
@@ -449,23 +506,40 @@ const buildStep = (tree: Tree, span: RunSpan): RunStep[] => {
     return [llmStep(span)];
   }
 
-  if (!isGatewaySpan(span) && (op(span) === 'invoke_agent' || span.name.startsWith('invoke_agent'))) {
-    const step = newStep(span, 'subagent', `Subagent ${span.attrs['gen_ai.agent.name'] || span.name.replace(/^invoke_agent\s*/, '')}`);
+  if (
+    !isGatewaySpan(span) &&
+    (op(span) === 'invoke_agent' || span.name.startsWith('invoke_agent'))
+  ) {
+    const step = newStep(
+      span,
+      'subagent',
+      `Subagent ${span.attrs['gen_ai.agent.name'] || span.name.replace(/^invoke_agent\s*/, '')}`
+    );
     step.children = buildSteps(tree, kids);
     finishGroup(step);
     return [step];
   }
 
-  if (!isGatewaySpan(span) && (LLM_OPERATIONS.includes(op(span)) || op(span) === 'embeddings' || /^(chat|embeddings) /.test(span.name))) {
+  if (
+    !isGatewaySpan(span) &&
+    (LLM_OPERATIONS.includes(op(span)) ||
+      op(span) === 'embeddings' ||
+      /^(chat|embeddings) /.test(span.name))
+  ) {
     const step = llmStep(span);
     kids.forEach((k) => absorbGateway(tree, step, k));
     return [step];
   }
 
-  if (!isGatewaySpan(span) && (op(span) === 'execute_tool' || span.name.startsWith('execute_tool'))) {
+  if (
+    !isGatewaySpan(span) &&
+    (op(span) === 'execute_tool' || span.name.startsWith('execute_tool'))
+  ) {
     const viaMcp = kids.some((k) =>
       [k, ...descendants(tree, k)].some(
-        (s) => s.name.startsWith('tools/call') || (s.attrs['gen_ai.request.model'] ?? '').startsWith('MCP: ')
+        (s) =>
+          s.name.startsWith('tools/call') ||
+          (s.attrs['gen_ai.request.model'] ?? '').startsWith('MCP: ')
       )
     );
     const step = genAiToolStep(span, viaMcp);
@@ -480,7 +554,11 @@ const buildStep = (tree: Tree, span: RunSpan): RunStep[] => {
   }
 
   if (isGatewaySpan(span)) {
-    if (span.name === 'litellm_request' && span.attrs['gen_ai.request.model'] && span.attrs['gen_ai.request.model'] !== 'MCP: list_tools') {
+    if (
+      span.name === 'litellm_request' &&
+      span.attrs['gen_ai.request.model'] &&
+      span.attrs['gen_ai.request.model'] !== 'MCP: list_tools'
+    ) {
       return [gatewayStep(span)];
     }
 
@@ -507,16 +585,21 @@ const finishGroup = (step: RunStep) => {
   step.outputTokens = sum(all, 'outputTokens');
   step.cacheReadTokens = sum(all, 'cacheReadTokens');
   const costs = all.filter((s) => s.cost !== null);
-  step.cost = costs.length ? costs.reduce((n, s) => n + (s.cost ?? 0), 0) : null;
+  step.cost = costs.length
+    ? costs.reduce((n, s) => n + (s.cost ?? 0), 0)
+    : null;
 };
 
-const sum = (steps: RunStep[], key: 'inputTokens' | 'outputTokens' | 'cacheReadTokens') =>
-  steps.reduce((n, s) => n + s[key], 0);
+const sum = (
+  steps: RunStep[],
+  key: 'inputTokens' | 'outputTokens' | 'cacheReadTokens'
+) => steps.reduce((n, s) => n + s[key], 0);
 
 export const flattenSteps = (steps: RunStep[]): RunStep[] =>
   steps.flatMap((s) => [s, ...flattenSteps(s.children)]);
 
-const byStart = (a: { startUs: number }, b: { startUs: number }) => a.startUs - b.startUs;
+const byStart = (a: { startUs: number }, b: { startUs: number }) =>
+  a.startUs - b.startUs;
 
 const overlaps = (a: RunStep, b: RunStep) =>
   a.startUs <= b.endUs && b.startUs <= a.endUs;
@@ -562,7 +645,10 @@ const sortSteps = (steps: RunStep[]): RunStep[] =>
   }));
 
 /** Turns a trace's spans into the steps a person reads: model calls, tools, subagents, waits and outcomes. */
-export const buildRun = (traceId: string, spans: RunSpan[]): RunDetail | null => {
+export const buildRun = (
+  traceId: string,
+  spans: RunSpan[]
+): RunDetail | null => {
   if (!spans.length) {
     return null;
   }
@@ -584,7 +670,10 @@ export const buildRun = (traceId: string, spans: RunSpan[]): RunDetail | null =>
   const tree: Tree = { byId, children };
   const root = orphans.find(isRootSpan);
   const topLevel = root
-    ? [...childrenOf(tree, root), ...orphans.filter((o) => o !== root && !isGatewaySpan(o))]
+    ? [
+        ...childrenOf(tree, root),
+        ...orphans.filter((o) => o !== root && !isGatewaySpan(o)),
+      ]
     : orphans.filter((o) => !isGatewaySpan(o) || o.name === 'litellm_request');
   const steps = sortSteps(buildSteps(tree, topLevel));
   const all = flattenSteps(steps);
@@ -604,15 +693,18 @@ export const buildRun = (traceId: string, spans: RunSpan[]): RunDetail | null =>
   const resource = (key: string) =>
     spans.map((s) => s.resource[key] || '').find(Boolean) ?? '';
 
-  if (rootAttrs['support.escalated'] === 'true') {
-    steps.push(outcomeStep(root!, 'Escalated to a person', 'The agent handed the case to a human'));
+  if (root && rootAttrs['support.escalated'] === 'true') {
+    steps.push(
+      outcomeStep(root, 'Escalated to a person', 'Handed the case to a human')
+    );
   }
 
-  if (rootAttrs['agent.blocked'] === 'true') {
-    steps.push(outcomeStep(root!, 'Blocked by policy', 'PMM stopped the agent'));
+  if (root && rootAttrs['agent.blocked'] === 'true') {
+    steps.push(outcomeStep(root, 'Blocked by policy', 'PMM stopped the agent'));
   }
 
-  const errors = all.filter((s) => s.error).length + (root && statusError(root) ? 1 : 0);
+  const errors =
+    all.filter((s) => s.error).length + (root && statusError(root) ? 1 : 0);
   const costs = all.filter((s) => s.cost !== null);
   const pending = all.some((s) => s.flag === 'Needs approval');
   const escalated = rootAttrs['support.escalated'] === 'true';
@@ -640,7 +732,10 @@ export const buildRun = (traceId: string, spans: RunSpan[]): RunDetail | null =>
     traceId,
     agent,
     kind: claude ? 'claude-code' : 'agent',
-    person: resource('user.email') || spans.map((s) => s.attrs['user.email'] || '').find(Boolean) || '',
+    person:
+      resource('user.email') ||
+      spans.map((s) => s.attrs['user.email'] || '').find(Boolean) ||
+      '',
     repo: resource('repo'),
     team: resource('team'),
     startUs,
@@ -648,7 +743,9 @@ export const buildRun = (traceId: string, spans: RunSpan[]): RunDetail | null =>
     status,
     hasRoot: !!root,
     modelCalls: models.length,
-    toolCalls: all.filter((s) => !['llm', 'embedding', 'wait', 'outcome', 'span'].includes(s.kind)).length,
+    toolCalls: all.filter(
+      (s) => !['llm', 'embedding', 'wait', 'outcome', 'span'].includes(s.kind)
+    ).length,
     subagents: all.filter((s) => s.kind === 'subagent').length,
     inputTokens: models.reduce((n, s) => n + s.inputTokens, 0),
     outputTokens: models.reduce((n, s) => n + s.outputTokens, 0),
@@ -660,8 +757,18 @@ export const buildRun = (traceId: string, spans: RunSpan[]): RunDetail | null =>
       ...fact('Prompt version', rootAttrs['agent.prompt_version']),
       ...fact('Turns', rootAttrs['agent.turns']),
       ...fact('SQL attempts', rootAttrs['sql.attempts']),
-      ...fact('Retrieval hit rate', rootAttrs['rag.retrieval_hit_rate'] ? `${Math.round(toNumber(rootAttrs['rag.retrieval_hit_rate']) * 100)} %` : ''),
-      ...fact('Answer length', rootAttrs['support.answer_chars'] ? `${rootAttrs['support.answer_chars']} characters` : ''),
+      ...fact(
+        'Retrieval hit rate',
+        rootAttrs['rag.retrieval_hit_rate']
+          ? `${Math.round(toNumber(rootAttrs['rag.retrieval_hit_rate']) * 100)} %`
+          : ''
+      ),
+      ...fact(
+        'Answer length',
+        rootAttrs['support.answer_chars']
+          ? `${rootAttrs['support.answer_chars']} characters`
+          : ''
+      ),
     ],
     steps,
   };
@@ -681,7 +788,11 @@ const outcomeStep = (root: RunSpan, label: string, detail: string): RunStep => {
 /** Share of the run each kind of top-level work took, for the "where the time went" bar. */
 export const timeBreakdown = (run: RunDetail) => {
   const total = Math.max(1, run.endUs - run.startUs);
-  const buckets: Record<'model' | 'tools' | 'wait', number> = { model: 0, tools: 0, wait: 0 };
+  const buckets: Record<'model' | 'tools' | 'wait', number> = {
+    model: 0,
+    tools: 0,
+    wait: 0,
+  };
 
   for (const step of run.steps) {
     const length = Math.max(0, step.endUs - step.startUs);
@@ -774,7 +885,10 @@ export const toolChipName = (name: string): string => {
 
 /** The tools a run used, most used first: shell commands and file tools by tool, everything else by its label. */
 export const toolsUsed = (steps: RunStep[]) => {
-  const counts = new Map<string, { label: string; kind: StepKind; count: number }>();
+  const counts = new Map<
+    string,
+    { label: string; kind: StepKind; count: number }
+  >();
 
   for (const step of flattenSteps(steps)) {
     if (['llm', 'embedding', 'wait', 'outcome', 'span'].includes(step.kind)) {
@@ -795,5 +909,7 @@ export const toolsUsed = (steps: RunStep[]) => {
     counts.set(label, entry);
   }
 
-  return [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  return [...counts.values()].sort(
+    (a, b) => b.count - a.count || a.label.localeCompare(b.label)
+  );
 };

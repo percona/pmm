@@ -17,15 +17,19 @@ import TerminalOutlined from '@mui/icons-material/TerminalOutlined';
 import Box from '@mui/material/Box';
 import { alpha, type Theme } from '@mui/material/styles';
 import type { FC } from 'react';
-import type {
-  RunStatus,
-  RunStep,
-  StepKind,
-} from 'types/agentRuns.types';
+import type { RunStatus, RunStep, StepKind } from 'types/agentRuns.types';
 
 type SvgIconComponent = typeof AutoAwesomeOutlined;
 
-type Hue = 'model' | 'tool' | 'mcp' | 'subagent' | 'wait' | 'error' | 'ok' | 'neutral';
+type Hue =
+  | 'model'
+  | 'tool'
+  | 'mcp'
+  | 'subagent'
+  | 'wait'
+  | 'error'
+  | 'ok'
+  | 'neutral';
 
 // Few hues on purpose: model, tool, MCP and subagent work, plus the states a person must notice.
 const HUES: Record<Hue, { dark: string; light: string }> = {
@@ -57,7 +61,10 @@ const KIND_HUE: Record<StepKind, Hue> = {
   span: 'neutral',
 };
 
-export const stepColor = (theme: Theme, step: Pick<RunStep, 'kind' | 'error' | 'label'>) =>
+export const stepColor = (
+  theme: Theme,
+  step: Pick<RunStep, 'kind' | 'error' | 'label'>
+) =>
   step.error
     ? hue(theme, 'error')
     : step.kind === 'outcome' && step.label.startsWith('Blocked')
@@ -87,7 +94,9 @@ const KIND_ICONS: Record<StepKind, SvgIconComponent> = {
   span: CircleOutlined,
 };
 
-export const stepIcon = (step: Pick<RunStep, 'kind' | 'label'>): SvgIconComponent => {
+export const stepIcon = (
+  step: Pick<RunStep, 'kind' | 'label'>
+): SvgIconComponent => {
   if (step.kind === 'file') {
     return FILE_ICONS[step.label.split(' ')[0]] ?? EditOutlined;
   }
@@ -128,10 +137,10 @@ export const StepIcon: FC<{
   );
 };
 
-export const AgentAvatar: FC<{ kind: 'claude-code' | 'agent'; size?: number }> = ({
-  kind,
-  size = 32,
-}) => {
+export const AgentAvatar: FC<{
+  kind: 'claude-code' | 'agent';
+  size?: number;
+}> = ({ kind, size = 32 }) => {
   const Icon = kind === 'claude-code' ? CodeOutlined : SmartToyOutlined;
 
   return (
@@ -190,7 +199,9 @@ export const Pill: FC<{
       lineHeight: 1,
       whiteSpace: 'nowrap',
       color,
-      bgcolor: outlined ? 'transparent' : alpha(color, theme.palette.mode === 'dark' ? 0.14 : 0.1),
+      bgcolor: outlined
+        ? 'transparent'
+        : alpha(color, theme.palette.mode === 'dark' ? 0.14 : 0.1),
       border: `1px solid ${alpha(color, outlined ? 0.5 : 0.28)}`,
       maxWidth: '100%',
       overflow: 'hidden',
@@ -204,4 +215,5 @@ export const Pill: FC<{
   </Box>
 );
 
-export const MONO = '"Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+export const MONO =
+  '"Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace';

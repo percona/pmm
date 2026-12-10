@@ -38,21 +38,38 @@ export const AgentRunPage: FC = () => {
   const { traceId } = useParams<{ traceId: string }>();
   const valid = isTraceId(traceId);
   const { data: spans, isLoading, error } = useAgentRunSpans(traceId);
-  const run = useMemo(() => (spans && traceId ? buildRun(traceId, spans) : null), [spans, traceId]);
+  const run = useMemo(
+    () => (spans && traceId ? buildRun(traceId, spans) : null),
+    [spans, traceId]
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = useMemo(
-    () => (run && selectedId ? (flattenSteps(run.steps).find((s) => s.id === selectedId) ?? null) : null),
+    () =>
+      run && selectedId
+        ? (flattenSteps(run.steps).find((s) => s.id === selectedId) ?? null)
+        : null,
     [run, selectedId]
   );
 
   return (
-    <Page title={run ? `${run.agent} run` : Messages.run.title} maxWidth="full" surface="canvas">
+    <Page
+      title={run ? `${run.agent} run` : Messages.run.title}
+      maxWidth="full"
+      surface="canvas"
+      hideTitle
+    >
       <Stack sx={{ gap: 2, minWidth: 0 }}>
         <Link
           component={RouterLink}
           to={PMM_AI_AGENT_RUNS_PATH}
           underline="hover"
-          sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, alignSelf: 'flex-start', fontSize: 14 }}
+          sx={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 0.5,
+            alignSelf: 'flex-start',
+            fontSize: 14,
+          }}
           data-testid="run-back"
         >
           <ArrowBack sx={{ fontSize: 18 }} />
@@ -75,21 +92,33 @@ export const AgentRunPage: FC = () => {
         {run && (
           <>
             <RunHeader run={run} />
-            {!run.hasRoot && <Alert severity="info">{Messages.run.noRoot}</Alert>}
+            {!run.hasRoot && (
+              <Alert severity="info">{Messages.run.noRoot}</Alert>
+            )}
             <Box
               sx={{
                 display: 'grid',
                 gap: 2,
                 alignItems: 'start',
-                gridTemplateColumns: selected ? 'minmax(0, 1fr) minmax(320px, 400px)' : 'minmax(0, 1fr)',
+                gridTemplateColumns: selected
+                  ? 'minmax(0, 1fr) minmax(320px, 400px)'
+                  : 'minmax(0, 1fr)',
               }}
             >
               <StepTimeline
                 run={run}
                 selectedId={selected?.id ?? null}
-                onSelect={(step: RunStep) => setSelectedId(step.id === selectedId ? null : step.id)}
+                onSelect={(step: RunStep) =>
+                  setSelectedId(step.id === selectedId ? null : step.id)
+                }
               />
-              {selected && <StepPanel step={selected} run={run} onClose={() => setSelectedId(null)} />}
+              {selected && (
+                <StepPanel
+                  step={selected}
+                  run={run}
+                  onClose={() => setSelectedId(null)}
+                />
+              )}
             </Box>
           </>
         )}
@@ -108,24 +137,45 @@ const RunHeader: FC<{ run: RunDetail }> = ({ run }) => {
     { key: 'model', share: split.model, color: hue(theme, 'model') },
     { key: 'tools', share: split.tools, color: hue(theme, 'tool') },
     { key: 'wait', share: split.wait, color: hue(theme, 'wait') },
-    { key: 'other', share: split.other, color: theme.palette.action.disabledBackground },
+    {
+      key: 'other',
+      share: split.other,
+      color: theme.palette.action.disabledBackground,
+    },
   ] as const;
 
   return (
     <Box
-      sx={{ borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: 'background.paper', p: 2.5 }}
+      sx={{
+        borderRadius: 2,
+        border: 1,
+        borderColor: 'divider',
+        bgcolor: 'background.paper',
+        p: 2.5,
+      }}
       data-testid="run-header"
     >
       <Stack direction="row" sx={{ gap: 2, alignItems: 'flex-start' }}>
         <AgentAvatar kind={run.kind} size={44} />
         <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Stack direction="row" sx={{ gap: 1.25, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Typography variant="h5" sx={{ fontWeight: 600 }} data-testid="run-agent">
+          <Stack
+            direction="row"
+            sx={{ gap: 1.25, alignItems: 'center', flexWrap: 'wrap' }}
+          >
+            <Typography
+              variant="h5"
+              sx={{ fontWeight: 600 }}
+              data-testid="run-agent"
+            >
               {run.agent}
             </Typography>
             <RunStatusPill status={run.status} />
           </Stack>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }} data-testid="run-meta">
+          <Typography
+            variant="body2"
+            sx={{ color: 'text.secondary', mt: 0.5 }}
+            data-testid="run-meta"
+          >
             {[
               Messages.kinds[run.kind],
               run.person,
@@ -137,8 +187,14 @@ const RunHeader: FC<{ run: RunDetail }> = ({ run }) => {
               .join(' · ')}
           </Typography>
         </Box>
-        <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-          <Typography variant="caption" sx={{ color: 'text.secondary', fontFamily: 'monospace' }}>
+        <Stack
+          direction="row"
+          sx={{ alignItems: 'center', gap: 0.5, flexShrink: 0 }}
+        >
+          <Typography
+            variant="caption"
+            sx={{ color: 'text.secondary', fontFamily: 'monospace' }}
+          >
             {Messages.run.traceId} {run.traceId.slice(0, 12)}…
           </Typography>
           <Tooltip title={Messages.run.copy}>
@@ -164,24 +220,49 @@ const RunHeader: FC<{ run: RunDetail }> = ({ run }) => {
       </Stack>
 
       <Box sx={{ mt: 2.5 }}>
-        <KpiRow min={120}>
-          <Kpi label={Messages.run.kpis.duration} value={formatDuration(durationMs)} testId="run-kpi-duration" />
-          <Kpi label={Messages.run.kpis.modelCalls} value={run.modelCalls} testId="run-kpi-model" />
-          <Kpi label={Messages.run.kpis.toolCalls} value={run.toolCalls} testId="run-kpi-tools" />
-          {run.subagents > 0 && <Kpi label={Messages.run.kpis.subagents} value={run.subagents} />}
+        <KpiRow min={100}>
+          <Kpi
+            label={Messages.run.kpis.duration}
+            value={formatDuration(durationMs)}
+            testId="run-kpi-duration"
+          />
+          <Kpi
+            label={Messages.run.kpis.modelCalls}
+            value={run.modelCalls}
+            testId="run-kpi-model"
+          />
+          <Kpi
+            label={Messages.run.kpis.toolCalls}
+            value={run.toolCalls}
+            testId="run-kpi-tools"
+          />
+          {run.subagents > 0 && (
+            <Kpi label={Messages.run.kpis.subagents} value={run.subagents} />
+          )}
           <Kpi
             label={Messages.run.kpis.tokens}
             value={formatTokens(run.inputTokens + run.outputTokens)}
             hint={Messages.run.tokensHint(
               run.inputTokens.toLocaleString('en-US'),
               run.outputTokens.toLocaleString('en-US'),
-              run.cacheReadTokens ? run.cacheReadTokens.toLocaleString('en-US') : ''
+              run.cacheReadTokens
+                ? run.cacheReadTokens.toLocaleString('en-US')
+                : ''
             )}
             testId="run-kpi-tokens"
           />
-          <Kpi label={Messages.run.kpis.cost} value={formatCost(run.cost) || '—'} testId="run-kpi-cost" />
+          <Kpi
+            label={Messages.run.kpis.cost}
+            value={formatCost(run.cost) || '—'}
+            testId="run-kpi-cost"
+          />
           {run.waitedMs >= 1000 && (
-            <Kpi label={Messages.run.kpis.waited} value={formatDuration(run.waitedMs)} color={hue(theme, 'wait')} />
+            <Kpi
+              label={Messages.run.kpis.waited}
+              hint={Messages.run.waitedHint}
+              value={formatDuration(run.waitedMs)}
+              color={hue(theme, 'wait')}
+            />
           )}
           <Kpi
             label={Messages.run.kpis.errors}
@@ -197,27 +278,64 @@ const RunHeader: FC<{ run: RunDetail }> = ({ run }) => {
           mt: 2.5,
           display: 'grid',
           gap: 3,
-          gridTemplateColumns: { xs: '1fr', md: 'minmax(260px, 1fr) minmax(0, 1.6fr)' },
+          gridTemplateColumns: {
+            xs: '1fr',
+            md: 'minmax(260px, 1fr) minmax(0, 1.6fr)',
+          },
         }}
       >
         <Box>
-          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+          <Typography
+            variant="caption"
+            sx={{ color: 'text.secondary', fontWeight: 600 }}
+          >
             {Messages.run.timeSplit}
           </Typography>
-          <Box sx={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', mt: 1 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              height: 10,
+              borderRadius: 5,
+              overflow: 'hidden',
+              mt: 1,
+            }}
+          >
             {segments.map(
-              (s) => s.share > 0 && <Box key={s.key} sx={{ width: `${s.share * 100}%`, bgcolor: s.color }} />
+              (s) =>
+                s.share > 0 && (
+                  <Box
+                    key={s.key}
+                    sx={{ width: `${s.share * 100}%`, bgcolor: s.color }}
+                  />
+                )
             )}
           </Box>
           <Stack direction="row" sx={{ gap: 2, mt: 1, flexWrap: 'wrap' }}>
             {segments.map(
               (s) =>
                 s.share >= 0.005 && (
-                  <Stack key={s.key} direction="row" sx={{ gap: 0.75, alignItems: 'center' }}>
-                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: s.color }} />
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  <Stack
+                    key={s.key}
+                    direction="row"
+                    sx={{ gap: 0.75, alignItems: 'center' }}
+                  >
+                    <Box
+                      sx={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: '50%',
+                        bgcolor: s.color,
+                      }}
+                    />
+                    <Typography
+                      variant="caption"
+                      sx={{ color: 'text.secondary' }}
+                    >
                       {Messages.run.split[s.key]}{' '}
-                      <Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>
+                      <Box
+                        component="span"
+                        sx={{ color: 'text.primary', fontWeight: 600 }}
+                      >
                         {Math.round(s.share * 100)}%
                       </Box>
                     </Typography>
@@ -228,16 +346,27 @@ const RunHeader: FC<{ run: RunDetail }> = ({ run }) => {
         </Box>
         {tools.length > 0 && (
           <Box sx={{ minWidth: 0 }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+            <Typography
+              variant="caption"
+              sx={{ color: 'text.secondary', fontWeight: 600 }}
+            >
               {Messages.run.toolsUsed}
             </Typography>
-            <Stack direction="row" sx={{ gap: 0.75, mt: 1, flexWrap: 'wrap' }} data-testid="run-tools">
+            <Stack
+              direction="row"
+              sx={{ gap: 0.75, mt: 1, flexWrap: 'wrap' }}
+              data-testid="run-tools"
+            >
               {tools.map((t) => (
                 <Pill
                   key={t.label}
                   label={`${t.label}${t.count > 1 ? ` ×${t.count}` : ''}`}
                   icon={stepIcon({ kind: t.kind, label: t.label })}
-                  color={stepColor(theme, { kind: t.kind, label: t.label, error: null })}
+                  color={stepColor(theme, {
+                    kind: t.kind,
+                    label: t.label,
+                    error: null,
+                  })}
                 />
               ))}
             </Stack>
@@ -246,9 +375,17 @@ const RunHeader: FC<{ run: RunDetail }> = ({ run }) => {
       </Box>
 
       {run.facts.length > 0 && (
-        <Stack direction="row" sx={{ gap: 3, mt: 2, flexWrap: 'wrap' }} data-testid="run-facts">
+        <Stack
+          direction="row"
+          sx={{ gap: 3, mt: 2, flexWrap: 'wrap' }}
+          data-testid="run-facts"
+        >
           {run.facts.map((f) => (
-            <Typography key={f.label} variant="body2" sx={{ color: 'text.secondary' }}>
+            <Typography
+              key={f.label}
+              variant="body2"
+              sx={{ color: 'text.secondary' }}
+            >
               {f.label}:{' '}
               <Box component="span" sx={{ color: 'text.primary' }}>
                 {f.value}
