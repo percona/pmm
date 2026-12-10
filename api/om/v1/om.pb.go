@@ -4478,8 +4478,7 @@ type BootstrapHost struct {
 	// om_bootstrap's own HostBootstrapState doc comment. Every entry stays
 	// "pending" unless the run actually rolls this host back.
 	RollbackSteps []*BootstrapStep `protobuf:"bytes,3,rep,name=rollback_steps,json=rollbackSteps,proto3" json:"rollback_steps,omitempty"`
-	// This host's post-install steps, run once every run-level step has succeeded.
-	// The last one, confirm_monitoring, is PMM's own and fails with a reason if PMM could not register the service.
+	// This host's post-install steps, ending with PMM's own confirm_monitoring.
 	FinalizeSteps []*BootstrapStep `protobuf:"bytes,4,rep,name=finalize_steps,json=finalizeSteps,proto3" json:"finalize_steps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

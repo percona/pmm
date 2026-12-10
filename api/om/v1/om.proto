@@ -1025,8 +1025,7 @@ message BootstrapHost {
   // om_bootstrap's own HostBootstrapState doc comment. Every entry stays
   // "pending" unless the run actually rolls this host back.
   repeated BootstrapStep rollback_steps = 3;
-  // This host's post-install steps, run once every run-level step has succeeded.
-  // The last one, confirm_monitoring, is PMM's own and fails with a reason if PMM could not register the service.
+  // This host's post-install steps, ending with PMM's own confirm_monitoring.
   repeated BootstrapStep finalize_steps = 4;
 }
 

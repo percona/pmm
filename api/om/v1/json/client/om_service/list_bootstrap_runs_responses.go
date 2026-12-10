@@ -799,8 +799,7 @@ type ListBootstrapRunsOKBodyRunsItems0HostsItems0 struct {
 	// "pending" unless the run actually rolls this host back.
 	RollbackSteps []*ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 `json:"rollback_steps"`
 
-	// This host's post-install steps, run once every run-level step has succeeded.
-	// The last one, confirm_monitoring, is PMM's own and fails with a reason if PMM could not register the service.
+	// This host's post-install steps, ending with PMM's own confirm_monitoring.
 	FinalizeSteps []*ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 `json:"finalize_steps"`
 }
 
