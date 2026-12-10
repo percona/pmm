@@ -15,8 +15,11 @@
 package base
 
 import (
+	"encoding/base64"
 	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 
@@ -28,6 +31,7 @@ import (
 	"github.com/percona/pmm/admin/pkg/clienttest"
 	"github.com/percona/pmm/admin/pkg/flags"
 	inventoryClient "github.com/percona/pmm/api/inventory/v1/json/client"
+	agents "github.com/percona/pmm/api/inventory/v1/json/client/agents_service"
 )
 
 func TestApplyAgentServerParams(t *testing.T) {
@@ -361,5 +365,83 @@ func TestSetupClientsClonesTransport(t *testing.T) {
 	if c := def.TLSClientConfig; c != nil {
 		assert.Empty(t, c.ServerName)
 		assert.False(t, c.InsecureSkipVerify)
+	}
+}
+
+// TestSetupClientsDebugRedactsSecrets checks that --debug and --trace log a PMM Server request
+// without the passwords in its body and its Authorization header.
+func TestSetupClientsDebugRedactsSecrets(t *testing.T) {
+	// Not parallel: SetupClients configures the package-level API clients, and the log is
+	// captured from the global logger.
+	const (
+		serverPassword = "Dummy-SrvPw-42"
+		dbPassword     = "DummyDbPw42"
+		agentPassword  = "DummyAgentPw42"
+	)
+	basicAuth := base64.StdEncoding.EncodeToString([]byte("admin:" + serverPassword))
+
+	for name, tc := range map[string]struct {
+		debug bool
+		trace bool
+		env   string
+	}{
+		"debug": {debug: true},
+		"trace": {trace: true},
+		// go-openapi switches its own, unredacted dump on from either variable.
+		"debug with DEBUG set":         {debug: true, env: "DEBUG"},
+		"debug with SWAGGER_DEBUG set": {debug: true, env: "SWAGGER_DEBUG"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			clienttest.RestoreDefaults(t)
+			if tc.env != "" {
+				t.Setenv(tc.env, "1")
+			}
+
+			type request struct{ body, authorization string }
+			received := make(chan request, 1)
+			server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+				body, _ := io.ReadAll(req.Body)
+				received <- request{body: string(body), authorization: req.Header.Get("Authorization")}
+				rw.Header().Set("Content-Type", "application/json")
+				_, _ = rw.Write([]byte(`{"mongodb_exporter": {"agent_id": "agent-1", "username": "pmm"}}`))
+			}))
+			t.Cleanup(server.Close)
+
+			serverURL, err := url.Parse(server.URL)
+			require.NoError(t, err)
+			serverURL.User = url.UserPassword("admin", serverPassword)
+
+			logged := clienttest.CaptureDebugLog(t)
+			SetupClients(&flags.GlobalFlags{ServerURL: serverURL, EnableDebug: tc.debug, EnableTrace: tc.trace})
+
+			res, err := inventoryClient.Default.AgentsService.ChangeAgent(&agents.ChangeAgentParams{
+				AgentID: "agent-1",
+				Body: agents.ChangeAgentBody{
+					MongodbExporter: &agents.ChangeAgentParamsBodyMongodbExporter{
+						Username:      new("pmm"),
+						Password:      new(dbPassword),
+						AgentPassword: new(agentPassword),
+					},
+				},
+				Context: t.Context(),
+			})
+			require.NoError(t, err)
+			assert.Equal(t, "agent-1", res.Payload.MongodbExporter.AgentID, "logging must not consume the response")
+
+			sent := <-received
+			assert.Contains(t, sent.body, `"password":"`+dbPassword+`"`, "logging must not change what is sent")
+			assert.Contains(t, sent.body, `"agent_password":"`+agentPassword+`"`, "logging must not change what is sent")
+			assert.Equal(t, "Basic "+basicAuth, sent.authorization, "logging must not change what is sent")
+
+			log := logged()
+			assert.Contains(t, log, "PUT /v1/inventory/agents/agent-1", "the request has to stay in the debug log")
+			assert.Contains(t, log, `"username": "pmm"`, "values which are not secret have to stay in the debug log")
+			assert.Contains(t, log, `"password": "***"`)
+			assert.Contains(t, log, `"agent_password": "***"`)
+			assert.Contains(t, log, "Authorization: Basic ***")
+			for _, secret := range []string{serverPassword, dbPassword, agentPassword, basicAuth} {
+				assert.NotContains(t, log, secret)
+			}
+		})
 	}
 }
