@@ -185,6 +185,15 @@ describe('firstSentence', () => {
     expect(firstSentence('- [Link](http://x) here! Then')).toBe('Link here!');
   });
 
+  it('keeps underscores inside words', () => {
+    expect(firstSentence('Slow `pg_stat_activity` query.')).toBe(
+      'Slow pg_stat_activity query.'
+    );
+    expect(firstSentence('**Dead tuples** in __pgbench_accounts__ grew.')).toBe(
+      'Dead tuples in pgbench_accounts grew.'
+    );
+  });
+
   it('cuts a long text with an ellipsis', () => {
     const out = firstSentence('a'.repeat(300));
     expect(out).toHaveLength(160);
