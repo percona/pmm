@@ -998,8 +998,7 @@ message TriggerHostBootstrapResponse {
 message CheckReplicaSetNameRequest {
   // The environment label the install would carry; empty for none.
   string environment = 1;
-  // The cluster label the install would carry; empty stands for the replica
-  // set name, as the Fleet page groups services without one.
+  // The cluster label the install would carry; empty stands for the replica set name.
   string cluster = 2;
   // The replica set name, by TriggerHostBootstrapRequest.replica_set_name's rules.
   string replica_set_name = 3 [(validate.rules).string = {
@@ -1345,14 +1344,12 @@ service OmService {
     };
   }
 
-  // CheckReplicaSetName says whether TriggerHostBootstrap would refuse a
-  // replica set name because a registered MongoDB service, or an install PMM
-  // has not registered yet, already uses it in the same environment and cluster.
+  // CheckReplicaSetName says why TriggerHostBootstrap would refuse a replica set name, if it would.
   rpc CheckReplicaSetName(CheckReplicaSetNameRequest) returns (CheckReplicaSetNameResponse) {
     option (google.api.http) = {get: "/v1/om/inventory/replicaSetNames:check"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Check a replica set name"
-      description: "Says why an install could not use a replica set name in an environment and cluster: a registered MongoDB service, or an install that is running or finished but not registered yet, already uses it there. An empty cluster stands for the replica set name."
+      description: "Says why an install could not use a replica set name in an environment and cluster."
     };
   }
 

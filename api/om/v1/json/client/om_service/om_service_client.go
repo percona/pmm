@@ -143,7 +143,7 @@ func (a *Client) CancelBootstrapRun(params *CancelBootstrapRunParams, opts ...Cl
 /*
 CheckReplicaSetName checks a replica set name
 
-Says why an install could not use a replica set name in an environment and cluster: a registered MongoDB service, or an install that is running or finished but not registered yet, already uses it there. An empty cluster stands for the replica set name.
+Says why an install could not use a replica set name in an environment and cluster.
 */
 func (a *Client) CheckReplicaSetName(params *CheckReplicaSetNameParams, opts ...ClientOption) (*CheckReplicaSetNameOK, error) {
 	// NOTE: parameters are not validated before sending

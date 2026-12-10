@@ -59,8 +59,7 @@ CheckReplicaSetNameParams contains all the parameters to send to the API endpoin
 type CheckReplicaSetNameParams struct {
 	/* Cluster.
 
-	     The cluster label the install would carry; empty stands for the replica
-	set name, as the Fleet page groups services without one.
+	   The cluster label the install would carry; empty stands for the replica set name.
 	*/
 	Cluster *string
 

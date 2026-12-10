@@ -86,9 +86,7 @@ type OmServiceClient interface {
 	// with PMM's inventory once it succeeds. See PMM-15347/plan.md §4 item 9
 	// for that split, and PMM-15347/questions.md for what is and is not built.
 	TriggerHostBootstrap(ctx context.Context, in *TriggerHostBootstrapRequest, opts ...grpc.CallOption) (*TriggerHostBootstrapResponse, error)
-	// CheckReplicaSetName says whether TriggerHostBootstrap would refuse a
-	// replica set name because a registered MongoDB service, or an install PMM
-	// has not registered yet, already uses it in the same environment and cluster.
+	// CheckReplicaSetName says why TriggerHostBootstrap would refuse a replica set name, if it would.
 	CheckReplicaSetName(ctx context.Context, in *CheckReplicaSetNameRequest, opts ...grpc.CallOption) (*CheckReplicaSetNameResponse, error)
 	// GetBootstrapRun returns one bootstrap run's current progress.
 	//
@@ -393,9 +391,7 @@ type OmServiceServer interface {
 	// with PMM's inventory once it succeeds. See PMM-15347/plan.md §4 item 9
 	// for that split, and PMM-15347/questions.md for what is and is not built.
 	TriggerHostBootstrap(context.Context, *TriggerHostBootstrapRequest) (*TriggerHostBootstrapResponse, error)
-	// CheckReplicaSetName says whether TriggerHostBootstrap would refuse a
-	// replica set name because a registered MongoDB service, or an install PMM
-	// has not registered yet, already uses it in the same environment and cluster.
+	// CheckReplicaSetName says why TriggerHostBootstrap would refuse a replica set name, if it would.
 	CheckReplicaSetName(context.Context, *CheckReplicaSetNameRequest) (*CheckReplicaSetNameResponse, error)
 	// GetBootstrapRun returns one bootstrap run's current progress.
 	//

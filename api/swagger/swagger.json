@@ -36870,7 +36870,7 @@
     },
     "/v1/om/inventory/replicaSetNames:check": {
       "get": {
-        "description": "Says why an install could not use a replica set name in an environment and cluster: a registered MongoDB service, or an install that is running or finished but not registered yet, already uses it there. An empty cluster stands for the replica set name.",
+        "description": "Says why an install could not use a replica set name in an environment and cluster.",
         "tags": [
           "OmService"
         ],
@@ -36885,7 +36885,7 @@
           },
           {
             "type": "string",
-            "description": "The cluster label the install would carry; empty stands for the replica\nset name, as the Fleet page groups services without one.",
+            "description": "The cluster label the install would carry; empty stands for the replica set name.",
             "name": "cluster",
             "in": "query"
           },
