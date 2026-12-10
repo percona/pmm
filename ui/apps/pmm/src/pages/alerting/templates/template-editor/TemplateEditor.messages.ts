@@ -10,6 +10,7 @@ export const Messages = {
     duplicate: (summary: string) =>
       `Copy of ${summary}. The name and summary were changed so the copy can be saved.`,
   },
+  notFound: 'The template was not found. It may have been deleted.',
   syntax: {
     title: (line: number, column: number) =>
       `YAML syntax error at line ${line}, column ${column}`,

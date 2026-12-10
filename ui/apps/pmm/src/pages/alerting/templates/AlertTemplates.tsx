@@ -25,12 +25,12 @@ import { Page } from 'components/page';
 import { useUser } from 'contexts/user';
 import { useAlertTemplates } from 'hooks/api/useAlertTemplates';
 import { useTableUrlState } from 'hooks/utils/useTableUrlState';
-import { PMM_ALERTING_NEW_FROM_TEMPLATE_PATH } from 'lib/constants';
-import type { Template } from 'types/alert-templates.types';
 import {
-  getTemplateExportFilename,
-  toDuplicateYaml,
-} from 'utils/alert-templates.utils';
+  PMM_ALERTING_NEW_FROM_TEMPLATE_PATH,
+  PMM_ALERTING_NEW_TEMPLATE_PATH,
+} from 'lib/constants';
+import type { Template } from 'types/alert-templates.types';
+import { getTemplateExportFilename } from 'utils/alert-templates.utils';
 import { copyToClipboardWithToast } from 'utils/clipboard.utils';
 import { downloadTextFile } from 'utils/file.utils';
 import { Messages } from './AlertTemplates.messages';
@@ -40,7 +40,6 @@ import {
   ALERT_TEMPLATES_URL_STATE_OPTIONS,
   DETAILS_PARAM,
   DYNAMIC_FILTER,
-  EDITOR_MODES,
   TEMPLATE_SEVERITY_OPTIONS,
   TEMPLATE_SOURCE_OPTIONS,
   TemplateColumn,
@@ -52,18 +51,19 @@ import {
   type TemplateActionHandlers,
 } from './columns/cell-actions';
 import { TemplateDetailsPane } from './details-pane';
-import { TemplateEditorDialog, TemplateEditorMode } from './template-editor';
+import {
+  getDuplicateTemplatePath,
+  getEditTemplatePath,
+  type TemplateEditorLocationState,
+} from './template-editor';
 import { DeleteTemplateModal } from './modal-delete-template';
-import { AlertTemplatesModalType } from './AlertTemplates.types';
 
 export const AlertTemplates: FC = () => {
   const { user } = useUser();
   const canManage = !!user?.isEditor;
   const navigate = useNavigate();
   const { data, isLoading, isError } = useAlertTemplates({ reload: true });
-  const [modal, setModal] = useState<AlertTemplatesModalType>(null);
-  const [selected, setSelected] = useState<Template | null>(null);
-  const [editorYaml, setEditorYaml] = useState('');
+  const [deleting, setDeleting] = useState<Template | null>(null);
   const [rowSelection, setRowSelection] = useState<MRT_RowSelectionState>({});
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -145,28 +145,12 @@ export const AlertTemplates: FC = () => {
     tableProps.onGlobalFilterChange('');
   };
 
-  // The editor's YAML is fixed when it opens, so a list refetch can't replace the user's edits.
-  const openModal = (
-    type: AlertTemplatesModalType,
-    template: Template | null = null
-  ) => {
-    setSelected(template);
-    setModal(type);
-    setEditorYaml(
-      type === 'duplicate' && template
-        ? toDuplicateYaml(
-            template,
-            templates.map((t) => t.name)
-          )
-        : type === 'edit' && template
-          ? template.yaml
-          : ''
-    );
+  const openEditor = (path: string) => {
+    const state: TemplateEditorLocationState = {
+      listSearch: searchParams.toString(),
+    };
+    navigate(path, { state });
   };
-
-  const closeModal = () => openModal(null);
-
-  const editorMode = modal ? (EDITOR_MODES[modal] ?? null) : null;
 
   const download = (template: Template) =>
     downloadTextFile(getTemplateExportFilename(template), template.yaml);
@@ -177,7 +161,8 @@ export const AlertTemplates: FC = () => {
         `${PMM_ALERTING_NEW_FROM_TEMPLATE_PATH}?template=${encodeURIComponent(template.name)}`
       ),
     onView: (template) => setDetails(template.name),
-    onDuplicate: (template) => openModal('duplicate', template),
+    onDuplicate: (template) =>
+      openEditor(getDuplicateTemplatePath(template.name)),
     onCopy: (template) =>
       copyToClipboardWithToast(
         template.yaml,
@@ -185,8 +170,8 @@ export const AlertTemplates: FC = () => {
         Messages.copy.error
       ),
     onDownload: download,
-    onEdit: (template) => openModal('edit', template),
-    onDelete: (template) => openModal('delete', template),
+    onEdit: (template) => openEditor(getEditTemplatePath(template.name)),
+    onDelete: setDeleting,
   };
 
   const header = (
@@ -204,7 +189,7 @@ export const AlertTemplates: FC = () => {
           variant="contained"
           startIcon={<AddOutlinedIcon />}
           data-testid="add-alert-template"
-          onClick={() => openModal('create')}
+          onClick={() => openEditor(PMM_ALERTING_NEW_TEMPLATE_PATH)}
           sx={{ flex: 'none' }}
         >
           {Messages.addButton}
@@ -418,21 +403,10 @@ export const AlertTemplates: FC = () => {
           onDownload={download}
         />
       </Stack>
-      <TemplateEditorDialog
-        open={editorMode !== null}
-        mode={editorMode ?? TemplateEditorMode.CREATE}
-        initialYaml={editorYaml}
-        template={
-          modal === 'edit' || modal === 'duplicate'
-            ? (selected ?? undefined)
-            : undefined
-        }
-        onClose={closeModal}
-      />
       <DeleteTemplateModal
-        open={modal === 'delete'}
-        template={selected}
-        onClose={closeModal}
+        open={!!deleting}
+        template={deleting}
+        onClose={() => setDeleting(null)}
         onDeleted={(template) => template.name === detailsName && setDetails()}
       />
     </Page>

@@ -18,8 +18,6 @@ import {
 } from 'types/alert-templates.types';
 import { SEVERITY_BAND_OPTIONS } from '../status/alert-severity';
 import { Messages } from './AlertTemplates.messages';
-import { TemplateEditorMode } from './template-editor/TemplateEditorDialog.types';
-import { AlertTemplatesModalType } from './AlertTemplates.types';
 
 export const ALERT_TEMPLATES_TABLE_NAME = 'alert-templates';
 
@@ -86,11 +84,3 @@ export const TEMPLATE_SOURCE_OPTIONS: FilterOption[] = [
 
 // Templates are filtered by severity band, as alerts are: Emergency matches Critical.
 export const TEMPLATE_SEVERITY_OPTIONS: FilterOption[] = SEVERITY_BAND_OPTIONS;
-
-export const EDITOR_MODES: Partial<
-  Record<NonNullable<AlertTemplatesModalType>, TemplateEditorMode>
-> = {
-  create: TemplateEditorMode.CREATE,
-  duplicate: TemplateEditorMode.DUPLICATE,
-  edit: TemplateEditorMode.EDIT,
-};

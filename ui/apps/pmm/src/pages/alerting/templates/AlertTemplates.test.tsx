@@ -1,12 +1,10 @@
 import {
-  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import { QueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { TestWrapper } from 'utils/testWrapper';
 import { TEST_USER_EDITOR, TEST_USER_VIEWER } from 'utils/testStubs';
@@ -25,32 +23,15 @@ import {
   TemplateCategory,
   TemplateSource,
 } from 'types/alert-templates.types';
+import {
+  PMM_ALERTING_NEW_TEMPLATE_PATH,
+  PMM_ALERTING_TEMPLATES_PATH,
+} from 'lib/constants';
 import { AlertTemplates } from './AlertTemplates';
 import { Messages } from './AlertTemplates.messages';
 
 vi.mock('api/alert-templates');
 vi.mock('utils/file.utils');
-// The editor has its own tests; here only the props the page passes it matter.
-vi.mock('./template-editor', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./template-editor')>()),
-  TemplateEditorDialog: ({
-    open,
-    mode,
-    initialYaml,
-  }: {
-    open: boolean;
-    mode: string;
-    initialYaml: string;
-  }) =>
-    open ? (
-      <div
-        data-testid="template-editor-stub"
-        data-mode={mode}
-        data-initial-yaml={initialYaml}
-      />
-    ) : null,
-}));
-
 const listTemplatesMock = vi.mocked(templatesApi.listTemplates);
 const downloadTextFileMock = vi.mocked(fileUtils.downloadTextFile);
 
@@ -73,11 +54,17 @@ const makeTemplate = (
 });
 
 const LocationDisplay = () => {
-  const { search } = useLocation();
-  return <div data-testid="location">{search}</div>;
+  const { pathname, search, state } = useLocation();
+  return (
+    <>
+      <div data-testid="location">{search}</div>
+      <div data-testid="location-path">{pathname}</div>
+      <div data-testid="location-state">{JSON.stringify(state)}</div>
+    </>
+  );
 };
 
-const renderPage = (url = '/', user?: User, client?: QueryClient) =>
+const renderPage = (url = '/', user?: User) =>
   render(
     <TestWrapper
       routerProps={{ initialEntries: [url] }}
@@ -89,8 +76,7 @@ const renderPage = (url = '/', user?: User, client?: QueryClient) =>
             <AlertTemplates />
             <LocationDisplay />
           </>
-        ),
-        client
+        )
       )}
     </TestWrapper>
   );
@@ -402,57 +388,26 @@ describe('AlertTemplates', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens the editor pre-filled when duplicating a template', async () => {
-    renderPage();
+  it('opens the duplicate page, remembering the list filters', async () => {
+    renderPage('/?templates.globalFilter=one');
     await waitFor(() =>
       expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
     );
     fireEvent.click(screen.getAllByTestId('template-actions-menu')[0]);
     fireEvent.click(await screen.findByTestId('duplicate-alert-template'));
 
-    const modal = await screen.findByTestId('template-editor-stub');
-    expect(modal).toHaveAttribute(
-      'data-initial-yaml',
-      'templates:\n  - name: builtin_one_copy\n    summary: "Built-in one (copy)"\n    expr: up == 0\n'
+    expect(screen.getByTestId('location-path')).toHaveTextContent(
+      PMM_ALERTING_NEW_TEMPLATE_PATH
     );
-    expect(modal).toHaveAttribute('data-mode', 'duplicate');
-  });
-
-  it('keeps the duplicate YAML when the list changes while the editor is open', async () => {
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    renderPage('/', undefined, client);
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '?from=builtin_one'
     );
-    fireEvent.click(screen.getAllByTestId('template-actions-menu')[0]);
-    fireEvent.click(await screen.findByTestId('duplicate-alert-template'));
-    const yaml = (
-      await screen.findByTestId('template-editor-stub')
-    ).getAttribute('data-initial-yaml');
-
-    listTemplatesMock.mockResolvedValue({
-      totalItems: 3,
-      totalPages: 1,
-      templates: [
-        makeTemplate('builtin_one', TemplateSource.BUILT_IN, 'Built-in one'),
-        makeTemplate('user_one', TemplateSource.USER_API, 'User one'),
-        makeTemplate('builtin_one_copy', TemplateSource.USER_API, 'Copy'),
-      ],
-    });
-    await act(() => client.invalidateQueries());
-    await waitFor(() =>
-      expect(screen.getAllByTestId('template-actions-menu').length).toBe(3)
-    );
-
-    expect(screen.getByTestId('template-editor-stub')).toHaveAttribute(
-      'data-initial-yaml',
-      yaml
+    expect(screen.getByTestId('location-state')).toHaveTextContent(
+      JSON.stringify({ listSearch: 'templates.globalFilter=one' })
     );
   });
 
-  it('opens the editor in edit mode with the stored YAML', async () => {
+  it('opens the edit page of a template', async () => {
     renderPage();
     await waitFor(() =>
       expect(screen.getAllByTestId('template-actions-menu').length).toBe(2)
@@ -460,11 +415,17 @@ describe('AlertTemplates', () => {
     fireEvent.click(screen.getAllByTestId('template-actions-menu')[1]);
     fireEvent.click(await screen.findByTestId('edit-alert-template'));
 
-    const editor = await screen.findByTestId('template-editor-stub');
-    expect(editor).toHaveAttribute('data-mode', 'edit');
-    expect(editor).toHaveAttribute(
-      'data-initial-yaml',
-      'templates:\n  - name: user_one\n    summary: User one\n    expr: up == 0\n'
+    expect(screen.getByTestId('location-path')).toHaveTextContent(
+      `${PMM_ALERTING_TEMPLATES_PATH}/user_one/edit`
+    );
+  });
+
+  it('opens the new template page from the header', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByTestId('add-alert-template'));
+
+    expect(screen.getByTestId('location-path')).toHaveTextContent(
+      PMM_ALERTING_NEW_TEMPLATE_PATH
     );
   });
 

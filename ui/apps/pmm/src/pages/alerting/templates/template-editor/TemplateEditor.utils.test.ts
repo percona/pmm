@@ -2,9 +2,9 @@ import {
   getChangedLines,
   getTemplateNameLine,
   getYamlSyntaxError,
-} from './TemplateEditorDialog.utils';
+} from './TemplateEditor.utils';
 
-describe('TemplateEditorDialog utils', () => {
+describe('TemplateEditor utils', () => {
   it('finds a YAML syntax error with its line and column', () => {
     const error = getYamlSyntaxError('templates:\n  - name: [broken\n');
     expect(error).toEqual({

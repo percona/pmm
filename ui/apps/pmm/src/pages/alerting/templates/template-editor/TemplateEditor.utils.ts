@@ -11,7 +11,11 @@ import {
 } from 'utils/alert-templates.utils';
 import { capitalize } from 'utils/text.utils';
 import { TEMPLATE_CATEGORY_MAP } from '../AlertTemplates.constants';
-import { Messages } from './TemplateEditorDialog.messages';
+import {
+  PMM_ALERTING_NEW_TEMPLATE_PATH,
+  PMM_ALERTING_TEMPLATES_PATH,
+} from 'lib/constants';
+import { Messages } from './TemplateEditor.messages';
 
 // A small valid template that shows the format: one threshold param, a pending period and annotations.
 export const EXAMPLE_TEMPLATE_YAML = `templates:
@@ -217,3 +221,9 @@ export const listTemplateChanges = (
   named(Messages.changes.annotations, (t) => t.annotations);
   return changes;
 };
+
+export const getEditTemplatePath = (name: string) =>
+  `${PMM_ALERTING_TEMPLATES_PATH}/${encodeURIComponent(name)}/edit`;
+
+export const getDuplicateTemplatePath = (name: string) =>
+  `${PMM_ALERTING_NEW_TEMPLATE_PATH}?from=${encodeURIComponent(name)}`;

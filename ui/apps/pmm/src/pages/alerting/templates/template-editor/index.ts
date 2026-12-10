@@ -1,2 +1,10 @@
-export { TemplateEditorDialog } from './TemplateEditorDialog';
-export { TemplateEditorMode } from './TemplateEditorDialog.types';
+export { TemplateEditor } from './TemplateEditor';
+export { TemplateEditorPage } from './TemplateEditorPage';
+export {
+  getDuplicateTemplatePath,
+  getEditTemplatePath,
+} from './TemplateEditor.utils';
+export {
+  TemplateEditorMode,
+  type TemplateEditorLocationState,
+} from './TemplateEditor.types';

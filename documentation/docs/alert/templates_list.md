@@ -42,7 +42,7 @@ To add a template, you need the **Editor** or **Admin** role. You can also store
 To add a template on the **Alerts > Templates** page:
 {.power-number}
 
-1. Click **New template**.
+1. Click **New template**. The **New alert template** page opens.
 2. Write or paste the template YAML, click **Upload file** to load a `.yaml` file, or click **Insert example** to start from an example.
 3. Check the **Preview** panel. PMM checks the YAML as you type and validates the template on the server without saving it. When the template is ready, the panel shows **Valid template** and what PMM will store: the name, summary, category, severity, pending period and parameters. Otherwise, the editor marks the line with the problem.
 4. Click **Add template**.
@@ -56,7 +56,7 @@ Built-in templates are read-only. To change one, duplicate it and edit the copy.
 To duplicate a template:
 {.power-number}
 
-1. Open the template details, or open the :material-dots-vertical: **More actions** menu on the row, and click **Duplicate**.
+1. Open the template details, or open the :material-dots-vertical: **More actions** menu on the row, and click **Duplicate**. The **Duplicate template** page opens with a copy of the template.
 2. Change the template YAML. PMM changes the name and summary of the copy so that they don't clash with the original.
 3. Click **Add copy**.
 
@@ -67,14 +67,16 @@ With the **Editor** or **Admin** role, you can edit custom templates that were a
 To edit a template:
 {.power-number}
 
-1. On the template row, open the :material-dots-vertical: **More actions** menu and click **Edit**.
+1. On the template row, open the :material-dots-vertical: **More actions** menu and click **Edit**. The **Edit template** page opens.
 2. Change the template YAML. The name line is locked, because PMM identifies templates by name. To rename a template, duplicate it and delete the original.
 3. Check the **Changes** panel. It lists each change with its old and new value, such as a new default threshold.
-4. Click **Save changes**.
+4. Click **Save changes**. PMM returns to the list.
 
 ![Editing an alert template](../images/alert-template-editor.png)
 
 Saving changes only the template. Alert rules already created from it keep their settings.
+
+If you leave the page with unsaved changes, for example by clicking **Cancel**, PMM asks before discarding them.
 
 ## Delete a template
 

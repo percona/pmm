@@ -35,6 +35,7 @@ import {
 import RealtimeOverviewPage from 'pages/rta/overview/RealtimeOverview';
 import RealtimeTab from 'pages/rta/tab/RealtimeTab';
 import { AlertTemplates } from 'pages/alerting/templates';
+import { TemplateEditorPage } from 'pages/alerting/templates/template-editor';
 import { CreateAlertFromTemplate } from 'pages/alerting/create-rule';
 import { PersistedFilters } from 'components/persisted-filters';
 import { AdvisorsList } from 'pages/advisors';
@@ -107,6 +108,14 @@ const router = createBrowserRouter(
                 {
                   path: 'alert-rule-templates',
                   element: <AlertTemplates />,
+                },
+                {
+                  path: 'alert-rule-templates/new',
+                  element: <TemplateEditorPage />,
+                },
+                {
+                  path: 'alert-rule-templates/:name/edit',
+                  element: <TemplateEditorPage />,
                 },
                 {
                   path: 'new-from-template',

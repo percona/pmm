@@ -22,9 +22,9 @@ import {
   TemplateSource,
   type UpdateTemplateResponse,
 } from 'types/alert-templates.types';
-import { TemplateEditorDialog } from './TemplateEditorDialog';
-import { TemplateEditorMode } from './TemplateEditorDialog.types';
-import { EXAMPLE_TEMPLATE_YAML } from './TemplateEditorDialog.utils';
+import { TemplateEditor } from './TemplateEditor';
+import { TemplateEditorMode } from './TemplateEditor.types';
+import { EXAMPLE_TEMPLATE_YAML } from './TemplateEditor.utils';
 
 vi.mock('api/alert-templates');
 
@@ -58,25 +58,28 @@ const serverError = (message: string) =>
   });
 
 const renderEditor = (
-  props: Partial<Parameters<typeof TemplateEditorDialog>[0]> = {}
+  props: Partial<Parameters<typeof TemplateEditor>[0]> = {}
 ) => {
-  const onClose = vi.fn();
+  const onCancel = vi.fn();
+  const onSaved = vi.fn();
+  const onDirtyChange = vi.fn();
   render(
     <TestWrapper>
       {wrapWithQueryProvider(
         wrapWithSnackbarProvider(
-          <TemplateEditorDialog
-            open
+          <TemplateEditor
             mode={TemplateEditorMode.CREATE}
             initialYaml=""
-            onClose={onClose}
+            onCancel={onCancel}
+            onSaved={onSaved}
+            onDirtyChange={onDirtyChange}
             {...props}
           />
         )
       )}
     </TestWrapper>
   );
-  return { onClose };
+  return { onCancel, onSaved, onDirtyChange };
 };
 
 const editor = () =>
@@ -84,7 +87,7 @@ const editor = () =>
 const type = (value: string) =>
   fireEvent.change(editor(), { target: { value } });
 
-describe('TemplateEditorDialog', () => {
+describe('TemplateEditor', () => {
   beforeEach(() => {
     createTemplateMock.mockReset();
     updateTemplateMock.mockReset();
@@ -94,7 +97,7 @@ describe('TemplateEditorDialog', () => {
     createTemplateMock.mockResolvedValue({
       templates: [makeTemplate('my_rule', 'My rule')],
     });
-    renderEditor();
+    const { onSaved } = renderEditor();
     expect(screen.getByTestId('template-editor-submit')).toBeDisabled();
 
     type(yamlFor('my_rule', 'My rule'));
@@ -116,6 +119,7 @@ describe('TemplateEditorDialog', () => {
         yaml: yamlFor('my_rule', 'My rule'),
       })
     );
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
   });
 
   it('dry-runs only once typing pauses', async () => {
@@ -157,28 +161,23 @@ describe('TemplateEditorDialog', () => {
     expect(screen.getByTestId('template-editor-insert-example')).toBeDisabled();
   });
 
-  it('asks before closing with unsaved changes', async () => {
+  it('reports unsaved changes to the page', () => {
     createTemplateMock.mockResolvedValue({ templates: [] });
-    const { onClose } = renderEditor();
+    const { onDirtyChange } = renderEditor();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 
     type('templates: []');
-    fireEvent.click(screen.getByTestId('template-editor-cancel'));
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
 
-    expect(
-      await screen.findByTestId('template-editor-discard-dialog')
-    ).toBeInTheDocument();
-    expect(onClose).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByTestId('template-editor-discard'));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    type('');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
-  it('closes without asking when nothing changed', () => {
-    const { onClose } = renderEditor();
+  it('cancels', () => {
+    const { onCancel } = renderEditor();
     fireEvent.click(screen.getByTestId('template-editor-cancel'));
 
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('template-editor-discard-dialog')).toBeNull();
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   describe('edit mode', () => {
@@ -217,7 +216,7 @@ describe('TemplateEditorDialog', () => {
           ? { ...stored, summary: 'Renamed', severity: Severity.CRITICAL, yaml }
           : stored,
       }));
-      renderEdit();
+      const { onSaved } = renderEdit();
       expect(screen.getByTestId('template-editor-submit')).toBeDisabled();
 
       type(yamlFor('my_rule', 'Renamed'));
@@ -247,9 +246,10 @@ describe('TemplateEditorDialog', () => {
           yaml: yamlFor('my_rule', 'Renamed'),
         })
       );
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     });
 
-    it('stays open while saving, so a refused save shows its error', async () => {
+    it('stays while saving, so a refused save shows its error', async () => {
       let refuse: (error: unknown) => void = () => {};
       updateTemplateMock.mockImplementation(({ yaml, dryRun }) =>
         dryRun
@@ -260,7 +260,7 @@ describe('TemplateEditorDialog', () => {
               refuse = reject;
             })
       );
-      const { onClose } = renderEdit();
+      const { onCancel, onSaved } = renderEdit();
       type(yamlFor('my_rule', 'Renamed'));
       await waitFor(() =>
         expect(screen.getByTestId('template-editor-submit')).toBeEnabled()
@@ -274,13 +274,13 @@ describe('TemplateEditorDialog', () => {
         })
       );
       fireEvent.click(screen.getByTestId('template-editor-cancel'));
-      expect(onClose).not.toHaveBeenCalled();
-      expect(screen.queryByTestId('template-editor-discard-dialog')).toBeNull();
+      expect(onCancel).not.toHaveBeenCalled();
 
       act(() => refuse(serverError('Template is in use.')));
       expect(
         await screen.findByTestId('template-editor-save-error')
       ).toHaveTextContent('Template is in use.');
+      expect(onSaved).not.toHaveBeenCalled();
     });
 
     it('shows the generic file name when duplicating', () => {
@@ -299,7 +299,6 @@ describe('TemplateEditorDialog', () => {
     it('adding offers the example, upload and Add template', () => {
       renderEditor();
 
-      expect(screen.getByText('New alert template')).toBeInTheDocument();
       expect(screen.queryByTestId('template-editor-drop-hint')).toBeNull();
       expect(screen.getByTestId('template-editor-upload')).toBeInTheDocument();
       expect(
@@ -320,7 +319,6 @@ describe('TemplateEditorDialog', () => {
         initialYaml: yamlFor('my_rule_copy', 'My rule (copy)'),
       });
 
-      expect(screen.getByText('Duplicate template')).toBeInTheDocument();
       expect(screen.getByTestId('template-editor-subtitle')).toHaveTextContent(
         'Copy of My rule.'
       );
@@ -341,7 +339,6 @@ describe('TemplateEditorDialog', () => {
         initialYaml: stored.yaml,
       });
 
-      expect(screen.getByText('Edit template')).toBeInTheDocument();
       expect(
         within(screen.getByTestId('template-editor-subtitle')).getByRole(
           'link',
