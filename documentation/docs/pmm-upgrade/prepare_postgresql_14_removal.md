@@ -58,12 +58,7 @@ If you need help upgrading your external database, contact [Percona Support](htt
 Upgrade PMM Server as usual. PMM 3.12.0 migrates your data to PostgreSQL 18 automatically:
 {.power-number}
 
-1. Upgrade PMM Server with the method you use:
-
-    - [Docker](upgrade_docker.md)
-    - [Podman](upgrade_podman.md)
-    - [AWS](upgrade_aws.md)
-    - [Helm](upgrade_helm.md)
+1. Upgrade PMM Server the way you usually do: [with Docker](upgrade_docker.md), [with Podman](upgrade_podman.md), [on AWS](upgrade_aws.md) or [with Helm](upgrade_helm.md).
 
 2. Wait until PMM Server is running. The first start takes longer than usual, because PMM Server migrates your data to PostgreSQL 18 before it starts its services.
 
@@ -108,4 +103,4 @@ To upgrade in two steps:
 
     Then [check that the migration finished](#upgrade-to-pmm-3120).
 
-2. Upgrade to PMM 3.13.0 or later, with the [method you use](index.md#available-upgrade-methods).
+2. [Upgrade to PMM 3.13.0 or later](index.md#available-upgrade-methods).
