@@ -34,7 +34,13 @@ export const DeleteModal: FC<Props> = ({
   const [force, setForce] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  // A delete that finishes resets the page's selection and closes the dialog,
+  // so dismissing it mid-flight would let that reset hit the next dialog
   const handleClose = () => {
+    if (submitting) {
+      return;
+    }
+
     setForce(false);
     onClose();
   };
@@ -55,6 +61,7 @@ export const DeleteModal: FC<Props> = ({
       aria-labelledby="inventory-delete-modal-title"
       open={open}
       onClose={handleClose}
+      loading={submitting}
       maxWidth="sm"
       fullWidth
     >
@@ -77,6 +84,7 @@ export const DeleteModal: FC<Props> = ({
             <Checkbox
               checked={force}
               onChange={(e) => setForce(e.target.checked)}
+              disabled={submitting}
               data-testid="inventory-delete-modal-force"
             />
           }
@@ -88,6 +96,7 @@ export const DeleteModal: FC<Props> = ({
           data-testid="inventory-delete-modal-cancel"
           variant="text"
           onClick={handleClose}
+          disabled={submitting}
         >
           {Messages.deleteModal.cancel}
         </Button>
