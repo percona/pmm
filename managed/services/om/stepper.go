@@ -53,6 +53,7 @@ const (
 // Each tick re-reads run state from PMM Extensions, so a new leader after a failover resumes where the last stopped.
 func (s *Service) RunBootstrapStepper(ctx context.Context) {
 	ctx = asService(ctx)
+	s.forgetTicks()
 	ticker := time.NewTicker(bootstrapPollInterval)
 	defer ticker.Stop()
 
@@ -69,8 +70,10 @@ func (s *Service) RunBootstrapStepper(ctx context.Context) {
 // stepBootstrapTick is one RunBootstrapStepper tick, skipped while OpenManager is off like Run's collection.
 func (s *Service) stepBootstrapTick(ctx context.Context) {
 	if s.bootstrap == nil || !s.Enabled() {
+		s.forgetTicks()
 		return
 	}
+	s.beginTick(models.Now())
 	s.stepBootstrapRuns(ctx)
 }
 
@@ -284,9 +287,8 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 		s.triggerScopedInventoryRefresh(ctx, unconfirmed)
 	}
 
-	// This tick's lookup predates its registrations and syncs, so a run settles only after a check one or two ticks ago.
-	checkedRecently := config.RegistrationCheckedAt != nil && now.Sub(*config.RegistrationCheckedAt) <= 2*bootstrapPollInterval
-	if len(problems) > 0 && (windowOpen || !checkedRecently) {
+	// This tick's lookup predates its registrations and syncs, so a run settles only after a check on the previous tick.
+	if len(problems) > 0 && (windowOpen || !s.checkedOnPreviousTick(config.RegistrationCheckedAt)) {
 		err = models.RecordOmBootstrapRunRegistrationCheck(s.db.Querier, run.ID, problems)
 		if err != nil {
 			s.l.Warnf("bootstrap run %s: failed to record its registration check: %s", run.ID, err)
@@ -308,10 +310,35 @@ func (s *Service) markRunRegistered(runID string, problems models.OmRegistration
 	}
 }
 
+// beginTick remembers when this tick and the one before it started.
+func (s *Service) beginTick(now time.Time) {
+	s.stepperMu.Lock()
+	defer s.stepperMu.Unlock()
+
+	s.previousTickStartedAt, s.tickStartedAt = s.tickStartedAt, now
+}
+
+// forgetTicks drops what the stepper remembers between ticks, so it looks at every run again before settling one.
+func (s *Service) forgetTicks() {
+	s.stepperMu.Lock()
+	defer s.stepperMu.Unlock()
+
+	s.tickStartedAt, s.previousTickStartedAt = time.Time{}, time.Time{}
+	s.registrationFailingSince = nil
+}
+
+// checkedOnPreviousTick reports whether checkedAt is from the stepper's previous tick, with no pause since.
+func (s *Service) checkedOnPreviousTick(checkedAt *time.Time) bool {
+	s.stepperMu.Lock()
+	defer s.stepperMu.Unlock()
+
+	return checkedAt != nil && !s.previousTickStartedAt.IsZero() && !checkedAt.Before(s.previousTickStartedAt)
+}
+
 // registrationFailureStarted returns when the stepper first saw the run's current registration failure.
 func (s *Service) registrationFailureStarted(runID string, now time.Time) time.Time {
-	s.registrationFailingSinceMu.Lock()
-	defer s.registrationFailingSinceMu.Unlock()
+	s.stepperMu.Lock()
+	defer s.stepperMu.Unlock()
 
 	since, ok := s.registrationFailingSince[runID]
 	if ok {
@@ -325,8 +352,8 @@ func (s *Service) registrationFailureStarted(runID string, now time.Time) time.T
 }
 
 func (s *Service) clearRegistrationFailure(runID string) {
-	s.registrationFailingSinceMu.Lock()
-	defer s.registrationFailingSinceMu.Unlock()
+	s.stepperMu.Lock()
+	defer s.stepperMu.Unlock()
 
 	delete(s.registrationFailingSince, runID)
 }
