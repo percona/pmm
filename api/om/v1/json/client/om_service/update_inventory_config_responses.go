@@ -724,8 +724,7 @@ func (o *UpdateInventoryConfigOKBodySettingsItems0) UnmarshalBinary(b []byte) er
 }
 
 /*
-UpdateInventoryConfigOKBodySettingsItems0Constraints InventorySettingConstraints is what the app enforces on a setting's value. Numeric
-// bounds come in the unit the value does, seconds for a duration.
+UpdateInventoryConfigOKBodySettingsItems0Constraints InventorySettingConstraints bounds a setting's value, in its unit: seconds for a duration.
 swagger:model UpdateInventoryConfigOKBodySettingsItems0Constraints
 */
 type UpdateInventoryConfigOKBodySettingsItems0Constraints struct {

@@ -728,12 +728,11 @@ message InventorySetting {
   bool is_advanced = 7;
   // The field's documentation, where it has any.
   optional string description = 8;
-  // What the app enforces on the value. Unset when it declares nothing.
+  // What the app enforces on the value, unset when it declares nothing.
   InventorySettingConstraints constraints = 10;
 }
 
-// InventorySettingConstraints is what the app enforces on a setting's value. Numeric
-// bounds come in the unit the value does, seconds for a duration.
+// InventorySettingConstraints bounds a setting's value, in its unit: seconds for a duration.
 message InventorySettingConstraints {
   // The lowest value the app accepts, inclusive.
   google.protobuf.Value ge = 1;

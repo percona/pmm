@@ -3050,7 +3050,7 @@ type InventorySetting struct {
 	IsAdvanced bool `protobuf:"varint,7,opt,name=is_advanced,json=isAdvanced,proto3" json:"is_advanced,omitempty"`
 	// The field's documentation, where it has any.
 	Description *string `protobuf:"bytes,8,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	// What the app enforces on the value. Unset when it declares nothing.
+	// What the app enforces on the value, unset when it declares nothing.
 	Constraints   *InventorySettingConstraints `protobuf:"bytes,10,opt,name=constraints,proto3" json:"constraints,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3149,8 +3149,7 @@ func (x *InventorySetting) GetConstraints() *InventorySettingConstraints {
 	return nil
 }
 
-// InventorySettingConstraints is what the app enforces on a setting's value. Numeric
-// bounds come in the unit the value does, seconds for a duration.
+// InventorySettingConstraints bounds a setting's value, in its unit: seconds for a duration.
 type InventorySettingConstraints struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The lowest value the app accepts, inclusive.

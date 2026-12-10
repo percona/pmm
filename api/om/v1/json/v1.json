@@ -894,7 +894,7 @@
                         "x-order": 7
                       },
                       "constraints": {
-                        "description": "InventorySettingConstraints is what the app enforces on a setting's value. Numeric\nbounds come in the unit the value does, seconds for a duration.",
+                        "description": "InventorySettingConstraints bounds a setting's value, in its unit: seconds for a duration.",
                         "type": "object",
                         "properties": {
                           "ge": {
@@ -1059,7 +1059,7 @@
                         "x-order": 7
                       },
                       "constraints": {
-                        "description": "InventorySettingConstraints is what the app enforces on a setting's value. Numeric\nbounds come in the unit the value does, seconds for a duration.",
+                        "description": "InventorySettingConstraints bounds a setting's value, in its unit: seconds for a duration.",
                         "type": "object",
                         "properties": {
                           "ge": {
