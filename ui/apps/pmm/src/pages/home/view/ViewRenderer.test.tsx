@@ -314,6 +314,15 @@ describe('ViewRenderer', () => {
     expect(screen.queryByText('Last 1h')).toBeNull();
   });
 
+  it('hides the range chip with hideRange', () => {
+    renderView(
+      { title: 'T', range: '1h', blocks: [] },
+      { hideRange: true, onClearRange: vi.fn() }
+    );
+    expect(screen.queryByText('Last 1h')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear range' })).toBeNull();
+  });
+
   it('draws a view whose range the server would refuse over the page window', () => {
     expect(() =>
       renderView({ title: 'T', range: '1h30m', blocks: [all[2]] })

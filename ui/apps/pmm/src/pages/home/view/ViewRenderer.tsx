@@ -16,6 +16,7 @@ interface ViewRendererProps {
   view: View;
   window: TimeWindow;
   shared?: boolean;
+  hideRange?: boolean;
   onClearRange?: () => void;
   onEmptyChange?: (blockId: string, empty: boolean) => void;
 }
@@ -45,10 +46,11 @@ export const ViewRenderer: FC<ViewRendererProps> = ({
   view,
   window,
   shared,
+  hideRange,
   onClearRange,
   onEmptyChange,
 }) => {
-  const range = shared ? undefined : ownRange(view);
+  const range = shared || hideRange ? undefined : ownRange(view);
   const effective = shared ? window : viewWindow(view, window);
   const leadId = view.blocks.find((b) => b.type === 'text')?.id;
 
