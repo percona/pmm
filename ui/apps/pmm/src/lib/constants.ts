@@ -29,11 +29,11 @@ export const PMM_AI_AGENTS_PATH = `${PMM_NEW_NAV_PATH}/ai-agents`;
 // The AI agent governance side-car, proxied by nginx.
 export const AI_GOVERNANCE_API_URL = '/v1/ai-agents/';
 export const AI_AGENTS_DASHBOARDS = [
-  { uid: 'ai-agents-overview', title: 'AI agents overview' },
-  { uid: 'ai-agent-sql', title: 'Agent SQL' },
-  { uid: 'ai-agent-llm', title: 'Agent LLM' },
+  { uid: 'ai-agents-overview', title: 'Agent overview' },
   { uid: 'ai-agent-details', title: 'Agent details' },
-  { uid: 'claude-code-usage', title: 'Claude Code usage' },
+  { uid: 'ai-agent-sql', title: 'Agent SQL' },
+  { uid: 'ai-agent-llm', title: 'Model calls' },
+  { uid: 'claude-code-usage', title: 'Coding agents' },
 ];
 export const aiAgentDetailsUrl = (agent: string) =>
   `/graph/d/ai-agent-details?var-agent=${encodeURIComponent(agent)}`;

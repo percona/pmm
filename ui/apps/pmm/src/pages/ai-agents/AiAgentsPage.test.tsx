@@ -358,19 +358,20 @@ describe('AiAgentsPage', () => {
     renderPage();
 
     expect(
-      await screen.findByRole('link', { name: 'AI agents overview' })
+      await screen.findByRole('link', { name: 'Agent overview' })
     ).toHaveAttribute('href', '/graph/d/ai-agents-overview');
     expect(screen.getByRole('link', { name: 'Agent SQL' })).toHaveAttribute(
       'href',
       '/graph/d/ai-agent-sql'
     );
-    expect(screen.getByRole('link', { name: 'Agent LLM' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Model calls' })).toHaveAttribute(
       'href',
       '/graph/d/ai-agent-llm'
     );
-    expect(
-      screen.getByRole('link', { name: 'Claude Code usage' })
-    ).toHaveAttribute('href', '/graph/d/claude-code-usage');
+    expect(screen.getByRole('link', { name: 'Coding agents' })).toHaveAttribute(
+      'href',
+      '/graph/d/claude-code-usage'
+    );
     // each agent opens its own details dashboard
     expect(
       await screen.findByTestId('ai-agent-details-sql-analyst')
