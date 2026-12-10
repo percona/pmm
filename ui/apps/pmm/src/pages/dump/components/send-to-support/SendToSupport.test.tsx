@@ -51,11 +51,22 @@ describe('SendToSupport', () => {
 
   it('warns about encryption only for encrypted datasets', () => {
     const { unmount } = renderDialog([TEST_DUMP]);
-    expect(screen.queryByText(/are encrypted/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/(is|are) encrypted/)).not.toBeInTheDocument();
     unmount();
 
     renderDialog([{ ...TEST_DUMP, encrypted: true }]);
-    expect(screen.getByText(/are encrypted/)).toBeVisible();
+    expect(screen.getByText(/This dataset is encrypted/)).toBeVisible();
+  });
+
+  it('warns about encryption in the plural for several datasets', () => {
+    renderDialog([
+      TEST_DUMP,
+      { ...TEST_DUMP, dumpId: 'dump-2', encrypted: true },
+    ]);
+
+    expect(
+      screen.getByText(/Some of these datasets are encrypted/)
+    ).toBeVisible();
   });
 
   it('uploads the dataset ids with the SFTP details', async () => {

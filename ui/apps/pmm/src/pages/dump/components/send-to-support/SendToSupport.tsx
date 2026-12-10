@@ -122,7 +122,9 @@ export const SendToSupport: FC<SendToSupportProps> = ({
                 }}
               />
               {hasEncrypted && (
-                <Alert severity="warning">{Messages.encryptedWarning(dumps.length)}</Alert>
+                <Alert severity="warning">
+                  {Messages.encryptedWarning(dumps.length)}
+                </Alert>
               )}
             </Stack>
           </DialogContent>

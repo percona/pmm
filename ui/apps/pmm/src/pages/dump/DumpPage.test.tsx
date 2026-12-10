@@ -202,9 +202,7 @@ describe('DumpPage', () => {
       )
     );
 
-    expect(
-      await screen.findByText('Dataset deleted')
-    ).toBeVisible();
+    expect(await screen.findByText('Dataset deleted')).toBeVisible();
     expect(screen.getByTestId('dump-selected-count')).toHaveTextContent(
       '2 selected'
     );
@@ -239,7 +237,11 @@ describe('DumpPage', () => {
   it('shows only the error when the first load fails', async () => {
     renderPage(new Error('Network Error'));
 
-    expect(await screen.findByText("Couldn't load datasets. Refresh the page to try again.")).toBeVisible();
+    expect(
+      await screen.findByText(
+        "Couldn't load datasets. Refresh the page to try again."
+      )
+    ).toBeVisible();
     expect(screen.queryByText('No datasets yet')).not.toBeInTheDocument();
   });
 
@@ -280,9 +282,7 @@ describe('DumpPage', () => {
         dumpIds: ['ready', 'failed'],
       })
     );
-    expect(
-      await screen.findByText('Datasets deleted')
-    ).toBeVisible();
+    expect(await screen.findByText('Datasets deleted')).toBeVisible();
   });
 
   it('warns before a bulk download', async () => {
