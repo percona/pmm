@@ -1,6 +1,6 @@
 # PMM Client service user and permissions
 
-Starting with PMM 3.12.0, the `pmm-agent` service that the RPM and DEB packages install runs as the `pmm-agent` system user, not as `root`. Most monitoring needs nothing else. This page lists the features that need more access on the host and shows how to grant it.
+The `pmm-agent` service that the RPM and DEB packages install runs as the `pmm-agent` system user, not as `root`. Most monitoring needs nothing else. This page lists the features that need more access on the host and shows how to grant it.
 
 Earlier versions of PMM Client ran the service as `root`. When you upgrade from one of them, the package switches the service to the `pmm-agent` user. In `/usr/local/percona/pmm`, that user owns the `config`, `collectors`, `tmp` and `data` directories, and the PMM Client binaries belong to `root`. Features that depended on `root` stop until you complete the steps on this page.
 
@@ -275,8 +275,9 @@ Run these checks after you upgrade PMM Client from a version that ran the servic
 
     If `mysql_slowlog_agent` shows `Waiting` and the log has no access errors, check that the slow query log is on in MySQL: `SELECT @@slow_query_log;` returns `1` when it is on.
 
-!!! hint "Keep your changes in drop-in files"
-    The upgrade replaces a modified `/usr/lib/systemd/system/pmm-agent.service`. On RPM-based systems, the upgrade saves your version as `pmm-agent.service.rpmsave`. On Debian-based systems, the upgrade keeps no copy. A unit file that you created as `/etc/systemd/system/pmm-agent.service` takes precedence over the packaged one, so the service keeps the user that your file sets.
+## Keep access after an upgrade
+
+Make your changes in drop-in files, as the steps on this page do. The upgrade replaces a modified `/usr/lib/systemd/system/pmm-agent.service`. On RPM-based systems, it saves your version as `pmm-agent.service.rpmsave`. On Debian-based systems, it keeps no copy. A unit file that you created as `/etc/systemd/system/pmm-agent.service` takes precedence over the packaged one, so the service keeps the user that your file sets.
 
 The service must be able to read and write `/usr/local/percona/pmm/config/pmm-agent.yaml`. If you replace this file, keep `pmm-agent` as its owner.
 

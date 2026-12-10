@@ -6,16 +6,17 @@ There are two primary methods to update PMM Clients, depending on your initial i
 1. Using your operating system's package manager
 2. Updating from a tarball
 
-### 1. Package Manager method
+## 1. Package Manager method
 
 The package manager method is generally more convenient and efficient. Percona provides the [percona-release](https://docs.percona.com/percona-software-repositories/installing.html) package, which helps you install Percona software, including PMM Client. PMM Client is available from the `pmm-client` repository.
 
-To deploy a new version of the Client via package manager, simply replace the currently installed package with the latest version of the PMM Client or with a specific version.
+To deploy a new version of PMM Client via package manager, replace the currently installed package with the latest version of the PMM Client or with a specific version.
 
-!!! caution "The service no longer runs as root"
-    PMM Client versions earlier than 3.12.0 ran the `pmm-agent` service as `root`. After you upgrade to 3.12.0 or later, the service runs as the `pmm-agent` user, and features that depended on `root` stop until you give the service access. Before you upgrade, see [PMM Client service user and permissions](../install-pmm/install-pmm-client/service-permissions.md).
+### Check which features need more access
 
-#### Install the latest PMM Client version
+If you upgrade from PMM Client 3.11 or earlier, the `pmm-agent` service stops running as `root`, and some features stop working until you give the service access. Before you upgrade, [check whether you use any of these features](../install-pmm/install-pmm-client/service-permissions.md#features-that-need-more-access).
+
+### Install the latest PMM Client version
 
 Run the commands below to install the latest PMM Client version via package manager and keep your existing Client configuration during the update process.
 
@@ -35,7 +36,7 @@ For example, to install the latest version of the PMM Client on Red Hat or its d
     yum update pmm-client
     ```
 
-#### Deploy a specific version
+### Deploy a specific version
 
 To deploy a specific version of the PMM Client via package manager, check the available versions and then provide the full name of the package. For example:
 
@@ -55,7 +56,15 @@ To deploy a specific version of the PMM Client via package manager, check the av
     apt install pmm-client=3.0.1-6.jammy
     ```
 
-### 2. Tarball method
+### Give the service access after the upgrade
+
+If you upgraded from PMM Client 3.11 or earlier:
+{.power-number}
+
+1. For each feature that you use and that needs more access, follow its steps in [PMM Client service user and permissions](../install-pmm/install-pmm-client/service-permissions.md#features-that-need-more-access).
+2. [Check that the service has access](../install-pmm/install-pmm-client/service-permissions.md#check-that-the-service-has-access).
+
+## 2. Tarball method
 
 If you initially installed the PMM Client from a tarball, you can update it by replacing the currently installed package with the latest version:
 {.power-number}
@@ -67,9 +76,9 @@ If you initially installed the PMM Client from a tarball, you can update it by r
 !!! caution alert alert-warning "Important"
     The configuration file will be overwritten if you do not provide the `-u` flag while the `pmm-agent` is updated.
 
-The update does not change the user that runs `pmm-agent`: it runs as the user who starts it, as before.
+The update doesn't change the user that runs `pmm-agent`: it runs as the user who starts it, as before.
 
-#### Switch an installation that ran as root to the pmm-agent user
+### Switch an installation that ran as root to the pmm-agent user
 
 On an installation that ran as `root`, the configuration file and the temporary directory belong to `root`, and the update keeps them. When another user starts `pmm-agent`, it fails with `Failed to load configuration ... permission denied`.
 
@@ -113,5 +122,6 @@ To switch such an installation to the `pmm-agent` user:
 
 After the switch, features that depended on `root` stop until you give the `pmm-agent` user access. For the list, see [PMM Client service user and permissions](../install-pmm/install-pmm-client/service-permissions.md#features-that-need-more-access).
 
-!!! caution "If you use the unit file from the tarball"
-    The tarball includes `config/pmm-agent.service`, the systemd unit file of the RPM and DEB packages. Starting with PMM 3.12.0, this file runs `pmm-agent` as the `pmm-agent` user. If you copy the new file to your system, the service does not start until that user exists and can write to the `config`, `tmp` and `data` directories. Either switch the installation to the `pmm-agent` user first, or keep your current unit file.
+### Use the unit file from the tarball
+
+The tarball includes `config/pmm-agent.service`, the systemd unit file of the RPM and DEB packages, which runs `pmm-agent` as the `pmm-agent` user. If you copy it to your system, the service doesn't start until that user exists and can write to the `config`, `tmp` and `data` directories. Switch the installation to the `pmm-agent` user first, or keep your current unit file.

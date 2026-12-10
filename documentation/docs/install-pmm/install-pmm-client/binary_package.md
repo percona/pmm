@@ -37,8 +37,7 @@ Binary installation adapts to your environment's permission model. Complete the 
 
 ### Install PMM Client
 
-!!! caution "If PMM Client is already installed in this directory"
-    These steps are for a new installation: the installer replaces the configuration file. To update an existing installation, or to switch an installation that ran as `root` to the `pmm-agent` user, see [Upgrade PMM Client](../../pmm-upgrade/upgrade_client.md#2-tarball-method).
+These steps are for a new installation, and the installer replaces the configuration file. To update an existing installation, or to switch one that ran as `root` to the `pmm-agent` user, [upgrade PMM Client from the tarball](../../pmm-upgrade/upgrade_client.md#2-tarball-method) instead.
 
 Select the appropriate instructions based on your access level:
 
