@@ -6,9 +6,10 @@ import { SparkLineChart } from '@mui/x-charts/SparkLineChart';
 import { getChartColor } from '../../../design/chart-colors';
 import {
   CHART_FOCUS_RING,
+  CHARTS_TOOLTIP_TIME,
   SPARKLINE_DEFAULT_HEIGHT,
 } from '../charts.constants';
-import { defaultTimeFormatter, defaultValueFormatter } from '../charts.utils';
+import { defaultValueFormatter, resolveTimeZone } from '../charts.utils';
 import {
   SPARKLINE_HIDDEN,
   SPARKLINE_MARGIN,
@@ -26,7 +27,8 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
       width,
       color = 'primary',
       valueFormatter = defaultValueFormatter,
-      timeFormatter = defaultTimeFormatter,
+      timeFormatter,
+      timeZone = 'local',
       ariaLabel,
       decorative = false,
       sx,
@@ -43,13 +45,22 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
     // A single point has no time span for a line, so it is drawn as one bar.
     const bars = variant === 'bar' || data.length === 1;
     const values = useMemo(() => data.map((point) => point.value), [data]);
+    const formatTime = useMemo(
+      () =>
+        timeFormatter ??
+        new Intl.DateTimeFormat(undefined, {
+          ...CHARTS_TOOLTIP_TIME,
+          timeZone: resolveTimeZone(timeZone),
+        }).format,
+      [timeFormatter, timeZone]
+    );
     const xAxis = useMemo(
       () => ({
         scaleType: bars ? ('band' as const) : ('time' as const),
         data: data.map((point) => new Date(point.timestamp)),
-        valueFormatter: timeFormatter,
+        valueFormatter: formatTime,
       }),
-      [data, bars, timeFormatter]
+      [data, bars, formatTime]
     );
     const chartValueFormatter = useCallback(
       (value: number | null) => (value === null ? '' : valueFormatter(value)),

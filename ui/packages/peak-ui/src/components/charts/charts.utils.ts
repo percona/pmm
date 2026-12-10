@@ -1,11 +1,25 @@
 import { CHARTS_NUMBER_FORMAT } from './charts.constants';
+import type { ChartTimeZone } from './charts.types';
 import type { SparklinePoint } from './sparkline';
 
 const START = Date.UTC(2026, 9, 1, 12, 0);
 
 export const defaultValueFormatter = (value: number) =>
   CHARTS_NUMBER_FORMAT.format(value);
-export const defaultTimeFormatter = (time: Date) => time.toLocaleString();
+
+export const resolveTimeZone = (timeZone: ChartTimeZone) => {
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (timeZone === 'local') {
+    return local;
+  }
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone,
+    }).resolvedOptions().timeZone;
+  } catch {
+    return local;
+  }
+};
 
 export const shareToPercent = (share: number): number =>
   Math.round(share * 1000) / 10;

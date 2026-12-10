@@ -126,3 +126,5 @@ export { default as MetricCard } from './charts/metric-card';
 
 export * from './charts/time-series-chart';
 export { default as TimeSeriesChart } from './charts/time-series-chart';
+
+export type { ChartTimeZone } from './charts/charts.types';

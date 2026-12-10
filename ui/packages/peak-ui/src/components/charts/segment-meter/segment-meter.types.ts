@@ -8,7 +8,7 @@ export interface SegmentMeterProps extends Omit<
   /** Share of the total, from 0 to 1; any share above 0 fills at least one dash, and only 1 fills them all. */
   value: number;
   /**
-   * Number of dashes the meter is split into.
+   * Number of dashes the meter is split into; at least 2, so a partial share never fills them all.
    * @default 5
    */
   segments?: number;

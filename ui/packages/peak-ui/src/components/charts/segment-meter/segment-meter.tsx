@@ -15,7 +15,7 @@ const SegmentMeter = forwardRef<HTMLDivElement, SegmentMeterProps>(
   (
     {
       value,
-      segments = 5,
+      segments: requestedSegments = 5,
       color = 'primary',
       ariaLabel = 'Share of total',
       valueText,
@@ -25,6 +25,7 @@ const SegmentMeter = forwardRef<HTMLDivElement, SegmentMeterProps>(
     ref
   ) => {
     const theme = useTheme();
+    const segments = Math.max(2, requestedSegments);
     const share = Math.min(1, Math.max(0, value));
     const filled = getFilledSegments(share, segments);
     const fill = getChartColor(theme, color);

@@ -165,6 +165,7 @@ export const HoursRange: Story = {
   name: 'Range under a day',
   args: {
     title: 'Oplog window, last 12 hours',
+    ariaLabel: 'Oplog window, minimum across members, over the last 12 hours',
     series: [
       {
         label: 'Oplog window',
@@ -189,6 +190,8 @@ export const TimeZone: Story = {
   name: 'In a chosen time zone',
   args: {
     title: 'Oplog window, last 12 hours (Asia/Kolkata)',
+    ariaLabel:
+      'Oplog window, minimum across members, over the last 12 hours, in Asia/Kolkata time',
     series: [
       {
         label: 'Oplog window',
@@ -206,6 +209,38 @@ export const TimeZone: Story = {
       description: {
         story:
           'The same 12 hours as above in Asia/Kolkata (UTC+5:30): ticks still land on whole hours there, and the default tooltip time is in that zone too.',
+      },
+    },
+  },
+};
+
+export const GapsAndWindow: Story = {
+  decorators: narrow,
+  name: 'Gaps in a fixed window',
+  args: {
+    title: 'Oplog window, last 7 days',
+    ariaLabel:
+      'Oplog window over the last 7 days, with no samples for the first 2 days and for 9 hours on day 5',
+    series: [
+      {
+        label: 'Oplog window',
+        data: oplogWindow.filter(
+          (_, index) => index >= 48 && (index < 100 || index > 108)
+        ),
+        color: 'primary',
+        area: true,
+      },
+    ],
+    threshold: target,
+    step: HOUR,
+    from: new Date(oplogWindow[0].timestamp),
+    to: new Date(oplogWindow[oplogWindow.length - 1].timestamp),
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A 7-day window (`from`, `to`) with samples every hour (`step`). Monitoring started two days in, and nothing was collected for nine hours on day five: the axis still covers the whole window, and the line breaks where a step has no sample instead of joining across it.',
       },
     },
   },

@@ -32,6 +32,15 @@ describe('SegmentMeter', () => {
     expect(filledCount(container)).toBe(5);
   });
 
+  it('keeps at least two dashes, so a partial share never fills them all', () => {
+    const { container } = renderInTheme(
+      <SegmentMeter value={0.34} segments={1} />
+    );
+
+    expect(container.querySelectorAll('[data-filled]')).toHaveLength(2);
+    expect(filledCount(container)).toBe(1);
+  });
+
   it('exposes the share as a meter from 0 to 100', () => {
     renderInTheme(
       <SegmentMeter value={0.123} ariaLabel="Share of total load" />

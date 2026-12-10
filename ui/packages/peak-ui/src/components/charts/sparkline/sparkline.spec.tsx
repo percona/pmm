@@ -2,6 +2,7 @@ import { createRef } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderInTheme, testTheme } from '../../../test-utils';
+import { CHARTS_TOOLTIP_TIME } from '../charts.constants';
 import Sparkline from './sparkline';
 
 const data = [3, 7, 2, 9].map((value, index) => ({
@@ -51,6 +52,29 @@ describe('Sparkline', () => {
     const paper = tooltip.closest('.MuiChartsTooltip-paper')!;
     expect(paper).toHaveTextContent('3%');
     expect(paper.querySelector('th')).not.toBeInTheDocument();
+  });
+
+  it('shows the default tooltip time in the given time zone', async () => {
+    renderInTheme(
+      <Sparkline data={data} width={200} timeZone="Asia/Kolkata" />
+    );
+    const proxy = document.querySelector<HTMLElement>(
+      '[role="group"] [tabindex="0"]'
+    );
+
+    await act(async () => {
+      proxy?.focus();
+      fireEvent.keyDown(proxy as HTMLElement, { key: 'ArrowRight' });
+    });
+
+    expect(
+      await screen.findByText(
+        new Intl.DateTimeFormat(undefined, {
+          ...CHARTS_TOOLTIP_TIME,
+          timeZone: 'Asia/Kolkata',
+        }).format(0)
+      )
+    ).toBeInTheDocument();
   });
 
   it('announces the given label instead of the summary', () => {

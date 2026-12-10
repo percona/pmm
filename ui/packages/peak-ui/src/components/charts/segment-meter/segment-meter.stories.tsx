@@ -41,7 +41,7 @@ const meta: Meta<typeof SegmentMeter> = {
   },
   argTypes: {
     value: { control: { type: 'range', min: 0, max: 1, step: 0.01 } },
-    segments: { control: { type: 'number', min: 1, max: 20 } },
+    segments: { control: { type: 'number', min: 2, max: 20 } },
     color: {
       options: ['primary', ...CHART_SERIES_COLORS],
       control: { type: 'select' },

@@ -1,30 +1,51 @@
 import {
   DAY_MS,
-  TIME_SERIES_CHART_DATE_FORMAT,
+  MINUTE_MS,
+  TIME_SERIES_CHART_DAY_STEPS,
+  TIME_SERIES_CHART_GAP_SPACINGS,
+  TIME_SERIES_CHART_GAP_STEPS,
+  TIME_SERIES_CHART_MINUTE_STEPS,
   TIME_SERIES_CHART_OFFSET_BUCKET_MS,
   TIME_SERIES_CHART_TICKS,
-  TIME_SERIES_CHART_TIME_FORMAT,
+  TIME_SERIES_CHART_TIME_TICKS,
 } from './time-series-chart.constants';
-import type {
-  TimeSeriesChartSeries,
-  TimeSeriesChartTimeZone,
-} from './time-series-chart.types';
+import type { TimeSeriesChartSeries } from './time-series-chart.types';
 
 const toMs = (timestamp: Date | number | string) =>
   typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime();
 
-export const alignSeries = (series: TimeSeriesChartSeries[]) => {
+const median = (numbers: number[]) => {
+  const sorted = [...numbers].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+};
+
+// Adds one time with no value inside each gap, so no line is drawn across it.
+export const alignSeries = (series: TimeSeriesChartSeries[], step?: number) => {
   const byTime = series.map(
     ({ data }) =>
       new Map(data.map((point) => [toMs(point.timestamp), point.value]))
   );
-  const times = [
+  const sampled = [
     ...new Set(byTime.flatMap((points) => [...points.keys()])),
   ].sort((a, b) => a - b);
+  const spacing =
+    step ??
+    median(sampled.slice(1).map((time, index) => time - sampled[index]));
+  const gap =
+    spacing *
+    (step ? TIME_SERIES_CHART_GAP_STEPS : TIME_SERIES_CHART_GAP_SPACINGS);
+  const times = sampled.flatMap((time, index) =>
+    index > 0 && time - sampled[index - 1] > gap
+      ? [sampled[index - 1] + spacing, time]
+      : [time]
+  );
   return {
     times: times.map((time) => new Date(time)),
     values: byTime.map((points) =>
-      times.map((time) => points.get(time) ?? null)
+      times.map((time) => {
+        const value = points.get(time);
+        return value !== undefined && Number.isFinite(value) ? value : null;
+      })
     ),
   };
 };
@@ -69,33 +90,13 @@ export const valueRange = (values: (number | null)[][], threshold?: number) => {
   };
 };
 
-export const spansDays = (times: Date[]) =>
-  times.length > 1 &&
-  times[times.length - 1].getTime() - times[0].getTime() > DAY_MS;
+export const spansDays = (start: Date, end: Date) =>
+  end.getTime() - start.getTime() > DAY_MS;
 
-export const formatTick = (time: Date, days: boolean) =>
-  (days ? TIME_SERIES_CHART_DATE_FORMAT : TIME_SERIES_CHART_TIME_FORMAT).format(
-    time
-  );
-
-export const resolveTimeZone = (timeZone: TimeSeriesChartTimeZone) => {
-  const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (timeZone === 'local') {
-    return local;
-  }
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      timeZone,
-    }).resolvedOptions().timeZone;
-  } catch {
-    return local;
-  }
-};
-
-// Moves each time by the zone's offset at that moment, so a UTC scale shows the zone's wall clock.
-export const shiftToZone = (times: Date[], timeZone: string) => {
+// The zone's offset from UTC at an instant; offsets change only at daylight-saving transitions, which fall on quarter hours.
+const zoneOffset = (timeZone: string) => {
   if (timeZone === 'UTC') {
-    return times;
+    return () => 0;
   }
   const wallClock = new Intl.DateTimeFormat('en-US', {
     timeZone,
@@ -107,9 +108,8 @@ export const shiftToZone = (times: Date[], timeZone: string) => {
     minute: 'numeric',
     second: 'numeric',
   });
-  // Offsets change only at daylight-saving transitions, which fall on quarter hours.
   const offsets = new Map<number, number>();
-  const offsetAt = (time: number) => {
+  return (time: number) => {
     const bucket = Math.floor(time / TIME_SERIES_CHART_OFFSET_BUCKET_MS);
     let offset = offsets.get(bucket);
     if (offset === undefined) {
@@ -132,7 +132,34 @@ export const shiftToZone = (times: Date[], timeZone: string) => {
     }
     return offset;
   };
-  return times.map(
-    (time) => new Date(time.getTime() + offsetAt(time.getTime()))
-  );
+};
+
+// Instants of the zone's midnights, or of its whole minutes at a step, between two instants.
+export const zoneTicks = (
+  start: Date,
+  end: Date,
+  timeZone: string,
+  days: boolean
+) => {
+  const offsetAt = zoneOffset(timeZone);
+  const from = start.getTime();
+  const to = end.getTime();
+  const span = (to - from) / TIME_SERIES_CHART_TIME_TICKS;
+  const steps = days
+    ? TIME_SERIES_CHART_DAY_STEPS.map((step) => step * DAY_MS)
+    : TIME_SERIES_CHART_MINUTE_STEPS.map((step) => step * MINUTE_MS);
+  const step = steps.find((size) => size >= span) ?? steps[steps.length - 1];
+  const ticks = new Set<number>();
+  for (
+    let wall = Math.ceil((from + offsetAt(from)) / step) * step;
+    wall <= to + offsetAt(to);
+    wall += step
+  ) {
+    // A wall time skipped by daylight saving resolves to a neighbour, which the set drops.
+    const time = wall - offsetAt(wall - offsetAt(wall));
+    if (time >= from && time <= to) {
+      ticks.add(time);
+    }
+  }
+  return ticks.size > 0 ? [...ticks].map((time) => new Date(time)) : [start];
 };

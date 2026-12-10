@@ -9,23 +9,23 @@ export const TIME_SERIES_CHART_MARGIN = {
   bottom: 0,
   left: 0,
 };
-// Ticks are shifted onto the UTC scale, so their wall-clock time reads in UTC.
-export const TIME_SERIES_CHART_DATE_FORMAT = new Intl.DateTimeFormat(
-  undefined,
-  { month: 'short', day: 'numeric', timeZone: 'UTC' }
-);
-export const TIME_SERIES_CHART_TIME_FORMAT = new Intl.DateTimeFormat(
-  undefined,
-  { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }
-);
-export const TIME_SERIES_CHART_TOOLTIP_TIME = {
-  year: 'numeric',
-  month: 'numeric',
+export const MINUTE_MS = 60 * 1000;
+export const TIME_SERIES_CHART_TIME_TICKS = 8;
+export const TIME_SERIES_CHART_DAY_STEPS = [1, 2, 7, 14, 28];
+export const TIME_SERIES_CHART_MINUTE_STEPS = [
+  1, 5, 10, 15, 30, 60, 120, 180, 360, 720,
+];
+export const TIME_SERIES_CHART_DATE_TICK = {
+  month: 'short',
   day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-  second: '2-digit',
 } as const;
+export const TIME_SERIES_CHART_TIME_TICK = {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+} as const;
+export const TIME_SERIES_CHART_GAP_STEPS = 1.5;
+export const TIME_SERIES_CHART_GAP_SPACINGS = 2;
 export const TIME_SERIES_CHART_OFFSET_BUCKET_MS = 15 * 60 * 1000;
 export const TIME_SERIES_CHART_AREA_SX = {
   [`& .${lineClasses.area}`]: { fillOpacity: 0.2 },

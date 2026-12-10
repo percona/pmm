@@ -14,26 +14,28 @@ import {
   CHART_SERIES_COLORS,
   getChartColor,
 } from '../../../design/chart-colors';
-import { CHART_FOCUS_RING, CHARTS_EMPTY_TEXT } from '../charts.constants';
-import { defaultValueFormatter } from '../charts.utils';
+import {
+  CHART_FOCUS_RING,
+  CHARTS_EMPTY_TEXT,
+  CHARTS_TOOLTIP_TIME,
+} from '../charts.constants';
+import { defaultValueFormatter, resolveTimeZone } from '../charts.utils';
 import TimeSeriesChartLegend, {
   type LegendItem,
 } from './time-series-chart-legend';
 import {
-  DAY_MS,
   TIME_SERIES_CHART_AREA_SX,
+  TIME_SERIES_CHART_DATE_TICK,
   TIME_SERIES_CHART_DEFAULT_HEIGHT,
   TIME_SERIES_CHART_MARGIN,
-  TIME_SERIES_CHART_TOOLTIP_TIME,
+  TIME_SERIES_CHART_TIME_TICK,
 } from './time-series-chart.constants';
 import type { TimeSeriesChartProps } from './time-series-chart.types';
 import {
   alignSeries,
-  formatTick,
-  resolveTimeZone,
-  shiftToZone,
   spansDays,
   valueRange,
+  zoneTicks,
 } from './time-series-chart.utils';
 
 const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
@@ -42,6 +44,9 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
       series,
       title,
       threshold,
+      step,
+      from,
+      to,
       height = TIME_SERIES_CHART_DEFAULT_HEIGHT,
       width,
       valueFormatter = defaultValueFormatter,
@@ -58,73 +63,93 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
     const theme = useTheme();
     const titleId = useId();
     const thresholdColor = theme.palette.text.secondary;
-    const { times, values } = useMemo(() => alignSeries(series), [series]);
-    const days = spansDays(times);
+    const { times, values } = useMemo(
+      () => alignSeries(series, step),
+      [series, step]
+    );
+    const fromTime = from === undefined ? undefined : new Date(from).getTime();
+    const toTime = to === undefined ? undefined : new Date(to).getTime();
+    const timeRange = useMemo(
+      () =>
+        times.length === 0
+          ? undefined
+          : {
+              start: new Date(fromTime ?? times[0].getTime()),
+              end: new Date(toTime ?? times[times.length - 1].getTime()),
+            },
+      [times, fromTime, toTime]
+    );
+    const days = timeRange ? spansDays(timeRange.start, timeRange.end) : false;
     const zone = useMemo(() => resolveTimeZone(timeZone), [timeZone]);
-    const { axisTimes, realTimes } = useMemo(() => {
-      const shifted = shiftToZone(times, zone);
-      return {
-        axisTimes: shifted,
-        realTimes: new Map(
-          shifted.map((time, index) => [time.getTime(), times[index]])
-        ),
-      };
-    }, [times, zone]);
-    const formatTime = useMemo(() => {
-      const format =
+    const ticks = useMemo(
+      () =>
+        timeRange ? zoneTicks(timeRange.start, timeRange.end, zone, days) : [],
+      [timeRange, zone, days]
+    );
+    const formatTick = useMemo(
+      () =>
+        new Intl.DateTimeFormat(undefined, {
+          ...(days ? TIME_SERIES_CHART_DATE_TICK : TIME_SERIES_CHART_TIME_TICK),
+          timeZone: zone,
+        }).format,
+      [days, zone]
+    );
+    const formatTime = useMemo(
+      () =>
         timeFormatter ??
         new Intl.DateTimeFormat(undefined, {
-          ...TIME_SERIES_CHART_TOOLTIP_TIME,
+          ...CHARTS_TOOLTIP_TIME,
           timeZone: zone,
-        }).format;
-      return (axisTime: Date) =>
-        format(realTimes.get(axisTime.getTime()) ?? axisTime);
-    }, [realTimes, timeFormatter, zone]);
+        }).format,
+      [timeFormatter, zone]
+    );
     const colors = useMemo(
       () =>
         series.map((item, index) =>
           getChartColor(
             theme,
             item.color ??
-              CHART_SERIES_COLORS[index % CHART_SERIES_COLORS.length]
+              (series.length === 1
+                ? 'primary'
+                : CHART_SERIES_COLORS[index % CHART_SERIES_COLORS.length])
           )
         ),
       [series, theme]
     );
 
-    const xAxis = useMemo<XAxis<'utc'>[]>(
+    const xAxis = useMemo<XAxis<'time'>[]>(
       () => [
         {
-          scaleType: 'utc',
-          data: axisTimes,
-          tickMinStep: days ? DAY_MS : undefined,
+          scaleType: 'time',
+          data: times,
+          min: fromTime === undefined ? undefined : timeRange?.start,
+          max: toTime === undefined ? undefined : timeRange?.end,
+          tickInterval: ticks,
           disableLine: true,
           disableTicks: true,
           valueFormatter: (time: Date, context: AxisValueFormatterContext) =>
-            context.location === 'tick'
-              ? formatTick(time, days)
-              : formatTime(time),
+            context.location === 'tick' ? formatTick(time) : formatTime(time),
         },
       ],
-      [axisTimes, days, formatTime]
+      [times, timeRange, fromTime, toTime, ticks, formatTick, formatTime]
     );
 
     const thresholdValue = threshold?.value;
-    const range = useMemo(
+    const valueAxis = useMemo(
       () => valueRange(values, thresholdValue),
       [values, thresholdValue]
     );
     const yAxis = useMemo<YAxis<'linear'>[]>(
       () => [
         {
-          ...range,
+          ...valueAxis,
           width: 'auto',
           disableLine: true,
           disableTicks: true,
           valueFormatter,
         },
       ],
-      [range, valueFormatter]
+      [valueAxis, valueFormatter]
     );
 
     const chartSeries = useMemo(
@@ -134,9 +159,11 @@ const TimeSeriesChart = forwardRef<HTMLDivElement, TimeSeriesChartProps>(
           data: values[index],
           color: colors[index],
           area: item.area,
-          showMark:
-            values[index].filter((value) => value !== null).length === 1,
-          connectNulls: true,
+          showMark: ({ index: point }: { index: number }) =>
+            values[index][point] !== null &&
+            (values[index][point - 1] ?? null) === null &&
+            (values[index][point + 1] ?? null) === null,
+          connectNulls: false,
           valueFormatter: (value: number | null) =>
             value === null ? '' : valueFormatter(value),
         })),

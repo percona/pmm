@@ -1,13 +1,15 @@
 import { createRef } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { renderInTheme } from '../../../test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { renderInTheme, testTheme } from '../../../test-utils';
+import { CHARTS_TOOLTIP_TIME } from '../charts.constants';
+import { resolveTimeZone } from '../charts.utils';
 import TimeSeriesChart from './time-series-chart';
 import {
-  resolveTimeZone,
-  shiftToZone,
-  valueRange,
-} from './time-series-chart.utils';
+  TIME_SERIES_CHART_DATE_TICK,
+  TIME_SERIES_CHART_TIME_TICK,
+} from './time-series-chart.constants';
+import { valueRange, zoneTicks } from './time-series-chart.utils';
 
 const HOUR = 60 * 60 * 1000;
 const points = (values: number[]) =>
@@ -15,6 +17,8 @@ const points = (values: number[]) =>
 const oplog = { label: 'Oplog window', data: points([3, 2.5, 2, 1.5]) };
 const lag = { label: 'Replication lag', data: points([0.2, 0.4, 0.1, 0.3]) };
 const hours = (value: number) => `${value} h`;
+const at = (hoursFromStart: number[]) =>
+  hoursFromStart.map((hour) => ({ timestamp: hour * HOUR, value: 1 }));
 
 const lines = (container: HTMLElement) =>
   container.querySelectorAll('.MuiLineChart-line');
@@ -53,6 +57,22 @@ describe('TimeSeriesChart', () => {
     expect(screen.getByRole('group')).toHaveAccessibleName(
       'Oplog window over the last 7 days'
     );
+  });
+
+  it('draws a lone series in primary and several in the chart colors by position', () => {
+    const strokes = (container: HTMLElement) =>
+      [...lines(container)].map((line) => line.getAttribute('stroke'));
+    const { charts, primary } = testTheme.palette;
+
+    const { container: one } = renderInTheme(
+      <TimeSeriesChart series={[oplog]} width={400} />
+    );
+    const { container: two } = renderInTheme(
+      <TimeSeriesChart series={[oplog, lag]} width={400} />
+    );
+
+    expect(strokes(one)).toEqual([primary.main]);
+    expect(strokes(two)).toEqual([charts.chart1, charts.chart2]);
   });
 
   it('lists every series in the legend when there are several', () => {
@@ -197,6 +217,118 @@ describe('TimeSeriesChart', () => {
     expect(valueRange([[-0.30000000000000004, 0.05]]).min).toBe(-0.3);
   });
 
+  it('breaks the line at readings that are not finite numbers', () => {
+    const data = points(
+      Array.from({ length: 20 }, (_, index) =>
+        index === 10 ? Number.NaN : index === 15 ? Number.POSITIVE_INFINITY : 3
+      )
+    );
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[{ label: 'Ratio', data }]}
+        valueFormatter={hours}
+        width={400}
+      />
+    );
+
+    const path = lines(container)[0].getAttribute('d') ?? '';
+    expect(path).toMatch(/^M/);
+    expect(path).not.toMatch(/NaN|Infinity/);
+    expect(path.match(/M/g)).toHaveLength(3);
+    expect(yTicks(container)).toContain('3 h');
+  });
+
+  it('breaks the line where a step has no sample', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[{ label: 'Lag', data: at([0, 1, 2, 5, 6]) }]}
+        step={HOUR}
+        width={400}
+      />
+    );
+
+    expect(lines(container)[0].getAttribute('d')?.match(/M/g)).toHaveLength(2);
+  });
+
+  it('breaks the line at a gap over twice the usual spacing when no step is given', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[{ label: 'Lag', data: at([0, 1, 2, 3, 10, 11, 12]) }]}
+        width={400}
+      />
+    );
+
+    expect(lines(container)[0].getAttribute('d')?.match(/M/g)).toHaveLength(2);
+  });
+
+  it('marks a lone sample between two gaps', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[{ label: 'Lag', data: at([0, 1, 4, 7, 8]) }]}
+        step={HOUR}
+        width={400}
+      />
+    );
+
+    expect(container.querySelectorAll('.MuiLineChart-mark')).toHaveLength(1);
+  });
+
+  it('spans the time axis from the given start to the given end', () => {
+    const week = 7 * 24;
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[{ label: 'Lag', data: at([week - 3, week - 2, week - 1]) }]}
+        from={0}
+        to={week * HOUR}
+        timeZone="utc"
+        width={600}
+      />
+    );
+
+    const day = new Intl.DateTimeFormat(undefined, {
+      ...TIME_SERIES_CHART_DATE_TICK,
+      timeZone: 'UTC',
+    }).format;
+    expect(xTicks(container)[0]).toBe(day(0));
+    expect(xTicks(container).at(-1)).toBe(day(week * HOUR));
+  });
+
+  it('labels ticks and the default tooltip time on a 24-hour clock', async () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[{ label: 'Lag', data: at([12, 13, 14]) }]}
+        timeZone="utc"
+        width={400}
+      />
+    );
+
+    expect(xTicks(container)).toContain('13:00');
+    expect(xTicks(container).join(' ')).not.toMatch(/AM|PM/);
+    const proxy = container.querySelector(
+      '[role="group"] [tabindex="0"]'
+    ) as HTMLElement;
+    await act(async () => {
+      proxy.focus();
+      fireEvent.keyDown(proxy, { key: 'ArrowRight' });
+      fireEvent.keyDown(proxy, { key: 'ArrowRight' });
+    });
+    const times = await screen.findAllByText(/13:00:00/);
+    expect(times.map((time) => time.textContent).join(' ')).not.toMatch(
+      /AM|PM/
+    );
+  });
+
+  it('marks a lone reading next to readings that are not finite', () => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[{ label: 'Lag', data: points([Number.NaN, 2]) }]}
+        width={400}
+      />
+    );
+
+    expect(container.querySelectorAll('.MuiLineChart-mark')).toHaveLength(1);
+  });
+
   it('leaves a step above a maximum that lands on the top tick', () => {
     expect(valueRange([[0, 4, 10]]).max).toBe(12);
     expect(valueRange([[0, 9]]).max).toBe(10);
@@ -213,9 +345,7 @@ describe('TimeSeriesChart', () => {
       <TimeSeriesChart series={[oplog]} timeZone="utc" width={400} />
     );
 
-    expect(xTicks(container)[0]).toBe(
-      utc({ hour: '2-digit', minute: '2-digit' })(0)
-    );
+    expect(xTicks(container)[0]).toBe(utc(TIME_SERIES_CHART_TIME_TICK)(0));
     const proxy = container.querySelector(
       '[role="group"] [tabindex="0"]'
     ) as HTMLElement;
@@ -224,9 +354,7 @@ describe('TimeSeriesChart', () => {
       fireEvent.keyDown(proxy, { key: 'ArrowRight' });
     });
     expect(
-      await screen.findByText(
-        new Date(0).toLocaleString(undefined, { timeZone: 'UTC' })
-      )
+      await screen.findByText(utc(CHARTS_TOOLTIP_TIME)(0))
     ).toBeInTheDocument();
   });
 
@@ -243,11 +371,14 @@ describe('TimeSeriesChart', () => {
       />
     );
 
-    const sixAmInKolkata = new Intl.DateTimeFormat(undefined, {
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Asia/Kolkata',
-    }).format(Date.UTC(1970, 0, 1, 0, 30));
+    const kolkata = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(undefined, {
+        ...options,
+        timeZone: 'Asia/Kolkata',
+      }).format;
+    const sixAmInKolkata = kolkata(TIME_SERIES_CHART_TIME_TICK)(
+      Date.UTC(1970, 0, 1, 0, 30)
+    );
     expect(xTicks(container)[0]).toBe(sixAmInKolkata);
     const proxy = container.querySelector(
       '[role="group"] [tabindex="0"]'
@@ -257,20 +388,112 @@ describe('TimeSeriesChart', () => {
       fireEvent.keyDown(proxy, { key: 'ArrowRight' });
     });
     expect(
-      await screen.findByText(
-        new Date(0).toLocaleString(undefined, { timeZone: 'Asia/Kolkata' })
-      )
+      await screen.findByText(kolkata(CHARTS_TOOLTIP_TIME)(0))
     ).toBeInTheDocument();
   });
 
-  it('follows daylight saving when shifting times into a zone', () => {
-    const shift = (time: number, zone: string) =>
-      shiftToZone([new Date(time)], zone)[0].getTime() - time;
+  it("puts day ticks on the zone's midnights across a daylight-saving change", () => {
+    const ticks = zoneTicks(
+      new Date(Date.UTC(2026, 9, 31, 12)),
+      new Date(Date.UTC(2026, 10, 3, 12)),
+      'America/New_York',
+      true
+    ).map((tick) => tick.getTime());
 
-    expect(shift(Date.UTC(2026, 0, 15), 'Asia/Kolkata')).toBe(5.5 * HOUR);
-    expect(shift(Date.UTC(2026, 0, 15), 'America/New_York')).toBe(-5 * HOUR);
-    expect(shift(Date.UTC(2026, 6, 15), 'America/New_York')).toBe(-4 * HOUR);
+    expect(ticks).toEqual([
+      Date.UTC(2026, 10, 1, 4),
+      Date.UTC(2026, 10, 2, 5),
+      Date.UTC(2026, 10, 3, 5),
+    ]);
   });
+
+  it("skips the hour that daylight saving removes from the zone's hour ticks", () => {
+    const ticks = zoneTicks(
+      new Date(Date.UTC(2026, 2, 8, 5)),
+      new Date(Date.UTC(2026, 2, 8, 13)),
+      'America/New_York',
+      false
+    );
+
+    expect(ticks.map((tick) => tick.getTime())).toEqual(
+      Array.from({ length: 9 }, (_, index) => Date.UTC(2026, 2, 8, 5 + index))
+    );
+    expect(
+      ticks.map((tick) =>
+        tick.toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          timeZone: 'America/New_York',
+        })
+      )
+    ).not.toContain('2 AM');
+  });
+
+  it.each([
+    {
+      zone: 'America/New_York',
+      timeZone: 'America/New_York',
+      fallBack: Date.UTC(2026, 10, 1, 5, 30),
+    },
+    {
+      zone: 'Europe/Rome',
+      timeZone: 'Europe/Rome',
+      fallBack: Date.UTC(2026, 9, 25, 0, 30),
+    },
+    {
+      zone: 'Europe/Rome as the viewer zone',
+      timeZone: undefined,
+      fallBack: Date.UTC(2026, 9, 25, 0, 30),
+    },
+  ])(
+    'keeps the two readings of a repeated hour apart in $zone',
+    async ({ timeZone, fallBack }) => {
+      vi.stubEnv('TZ', 'Europe/Rome');
+      try {
+        await expectDistinctTooltips(fallBack, timeZone);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    }
+  );
+
+  const expectDistinctTooltips = async (
+    fallBack: number,
+    timeZone?: string
+  ) => {
+    const { container } = renderInTheme(
+      <TimeSeriesChart
+        series={[
+          {
+            label: 'Lag',
+            data: [
+              { timestamp: fallBack, value: 1 },
+              { timestamp: fallBack + HOUR, value: 2 },
+            ],
+          },
+        ]}
+        timeZone={timeZone}
+        timeFormatter={(time) => time.toISOString()}
+        width={400}
+      />
+    );
+    const proxy = container.querySelector(
+      '[role="group"] [tabindex="0"]'
+    ) as HTMLElement;
+
+    await act(async () => {
+      proxy.focus();
+      fireEvent.keyDown(proxy, { key: 'ArrowRight' });
+    });
+    expect(
+      await screen.findByText(new Date(fallBack).toISOString())
+    ).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.keyDown(proxy, { key: 'ArrowRight' });
+    });
+    expect(
+      await screen.findByText(new Date(fallBack + HOUR).toISOString())
+    ).toBeInTheDocument();
+  };
 
   it('falls back to the viewer time zone for an unknown zone', () => {
     const local = Intl.DateTimeFormat().resolvedOptions().timeZone;

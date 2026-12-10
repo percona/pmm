@@ -10,6 +10,16 @@ export const CHARTS_NUMBER_FORMAT = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 2,
 });
 
+export const CHARTS_TOOLTIP_TIME = {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+} as const;
+
 export const CHART_FOCUS_RING = (theme: Theme) => ({
   borderRadius: `${theme.shape.borderRadiusXs}px`,
   '&:has(:focus-visible)': {
