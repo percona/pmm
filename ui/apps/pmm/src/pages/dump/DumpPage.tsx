@@ -315,7 +315,7 @@ export const DumpPage: FC = () => {
         testId="dump-delete-modal"
         open={isDeleteOpen}
         title={Messages.delete.title(dumpsToDelete.length)}
-        message={Messages.delete.message}
+        message={Messages.delete.message(dumpsToDelete.length)}
         confirmLabel={Messages.delete.confirm(dumpsToDelete.length)}
         warning={
           dumpsToDelete.some(isDumpCreating)

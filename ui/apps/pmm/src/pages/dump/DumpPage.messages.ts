@@ -5,17 +5,17 @@ export const Messages = {
   learnMore: 'Learn more',
   createDataset: 'Create dataset',
   oneExportAtATime:
-    'Another dataset is being created, and PMM Server runs one export at a time, so creating a new one can fail until that export finishes.',
-  loadError: 'Could not load datasets.',
+    'Another dataset is being created. PMM Server runs one export at a time, so wait until it finishes.',
+  loadError: "Couldn't load datasets. Refresh the page to try again.",
   notAvailable: 'N/A',
   emptyTitle: 'No datasets yet',
   emptyDescription:
-    "A dataset is an archive of this server's metrics, and optionally Query Analytics data, for a time window you choose. Percona Support uses it to investigate issues.",
+    'Create a dataset to share metrics and Query Analytics data with Percona Support when they investigate an issue.',
   allServices: 'All services',
   moreServices: (count: number) => `+${count}`,
   encrypted: 'Encrypted',
   encryptedHint:
-    'Opening the archive needs the password set when the dataset was created.',
+    'To open this archive, use the password set when the dataset was created.',
   columns: {
     status: 'Status',
     services: 'Services',
@@ -46,14 +46,16 @@ export const Messages = {
   delete: {
     title: (count: number) =>
       count === 1 ? 'Delete this dataset?' : `Delete ${count} datasets?`,
-    message:
-      "The archives are removed from PMM Server. Copies you already downloaded aren't affected.",
+    message: (count: number) =>
+      count === 1
+        ? "The archive is removed from PMM Server. Copies you already downloaded aren't affected."
+        : "The archives are removed from PMM Server. Copies you already downloaded aren't affected.",
     confirm: (count: number) =>
       count === 1 ? 'Delete dataset' : `Delete ${count} datasets`,
     creatingWarning:
       "Deleting a dataset that is still being created doesn't stop its export.",
-    success: 'Dataset deleted successfully.',
-    multipleSuccess: 'Datasets deleted successfully.',
+    success: 'Dataset deleted',
+    multipleSuccess: 'Datasets deleted',
   },
   logs: {
     title: 'Dataset logs',
@@ -62,7 +64,7 @@ export const Messages = {
     failed: 'Export failed.',
     empty: 'No logs available.',
     loading: 'Loading logs',
-    error: 'Could not load dataset logs.',
+    error: "Couldn't load the dataset logs. Close the logs and try again.",
     close: 'Close',
   },
 };

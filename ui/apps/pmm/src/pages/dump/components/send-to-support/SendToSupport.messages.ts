@@ -10,11 +10,13 @@ export const Messages = {
   user: 'Username',
   password: 'Password',
   directory: 'Directory (optional)',
-  encryptedWarning:
-    'Some of these datasets are encrypted. Share their password with Percona Support in your ticket, never alongside the archive.',
-  required: 'Required field',
+  encryptedWarning: (count: number) =>
+    count === 1
+      ? 'This dataset is encrypted. Share its password with Percona Support in your ticket, never alongside the archive.'
+      : 'Some of these datasets are encrypted. Share their passwords with Percona Support in your ticket, never alongside the archives.',
+  required: 'Fill in this field',
   send: 'Send',
   sending: 'Sending...',
   cancel: 'Cancel',
-  success: 'Datasets were sent to Support.',
+  success: 'Sent to Percona Support',
 };

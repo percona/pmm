@@ -19,7 +19,7 @@ export const Messages = {
   retry: 'Retry',
   startTime: 'Start time',
   endTime: 'End time',
-  exportQan: 'Include Query Analytics (QAN)',
+  exportQan: 'Include Query Analytics (QAN) data',
   exportQanHelp:
     'Adds query examples, which can contain data from your queries.',
   enableEncryption: 'Encrypt the archive',
@@ -31,13 +31,13 @@ export const Messages = {
     "PMM doesn't store this password and can't recover it. Share it with Percona Support in your ticket, separately from the archive.",
   ignoreLoad: 'Export even when PMM Server is busy',
   ignoreLoadHelp:
-    'On by default so the export finishes even on a busy server, though dashboards can slow down meanwhile. Turned off, PMM Server is protected, but the export fails if the server stays busy for about 10 seconds.',
+    'Dashboards may slow down while the export runs. Turn this off to stop the export when PMM Server is busy.',
   create: 'Create dataset',
   creating: 'Creating...',
   cancel: 'Cancel',
   success: 'Dataset creation started. It runs in the background.',
   validation: {
-    validRange: 'Please select a valid time range.',
+    validRange: 'Select a valid time range.',
     futureDate: 'Dates cannot be in the future.',
     servicesRequired: 'Select at least one service.',
     dateRequired: 'Enter a date and time.',

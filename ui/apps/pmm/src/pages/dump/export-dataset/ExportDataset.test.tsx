@@ -113,7 +113,7 @@ describe('ExportDataset', () => {
 
     expect(
       await screen.findByText(
-        'Another dataset is being created, and PMM Server runs one export at a time, so creating a new one can fail until that export finishes.'
+        'Another dataset is being created. PMM Server runs one export at a time, so wait until it finishes.'
       )
     ).toBeVisible();
     await waitFor(() => expect(createButton()).toBeEnabled());
