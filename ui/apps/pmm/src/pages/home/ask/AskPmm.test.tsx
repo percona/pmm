@@ -1,8 +1,15 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TestWrapper } from 'utils/testWrapper';
 import { StreamEvent, TimeWindow, View } from 'types/home.types';
 import { AskPmm, AskRequest, NO_MODEL_TEXT } from './AskPmm';
+import { ASK_SUGGESTIONS } from './PromptBox';
 
 const getAssistantStatus = vi.fn();
 const streamAssistant = vi.fn();
@@ -19,17 +26,8 @@ vi.mock('api/home.stream', () => ({
   streamAssistant: (...args: unknown[]) => streamAssistant(...args),
 }));
 vi.mock('../view/ViewRenderer', () => ({
-  ViewRenderer: ({
-    view,
-    onClearRange,
-  }: {
-    view: { title: string; range?: string };
-    onClearRange?: () => void;
-  }) => (
-    <div>
-      {`rendered ${view.title}${view.range ? ` last ${view.range}` : ''}`}
-      <button onClick={onClearRange}>clear range</button>
-    </div>
+  ViewRenderer: ({ view }: { view: { title: string } }) => (
+    <div>{`rendered ${view.title}`}</div>
   ),
 }));
 
@@ -100,6 +98,47 @@ describe('AskPmm', () => {
     expect(screen.queryByLabelText('Ask PMM')).not.toBeInTheDocument();
   });
 
+  it('shows the card header and the suggestions before anything is asked', async () => {
+    getAssistantStatus.mockResolvedValue(true);
+    renderAsk();
+
+    expect(
+      await screen.findByText('AI · answers with live data')
+    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Ask PMM' })).toBeVisible();
+    for (const suggestion of ASK_SUGGESTIONS) {
+      expect(screen.getByText(suggestion)).toBeInTheDocument();
+    }
+  });
+
+  it('asks a suggestion as is', async () => {
+    getAssistantStatus.mockResolvedValue(true);
+    streamAssistant.mockImplementation(async () => {});
+    renderAsk();
+
+    fireEvent.click(await screen.findByText('How are my databases doing?'));
+
+    await waitFor(() => expect(streamAssistant).toHaveBeenCalledTimes(1));
+    expect(streamAssistant.mock.calls[0][0].prompt).toBe(
+      'How are my databases doing?'
+    );
+  });
+
+  it('puts the actions in the answer header and the follow-up in its footer', async () => {
+    getAssistantStatus.mockResolvedValue(true);
+    streamAssistant.mockImplementation(answering(answer('Load')));
+    renderAsk();
+
+    await askPmm('show load');
+
+    const heading = await screen.findByRole('heading', { name: 'Load' });
+    expect(screen.queryByText(ASK_SUGGESTIONS[0])).toBeNull();
+    const card = heading.closest('.MuiPaper-root') as HTMLElement;
+    expect(within(card).getByRole('button', { name: 'Pin' })).toBeVisible();
+    expect(within(card).getByRole('button', { name: 'Share' })).toBeVisible();
+    expect(within(card).getByLabelText('Ask a follow-up')).toBeVisible();
+  });
+
   it('shows the title, the view, the message and the time it was written', async () => {
     getAssistantStatus.mockResolvedValue(true);
     const load = answer('Load', { writtenAt: '2026-01-01T15:02:00' });
@@ -115,7 +154,7 @@ describe('AskPmm', () => {
     expect(await screen.findByText('rendered Load')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Load' })).toBeInTheDocument();
     expect(screen.getByText('Here it is')).toBeInTheDocument();
-    expect(screen.getByText('written at 15:02')).toBeInTheDocument();
+    expect(screen.getByText(/written at 15:02/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pin' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
   });
@@ -139,13 +178,16 @@ describe('AskPmm', () => {
   it('hides the actions on a stopped answer that has no title or blocks', async () => {
     getAssistantStatus.mockResolvedValue(true);
     streamAssistant.mockImplementation(async (_body, onEvent) => {
-      onEvent({ type: 'view', view: { title: 'Half built', blocks: [] } });
+      onEvent({
+        type: 'view',
+        view: { title: '', blocks: [{ id: 'b1', type: 'text', text: 'x' }] },
+      });
       await new Promise(() => {});
     });
     renderAsk();
 
     await askPmm('show load');
-    expect(await screen.findByText('rendered Half built')).toBeInTheDocument();
+    expect(await screen.findByText('rendered')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
 
     expect(screen.queryByRole('button', { name: 'Pin' })).toBeNull();
@@ -230,12 +272,10 @@ describe('AskPmm', () => {
     renderAsk();
 
     await askPmm('q');
-    expect(
-      await screen.findByText('rendered Load last 15m')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Last 15m')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'clear range' }));
-    expect(screen.getByText('rendered Load')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear range' }));
+    expect(screen.queryByText('Last 15m')).toBeNull();
 
     streamAssistant.mockImplementationOnce(async () => {});
     followUp('more');

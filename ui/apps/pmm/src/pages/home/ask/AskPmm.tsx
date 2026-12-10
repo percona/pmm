@@ -1,8 +1,13 @@
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { alpha } from '@mui/material/styles';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
+import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined';
 import {
   useAssistantStatus,
   usePinView,
@@ -11,10 +16,8 @@ import {
 import { TimeWindow, View } from 'types/home.types';
 import { formatWrittenAt, isCompleteView } from '../home.utils';
 import { ShareDialog } from '../share/ShareDialog';
-import { ViewRenderer } from '../view/ViewRenderer';
-import { PromptBox } from './PromptBox';
-import { StepList } from './StepList';
-import { stepTitles } from './steps';
+import { AnswerCard } from '../view/AnswerCard';
+import { ASK_SUGGESTIONS, PromptBox } from './PromptBox';
 import { useAssistantStream } from './useAssistantStream';
 
 export interface AskRequest {
@@ -50,18 +53,20 @@ export const AskPmm: FC<AskPmmProps> = ({
   const pin = usePinView();
   const update = useUpdatePin();
   const [pinned, setPinned] = useState<PinnedAnswer | null>(null);
+  const [prompt, setPrompt] = useState('');
   const [sharing, setSharing] = useState(false);
   const handled = useRef<number | null>(null);
 
   const { reset: resetPin } = pin;
   const { reset: resetUpdate } = update;
   const submit = useCallback(
-    (prompt: string) => {
+    (text: string) => {
+      setPrompt(text);
       reset();
       resetPin();
       resetUpdate();
       setPinned(null);
-      ask(prompt, pageRange, refreshWindow());
+      ask(text, pageRange, refreshWindow());
     },
     [reset, resetPin, resetUpdate, ask, pageRange, refreshWindow]
   );
@@ -109,63 +114,96 @@ export const AskPmm: FC<AskPmmProps> = ({
   }
   const saveError = pin.error ?? update.error;
 
-  return (
-    <Stack spacing={2}>
+  const complete = isCompleteView(view) && !running;
+  const hasAnswer = running || !!view || !!message || !!error;
+
+  const actions = complete && (
+    <Stack direction="row" spacing={1}>
+      <Button
+        size="small"
+        variant="outlined"
+        startIcon={<PushPinOutlinedIcon />}
+        disabled={pin.isPending || update.isPending || pinLabel === 'Pinned'}
+        onClick={() => save(view)}
+      >
+        {pinLabel}
+      </Button>
+      <Button
+        size="small"
+        variant="outlined"
+        startIcon={<ShareOutlinedIcon />}
+        onClick={() => setSharing(true)}
+      >
+        Share
+      </Button>
+    </Stack>
+  );
+
+  const footer = complete && (
+    <Stack spacing={1}>
       <PromptBox
-        label="Ask PMM"
-        buttonLabel="Ask"
-        disabled={running}
-        onSubmit={submit}
+        label="Ask a follow-up"
+        buttonLabel="Send"
+        onSubmit={(followUp) => {
+          resetPin();
+          resetUpdate();
+          setPrompt(followUp);
+          ask(followUp, pageRange, refreshWindow());
+        }}
       />
-      {(running || steps.length > 0) && (
-        <StepList
-          steps={steps}
-          titles={stepTitles(view?.blocks)}
-          running={running}
-          onStop={stop}
+      {saveError && <Alert severity="error">{saveError.message}</Alert>}
+    </Stack>
+  );
+
+  return (
+    <Paper
+      variant="outlined"
+      sx={(theme) => ({
+        borderColor: 'primary.main',
+        bgcolor: alpha(theme.palette.primary.main, 0.04),
+        borderRadius: 3,
+        p: 2,
+      })}
+    >
+      <Stack spacing={2}>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <AutoAwesomeIcon sx={{ color: 'primary.main' }} />
+          <Typography variant="h6" component="h2">
+            Ask PMM
+          </Typography>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ ml: 'auto !important' }}
+          >
+            AI · answers with live data
+          </Typography>
+        </Stack>
+        <PromptBox
+          label="Ask PMM"
+          buttonLabel="Ask"
+          placeholder="Ask about your databases…"
+          suggestions={status === 'idle' && !view ? ASK_SUGGESTIONS : undefined}
+          disabled={running}
+          onSubmit={submit}
         />
-      )}
-      {view && (
-        <Stack spacing={1}>
-          {view.title && <Typography variant="h3">{view.title}</Typography>}
-          <ViewRenderer view={view} window={window} onClearRange={clearRange} />
-        </Stack>
-      )}
-      {message && <Typography variant="body2">{message}</Typography>}
-      {error && <Alert severity="error">{error}</Alert>}
-      {isCompleteView(view) && !running && (
-        <Stack spacing={1}>
-          {formatWrittenAt(view.writtenAt) && (
-            <Typography variant="caption" color="text.secondary">
-              {formatWrittenAt(view.writtenAt)}
-            </Typography>
-          )}
-          <PromptBox
-            label="Ask a follow-up"
-            buttonLabel="Send"
-            onSubmit={(prompt) => {
-              resetPin();
-              resetUpdate();
-              ask(prompt, pageRange, refreshWindow());
-            }}
+        {hasAnswer && (
+          <AnswerCard
+            view={view}
+            window={window}
+            prompt={prompt}
+            running={running}
+            steps={steps}
+            onStop={stop}
+            message={message}
+            error={error}
+            meta={view ? formatWrittenAt(view.writtenAt) : undefined}
+            onClearRange={clearRange}
+            actions={actions || undefined}
+            footer={footer || undefined}
           />
-          <Stack direction="row" spacing={1}>
-            <Button
-              variant="outlined"
-              disabled={
-                pin.isPending || update.isPending || pinLabel === 'Pinned'
-              }
-              onClick={() => save(view)}
-            >
-              {pinLabel}
-            </Button>
-            <Button variant="outlined" onClick={() => setSharing(true)}>
-              Share
-            </Button>
-          </Stack>
-          {saveError && <Alert severity="error">{saveError.message}</Alert>}
-        </Stack>
-      )}
+        )}
+      </Stack>
       {sharing && isCompleteView(view) && (
         <ShareDialog
           spec={view}
@@ -173,6 +211,6 @@ export const AskPmm: FC<AskPmmProps> = ({
           onClose={() => setSharing(false)}
         />
       )}
-    </Stack>
+    </Paper>
   );
 };
