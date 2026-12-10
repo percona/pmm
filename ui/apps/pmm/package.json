@@ -29,6 +29,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@mui/icons-material": "^7.3.7",
     "@mui/material": "^7.3.7",
+    "@mui/utils": "^7.3.7",
     "@mui/x-date-pickers": "^7.5.0",
     "@percona/peak-ui": "1.0.32",
     "@pmm-extensions/api": "workspace:*",
