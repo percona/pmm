@@ -21,7 +21,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -122,9 +121,11 @@ func TestGuide(t *testing.T) {
 	assert.Equal(t, "team=pmm,repo=percona/pmm", s.Env["OTEL_RESOURCE_ATTRIBUTES"])
 	assert.Equal(t, "Authorization=Bearer glsa_1", s.Env["OTEL_EXPORTER_OTLP_HEADERS"])
 	assert.Contains(t, s.Prompt, "CREATE ROLE agent_team_claude")
-	assert.True(t, strings.HasSuffix(s.Dashboard, "var-agent=team-claude"))
+	assert.Equal(t, "https://pmm.example/graph/d/claude-code-usage?var-service=team-claude", s.Dashboard)
+	assert.Contains(t, s.Prompt, "in the Coding agents dashboard")
 
 	s = guide(guideParams{agent: "bot", harness: "openai-sdk", gatewayURL: "https://gw", pmmURL: "https://p"})
 	assert.Equal(t, "https://gw/v1", s.Env["OPENAI_BASE_URL"])
 	assert.NotContains(t, s.Env, "OTEL_RESOURCE_ATTRIBUTES")
+	assert.Equal(t, "https://p/graph/d/ai-agent-details?var-agent=bot", s.Dashboard)
 }

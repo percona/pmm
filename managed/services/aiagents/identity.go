@@ -303,6 +303,7 @@ type authzServer struct {
 	ttl        int
 	ensureKey  func(ctx context.Context, agent string) (string, error)
 	audit      auditFunc
+	event      func(name, body string, attrs map[string]string)
 	now        func() time.Time
 	jwks       *jwksCache
 	l          *logrus.Entry
@@ -353,6 +354,7 @@ func (s *Service) authz() *authzServer {
 		ttl:        wagTokenTTL(),
 		ensureKey:  s.ensureKey,
 		audit:      s.audit,
+		event:      s.event,
 		now:        time.Now,
 		jwks:       platformKeys,
 		l:          s.l,
@@ -400,6 +402,11 @@ func (a *authzServer) token(ctx context.Context, form url.Values) (*TokenRespons
 	}
 	a.l.WithFields(logrus.Fields{"iss": claims.Issuer, "sub": claims.Subject, "jti": claims.ID}).
 		Infof("Gateway access for %s as %s.", ident.Agent, claims.Subject)
+	if a.event != nil {
+		a.event("identity.token", fmt.Sprintf("access for %s as %s", ident.Agent, claims.Subject), map[string]string{
+			"agent": ident.Agent, "iss": claims.Issuer, "sub": claims.Subject, "jti": claims.ID,
+		})
+	}
 	return &TokenResponse{
 		AccessToken: key,
 		TokenType:   "Bearer",

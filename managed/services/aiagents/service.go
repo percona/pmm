@@ -34,11 +34,13 @@ import (
 )
 
 const (
-	gatewaySetting   = "gateway"
-	modeBuiltin      = "builtin"
-	modeExternal     = "external"
-	reconcileEvery   = 5 * time.Minute
-	keyRetryInterval = 10 * time.Second
+	gatewaySetting      = "gateway"
+	modeBuiltin         = "builtin"
+	modeExternal        = "external"
+	reconcileEvery      = 5 * time.Minute
+	keyRetryInterval    = 10 * time.Second
+	eventWriteTimeout   = 10 * time.Second
+	auditEventDetailMax = 1000
 )
 
 // Grafana is what the service needs from PMM's Grafana: who calls, and tokens for agents' telemetry.
@@ -258,4 +260,23 @@ func (s *Service) audit(actor, agent, action, tool, result string, detail any) {
 	if err := models.InsertAIAgentAudit(s.db.Querier, e); err != nil {
 		s.l.Warnf("Failed to write the audit log: %v.", err)
 	}
+	body := actor + " " + action
+	if tool != "" {
+		body += " " + tool
+	}
+	if len(d) > auditEventDetailMax {
+		d = d[:auditEventDetailMax]
+	}
+	s.event("agent.audit", body+" for "+agent+": "+result, map[string]string{
+		"agent": agent, "action": action, "tool": tool, "result": result, "actor": actor, "detail": d,
+	})
+}
+
+// event writes a telemetry event without holding up the request that caused it.
+func (s *Service) event(name, body string, attrs map[string]string) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), eventWriteTimeout)
+		defer cancel()
+		s.emitEvent(ctx, name, body, attrs)
+	}()
 }

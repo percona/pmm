@@ -100,6 +100,10 @@ func guide(p guideParams) *Setup {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
+	dashboard, dashboardName := "/graph/d/ai-agent-details?var-agent="+p.agent, "Agent details"
+	if p.harness == "claude-code" {
+		dashboard, dashboardName = "/graph/d/claude-code-usage?var-service="+p.agent, "Coding agents"
+	}
 	lines := []string{
 		fmt.Sprintf("Connect the AI agent `%s` (%s) to Percona Monitoring and Management (PMM).", p.agent, harness),
 		"",
@@ -118,14 +122,14 @@ func guide(p guideParams) *Setup {
 		fmt.Sprintf("5. Give the agent its own database user, for example `CREATE ROLE %s LOGIN PASSWORD '...'` with only the "+
 			"grants it needs. When an admin blocks the agent in PMM, PMM disables this user.", role),
 		fmt.Sprintf("6. Check: `curl -s -H \"Authorization: Bearer $%s\" %s/v1/models` lists the model, and after "+
-			"the first task the agent `%s` shows data in PMM > AI > Agents and in the AI Agent Details dashboard.",
-			keyVar, p.gatewayURL, p.agent),
+			"the first task the agent `%s` shows data in PMM > AI agents > Agents and in the %s dashboard.",
+			keyVar, p.gatewayURL, p.agent, dashboardName),
 	)
 	return &Setup{
 		Agent:     p.agent,
 		Harness:   p.harness,
 		Env:       env,
 		Prompt:    strings.Join(lines, "\n"),
-		Dashboard: p.pmmURL + "/graph/d/ai-agent-details?var-agent=" + p.agent,
+		Dashboard: p.pmmURL + dashboard,
 	}
 }
