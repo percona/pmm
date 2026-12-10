@@ -43,6 +43,25 @@ export function isCompleteView(view: View | null): view is View {
   return !!view && view.title.trim() !== '' && view.blocks.length > 0;
 }
 
+// How long ago since was, as '12 min', '3 h' or '3 d'; empty when since is not a date.
+export function formatAgo(since: string, now: Date): string {
+  const date = new Date(since);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60000);
+  if (minutes < 1) {
+    return 'just now';
+  }
+  if (minutes < 60) {
+    return `${minutes} min`;
+  }
+  if (minutes < 24 * 60) {
+    return `${Math.floor(minutes / 60)} h`;
+  }
+  return `${Math.floor(minutes / (24 * 60))} d`;
+}
+
 export function formatWrittenAt(writtenAt?: string): string {
   if (!writtenAt) {
     return '';

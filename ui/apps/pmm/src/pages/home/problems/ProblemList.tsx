@@ -1,15 +1,19 @@
-import { FC } from 'react';
+import { FC, useState } from 'react';
+import AutoAwesome from '@mui/icons-material/AutoAwesome';
+import OpenInNew from '@mui/icons-material/OpenInNew';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import Link from '@mui/material/Link';
+import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { Chip, EmptyState } from '@percona/peak-ui';
 import { Problem } from 'types/home.types';
+import { formatAgo } from '../home.utils';
 
 interface ProblemListProps {
   problems: Problem[];
   onAsk?: (prompt: string) => void;
+  collapseAfter?: number;
 }
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -31,67 +35,101 @@ const severityColor = (severity: string) => {
   }
 };
 
-const formatSince = (since: string) => {
-  const date = new Date(since);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
-};
+export const ProblemList: FC<ProblemListProps> = ({
+  problems,
+  onAsk,
+  collapseAfter,
+}) => {
+  const [expanded, setExpanded] = useState(false);
 
-export const ProblemList: FC<ProblemListProps> = ({ problems, onAsk }) => {
   if (problems.length === 0) {
-    return (
-      <Typography variant="body2" color="text.secondary">
-        Nothing needs attention
-      </Typography>
-    );
+    return <EmptyState size="small" title="Nothing needs attention" />;
   }
+
+  const collapsible =
+    collapseAfter !== undefined && problems.length > collapseAfter;
+  const shown =
+    collapsible && !expanded ? problems.slice(0, collapseAfter) : problems;
+  const now = new Date();
 
   return (
     <Stack divider={<Box sx={{ borderTop: 1, borderColor: 'divider' }} />}>
-      {problems.map((problem, i) => {
+      {shown.map((problem, i) => {
         const where = problem.service || problem.node;
+        const color = severityColor(problem.severity);
         return (
           <Stack
             key={i}
             direction="row"
-            spacing={2}
+            spacing={1.5}
             alignItems="center"
-            useFlexGap
-            flexWrap="wrap"
-            sx={{ py: 1 }}
+            sx={{ py: 1, pr: 1 }}
           >
-            <Chip
-              size="small"
-              label={problem.severity}
-              color={severityColor(problem.severity)}
+            <Box
+              sx={(theme) => ({
+                alignSelf: 'stretch',
+                width: 3,
+                borderRadius: 1,
+                bgcolor: theme.palette[color].main,
+              })}
             />
+            <Chip size="small" label={problem.severity} color={color} />
             <Typography variant="body2" sx={{ fontWeight: 500 }}>
               {where}
             </Typography>
-            <Typography variant="body2" sx={{ flex: 1 }}>
+            <Typography
+              variant="body2"
+              noWrap
+              title={problem.what}
+              sx={{ flex: 1, minWidth: 0 }}
+            >
               {problem.what}
             </Typography>
             <Typography variant="caption" color="text.secondary">
               {SOURCE_LABELS[problem.source] ?? problem.source}
             </Typography>
             {problem.since && (
-              <Typography variant="caption" color="text.secondary">
-                {`since ${formatSince(problem.since)}`}
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                title={new Date(problem.since).toLocaleString()}
+              >
+                {formatAgo(problem.since, now)}
               </Typography>
             )}
-            {problem.url && <Link href={problem.url}>Open</Link>}
+            {problem.url && (
+              <IconButton
+                size="small"
+                component="a"
+                href={problem.url}
+                aria-label="Open in PMM"
+              >
+                <OpenInNew fontSize="small" />
+              </IconButton>
+            )}
             {onAsk && (
               <Button
                 size="small"
+                startIcon={<AutoAwesome />}
                 onClick={() =>
                   onAsk(`Investigate: ${problem.what} on ${where}`)
                 }
               >
-                Ask about this
+                Ask
               </Button>
             )}
           </Stack>
         );
       })}
+      {collapsible && (
+        <Box sx={{ py: 0.5 }}>
+          <Button size="small" onClick={() => setExpanded(!expanded)}>
+            {expanded
+              ? 'Show less'
+              : `Show ${problems.length - collapseAfter} more`}
+          </Button>
+        </Box>
+      )}
     </Stack>
   );
 };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { View } from 'types/home.types';
 import {
+  formatAgo,
   formatValue,
   isCompleteView,
   ownRange,
@@ -118,6 +119,20 @@ describe('qanServiceUrl', () => {
     expect(url).toContain('to=1700003600000');
     expect(url).not.toContain('filter_by');
     expect(url).not.toContain('query_selected');
+  });
+});
+
+describe('formatAgo', () => {
+  const now = new Date('2026-12-04T12:00:00Z');
+
+  it.each([
+    ['2026-12-04T11:48:00Z', '12 min'],
+    ['2026-12-04T09:00:00Z', '3 h'],
+    ['2026-12-01T12:00:00Z', '3 d'],
+    ['2026-12-04T11:59:30Z', 'just now'],
+    ['bad', ''],
+  ])('formats %s as %s', (since, expected) => {
+    expect(formatAgo(since, now)).toBe(expected);
   });
 });
 

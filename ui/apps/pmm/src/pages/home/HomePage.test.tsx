@@ -102,9 +102,7 @@ describe('HomePage', () => {
     streamAssistant.mockImplementation(async () => {});
     renderHome('/home?range=6h');
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Ask about this' })
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask' }));
 
     await waitFor(() => expect(streamAssistant).toHaveBeenCalledTimes(1));
     const body = streamAssistant.mock.calls[0][0];
@@ -133,7 +131,11 @@ describe('HomePage', () => {
     fireEvent.change(await screen.findByLabelText('Ask PMM'), {
       target: { value: 'show load' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    fireEvent.click(
+      screen
+        .getAllByRole('button', { name: 'Ask' })
+        .find((button) => button.getAttribute('type') === 'submit')!
+    );
 
     await waitFor(() =>
       expect(drawn.some((d) => d.title === 'Answer')).toBe(true)
