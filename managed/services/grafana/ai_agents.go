@@ -62,3 +62,20 @@ func (c *Client) CreateViewerToken(ctx context.Context, accountName string, auth
 	}
 	return token.Key, nil
 }
+
+// DeleteServiceAccountByName deletes the service account with the given name, and so all its tokens. An account that
+// does not exist is not an error.
+func (c *Client) DeleteServiceAccountByName(ctx context.Context, accountName string, authHeaders http.Header) error {
+	var found serviceAccountSearch
+	query := url.Values{"query": []string{accountName}}.Encode()
+	err := c.do(ctx, http.MethodGet, "/api/serviceaccounts/search", query, authHeaders, nil, &found)
+	if err != nil {
+		return err
+	}
+	for _, sa := range found.ServiceAccounts {
+		if sa.Name == accountName {
+			return c.deleteServiceAccount(ctx, sa.ID, authHeaders)
+		}
+	}
+	return nil
+}
