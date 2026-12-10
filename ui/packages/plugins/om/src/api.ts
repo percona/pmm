@@ -67,8 +67,16 @@ export class OmApiError extends Error {
  * bare same-origin fetch is both smaller and the only one that leaves the wire shape
  * alone.
  */
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${OM_BASE}${path}`, {
+export function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return fetchJson<T>(`${OM_BASE}${path}`, init);
+}
+
+/** A same-origin JSON request, failing with the status and the server's message. */
+export async function fetchJson<T>(
+  url: string,
+  init?: RequestInit
+): Promise<T> {
+  const response = await fetch(url, {
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     ...init,
@@ -82,6 +90,20 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new OmApiError(
       response.status,
       body?.message ?? `Request failed with ${response.status}`
+    );
+  }
+  return (await response.json()) as T;
+}
+
+/** One read from Grafana's API, which the shell serves under `/graph`. */
+export async function grafanaRequest<T>(path: string): Promise<T> {
+  const response = await fetch(`/graph/api${path}`, {
+    credentials: 'same-origin',
+  });
+  if (!response.ok) {
+    throw new OmApiError(
+      response.status,
+      `Request failed with ${response.status}`
     );
   }
   return (await response.json()) as T;

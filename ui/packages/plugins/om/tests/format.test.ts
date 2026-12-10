@@ -21,6 +21,9 @@ import {
   formatCompactDuration,
   formatRunDuration,
   pluralize,
+  formatBytes,
+  formatCompactNumber,
+  formatMillis,
 } from '../src/format';
 
 describe('formatCompactDuration', () => {
@@ -96,5 +99,36 @@ describe('pluralize', () => {
 
   it('takes an irregular plural', () => {
     expect(pluralize(3, 'entry', 'entries')).toBe('entries');
+  });
+});
+
+describe('formatCompactNumber', () => {
+  it.each([
+    [465, '465'],
+    [3100, '3.1K'],
+    [1_250_000, '1.3M'],
+  ])('reads %d as %s', (value, expected) => {
+    expect(formatCompactNumber(value)).toBe(expected);
+  });
+});
+
+describe('formatBytes', () => {
+  it.each([
+    [512, '512 B'],
+    [61 * 1024 ** 3, '61 GiB'],
+    [1.6 * 1024 ** 4, '1.6 TiB'],
+    [-5, '0 B'],
+  ])('reads %d as %s', (value, expected) => {
+    expect(formatBytes(value)).toBe(expected);
+  });
+});
+
+describe('formatMillis', () => {
+  it.each([
+    [31.2, '31 ms'],
+    [6.14, '6.1 ms'],
+    [0.185, '0.2 ms'],
+  ])('reads %d as %s', (value, expected) => {
+    expect(formatMillis(value)).toBe(expected);
   });
 });

@@ -44,8 +44,10 @@ const ERROR_TEXT =
  * message added to one of these files still fails.
  */
 const STATUS_RED: Record<string, number> = {
-  // "N down"
-  'FleetClustersTab.tsx': 2,
+  // a cluster's "N down" beside its members
+  'cluster-details/components/members-table/MembersSummary.tsx': 1,
+  // a cluster's members count while one of them is down
+  'fleet-clusters-tab/components/cluster-members-cell/ClusterMembersCell.tsx': 1,
   // "N down", a service's "failing 3h", and its failure's short reason
   'FleetServicesTab.tsx': 3,
   // "N cannot be scanned", a failing node's row
