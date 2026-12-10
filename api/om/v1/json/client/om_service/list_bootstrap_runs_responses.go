@@ -418,10 +418,7 @@ ListBootstrapRunsOKBody ListBootstrapRunsResponse returns the bootstrap run hist
 swagger:model ListBootstrapRunsOKBody
 */
 type ListBootstrapRunsOKBody struct {
-	// Each run in the same full shape GetBootstrapRun answers with, not a
-	// trimmed summary -- PMM Extensions' own GET /runs already returns every host's steps
-	// per row (see bootstrapRunToProto's doc comment), so there is no cheaper
-	// shape to ask it for.
+	// The runs, each in the full shape GetBootstrapRun returns.
 	Runs []*ListBootstrapRunsOKBodyRunsItems0 `json:"runs"`
 }
 
@@ -528,30 +525,25 @@ func (o *ListBootstrapRunsOKBody) UnmarshalBinary(b []byte) error {
 }
 
 /*
-ListBootstrapRunsOKBodyRunsItems0 GetBootstrapRunResponse is one run, in full, as of this call.
-//
-// A thin proxy onto PMM Extensions' om_bootstrap GET /runs/{id}, which reconciles the
-// run's in-flight dispatches before answering -- so polling this is enough to
-// see a step's real outcome, not a stale snapshot.
+ListBootstrapRunsOKBodyRunsItems0 GetBootstrapRunResponse is one bootstrap run in full, with in-flight steps reconciled as of this
+// call.
 swagger:model ListBootstrapRunsOKBodyRunsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0 struct {
 	// run id
 	RunID string `json:"run_id,omitempty"`
 
-	// "running", "succeeded", "failed", or "rolled_back" -- PMM Extensions' own
-	// BootstrapRunStatus values, passed through verbatim.
+	// The run's status: "running", "succeeded", "failed" or "rolled_back".
 	Status string `json:"status,omitempty"`
 
 	// Every host's progress, in the order the run was created with.
 	Hosts []*ListBootstrapRunsOKBodyRunsItems0HostsItems0 `json:"hosts"`
 
-	// The run-level steps (rs.initiate, creating PMM's monitoring user) -- see
-	// BootstrapStep's own doc comment for why these share its shape.
+	// The run-level steps, such as rs.initiate and creating PMM's monitoring user.
 	RunSteps []*ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 `json:"run_steps"`
 
-	// Set when the run itself failed outside any single step -- e.g. PMM Extensions
-	// rejected the request before planning anything.
+	// Set when the run failed outside any single step, e.g. when PMM Extensions rejected the request
+	// before planning.
 	Error *string `json:"error,omitempty"`
 
 	// The replica set this run is building.
@@ -564,24 +556,19 @@ type ListBootstrapRunsOKBodyRunsItems0 struct {
 	// Format: date-time
 	StartedAt strfmt.DateTime `json:"started_at,omitempty"`
 
-	// When this run reached a terminal status. Unset while it is still going.
+	// When this run reached a terminal status, unset while it is still going.
 	// Format: date-time
 	FinishedAt *strfmt.DateTime `json:"finished_at,omitempty"`
 
-	// The monitoring environment this run's service will be (or was) labelled
-	// with, from TriggerHostBootstrapRequest.environment. Unset means the caller
-	// left it blank, or triggered this run before PMM tracked the field at all.
+	// The environment label for this run's service, from TriggerHostBootstrapRequest.environment;
+	// unset when none was given.
 	Environment *string `json:"environment,omitempty"`
 
 	// The cluster this run's service will be (or was) labelled with, same terms
 	// as `environment`.
 	Cluster *string `json:"cluster,omitempty"`
 
-	// Whether an operator has asked this run to stop -- see CancelBootstrapRun.
-	// Once set, PMM's own stepper rolls back every host, the same as a step that
-	// exhausted its retries (bootstrap_decision.go's runNeedsRollback), so a
-	// caller can show a run as "aborting" rather than simply "running" while
-	// that rollback is still in flight.
+	// Whether CancelBootstrapRun asked this run to stop, after which every host is rolled back.
 	CancelRequested bool `json:"cancel_requested,omitempty"`
 }
 
@@ -794,9 +781,8 @@ type ListBootstrapRunsOKBodyRunsItems0HostsItems0 struct {
 	// This host's own install steps, in the order they run.
 	Steps []*ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0 `json:"steps"`
 
-	// This host's teardown steps, planned up front alongside `steps` -- see
-	// om_bootstrap's own HostBootstrapState doc comment. Every entry stays
-	// "pending" unless the run actually rolls this host back.
+	// This host's teardown steps, planned up front and left "pending" unless the run rolls this host
+	// back.
 	RollbackSteps []*ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 `json:"rollback_steps"`
 
 	// This host's post-install steps, ending with PMM's own confirm_monitoring.
@@ -1034,21 +1020,15 @@ func (o *ListBootstrapRunsOKBodyRunsItems0HostsItems0) UnmarshalBinary(b []byte)
 }
 
 /*
-ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 BootstrapStep is one step's progress -- a host's own, one of its rollback
-// steps, or one of the run's run-level steps. One shape for all three, the
-// same way om_bootstrap's own StepRecord is (see its doc comment): none of
-// the three contexts needs a field the others don't.
+ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the
+// run-level steps.
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 struct {
-	// The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
-	// fixed enum -- the step list itself is per-strategy (only "packages" exists
-	// yet) and per-spec, so a reader renders whatever names actually came back.
+	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
-	// StepStatus values, passed through verbatim rather than re-enumerated here,
-	// since this proto has no logic of its own to gate on them.
+	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -1088,21 +1068,15 @@ func (o *ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0) Unmars
 }
 
 /*
-ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 BootstrapStep is one step's progress -- a host's own, one of its rollback
-// steps, or one of the run's run-level steps. One shape for all three, the
-// same way om_bootstrap's own StepRecord is (see its doc comment): none of
-// the three contexts needs a field the others don't.
+ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the
+// run-level steps.
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 struct {
-	// The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
-	// fixed enum -- the step list itself is per-strategy (only "packages" exists
-	// yet) and per-spec, so a reader renders whatever names actually came back.
+	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
-	// StepStatus values, passed through verbatim rather than re-enumerated here,
-	// since this proto has no logic of its own to gate on them.
+	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -1142,21 +1116,15 @@ func (o *ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0) Unmars
 }
 
 /*
-ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0 BootstrapStep is one step's progress -- a host's own, one of its rollback
-// steps, or one of the run's run-level steps. One shape for all three, the
-// same way om_bootstrap's own StepRecord is (see its doc comment): none of
-// the three contexts needs a field the others don't.
+ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0 BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the
+// run-level steps.
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0 struct {
-	// The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
-	// fixed enum -- the step list itself is per-strategy (only "packages" exists
-	// yet) and per-spec, so a reader renders whatever names actually came back.
+	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
-	// StepStatus values, passed through verbatim rather than re-enumerated here,
-	// since this proto has no logic of its own to gate on them.
+	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.
@@ -1196,21 +1164,15 @@ func (o *ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0) UnmarshalBinar
 }
 
 /*
-ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 BootstrapStep is one step's progress -- a host's own, one of its rollback
-// steps, or one of the run's run-level steps. One shape for all three, the
-// same way om_bootstrap's own StepRecord is (see its doc comment): none of
-// the three contexts needs a field the others don't.
+ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the
+// run-level steps.
 swagger:model ListBootstrapRunsOKBodyRunsItems0RunStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 struct {
-	// The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
-	// fixed enum -- the step list itself is per-strategy (only "packages" exists
-	// yet) and per-spec, so a reader renders whatever names actually came back.
+	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
 	Name string `json:"name,omitempty"`
 
-	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
-	// StepStatus values, passed through verbatim rather than re-enumerated here,
-	// since this proto has no logic of its own to gate on them.
+	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
 	Status string `json:"status,omitempty"`
 
 	// A human-readable outcome, set once the step reaches a terminal status.

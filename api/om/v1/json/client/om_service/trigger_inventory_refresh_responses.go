@@ -190,16 +190,8 @@ TriggerInventoryRefreshBody TriggerInventoryRefreshRequest is the request for Tr
 swagger:model TriggerInventoryRefreshBody
 */
 type TriggerInventoryRefreshBody struct {
-	// The hosts to refresh, by PMM node ID. Empty refreshes the whole estate.
-	//
-	// Plural on purpose: PMM's node ID is also OM's key, so ids pass through
-	// untranslated, and one host is a list of one. A surface taking a single id where
-	// the app takes a list would be a translation step in disguise.
-	//
-	// Bounded because a refresh dispatches a Nomad job per host: the empty list already
-	// means "the whole estate", so a caller naming hosts individually is naming a few,
-	// and an unbounded list is only reachable by accident. An empty string is rejected
-	// rather than forwarded, where it would read as a node ID that matches nothing.
+	// The hosts to refresh, by PMM node ID, at most 1000 and none empty; an empty list refreshes the
+	// whole estate.
 	NodeIds []string `json:"node_ids"`
 }
 
@@ -460,37 +452,22 @@ func (o *TriggerInventoryRefreshDefaultBodyDetailsItems0) UnmarshalBinary(b []by
 }
 
 /*
-TriggerInventoryRefreshOKBody TriggerInventoryRefreshResponse acknowledges an accepted refresh.
-//
-// Accepted, not finished. A refresh dispatches a Nomad job per host and takes tens of
-// seconds, unlike PMM's own collection pass, which never probes and completes in
-// milliseconds. Two triggers that different must not look alike to a caller.
+TriggerInventoryRefreshOKBody TriggerInventoryRefreshResponse acknowledges an accepted refresh, which finishes tens of seconds
+// later.
 swagger:model TriggerInventoryRefreshOKBody
 */
 type TriggerInventoryRefreshOKBody struct {
 	// The run's ID, to follow with GetInventoryRun.
 	RunID string `json:"run_id,omitempty"`
 
-	// RunStatus is how a run ended, for both kinds of run.
+	// RunStatus is how a topology collection run or an inventory refresh ended.
 	//
-	// Shared by the topology collection pass and the inventory refresh deliberately: the two
-	// runs differ in what they do, not in how they finish, and two identical enums would
-	// invite them to drift apart for no reason.
-	//
-	//  - RUN_STATUS_RUNNING: Still going. Not a terminal status.
+	//  - RUN_STATUS_RUNNING: Still going, which is not a terminal status.
 	//  - RUN_STATUS_SUCCESS: Everything it attempted answered.
-	//  - RUN_STATUS_PARTIAL: Some of it did. The counts say which. For an inventory refresh this is the common
-	// steady state rather than an alarm: a row routinely outlives the executor that served
-	// it.
+	//  - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
 	//  - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.
-	//  - RUN_STATUS_SKIPPED: Refused before doing any work, because another refresh already held the hosts it
-	// would have covered. Neither a failure nor a success: it did nothing, deliberately,
-	// and it is recorded so a schedule cannot look like it fired and found nothing.
-	//
-	// Only an inventory refresh reaches this. The collection pass has a single-flight
-	// guard too, but a refusal there never reaches a run row at all -- the RPC answers
-	// Aborted (already running) or FailedPrecondition (not the HA leader) and nothing is
-	// recorded, so this status never applies to it.
+	//  - RUN_STATUS_SKIPPED: Refused without doing any work because another refresh held its hosts; only an inventory
+	// refresh reports it.
 	// Enum: ["RUN_STATUS_UNSPECIFIED","RUN_STATUS_RUNNING","RUN_STATUS_SUCCESS","RUN_STATUS_PARTIAL","RUN_STATUS_FAILED","RUN_STATUS_SKIPPED"]
 	Status *string `json:"status,omitempty"`
 
@@ -498,7 +475,7 @@ type TriggerInventoryRefreshOKBody struct {
 	// Format: date-time
 	StartTime strfmt.DateTime `json:"start_time,omitempty"`
 
-	// The hosts it will refresh. Empty means the whole estate.
+	// The hosts it will refresh, empty for the whole estate.
 	Scope []string `json:"scope"`
 }
 

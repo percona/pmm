@@ -419,11 +419,6 @@ swagger:model UpdateInventoryConfigOKBody
 */
 type UpdateInventoryConfigOKBody struct {
 	// Every field, not only the ones the request named.
-	//
-	// The whole resource, because an Update answers with the resource. It is also the only
-	// honest answer for a nested write: overriding a parent object changes what its
-	// children effectively resolve to, and a response scoped to the submitted keys would
-	// report the parent and leave a stale child beside it.
 	Settings []*UpdateInventoryConfigOKBodySettingsItems0 `json:"settings"`
 }
 
@@ -534,7 +529,7 @@ UpdateInventoryConfigOKBodySettingsItems0 InventorySetting is one of the invento
 swagger:model UpdateInventoryConfigOKBodySettingsItems0
 */
 type UpdateInventoryConfigOKBodySettingsItems0 struct {
-	// The field name. Nested fields arrive `__`-delimited, e.g. SCHEDULE__every.
+	// The field name, with nested fields `__`-delimited, e.g. SCHEDULE__every.
 	Key string `json:"key,omitempty"`
 
 	// The value in effect.
@@ -543,19 +538,10 @@ type UpdateInventoryConfigOKBodySettingsItems0 struct {
 	// What it would be with no override.
 	DefaultValue any `json:"default_value,omitempty"`
 
-	// The field's type, for rendering an input. A string because the app's own schema
-	// names it, so this contract does not get to enumerate the possibilities.
+	// The field's type as the app's schema names it, for rendering an input.
 	Type string `json:"type,omitempty"`
 
 	// SettingReload is how a configuration field may be overridden, if at all.
-	//
-	// Mirrors the app's own three-valued classification rather than collapsing it to
-	// editable/not. NESTED_ONLY is the one that would be lost: the parent object rejects a
-	// whole-object write while its children accept one, so a form that read it as
-	// "not overridable" would refuse to edit a leaf the API would have accepted.
-	//
-	// The distinction a form has to respect: rendering a NOT_OVERRIDABLE field as editable
-	// promises a change the API cannot deliver.
 	//
 	//  - SETTING_RELOAD_HOT: Overridable at runtime; the new value takes effect on the next snapshot refresh.
 	//  - SETTING_RELOAD_NESTED_ONLY: A nested object whose children are overridable, but which rejects being written

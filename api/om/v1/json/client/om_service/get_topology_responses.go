@@ -762,33 +762,22 @@ func (o *GetTopologyOKBodyEnvironmentsItems0) UnmarshalBinary(b []byte) error {
 }
 
 /*
-GetTopologyOKBodyEnvironmentsItems0ClustersItems0 Cluster represents one grouped service inventory: every service PMM's inventory
-// labelled with the same (environment, cluster) or (environment, replication_set), not a
-// reconstructed replica-set or sharded-cluster topology. A sharded cluster here is a flat
-// list of mongos, configsvr and shardsvr rows that share a label -- see ClusterType for
-// the one thing inferred about that shape, and the package comment for what is
-// deliberately not.
+GetTopologyOKBodyEnvironmentsItems0ClustersItems0 Cluster is one group of services sharing the same environment and cluster (or replication_set)
+// labels, not a reconstructed topology.
 swagger:model GetTopologyOKBodyEnvironmentsItems0ClustersItems0
 */
 type GetTopologyOKBodyEnvironmentsItems0ClustersItems0 struct {
-	// Cluster label, unset when its services carry none. Not a stable identity: two
-	// clusters can share this label (a second generation of a sandbox reusing a name), and
-	// `id` is what tells them apart.
+	// Cluster label, unset when its services carry none; `id`, not this, tells clusters apart.
 	Name *string `json:"name,omitempty"`
 
 	// Its services, ordered by name.
 	Services []*GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 `json:"services"`
 
-	// Opaque, server-issued, stable across a rename of `name`. Derived from
-	// (environment, cluster, replication_set) so the same estate group always gets the
-	// same id -- clients must not parse it or assume a derivation.
+	// Opaque ID, the same for the same group across runs; clients must not parse it.
 	ID string `json:"id,omitempty"`
 
-	// ClusterType is the shape buildDocument inferred for one grouped service inventory.
-	//
-	// Inferred, not reconstructed: this package groups services by label and infers a shape
-	// from what is in the group, it does not walk a replica set's own config to build a
-	// member list. See the package comment.
+	// ClusterType is the shape inferred from a group of services that share a label, not read from
+	// the replica-set configuration.
 	//
 	//  - CLUSTER_TYPE_REPLICA_SET: Exactly one replication_set label under this cluster, and no mongos.
 	//  - CLUSTER_TYPE_SHARDED: A mongos is present, or more than one replication_set label shares this cluster
@@ -797,11 +786,7 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0 struct {
 	// Enum: ["CLUSTER_TYPE_UNSPECIFIED","CLUSTER_TYPE_REPLICA_SET","CLUSTER_TYPE_SHARDED","CLUSTER_TYPE_STANDALONE"]
 	Type *string `json:"type,omitempty"`
 
-	// ClusterHealth is a reserved verdict slot, not yet computed by anything.
-	//
-	// UNSPECIFIED is the only value that exists today. It is declared now, alongside the
-	// applyHealth seam in the collector, so a rollup status has a field to land in without a
-	// later schema change -- see the om package's health-pipeline comment.
+	// ClusterHealth is a cluster's health verdict, whose only value is UNSPECIFIED.
 	// Enum: ["CLUSTER_HEALTH_UNSPECIFIED"]
 	Health *string `json:"health,omitempty"`
 }
@@ -1004,21 +989,7 @@ func (o *GetTopologyOKBodyEnvironmentsItems0ClustersItems0) UnmarshalBinary(b []
 }
 
 /*
-GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 TopologyService represents one monitored MongoDB service as the topology document
-// records it.
-//
-// Two conventions for "no value", and they differ on purpose. cpu_usage_percent and
-// connections_free_percent are -1 when not measured, never absent and never 0, because
-// zero CPU is a legitimate reading and a numeric column must keep "idle" and "unknown"
-// apart. replication_lag_seconds and oplog_window_seconds are `optional`, so the key is
-// absent when they do not apply -- a router and a standalone have no replica-set oplog --
-// which is a different statement from -1's "we could not measure it".
-//
-// The optional fields were wrapper messages until the REST contract was checked:
-// protoc-gen-openapiv2 does not mark a wrapper field x-nullable, so the swagger schema
-// and the generated Go client both collapsed to a value type and lost the distinction
-// entirely. `optional` gives x-nullable and a pointer, at the cost of protojson omitting
-// the key rather than emitting an explicit null.
+GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 TopologyService is one monitored MongoDB service as the topology document records it.
 swagger:model GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0
 */
 type GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 struct {
@@ -1031,10 +1002,10 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 struct {
 	// host:port as the replica set itself addresses the member.
 	Endpoint *string `json:"endpoint,omitempty"`
 
-	// PMM's service ID. The join key against VictoriaMetrics.
+	// PMM's service ID, the join key against VictoriaMetrics.
 	ServiceID *string `json:"service_id,omitempty"`
 
-	// Always "mongodb" today.
+	// The service type, always "mongodb".
 	ServiceType *string `json:"service_type,omitempty"`
 
 	// Running server version.
@@ -1052,10 +1023,8 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 struct {
 	// PRIMARY, SECONDARY or ARBITER, or unset where there is no replica-set state.
 	State *string `json:"state,omitempty"`
 
-	// ServiceStatus is whether the exporter reached a service.
-	//
-	// Two values and no third: this is the exporter's reachability, not the server's health.
-	// "we did not look" is UNSPECIFIED, which the collector never emits.
+	// ServiceStatus is whether the exporter reached a service, which is reachability rather than
+	// server health; UNSPECIFIED is never returned.
 	//
 	//  - SERVICE_STATUS_UP: The exporter reached the service.
 	//  - SERVICE_STATUS_DOWN: It did not.
@@ -1068,10 +1037,7 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 struct {
 	// Percentage of free connections, or -1 when not measured.
 	ConnectionsFreePercent float64 `json:"connections_free_percent,omitempty"`
 
-	// ProcessRole is what a mongod or mongos is doing in the deployment.
-	//
-	// Not the same axis as replica-set state: a SHARDSVR can be PRIMARY or SECONDARY. This
-	// is the role the process was started in, which is a property of the deployment's shape.
+	// ProcessRole is the role a mongod or mongos was started in, independent of its replica-set state.
 	//
 	//  - PROCESS_ROLE_MONGOD: A standalone or replica-set member with no sharding role.
 	//  - PROCESS_ROLE_MONGOS: A router.
@@ -1087,31 +1053,23 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0ServicesItems0 struct {
 	// Seconds of history the oplog holds; unset where there is no replica-set oplog.
 	OplogWindowSeconds *float64 `json:"oplog_window_seconds,omitempty"`
 
-	// The MongoDB binary installed on the node, which is not necessarily the one
-	// running. Divergence from `version` is the upgraded-but-not-restarted case. Only
-	// an on-host probe can see it, so this is unset wherever one has not run.
+	// The installed MongoDB version, which differs from `version` after an upgrade without a restart;
+	// unset until an on-host probe has run.
 	InstalledVersion *string `json:"installed_version,omitempty"`
 
-	// The configuration file the running server read. Probe-only.
+	// The configuration file the running server read, set only by an on-host probe.
 	ConfigPath *string `json:"config_path,omitempty"`
 
-	// The command line the running server was started with. Probe-only.
+	// The command line the running server was started with, set only by an on-host probe.
 	Argv *string `json:"argv,omitempty"`
 
-	// When the newest *live* field on this row was observed, unset when every field on it
-	// is either absent or not time-bounded (inventory only, no metric and no probe ever
-	// seen). This is the row's own provenance -- Snapshot.observed_at is the newest across
-	// the whole estate, which cannot tell "this row is current" from "this row is the one
-	// that made the snapshot look fresh". A field's own MergedField.ObservedAt exists
-	// internally; this is the first one exposed on the wire.
+	// When this row's newest time-bounded field was observed, unset when it has none, as on an
+	// inventory-only row.
 	// Format: date-time
 	ObservedAt *strfmt.DateTime `json:"observed_at,omitempty"`
 
-	// When this service was last seen up, to the minute: the newest moment its mongodb_up
-	// read 1 within the 24 hours collection reads metrics over. Set only while status is
-	// DOWN, so a reader can say how long it has been down - from metrics rather than the
-	// scan, because a scan can succeed while mongod is down. Unset while UP, and on a DOWN
-	// service that was not up at any point in those 24 hours.
+	// When a DOWN service was last seen up within the past 24 hours, to the minute; unset while UP or
+	// when it was not up in that window.
 	// Format: date-time
 	LastUpAt *strfmt.DateTime `json:"last_up_at,omitempty"`
 }
@@ -1301,11 +1259,8 @@ type GetTopologyOKBodySnapshot struct {
 	// Format: date-time
 	ObservedAt strfmt.DateTime `json:"observed_at,omitempty"`
 
-	// Whether the document is older than the staleness grace period. Also true, with
-	// observed_at unset and every environment empty, on a genuinely cold estate -- no
-	// collection has completed anywhere yet. That is a startup state, not a statement that
-	// the estate itself is empty; a reader should render it as "collecting" rather than as
-	// an empty result.
+	// Whether the document is older than the staleness grace period, also true with observed_at unset
+	// before any collection has completed.
 	Stale bool `json:"stale,omitempty"`
 
 	// The document schema version.
