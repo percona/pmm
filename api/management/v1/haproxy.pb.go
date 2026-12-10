@@ -7,17 +7,15 @@
 package managementv1
 
 import (
-	reflect "reflect"
-	sync "sync"
-	unsafe "unsafe"
-
 	_ "github.com/envoyproxy/protoc-gen-validate/validate"
-	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
-	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
-
 	common "github.com/percona/pmm/api/common"
 	_ "github.com/percona/pmm/api/extensions/v1"
 	v1 "github.com/percona/pmm/api/inventory/v1"
+	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	reflect "reflect"
+	sync "sync"
+	unsafe "unsafe"
 )
 
 const (
@@ -494,21 +492,18 @@ func file_management_v1_haproxy_proto_rawDescGZIP() []byte {
 	return file_management_v1_haproxy_proto_rawDescData
 }
 
-var (
-	file_management_v1_haproxy_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
-	file_management_v1_haproxy_proto_goTypes  = []any{
-		(*AddHAProxyServiceParams)(nil),    // 0: management.v1.AddHAProxyServiceParams
-		(*UpdateHAProxyServiceParams)(nil), // 1: management.v1.UpdateHAProxyServiceParams
-		(*HAProxyServiceResult)(nil),       // 2: management.v1.HAProxyServiceResult
-		nil,                                // 3: management.v1.AddHAProxyServiceParams.CustomLabelsEntry
-		(*AddNodeParams)(nil),              // 4: management.v1.AddNodeParams
-		MetricsMode(0),                     // 5: management.v1.MetricsMode
-		(*common.StringMap)(nil),           // 6: common.StringMap
-		(*v1.HAProxyService)(nil),          // 7: inventory.v1.HAProxyService
-		(*v1.ExternalExporter)(nil),        // 8: inventory.v1.ExternalExporter
-	}
-)
-
+var file_management_v1_haproxy_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_management_v1_haproxy_proto_goTypes = []any{
+	(*AddHAProxyServiceParams)(nil),    // 0: management.v1.AddHAProxyServiceParams
+	(*UpdateHAProxyServiceParams)(nil), // 1: management.v1.UpdateHAProxyServiceParams
+	(*HAProxyServiceResult)(nil),       // 2: management.v1.HAProxyServiceResult
+	nil,                                // 3: management.v1.AddHAProxyServiceParams.CustomLabelsEntry
+	(*AddNodeParams)(nil),              // 4: management.v1.AddNodeParams
+	(MetricsMode)(0),                   // 5: management.v1.MetricsMode
+	(*common.StringMap)(nil),           // 6: common.StringMap
+	(*v1.HAProxyService)(nil),          // 7: inventory.v1.HAProxyService
+	(*v1.ExternalExporter)(nil),        // 8: inventory.v1.ExternalExporter
+}
 var file_management_v1_haproxy_proto_depIdxs = []int32{
 	4, // 0: management.v1.AddHAProxyServiceParams.add_node:type_name -> management.v1.AddNodeParams
 	3, // 1: management.v1.AddHAProxyServiceParams.custom_labels:type_name -> management.v1.AddHAProxyServiceParams.CustomLabelsEntry

@@ -40,37 +40,14 @@ func ClearOmBootstrapAdminPassword(q *reform.Querier, runID string) error {
 	return nil
 }
 
-// DeleteOmBootstrapSecret removes a run's stored secret, if it has one.
-func DeleteOmBootstrapSecret(q *reform.Querier, runID string) error {
-	_, err := q.DeleteFrom(OmBootstrapSecretTable, "WHERE run_id = $1", runID)
+// RebindOmBootstrapSecretRun moves a staged secret from one run id to another, so an install
+// operation that stored it under its own id hands it to the run its executor later created.
+func RebindOmBootstrapSecretRun(q *reform.Querier, fromRunID, toRunID string) error {
+	_, err := q.Exec("UPDATE om_bootstrap_secrets SET run_id = $1 WHERE run_id = $2", toRunID, fromRunID)
 	if err != nil {
-		return fmt.Errorf("failed to delete OM bootstrap secret: %w", err)
+		return fmt.Errorf("failed to rebind OM bootstrap secret: %w", err)
 	}
 	return nil
-}
-
-// FindOmBootstrapSecretRunIDs returns the ID of every run that has a stored secret, without decrypting any.
-func FindOmBootstrapSecretRunIDs(q *reform.Querier) ([]string, error) {
-	rows, err := q.Query("SELECT run_id FROM om_bootstrap_secrets ORDER BY run_id")
-	if err != nil {
-		return nil, fmt.Errorf("failed to select OM bootstrap secret run IDs: %w", err)
-	}
-	defer rows.Close() //nolint:errcheck
-
-	var runIDs []string
-	for rows.Next() {
-		var runID string
-		err = rows.Scan(&runID)
-		if err != nil {
-			return nil, fmt.Errorf("failed to scan OM bootstrap secret run ID: %w", err)
-		}
-		runIDs = append(runIDs, runID)
-	}
-	err = rows.Err()
-	if err != nil {
-		return nil, fmt.Errorf("failed to select OM bootstrap secret run IDs: %w", err)
-	}
-	return runIDs, nil
 }
 
 // FindOmBootstrapSecretByRunID returns one run's stored secret, decrypted, or ErrNotFound.

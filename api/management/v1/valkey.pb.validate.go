@@ -62,6 +62,7 @@ func (m *AddValkeyServiceParams) validate(all bool) error {
 	var errors []error
 
 	if m.GetNodeId() != "" {
+
 		if utf8.RuneCountInString(m.GetNodeId()) < 1 {
 			err := AddValkeyServiceParamsValidationError{
 				field:  "NodeId",
@@ -72,9 +73,11 @@ func (m *AddValkeyServiceParams) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
+
 	}
 
 	if m.GetNodeName() != "" {
+
 		if utf8.RuneCountInString(m.GetNodeName()) < 1 {
 			err := AddValkeyServiceParamsValidationError{
 				field:  "NodeName",
@@ -85,6 +88,7 @@ func (m *AddValkeyServiceParams) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
+
 	}
 
 	if all {
@@ -374,6 +378,7 @@ func (m *UpdateValkeyServiceParams) validate(all bool) error {
 	}
 
 	if m.Port != nil {
+
 		if m.GetPort() >= 65536 {
 			err := UpdateValkeyServiceParamsValidationError{
 				field:  "Port",
@@ -384,6 +389,7 @@ func (m *UpdateValkeyServiceParams) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
+
 	}
 
 	if m.Socket != nil {
@@ -439,6 +445,7 @@ func (m *UpdateValkeyServiceParams) validate(all bool) error {
 	}
 
 	if m.LogLevel != nil {
+
 		if _, ok := inventoryv1.LogLevel_name[int32(m.GetLogLevel())]; !ok {
 			err := UpdateValkeyServiceParamsValidationError{
 				field:  "LogLevel",
@@ -449,6 +456,7 @@ func (m *UpdateValkeyServiceParams) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
+
 	}
 
 	if m.ExposeExporter != nil {

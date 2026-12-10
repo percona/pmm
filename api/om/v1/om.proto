@@ -10,8 +10,10 @@ import "google/protobuf/wrappers.proto";
 import "protoc-gen-openapiv2/options/annotations.proto";
 import "validate/validate.proto";
 
-// ServiceStatus is whether the exporter reached a service, which is reachability rather than
-// server health; UNSPECIFIED is never returned.
+// ServiceStatus is whether the exporter reached a service.
+//
+// Two values and no third: this is the exporter's reachability, not the server's health.
+// "we did not look" is UNSPECIFIED, which the collector never emits.
 enum ServiceStatus {
   SERVICE_STATUS_UNSPECIFIED = 0;
   // The exporter reached the service.
@@ -20,7 +22,10 @@ enum ServiceStatus {
   SERVICE_STATUS_DOWN = 2;
 }
 
-// ProcessRole is the role a mongod or mongos was started in, independent of its replica-set state.
+// ProcessRole is what a mongod or mongos is doing in the deployment.
+//
+// Not the same axis as replica-set state: a SHARDSVR can be PRIMARY or SECONDARY. This
+// is the role the process was started in, which is a property of the deployment's shape.
 enum ProcessRole {
   PROCESS_ROLE_UNSPECIFIED = 0;
   // A standalone or replica-set member with no sharding role.
@@ -35,23 +40,38 @@ enum ProcessRole {
   PROCESS_ROLE_ARBITER = 5;
 }
 
-// RunStatus is how a topology collection run or an inventory refresh ended.
+// RunStatus is how a run ended, for both kinds of run.
+//
+// Shared by the topology collection pass and the inventory refresh deliberately: the two
+// runs differ in what they do, not in how they finish, and two identical enums would
+// invite them to drift apart for no reason.
 enum RunStatus {
   RUN_STATUS_UNSPECIFIED = 0;
-  // Still going, which is not a terminal status.
+  // Still going. Not a terminal status.
   RUN_STATUS_RUNNING = 1;
   // Everything it attempted answered.
   RUN_STATUS_SUCCESS = 2;
-  // Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
+  // Some of it did. The counts say which. For an inventory refresh this is the common
+  // steady state rather than an alarm: a row routinely outlives the executor that served
+  // it.
   RUN_STATUS_PARTIAL = 3;
   // The run itself failed, as opposed to the things it was probing.
   RUN_STATUS_FAILED = 4;
-  // Refused without doing any work because another refresh held its hosts; only an inventory
-  // refresh reports it.
+  // Refused before doing any work, because another refresh already held the hosts it
+  // would have covered. Neither a failure nor a success: it did nothing, deliberately,
+  // and it is recorded so a schedule cannot look like it fired and found nothing.
+  //
+  // Only an inventory refresh reaches this. The collection pass has a single-flight
+  // guard too, but a refusal there never reaches a run row at all -- the RPC answers
+  // Aborted (already running) or FailedPrecondition (not the HA leader) and nothing is
+  // recorded, so this status never applies to it.
   RUN_STATUS_SKIPPED = 5;
 }
 
 // SourceStatus is how completely one collection source answered.
+//
+// Separate from RunStatus because it carries DISABLED, which a run cannot be: a source
+// switched off in configuration is a deliberate state, not a degraded one.
 enum SourceStatus {
   SOURCE_STATUS_UNSPECIFIED = 0;
   // Answered everything asked of it.
@@ -64,7 +84,21 @@ enum SourceStatus {
   SOURCE_STATUS_DISABLED = 4;
 }
 
-// TopologyService is one monitored MongoDB service as the topology document records it.
+// TopologyService represents one monitored MongoDB service as the topology document
+// records it.
+//
+// Two conventions for "no value", and they differ on purpose. cpu_usage_percent and
+// connections_free_percent are -1 when not measured, never absent and never 0, because
+// zero CPU is a legitimate reading and a numeric column must keep "idle" and "unknown"
+// apart. replication_lag_seconds and oplog_window_seconds are `optional`, so the key is
+// absent when they do not apply -- a router and a standalone have no replica-set oplog --
+// which is a different statement from -1's "we could not measure it".
+//
+// The optional fields were wrapper messages until the REST contract was checked:
+// protoc-gen-openapiv2 does not mark a wrapper field x-nullable, so the swagger schema
+// and the generated Go client both collapsed to a value type and lost the distinction
+// entirely. `optional` gives x-nullable and a pointer, at the cost of protojson omitting
+// the key rather than emitting an explicit null.
 message TopologyService {
   // Service name as PMM inventory registered it.
   string service_name = 1;
@@ -72,9 +106,9 @@ message TopologyService {
   optional string host = 2;
   // host:port as the replica set itself addresses the member.
   optional string endpoint = 3;
-  // PMM's service ID, the join key against VictoriaMetrics.
+  // PMM's service ID. The join key against VictoriaMetrics.
   optional string service_id = 4;
-  // The service type, always "mongodb".
+  // Always "mongodb" today.
   optional string service_type = 5;
   // Running server version.
   optional string version = 6;
@@ -99,25 +133,36 @@ message TopologyService {
   // Seconds of history the oplog holds; unset where there is no replica-set oplog.
   optional double oplog_window_seconds = 16;
 
-  // The installed MongoDB version, which differs from `version` after an upgrade without a restart;
-  // unset until an on-host probe has run.
+  // The MongoDB binary installed on the node, which is not necessarily the one
+  // running. Divergence from `version` is the upgraded-but-not-restarted case. Only
+  // an on-host probe can see it, so this is unset wherever one has not run.
   optional string installed_version = 17;
-  // The configuration file the running server read, set only by an on-host probe.
+  // The configuration file the running server read. Probe-only.
   optional string config_path = 18;
-  // The command line the running server was started with, set only by an on-host probe.
+  // The command line the running server was started with. Probe-only.
   optional string argv = 19;
 
-  // When this row's newest time-bounded field was observed, unset when it has none, as on an
-  // inventory-only row.
+  // When the newest *live* field on this row was observed, unset when every field on it
+  // is either absent or not time-bounded (inventory only, no metric and no probe ever
+  // seen). This is the row's own provenance -- Snapshot.observed_at is the newest across
+  // the whole estate, which cannot tell "this row is current" from "this row is the one
+  // that made the snapshot look fresh". A field's own MergedField.ObservedAt exists
+  // internally; this is the first one exposed on the wire.
   optional google.protobuf.Timestamp observed_at = 20;
 
-  // When a DOWN service was last seen up within the past 24 hours, to the minute; unset while UP or
-  // when it was not up in that window.
+  // When this service was last seen up, to the minute: the newest moment its mongodb_up
+  // read 1 within the 24 hours collection reads metrics over. Set only while status is
+  // DOWN, so a reader can say how long it has been down - from metrics rather than the
+  // scan, because a scan can succeed while mongod is down. Unset while UP, and on a DOWN
+  // service that was not up at any point in those 24 hours.
   optional google.protobuf.Timestamp last_up_at = 21;
 }
 
-// ClusterType is the shape inferred from a group of services that share a label, not read from
-// the replica-set configuration.
+// ClusterType is the shape buildDocument inferred for one grouped service inventory.
+//
+// Inferred, not reconstructed: this package groups services by label and infers a shape
+// from what is in the group, it does not walk a replica set's own config to build a
+// member list. See the package comment.
 enum ClusterType {
   CLUSTER_TYPE_UNSPECIFIED = 0;
   // Exactly one replication_set label under this cluster, and no mongos.
@@ -129,24 +174,39 @@ enum ClusterType {
   CLUSTER_TYPE_STANDALONE = 3;
 }
 
-// ClusterHealth is a cluster's health verdict, whose only value is UNSPECIFIED.
+// ClusterHealth is a reserved verdict slot, not yet computed by anything.
+//
+// UNSPECIFIED is the only value that exists today. It is declared now, alongside the
+// applyHealth seam in the collector, so a rollup status has a field to land in without a
+// later schema change -- see the om package's health-pipeline comment.
 enum ClusterHealth {
   CLUSTER_HEALTH_UNSPECIFIED = 0;
 }
 
-// Cluster is one group of services sharing the same environment and cluster (or replication_set)
-// labels, not a reconstructed topology.
+// Cluster represents one grouped service inventory: every service PMM's inventory
+// labelled with the same (environment, cluster) or (environment, replication_set), not a
+// reconstructed replica-set or sharded-cluster topology. A sharded cluster here is a flat
+// list of mongos, configsvr and shardsvr rows that share a label -- see ClusterType for
+// the one thing inferred about that shape, and the package comment for what is
+// deliberately not.
 message Cluster {
-  // Cluster label, unset when its services carry none; `id`, not this, tells clusters apart.
+  // Cluster label, unset when its services carry none. Not a stable identity: two
+  // clusters can share this label (a second generation of a sandbox reusing a name), and
+  // `id` is what tells them apart.
   optional string name = 1;
   // Its services, ordered by name.
   repeated TopologyService services = 2;
-  // Opaque ID, the same for the same group across runs; clients must not parse it.
+  // Opaque, server-issued, stable across a rename of `name`. Derived from
+  // (environment, cluster, replication_set) so the same estate group always gets the
+  // same id -- clients must not parse it or assume a derivation.
   string id = 3;
-  // The shape inferred from this group's services.
+  // What buildDocument inferred about this group's shape.
   ClusterType type = 4;
-  // The cluster's health verdict, always UNSPECIFIED.
+  // Reserved for the health pipeline. Always UNSPECIFIED today.
   ClusterHealth health = 5;
+  // Whether Operations manages this cluster: at least one observed service is a live
+  // member of a managed cluster record. A plain monitored cluster is false.
+  bool managed = 6;
 }
 
 // Environment represents one monitoring environment.
@@ -179,8 +239,11 @@ message Snapshot {
   google.protobuf.Timestamp generated_at = 1;
   // The newest observation in it, unset when nothing was observed at all.
   google.protobuf.Timestamp observed_at = 2;
-  // Whether the document is older than the staleness grace period, also true with observed_at unset
-  // before any collection has completed.
+  // Whether the document is older than the staleness grace period. Also true, with
+  // observed_at unset and every environment empty, on a genuinely cold estate -- no
+  // collection has completed anywhere yet. That is a startup state, not a statement that
+  // the estate itself is empty; a reader should render it as "collecting" rather than as
+  // an empty result.
   bool stale = 3;
   // The document schema version.
   int32 schema_version = 4;
@@ -188,7 +251,8 @@ message Snapshot {
   string run_id = 5;
 }
 
-// GetTopologyRequest is the request for GetTopology, which takes no parameters.
+// GetTopologyRequest is the request for GetTopology. It takes no parameters: the
+// document describes the whole estate, and filtering it is the caller's business.
 message GetTopologyRequest {}
 
 // GetTopologyResponse is the whole topology document plus the provenance of the run
@@ -212,7 +276,7 @@ message TopologyRunCounts {
   int32 total_services = 1;
   // ...of which carried a service ID to join metrics on.
   int32 resolved_services = 2;
-  // ...of which did not, which is not an error.
+  // ...of which did not. Not an error.
   int32 orphaned_services = 3;
   // Services metrics actually observed as reachable.
   int32 successful_probes = 4;
@@ -221,8 +285,14 @@ message TopologyRunCounts {
 }
 
 // SourceReport says how completely one collection source answered, and what it saw.
+//
+// Recorded per source so a thin document is legible rather than merely thin: a snapshot
+// assembled with metrics=ok and probe=failed is still correct about every version and
+// honest about reachability.
 message SourceReport {
-  // The source key from an open set, e.g. "inventory", "metrics" or "probe".
+  // The source key, e.g. "inventory", "metrics" or "probe". An open set on purpose: a
+  // source is named by whatever produced it, so this stays a string where the statuses
+  // beside it are enums.
   string source = 1;
   // How completely it answered.
   SourceStatus status = 2;
@@ -277,7 +347,7 @@ message GetTopologyRunResponse {
 
 // ListTopologyRunsRequest is the request for ListTopologyRuns.
 message ListTopologyRunsRequest {
-  // How many runs to return, newest first: default 25, at most 100.
+  // How many runs to return, newest first. Defaults to 25, capped at 100.
   int32 limit = 1 [(validate.rules).int32 = {
     gte: 0
     lte: 100
@@ -303,8 +373,13 @@ message TriggerTopologyCollectionResponse {
   google.protobuf.Timestamp start_time = 3;
 }
 
-// InventoryExecutor reports whether PMM Extensions can run anything on a host, set on every host
-// whether or not a probe reached it.
+// InventoryExecutor reports whether PMM Extensions can run anything on a host.
+//
+// Three flags rather than one, because "orphaned" hid three different problems with
+// three different fixes: never onboarded (registered false), onboarded and down
+// (reachable false), and up with a broken raw_exec driver (driver_healthy false). This
+// is PMM Extensions' own knowledge rather than probe output, so it is filled in for every host
+// on every sweep, including hosts no probe reached.
 message InventoryExecutor {
   // Whether the Tasks backend knows this node at all.
   bool registered = 1;
@@ -316,8 +391,11 @@ message InventoryExecutor {
   optional string detail = 4;
 }
 
-// UnregisteredMongod is a running mongod that PMM has no service for, most often an arbiter not
-// added to PMM.
+// UnregisteredMongod is a mongod found running that PMM has no service for.
+//
+// Most often an arbiter that was not added to PMM, which nothing else in OM would
+// report at all. Also what stands in the way of installing anything over a port that
+// is already taken.
 message UnregisteredMongod {
   // The port it is listening on.
   optional int32 port = 1;
@@ -331,7 +409,11 @@ message UnregisteredMongod {
   optional int32 pid = 5;
 }
 
-// ExecutorResolution is how a host was matched to the client its probe ran on, or that it was not.
+// ExecutorResolution is how a host was matched to the client its probe ran on.
+//
+// ORPHANED is why nothing ran, and it is not an error: a host with no executor is a fact
+// about onboarding. NAME and ADDRESS record *which* of the two joins matched, because a
+// host reachable only by address is a different estate problem from one matched by name.
 enum ExecutorResolution {
   EXECUTOR_RESOLUTION_UNSPECIFIED = 0;
   // Matched on the node's registered name.
@@ -343,6 +425,14 @@ enum ExecutorResolution {
 }
 
 // SettingReload is how a configuration field may be overridden, if at all.
+//
+// Mirrors the app's own three-valued classification rather than collapsing it to
+// editable/not. NESTED_ONLY is the one that would be lost: the parent object rejects a
+// whole-object write while its children accept one, so a form that read it as
+// "not overridable" would refuse to edit a leaf the API would have accepted.
+//
+// The distinction a form has to respect: rendering a NOT_OVERRIDABLE field as editable
+// promises a change the API cannot deliver.
 enum SettingReload {
   SETTING_RELOAD_UNSPECIFIED = 0;
   // Overridable at runtime; the new value takes effect on the next snapshot refresh.
@@ -354,31 +444,50 @@ enum SettingReload {
   SETTING_RELOAD_NOT_OVERRIDABLE = 3;
 }
 
-// InventoryFreshness says how current a host or service row is, and since when it has been failing.
+// InventoryFreshness says how current the rest of a row is, and how it is failing.
+//
+// Carried on hosts and services alike because the estate is upserted rather than
+// rebuilt: a row keeps what it last reported, so every attribute is only meaningful
+// beside the time it was collected. `failing_since` is the *first* failure after the
+// last success, which is what makes "failing for three days" expressible rather than
+// only "failed a minute ago".
 message InventoryFreshness {
   // When OM first wrote a row for this entity.
   google.protobuf.Timestamp first_seen_at = 1;
   // When a refresh last tried it.
   google.protobuf.Timestamp last_attempt_at = 2;
-  // When it last answered, unset if it never has.
+  // When it last answered. Unset means it never has, which is different from having
+  // answered nothing.
   google.protobuf.Timestamp last_success_at = 3;
-  // The first failure after the last success, unset when it is not failing.
+  // The first failure after the last success. Unset means it is not failing.
   google.protobuf.Timestamp failing_since = 4;
   // Failures since the last success.
   int32 consecutive_failures = 5;
   // The most recent failure detail.
   optional string last_error = 6;
-  // The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;
-  // treat an unrecognized value as unknown.
+  // What kind of failure last_error is, so a reader can be told what to do about it
+  // without parsing the message. Unset while healthy, and for a failure recorded
+  // before the code existed. One of: dispatch_rejected, not_started, timed_out,
+  // blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
+  // database_unreachable, database_auth_failed, database_error, unknown. A string
+  // rather than an enum so PMM Extensions can add a kind without a proto change;
+  // treat an unrecognised value as unknown.
   optional string last_error_code = 7;
-  // The PMM Extensions scan run that last attempted this entity, unset until one has.
+  // The PMM Extensions scan run that last attempted this entity, so a page stating
+  // its failure can link to the run that produced it. Unset until a run has.
   optional string last_run_id = 8;
 }
 
-// InventoryService is one MongoDB service OM has probed, or tried to, with the full observation
-// in `observed`.
+// InventoryService is one MongoDB service OM has probed, or tried to.
+//
+// The typed fields are the ones a table sorts by; `observed` carries the whole
+// document besides. That split is deliberate: the app stores observations as JSON so
+// that collecting a new attribute is a payload change rather than a schema change, and
+// enumerating every attribute here would put that coupling straight back. A new
+// attribute appears in `observed` the day it is collected and is promoted to a field
+// of its own only when something wants to sort by it.
 message InventoryService {
-  // PMM's service ID, the join key against the topology document.
+  // PMM's service ID. The join key against the topology document.
   string service_id = 1;
   // The node it runs on, as PMM's node ID.
   string node_id = 2;
@@ -389,8 +498,9 @@ message InventoryService {
   // PRIMARY, SECONDARY, ARBITER, or unset.
   optional string role = 5;
 
-  // The installed MongoDB version, which differs from running_version after an upgrade without a
-  // restart.
+  // The MongoDB binary installed on the node, which is not necessarily the one
+  // running. Divergence from running_version is the upgraded-but-not-restarted case,
+  // and no metric anywhere carries it.
   optional string installed_version = 6;
   // The version the running server reports.
   optional string running_version = 7;
@@ -400,7 +510,7 @@ message InventoryService {
   optional string argv = 9;
   // What the last probe of this service concluded, in the payload's own words.
   optional string probe_status = 10;
-  // Whether a server was found running, unset where no probe has looked.
+  // Whether a server was found running. Unset where no probe has looked.
   optional bool server_running = 11;
   // How long it has been up, seconds.
   optional double uptime_seconds = 12;
@@ -411,21 +521,56 @@ message InventoryService {
   google.protobuf.Struct observed = 14;
   // How current the above is, and how it is failing.
   InventoryFreshness freshness = 15;
+
+  // The managed cluster this service is a member of, as PMM's cluster ID. Unset for a
+  // service OM does not manage as part of a cluster.
+  optional string om_cluster_id = 16;
+  // The owning cluster's origin, "installed" or "imported". Unset when om_cluster_id is.
+  optional string cluster_origin = 17;
+  // The owning cluster's kind, "replica_set" or "sharded". Unset when om_cluster_id is.
+  optional string cluster_kind = 18;
+  // The owning cluster's status, "managed", "monitored", "importing" or "removing". Unset when
+  // om_cluster_id is. A node-view action offers Release only on a managed cluster and Import only
+  // on a monitored one, so it never offers what the backend would refuse.
+  optional string cluster_status = 19;
 }
 
-// InventoryHost is one machine OM knows about, with the services on it, whether or not any MongoDB
-// was found there.
+// AgentElevation is how a host's pmm-agent can become root to manage MongoDB, as the
+// capability probe measured it. Only ROOT and SUDO_ALL can; the rest cannot, and
+// UNSPECIFIED is a node whose elevation has not been measured yet.
+enum AgentElevation {
+  AGENT_ELEVATION_UNSPECIFIED = 0;
+  // The agent already runs as root.
+  AGENT_ELEVATION_ROOT = 1;
+  // The agent may sudo any command without a password.
+  AGENT_ELEVATION_SUDO_ALL = 2;
+  // The agent may sudo only specific commands, which is not the access Operations needs.
+  AGENT_ELEVATION_SUDO_LIMITED = 3;
+  // The agent runs under NoNewPrivileges, so nothing it runs can gain root.
+  AGENT_ELEVATION_NO_NEW_PRIVILEGES = 4;
+  // No elevation path exists.
+  AGENT_ELEVATION_NONE = 5;
+}
+
+// InventoryHost is one machine OM knows about, with the services on it.
+//
+// A host is a row whether or not any MongoDB was found on it. That is what makes
+// "which machines have no database" a query rather than an absence, and it is the only
+// way a machine that has never run one appears at all - which is the case installing a
+// database somewhere later depends on.
 message InventoryHost {
-  // PMM's node ID, which a scoped refresh also takes.
+  // PMM's node ID. Also what a scoped refresh is addressed by.
   string node_id = 1;
   // The node name PMM registered.
   string name = 2;
   // The node address PMM registered.
   optional string address = 3;
-  // The Nomad client that serves it, unset when nothing can be run there.
+  // The Nomad client that serves it. Unset means nothing can be run there, which is a
+  // fact about the estate rather than a probe failure.
   optional string executor_host = 4;
 
-  // The operating system, as the host reports it.
+  // The operating system, as the host reports it. Worth having from a probe because
+  // PMM does not know it for some nodes.
   optional string os = 5;
   // The kernel release.
   optional string kernel = 6;
@@ -439,26 +584,61 @@ message InventoryHost {
   google.protobuf.Struct observed = 9;
   // How current the above is, and how it is failing.
   InventoryFreshness freshness = 10;
-  // The services on it; empty means none were found.
+  // The services on it. Empty is a meaningful answer, not a gap.
   repeated InventoryService services = 11;
 
-  // Whether PMM currently has a connected pmm-agent for this node, independent of what the probe
-  // collected.
+  // Whether PMM's own agent registry currently has a connected pmm-agent for this
+  // node, independent of anything the probe collected. This is the "PMM-Client
+  // installed and healthy" signal om_inventory has no way to answer on its own: a
+  // node existing in the inventory only means PMM registered it once, not that its
+  // agent is alive now.
   bool pmm_agent_connected = 12;
-  // Whether this host can be provisioned with TriggerHostBootstrap; automation_blocked_reasons
-  // lists what stops it.
+  // Whether this host is eligible for OM automation -- provisioning via
+  // TriggerHostBootstrap, not just probing: pmm_agent_connected is true, and
+  // executor reports reachable and driver-healthy. Computed once here so every
+  // consumer agrees on one definition rather than recomputing it from the
+  // fields above separately.
   bool automation_eligible = 13;
-  // Why automation_eligible is false, one entry per unmet condition, empty when it is true.
+  // Why automation_eligible is false, one entry per unmet condition. Empty when it
+  // is true.
   repeated string automation_blocked_reasons = 14;
-  // Whether automation is blocked by what this node is, such as PMM Server's own node or one with a
-  // registered service, rather than by a fault; false when eligible.
+  // Whether the block is a property of this node rather than a fault on it.
+  //
+  // Both kinds make automation_eligible false, and a reader has to tell them apart:
+  // "the PMM Server's own node" and "a MongoDB service is already registered here"
+  // describe nodes that are working exactly as intended, while an unreachable agent
+  // or an unhealthy driver is something to go and fix. Without this a consumer can
+  // only guess from the reason strings, and would paint a healthy replica-set member
+  // as needing attention.
+  //
+  // False when eligible, so it never has to be read alongside automation_eligible to
+  // mean anything.
   bool automation_blocked_by_design = 15;
-  // Whether this is the node PMM Server itself runs on, which Operations offers no automation
-  // action for, Forget included.
+  // Whether this is the node PMM Server itself runs on.
+  //
+  // Carried as its own field rather than left to be inferred from
+  // automation_blocked_reasons, because a consumer that matched on the sentence would
+  // break the first time it is reworded, and automation_blocked_by_design cannot say
+  // it: a registered replica-set member sets that flag too, and Forget is a perfectly
+  // reasonable thing to offer on one of those.
+  //
+  // What it is for: Operations offers no automation action on this node at all, Forget
+  // included. Forgetting it would clear Operations' record of the machine PMM runs on,
+  // the next scan would put it straight back, and in between the fleet would be wrong.
   bool is_pmm_server_node = 16;
-  // The MongoDB versions, as major.minor and oldest first, that Operations installs on this node's
-  // OS release; when empty, automation_blocked_reasons says why.
+  // The MongoDB versions, as major.minor and oldest first, that Operations installs onto
+  // this node's OS release. Empty when it installs none there, the release is not known,
+  // or PMM could not read the supported releases; automation_blocked_reasons says which.
   repeated string supported_mongodb_versions = 17;
+  // True while a managed cluster on this node is being uninstalled, so the node reads as
+  // uninstalling for the whole teardown even after its service is forgotten.
+  bool uninstalling = 18;
+  // How this node's pmm-agent can become root to manage MongoDB, measured by the sweep.
+  // UNSPECIFIED means no measurement yet; freshness dates the measurement when there is one.
+  AgentElevation agent_elevation = 19;
+  // The agent's own username, for the sudoers rule an operator adds when it cannot elevate.
+  // Unset when the elevation was not measured or the probe read no valid username.
+  optional string agent_user = 20;
 }
 
 // InventoryRunCounts is what one refresh saw.
@@ -467,17 +647,24 @@ message InventoryRunCounts {
   int32 total_services = 1;
   // ...of which matched a host something could be run on.
   int32 resolved_services = 2;
-  // ...of which did not, which is not an error.
+  // ...of which did not. Not an error.
   int32 orphaned_services = 3;
   // Services that answered a probe.
   int32 answered_services = 4;
-  // Hosts in scope this run, with or without services.
+  // Hosts in scope this run, service or no service.
+  //
+  // A refresh attempts hosts as well as the services on them, so counting only
+  // services makes a refresh of a host with no database read as "0 of 0" - which is
+  // exactly what a run that did nothing looks like, on the one kind of host OM most
+  // exists to describe.
   int32 total_hosts = 5;
-  // ...of which had an executor to run a probe on.
+  // ...of which had somewhere to run a probe. The gap is the estate nothing can be
+  // dispatched to, which is a fact about onboarding rather than a failed run.
   int32 probeable_hosts = 6;
   // Hosts that answered.
   int32 answered_hosts = 7;
-  // Hosts whose scan has come back, answered or not, counted while the run is still going.
+  // Hosts whose scan has come back, answered or not. Counted up while the run is
+  // still going, so a page can say how far it has got.
   int32 finished_hosts = 8;
 }
 
@@ -493,26 +680,40 @@ message InventoryRunEntityService {
   optional string error = 4;
 }
 
-// InventoryRunEntity is one host a refresh attempted and what came of it, without the attributes
-// the probe found.
+// InventoryRunEntity is one host a refresh attempted, and what came of it.
+//
+// Host-oriented, because a refresh attempts hosts. A flat list of services - which
+// this was - cannot show a machine carrying a PMM client and no database, however
+// many times it is probed, and that machine is the case OM most exists to describe:
+// it is where a database can be installed.
+//
+// One dispatch covers every service on a host, so the host owns the timing and the
+// failure and its services carry only what is theirs. Previously the duration was
+// copied onto each service, which read as several measurements when it was one.
+//
+// Deliberately outcomes and not observations. What the probe *found* lives on the
+// estate, where it is upserted and stays current; a receipt that also carried the
+// attributes would be a second copy that goes stale the moment the next refresh runs.
 message InventoryRunEntity {
   // PMM's node ID, the key OM holds this host under.
   string node_id = 1;
   // The node's registered name.
   optional string host_name = 2;
-  // The client its probe ran on, unset when none matched.
+  // The client its probe ran on. Unset when none matched.
   optional string executor_host = 3;
   // How that client was matched, or that it was not.
   ExecutorResolution resolution = 4;
-  // Whether the host itself answered, regardless of its services.
+  // Whether the *host* answered. A different question from whether its services did:
+  // a host with no database answers perfectly well and has no services at all.
   bool answered = 5;
   // The host's wall clock, dispatch to collected output.
   optional double duration_seconds = 6;
   // The host-level failure, when its probe failed.
   optional string error = 7;
-  // The services on it; empty means none were found.
+  // The services on it. Empty is a meaningful answer, not a gap.
   repeated InventoryRunEntityService services = 8;
-  // The dispatch's task history ID, for opening the probe's log; unset when the dispatch got none.
+  // The task history id of the dispatch, so a reader can open the probe's own log.
+  // Unset when the dispatch never got one.
   optional int64 task_history_id = 9;
 }
 
@@ -524,15 +725,18 @@ message InventoryRun {
   RunStatus status = 2;
   // When it began.
   google.protobuf.Timestamp start_time = 3;
-  // When it stopped, unset while it is still going.
+  // When it stopped. Unset while it is still going.
   google.protobuf.Timestamp end_time = 4;
   // What it saw.
   InventoryRunCounts counts = 5;
-  // The hosts it was limited to, empty when it refreshed the whole estate.
+  // The hosts it was limited to. Empty means it refreshed the whole estate, which is
+  // what the scheduled sweep does.
   repeated string scope = 6;
   // What went wrong, when something did.
   optional string error = 7;
-  // The nodes whose own scan or a service's scan failed in this run, sorted by name.
+  // The nodes this run failed to scan, sorted by name: the node's own scan failed, or
+  // a service on it did. What tells one run from the next, so the history can group
+  // runs that failed the same way and link each failure to its node.
   repeated InventoryRunFailingNode failing_nodes = 8;
 }
 
@@ -540,19 +744,21 @@ message InventoryRun {
 message InventoryRunFailingNode {
   // PMM's node ID.
   string node_id = 1;
-  // The node name, empty when the run recorded none.
+  // The node name, which is what the Nodes page is addressed by. Empty when the run
+  // recorded none.
   string name = 2;
 }
 
 // InventorySetting is one of the inventory app's configuration fields.
 message InventorySetting {
-  // The field name, with nested fields `__`-delimited, e.g. SCHEDULE__every.
+  // The field name. Nested fields arrive `__`-delimited, e.g. SCHEDULE__every.
   string key = 1;
   // The value in effect.
   google.protobuf.Value value = 2;
   // What it would be with no override.
   google.protobuf.Value default_value = 3;
-  // The field's type as the app's schema names it, for rendering an input.
+  // The field's type, for rendering an input. A string because the app's own schema
+  // names it, so this contract does not get to enumerate the possibilities.
   string type = 4;
   // Whether it can be changed at runtime.
   SettingReload reload = 5;
@@ -563,39 +769,22 @@ message InventorySetting {
   bool is_advanced = 7;
   // The field's documentation, where it has any.
   optional string description = 8;
-  // What the app enforces on the value, unset when it declares nothing.
-  InventorySettingConstraints constraints = 10;
-}
-
-// InventorySettingConstraints bounds a setting's value, in its unit: seconds for a duration.
-message InventorySettingConstraints {
-  // The lowest value the app accepts, inclusive.
-  google.protobuf.Value ge = 1;
-  // A value the app accepts must be greater than this.
-  google.protobuf.Value gt = 2;
-  // The highest value the app accepts, inclusive.
-  google.protobuf.Value le = 3;
-  // A value the app accepts must be less than this.
-  google.protobuf.Value lt = 4;
-  // A value the app accepts must be a multiple of this.
-  google.protobuf.Value multiple_of = 5;
-  // The shortest string or list the app accepts.
-  optional int32 min_length = 6;
-  // The longest string or list the app accepts.
-  optional int32 max_length = 7;
-  // The regular expression a string must match.
-  optional string pattern = 8;
 }
 
 // ListInventoryHostsRequest is the request for ListInventoryHosts.
 message ListInventoryHostsRequest {
-  // When set, return only hosts that do (or do not) carry a registered service; unset returns both.
+  // When set, return only hosts that do (or do not) carry a registered service.
+  // Unset returns both, which is the ordinary listing.
   optional bool has_service = 1;
   // When true, return only hosts currently failing.
   optional bool failing = 2;
-  // When set, return only hosts that do (or do not) have an executor to run a probe on.
+  // When set, return only hosts that do (or do not) have an executor to run a probe
+  // on. Not a client name: the app filters on whether one is matched at all, and
+  // "which machines can nothing be dispatched to" is the question worth asking.
   optional bool executor = 3;
-  // When set, return only hosts that are (or are not) automation_eligible.
+  // When set, return only hosts that are (or are not) automation_eligible. Applied
+  // in pmm-managed, after executor's own filter: om_inventory has no notion of
+  // pmm_agent_connected to filter on itself.
   optional bool automation_eligible = 4;
 }
 
@@ -663,14 +852,17 @@ message DeleteInventoryServiceResponse {}
 
 // ListInventoryRunsRequest is the request for ListInventoryRuns.
 message ListInventoryRunsRequest {
-  // How many to return, newest first: default 20, at most 100.
+  // How many to return, newest first. Defaults to 20, capped at 100.
   int32 limit = 1 [(validate.rules).int32 = {
     gte: 0
     lte: 100
   }];
-  // Inclusive lower bound on start_time, applied before limit; unset means no lower bound.
+  // Inclusive lower bound on start_time. Unset means no lower bound.
+  //
+  // Applied before limit, so a week window is the newest runs *in that week*,
+  // not the newest overall then those that happen to fall in it.
   google.protobuf.Timestamp since = 2;
-  // Inclusive upper bound on start_time; unset means no upper bound.
+  // Inclusive upper bound on start_time. Unset means no upper bound.
   google.protobuf.Timestamp until = 3;
 }
 
@@ -690,14 +882,26 @@ message GetInventoryRunRequest {
 message GetInventoryRunResponse {
   // The run.
   InventoryRun run = 1;
-  // What it attempted, one entry per host, returned only by GetInventoryRun.
+  // What it attempted, one entry per entity.
+  //
+  // Only on the detail response, never on the list: a refresh of a real estate has a
+  // row per service, and a history of twenty-five would carry the lot to render a
+  // page that shows one at a time.
   repeated InventoryRunEntity entities = 2;
 }
 
 // TriggerInventoryRefreshRequest is the request for TriggerInventoryRefresh.
 message TriggerInventoryRefreshRequest {
-  // The hosts to refresh, by PMM node ID, at most 1000 and none empty; an empty list refreshes the
-  // whole estate.
+  // The hosts to refresh, by PMM node ID. Empty refreshes the whole estate.
+  //
+  // Plural on purpose: PMM's node ID is also OM's key, so ids pass through
+  // untranslated, and one host is a list of one. A surface taking a single id where
+  // the app takes a list would be a translation step in disguise.
+  //
+  // Bounded because a refresh dispatches a Nomad job per host: the empty list already
+  // means "the whole estate", so a caller naming hosts individually is naming a few,
+  // and an unbounded list is only reachable by accident. An empty string is rejected
+  // rather than forwarded, where it would read as a node ID that matches nothing.
   repeated string node_ids = 1 [(validate.rules).repeated = {
     max_items: 1000
     items: {
@@ -706,8 +910,11 @@ message TriggerInventoryRefreshRequest {
   }];
 }
 
-// TriggerInventoryRefreshResponse acknowledges an accepted refresh, which finishes tens of seconds
-// later.
+// TriggerInventoryRefreshResponse acknowledges an accepted refresh.
+//
+// Accepted, not finished. A refresh dispatches a Nomad job per host and takes tens of
+// seconds, unlike PMM's own collection pass, which never probes and completes in
+// milliseconds. Two triggers that different must not look alike to a caller.
 message TriggerInventoryRefreshResponse {
   // The run's ID, to follow with GetInventoryRun.
   string run_id = 1;
@@ -715,29 +922,37 @@ message TriggerInventoryRefreshResponse {
   RunStatus status = 2;
   // When it began.
   google.protobuf.Timestamp start_time = 3;
-  // The hosts it will refresh, empty for the whole estate.
+  // The hosts it will refresh. Empty means the whole estate.
   repeated string scope = 4;
 }
 
 // TriggerHostBootstrapRequest is the request for TriggerHostBootstrap.
 message TriggerHostBootstrapRequest {
-  // PMM's node IDs of the hosts to bootstrap into one replica set, exactly one or three.
+  // PMM's node IDs for the hosts to bootstrap into one replica set. Adamo's
+  // decided phase-1 scope (PMM-15347/questions.md Q5/Q12): exactly one or
+  // three, checked server-side since protoc-gen-validate has no "one of these
+  // counts" rule to state it declaratively.
   repeated string node_ids = 1 [(validate.rules).repeated = {
     min_items: 1
     max_items: 3
     unique: true
   }];
-  // The replica set's name, made of letters, digits, "-" and "_".
+  // The replica set's name: letters, digits, "-" and "_". PMM Extensions writes it
+  // unescaped into mongod.conf and the connection URI, and enforces the same rule.
   string replica_set_name = 2 [(validate.rules).string = {
     min_len: 1
     max_len: 64
     pattern: "^[A-Za-z0-9_-]+$"
   }];
-  // The MongoDB version to install, e.g. "7.0.8", whose major.minor every node's
-  // InventoryHost.supported_mongodb_versions must list.
+  // The MongoDB version to install, e.g. "7.0.8". Only the major version
+  // selects the install source; PSMDB does not ship parallel repos per minor
+  // version. Every node's OS release has to support it, as each node's
+  // InventoryHost.supported_mongodb_versions lists.
   string mongodb_version = 3 [(validate.rules).string.min_len = 1];
-  // The environment label for the resulting service, as in AddMongoDBServiceParams.environment;
-  // unset leaves it unlabelled.
+  // The monitoring environment to label the resulting service with, same free-form
+  // string as ManagementService's own AddMongoDBServiceParams.environment. Unset
+  // means unlabelled, same as adding a service without one today. Not sent to PMM Extensions
+  // at all -- see OmBootstrapRunConfig's own doc comment on PMM's side.
   optional string environment = 4;
   // The cluster to label the resulting service with, same terms as `environment`.
   optional string cluster = 5;
@@ -752,16 +967,21 @@ message TriggerHostBootstrapRequest {
   }];
   // The interface(s) mongod listens on, on every host, e.g. "0.0.0.0".
   string bind_ip = 9 [(validate.rules).string.min_len = 1];
-  // Per-host election settings keyed by node_ids entries, others rejected; a missing host or unset
-  // field gets MongoDB's defaults (priority 1, votes on).
+  // Per-host replica-set election settings, keyed by entries of node_ids. A
+  // host missing from this map -- including every host, when this is left
+  // empty -- gets MongoDB's own defaults (priority 1, votes on, not hidden,
+  // no delay), the phase-A behavior before per-member settings existed
+  // (PMM-15347/plan.md §6 Phase B). A field left unset on a host that *is*
+  // named gets the same default, rather than its proto3 zero value; see
+  // BootstrapMemberConfig.priority. A key outside node_ids is rejected.
   map<string, BootstrapMemberConfig> member_configs = 10;
   // MongoDB administrator to create with the root role; empty creates none.
   string admin_username = 11 [(validate.rules).string = {
     max_len: 64
     pattern: "^[A-Za-z0-9._@-]*$"
   }];
-  // Administrator's password, valid under SASLprep and requiring admin_username; if empty, PMM
-  // generates one and returns it in generated_admin_password.
+  // Administrator's password, valid under SASLprep; requires admin_username.
+  // Empty means PMM generates one and returns it in generated_admin_password.
   string admin_password = 12 [
     (extensions.v1.sensitive) = REDACT_TYPE_FULL,
     (validate.rules).string = {
@@ -770,60 +990,260 @@ message TriggerHostBootstrapRequest {
       ignore_empty: true
     }
   ];
+  // The project to place the installed cluster in. Empty uses the default project.
+  string project_id = 13;
 }
 
 // BootstrapMemberConfig is one host's replica-set election settings, for
 // TriggerHostBootstrapRequest.member_configs.
 message BootstrapMemberConfig {
-  // Relative election priority, where 0 means this member can never become primary; unset means
-  // MongoDB's default of 1.
+  // Relative election priority. 0 means this member can never become primary.
+  //
+  // Optional because MongoDB's default is 1, and a proto3 uint32 cannot tell
+  // "leave it alone" from "0": a caller setting only `hidden` on every member
+  // would otherwise ask for a replica set no member of which can be elected.
+  // Unset means MongoDB's own default, exactly as a host absent from
+  // member_configs gets.
   optional uint32 priority = 1 [(validate.rules).uint32.lte = 1000];
-  // Whether this member votes in elections; unset means MongoDB's default, which is on.
+  // Whether this member gets a vote in elections. Optional for the same reason
+  // as `priority`, whose comment has the detail: unset means MongoDB's own
+  // default, which is on.
   optional bool votes = 2;
   // Whether this member is hidden from client read preference and
   // db.hello()'s own output.
   bool hidden = 3;
-  // Seconds this member's data lags the primary (secondaryDelaySecs), 0 for none; nonzero requires
-  // priority 0 and votes off.
+  // Seconds this member's data intentionally lags the primary
+  // (secondaryDelaySecs). 0 means no delay. MongoDB requires priority 0 and
+  // votes off whenever this is nonzero -- TriggerHostBootstrap rejects a
+  // request that sets this without also setting those.
   uint32 delay_secs = 4;
-  // The interface(s) this member's mongod listens on, overriding the run-level bind_ip for this
-  // host; unset keeps the run's value.
+  // The interface(s) this member's mongod listens on, overriding the run-level
+  // bind_ip for this host alone. Unset keeps the run's value.
+  //
+  // Exists because the safe default is a host's *own* address and a three-member set
+  // has three different ones, so one run-level value can only be 0.0.0.0 -- the
+  // unsafe default this replaces -- or wrong for two of the three.
+  //
+  // Optional, so "leave it alone" is distinguishable from a deliberate empty string,
+  // the same reason priority and votes are.
   optional string bind_ip = 5;
 }
 
-// TriggerHostBootstrapResponse acknowledges a planned bootstrap run, before any host is touched.
+// TriggerHostBootstrapResponse acknowledges a managed install operation, before any host is touched.
 message TriggerHostBootstrapResponse {
-  // The bootstrap run's ID, to poll with GetBootstrapRun.
-  string run_id = 1;
-  // Password PMM generated when admin_username came without admin_password, returned only in this
-  // response.
+  // The install operation's id. Poll GetOperation for its progress.
+  string operation_id = 1;
+  // Password PMM generated when admin_username came without admin_password.
+  // Only returned here: PMM deletes its copy once the install no longer needs it.
   string generated_admin_password = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
 }
 
-message CheckReplicaSetNameRequest {
-  // The environment label the install would carry; empty for none.
-  string environment = 1;
-  // The cluster label the install would carry; empty stands for the replica set name.
-  string cluster = 2;
-  // The replica set name, by TriggerHostBootstrapRequest.replica_set_name's rules.
-  string replica_set_name = 3 [(validate.rules).string = {
-    min_len: 1
-    max_len: 64
-    pattern: "^[A-Za-z0-9_-]+$"
-  }];
+// TriggerUninstallRequest asks to uninstall one managed cluster PMM installed.
+message TriggerUninstallRequest {
+  // The managed cluster to uninstall.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
 }
 
-message CheckReplicaSetNameResponse {
-  // Why TriggerHostBootstrap would refuse the name, or unset when it would not.
-  optional string in_use = 1;
+// TriggerUninstallResponse acknowledges a checking uninstall operation, before any host is touched.
+message TriggerUninstallResponse {
+  // The uninstall operation's id. Poll GetOperation for its progress.
+  string operation_id = 1;
 }
 
-// BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the
-// run-level steps.
+// TriggerImportRequest asks to import an already-running replica set as a managed cluster, from a seed
+// MongoDB service PMM already monitors. PMM restarts no member; it adopts the cluster where it runs.
+message TriggerImportRequest {
+  // A monitored MongoDB service on one replica-set member; PMM expands from it to the whole set.
+  string seed_service_id = 1 [(validate.rules).string.min_len = 1];
+  // An administrator that can create PMM's automation user. Leave empty to be shown a command to run on
+  // the database instead, after which PMM verifies the user rather than creating it.
+  string admin_username = 2;
+  // The administrator password, when admin_username is set. Never stored in the clear.
+  string admin_password = 3 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // The administrator's authentication database. Empty defaults to admin.
+  string auth_source = 4;
+  // The authentication mechanism PMM uses; must be one the cluster enables.
+  string mechanism = 5;
+  // Optional TLS CA certificate (PEM) used to reach the members.
+  string tls_ca = 6 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // Optional TLS client certificate and key (PEM).
+  string tls_client = 7 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+  // The project to place the imported cluster in. Empty uses the default project.
+  string project_id = 8;
+}
+
+// TriggerImportResponse acknowledges a checking import operation, before any credential is used.
+message TriggerImportResponse {
+  // The import operation's id. Poll GetOperation for its progress.
+  string operation_id = 1;
+  // The mongosh createUser command to run on the database, for the show-a-command route (no admin
+  // credential given). It carries the automation user's PMM-generated password, so it is returned
+  // only here, never read back; run it on the primary, then PMM verifies the user before confirming.
+  // Unset for the admin-credential route.
+  optional string show_command = 2 [(extensions.v1.sensitive) = REDACT_TYPE_FULL];
+}
+
+// TriggerReleaseRequest asks to release one managed cluster back to monitored.
+message TriggerReleaseRequest {
+  // The managed cluster to release.
+  string cluster_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// TriggerReleaseResponse acknowledges a checking release operation, before anything is removed.
+message TriggerReleaseResponse {
+  // The release operation's id. Poll GetOperation for its progress.
+  string operation_id = 1;
+}
+
+// ConfirmUninstallLivePlanRequest asks to re-seal an uninstall plan that readiness blocked on drift to
+// the hosts' live package sets, so the operator adopts what is on the hosts now and readiness re-runs.
+message ConfirmUninstallLivePlanRequest {
+  // The uninstall operation blocked on drift.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+  // The version the caller read, fencing the reseal against a concurrent change.
+  int32 version = 2 [(validate.rules).int32.gte = 1];
+}
+
+// ConfirmUninstallLivePlanResponse returns the re-sealed operation, back in checking.
+message ConfirmUninstallLivePlanResponse {
+  // The operation.
+  Operation operation = 1;
+}
+
+// GetUninstallReportRequest is the request for GetUninstallReport.
+message GetUninstallReportRequest {
+  // The uninstall operation to report on.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetUninstallReportResponse returns one uninstall operation's readiness report.
+message GetUninstallReportResponse {
+  // The report.
+  UninstallReport report = 1;
+}
+
+// UninstallReport is an uninstall operation's readiness report: what the teardown will remove and
+// whether each member is ready, for the operator to review before confirming. It carries no secret --
+// the sealed plan's host paths and package names and the members' readiness, never the operation's
+// params or the executor output.
+message UninstallReport {
+  // The operation this report is for.
+  string operation_id = 1;
+  // The cluster being uninstalled.
+  string cluster_id = 2;
+  // The cluster's name, for display. Unset when the cluster has none.
+  optional string cluster_name = 3;
+  // The phrase the operator types to confirm, e.g. "REMOVE rs-prod ab12cd" -- pass it to
+  // ConfirmOperation, or to AbandonOperation. The short id disambiguates non-unique cluster names.
+  string confirm_phrase = 4;
+  // The reviewed report's digest, echoing Operation.report_digest, to pass to ConfirmOperation. Unset
+  // until the operation awaits confirmation.
+  optional string report_digest = 5;
+  // Whether every member is ready and the operation can be confirmed.
+  bool ready = 6;
+  // Whether readiness blocked on package drift, so the operator may adopt the live plan with
+  // ConfirmUninstallLivePlan rather than being hard-refused.
+  bool drifted = 7;
+  // Each member the teardown will remove, and whether it is ready.
+  repeated UninstallReportMember members = 8;
+}
+
+// UninstallReportMember is one member's entry in an uninstall readiness report: what the teardown
+// deletes on its host and whether it is ready.
+message UninstallReportMember {
+  // The member's id.
+  string member_id = 1;
+  // The host the member runs on.
+  string host = 2;
+  // PMM's node id for the host, when the plan sealed one.
+  optional string node_id = 3;
+  // The data directory the teardown deletes. Unset when the plan recorded none.
+  optional string data_path = 4;
+  // The config file the teardown deletes. Unset when the plan recorded none.
+  optional string config_file = 5;
+  // The keyfile the teardown deletes. Unset when the plan recorded none.
+  optional string keyfile_path = 6;
+  // The log file the teardown deletes. Unset when the plan recorded none.
+  optional string log_path = 7;
+  // The packages the teardown purges.
+  repeated string packages = 8;
+  // This member's readiness: "ready", "checking" when no fresh scan has reported, or a reason code --
+  // "marker_absent", "marker_mismatch", "host_unreachable", "cannot_elevate" or "drift".
+  string readiness = 9;
+}
+
+// GetImportReportRequest is the request for GetImportReport.
+message GetImportReportRequest {
+  // The import operation to report on.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetImportReportResponse returns one import operation's review report.
+message GetImportReportResponse {
+  // The report.
+  ImportReport report = 1;
+}
+
+// ImportReport is an import operation's review report: the replica set PMM discovered and will adopt,
+// for the operator to review before confirming. It carries no secret -- the discovered topology and the
+// credential route, never the operation's params, the admin credential or the automation password.
+message ImportReport {
+  // The operation this report is for.
+  string operation_id = 1;
+  // The cluster PMM will create, as its preallocated id. Unset until the plan is sealed.
+  optional string cluster_id = 2;
+  // The replica set being imported, by name.
+  string replica_set_name = 3;
+  // How PMM creates its automation user: "admin_creds" (PMM creates it with the supplied admin
+  // credential) or "show_command" (the operator runs createUser and PMM verifies it).
+  string route = 4;
+  // Whether PMM creates the cluster record ("imported") or adopts an existing monitored one ("installed").
+  string origin = 5;
+  // The reviewed report's digest, echoing Operation.report_digest, to pass to ConfirmOperation. Unset
+  // until the operation awaits confirmation.
+  optional string report_digest = 6;
+  // Whether the replica set is ready and the import can be confirmed.
+  bool ready = 7;
+  // Each member PMM discovered in the replica set.
+  repeated ImportReportMember members = 8;
+}
+
+// ImportReportMember is one member in an import review report: the member PMM discovered and whether PMM
+// already monitors it.
+message ImportReportMember {
+  // The member's preallocated id.
+  string member_id = 1;
+  // The host the member runs on.
+  string host = 2;
+  // The member's _id in the replica-set configuration.
+  int32 rs_member_id = 3;
+  // Whether the member is an arbiter, which PMM reads without a credential and creates no user on.
+  bool is_arbiter = 4;
+  // Whether PMM already monitors this member, as a resolved node and service.
+  bool monitored = 5;
+  // PMM's node id for the host, when the scan resolved one.
+  optional string node_id = 6;
+  // PMM's service id for the member, when the scan resolved one.
+  optional string service_id = 7;
+  // How the member host's pmm-agent can become root to manage the member, measured at check time;
+  // unspecified when the scan did not measure it.
+  AgentElevation agent_elevation = 8;
+  // The OS user the member host's pmm-agent runs as, when measured -- the user a sudoers grant names.
+  optional string agent_user = 9;
+}
+
+// BootstrapStep is one step's progress -- a host's own, one of its rollback
+// steps, or one of the run's run-level steps. One shape for all three, the
+// same way om_bootstrap's own StepRecord is (see its doc comment): none of
+// the three contexts needs a field the others don't.
 message BootstrapStep {
-  // The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+  // The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
+  // fixed enum -- the step list itself is per-strategy (only "packages" exists
+  // yet) and per-spec, so a reader renders whatever names actually came back.
   string name = 1;
-  // The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+  // "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
+  // StepStatus values, passed through verbatim rather than re-enumerated here,
+  // since this proto has no logic of its own to gate on them.
   string status = 2;
   // A human-readable outcome, set once the step reaches a terminal status.
   optional string detail = 3;
@@ -838,10 +1258,20 @@ message BootstrapHost {
   string host = 1;
   // This host's own install steps, in the order they run.
   repeated BootstrapStep steps = 2;
-  // This host's teardown steps, planned up front and left "pending" unless the run rolls this host
-  // back.
+  // This host's teardown steps, planned up front alongside `steps` -- see
+  // om_bootstrap's own HostBootstrapState doc comment. Every entry stays
+  // "pending" unless the run actually rolls this host back.
   repeated BootstrapStep rollback_steps = 3;
-  // This host's post-install steps, ending with PMM's own confirm_monitoring.
+  // This host's post-install steps, dispatched only once every run-level step has
+  // succeeded -- e.g. enabling MongoDB authorization once the run's own
+  // create_pmm_monitoring_user step has created the first user. See
+  // om_bootstrap's own HostBootstrapState doc comment for why these are a
+  // distinct phase from `steps` rather than appended to them.
+  //
+  // The last entry, named "confirm_monitoring", is PMM's own -- PMM Extensions never
+  // dispatches it. It stays "pending" until the run itself has succeeded, then
+  // "running" until PMM's inventory app notices the registered service, then
+  // "succeeded".
   repeated BootstrapStep finalize_steps = 4;
 }
 
@@ -851,18 +1281,23 @@ message GetBootstrapRunRequest {
   string run_id = 1 [(validate.rules).string.min_len = 1];
 }
 
-// GetBootstrapRunResponse is one bootstrap run in full, with in-flight steps reconciled as of this
-// call.
+// GetBootstrapRunResponse is one run, in full, as of this call.
+//
+// A thin proxy onto PMM Extensions' om_bootstrap GET /runs/{id}, which reconciles the
+// run's in-flight dispatches before answering -- so polling this is enough to
+// see a step's real outcome, not a stale snapshot.
 message GetBootstrapRunResponse {
   string run_id = 1;
-  // The run's status: "running", "succeeded", "failed" or "rolled_back".
+  // "running", "succeeded", "failed", or "rolled_back" -- PMM Extensions' own
+  // BootstrapRunStatus values, passed through verbatim.
   string status = 2;
   // Every host's progress, in the order the run was created with.
   repeated BootstrapHost hosts = 3;
-  // The run-level steps, such as rs.initiate and creating PMM's monitoring user.
+  // The run-level steps (rs.initiate, creating PMM's monitoring user) -- see
+  // BootstrapStep's own doc comment for why these share its shape.
   repeated BootstrapStep run_steps = 4;
-  // Set when the run failed outside any single step, e.g. when PMM Extensions rejected the request
-  // before planning.
+  // Set when the run itself failed outside any single step -- e.g. PMM Extensions
+  // rejected the request before planning anything.
   optional string error = 5;
   // The replica set this run is building.
   string replica_set_name = 6;
@@ -870,15 +1305,20 @@ message GetBootstrapRunResponse {
   string mongodb_version = 7;
   // When this run was created.
   google.protobuf.Timestamp started_at = 8;
-  // When this run reached a terminal status, unset while it is still going.
+  // When this run reached a terminal status. Unset while it is still going.
   optional google.protobuf.Timestamp finished_at = 9;
-  // The environment label for this run's service, from TriggerHostBootstrapRequest.environment;
-  // unset when none was given.
+  // The monitoring environment this run's service will be (or was) labelled
+  // with, from TriggerHostBootstrapRequest.environment. Unset means the caller
+  // left it blank, or triggered this run before PMM tracked the field at all.
   optional string environment = 10;
   // The cluster this run's service will be (or was) labelled with, same terms
   // as `environment`.
   optional string cluster = 11;
-  // Whether CancelBootstrapRun asked this run to stop, after which every host is rolled back.
+  // Whether an operator has asked this run to stop -- see CancelBootstrapRun.
+  // Once set, PMM's own stepper rolls back every host, the same as a step that
+  // exhausted its retries (bootstrap_decision.go's runNeedsRollback), so a
+  // caller can show a run as "aborting" rather than simply "running" while
+  // that rollback is still in flight.
   bool cancel_requested = 12;
 }
 
@@ -890,13 +1330,15 @@ message CancelBootstrapRunRequest {
 
 // CancelBootstrapRunResponse is the response for CancelBootstrapRun.
 message CancelBootstrapRunResponse {
-  // The run as of recording the cancellation request, in the shape GetBootstrapRun returns.
+  // The run's state as of recording the cancellation request, in the same
+  // full shape GetBootstrapRun answers with -- see ListBootstrapRunsResponse
+  // for the same embedding, for the same reason.
   GetBootstrapRunResponse run = 1;
 }
 
 // ListBootstrapRunsRequest is the request for ListBootstrapRuns.
 message ListBootstrapRunsRequest {
-  // How many to return, newest first: default 20, at most 100.
+  // How many to return, newest first. Defaults to 20, capped at 100.
   int32 limit = 1 [(validate.rules).int32 = {
     gte: 0
     lte: 100
@@ -905,7 +1347,10 @@ message ListBootstrapRunsRequest {
 
 // ListBootstrapRunsResponse returns the bootstrap run history, newest first.
 message ListBootstrapRunsResponse {
-  // The runs, each in the full shape GetBootstrapRun returns.
+  // Each run in the same full shape GetBootstrapRun answers with, not a
+  // trimmed summary -- PMM Extensions' own GET /runs already returns every host's steps
+  // per row (see bootstrapRunToProto's doc comment), so there is no cheaper
+  // shape to ask it for.
   repeated GetBootstrapRunResponse runs = 1;
 }
 
@@ -920,26 +1365,366 @@ message GetInventoryConfigResponse {
 
 // UpdateInventoryConfigRequest is the request for UpdateInventoryConfig.
 message UpdateInventoryConfigRequest {
-  // The fields to change as `{key: value}`, sent as the whole request body; at least one is
-  // required, and one invalid field rejects the batch.
+  // The fields to change, as `{key: value}`.
+  //
+  // A map of arbitrary JSON rather than named fields, because the app owns which
+  // fields exist and what they are typed as; mirroring them here would mean a proto
+  // change and a `make gen` every time it grows a setting. The app validates and
+  // rejects the batch as a whole.
+  //
+  // Bound to the HTTP body directly (`body: "values"`, not `body: "*"`), so the request
+  // this endpoint takes is the same object it forwards. The alternative wraps it as
+  // `{"values": {...}}`, which would make the proxy's shape differ from the shape of the
+  // thing being proxied for no gain to anyone reading either.
+  //
+  // A `Struct` carries no field rules, so "name at least one field" is enforced in the
+  // handler rather than declared here -- the only precondition on this surface that a
+  // generated validator does not express.
   google.protobuf.Struct values = 1;
 }
 
 // UpdateInventoryConfigResponse returns the configuration as it now stands.
 message UpdateInventoryConfigResponse {
   // Every field, not only the ones the request named.
+  //
+  // The whole resource, because an Update answers with the resource. It is also the only
+  // honest answer for a nested write: overriding a parent object changes what its
+  // children effectively resolve to, and a response scoped to the submitted keys would
+  // report the parent and leave a stale child beside it.
   repeated InventorySetting settings = 1;
 }
 
 // DeleteInventoryConfigOverrideRequest is the request for
 // DeleteInventoryConfigOverride.
 message DeleteInventoryConfigOverrideRequest {
-  // The field whose override to remove, putting it back to its deployed value.
+  // The field whose override to remove, putting it back to its deployed value. Also the
+  // resource ID within the `overrides` collection.
   string key = 1 [(validate.rules).string.min_len = 1];
 }
 
 // DeleteInventoryConfigOverrideResponse acknowledges the revert.
 message DeleteInventoryConfigOverrideResponse {}
+
+// OmSettingSource says where an effective setting value came from.
+enum OmSettingSource {
+  OM_SETTING_SOURCE_UNSPECIFIED = 0;
+  OM_SETTING_SOURCE_CLUSTER = 1;
+  OM_SETTING_SOURCE_GLOBAL = 2;
+  OM_SETTING_SOURCE_DEFAULT = 3;
+  OM_SETTING_SOURCE_PROJECT = 4;
+}
+
+// OmSetting is one Operations policy setting's effective value for a scope.
+message OmSetting {
+  // The setting key.
+  string key = 1;
+  // The effective value; omitted for a secret key.
+  google.protobuf.Value value = 2;
+  // Where the effective value came from.
+  OmSettingSource source = 3;
+  // Whether an override is in effect, i.e. the value is not the registry default.
+  bool has_override = 4;
+  // Whether the value is held encrypted and never returned.
+  bool secret = 5;
+  // Whether a secret key has a value set.
+  bool is_set = 6;
+  // The setting's documentation, where it has any.
+  optional string description = 7;
+}
+
+// GetSettingsRequest is the request for GetSettings.
+message GetSettingsRequest {
+  // Unset selects the global scope; set selects a cluster's effective settings.
+  optional string cluster_id = 1;
+  // Set to resolve a project's effective settings; at most one of cluster_id and project_id.
+  optional string project_id = 2;
+}
+
+// GetSettingsResponse returns the settings resolved for a scope.
+message GetSettingsResponse {
+  repeated OmSetting settings = 1;
+}
+
+// UpdateSettingsRequest is the request for UpdateSettings.
+message UpdateSettingsRequest {
+  // Unset selects the global scope; set selects a cluster.
+  optional string cluster_id = 1;
+  // The keys to change, as `{key: value}`; the batch is validated and applied atomically.
+  google.protobuf.Struct values = 2;
+  // Set to write a project's settings; at most one of cluster_id and project_id.
+  optional string project_id = 3;
+}
+
+// UpdateSettingsResponse returns the settings as they now stand for the scope.
+message UpdateSettingsResponse {
+  repeated OmSetting settings = 1;
+}
+
+// DeleteSettingOverrideRequest is the request for DeleteSettingOverride.
+message DeleteSettingOverrideRequest {
+  // Unset selects the global scope; set selects a cluster.
+  optional string cluster_id = 1;
+  // The setting whose override to remove for the scope.
+  string key = 2 [(validate.rules).string.min_len = 1];
+  // Set to remove a project's override; at most one of cluster_id and project_id.
+  optional string project_id = 3;
+}
+
+// DeleteSettingOverrideResponse acknowledges the revert.
+message DeleteSettingOverrideResponse {
+  // Whether an override was removed; false when none was in effect.
+  bool removed = 1;
+}
+
+// OmProject is a configuration-grouping project for managed clusters.
+message OmProject {
+  // The project's ID.
+  string id = 1;
+  // The project's display name.
+  string name = 2;
+  // Whether this is the always-present Default project, which cannot be deleted.
+  bool is_default = 3;
+  // The number of live (not-removed) clusters in the project.
+  int32 cluster_count = 4;
+}
+
+// ListProjectsRequest is the request for ListProjects.
+message ListProjectsRequest {}
+
+// ListProjectsResponse returns the live projects.
+message ListProjectsResponse {
+  repeated OmProject projects = 1;
+}
+
+// GetProjectRequest is the request for GetProject.
+message GetProjectRequest {
+  string project_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetProjectResponse returns one project.
+message GetProjectResponse {
+  OmProject project = 1;
+}
+
+// CreateProjectRequest is the request for CreateProject.
+message CreateProjectRequest {
+  // The new project's name; must not be blank.
+  string name = 1 [(validate.rules).string.min_len = 1];
+}
+
+// CreateProjectResponse returns the created project.
+message CreateProjectResponse {
+  OmProject project = 1;
+}
+
+// UpdateProjectRequest is the request for UpdateProject.
+message UpdateProjectRequest {
+  string project_id = 1 [(validate.rules).string.min_len = 1];
+  // The new name; must not be blank.
+  string name = 2 [(validate.rules).string.min_len = 1];
+}
+
+// UpdateProjectResponse returns the updated project.
+message UpdateProjectResponse {
+  OmProject project = 1;
+}
+
+// DeleteProjectRequest is the request for DeleteProject.
+message DeleteProjectRequest {
+  string project_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// DeleteProjectResponse acknowledges the deletion.
+message DeleteProjectResponse {}
+
+// Operation is one managed-cluster operation's history row: its lifecycle status and the
+// provenance around it.
+//
+// The inputs (params) and the review report are deliberately not on this surface. Both can
+// carry secrets, and until a caller's role reaches this service there is nothing to redact
+// them against, so they are withheld from every reader rather than shown to the wrong one.
+// report_digest, a hash, is safe and stands in for the reviewed report.
+message Operation {
+  // The operation's ID.
+  string id = 1;
+  // The operation kind, a feature's registered name.
+  string kind = 2;
+  // The kind's contract version at creation; a resume refuses a different one.
+  int32 kind_version = 3;
+  // The cluster it acts on; unset for a cluster-less operation.
+  optional string cluster_id = 4;
+  // The parent operation, when this is a child.
+  optional string parent_operation_id = 5;
+  // One of: checking, awaiting_confirmation, queued, running, cancelling, succeeded,
+  // failed, cancelled, rolled_back, abandoned, external. A string, not an enum, because
+  // the set is this service's own and a caller renders it rather than branching on it.
+  string status = 6;
+  // The monotonic version the optimistic-concurrency fence reads; pass it back to a
+  // confirm, cancel, resume or abandon to bind the action to the state that was read.
+  int32 version = 7;
+  // The plan revision a confirm binds to; a return-to-checking bumps it.
+  int32 params_revision = 8;
+  // What started it: user, schedule or policy.
+  string trigger = 9;
+  // The reviewed report's digest, sealed when the operation awaits confirmation.
+  optional string report_digest = 10;
+  // A stable machine-readable failure code, set once it fails.
+  optional string error_code = 11;
+  // Who confirmed it, when a confirmation was required.
+  optional string confirmed_by = 12;
+  // Who cancelled it.
+  optional string cancelled_by = 13;
+  // When it was created.
+  google.protobuf.Timestamp created_at = 14;
+  // When it entered running. Unset until it does.
+  google.protobuf.Timestamp started_at = 15;
+  // When it reached a terminal status. Unset while not terminal.
+  google.protobuf.Timestamp finished_at = 16;
+  // The earliest it may run, for a scheduled operation.
+  google.protobuf.Timestamp not_before = 17;
+  // When it will be abandoned if still unfinished.
+  google.protobuf.Timestamp deadline_at = 18;
+  // Per-host cleanup outcome a destructive kind records when a run is abandoned partway;
+  // empty for an operation that recorded none.
+  repeated ResidualHost residual_hosts = 19;
+  // The om_bootstrap run an install operation created to carry out the install, once it
+  // has one; unset while an install is still checking, and for kinds that run no bootstrap.
+  optional string bootstrap_run_id = 20;
+}
+
+// ResidualHostStatus is a host's cleanup outcome after a destructive operation is abandoned.
+enum ResidualHostStatus {
+  RESIDUAL_HOST_STATUS_UNSPECIFIED = 0;
+  RESIDUAL_HOST_STATUS_REMOVED = 1;
+  RESIDUAL_HOST_STATUS_NOT_REMOVED = 2;
+  RESIDUAL_HOST_STATUS_STILL_RUNNING = 3;
+}
+
+// ResidualHost is one host's cleanup outcome in an abandoned operation's residual-hosts record.
+message ResidualHost {
+  // The host the outcome is for.
+  string host = 1;
+  // What remained on the host when the operation was abandoned.
+  ResidualHostStatus status = 2;
+}
+
+// OperationStep is one dispatch within an operation.
+//
+// The step's result payload is withheld for the same reason as the operation's params: it is
+// arbitrary executor output that can carry secrets, and this surface cannot yet gate it.
+message OperationStep {
+  // The step's ID.
+  string id = 1;
+  // What the step targets: member, replica_set, node or run.
+  string target_kind = 2;
+  // The targeted resource's ID.
+  string target_id = 3;
+  // The phase it belongs to, e.g. "run".
+  string phase = 4;
+  // The step name within the phase.
+  string step = 5;
+  // Which attempt this is, from 1.
+  int32 attempt = 6;
+  // One of: planned, dispatching, running, succeeded, failed, unknown.
+  string status = 7;
+  // The leader epoch it was dispatched under.
+  int64 epoch = 8;
+  // The executor's task history ID, when it has one.
+  optional string task_history_id = 9;
+  // When it was dispatched. Unset until it is.
+  google.protobuf.Timestamp dispatched_at = 10;
+  // When it finished. Unset while it runs.
+  google.protobuf.Timestamp finished_at = 11;
+}
+
+// ListOperationsRequest is the request for ListOperations.
+message ListOperationsRequest {
+  // When set, return only this cluster's operations; unset returns all of them.
+  optional string cluster_id = 1;
+}
+
+// ListOperationsResponse returns the operation history, newest first.
+message ListOperationsResponse {
+  // The operations.
+  repeated Operation operations = 1;
+}
+
+// GetOperationRequest is the request for GetOperation.
+message GetOperationRequest {
+  // The operation to return.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetOperationResponse returns one operation and its dispatched steps.
+message GetOperationResponse {
+  // The operation.
+  Operation operation = 1;
+  // Its steps, by attempt then step.
+  repeated OperationStep steps = 2;
+}
+
+// ConfirmOperationRequest is the request for ConfirmOperation.
+message ConfirmOperationRequest {
+  // The operation awaiting confirmation.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+  // The version the caller reviewed. The confirm's optimistic fence: a rescan or any other
+  // change since the review has bumped it, so a stale confirm moves nothing.
+  int32 version = 2 [(validate.rules).int32.gte = 1];
+  // The server-validated confirm phrase, for a kind that seals one on the operation; a
+  // kind that seals none ignores it.
+  optional string confirm_phrase = 3;
+}
+
+// ConfirmOperationResponse returns the operation as it now stands.
+message ConfirmOperationResponse {
+  // The operation.
+  Operation operation = 1;
+}
+
+// CancelOperationRequest is the request for CancelOperation.
+message CancelOperationRequest {
+  // The operation to cancel.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+  // The version the caller read, fencing the cancel against a concurrent change.
+  int32 version = 2 [(validate.rules).int32.gte = 1];
+}
+
+// CancelOperationResponse returns the operation as it now stands.
+message CancelOperationResponse {
+  // The operation.
+  Operation operation = 1;
+}
+
+// ResumeOperationRequest is the request for ResumeOperation.
+message ResumeOperationRequest {
+  // The failed operation to resume.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+  // The version the caller read, fencing the resume against a concurrent change.
+  int32 version = 2 [(validate.rules).int32.gte = 1];
+}
+
+// ResumeOperationResponse returns the operation as it now stands.
+message ResumeOperationResponse {
+  // The operation.
+  Operation operation = 1;
+}
+
+// AbandonOperationRequest is the request for AbandonOperation.
+message AbandonOperationRequest {
+  // The failed operation to abandon.
+  string operation_id = 1 [(validate.rules).string.min_len = 1];
+  // The version the caller read, fencing the abandon against a concurrent change.
+  int32 version = 2 [(validate.rules).int32.gte = 1];
+  // The server-validated confirm phrase, for a kind that seals one on the operation; a
+  // kind that seals none ignores it.
+  optional string confirm_phrase = 3;
+}
+
+// AbandonOperationResponse returns the operation as it now stands.
+message AbandonOperationResponse {
+  // The operation.
+  Operation operation = 1;
+}
 
 // OmService provides the Operations for MongoDB topology and health API.
 service OmService {
@@ -972,7 +1757,9 @@ service OmService {
 
   // TriggerTopologyCollection rebuilds the topology document now.
   rpc TriggerTopologyCollection(TriggerTopologyCollectionRequest) returns (TriggerTopologyCollectionResponse) {
-    // A custom method, since this is not a plain Create on the runs collection.
+    // A custom method, so the URL carries the colon verb: this is not a plain Create on
+    // the runs collection, and a caller reading `:collect` does not expect the finished
+    // resource back the way `POST /runs` would promise it.
     option (google.api.http) = {
       post: "/v1/om/topology/runs:collect"
       body: "*"
@@ -1006,7 +1793,7 @@ service OmService {
     option (google.api.http) = {delete: "/v1/om/inventory/hosts/{node_id}"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Forget an inventory host"
-      description: "Removes a host and its services from the inventory, though a host PMM still knows about returns on the next refresh."
+      description: "Removes a host row and its services from the inventory app's estate. Not suppression: a host PMM still knows about comes back on the next refresh. For clearing rows left behind when a node was replaced and given a new ID."
     };
   }
 
@@ -1033,7 +1820,7 @@ service OmService {
     option (google.api.http) = {delete: "/v1/om/inventory/services/{service_id}"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Forget an inventory service"
-      description: "Removes one service from the inventory, though a service PMM still knows about returns on the next refresh."
+      description: "Removes one service row from the inventory app's estate. Not suppression: a service PMM still knows about comes back on the next refresh."
     };
   }
 
@@ -1042,7 +1829,7 @@ service OmService {
     option (google.api.http) = {get: "/v1/om/inventory/runs"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "List inventory refreshes"
-      description: "Returns the inventory app's refresh history, newest first, separate from the topology collection runs."
+      description: "Returns the inventory app's refresh history, newest first. Distinct from /v1/om/topology/runs, which is PMM's own collection pass and never probes a host."
     };
   }
 
@@ -1057,64 +1844,86 @@ service OmService {
 
   // TriggerInventoryRefresh probes the estate, or named hosts within it.
   rpc TriggerInventoryRefresh(TriggerInventoryRefreshRequest) returns (TriggerInventoryRefreshResponse) {
-    // A custom method, since this returns an accepted run rather than a finished one.
+    // A custom method, so the URL carries the colon verb. It matters more here than on
+    // the collection pass: this returns an *accepted* run that finishes tens of seconds
+    // later, and `POST /runs` returning 200 reads as "done" to anyone checking the status
+    // code alone.
     option (google.api.http) = {
       post: "/v1/om/inventory/runs:trigger"
       body: "*"
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Refresh the inventory"
-      description: "Dispatches an on-host probe to every host, or only to node_ids, returning once accepted; 409 if another refresh already holds one of them."
+      description: "Dispatches an on-host probe per executor host and returns as soon as the refresh is accepted. Takes tens of seconds, unlike /v1/om/topology/runs. Pass node_ids to refresh only those hosts; 409 when another refresh already holds one of them."
     };
   }
 
-  // TriggerHostBootstrap plans installing MongoDB on one or three hosts as one replica set that PMM
-  // monitors once it comes up.
+  // TriggerHostBootstrap plans installing MongoDB on one or three hosts and
+  // initializing them as one replica set, monitored by PMM once it comes up.
+  //
+  // PMM-15347 PoC, not the shipped feature: one or three hosts, keyFile auth,
+  // TLS off, no project/cluster. Proxies to PMM Extensions' om_bootstrap app (not
+  // om_inventory, which stays read-only by design) and returns as soon as
+  // that app has planned the run -- PMM's own HA-leader-only stepper drives
+  // every step of it forward from there, including registering every mongod
+  // with PMM's inventory once it succeeds. See PMM-15347/plan.md §4 item 9
+  // for that split, and PMM-15347/questions.md for what is and is not built.
   rpc TriggerHostBootstrap(TriggerHostBootstrapRequest) returns (TriggerHostBootstrapResponse) {
-    // A custom method with every field in the body, since node_ids cannot be a path parameter.
+    // A custom method, matching TriggerInventoryRefresh: this returns an
+    // *accepted* run that finishes minutes later, not a completed one. No
+    // path-bound host -- node_ids is repeated, and google.api.http path
+    // params must be singular scalars -- so every field, including the
+    // hosts, travels in the body.
     option (google.api.http) = {
       post: "/v1/om/inventory/hosts:bootstrap"
       body: "*"
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
-      summary: "Bootstrap one or three hosts"
-      description: "Plans installing MongoDB on one or three hosts as one replica set monitored by PMM, and returns once the run is planned."
-    };
-  }
-
-  // CheckReplicaSetName says why TriggerHostBootstrap would refuse a replica set name, if it would.
-  rpc CheckReplicaSetName(CheckReplicaSetNameRequest) returns (CheckReplicaSetNameResponse) {
-    option (google.api.http) = {get: "/v1/om/inventory/replicaSetNames:check"};
-    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
-      summary: "Check a replica set name"
-      description: "Says why an install could not use a replica set name in an environment and cluster."
+      summary: "Bootstrap one or three hosts (PoC)"
+      description: "Plans installing MongoDB on one or three hosts through the Nomad client and initializing them as one replica set, monitored by PMM once it comes up. PMM-15347 proof-of-concept scope only. Returns as soon as the run is planned; PMM's own stepper drives it forward in the background."
     };
   }
 
   // GetBootstrapRun returns one bootstrap run's current progress.
+  //
+  // A thin proxy onto PMM Extensions' om_bootstrap GET /runs/{id}, like every other read
+  // here -- reconciling the run's in-flight dispatches happens on PMM Extensions' side,
+  // not this handler's. Meant to be polled while a run is in progress.
   rpc GetBootstrapRun(GetBootstrapRunRequest) returns (GetBootstrapRunResponse) {
     option (google.api.http) = {get: "/v1/om/inventory/bootstrap-runs/{run_id}"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
-      summary: "Get a bootstrap run's progress"
-      description: "Returns a bootstrap run's current status and each host's step-by-step progress, for polling a run started by TriggerHostBootstrap."
+      summary: "Get a bootstrap run's progress (PoC)"
+      description: "Returns one bootstrap run's current status and every host's step-by-step progress, reconciled against its in-flight dispatches as of this call. Poll this to watch a run started by TriggerHostBootstrap."
     };
   }
 
-  // ListBootstrapRuns returns the bootstrap run history, newest first.
+  // ListBootstrapRuns returns the bootstrap run history (PoC).
   rpc ListBootstrapRuns(ListBootstrapRunsRequest) returns (ListBootstrapRunsResponse) {
     option (google.api.http) = {get: "/v1/om/inventory/bootstrap-runs"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
-      summary: "List bootstrap runs"
+      summary: "List bootstrap runs (PoC)"
       description: "Returns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with."
     };
   }
 
-  // CancelBootstrapRun asks a running bootstrap run to stop and roll back every host.
+  // CancelBootstrapRun asks a running bootstrap run to stop and roll back
+  // every host.
+  //
+  // Proxies to PMM Extensions' om_bootstrap POST /runs/{id}:cancel, which records the
+  // request and best-effort stops whatever step is currently dispatching so
+  // its Nomad allocation doesn't keep running for however long it would
+  // otherwise take to time out. Actually rolling every host back from there
+  // is PMM's own stepper's job, exactly like every other rollback trigger --
+  // see bootstrap_decision.go's runNeedsRollback, which treats
+  // GetBootstrapRunResponse.cancel_requested the same as a step that
+  // exhausted its retries. Idempotent while the run is still running;
+  // returns as soon as the request is recorded, not once rollback finishes --
+  // poll GetBootstrapRun to watch it happen.
   rpc CancelBootstrapRun(CancelBootstrapRunRequest) returns (CancelBootstrapRunResponse) {
     option (google.api.http) = {post: "/v1/om/inventory/bootstrap-runs/{run_id}:cancel"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
-      summary: "Cancel a bootstrap run"
-      description: "Asks a running bootstrap run to roll back every host, returning once the request is recorded; idempotent while the run is running."
+      summary: "Cancel a bootstrap run (PoC)"
+      description: "Requests that a running bootstrap run stop and roll back every host. Returns as soon as the request is recorded; PMM's own stepper drives the rollback forward in the background. Idempotent while the run is still running."
     };
   }
 
@@ -1135,16 +1944,241 @@ service OmService {
     };
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Change the inventory configuration"
-      description: "Applies a batch of runtime-changeable configuration fields atomically, so one invalid field rejects the whole batch."
+      description: "Applies a batch of configuration changes atomically: one invalid field rejects the whole batch and writes nothing. Only runtime-changeable fields are accepted."
     };
   }
 
   // DeleteInventoryConfigOverride reverts one field to its deployed value.
+  //
+  // Addressed under `config/overrides/{key}` rather than `config/{key}`, which is what
+  // this was. `config` is a singleton resource -- GetInventoryConfig returns it,
+  // UpdateInventoryConfig replaces part of it -- so using it as a collection in one
+  // method and a resource in two made it both at once, and the guidelines' resource
+  // model has no room for that.
+  //
+  // `overrides` also names what is actually removed. The setting always exists; the
+  // override on it is the thing with a lifecycle, which is why deleting one is not the
+  // same as deleting a setting. Its read side is `has_override` on each returned
+  // setting rather than a List of its own, since a caller reading the configuration
+  // already has every answer that collection would give.
   rpc DeleteInventoryConfigOverride(DeleteInventoryConfigOverrideRequest) returns (DeleteInventoryConfigOverrideResponse) {
     option (google.api.http) = {delete: "/v1/om/inventory/config/overrides/{key}"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Revert an inventory configuration field"
-      description: "Idempotently removes one field's override, returning it to the value the deployment configured."
+      description: "Removes the override for one field so it returns to whatever the deployment configured. Idempotent."
+    };
+  }
+
+  // GetSettings returns the Operations policy settings resolved for a scope.
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse) {
+    option (google.api.http) = {get: "/v1/om/settings"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get Operations settings"
+      description: "Returns every Operations policy setting resolved for a scope: a cluster override, else the global value, else the registry default. A secret setting reports only whether it is set."
+    };
+  }
+
+  // UpdateSettings changes Operations policy settings for a scope.
+  rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse) {
+    option (google.api.http) = {
+      put: "/v1/om/settings"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Change Operations settings"
+      description: "Applies a batch of settings changes atomically for a scope: one invalid field rejects the whole batch and writes nothing."
+    };
+  }
+
+  // DeleteSettingOverride reverts one Operations setting to its inherited value.
+  rpc DeleteSettingOverride(DeleteSettingOverrideRequest) returns (DeleteSettingOverrideResponse) {
+    option (google.api.http) = {delete: "/v1/om/settings/overrides/{key}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Revert an Operations setting"
+      description: "Removes a scope's override for one setting. Idempotent: removing an absent override changes nothing."
+    };
+  }
+
+  // ListProjects returns the projects clusters can be grouped under.
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
+    option (google.api.http) = {get: "/v1/om/projects"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List projects"
+      description: "Returns every live project with its live cluster count."
+    };
+  }
+
+  // GetProject returns one project by id.
+  rpc GetProject(GetProjectRequest) returns (GetProjectResponse) {
+    option (google.api.http) = {get: "/v1/om/projects/{project_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a project"
+      description: "Returns one project with its live cluster count."
+    };
+  }
+
+  // CreateProject creates a project with the given name and default settings.
+  rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/projects"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Create a project"
+      description: "Creates a project. The name must be non-blank and unique among live projects."
+    };
+  }
+
+  // UpdateProject renames a project.
+  rpc UpdateProject(UpdateProjectRequest) returns (UpdateProjectResponse) {
+    option (google.api.http) = {
+      put: "/v1/om/projects/{project_id}"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Rename a project"
+      description: "Changes a live project's name."
+    };
+  }
+
+  // DeleteProject deletes an empty project.
+  rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse) {
+    option (google.api.http) = {delete: "/v1/om/projects/{project_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete a project"
+      description: "Deletes a project that has no live clusters. The Default project cannot be deleted; a released cluster keeps its project but does not block deletion."
+    };
+  }
+
+  // ListOperations returns the managed-cluster operation history, newest first.
+  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse) {
+    option (google.api.http) = {get: "/v1/om/operations"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List operations"
+      description: "Returns the managed-cluster operations, newest first, with each one's lifecycle status and provenance. Pass cluster_id to scope the list to one cluster."
+    };
+  }
+
+  // GetOperation returns one operation and its dispatched steps.
+  rpc GetOperation(GetOperationRequest) returns (GetOperationResponse) {
+    option (google.api.http) = {get: "/v1/om/operations/{operation_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get an operation"
+      description: "Returns one operation by ID, with its lifecycle status and every step it has dispatched."
+    };
+  }
+
+  // ConfirmOperation releases an operation that is awaiting confirmation to run.
+  rpc ConfirmOperation(ConfirmOperationRequest) returns (ConfirmOperationResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/operations/{operation_id}:confirm"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Confirm an operation"
+      description: "Releases an operation awaiting confirmation to run, binding the reviewed plan by version: a rescan or other change since the review moves nothing and returns 409."
+    };
+  }
+
+  // CancelOperation cancels an operation, or asks a running one to compensate.
+  rpc CancelOperation(CancelOperationRequest) returns (CancelOperationResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/operations/{operation_id}:cancel"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Cancel an operation"
+      description: "Cancels a pre-running operation outright, releasing its locks; a running operation whose kind allows it goes to cancelling for compensation. Fenced by version."
+    };
+  }
+
+  // ResumeOperation returns a failed, resumable operation to running.
+  rpc ResumeOperation(ResumeOperationRequest) returns (ResumeOperationResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/operations/{operation_id}:resume"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Resume an operation"
+      description: "Returns a failed, resumable operation to running, keeping the locks it held and clearing the attention it raised. Refused when the kind's contract version has moved. Fenced by version."
+    };
+  }
+
+  // AbandonOperation resolves a failed operation, releasing its locks.
+  rpc AbandonOperation(AbandonOperationRequest) returns (AbandonOperationResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/operations/{operation_id}:abandon"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Abandon an operation"
+      description: "Resolves a failed operation that will not be resumed: releases its locks and clears the attention it raised, leaving it abandoned. Fenced by version."
+    };
+  }
+
+  // TriggerUninstall starts uninstalling a managed cluster PMM installed, from its hosts.
+  rpc TriggerUninstall(TriggerUninstallRequest) returns (TriggerUninstallResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}:uninstall"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Uninstall a managed cluster"
+      description: "Records a checking uninstall operation that removes a managed cluster PMM installed: it stops the members and deletes the packages, data and config PMM put on each host. Returns as soon as the operation is recorded; the operator confirms it before any host is touched. Poll GetOperation for progress."
+    };
+  }
+
+  // ConfirmUninstallLivePlan re-seals an uninstall plan that readiness blocked on drift.
+  rpc ConfirmUninstallLivePlan(ConfirmUninstallLivePlanRequest) returns (ConfirmUninstallLivePlanResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/operations/{operation_id}:confirmLivePlan"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Adopt the live plan of a drifted uninstall"
+      description: "Re-seals an uninstall operation that readiness blocked on package drift to the hosts' live package sets, bumps its plan revision and returns it to checking so readiness re-runs. The operator still confirms the re-sealed plan before any host is touched. Fenced by version."
+    };
+  }
+
+  // GetUninstallReport returns an uninstall operation's readiness report, for the operator to review.
+  rpc GetUninstallReport(GetUninstallReportRequest) returns (GetUninstallReportResponse) {
+    option (google.api.http) = {get: "/v1/om/operations/{operation_id}/uninstallReport"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get an uninstall operation's readiness report"
+      description: "Returns what an uninstall operation will remove -- the cluster, each member's host, the paths and packages the teardown deletes -- with each member's readiness, the confirm phrase and the reviewed report digest. The redacted review the operator confirms against; carries no secret."
+    };
+  }
+
+  // GetImportReport returns an import operation's review report, for the operator to review.
+  rpc GetImportReport(GetImportReportRequest) returns (GetImportReportResponse) {
+    option (google.api.http) = {get: "/v1/om/operations/{operation_id}/importReport"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get an import operation's review report"
+      description: "Returns what an import will adopt -- the replica set, its members, and whether PMM already monitors each -- with the credential route, whether it is ready to confirm, and the reviewed report digest. The redacted review the operator confirms against; carries no secret."
+    };
+  }
+
+  // TriggerImport starts importing an already-running replica set as a managed cluster.
+  rpc TriggerImport(TriggerImportRequest) returns (TriggerImportResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters:import"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Import a replica set as a managed cluster"
+      description: "Records a checking import operation that adopts an already-running replica set, from a seed MongoDB service PMM monitors, as a managed cluster. PMM restarts no member and changes no data; it scans the set, reports what it found, and -- once the operator confirms -- creates its automation user. Returns as soon as the operation is recorded. Poll GetOperation for progress."
+    };
+  }
+
+  // TriggerRelease starts releasing a managed cluster back to monitored, undoing what PMM created to manage it.
+  rpc TriggerRelease(TriggerReleaseRequest) returns (TriggerReleaseResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/clusters/{cluster_id}:release"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Release a managed cluster"
+      description: "Records a checking release operation that stops PMM managing a cluster and hands it back to monitored, undoing what PMM created to manage it: it drops PMM's automation user and deletes its stored secrets. It changes no data and restarts no member; the cluster keeps running. Returns as soon as the operation is recorded; the operator confirms it before anything is removed. Poll GetOperation for progress."
     };
   }
 }

@@ -20,7 +20,6 @@ import (
 	"math"
 	"testing"
 
-	"github.com/AlekSi/pointer"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -49,25 +48,12 @@ func registerTestNode(t *testing.T, db *reform.DB, nodeName string) (string, str
 	return node.NodeID, pmmAgent.AgentID
 }
 
-// addTestService registers a service on the node that no install created; a nil port makes it socket-only.
-func addTestService(t *testing.T, db *reform.DB, serviceType models.ServiceType, nodeID, name, replicaSetName string, port *uint16) {
+// registerHost calls registerBootstrapHost with the fixed test replica set and credentials, returning
+// only the error for the subtests that assert the inventory side effects rather than the linkage refs.
+func registerHost(t *testing.T, svc *Service, nodeID, host string, port uint32, environment, cluster string) error {
 	t.Helper()
-	params := &models.AddDBMSServiceParams{
-		ServiceName:    name,
-		NodeID:         nodeID,
-		ReplicationSet: replicaSetName,
-		Socket:         new("/tmp/mongodb-27017.sock"),
-	}
-	if port != nil {
-		params.Socket = nil
-		params.Address = new("127.0.0.1")
-		params.Port = port
-	}
-	err := db.InTransactionContext(t.Context(), nil, func(tx *reform.TX) error {
-		_, err := models.AddNewService(tx.Querier, serviceType, params)
-		return err
-	})
-	require.NoError(t, err)
+	_, err := svc.registerBootstrapHost(t.Context(), nodeID, host, "rs-test", port, environment, cluster, "admin", "secret")
+	return err
 }
 
 func TestRegisterBootstrapHost(t *testing.T) {
@@ -76,7 +62,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
 
-		err := svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27018, "", "", "admin", "secret")
+		err := registerHost(t, svc, nodeID, "node00", 27018, "", "")
 		require.NoError(t, err)
 
 		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: nodeID})
@@ -88,12 +74,32 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		assert.Equal(t, uint16(27018), *services[0].Port)
 	})
 
+	t.Run("returns the node, service and exporter ids, and the same on a re-registration", func(t *testing.T) {
+		db := storeTestDB(t)
+		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
+		nodeID, _ := registerTestNode(t, db, "node00")
+
+		refs, err := svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret")
+		require.NoError(t, err)
+		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: nodeID})
+		require.NoError(t, err)
+		require.Len(t, services, 1)
+		agents, err := models.FindAgents(db.Querier, models.AgentFilters{ServiceID: services[0].ServiceID, AgentType: new(models.MongoDBExporterType)})
+		require.NoError(t, err)
+		require.Len(t, agents, 1)
+		assert.Equal(t, registeredMongod{nodeID: nodeID, serviceID: services[0].ServiceID, exporterAgentID: agents[0].AgentID}, refs)
+
+		again, err := svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret")
+		require.NoError(t, err)
+		assert.Equal(t, refs, again, "the existing-service branch returns the same refs so a late member can still be linked")
+	})
+
 	t.Run("labels the service with the given environment and cluster", func(t *testing.T) {
 		db := storeTestDB(t)
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
 
-		err := svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "staging", "orders", "admin", "secret")
+		err := registerHost(t, svc, nodeID, "node00", 27017, "staging", "orders")
 		require.NoError(t, err)
 
 		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: nodeID})
@@ -108,7 +114,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
 
-		err := svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret")
+		err := registerHost(t, svc, nodeID, "node00", 27017, "", "")
 		require.NoError(t, err)
 
 		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: nodeID})
@@ -126,9 +132,9 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		node01, _ := registerTestNode(t, db, "node01")
 		node02, _ := registerTestNode(t, db, "node02")
 
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), node00, "node00", "rs-test", 27018, "", "", "admin", "secret"))
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), node01, "node01", "rs-test", 27018, "", "", "admin", "secret"))
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), node02, "node02", "rs-test", 27018, "", "", "admin", "secret"))
+		require.NoError(t, registerHost(t, svc, node00, "node00", 27018, "", ""))
+		require.NoError(t, registerHost(t, svc, node01, "node01", 27018, "", ""))
+		require.NoError(t, registerHost(t, svc, node02, "node02", 27018, "", ""))
 
 		for _, nodeID := range []string{node00, node01, node02} {
 			services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: nodeID})
@@ -145,130 +151,12 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
 
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
+		require.NoError(t, registerHost(t, svc, nodeID, "node00", 27017, "", ""))
+		require.NoError(t, registerHost(t, svc, nodeID, "node00", 27017, "", ""))
 
 		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: nodeID})
 		require.NoError(t, err)
 		assert.Len(t, services, 1, "a second call must not create a duplicate service")
-	})
-
-	t.Run("registers the install's service next to another MongoDB service on the node", func(t *testing.T) {
-		db := storeTestDB(t)
-		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
-		nodeID, _ := registerTestNode(t, db, "node00")
-		addTestService(t, db, models.MongoDBServiceType, nodeID, "other-mongod", "rs-other", new(uint16(27018)))
-
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
-
-		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: nodeID})
-		require.NoError(t, err)
-		assert.Len(t, services, 2)
-		service, err := models.FindServiceByName(db.Querier, "node00-mongod")
-		require.NoError(t, err)
-		agents, err := models.FindAgents(db.Querier, models.AgentFilters{ServiceID: service.ServiceID})
-		require.NoError(t, err)
-		assert.Len(t, agents, 1)
-	})
-
-	t.Run("takes a service with the install's name, node and port as its own whatever its replica set", func(t *testing.T) {
-		// The replica set is a label users can edit, so it does not identify the service.
-		db := storeTestDB(t)
-		updater := &fakeStateUpdater{}
-		svc := &Service{db: db, l: logrus.WithField("test", t.Name()), stateUpdater: updater}
-		nodeID, pmmAgentID := registerTestNode(t, db, "node00")
-		addTestService(t, db, models.MongoDBServiceType, nodeID, "node00-mongod", "rs-relabelled", new(uint16(27017)))
-
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
-
-		services, err := models.FindServices(db.Querier, models.ServiceFilters{})
-		require.NoError(t, err)
-		require.Len(t, services, 1)
-		assert.Equal(t, "rs-relabelled", services[0].ReplicationSet)
-		agents, err := models.FindAgents(db.Querier, models.AgentFilters{ServiceID: services[0].ServiceID})
-		require.NoError(t, err)
-		require.Len(t, agents, 1, "a service the install takes as its own gets the exporter it lacks")
-		assert.Equal(t, models.MongoDBExporterType, agents[0].AgentType)
-		assert.Equal(t, pmmAgentID, pointer.GetString(agents[0].PMMAgentID))
-		assert.Equal(t, []string{pmmAgentID}, updater.requested)
-	})
-
-	t.Run("keeps the exporter a service it takes as its own already has", func(t *testing.T) {
-		db := storeTestDB(t)
-		updater := &fakeStateUpdater{}
-		svc := &Service{db: db, l: logrus.WithField("test", t.Name()), stateUpdater: updater}
-		nodeID, pmmAgentID := registerTestNode(t, db, "node00")
-		addTestService(t, db, models.MongoDBServiceType, nodeID, "node00-mongod", "rs-test", new(uint16(27017)))
-		service, err := models.FindServiceByName(db.Querier, "node00-mongod")
-		require.NoError(t, err)
-		existing, err := models.CreateAgent(db.Querier, models.MongoDBExporterType, &models.CreateAgentParams{
-			PMMAgentID:          pmmAgentID,
-			ServiceID:           service.ServiceID,
-			Username:            "someone",
-			SkipConnectionCheck: true,
-		})
-		require.NoError(t, err)
-
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
-
-		agents, err := models.FindAgents(db.Querier, models.AgentFilters{ServiceID: service.ServiceID})
-		require.NoError(t, err)
-		require.Len(t, agents, 1)
-		assert.Equal(t, existing.AgentID, agents[0].AgentID)
-		require.NotNil(t, agents[0].Username)
-		assert.Equal(t, models.AgentUsername("someone"), *agents[0].Username)
-		assert.Equal(t, []string{pmmAgentID}, updater.requested)
-	})
-
-	t.Run("refuses a service with the install's name that is not the install's", func(t *testing.T) {
-		for _, tc := range []struct {
-			name        string
-			serviceType models.ServiceType
-			onOtherNode bool
-			port        *uint16
-			wantErr     string
-		}{
-			{
-				name: "on another node", serviceType: models.MongoDBServiceType, onOtherNode: true, port: new(uint16(27017)),
-				wantErr: "service node00-mongod already exists as a mongodb service on node node01, port 27017; " +
-					"this install's mongod is on node node00, port 27017",
-			},
-			{
-				name: "on another port", serviceType: models.MongoDBServiceType, port: new(uint16(27018)),
-				wantErr: "service node00-mongod already exists as a mongodb service on node node00, port 27018; " +
-					"this install's mongod is on node node00, port 27017",
-			},
-			{
-				name: "socket-only", serviceType: models.MongoDBServiceType,
-				wantErr: "service node00-mongod already exists as a mongodb service on node node00, socket /tmp/mongodb-27017.sock; " +
-					"this install's mongod is on node node00, port 27017",
-			},
-			{
-				name: "of another type", serviceType: models.MySQLServiceType, port: new(uint16(27017)),
-				wantErr: "service node00-mongod already exists as a mysql service on node node00, port 27017; " +
-					"this install's mongod is on node node00, port 27017",
-			},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				db := storeTestDB(t)
-				updater := &fakeStateUpdater{}
-				svc := &Service{db: db, l: logrus.WithField("test", t.Name()), stateUpdater: updater}
-				nodeID, _ := registerTestNode(t, db, "node00")
-				existingNodeID := nodeID
-				if tc.onOtherNode {
-					existingNodeID, _ = registerTestNode(t, db, "node01")
-				}
-				addTestService(t, db, tc.serviceType, existingNodeID, "node00-mongod", "rs-test", tc.port)
-
-				err := svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret")
-				require.EqualError(t, err, tc.wantErr)
-				assert.Empty(t, updater.requested)
-
-				services, err := models.FindServices(db.Querier, models.ServiceFilters{})
-				require.NoError(t, err)
-				assert.Len(t, services, 1)
-			})
-		}
 	})
 
 	t.Run("gives the exporter push metrics mode", func(t *testing.T) {
@@ -276,7 +164,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
 		nodeID, _ := registerTestNode(t, db, "node00")
 
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
+		require.NoError(t, registerHost(t, svc, nodeID, "node00", 27017, "", ""))
 
 		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: nodeID})
 		require.NoError(t, err)
@@ -301,7 +189,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name()), stateUpdater: updater}
 		nodeID, pmmAgentID := registerTestNode(t, db, "node00")
 
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
+		require.NoError(t, registerHost(t, svc, nodeID, "node00", 27017, "", ""))
 
 		assert.Equal(t, []string{pmmAgentID}, updater.requested)
 	})
@@ -313,8 +201,8 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		svc := &Service{db: db, l: logrus.WithField("test", t.Name()), stateUpdater: updater}
 		nodeID, pmmAgentID := registerTestNode(t, db, "node00")
 
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
-		require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
+		require.NoError(t, registerHost(t, svc, nodeID, "node00", 27017, "", ""))
+		require.NoError(t, registerHost(t, svc, nodeID, "node00", 27017, "", ""))
 
 		assert.Equal(t, []string{pmmAgentID, pmmAgentID}, updater.requested)
 	})
@@ -325,7 +213,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		nodeID, _ := registerTestNode(t, db, "node00")
 
 		assert.NotPanics(t, func() {
-			require.NoError(t, svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", 27017, "", "", "admin", "secret"))
+			require.NoError(t, registerHost(t, svc, nodeID, "node00", 27017, "", ""))
 		})
 	})
 
@@ -337,7 +225,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		err = svc.registerBootstrapHost(t.Context(), node.NodeID, "node-without-agent", "rs-test", 27017, "", "", "admin", "secret")
+		err = registerHost(t, svc, node.NodeID, "node-without-agent", 27017, "", "")
 		assert.Error(t, err)
 	})
 
@@ -347,7 +235,7 @@ func TestRegisterBootstrapHost(t *testing.T) {
 		nodeID, _ := registerTestNode(t, db, "node00")
 
 		for _, port := range []uint32{0, math.MaxUint16 + 1 + 27017} {
-			err := svc.registerBootstrapHost(t.Context(), nodeID, "node00", "rs-test", port, "", "", "admin", "secret")
+			err := registerHost(t, svc, nodeID, "node00", port, "", "")
 			require.ErrorContains(t, err, "invalid port")
 		}
 

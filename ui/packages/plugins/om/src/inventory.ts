@@ -152,6 +152,130 @@ export function toHostRows(hosts: OmInventoryHost[] | undefined): OmHostRow[] {
   }));
 }
 
+/** One managed cluster a host's services belong to, for a per-cluster row action. */
+export interface OmHostCluster {
+  cluster_id: string;
+  /** For the menu label; the server's own name drives the confirm phrase. */
+  name: string;
+}
+
+/** One importable replica set a host carries, as the seed service Import expands from. */
+export interface OmImportSeed {
+  /** The monitored MongoDB service the import wizard seeds from. */
+  service_id: string;
+  /** The replica set's name, for the menu label. */
+  name: string;
+}
+
+/** Whether a host carries a database PMM Operations manages, not merely monitors. */
+export function hostHasManagedService(
+  host: Pick<OmInventoryHost, 'services'>
+): boolean {
+  return host.services.some((service) => Boolean(service.om_cluster_id));
+}
+
+/**
+ * The clusters on a host that Uninstall offers, one per distinct cluster id.
+ *
+ * A host carries services from more than one cluster, and Uninstall is cluster-scoped, so
+ * the row offers one item per cluster rather than one "the node's cluster" action. Only a
+ * cluster PMM installed as a replica set qualifies: an imported cluster and a sharded one
+ * are not uninstallable here (the backend refuses them), so offering them then failing
+ * would be the offer-then-refuse the design rules out. A host with no managed service -
+ * an `unregistered_only` host, a bare node - yields none.
+ */
+export function uninstallableClustersOf(
+  host: Pick<OmInventoryHost, 'services'>
+): OmHostCluster[] {
+  const byId = new Map<string, string>();
+  for (const service of host.services) {
+    if (
+      service.om_cluster_id &&
+      service.cluster_origin === 'installed' &&
+      service.cluster_kind === 'replica_set' &&
+      !byId.has(service.om_cluster_id)
+    ) {
+      byId.set(
+        service.om_cluster_id,
+        service.replication_set ?? service.om_cluster_id
+      );
+    }
+  }
+  return [...byId.entries()].map(([cluster_id, name]) => ({
+    cluster_id,
+    name,
+  }));
+}
+
+/**
+ * The clusters on a host that Release offers, one per distinct cluster id.
+ *
+ * Only a managed replica-set cluster qualifies: Release hands a managed cluster back to
+ * monitored, and the backend refuses a monitored, importing or sharded one, so offering it then
+ * failing would be the offer-then-refuse the design rules out. A host whose clusters are all
+ * monitored or still importing yields none. Origin is not filtered - an imported cluster and a
+ * PMM-installed one are both releasable once managed.
+ */
+export function releasableClustersOf(
+  host: Pick<OmInventoryHost, 'services'>
+): OmHostCluster[] {
+  const byId = new Map<string, string>();
+  for (const service of host.services) {
+    if (
+      service.om_cluster_id &&
+      service.cluster_status === 'managed' &&
+      service.cluster_kind === 'replica_set' &&
+      !byId.has(service.om_cluster_id)
+    ) {
+      byId.set(
+        service.om_cluster_id,
+        service.replication_set ?? service.om_cluster_id
+      );
+    }
+  }
+  return [...byId.entries()].map(([cluster_id, name]) => ({
+    cluster_id,
+    name,
+  }));
+}
+
+/**
+ * The replica sets on a host that Import offers, one per distinct set, each with a seed service.
+ *
+ * Import adopts a monitored replica set as a managed cluster, seeded from one of its monitored
+ * MongoDB services. A set qualifies only when it is not already managed: a service with no managed
+ * record (a plain monitored replica set) or one still only monitored (a PMM-installed cluster
+ * migrated to monitored) is importable; a managed, importing or removing one is not, so the menu
+ * never offers what the backend would refuse. A standalone service with no replica set, and a
+ * sharded cluster, are skipped. Deduped by the managed record's cluster id when one exists, else by
+ * the replica-set name, so a host carrying several members of one set offers it once.
+ */
+export function importableServicesOf(
+  host: Pick<OmInventoryHost, 'services'>
+): OmImportSeed[] {
+  const byKey = new Map<string, OmImportSeed>();
+  for (const service of host.services) {
+    const importable =
+      service.cluster_status == null || service.cluster_status === 'monitored';
+    if (
+      !importable ||
+      !service.service_id ||
+      !service.replication_set ||
+      service.cluster_kind === 'sharded'
+    ) {
+      continue;
+    }
+    const key = service.om_cluster_id ?? service.replication_set;
+    if (!byKey.has(key)) {
+      byKey.set(key, {
+        service_id: service.service_id,
+        name: service.replication_set,
+      });
+    }
+  }
+  return [...byKey.values()];
+}
+
 /**
  * Join PMM's snapshot to OM's estate, one row per service.
  *

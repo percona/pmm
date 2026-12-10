@@ -41,7 +41,6 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useDebouncedValue } from '@pmm-extensions/framework';
 import { useContext, useEffect, useRef } from 'react';
 import {
   isBootstrapRunActive,
@@ -52,8 +51,6 @@ import {
 import {
   expectedScanSeconds,
   periodSince,
-  isScanHeld,
-  scopesOverlap,
   type OmEstateStatus,
   type OmRunPeriod,
 } from './inventory';
@@ -77,7 +74,8 @@ const SERVICES_KEY = ['om', 'inventory', 'services'] as const;
 const RUNS_KEY = ['om', 'inventory', 'runs'] as const;
 const CONFIG_KEY = ['om', 'inventory', 'config'] as const;
 const BOOTSTRAP_RUNS_KEY = ['om', 'inventory', 'bootstrap-runs'] as const;
-const NAME_CHECK_KEY = ['om', 'inventory', 'replica-set-name'] as const;
+/** The operation list key, owned by `operationHooks.ts`; repeated to invalidate it from here. */
+const OPERATIONS_KEY = ['om', 'operations'] as const;
 
 /** Poll cadence while a refresh is in flight (ms). */
 const REFRESH_POLL_MS = 3000;
@@ -315,25 +313,17 @@ export function useIsEstateRefreshing(): boolean {
   return (runs ?? []).some((run) => isRunActive(run.status));
 }
 
-/** {@link isScanHeld} over the newest 25 runs, for the nodes a caller asks about. */
-export function useIsScanHeld(requesting = false) {
-  const { data: runs } = useOmInventoryRuns();
-  return (wanted: string[]) => isScanHeld(runs ?? [], wanted, requesting);
-}
-
 /**
- * The running scan a scan of `nodeIds` (any, when empty) collides with, and when the
- * history was last read, to tell "none running" from "not read since I asked".
+ * The scan in flight, if any, and when the history was last read - so a caller can
+ * tell "no scan is running" from "not read since I asked".
  */
-export function useActiveInventoryRun(nodeIds: string[] = []): {
+export function useActiveInventoryRun(): {
   run: OmInventoryRun | undefined;
   updatedAt: number;
 } {
   const { data: runs, dataUpdatedAt } = useOmInventoryRuns();
   return {
-    run: (runs ?? []).find(
-      (run) => isRunActive(run.status) && scopesOverlap(run.scope, nodeIds)
-    ),
+    run: (runs ?? []).find((run) => isRunActive(run.status)),
     updatedAt: dataUpdatedAt,
   };
 }
@@ -414,9 +404,11 @@ export function useRefreshInventory() {
           ? JSON.stringify({ node_ids: nodeIds })
           : undefined,
       }),
-    // onSettled, since a 409 means a scan is in flight; returned, so the request settles
-    // only once the history the Scan buttons and the 409 read has caught up with it.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
+    // onSettled rather than onSuccess: a 409 means a sweep is in flight and the estate
+    // is about to change, which is exactly when a refetch is most wanted.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: RUNS_KEY });
+    },
     onSuccess: (accepted) => trackScan?.(accepted.run_id),
   });
 
@@ -462,6 +454,7 @@ export function useForgetHost() {
  * the RPC's own proto comment explains.
  */
 export function useTriggerHostBootstrap() {
+  const queryClient = useQueryClient();
   return useMutation<
     OmHostBootstrapAccepted,
     Error,
@@ -479,6 +472,8 @@ export function useTriggerHostBootstrap() {
       adminUsername: string;
       /** Omitted to have PMM generate one. */
       adminPassword?: string;
+      /** Omitted to place the cluster in the default project. */
+      projectId?: string;
     }
   >({
     mutationFn: ({
@@ -494,6 +489,7 @@ export function useTriggerHostBootstrap() {
       memberConfigs,
       adminUsername,
       adminPassword,
+      projectId,
     }) =>
       request<OmHostBootstrapAccepted>('/inventory/hosts:bootstrap', {
         method: 'POST',
@@ -518,40 +514,16 @@ export function useTriggerHostBootstrap() {
             : {}),
           admin_username: adminUsername,
           ...(adminPassword ? { admin_password: adminPassword } : {}),
+          // An empty project id reads server-side as the default project, so omit it.
+          ...(projectId ? { project_id: projectId } : {}),
         }),
       }),
-  });
-}
-
-/**
- * Why an install would refuse this replica set name here: null when it is free, undefined until a valid name settles.
- */
-export function useReplicaSetNameCheck(
-  replicaSetName: string,
-  environment: string,
-  cluster: string,
-  enabled: boolean
-) {
-  const query = new URLSearchParams({
-    replica_set_name: replicaSetName,
-    environment,
-    cluster,
-  }).toString();
-  const debounced = useDebouncedValue(query);
-  // Keyed on the name as typed, so an answer about the previous one is never shown for it.
-  return useQuery<string | null>({
-    queryKey: [...NAME_CHECK_KEY, query],
-    queryFn: async () => {
-      const { in_use } = await request<{ in_use?: string }>(
-        `/inventory/replicaSetNames:check?${query}`
-      );
-      return in_use ?? null;
+    // The trigger records a checking install operation; the page navigates to Automations on
+    // success. Invalidate the operation list so that operation's row is there on landing rather
+    // than after the next poll - the om_bootstrap run it drives only appears once it runs.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: OPERATIONS_KEY });
     },
-    enabled: enabled && debounced === query,
-    // Rechecked, so a conflict that ends elsewhere stops blocking without an edit.
-    refetchInterval: ESTATE_POLL_MS,
-    // Dropped once the wizard moves on, so going back to a name waits for a fresh answer.
-    gcTime: 0,
   });
 }
 
@@ -619,8 +591,13 @@ export function useBootstrapRun(runId: string | null) {
  * and steps, so there is nothing cheaper to ask for and nothing more to fetch once
  * a row is expanded. Polls fast while any run in the page is still active, same as
  * {@link useOmInventoryRuns}, and slowly otherwise.
+ *
+ * `fastPoll` forces the fast cadence even when no run reads as active: an install operation
+ * can be in flight before it has created its run, and the Installs tab passes it so that run
+ * appears within a tick of creation rather than after the idle minute. It is not part of the
+ * query key, so toggling it re-paces the same cache entry rather than refetching from scratch.
  */
-export function useOmBootstrapRuns(limit?: number) {
+export function useOmBootstrapRuns(limit?: number, fastPoll = false) {
   return useQuery<OmGetBootstrapRunResponse[]>({
     queryKey: [...BOOTSTRAP_RUNS_KEY, limit],
     queryFn: async () => {
@@ -631,6 +608,7 @@ export function useOmBootstrapRuns(limit?: number) {
       return runs ?? [];
     },
     refetchInterval: (query) =>
+      fastPoll ||
       (query.state.data ?? []).some((run) => isBootstrapRunActive(run))
         ? REFRESH_POLL_MS
         : ESTATE_POLL_MS,

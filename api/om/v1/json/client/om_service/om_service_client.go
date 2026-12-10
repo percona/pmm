@@ -51,9 +51,17 @@ type ClientOption func(*runtime.ClientOperation)
 
 // ClientService is the interface for Client methods
 type ClientService interface {
+	AbandonOperation(params *AbandonOperationParams, opts ...ClientOption) (*AbandonOperationOK, error)
+
 	CancelBootstrapRun(params *CancelBootstrapRunParams, opts ...ClientOption) (*CancelBootstrapRunOK, error)
 
-	CheckReplicaSetName(params *CheckReplicaSetNameParams, opts ...ClientOption) (*CheckReplicaSetNameOK, error)
+	CancelOperation(params *CancelOperationParams, opts ...ClientOption) (*CancelOperationOK, error)
+
+	ConfirmOperation(params *ConfirmOperationParams, opts ...ClientOption) (*ConfirmOperationOK, error)
+
+	ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams, opts ...ClientOption) (*ConfirmUninstallLivePlanOK, error)
+
+	CreateProject(params *CreateProjectParams, opts ...ClientOption) (*CreateProjectOK, error)
 
 	DeleteInventoryConfigOverride(params *DeleteInventoryConfigOverrideParams, opts ...ClientOption) (*DeleteInventoryConfigOverrideOK, error)
 
@@ -61,7 +69,13 @@ type ClientService interface {
 
 	DeleteInventoryService(params *DeleteInventoryServiceParams, opts ...ClientOption) (*DeleteInventoryServiceOK, error)
 
+	DeleteProject(params *DeleteProjectParams, opts ...ClientOption) (*DeleteProjectOK, error)
+
+	DeleteSettingOverride(params *DeleteSettingOverrideParams, opts ...ClientOption) (*DeleteSettingOverrideOK, error)
+
 	GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOption) (*GetBootstrapRunOK, error)
+
+	GetImportReport(params *GetImportReportParams, opts ...ClientOption) (*GetImportReportOK, error)
 
 	GetInventoryConfig(params *GetInventoryConfigParams, opts ...ClientOption) (*GetInventoryConfigOK, error)
 
@@ -71,9 +85,17 @@ type ClientService interface {
 
 	GetInventoryService(params *GetInventoryServiceParams, opts ...ClientOption) (*GetInventoryServiceOK, error)
 
+	GetOperation(params *GetOperationParams, opts ...ClientOption) (*GetOperationOK, error)
+
+	GetProject(params *GetProjectParams, opts ...ClientOption) (*GetProjectOK, error)
+
+	GetSettings(params *GetSettingsParams, opts ...ClientOption) (*GetSettingsOK, error)
+
 	GetTopology(params *GetTopologyParams, opts ...ClientOption) (*GetTopologyOK, error)
 
 	GetTopologyRun(params *GetTopologyRunParams, opts ...ClientOption) (*GetTopologyRunOK, error)
+
+	GetUninstallReport(params *GetUninstallReportParams, opts ...ClientOption) (*GetUninstallReportOK, error)
 
 	ListBootstrapRuns(params *ListBootstrapRunsParams, opts ...ClientOption) (*ListBootstrapRunsOK, error)
 
@@ -83,23 +105,83 @@ type ClientService interface {
 
 	ListInventoryServices(params *ListInventoryServicesParams, opts ...ClientOption) (*ListInventoryServicesOK, error)
 
+	ListOperations(params *ListOperationsParams, opts ...ClientOption) (*ListOperationsOK, error)
+
+	ListProjects(params *ListProjectsParams, opts ...ClientOption) (*ListProjectsOK, error)
+
 	ListTopologyRuns(params *ListTopologyRunsParams, opts ...ClientOption) (*ListTopologyRunsOK, error)
+
+	ResumeOperation(params *ResumeOperationParams, opts ...ClientOption) (*ResumeOperationOK, error)
 
 	TriggerHostBootstrap(params *TriggerHostBootstrapParams, opts ...ClientOption) (*TriggerHostBootstrapOK, error)
 
+	TriggerImport(params *TriggerImportParams, opts ...ClientOption) (*TriggerImportOK, error)
+
 	TriggerInventoryRefresh(params *TriggerInventoryRefreshParams, opts ...ClientOption) (*TriggerInventoryRefreshOK, error)
+
+	TriggerRelease(params *TriggerReleaseParams, opts ...ClientOption) (*TriggerReleaseOK, error)
 
 	TriggerTopologyCollection(params *TriggerTopologyCollectionParams, opts ...ClientOption) (*TriggerTopologyCollectionOK, error)
 
+	TriggerUninstall(params *TriggerUninstallParams, opts ...ClientOption) (*TriggerUninstallOK, error)
+
 	UpdateInventoryConfig(params *UpdateInventoryConfigParams, opts ...ClientOption) (*UpdateInventoryConfigOK, error)
+
+	UpdateProject(params *UpdateProjectParams, opts ...ClientOption) (*UpdateProjectOK, error)
+
+	UpdateSettings(params *UpdateSettingsParams, opts ...ClientOption) (*UpdateSettingsOK, error)
 
 	SetTransport(transport runtime.ClientTransport)
 }
 
 /*
-CancelBootstrapRun cancels a bootstrap run
+AbandonOperation abandons an operation
 
-Asks a running bootstrap run to roll back every host, returning once the request is recorded; idempotent while the run is running.
+Resolves a failed operation that will not be resumed: releases its locks and clears the attention it raised, leaving it abandoned. Fenced by version.
+*/
+func (a *Client) AbandonOperation(params *AbandonOperationParams, opts ...ClientOption) (*AbandonOperationOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewAbandonOperationParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "AbandonOperation",
+		Method:             "POST",
+		PathPattern:        "/v1/om/operations/{operation_id}:abandon",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &AbandonOperationReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*AbandonOperationOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*AbandonOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+CancelBootstrapRun cancels a bootstrap run po c
+
+Requests that a running bootstrap run stop and roll back every host. Returns as soon as the request is recorded; PMM's own stepper drives the rollback forward in the background. Idempotent while the run is still running.
 */
 func (a *Client) CancelBootstrapRun(params *CancelBootstrapRunParams, opts ...ClientOption) (*CancelBootstrapRunOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -141,24 +223,24 @@ func (a *Client) CancelBootstrapRun(params *CancelBootstrapRunParams, opts ...Cl
 }
 
 /*
-CheckReplicaSetName checks a replica set name
+CancelOperation cancels an operation
 
-Says why an install could not use a replica set name in an environment and cluster.
+Cancels a pre-running operation outright, releasing its locks; a running operation whose kind allows it goes to cancelling for compensation. Fenced by version.
 */
-func (a *Client) CheckReplicaSetName(params *CheckReplicaSetNameParams, opts ...ClientOption) (*CheckReplicaSetNameOK, error) {
+func (a *Client) CancelOperation(params *CancelOperationParams, opts ...ClientOption) (*CancelOperationOK, error) {
 	// NOTE: parameters are not validated before sending
 	if params == nil {
-		params = NewCheckReplicaSetNameParams()
+		params = NewCancelOperationParams()
 	}
 	op := &runtime.ClientOperation{
-		ID:                 "CheckReplicaSetName",
-		Method:             "GET",
-		PathPattern:        "/v1/om/inventory/replicaSetNames:check",
+		ID:                 "CancelOperation",
+		Method:             "POST",
+		PathPattern:        "/v1/om/operations/{operation_id}:cancel",
 		ProducesMediaTypes: []string{"application/json"},
 		ConsumesMediaTypes: []string{"application/json"},
 		Schemes:            []string{"http", "https"},
 		Params:             params,
-		Reader:             &CheckReplicaSetNameReader{formats: a.formats},
+		Reader:             &CancelOperationReader{formats: a.formats},
 		Context:            params.Context,
 		Client:             params.HTTPClient,
 	}
@@ -171,7 +253,7 @@ func (a *Client) CheckReplicaSetName(params *CheckReplicaSetNameParams, opts ...
 	}
 
 	// only one success response has to be checked
-	success, ok := result.(*CheckReplicaSetNameOK)
+	success, ok := result.(*CancelOperationOK)
 	if ok {
 		return success, nil
 	}
@@ -179,7 +261,139 @@ func (a *Client) CheckReplicaSetName(params *CheckReplicaSetNameParams, opts ...
 	// unexpected success response.
 	//
 	// a default response is provided: fill this and return an error
-	unexpectedSuccess := result.(*CheckReplicaSetNameDefault)
+	unexpectedSuccess := result.(*CancelOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ConfirmOperation confirms an operation
+
+Releases an operation awaiting confirmation to run, binding the reviewed plan by version: a rescan or other change since the review moves nothing and returns 409.
+*/
+func (a *Client) ConfirmOperation(params *ConfirmOperationParams, opts ...ClientOption) (*ConfirmOperationOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewConfirmOperationParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ConfirmOperation",
+		Method:             "POST",
+		PathPattern:        "/v1/om/operations/{operation_id}:confirm",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ConfirmOperationReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ConfirmOperationOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ConfirmOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ConfirmUninstallLivePlan adopts the live plan of a drifted uninstall
+
+Re-seals an uninstall operation that readiness blocked on package drift to the hosts' live package sets, bumps its plan revision and returns it to checking so readiness re-runs. The operator still confirms the re-sealed plan before any host is touched. Fenced by version.
+*/
+func (a *Client) ConfirmUninstallLivePlan(params *ConfirmUninstallLivePlanParams, opts ...ClientOption) (*ConfirmUninstallLivePlanOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewConfirmUninstallLivePlanParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ConfirmUninstallLivePlan",
+		Method:             "POST",
+		PathPattern:        "/v1/om/operations/{operation_id}:confirmLivePlan",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ConfirmUninstallLivePlanReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ConfirmUninstallLivePlanOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ConfirmUninstallLivePlanDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+CreateProject creates a project
+
+Creates a project. The name must be non-blank and unique among live projects.
+*/
+func (a *Client) CreateProject(params *CreateProjectParams, opts ...ClientOption) (*CreateProjectOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewCreateProjectParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "CreateProject",
+		Method:             "POST",
+		PathPattern:        "/v1/om/projects",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &CreateProjectReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*CreateProjectOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*CreateProjectDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -187,7 +401,7 @@ func (a *Client) CheckReplicaSetName(params *CheckReplicaSetNameParams, opts ...
 /*
 DeleteInventoryConfigOverride reverts an inventory configuration field
 
-Idempotently removes one field's override, returning it to the value the deployment configured.
+Removes the override for one field so it returns to whatever the deployment configured. Idempotent.
 */
 func (a *Client) DeleteInventoryConfigOverride(params *DeleteInventoryConfigOverrideParams, opts ...ClientOption) (*DeleteInventoryConfigOverrideOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -231,7 +445,7 @@ func (a *Client) DeleteInventoryConfigOverride(params *DeleteInventoryConfigOver
 /*
 DeleteInventoryHost forgets an inventory host
 
-Removes a host and its services from the inventory, though a host PMM still knows about returns on the next refresh.
+Removes a host row and its services from the inventory app's estate. Not suppression: a host PMM still knows about comes back on the next refresh. For clearing rows left behind when a node was replaced and given a new ID.
 */
 func (a *Client) DeleteInventoryHost(params *DeleteInventoryHostParams, opts ...ClientOption) (*DeleteInventoryHostOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -275,7 +489,7 @@ func (a *Client) DeleteInventoryHost(params *DeleteInventoryHostParams, opts ...
 /*
 DeleteInventoryService forgets an inventory service
 
-Removes one service from the inventory, though a service PMM still knows about returns on the next refresh.
+Removes one service row from the inventory app's estate. Not suppression: a service PMM still knows about comes back on the next refresh.
 */
 func (a *Client) DeleteInventoryService(params *DeleteInventoryServiceParams, opts ...ClientOption) (*DeleteInventoryServiceOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -317,9 +531,97 @@ func (a *Client) DeleteInventoryService(params *DeleteInventoryServiceParams, op
 }
 
 /*
-GetBootstrapRun gets a bootstrap run s progress
+DeleteProject deletes a project
 
-Returns a bootstrap run's current status and each host's step-by-step progress, for polling a run started by TriggerHostBootstrap.
+Deletes a project that has no live clusters. The Default project cannot be deleted; a released cluster keeps its project but does not block deletion.
+*/
+func (a *Client) DeleteProject(params *DeleteProjectParams, opts ...ClientOption) (*DeleteProjectOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewDeleteProjectParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "DeleteProject",
+		Method:             "DELETE",
+		PathPattern:        "/v1/om/projects/{project_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &DeleteProjectReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*DeleteProjectOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*DeleteProjectDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+DeleteSettingOverride reverts an operations setting
+
+Removes a scope's override for one setting. Idempotent: removing an absent override changes nothing.
+*/
+func (a *Client) DeleteSettingOverride(params *DeleteSettingOverrideParams, opts ...ClientOption) (*DeleteSettingOverrideOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewDeleteSettingOverrideParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "DeleteSettingOverride",
+		Method:             "DELETE",
+		PathPattern:        "/v1/om/settings/overrides/{key}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &DeleteSettingOverrideReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*DeleteSettingOverrideOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*DeleteSettingOverrideDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetBootstrapRun gets a bootstrap run s progress po c
+
+Returns one bootstrap run's current status and every host's step-by-step progress, reconciled against its in-flight dispatches as of this call. Poll this to watch a run started by TriggerHostBootstrap.
 */
 func (a *Client) GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOption) (*GetBootstrapRunOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -356,6 +658,50 @@ func (a *Client) GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOp
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*GetBootstrapRunDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetImportReport gets an import operation s review report
+
+Returns what an import will adopt -- the replica set, its members, and whether PMM already monitors each -- with the credential route, whether it is ready to confirm, and the reviewed report digest. The redacted review the operator confirms against; carries no secret.
+*/
+func (a *Client) GetImportReport(params *GetImportReportParams, opts ...ClientOption) (*GetImportReportOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetImportReportParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetImportReport",
+		Method:             "GET",
+		PathPattern:        "/v1/om/operations/{operation_id}/importReport",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetImportReportReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetImportReportOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetImportReportDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -537,6 +883,138 @@ func (a *Client) GetInventoryService(params *GetInventoryServiceParams, opts ...
 }
 
 /*
+GetOperation gets an operation
+
+Returns one operation by ID, with its lifecycle status and every step it has dispatched.
+*/
+func (a *Client) GetOperation(params *GetOperationParams, opts ...ClientOption) (*GetOperationOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetOperationParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetOperation",
+		Method:             "GET",
+		PathPattern:        "/v1/om/operations/{operation_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetOperationReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetOperationOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetProject gets a project
+
+Returns one project with its live cluster count.
+*/
+func (a *Client) GetProject(params *GetProjectParams, opts ...ClientOption) (*GetProjectOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetProjectParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetProject",
+		Method:             "GET",
+		PathPattern:        "/v1/om/projects/{project_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetProjectReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetProjectOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetProjectDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+GetSettings gets operations settings
+
+Returns every Operations policy setting resolved for a scope: a cluster override, else the global value, else the registry default. A secret setting reports only whether it is set.
+*/
+func (a *Client) GetSettings(params *GetSettingsParams, opts ...ClientOption) (*GetSettingsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetSettingsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetSettings",
+		Method:             "GET",
+		PathPattern:        "/v1/om/settings",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetSettingsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetSettingsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetSettingsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 GetTopology gets the mongo DB topology
 
 Returns every monitored MongoDB service, grouped by environment then cluster, with its identity, replica-set state, reachability and load.
@@ -625,7 +1103,51 @@ func (a *Client) GetTopologyRun(params *GetTopologyRunParams, opts ...ClientOpti
 }
 
 /*
-ListBootstrapRuns lists bootstrap runs
+GetUninstallReport gets an uninstall operation s readiness report
+
+Returns what an uninstall operation will remove -- the cluster, each member's host, the paths and packages the teardown deletes -- with each member's readiness, the confirm phrase and the reviewed report digest. The redacted review the operator confirms against; carries no secret.
+*/
+func (a *Client) GetUninstallReport(params *GetUninstallReportParams, opts ...ClientOption) (*GetUninstallReportOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewGetUninstallReportParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "GetUninstallReport",
+		Method:             "GET",
+		PathPattern:        "/v1/om/operations/{operation_id}/uninstallReport",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &GetUninstallReportReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*GetUninstallReportOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*GetUninstallReportDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ListBootstrapRuns lists bootstrap runs po c
 
 Returns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.
 */
@@ -715,7 +1237,7 @@ func (a *Client) ListInventoryHosts(params *ListInventoryHostsParams, opts ...Cl
 /*
 ListInventoryRuns lists inventory refreshes
 
-Returns the inventory app's refresh history, newest first, separate from the topology collection runs.
+Returns the inventory app's refresh history, newest first. Distinct from /v1/om/topology/runs, which is PMM's own collection pass and never probes a host.
 */
 func (a *Client) ListInventoryRuns(params *ListInventoryRunsParams, opts ...ClientOption) (*ListInventoryRunsOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -801,6 +1323,94 @@ func (a *Client) ListInventoryServices(params *ListInventoryServicesParams, opts
 }
 
 /*
+ListOperations lists operations
+
+Returns the managed-cluster operations, newest first, with each one's lifecycle status and provenance. Pass cluster_id to scope the list to one cluster.
+*/
+func (a *Client) ListOperations(params *ListOperationsParams, opts ...ClientOption) (*ListOperationsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListOperationsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListOperations",
+		Method:             "GET",
+		PathPattern:        "/v1/om/operations",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListOperationsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListOperationsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListOperationsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+ListProjects lists projects
+
+Returns every live project with its live cluster count.
+*/
+func (a *Client) ListProjects(params *ListProjectsParams, opts ...ClientOption) (*ListProjectsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewListProjectsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ListProjects",
+		Method:             "GET",
+		PathPattern:        "/v1/om/projects",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ListProjectsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ListProjectsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ListProjectsDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 ListTopologyRuns lists collection runs
 
 Returns the recorded collection runs, newest first, with what each one saw and any errors it hit.
@@ -845,9 +1455,53 @@ func (a *Client) ListTopologyRuns(params *ListTopologyRunsParams, opts ...Client
 }
 
 /*
-TriggerHostBootstrap bootstraps one or three hosts
+ResumeOperation resumes an operation
 
-Plans installing MongoDB on one or three hosts as one replica set monitored by PMM, and returns once the run is planned.
+Returns a failed, resumable operation to running, keeping the locks it held and clearing the attention it raised. Refused when the kind's contract version has moved. Fenced by version.
+*/
+func (a *Client) ResumeOperation(params *ResumeOperationParams, opts ...ClientOption) (*ResumeOperationOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewResumeOperationParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "ResumeOperation",
+		Method:             "POST",
+		PathPattern:        "/v1/om/operations/{operation_id}:resume",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &ResumeOperationReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*ResumeOperationOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*ResumeOperationDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+TriggerHostBootstrap bootstraps one or three hosts po c
+
+Plans installing MongoDB on one or three hosts through the Nomad client and initializing them as one replica set, monitored by PMM once it comes up. PMM-15347 proof-of-concept scope only. Returns as soon as the run is planned; PMM's own stepper drives it forward in the background.
 */
 func (a *Client) TriggerHostBootstrap(params *TriggerHostBootstrapParams, opts ...ClientOption) (*TriggerHostBootstrapOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -889,9 +1543,53 @@ func (a *Client) TriggerHostBootstrap(params *TriggerHostBootstrapParams, opts .
 }
 
 /*
+TriggerImport imports a replica set as a managed cluster
+
+Records a checking import operation that adopts an already-running replica set, from a seed MongoDB service PMM monitors, as a managed cluster. PMM restarts no member and changes no data; it scans the set, reports what it found, and -- once the operator confirms -- creates its automation user. Returns as soon as the operation is recorded. Poll GetOperation for progress.
+*/
+func (a *Client) TriggerImport(params *TriggerImportParams, opts ...ClientOption) (*TriggerImportOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewTriggerImportParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "TriggerImport",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters:import",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &TriggerImportReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*TriggerImportOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*TriggerImportDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 TriggerInventoryRefresh refreshes the inventory
 
-Dispatches an on-host probe to every host, or only to node_ids, returning once accepted; 409 if another refresh already holds one of them.
+Dispatches an on-host probe per executor host and returns as soon as the refresh is accepted. Takes tens of seconds, unlike /v1/om/topology/runs. Pass node_ids to refresh only those hosts; 409 when another refresh already holds one of them.
 */
 func (a *Client) TriggerInventoryRefresh(params *TriggerInventoryRefreshParams, opts ...ClientOption) (*TriggerInventoryRefreshOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -928,6 +1626,50 @@ func (a *Client) TriggerInventoryRefresh(params *TriggerInventoryRefreshParams, 
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*TriggerInventoryRefreshDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+TriggerRelease releases a managed cluster
+
+Records a checking release operation that stops PMM managing a cluster and hands it back to monitored, undoing what PMM created to manage it: it drops PMM's automation user and deletes its stored secrets. It changes no data and restarts no member; the cluster keeps running. Returns as soon as the operation is recorded; the operator confirms it before anything is removed. Poll GetOperation for progress.
+*/
+func (a *Client) TriggerRelease(params *TriggerReleaseParams, opts ...ClientOption) (*TriggerReleaseOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewTriggerReleaseParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "TriggerRelease",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}:release",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &TriggerReleaseReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*TriggerReleaseOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*TriggerReleaseDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }
@@ -977,9 +1719,53 @@ func (a *Client) TriggerTopologyCollection(params *TriggerTopologyCollectionPara
 }
 
 /*
+TriggerUninstall uninstalls a managed cluster
+
+Records a checking uninstall operation that removes a managed cluster PMM installed: it stops the members and deletes the packages, data and config PMM put on each host. Returns as soon as the operation is recorded; the operator confirms it before any host is touched. Poll GetOperation for progress.
+*/
+func (a *Client) TriggerUninstall(params *TriggerUninstallParams, opts ...ClientOption) (*TriggerUninstallOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewTriggerUninstallParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "TriggerUninstall",
+		Method:             "POST",
+		PathPattern:        "/v1/om/clusters/{cluster_id}:uninstall",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &TriggerUninstallReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*TriggerUninstallOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*TriggerUninstallDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
 UpdateInventoryConfig changes the inventory configuration
 
-Applies a batch of runtime-changeable configuration fields atomically, so one invalid field rejects the whole batch.
+Applies a batch of configuration changes atomically: one invalid field rejects the whole batch and writes nothing. Only runtime-changeable fields are accepted.
 */
 func (a *Client) UpdateInventoryConfig(params *UpdateInventoryConfigParams, opts ...ClientOption) (*UpdateInventoryConfigOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -1016,6 +1802,94 @@ func (a *Client) UpdateInventoryConfig(params *UpdateInventoryConfigParams, opts
 	//
 	// a default response is provided: fill this and return an error
 	unexpectedSuccess := result.(*UpdateInventoryConfigDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+UpdateProject renames a project
+
+Changes a live project's name.
+*/
+func (a *Client) UpdateProject(params *UpdateProjectParams, opts ...ClientOption) (*UpdateProjectOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewUpdateProjectParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "UpdateProject",
+		Method:             "PUT",
+		PathPattern:        "/v1/om/projects/{project_id}",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &UpdateProjectReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*UpdateProjectOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*UpdateProjectDefault)
+
+	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
+}
+
+/*
+UpdateSettings changes operations settings
+
+Applies a batch of settings changes atomically for a scope: one invalid field rejects the whole batch and writes nothing.
+*/
+func (a *Client) UpdateSettings(params *UpdateSettingsParams, opts ...ClientOption) (*UpdateSettingsOK, error) {
+	// NOTE: parameters are not validated before sending
+	if params == nil {
+		params = NewUpdateSettingsParams()
+	}
+	op := &runtime.ClientOperation{
+		ID:                 "UpdateSettings",
+		Method:             "PUT",
+		PathPattern:        "/v1/om/settings",
+		ProducesMediaTypes: []string{"application/json"},
+		ConsumesMediaTypes: []string{"application/json"},
+		Schemes:            []string{"http", "https"},
+		Params:             params,
+		Reader:             &UpdateSettingsReader{formats: a.formats},
+		Context:            params.Context,
+		Client:             params.HTTPClient,
+	}
+	for _, opt := range opts {
+		opt(op)
+	}
+	result, err := a.transport.Submit(op)
+	if err != nil {
+		return nil, err
+	}
+
+	// only one success response has to be checked
+	success, ok := result.(*UpdateSettingsOK)
+	if ok {
+		return success, nil
+	}
+
+	// unexpected success response.
+	//
+	// a default response is provided: fill this and return an error
+	unexpectedSuccess := result.(*UpdateSettingsDefault)
 
 	return nil, runtime.NewAPIError("unexpected success response: content available as default response in error", unexpectedSuccess, unexpectedSuccess.Code())
 }

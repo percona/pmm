@@ -8,7 +8,6 @@ package omv1
 
 import (
 	context "context"
-
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -34,13 +33,32 @@ const (
 	OmService_GetInventoryRun_FullMethodName               = "/om.v1.OmService/GetInventoryRun"
 	OmService_TriggerInventoryRefresh_FullMethodName       = "/om.v1.OmService/TriggerInventoryRefresh"
 	OmService_TriggerHostBootstrap_FullMethodName          = "/om.v1.OmService/TriggerHostBootstrap"
-	OmService_CheckReplicaSetName_FullMethodName           = "/om.v1.OmService/CheckReplicaSetName"
 	OmService_GetBootstrapRun_FullMethodName               = "/om.v1.OmService/GetBootstrapRun"
 	OmService_ListBootstrapRuns_FullMethodName             = "/om.v1.OmService/ListBootstrapRuns"
 	OmService_CancelBootstrapRun_FullMethodName            = "/om.v1.OmService/CancelBootstrapRun"
 	OmService_GetInventoryConfig_FullMethodName            = "/om.v1.OmService/GetInventoryConfig"
 	OmService_UpdateInventoryConfig_FullMethodName         = "/om.v1.OmService/UpdateInventoryConfig"
 	OmService_DeleteInventoryConfigOverride_FullMethodName = "/om.v1.OmService/DeleteInventoryConfigOverride"
+	OmService_GetSettings_FullMethodName                   = "/om.v1.OmService/GetSettings"
+	OmService_UpdateSettings_FullMethodName                = "/om.v1.OmService/UpdateSettings"
+	OmService_DeleteSettingOverride_FullMethodName         = "/om.v1.OmService/DeleteSettingOverride"
+	OmService_ListProjects_FullMethodName                  = "/om.v1.OmService/ListProjects"
+	OmService_GetProject_FullMethodName                    = "/om.v1.OmService/GetProject"
+	OmService_CreateProject_FullMethodName                 = "/om.v1.OmService/CreateProject"
+	OmService_UpdateProject_FullMethodName                 = "/om.v1.OmService/UpdateProject"
+	OmService_DeleteProject_FullMethodName                 = "/om.v1.OmService/DeleteProject"
+	OmService_ListOperations_FullMethodName                = "/om.v1.OmService/ListOperations"
+	OmService_GetOperation_FullMethodName                  = "/om.v1.OmService/GetOperation"
+	OmService_ConfirmOperation_FullMethodName              = "/om.v1.OmService/ConfirmOperation"
+	OmService_CancelOperation_FullMethodName               = "/om.v1.OmService/CancelOperation"
+	OmService_ResumeOperation_FullMethodName               = "/om.v1.OmService/ResumeOperation"
+	OmService_AbandonOperation_FullMethodName              = "/om.v1.OmService/AbandonOperation"
+	OmService_TriggerUninstall_FullMethodName              = "/om.v1.OmService/TriggerUninstall"
+	OmService_ConfirmUninstallLivePlan_FullMethodName      = "/om.v1.OmService/ConfirmUninstallLivePlan"
+	OmService_GetUninstallReport_FullMethodName            = "/om.v1.OmService/GetUninstallReport"
+	OmService_GetImportReport_FullMethodName               = "/om.v1.OmService/GetImportReport"
+	OmService_TriggerImport_FullMethodName                 = "/om.v1.OmService/TriggerImport"
+	OmService_TriggerRelease_FullMethodName                = "/om.v1.OmService/TriggerRelease"
 )
 
 // OmServiceClient is the client API for OmService service.
@@ -75,23 +93,97 @@ type OmServiceClient interface {
 	GetInventoryRun(ctx context.Context, in *GetInventoryRunRequest, opts ...grpc.CallOption) (*GetInventoryRunResponse, error)
 	// TriggerInventoryRefresh probes the estate, or named hosts within it.
 	TriggerInventoryRefresh(ctx context.Context, in *TriggerInventoryRefreshRequest, opts ...grpc.CallOption) (*TriggerInventoryRefreshResponse, error)
-	// TriggerHostBootstrap plans installing MongoDB on one or three hosts as one replica set that PMM
-	// monitors once it comes up.
+	// TriggerHostBootstrap plans installing MongoDB on one or three hosts and
+	// initializing them as one replica set, monitored by PMM once it comes up.
+	//
+	// PMM-15347 PoC, not the shipped feature: one or three hosts, keyFile auth,
+	// TLS off, no project/cluster. Proxies to PMM Extensions' om_bootstrap app (not
+	// om_inventory, which stays read-only by design) and returns as soon as
+	// that app has planned the run -- PMM's own HA-leader-only stepper drives
+	// every step of it forward from there, including registering every mongod
+	// with PMM's inventory once it succeeds. See PMM-15347/plan.md §4 item 9
+	// for that split, and PMM-15347/questions.md for what is and is not built.
 	TriggerHostBootstrap(ctx context.Context, in *TriggerHostBootstrapRequest, opts ...grpc.CallOption) (*TriggerHostBootstrapResponse, error)
-	// CheckReplicaSetName says why TriggerHostBootstrap would refuse a replica set name, if it would.
-	CheckReplicaSetName(ctx context.Context, in *CheckReplicaSetNameRequest, opts ...grpc.CallOption) (*CheckReplicaSetNameResponse, error)
 	// GetBootstrapRun returns one bootstrap run's current progress.
+	//
+	// A thin proxy onto PMM Extensions' om_bootstrap GET /runs/{id}, like every other read
+	// here -- reconciling the run's in-flight dispatches happens on PMM Extensions' side,
+	// not this handler's. Meant to be polled while a run is in progress.
 	GetBootstrapRun(ctx context.Context, in *GetBootstrapRunRequest, opts ...grpc.CallOption) (*GetBootstrapRunResponse, error)
-	// ListBootstrapRuns returns the bootstrap run history, newest first.
+	// ListBootstrapRuns returns the bootstrap run history (PoC).
 	ListBootstrapRuns(ctx context.Context, in *ListBootstrapRunsRequest, opts ...grpc.CallOption) (*ListBootstrapRunsResponse, error)
-	// CancelBootstrapRun asks a running bootstrap run to stop and roll back every host.
+	// CancelBootstrapRun asks a running bootstrap run to stop and roll back
+	// every host.
+	//
+	// Proxies to PMM Extensions' om_bootstrap POST /runs/{id}:cancel, which records the
+	// request and best-effort stops whatever step is currently dispatching so
+	// its Nomad allocation doesn't keep running for however long it would
+	// otherwise take to time out. Actually rolling every host back from there
+	// is PMM's own stepper's job, exactly like every other rollback trigger --
+	// see bootstrap_decision.go's runNeedsRollback, which treats
+	// GetBootstrapRunResponse.cancel_requested the same as a step that
+	// exhausted its retries. Idempotent while the run is still running;
+	// returns as soon as the request is recorded, not once rollback finishes --
+	// poll GetBootstrapRun to watch it happen.
 	CancelBootstrapRun(ctx context.Context, in *CancelBootstrapRunRequest, opts ...grpc.CallOption) (*CancelBootstrapRunResponse, error)
 	// GetInventoryConfig returns the inventory app's configuration.
 	GetInventoryConfig(ctx context.Context, in *GetInventoryConfigRequest, opts ...grpc.CallOption) (*GetInventoryConfigResponse, error)
 	// UpdateInventoryConfig changes the inventory app's configuration.
 	UpdateInventoryConfig(ctx context.Context, in *UpdateInventoryConfigRequest, opts ...grpc.CallOption) (*UpdateInventoryConfigResponse, error)
 	// DeleteInventoryConfigOverride reverts one field to its deployed value.
+	//
+	// Addressed under `config/overrides/{key}` rather than `config/{key}`, which is what
+	// this was. `config` is a singleton resource -- GetInventoryConfig returns it,
+	// UpdateInventoryConfig replaces part of it -- so using it as a collection in one
+	// method and a resource in two made it both at once, and the guidelines' resource
+	// model has no room for that.
+	//
+	// `overrides` also names what is actually removed. The setting always exists; the
+	// override on it is the thing with a lifecycle, which is why deleting one is not the
+	// same as deleting a setting. Its read side is `has_override` on each returned
+	// setting rather than a List of its own, since a caller reading the configuration
+	// already has every answer that collection would give.
 	DeleteInventoryConfigOverride(ctx context.Context, in *DeleteInventoryConfigOverrideRequest, opts ...grpc.CallOption) (*DeleteInventoryConfigOverrideResponse, error)
+	// GetSettings returns the Operations policy settings resolved for a scope.
+	GetSettings(ctx context.Context, in *GetSettingsRequest, opts ...grpc.CallOption) (*GetSettingsResponse, error)
+	// UpdateSettings changes Operations policy settings for a scope.
+	UpdateSettings(ctx context.Context, in *UpdateSettingsRequest, opts ...grpc.CallOption) (*UpdateSettingsResponse, error)
+	// DeleteSettingOverride reverts one Operations setting to its inherited value.
+	DeleteSettingOverride(ctx context.Context, in *DeleteSettingOverrideRequest, opts ...grpc.CallOption) (*DeleteSettingOverrideResponse, error)
+	// ListProjects returns the projects clusters can be grouped under.
+	ListProjects(ctx context.Context, in *ListProjectsRequest, opts ...grpc.CallOption) (*ListProjectsResponse, error)
+	// GetProject returns one project by id.
+	GetProject(ctx context.Context, in *GetProjectRequest, opts ...grpc.CallOption) (*GetProjectResponse, error)
+	// CreateProject creates a project with the given name and default settings.
+	CreateProject(ctx context.Context, in *CreateProjectRequest, opts ...grpc.CallOption) (*CreateProjectResponse, error)
+	// UpdateProject renames a project.
+	UpdateProject(ctx context.Context, in *UpdateProjectRequest, opts ...grpc.CallOption) (*UpdateProjectResponse, error)
+	// DeleteProject deletes an empty project.
+	DeleteProject(ctx context.Context, in *DeleteProjectRequest, opts ...grpc.CallOption) (*DeleteProjectResponse, error)
+	// ListOperations returns the managed-cluster operation history, newest first.
+	ListOperations(ctx context.Context, in *ListOperationsRequest, opts ...grpc.CallOption) (*ListOperationsResponse, error)
+	// GetOperation returns one operation and its dispatched steps.
+	GetOperation(ctx context.Context, in *GetOperationRequest, opts ...grpc.CallOption) (*GetOperationResponse, error)
+	// ConfirmOperation releases an operation that is awaiting confirmation to run.
+	ConfirmOperation(ctx context.Context, in *ConfirmOperationRequest, opts ...grpc.CallOption) (*ConfirmOperationResponse, error)
+	// CancelOperation cancels an operation, or asks a running one to compensate.
+	CancelOperation(ctx context.Context, in *CancelOperationRequest, opts ...grpc.CallOption) (*CancelOperationResponse, error)
+	// ResumeOperation returns a failed, resumable operation to running.
+	ResumeOperation(ctx context.Context, in *ResumeOperationRequest, opts ...grpc.CallOption) (*ResumeOperationResponse, error)
+	// AbandonOperation resolves a failed operation, releasing its locks.
+	AbandonOperation(ctx context.Context, in *AbandonOperationRequest, opts ...grpc.CallOption) (*AbandonOperationResponse, error)
+	// TriggerUninstall starts uninstalling a managed cluster PMM installed, from its hosts.
+	TriggerUninstall(ctx context.Context, in *TriggerUninstallRequest, opts ...grpc.CallOption) (*TriggerUninstallResponse, error)
+	// ConfirmUninstallLivePlan re-seals an uninstall plan that readiness blocked on drift.
+	ConfirmUninstallLivePlan(ctx context.Context, in *ConfirmUninstallLivePlanRequest, opts ...grpc.CallOption) (*ConfirmUninstallLivePlanResponse, error)
+	// GetUninstallReport returns an uninstall operation's readiness report, for the operator to review.
+	GetUninstallReport(ctx context.Context, in *GetUninstallReportRequest, opts ...grpc.CallOption) (*GetUninstallReportResponse, error)
+	// GetImportReport returns an import operation's review report, for the operator to review.
+	GetImportReport(ctx context.Context, in *GetImportReportRequest, opts ...grpc.CallOption) (*GetImportReportResponse, error)
+	// TriggerImport starts importing an already-running replica set as a managed cluster.
+	TriggerImport(ctx context.Context, in *TriggerImportRequest, opts ...grpc.CallOption) (*TriggerImportResponse, error)
+	// TriggerRelease starts releasing a managed cluster back to monitored, undoing what PMM created to manage it.
+	TriggerRelease(ctx context.Context, in *TriggerReleaseRequest, opts ...grpc.CallOption) (*TriggerReleaseResponse, error)
 }
 
 type omServiceClient struct {
@@ -242,16 +334,6 @@ func (c *omServiceClient) TriggerHostBootstrap(ctx context.Context, in *TriggerH
 	return out, nil
 }
 
-func (c *omServiceClient) CheckReplicaSetName(ctx context.Context, in *CheckReplicaSetNameRequest, opts ...grpc.CallOption) (*CheckReplicaSetNameResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(CheckReplicaSetNameResponse)
-	err := c.cc.Invoke(ctx, OmService_CheckReplicaSetName_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 func (c *omServiceClient) GetBootstrapRun(ctx context.Context, in *GetBootstrapRunRequest, opts ...grpc.CallOption) (*GetBootstrapRunResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetBootstrapRunResponse)
@@ -312,6 +394,206 @@ func (c *omServiceClient) DeleteInventoryConfigOverride(ctx context.Context, in 
 	return out, nil
 }
 
+func (c *omServiceClient) GetSettings(ctx context.Context, in *GetSettingsRequest, opts ...grpc.CallOption) (*GetSettingsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSettingsResponse)
+	err := c.cc.Invoke(ctx, OmService_GetSettings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) UpdateSettings(ctx context.Context, in *UpdateSettingsRequest, opts ...grpc.CallOption) (*UpdateSettingsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateSettingsResponse)
+	err := c.cc.Invoke(ctx, OmService_UpdateSettings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) DeleteSettingOverride(ctx context.Context, in *DeleteSettingOverrideRequest, opts ...grpc.CallOption) (*DeleteSettingOverrideResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteSettingOverrideResponse)
+	err := c.cc.Invoke(ctx, OmService_DeleteSettingOverride_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) ListProjects(ctx context.Context, in *ListProjectsRequest, opts ...grpc.CallOption) (*ListProjectsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListProjectsResponse)
+	err := c.cc.Invoke(ctx, OmService_ListProjects_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) GetProject(ctx context.Context, in *GetProjectRequest, opts ...grpc.CallOption) (*GetProjectResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetProjectResponse)
+	err := c.cc.Invoke(ctx, OmService_GetProject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) CreateProject(ctx context.Context, in *CreateProjectRequest, opts ...grpc.CallOption) (*CreateProjectResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateProjectResponse)
+	err := c.cc.Invoke(ctx, OmService_CreateProject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) UpdateProject(ctx context.Context, in *UpdateProjectRequest, opts ...grpc.CallOption) (*UpdateProjectResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateProjectResponse)
+	err := c.cc.Invoke(ctx, OmService_UpdateProject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) DeleteProject(ctx context.Context, in *DeleteProjectRequest, opts ...grpc.CallOption) (*DeleteProjectResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteProjectResponse)
+	err := c.cc.Invoke(ctx, OmService_DeleteProject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) ListOperations(ctx context.Context, in *ListOperationsRequest, opts ...grpc.CallOption) (*ListOperationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListOperationsResponse)
+	err := c.cc.Invoke(ctx, OmService_ListOperations_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) GetOperation(ctx context.Context, in *GetOperationRequest, opts ...grpc.CallOption) (*GetOperationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetOperationResponse)
+	err := c.cc.Invoke(ctx, OmService_GetOperation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) ConfirmOperation(ctx context.Context, in *ConfirmOperationRequest, opts ...grpc.CallOption) (*ConfirmOperationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfirmOperationResponse)
+	err := c.cc.Invoke(ctx, OmService_ConfirmOperation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) CancelOperation(ctx context.Context, in *CancelOperationRequest, opts ...grpc.CallOption) (*CancelOperationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelOperationResponse)
+	err := c.cc.Invoke(ctx, OmService_CancelOperation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) ResumeOperation(ctx context.Context, in *ResumeOperationRequest, opts ...grpc.CallOption) (*ResumeOperationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResumeOperationResponse)
+	err := c.cc.Invoke(ctx, OmService_ResumeOperation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) AbandonOperation(ctx context.Context, in *AbandonOperationRequest, opts ...grpc.CallOption) (*AbandonOperationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AbandonOperationResponse)
+	err := c.cc.Invoke(ctx, OmService_AbandonOperation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) TriggerUninstall(ctx context.Context, in *TriggerUninstallRequest, opts ...grpc.CallOption) (*TriggerUninstallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TriggerUninstallResponse)
+	err := c.cc.Invoke(ctx, OmService_TriggerUninstall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) ConfirmUninstallLivePlan(ctx context.Context, in *ConfirmUninstallLivePlanRequest, opts ...grpc.CallOption) (*ConfirmUninstallLivePlanResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfirmUninstallLivePlanResponse)
+	err := c.cc.Invoke(ctx, OmService_ConfirmUninstallLivePlan_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) GetUninstallReport(ctx context.Context, in *GetUninstallReportRequest, opts ...grpc.CallOption) (*GetUninstallReportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetUninstallReportResponse)
+	err := c.cc.Invoke(ctx, OmService_GetUninstallReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) GetImportReport(ctx context.Context, in *GetImportReportRequest, opts ...grpc.CallOption) (*GetImportReportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetImportReportResponse)
+	err := c.cc.Invoke(ctx, OmService_GetImportReport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) TriggerImport(ctx context.Context, in *TriggerImportRequest, opts ...grpc.CallOption) (*TriggerImportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TriggerImportResponse)
+	err := c.cc.Invoke(ctx, OmService_TriggerImport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *omServiceClient) TriggerRelease(ctx context.Context, in *TriggerReleaseRequest, opts ...grpc.CallOption) (*TriggerReleaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TriggerReleaseResponse)
+	err := c.cc.Invoke(ctx, OmService_TriggerRelease_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // OmServiceServer is the server API for OmService service.
 // All implementations must embed UnimplementedOmServiceServer
 // for forward compatibility.
@@ -344,23 +626,97 @@ type OmServiceServer interface {
 	GetInventoryRun(context.Context, *GetInventoryRunRequest) (*GetInventoryRunResponse, error)
 	// TriggerInventoryRefresh probes the estate, or named hosts within it.
 	TriggerInventoryRefresh(context.Context, *TriggerInventoryRefreshRequest) (*TriggerInventoryRefreshResponse, error)
-	// TriggerHostBootstrap plans installing MongoDB on one or three hosts as one replica set that PMM
-	// monitors once it comes up.
+	// TriggerHostBootstrap plans installing MongoDB on one or three hosts and
+	// initializing them as one replica set, monitored by PMM once it comes up.
+	//
+	// PMM-15347 PoC, not the shipped feature: one or three hosts, keyFile auth,
+	// TLS off, no project/cluster. Proxies to PMM Extensions' om_bootstrap app (not
+	// om_inventory, which stays read-only by design) and returns as soon as
+	// that app has planned the run -- PMM's own HA-leader-only stepper drives
+	// every step of it forward from there, including registering every mongod
+	// with PMM's inventory once it succeeds. See PMM-15347/plan.md §4 item 9
+	// for that split, and PMM-15347/questions.md for what is and is not built.
 	TriggerHostBootstrap(context.Context, *TriggerHostBootstrapRequest) (*TriggerHostBootstrapResponse, error)
-	// CheckReplicaSetName says why TriggerHostBootstrap would refuse a replica set name, if it would.
-	CheckReplicaSetName(context.Context, *CheckReplicaSetNameRequest) (*CheckReplicaSetNameResponse, error)
 	// GetBootstrapRun returns one bootstrap run's current progress.
+	//
+	// A thin proxy onto PMM Extensions' om_bootstrap GET /runs/{id}, like every other read
+	// here -- reconciling the run's in-flight dispatches happens on PMM Extensions' side,
+	// not this handler's. Meant to be polled while a run is in progress.
 	GetBootstrapRun(context.Context, *GetBootstrapRunRequest) (*GetBootstrapRunResponse, error)
-	// ListBootstrapRuns returns the bootstrap run history, newest first.
+	// ListBootstrapRuns returns the bootstrap run history (PoC).
 	ListBootstrapRuns(context.Context, *ListBootstrapRunsRequest) (*ListBootstrapRunsResponse, error)
-	// CancelBootstrapRun asks a running bootstrap run to stop and roll back every host.
+	// CancelBootstrapRun asks a running bootstrap run to stop and roll back
+	// every host.
+	//
+	// Proxies to PMM Extensions' om_bootstrap POST /runs/{id}:cancel, which records the
+	// request and best-effort stops whatever step is currently dispatching so
+	// its Nomad allocation doesn't keep running for however long it would
+	// otherwise take to time out. Actually rolling every host back from there
+	// is PMM's own stepper's job, exactly like every other rollback trigger --
+	// see bootstrap_decision.go's runNeedsRollback, which treats
+	// GetBootstrapRunResponse.cancel_requested the same as a step that
+	// exhausted its retries. Idempotent while the run is still running;
+	// returns as soon as the request is recorded, not once rollback finishes --
+	// poll GetBootstrapRun to watch it happen.
 	CancelBootstrapRun(context.Context, *CancelBootstrapRunRequest) (*CancelBootstrapRunResponse, error)
 	// GetInventoryConfig returns the inventory app's configuration.
 	GetInventoryConfig(context.Context, *GetInventoryConfigRequest) (*GetInventoryConfigResponse, error)
 	// UpdateInventoryConfig changes the inventory app's configuration.
 	UpdateInventoryConfig(context.Context, *UpdateInventoryConfigRequest) (*UpdateInventoryConfigResponse, error)
 	// DeleteInventoryConfigOverride reverts one field to its deployed value.
+	//
+	// Addressed under `config/overrides/{key}` rather than `config/{key}`, which is what
+	// this was. `config` is a singleton resource -- GetInventoryConfig returns it,
+	// UpdateInventoryConfig replaces part of it -- so using it as a collection in one
+	// method and a resource in two made it both at once, and the guidelines' resource
+	// model has no room for that.
+	//
+	// `overrides` also names what is actually removed. The setting always exists; the
+	// override on it is the thing with a lifecycle, which is why deleting one is not the
+	// same as deleting a setting. Its read side is `has_override` on each returned
+	// setting rather than a List of its own, since a caller reading the configuration
+	// already has every answer that collection would give.
 	DeleteInventoryConfigOverride(context.Context, *DeleteInventoryConfigOverrideRequest) (*DeleteInventoryConfigOverrideResponse, error)
+	// GetSettings returns the Operations policy settings resolved for a scope.
+	GetSettings(context.Context, *GetSettingsRequest) (*GetSettingsResponse, error)
+	// UpdateSettings changes Operations policy settings for a scope.
+	UpdateSettings(context.Context, *UpdateSettingsRequest) (*UpdateSettingsResponse, error)
+	// DeleteSettingOverride reverts one Operations setting to its inherited value.
+	DeleteSettingOverride(context.Context, *DeleteSettingOverrideRequest) (*DeleteSettingOverrideResponse, error)
+	// ListProjects returns the projects clusters can be grouped under.
+	ListProjects(context.Context, *ListProjectsRequest) (*ListProjectsResponse, error)
+	// GetProject returns one project by id.
+	GetProject(context.Context, *GetProjectRequest) (*GetProjectResponse, error)
+	// CreateProject creates a project with the given name and default settings.
+	CreateProject(context.Context, *CreateProjectRequest) (*CreateProjectResponse, error)
+	// UpdateProject renames a project.
+	UpdateProject(context.Context, *UpdateProjectRequest) (*UpdateProjectResponse, error)
+	// DeleteProject deletes an empty project.
+	DeleteProject(context.Context, *DeleteProjectRequest) (*DeleteProjectResponse, error)
+	// ListOperations returns the managed-cluster operation history, newest first.
+	ListOperations(context.Context, *ListOperationsRequest) (*ListOperationsResponse, error)
+	// GetOperation returns one operation and its dispatched steps.
+	GetOperation(context.Context, *GetOperationRequest) (*GetOperationResponse, error)
+	// ConfirmOperation releases an operation that is awaiting confirmation to run.
+	ConfirmOperation(context.Context, *ConfirmOperationRequest) (*ConfirmOperationResponse, error)
+	// CancelOperation cancels an operation, or asks a running one to compensate.
+	CancelOperation(context.Context, *CancelOperationRequest) (*CancelOperationResponse, error)
+	// ResumeOperation returns a failed, resumable operation to running.
+	ResumeOperation(context.Context, *ResumeOperationRequest) (*ResumeOperationResponse, error)
+	// AbandonOperation resolves a failed operation, releasing its locks.
+	AbandonOperation(context.Context, *AbandonOperationRequest) (*AbandonOperationResponse, error)
+	// TriggerUninstall starts uninstalling a managed cluster PMM installed, from its hosts.
+	TriggerUninstall(context.Context, *TriggerUninstallRequest) (*TriggerUninstallResponse, error)
+	// ConfirmUninstallLivePlan re-seals an uninstall plan that readiness blocked on drift.
+	ConfirmUninstallLivePlan(context.Context, *ConfirmUninstallLivePlanRequest) (*ConfirmUninstallLivePlanResponse, error)
+	// GetUninstallReport returns an uninstall operation's readiness report, for the operator to review.
+	GetUninstallReport(context.Context, *GetUninstallReportRequest) (*GetUninstallReportResponse, error)
+	// GetImportReport returns an import operation's review report, for the operator to review.
+	GetImportReport(context.Context, *GetImportReportRequest) (*GetImportReportResponse, error)
+	// TriggerImport starts importing an already-running replica set as a managed cluster.
+	TriggerImport(context.Context, *TriggerImportRequest) (*TriggerImportResponse, error)
+	// TriggerRelease starts releasing a managed cluster back to monitored, undoing what PMM created to manage it.
+	TriggerRelease(context.Context, *TriggerReleaseRequest) (*TriggerReleaseResponse, error)
 	mustEmbedUnimplementedOmServiceServer()
 }
 
@@ -374,85 +730,122 @@ type UnimplementedOmServiceServer struct{}
 func (UnimplementedOmServiceServer) GetTopology(context.Context, *GetTopologyRequest) (*GetTopologyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetTopology not implemented")
 }
-
 func (UnimplementedOmServiceServer) ListTopologyRuns(context.Context, *ListTopologyRunsRequest) (*ListTopologyRunsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListTopologyRuns not implemented")
 }
-
 func (UnimplementedOmServiceServer) GetTopologyRun(context.Context, *GetTopologyRunRequest) (*GetTopologyRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetTopologyRun not implemented")
 }
-
 func (UnimplementedOmServiceServer) TriggerTopologyCollection(context.Context, *TriggerTopologyCollectionRequest) (*TriggerTopologyCollectionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TriggerTopologyCollection not implemented")
 }
-
 func (UnimplementedOmServiceServer) ListInventoryHosts(context.Context, *ListInventoryHostsRequest) (*ListInventoryHostsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListInventoryHosts not implemented")
 }
-
 func (UnimplementedOmServiceServer) GetInventoryHost(context.Context, *GetInventoryHostRequest) (*GetInventoryHostResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetInventoryHost not implemented")
 }
-
 func (UnimplementedOmServiceServer) DeleteInventoryHost(context.Context, *DeleteInventoryHostRequest) (*DeleteInventoryHostResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteInventoryHost not implemented")
 }
-
 func (UnimplementedOmServiceServer) ListInventoryServices(context.Context, *ListInventoryServicesRequest) (*ListInventoryServicesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListInventoryServices not implemented")
 }
-
 func (UnimplementedOmServiceServer) GetInventoryService(context.Context, *GetInventoryServiceRequest) (*GetInventoryServiceResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetInventoryService not implemented")
 }
-
 func (UnimplementedOmServiceServer) DeleteInventoryService(context.Context, *DeleteInventoryServiceRequest) (*DeleteInventoryServiceResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteInventoryService not implemented")
 }
-
 func (UnimplementedOmServiceServer) ListInventoryRuns(context.Context, *ListInventoryRunsRequest) (*ListInventoryRunsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListInventoryRuns not implemented")
 }
-
 func (UnimplementedOmServiceServer) GetInventoryRun(context.Context, *GetInventoryRunRequest) (*GetInventoryRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetInventoryRun not implemented")
 }
-
 func (UnimplementedOmServiceServer) TriggerInventoryRefresh(context.Context, *TriggerInventoryRefreshRequest) (*TriggerInventoryRefreshResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TriggerInventoryRefresh not implemented")
 }
-
 func (UnimplementedOmServiceServer) TriggerHostBootstrap(context.Context, *TriggerHostBootstrapRequest) (*TriggerHostBootstrapResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TriggerHostBootstrap not implemented")
 }
-
-func (UnimplementedOmServiceServer) CheckReplicaSetName(context.Context, *CheckReplicaSetNameRequest) (*CheckReplicaSetNameResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method CheckReplicaSetName not implemented")
-}
-
 func (UnimplementedOmServiceServer) GetBootstrapRun(context.Context, *GetBootstrapRunRequest) (*GetBootstrapRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetBootstrapRun not implemented")
 }
-
 func (UnimplementedOmServiceServer) ListBootstrapRuns(context.Context, *ListBootstrapRunsRequest) (*ListBootstrapRunsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListBootstrapRuns not implemented")
 }
-
 func (UnimplementedOmServiceServer) CancelBootstrapRun(context.Context, *CancelBootstrapRunRequest) (*CancelBootstrapRunResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CancelBootstrapRun not implemented")
 }
-
 func (UnimplementedOmServiceServer) GetInventoryConfig(context.Context, *GetInventoryConfigRequest) (*GetInventoryConfigResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetInventoryConfig not implemented")
 }
-
 func (UnimplementedOmServiceServer) UpdateInventoryConfig(context.Context, *UpdateInventoryConfigRequest) (*UpdateInventoryConfigResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateInventoryConfig not implemented")
 }
-
 func (UnimplementedOmServiceServer) DeleteInventoryConfigOverride(context.Context, *DeleteInventoryConfigOverrideRequest) (*DeleteInventoryConfigOverrideResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteInventoryConfigOverride not implemented")
+}
+func (UnimplementedOmServiceServer) GetSettings(context.Context, *GetSettingsRequest) (*GetSettingsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSettings not implemented")
+}
+func (UnimplementedOmServiceServer) UpdateSettings(context.Context, *UpdateSettingsRequest) (*UpdateSettingsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateSettings not implemented")
+}
+func (UnimplementedOmServiceServer) DeleteSettingOverride(context.Context, *DeleteSettingOverrideRequest) (*DeleteSettingOverrideResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteSettingOverride not implemented")
+}
+func (UnimplementedOmServiceServer) ListProjects(context.Context, *ListProjectsRequest) (*ListProjectsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListProjects not implemented")
+}
+func (UnimplementedOmServiceServer) GetProject(context.Context, *GetProjectRequest) (*GetProjectResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetProject not implemented")
+}
+func (UnimplementedOmServiceServer) CreateProject(context.Context, *CreateProjectRequest) (*CreateProjectResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateProject not implemented")
+}
+func (UnimplementedOmServiceServer) UpdateProject(context.Context, *UpdateProjectRequest) (*UpdateProjectResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateProject not implemented")
+}
+func (UnimplementedOmServiceServer) DeleteProject(context.Context, *DeleteProjectRequest) (*DeleteProjectResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteProject not implemented")
+}
+func (UnimplementedOmServiceServer) ListOperations(context.Context, *ListOperationsRequest) (*ListOperationsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListOperations not implemented")
+}
+func (UnimplementedOmServiceServer) GetOperation(context.Context, *GetOperationRequest) (*GetOperationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetOperation not implemented")
+}
+func (UnimplementedOmServiceServer) ConfirmOperation(context.Context, *ConfirmOperationRequest) (*ConfirmOperationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfirmOperation not implemented")
+}
+func (UnimplementedOmServiceServer) CancelOperation(context.Context, *CancelOperationRequest) (*CancelOperationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelOperation not implemented")
+}
+func (UnimplementedOmServiceServer) ResumeOperation(context.Context, *ResumeOperationRequest) (*ResumeOperationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResumeOperation not implemented")
+}
+func (UnimplementedOmServiceServer) AbandonOperation(context.Context, *AbandonOperationRequest) (*AbandonOperationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AbandonOperation not implemented")
+}
+func (UnimplementedOmServiceServer) TriggerUninstall(context.Context, *TriggerUninstallRequest) (*TriggerUninstallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TriggerUninstall not implemented")
+}
+func (UnimplementedOmServiceServer) ConfirmUninstallLivePlan(context.Context, *ConfirmUninstallLivePlanRequest) (*ConfirmUninstallLivePlanResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfirmUninstallLivePlan not implemented")
+}
+func (UnimplementedOmServiceServer) GetUninstallReport(context.Context, *GetUninstallReportRequest) (*GetUninstallReportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetUninstallReport not implemented")
+}
+func (UnimplementedOmServiceServer) GetImportReport(context.Context, *GetImportReportRequest) (*GetImportReportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetImportReport not implemented")
+}
+func (UnimplementedOmServiceServer) TriggerImport(context.Context, *TriggerImportRequest) (*TriggerImportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TriggerImport not implemented")
+}
+func (UnimplementedOmServiceServer) TriggerRelease(context.Context, *TriggerReleaseRequest) (*TriggerReleaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method TriggerRelease not implemented")
 }
 func (UnimplementedOmServiceServer) mustEmbedUnimplementedOmServiceServer() {}
 func (UnimplementedOmServiceServer) testEmbeddedByValue()                   {}
@@ -727,24 +1120,6 @@ func _OmService_TriggerHostBootstrap_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
-func _OmService_CheckReplicaSetName_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CheckReplicaSetNameRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(OmServiceServer).CheckReplicaSetName(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: OmService_CheckReplicaSetName_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(OmServiceServer).CheckReplicaSetName(ctx, req.(*CheckReplicaSetNameRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _OmService_GetBootstrapRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetBootstrapRunRequest)
 	if err := dec(in); err != nil {
@@ -853,6 +1228,366 @@ func _OmService_DeleteInventoryConfigOverride_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _OmService_GetSettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetSettings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetSettings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetSettings(ctx, req.(*GetSettingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_UpdateSettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateSettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).UpdateSettings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_UpdateSettings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).UpdateSettings(ctx, req.(*UpdateSettingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_DeleteSettingOverride_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteSettingOverrideRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).DeleteSettingOverride(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_DeleteSettingOverride_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).DeleteSettingOverride(ctx, req.(*DeleteSettingOverrideRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_ListProjects_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListProjectsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ListProjects(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ListProjects_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ListProjects(ctx, req.(*ListProjectsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_GetProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetProjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetProject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetProject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetProject(ctx, req.(*GetProjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_CreateProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateProjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).CreateProject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_CreateProject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).CreateProject(ctx, req.(*CreateProjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_UpdateProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateProjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).UpdateProject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_UpdateProject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).UpdateProject(ctx, req.(*UpdateProjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_DeleteProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteProjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).DeleteProject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_DeleteProject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).DeleteProject(ctx, req.(*DeleteProjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_ListOperations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListOperationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ListOperations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ListOperations_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ListOperations(ctx, req.(*ListOperationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_GetOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetOperationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetOperation(ctx, req.(*GetOperationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_ConfirmOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmOperationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ConfirmOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ConfirmOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ConfirmOperation(ctx, req.(*ConfirmOperationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_CancelOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelOperationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).CancelOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_CancelOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).CancelOperation(ctx, req.(*CancelOperationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_ResumeOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResumeOperationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ResumeOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ResumeOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ResumeOperation(ctx, req.(*ResumeOperationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_AbandonOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AbandonOperationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).AbandonOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_AbandonOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).AbandonOperation(ctx, req.(*AbandonOperationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_TriggerUninstall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TriggerUninstallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).TriggerUninstall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_TriggerUninstall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).TriggerUninstall(ctx, req.(*TriggerUninstallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_ConfirmUninstallLivePlan_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmUninstallLivePlanRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).ConfirmUninstallLivePlan(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_ConfirmUninstallLivePlan_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).ConfirmUninstallLivePlan(ctx, req.(*ConfirmUninstallLivePlanRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_GetUninstallReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetUninstallReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetUninstallReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetUninstallReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetUninstallReport(ctx, req.(*GetUninstallReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_GetImportReport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetImportReportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).GetImportReport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_GetImportReport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).GetImportReport(ctx, req.(*GetImportReportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_TriggerImport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TriggerImportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).TriggerImport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_TriggerImport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).TriggerImport(ctx, req.(*TriggerImportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OmService_TriggerRelease_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TriggerReleaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OmServiceServer).TriggerRelease(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OmService_TriggerRelease_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OmServiceServer).TriggerRelease(ctx, req.(*TriggerReleaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // OmService_ServiceDesc is the grpc.ServiceDesc for OmService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -917,10 +1652,6 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _OmService_TriggerHostBootstrap_Handler,
 		},
 		{
-			MethodName: "CheckReplicaSetName",
-			Handler:    _OmService_CheckReplicaSetName_Handler,
-		},
-		{
 			MethodName: "GetBootstrapRun",
 			Handler:    _OmService_GetBootstrapRun_Handler,
 		},
@@ -943,6 +1674,86 @@ var OmService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteInventoryConfigOverride",
 			Handler:    _OmService_DeleteInventoryConfigOverride_Handler,
+		},
+		{
+			MethodName: "GetSettings",
+			Handler:    _OmService_GetSettings_Handler,
+		},
+		{
+			MethodName: "UpdateSettings",
+			Handler:    _OmService_UpdateSettings_Handler,
+		},
+		{
+			MethodName: "DeleteSettingOverride",
+			Handler:    _OmService_DeleteSettingOverride_Handler,
+		},
+		{
+			MethodName: "ListProjects",
+			Handler:    _OmService_ListProjects_Handler,
+		},
+		{
+			MethodName: "GetProject",
+			Handler:    _OmService_GetProject_Handler,
+		},
+		{
+			MethodName: "CreateProject",
+			Handler:    _OmService_CreateProject_Handler,
+		},
+		{
+			MethodName: "UpdateProject",
+			Handler:    _OmService_UpdateProject_Handler,
+		},
+		{
+			MethodName: "DeleteProject",
+			Handler:    _OmService_DeleteProject_Handler,
+		},
+		{
+			MethodName: "ListOperations",
+			Handler:    _OmService_ListOperations_Handler,
+		},
+		{
+			MethodName: "GetOperation",
+			Handler:    _OmService_GetOperation_Handler,
+		},
+		{
+			MethodName: "ConfirmOperation",
+			Handler:    _OmService_ConfirmOperation_Handler,
+		},
+		{
+			MethodName: "CancelOperation",
+			Handler:    _OmService_CancelOperation_Handler,
+		},
+		{
+			MethodName: "ResumeOperation",
+			Handler:    _OmService_ResumeOperation_Handler,
+		},
+		{
+			MethodName: "AbandonOperation",
+			Handler:    _OmService_AbandonOperation_Handler,
+		},
+		{
+			MethodName: "TriggerUninstall",
+			Handler:    _OmService_TriggerUninstall_Handler,
+		},
+		{
+			MethodName: "ConfirmUninstallLivePlan",
+			Handler:    _OmService_ConfirmUninstallLivePlan_Handler,
+		},
+		{
+			MethodName: "GetUninstallReport",
+			Handler:    _OmService_GetUninstallReport_Handler,
+		},
+		{
+			MethodName: "GetImportReport",
+			Handler:    _OmService_GetImportReport_Handler,
+		},
+		{
+			MethodName: "TriggerImport",
+			Handler:    _OmService_TriggerImport_Handler,
+		},
+		{
+			MethodName: "TriggerRelease",
+			Handler:    _OmService_TriggerRelease_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -7,18 +7,16 @@
 package managementv1
 
 import (
-	reflect "reflect"
-	sync "sync"
-	unsafe "unsafe"
-
 	_ "github.com/envoyproxy/protoc-gen-validate/validate"
-	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
-	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
-	durationpb "google.golang.org/protobuf/types/known/durationpb"
-
 	common "github.com/percona/pmm/api/common"
 	_ "github.com/percona/pmm/api/extensions/v1"
 	v1 "github.com/percona/pmm/api/inventory/v1"
+	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
+	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	reflect "reflect"
+	sync "sync"
+	unsafe "unsafe"
 )
 
 const (
@@ -894,27 +892,24 @@ func file_management_v1_mysql_proto_rawDescGZIP() []byte {
 	return file_management_v1_mysql_proto_rawDescData
 }
 
-var (
-	file_management_v1_mysql_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
-	file_management_v1_mysql_proto_goTypes  = []any{
-		(*AddMySQLServiceParams)(nil),      // 0: management.v1.AddMySQLServiceParams
-		(*UpdateMySQLServiceParams)(nil),   // 1: management.v1.UpdateMySQLServiceParams
-		(*MySQLServiceResult)(nil),         // 2: management.v1.MySQLServiceResult
-		nil,                                // 3: management.v1.AddMySQLServiceParams.CustomLabelsEntry
-		nil,                                // 4: management.v1.AddMySQLServiceParams.ExtraDsnParamsEntry
-		(*AddNodeParams)(nil),              // 5: management.v1.AddNodeParams
-		MetricsMode(0),                     // 6: management.v1.MetricsMode
-		v1.LogLevel(0),                     // 7: inventory.v1.LogLevel
-		(*durationpb.Duration)(nil),        // 8: google.protobuf.Duration
-		(*common.StringMap)(nil),           // 9: common.StringMap
-		(*common.StringArray)(nil),         // 10: common.StringArray
-		(*v1.MySQLService)(nil),            // 11: inventory.v1.MySQLService
-		(*v1.MySQLdExporter)(nil),          // 12: inventory.v1.MySQLdExporter
-		(*v1.QANMySQLPerfSchemaAgent)(nil), // 13: inventory.v1.QANMySQLPerfSchemaAgent
-		(*v1.QANMySQLSlowlogAgent)(nil),    // 14: inventory.v1.QANMySQLSlowlogAgent
-	}
-)
-
+var file_management_v1_mysql_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_management_v1_mysql_proto_goTypes = []any{
+	(*AddMySQLServiceParams)(nil),      // 0: management.v1.AddMySQLServiceParams
+	(*UpdateMySQLServiceParams)(nil),   // 1: management.v1.UpdateMySQLServiceParams
+	(*MySQLServiceResult)(nil),         // 2: management.v1.MySQLServiceResult
+	nil,                                // 3: management.v1.AddMySQLServiceParams.CustomLabelsEntry
+	nil,                                // 4: management.v1.AddMySQLServiceParams.ExtraDsnParamsEntry
+	(*AddNodeParams)(nil),              // 5: management.v1.AddNodeParams
+	(MetricsMode)(0),                   // 6: management.v1.MetricsMode
+	(v1.LogLevel)(0),                   // 7: inventory.v1.LogLevel
+	(*durationpb.Duration)(nil),        // 8: google.protobuf.Duration
+	(*common.StringMap)(nil),           // 9: common.StringMap
+	(*common.StringArray)(nil),         // 10: common.StringArray
+	(*v1.MySQLService)(nil),            // 11: inventory.v1.MySQLService
+	(*v1.MySQLdExporter)(nil),          // 12: inventory.v1.MySQLdExporter
+	(*v1.QANMySQLPerfSchemaAgent)(nil), // 13: inventory.v1.QANMySQLPerfSchemaAgent
+	(*v1.QANMySQLSlowlogAgent)(nil),    // 14: inventory.v1.QANMySQLSlowlogAgent
+}
 var file_management_v1_mysql_proto_depIdxs = []int32{
 	5,  // 0: management.v1.AddMySQLServiceParams.add_node:type_name -> management.v1.AddNodeParams
 	3,  // 1: management.v1.AddMySQLServiceParams.custom_labels:type_name -> management.v1.AddMySQLServiceParams.CustomLabelsEntry

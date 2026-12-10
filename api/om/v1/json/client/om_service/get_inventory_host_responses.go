@@ -572,6 +572,10 @@ type GetInventoryHostOKBodyHost struct {
 	// OS release; when empty, automation_blocked_reasons says why.
 	SupportedMongodbVersions []string `json:"supported_mongodb_versions"`
 
+	// True while a managed cluster on this node is being uninstalled, so the node reads as
+	// uninstalling for the whole teardown even after its service is forgotten.
+	Uninstalling bool `json:"uninstalling,omitempty"`
+
 	// executor
 	Executor *GetInventoryHostOKBodyHostExecutor `json:"executor,omitempty"`
 
@@ -1082,6 +1086,21 @@ type GetInventoryHostOKBodyHostServicesItems0 struct {
 
 	// Everything the probe recorded, including attributes with no field above.
 	Observed any `json:"observed,omitempty"`
+
+	// The managed cluster this service is a member of, as PMM's cluster ID. Unset for a
+	// service OM does not manage as part of a cluster.
+	OMClusterID *string `json:"om_cluster_id,omitempty"`
+
+	// The owning cluster's origin, "installed" or "imported". Unset when om_cluster_id is.
+	ClusterOrigin *string `json:"cluster_origin,omitempty"`
+
+	// The owning cluster's kind, "replica_set" or "sharded". Unset when om_cluster_id is.
+	ClusterKind *string `json:"cluster_kind,omitempty"`
+
+	// The owning cluster's status, "managed", "monitored", "importing" or "removing". Unset when
+	// om_cluster_id is. A node-view action offers Release only on a managed cluster and Import only
+	// on a monitored one, so it never offers what the backend would refuse.
+	ClusterStatus *string `json:"cluster_status,omitempty"`
 
 	// freshness
 	Freshness *GetInventoryHostOKBodyHostServicesItems0Freshness `json:"freshness,omitempty"`

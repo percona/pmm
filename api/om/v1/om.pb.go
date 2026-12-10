@@ -7,20 +7,18 @@
 package omv1
 
 import (
-	reflect "reflect"
-	sync "sync"
-	unsafe "unsafe"
-
 	_ "github.com/envoyproxy/protoc-gen-validate/validate"
 	_ "github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2/options"
+	_ "github.com/percona/pmm/api/extensions/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	structpb "google.golang.org/protobuf/types/known/structpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	_ "google.golang.org/protobuf/types/known/wrapperspb"
-
-	_ "github.com/percona/pmm/api/extensions/v1"
+	reflect "reflect"
+	sync "sync"
+	unsafe "unsafe"
 )
 
 const (
@@ -30,8 +28,10 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// ServiceStatus is whether the exporter reached a service, which is reachability rather than
-// server health; UNSPECIFIED is never returned.
+// ServiceStatus is whether the exporter reached a service.
+//
+// Two values and no third: this is the exporter's reachability, not the server's health.
+// "we did not look" is UNSPECIFIED, which the collector never emits.
 type ServiceStatus int32
 
 const (
@@ -83,7 +83,10 @@ func (ServiceStatus) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{0}
 }
 
-// ProcessRole is the role a mongod or mongos was started in, independent of its replica-set state.
+// ProcessRole is what a mongod or mongos is doing in the deployment.
+//
+// Not the same axis as replica-set state: a SHARDSVR can be PRIMARY or SECONDARY. This
+// is the role the process was started in, which is a property of the deployment's shape.
 type ProcessRole int32
 
 const (
@@ -147,21 +150,33 @@ func (ProcessRole) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{1}
 }
 
-// RunStatus is how a topology collection run or an inventory refresh ended.
+// RunStatus is how a run ended, for both kinds of run.
+//
+// Shared by the topology collection pass and the inventory refresh deliberately: the two
+// runs differ in what they do, not in how they finish, and two identical enums would
+// invite them to drift apart for no reason.
 type RunStatus int32
 
 const (
 	RunStatus_RUN_STATUS_UNSPECIFIED RunStatus = 0
-	// Still going, which is not a terminal status.
+	// Still going. Not a terminal status.
 	RunStatus_RUN_STATUS_RUNNING RunStatus = 1
 	// Everything it attempted answered.
 	RunStatus_RUN_STATUS_SUCCESS RunStatus = 2
-	// Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
+	// Some of it did. The counts say which. For an inventory refresh this is the common
+	// steady state rather than an alarm: a row routinely outlives the executor that served
+	// it.
 	RunStatus_RUN_STATUS_PARTIAL RunStatus = 3
 	// The run itself failed, as opposed to the things it was probing.
 	RunStatus_RUN_STATUS_FAILED RunStatus = 4
-	// Refused without doing any work because another refresh held its hosts; only an inventory
-	// refresh reports it.
+	// Refused before doing any work, because another refresh already held the hosts it
+	// would have covered. Neither a failure nor a success: it did nothing, deliberately,
+	// and it is recorded so a schedule cannot look like it fired and found nothing.
+	//
+	// Only an inventory refresh reaches this. The collection pass has a single-flight
+	// guard too, but a refusal there never reaches a run row at all -- the RPC answers
+	// Aborted (already running) or FailedPrecondition (not the HA leader) and nothing is
+	// recorded, so this status never applies to it.
 	RunStatus_RUN_STATUS_SKIPPED RunStatus = 5
 )
 
@@ -213,6 +228,9 @@ func (RunStatus) EnumDescriptor() ([]byte, []int) {
 }
 
 // SourceStatus is how completely one collection source answered.
+//
+// Separate from RunStatus because it carries DISABLED, which a run cannot be: a source
+// switched off in configuration is a deliberate state, not a degraded one.
 type SourceStatus int32
 
 const (
@@ -272,8 +290,11 @@ func (SourceStatus) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{3}
 }
 
-// ClusterType is the shape inferred from a group of services that share a label, not read from
-// the replica-set configuration.
+// ClusterType is the shape buildDocument inferred for one grouped service inventory.
+//
+// Inferred, not reconstructed: this package groups services by label and infers a shape
+// from what is in the group, it does not walk a replica set's own config to build a
+// member list. See the package comment.
 type ClusterType int32
 
 const (
@@ -330,7 +351,11 @@ func (ClusterType) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{4}
 }
 
-// ClusterHealth is a cluster's health verdict, whose only value is UNSPECIFIED.
+// ClusterHealth is a reserved verdict slot, not yet computed by anything.
+//
+// UNSPECIFIED is the only value that exists today. It is declared now, alongside the
+// applyHealth seam in the collector, so a rollup status has a field to land in without a
+// later schema change -- see the om package's health-pipeline comment.
 type ClusterHealth int32
 
 const (
@@ -374,7 +399,11 @@ func (ClusterHealth) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{5}
 }
 
-// ExecutorResolution is how a host was matched to the client its probe ran on, or that it was not.
+// ExecutorResolution is how a host was matched to the client its probe ran on.
+//
+// ORPHANED is why nothing ran, and it is not an error: a host with no executor is a fact
+// about onboarding. NAME and ADDRESS record *which* of the two joins matched, because a
+// host reachable only by address is a different estate problem from one matched by name.
 type ExecutorResolution int32
 
 const (
@@ -431,6 +460,14 @@ func (ExecutorResolution) EnumDescriptor() ([]byte, []int) {
 }
 
 // SettingReload is how a configuration field may be overridden, if at all.
+//
+// Mirrors the app's own three-valued classification rather than collapsing it to
+// editable/not. NESTED_ONLY is the one that would be lost: the parent object rejects a
+// whole-object write while its children accept one, so a form that read it as
+// "not overridable" would refuse to edit a leaf the API would have accepted.
+//
+// The distinction a form has to respect: rendering a NOT_OVERRIDABLE field as editable
+// promises a change the API cannot deliver.
 type SettingReload int32
 
 const (
@@ -487,7 +524,196 @@ func (SettingReload) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{7}
 }
 
-// TopologyService is one monitored MongoDB service as the topology document records it.
+// AgentElevation is how a host's pmm-agent can become root to manage MongoDB, as the
+// capability probe measured it. Only ROOT and SUDO_ALL can; the rest cannot, and
+// UNSPECIFIED is a node whose elevation has not been measured yet.
+type AgentElevation int32
+
+const (
+	AgentElevation_AGENT_ELEVATION_UNSPECIFIED AgentElevation = 0
+	// The agent already runs as root.
+	AgentElevation_AGENT_ELEVATION_ROOT AgentElevation = 1
+	// The agent may sudo any command without a password.
+	AgentElevation_AGENT_ELEVATION_SUDO_ALL AgentElevation = 2
+	// The agent may sudo only specific commands, which is not the access Operations needs.
+	AgentElevation_AGENT_ELEVATION_SUDO_LIMITED AgentElevation = 3
+	// The agent runs under NoNewPrivileges, so nothing it runs can gain root.
+	AgentElevation_AGENT_ELEVATION_NO_NEW_PRIVILEGES AgentElevation = 4
+	// No elevation path exists.
+	AgentElevation_AGENT_ELEVATION_NONE AgentElevation = 5
+)
+
+// Enum value maps for AgentElevation.
+var (
+	AgentElevation_name = map[int32]string{
+		0: "AGENT_ELEVATION_UNSPECIFIED",
+		1: "AGENT_ELEVATION_ROOT",
+		2: "AGENT_ELEVATION_SUDO_ALL",
+		3: "AGENT_ELEVATION_SUDO_LIMITED",
+		4: "AGENT_ELEVATION_NO_NEW_PRIVILEGES",
+		5: "AGENT_ELEVATION_NONE",
+	}
+	AgentElevation_value = map[string]int32{
+		"AGENT_ELEVATION_UNSPECIFIED":       0,
+		"AGENT_ELEVATION_ROOT":              1,
+		"AGENT_ELEVATION_SUDO_ALL":          2,
+		"AGENT_ELEVATION_SUDO_LIMITED":      3,
+		"AGENT_ELEVATION_NO_NEW_PRIVILEGES": 4,
+		"AGENT_ELEVATION_NONE":              5,
+	}
+)
+
+func (x AgentElevation) Enum() *AgentElevation {
+	p := new(AgentElevation)
+	*p = x
+	return p
+}
+
+func (x AgentElevation) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AgentElevation) Descriptor() protoreflect.EnumDescriptor {
+	return file_om_v1_om_proto_enumTypes[8].Descriptor()
+}
+
+func (AgentElevation) Type() protoreflect.EnumType {
+	return &file_om_v1_om_proto_enumTypes[8]
+}
+
+func (x AgentElevation) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AgentElevation.Descriptor instead.
+func (AgentElevation) EnumDescriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{8}
+}
+
+// OmSettingSource says where an effective setting value came from.
+type OmSettingSource int32
+
+const (
+	OmSettingSource_OM_SETTING_SOURCE_UNSPECIFIED OmSettingSource = 0
+	OmSettingSource_OM_SETTING_SOURCE_CLUSTER     OmSettingSource = 1
+	OmSettingSource_OM_SETTING_SOURCE_GLOBAL      OmSettingSource = 2
+	OmSettingSource_OM_SETTING_SOURCE_DEFAULT     OmSettingSource = 3
+	OmSettingSource_OM_SETTING_SOURCE_PROJECT     OmSettingSource = 4
+)
+
+// Enum value maps for OmSettingSource.
+var (
+	OmSettingSource_name = map[int32]string{
+		0: "OM_SETTING_SOURCE_UNSPECIFIED",
+		1: "OM_SETTING_SOURCE_CLUSTER",
+		2: "OM_SETTING_SOURCE_GLOBAL",
+		3: "OM_SETTING_SOURCE_DEFAULT",
+		4: "OM_SETTING_SOURCE_PROJECT",
+	}
+	OmSettingSource_value = map[string]int32{
+		"OM_SETTING_SOURCE_UNSPECIFIED": 0,
+		"OM_SETTING_SOURCE_CLUSTER":     1,
+		"OM_SETTING_SOURCE_GLOBAL":      2,
+		"OM_SETTING_SOURCE_DEFAULT":     3,
+		"OM_SETTING_SOURCE_PROJECT":     4,
+	}
+)
+
+func (x OmSettingSource) Enum() *OmSettingSource {
+	p := new(OmSettingSource)
+	*p = x
+	return p
+}
+
+func (x OmSettingSource) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OmSettingSource) Descriptor() protoreflect.EnumDescriptor {
+	return file_om_v1_om_proto_enumTypes[9].Descriptor()
+}
+
+func (OmSettingSource) Type() protoreflect.EnumType {
+	return &file_om_v1_om_proto_enumTypes[9]
+}
+
+func (x OmSettingSource) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OmSettingSource.Descriptor instead.
+func (OmSettingSource) EnumDescriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{9}
+}
+
+// ResidualHostStatus is a host's cleanup outcome after a destructive operation is abandoned.
+type ResidualHostStatus int32
+
+const (
+	ResidualHostStatus_RESIDUAL_HOST_STATUS_UNSPECIFIED   ResidualHostStatus = 0
+	ResidualHostStatus_RESIDUAL_HOST_STATUS_REMOVED       ResidualHostStatus = 1
+	ResidualHostStatus_RESIDUAL_HOST_STATUS_NOT_REMOVED   ResidualHostStatus = 2
+	ResidualHostStatus_RESIDUAL_HOST_STATUS_STILL_RUNNING ResidualHostStatus = 3
+)
+
+// Enum value maps for ResidualHostStatus.
+var (
+	ResidualHostStatus_name = map[int32]string{
+		0: "RESIDUAL_HOST_STATUS_UNSPECIFIED",
+		1: "RESIDUAL_HOST_STATUS_REMOVED",
+		2: "RESIDUAL_HOST_STATUS_NOT_REMOVED",
+		3: "RESIDUAL_HOST_STATUS_STILL_RUNNING",
+	}
+	ResidualHostStatus_value = map[string]int32{
+		"RESIDUAL_HOST_STATUS_UNSPECIFIED":   0,
+		"RESIDUAL_HOST_STATUS_REMOVED":       1,
+		"RESIDUAL_HOST_STATUS_NOT_REMOVED":   2,
+		"RESIDUAL_HOST_STATUS_STILL_RUNNING": 3,
+	}
+)
+
+func (x ResidualHostStatus) Enum() *ResidualHostStatus {
+	p := new(ResidualHostStatus)
+	*p = x
+	return p
+}
+
+func (x ResidualHostStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ResidualHostStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_om_v1_om_proto_enumTypes[10].Descriptor()
+}
+
+func (ResidualHostStatus) Type() protoreflect.EnumType {
+	return &file_om_v1_om_proto_enumTypes[10]
+}
+
+func (x ResidualHostStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ResidualHostStatus.Descriptor instead.
+func (ResidualHostStatus) EnumDescriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{10}
+}
+
+// TopologyService represents one monitored MongoDB service as the topology document
+// records it.
+//
+// Two conventions for "no value", and they differ on purpose. cpu_usage_percent and
+// connections_free_percent are -1 when not measured, never absent and never 0, because
+// zero CPU is a legitimate reading and a numeric column must keep "idle" and "unknown"
+// apart. replication_lag_seconds and oplog_window_seconds are `optional`, so the key is
+// absent when they do not apply -- a router and a standalone have no replica-set oplog --
+// which is a different statement from -1's "we could not measure it".
+//
+// The optional fields were wrapper messages until the REST contract was checked:
+// protoc-gen-openapiv2 does not mark a wrapper field x-nullable, so the swagger schema
+// and the generated Go client both collapsed to a value type and lost the distinction
+// entirely. `optional` gives x-nullable and a pointer, at the cost of protojson omitting
+// the key rather than emitting an explicit null.
 type TopologyService struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Service name as PMM inventory registered it.
@@ -496,9 +722,9 @@ type TopologyService struct {
 	Host *string `protobuf:"bytes,2,opt,name=host,proto3,oneof" json:"host,omitempty"`
 	// host:port as the replica set itself addresses the member.
 	Endpoint *string `protobuf:"bytes,3,opt,name=endpoint,proto3,oneof" json:"endpoint,omitempty"`
-	// PMM's service ID, the join key against VictoriaMetrics.
+	// PMM's service ID. The join key against VictoriaMetrics.
 	ServiceId *string `protobuf:"bytes,4,opt,name=service_id,json=serviceId,proto3,oneof" json:"service_id,omitempty"`
-	// The service type, always "mongodb".
+	// Always "mongodb" today.
 	ServiceType *string `protobuf:"bytes,5,opt,name=service_type,json=serviceType,proto3,oneof" json:"service_type,omitempty"`
 	// Running server version.
 	Version *string `protobuf:"bytes,6,opt,name=version,proto3,oneof" json:"version,omitempty"`
@@ -522,18 +748,26 @@ type TopologyService struct {
 	ReplicationLagSeconds *float64 `protobuf:"fixed64,15,opt,name=replication_lag_seconds,json=replicationLagSeconds,proto3,oneof" json:"replication_lag_seconds,omitempty"`
 	// Seconds of history the oplog holds; unset where there is no replica-set oplog.
 	OplogWindowSeconds *float64 `protobuf:"fixed64,16,opt,name=oplog_window_seconds,json=oplogWindowSeconds,proto3,oneof" json:"oplog_window_seconds,omitempty"`
-	// The installed MongoDB version, which differs from `version` after an upgrade without a restart;
-	// unset until an on-host probe has run.
+	// The MongoDB binary installed on the node, which is not necessarily the one
+	// running. Divergence from `version` is the upgraded-but-not-restarted case. Only
+	// an on-host probe can see it, so this is unset wherever one has not run.
 	InstalledVersion *string `protobuf:"bytes,17,opt,name=installed_version,json=installedVersion,proto3,oneof" json:"installed_version,omitempty"`
-	// The configuration file the running server read, set only by an on-host probe.
+	// The configuration file the running server read. Probe-only.
 	ConfigPath *string `protobuf:"bytes,18,opt,name=config_path,json=configPath,proto3,oneof" json:"config_path,omitempty"`
-	// The command line the running server was started with, set only by an on-host probe.
+	// The command line the running server was started with. Probe-only.
 	Argv *string `protobuf:"bytes,19,opt,name=argv,proto3,oneof" json:"argv,omitempty"`
-	// When this row's newest time-bounded field was observed, unset when it has none, as on an
-	// inventory-only row.
+	// When the newest *live* field on this row was observed, unset when every field on it
+	// is either absent or not time-bounded (inventory only, no metric and no probe ever
+	// seen). This is the row's own provenance -- Snapshot.observed_at is the newest across
+	// the whole estate, which cannot tell "this row is current" from "this row is the one
+	// that made the snapshot look fresh". A field's own MergedField.ObservedAt exists
+	// internally; this is the first one exposed on the wire.
 	ObservedAt *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=observed_at,json=observedAt,proto3,oneof" json:"observed_at,omitempty"`
-	// When a DOWN service was last seen up within the past 24 hours, to the minute; unset while UP or
-	// when it was not up in that window.
+	// When this service was last seen up, to the minute: the newest moment its mongodb_up
+	// read 1 within the 24 hours collection reads metrics over. Set only while status is
+	// DOWN, so a reader can say how long it has been down - from metrics rather than the
+	// scan, because a scan can succeed while mongod is down. Unset while UP, and on a DOWN
+	// service that was not up at any point in those 24 hours.
 	LastUpAt      *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=last_up_at,json=lastUpAt,proto3,oneof" json:"last_up_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -716,20 +950,31 @@ func (x *TopologyService) GetLastUpAt() *timestamppb.Timestamp {
 	return nil
 }
 
-// Cluster is one group of services sharing the same environment and cluster (or replication_set)
-// labels, not a reconstructed topology.
+// Cluster represents one grouped service inventory: every service PMM's inventory
+// labelled with the same (environment, cluster) or (environment, replication_set), not a
+// reconstructed replica-set or sharded-cluster topology. A sharded cluster here is a flat
+// list of mongos, configsvr and shardsvr rows that share a label -- see ClusterType for
+// the one thing inferred about that shape, and the package comment for what is
+// deliberately not.
 type Cluster struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Cluster label, unset when its services carry none; `id`, not this, tells clusters apart.
+	// Cluster label, unset when its services carry none. Not a stable identity: two
+	// clusters can share this label (a second generation of a sandbox reusing a name), and
+	// `id` is what tells them apart.
 	Name *string `protobuf:"bytes,1,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	// Its services, ordered by name.
 	Services []*TopologyService `protobuf:"bytes,2,rep,name=services,proto3" json:"services,omitempty"`
-	// Opaque ID, the same for the same group across runs; clients must not parse it.
+	// Opaque, server-issued, stable across a rename of `name`. Derived from
+	// (environment, cluster, replication_set) so the same estate group always gets the
+	// same id -- clients must not parse it or assume a derivation.
 	Id string `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
-	// The shape inferred from this group's services.
+	// What buildDocument inferred about this group's shape.
 	Type ClusterType `protobuf:"varint,4,opt,name=type,proto3,enum=om.v1.ClusterType" json:"type,omitempty"`
-	// The cluster's health verdict, always UNSPECIFIED.
-	Health        ClusterHealth `protobuf:"varint,5,opt,name=health,proto3,enum=om.v1.ClusterHealth" json:"health,omitempty"`
+	// Reserved for the health pipeline. Always UNSPECIFIED today.
+	Health ClusterHealth `protobuf:"varint,5,opt,name=health,proto3,enum=om.v1.ClusterHealth" json:"health,omitempty"`
+	// Whether Operations manages this cluster: at least one observed service is a live
+	// member of a managed cluster record. A plain monitored cluster is false.
+	Managed       bool `protobuf:"varint,6,opt,name=managed,proto3" json:"managed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -797,6 +1042,13 @@ func (x *Cluster) GetHealth() ClusterHealth {
 		return x.Health
 	}
 	return ClusterHealth_CLUSTER_HEALTH_UNSPECIFIED
+}
+
+func (x *Cluster) GetManaged() bool {
+	if x != nil {
+		return x.Managed
+	}
+	return false
 }
 
 // Environment represents one monitoring environment.
@@ -952,8 +1204,11 @@ type Snapshot struct {
 	GeneratedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
 	// The newest observation in it, unset when nothing was observed at all.
 	ObservedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
-	// Whether the document is older than the staleness grace period, also true with observed_at unset
-	// before any collection has completed.
+	// Whether the document is older than the staleness grace period. Also true, with
+	// observed_at unset and every environment empty, on a genuinely cold estate -- no
+	// collection has completed anywhere yet. That is a startup state, not a statement that
+	// the estate itself is empty; a reader should render it as "collecting" rather than as
+	// an empty result.
 	Stale bool `protobuf:"varint,3,opt,name=stale,proto3" json:"stale,omitempty"`
 	// The document schema version.
 	SchemaVersion int32 `protobuf:"varint,4,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
@@ -1028,7 +1283,8 @@ func (x *Snapshot) GetRunId() string {
 	return ""
 }
 
-// GetTopologyRequest is the request for GetTopology, which takes no parameters.
+// GetTopologyRequest is the request for GetTopology. It takes no parameters: the
+// document describes the whole estate, and filtering it is the caller's business.
 type GetTopologyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1155,7 +1411,7 @@ type TopologyRunCounts struct {
 	TotalServices int32 `protobuf:"varint,1,opt,name=total_services,json=totalServices,proto3" json:"total_services,omitempty"`
 	// ...of which carried a service ID to join metrics on.
 	ResolvedServices int32 `protobuf:"varint,2,opt,name=resolved_services,json=resolvedServices,proto3" json:"resolved_services,omitempty"`
-	// ...of which did not, which is not an error.
+	// ...of which did not. Not an error.
 	OrphanedServices int32 `protobuf:"varint,3,opt,name=orphaned_services,json=orphanedServices,proto3" json:"orphaned_services,omitempty"`
 	// Services metrics actually observed as reachable.
 	SuccessfulProbes int32 `protobuf:"varint,4,opt,name=successful_probes,json=successfulProbes,proto3" json:"successful_probes,omitempty"`
@@ -1231,9 +1487,15 @@ func (x *TopologyRunCounts) GetStaleServices() int32 {
 }
 
 // SourceReport says how completely one collection source answered, and what it saw.
+//
+// Recorded per source so a thin document is legible rather than merely thin: a snapshot
+// assembled with metrics=ok and probe=failed is still correct about every version and
+// honest about reachability.
 type SourceReport struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The source key from an open set, e.g. "inventory", "metrics" or "probe".
+	// The source key, e.g. "inventory", "metrics" or "probe". An open set on purpose: a
+	// source is named by whatever produced it, so this stays a string where the statuses
+	// beside it are enums.
 	Source string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
 	// How completely it answered.
 	Status SourceStatus `protobuf:"varint,2,opt,name=status,proto3,enum=om.v1.SourceStatus" json:"status,omitempty"`
@@ -1572,7 +1834,7 @@ func (x *GetTopologyRunResponse) GetRun() *TopologyRun {
 // ListTopologyRunsRequest is the request for ListTopologyRuns.
 type ListTopologyRunsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// How many runs to return, newest first: default 25, at most 100.
+	// How many runs to return, newest first. Defaults to 25, capped at 100.
 	Limit         int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1762,8 +2024,13 @@ func (x *TriggerTopologyCollectionResponse) GetStartTime() *timestamppb.Timestam
 	return nil
 }
 
-// InventoryExecutor reports whether PMM Extensions can run anything on a host, set on every host
-// whether or not a probe reached it.
+// InventoryExecutor reports whether PMM Extensions can run anything on a host.
+//
+// Three flags rather than one, because "orphaned" hid three different problems with
+// three different fixes: never onboarded (registered false), onboarded and down
+// (reachable false), and up with a broken raw_exec driver (driver_healthy false). This
+// is PMM Extensions' own knowledge rather than probe output, so it is filled in for every host
+// on every sweep, including hosts no probe reached.
 type InventoryExecutor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Whether the Tasks backend knows this node at all.
@@ -1836,8 +2103,11 @@ func (x *InventoryExecutor) GetDetail() string {
 	return ""
 }
 
-// UnregisteredMongod is a running mongod that PMM has no service for, most often an arbiter not
-// added to PMM.
+// UnregisteredMongod is a mongod found running that PMM has no service for.
+//
+// Most often an arbiter that was not added to PMM, which nothing else in OM would
+// report at all. Also what stands in the way of installing anything over a port that
+// is already taken.
 type UnregisteredMongod struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The port it is listening on.
@@ -1919,25 +2189,38 @@ func (x *UnregisteredMongod) GetPid() int32 {
 	return 0
 }
 
-// InventoryFreshness says how current a host or service row is, and since when it has been failing.
+// InventoryFreshness says how current the rest of a row is, and how it is failing.
+//
+// Carried on hosts and services alike because the estate is upserted rather than
+// rebuilt: a row keeps what it last reported, so every attribute is only meaningful
+// beside the time it was collected. `failing_since` is the *first* failure after the
+// last success, which is what makes "failing for three days" expressible rather than
+// only "failed a minute ago".
 type InventoryFreshness struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// When OM first wrote a row for this entity.
 	FirstSeenAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=first_seen_at,json=firstSeenAt,proto3" json:"first_seen_at,omitempty"`
 	// When a refresh last tried it.
 	LastAttemptAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=last_attempt_at,json=lastAttemptAt,proto3" json:"last_attempt_at,omitempty"`
-	// When it last answered, unset if it never has.
+	// When it last answered. Unset means it never has, which is different from having
+	// answered nothing.
 	LastSuccessAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=last_success_at,json=lastSuccessAt,proto3" json:"last_success_at,omitempty"`
-	// The first failure after the last success, unset when it is not failing.
+	// The first failure after the last success. Unset means it is not failing.
 	FailingSince *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=failing_since,json=failingSince,proto3" json:"failing_since,omitempty"`
 	// Failures since the last success.
 	ConsecutiveFailures int32 `protobuf:"varint,5,opt,name=consecutive_failures,json=consecutiveFailures,proto3" json:"consecutive_failures,omitempty"`
 	// The most recent failure detail.
 	LastError *string `protobuf:"bytes,6,opt,name=last_error,json=lastError,proto3,oneof" json:"last_error,omitempty"`
-	// The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;
-	// treat an unrecognized value as unknown.
+	// What kind of failure last_error is, so a reader can be told what to do about it
+	// without parsing the message. Unset while healthy, and for a failure recorded
+	// before the code existed. One of: dispatch_rejected, not_started, timed_out,
+	// blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
+	// database_unreachable, database_auth_failed, database_error, unknown. A string
+	// rather than an enum so PMM Extensions can add a kind without a proto change;
+	// treat an unrecognised value as unknown.
 	LastErrorCode *string `protobuf:"bytes,7,opt,name=last_error_code,json=lastErrorCode,proto3,oneof" json:"last_error_code,omitempty"`
-	// The PMM Extensions scan run that last attempted this entity, unset until one has.
+	// The PMM Extensions scan run that last attempted this entity, so a page stating
+	// its failure can link to the run that produced it. Unset until a run has.
 	LastRunId     *string `protobuf:"bytes,8,opt,name=last_run_id,json=lastRunId,proto3,oneof" json:"last_run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2029,11 +2312,17 @@ func (x *InventoryFreshness) GetLastRunId() string {
 	return ""
 }
 
-// InventoryService is one MongoDB service OM has probed, or tried to, with the full observation
-// in `observed`.
+// InventoryService is one MongoDB service OM has probed, or tried to.
+//
+// The typed fields are the ones a table sorts by; `observed` carries the whole
+// document besides. That split is deliberate: the app stores observations as JSON so
+// that collecting a new attribute is a payload change rather than a schema change, and
+// enumerating every attribute here would put that coupling straight back. A new
+// attribute appears in `observed` the day it is collected and is promoted to a field
+// of its own only when something wants to sort by it.
 type InventoryService struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// PMM's service ID, the join key against the topology document.
+	// PMM's service ID. The join key against the topology document.
 	ServiceId string `protobuf:"bytes,1,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	// The node it runs on, as PMM's node ID.
 	NodeId string `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
@@ -2043,8 +2332,9 @@ type InventoryService struct {
 	Port *int32 `protobuf:"varint,4,opt,name=port,proto3,oneof" json:"port,omitempty"`
 	// PRIMARY, SECONDARY, ARBITER, or unset.
 	Role *string `protobuf:"bytes,5,opt,name=role,proto3,oneof" json:"role,omitempty"`
-	// The installed MongoDB version, which differs from running_version after an upgrade without a
-	// restart.
+	// The MongoDB binary installed on the node, which is not necessarily the one
+	// running. Divergence from running_version is the upgraded-but-not-restarted case,
+	// and no metric anywhere carries it.
 	InstalledVersion *string `protobuf:"bytes,6,opt,name=installed_version,json=installedVersion,proto3,oneof" json:"installed_version,omitempty"`
 	// The version the running server reports.
 	RunningVersion *string `protobuf:"bytes,7,opt,name=running_version,json=runningVersion,proto3,oneof" json:"running_version,omitempty"`
@@ -2054,7 +2344,7 @@ type InventoryService struct {
 	Argv *string `protobuf:"bytes,9,opt,name=argv,proto3,oneof" json:"argv,omitempty"`
 	// What the last probe of this service concluded, in the payload's own words.
 	ProbeStatus *string `protobuf:"bytes,10,opt,name=probe_status,json=probeStatus,proto3,oneof" json:"probe_status,omitempty"`
-	// Whether a server was found running, unset where no probe has looked.
+	// Whether a server was found running. Unset where no probe has looked.
 	ServerRunning *bool `protobuf:"varint,11,opt,name=server_running,json=serverRunning,proto3,oneof" json:"server_running,omitempty"`
 	// How long it has been up, seconds.
 	UptimeSeconds *float64 `protobuf:"fixed64,12,opt,name=uptime_seconds,json=uptimeSeconds,proto3,oneof" json:"uptime_seconds,omitempty"`
@@ -2063,7 +2353,18 @@ type InventoryService struct {
 	// Everything the probe recorded, including attributes with no field above.
 	Observed *structpb.Struct `protobuf:"bytes,14,opt,name=observed,proto3" json:"observed,omitempty"`
 	// How current the above is, and how it is failing.
-	Freshness     *InventoryFreshness `protobuf:"bytes,15,opt,name=freshness,proto3" json:"freshness,omitempty"`
+	Freshness *InventoryFreshness `protobuf:"bytes,15,opt,name=freshness,proto3" json:"freshness,omitempty"`
+	// The managed cluster this service is a member of, as PMM's cluster ID. Unset for a
+	// service OM does not manage as part of a cluster.
+	OmClusterId *string `protobuf:"bytes,16,opt,name=om_cluster_id,json=omClusterId,proto3,oneof" json:"om_cluster_id,omitempty"`
+	// The owning cluster's origin, "installed" or "imported". Unset when om_cluster_id is.
+	ClusterOrigin *string `protobuf:"bytes,17,opt,name=cluster_origin,json=clusterOrigin,proto3,oneof" json:"cluster_origin,omitempty"`
+	// The owning cluster's kind, "replica_set" or "sharded". Unset when om_cluster_id is.
+	ClusterKind *string `protobuf:"bytes,18,opt,name=cluster_kind,json=clusterKind,proto3,oneof" json:"cluster_kind,omitempty"`
+	// The owning cluster's status, "managed", "monitored", "importing" or "removing". Unset when
+	// om_cluster_id is. A node-view action offers Release only on a managed cluster and Import only
+	// on a monitored one, so it never offers what the backend would refuse.
+	ClusterStatus *string `protobuf:"bytes,19,opt,name=cluster_status,json=clusterStatus,proto3,oneof" json:"cluster_status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2203,19 +2504,53 @@ func (x *InventoryService) GetFreshness() *InventoryFreshness {
 	return nil
 }
 
-// InventoryHost is one machine OM knows about, with the services on it, whether or not any MongoDB
-// was found there.
+func (x *InventoryService) GetOmClusterId() string {
+	if x != nil && x.OmClusterId != nil {
+		return *x.OmClusterId
+	}
+	return ""
+}
+
+func (x *InventoryService) GetClusterOrigin() string {
+	if x != nil && x.ClusterOrigin != nil {
+		return *x.ClusterOrigin
+	}
+	return ""
+}
+
+func (x *InventoryService) GetClusterKind() string {
+	if x != nil && x.ClusterKind != nil {
+		return *x.ClusterKind
+	}
+	return ""
+}
+
+func (x *InventoryService) GetClusterStatus() string {
+	if x != nil && x.ClusterStatus != nil {
+		return *x.ClusterStatus
+	}
+	return ""
+}
+
+// InventoryHost is one machine OM knows about, with the services on it.
+//
+// A host is a row whether or not any MongoDB was found on it. That is what makes
+// "which machines have no database" a query rather than an absence, and it is the only
+// way a machine that has never run one appears at all - which is the case installing a
+// database somewhere later depends on.
 type InventoryHost struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// PMM's node ID, which a scoped refresh also takes.
+	// PMM's node ID. Also what a scoped refresh is addressed by.
 	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	// The node name PMM registered.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// The node address PMM registered.
 	Address *string `protobuf:"bytes,3,opt,name=address,proto3,oneof" json:"address,omitempty"`
-	// The Nomad client that serves it, unset when nothing can be run there.
+	// The Nomad client that serves it. Unset means nothing can be run there, which is a
+	// fact about the estate rather than a probe failure.
 	ExecutorHost *string `protobuf:"bytes,4,opt,name=executor_host,json=executorHost,proto3,oneof" json:"executor_host,omitempty"`
-	// The operating system, as the host reports it.
+	// The operating system, as the host reports it. Worth having from a probe because
+	// PMM does not know it for some nodes.
 	Os *string `protobuf:"bytes,5,opt,name=os,proto3,oneof" json:"os,omitempty"`
 	// The kernel release.
 	Kernel *string `protobuf:"bytes,6,opt,name=kernel,proto3,oneof" json:"kernel,omitempty"`
@@ -2228,27 +2563,62 @@ type InventoryHost struct {
 	Observed *structpb.Struct `protobuf:"bytes,9,opt,name=observed,proto3" json:"observed,omitempty"`
 	// How current the above is, and how it is failing.
 	Freshness *InventoryFreshness `protobuf:"bytes,10,opt,name=freshness,proto3" json:"freshness,omitempty"`
-	// The services on it; empty means none were found.
+	// The services on it. Empty is a meaningful answer, not a gap.
 	Services []*InventoryService `protobuf:"bytes,11,rep,name=services,proto3" json:"services,omitempty"`
-	// Whether PMM currently has a connected pmm-agent for this node, independent of what the probe
-	// collected.
+	// Whether PMM's own agent registry currently has a connected pmm-agent for this
+	// node, independent of anything the probe collected. This is the "PMM-Client
+	// installed and healthy" signal om_inventory has no way to answer on its own: a
+	// node existing in the inventory only means PMM registered it once, not that its
+	// agent is alive now.
 	PmmAgentConnected bool `protobuf:"varint,12,opt,name=pmm_agent_connected,json=pmmAgentConnected,proto3" json:"pmm_agent_connected,omitempty"`
-	// Whether this host can be provisioned with TriggerHostBootstrap; automation_blocked_reasons
-	// lists what stops it.
+	// Whether this host is eligible for OM automation -- provisioning via
+	// TriggerHostBootstrap, not just probing: pmm_agent_connected is true, and
+	// executor reports reachable and driver-healthy. Computed once here so every
+	// consumer agrees on one definition rather than recomputing it from the
+	// fields above separately.
 	AutomationEligible bool `protobuf:"varint,13,opt,name=automation_eligible,json=automationEligible,proto3" json:"automation_eligible,omitempty"`
-	// Why automation_eligible is false, one entry per unmet condition, empty when it is true.
+	// Why automation_eligible is false, one entry per unmet condition. Empty when it
+	// is true.
 	AutomationBlockedReasons []string `protobuf:"bytes,14,rep,name=automation_blocked_reasons,json=automationBlockedReasons,proto3" json:"automation_blocked_reasons,omitempty"`
-	// Whether automation is blocked by what this node is, such as PMM Server's own node or one with a
-	// registered service, rather than by a fault; false when eligible.
+	// Whether the block is a property of this node rather than a fault on it.
+	//
+	// Both kinds make automation_eligible false, and a reader has to tell them apart:
+	// "the PMM Server's own node" and "a MongoDB service is already registered here"
+	// describe nodes that are working exactly as intended, while an unreachable agent
+	// or an unhealthy driver is something to go and fix. Without this a consumer can
+	// only guess from the reason strings, and would paint a healthy replica-set member
+	// as needing attention.
+	//
+	// False when eligible, so it never has to be read alongside automation_eligible to
+	// mean anything.
 	AutomationBlockedByDesign bool `protobuf:"varint,15,opt,name=automation_blocked_by_design,json=automationBlockedByDesign,proto3" json:"automation_blocked_by_design,omitempty"`
-	// Whether this is the node PMM Server itself runs on, which Operations offers no automation
-	// action for, Forget included.
+	// Whether this is the node PMM Server itself runs on.
+	//
+	// Carried as its own field rather than left to be inferred from
+	// automation_blocked_reasons, because a consumer that matched on the sentence would
+	// break the first time it is reworded, and automation_blocked_by_design cannot say
+	// it: a registered replica-set member sets that flag too, and Forget is a perfectly
+	// reasonable thing to offer on one of those.
+	//
+	// What it is for: Operations offers no automation action on this node at all, Forget
+	// included. Forgetting it would clear Operations' record of the machine PMM runs on,
+	// the next scan would put it straight back, and in between the fleet would be wrong.
 	IsPmmServerNode bool `protobuf:"varint,16,opt,name=is_pmm_server_node,json=isPmmServerNode,proto3" json:"is_pmm_server_node,omitempty"`
-	// The MongoDB versions, as major.minor and oldest first, that Operations installs on this node's
-	// OS release; when empty, automation_blocked_reasons says why.
+	// The MongoDB versions, as major.minor and oldest first, that Operations installs onto
+	// this node's OS release. Empty when it installs none there, the release is not known,
+	// or PMM could not read the supported releases; automation_blocked_reasons says which.
 	SupportedMongodbVersions []string `protobuf:"bytes,17,rep,name=supported_mongodb_versions,json=supportedMongodbVersions,proto3" json:"supported_mongodb_versions,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// True while a managed cluster on this node is being uninstalled, so the node reads as
+	// uninstalling for the whole teardown even after its service is forgotten.
+	Uninstalling bool `protobuf:"varint,18,opt,name=uninstalling,proto3" json:"uninstalling,omitempty"`
+	// How this node's pmm-agent can become root to manage MongoDB, measured by the sweep.
+	// UNSPECIFIED means no measurement yet; freshness dates the measurement when there is one.
+	AgentElevation AgentElevation `protobuf:"varint,19,opt,name=agent_elevation,json=agentElevation,proto3,enum=om.v1.AgentElevation" json:"agent_elevation,omitempty"`
+	// The agent's own username, for the sudoers rule an operator adds when it cannot elevate.
+	// Unset when the elevation was not measured or the probe read no valid username.
+	AgentUser     *string `protobuf:"bytes,20,opt,name=agent_user,json=agentUser,proto3,oneof" json:"agent_user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InventoryHost) Reset() {
@@ -2400,6 +2770,27 @@ func (x *InventoryHost) GetSupportedMongodbVersions() []string {
 	return nil
 }
 
+func (x *InventoryHost) GetUninstalling() bool {
+	if x != nil {
+		return x.Uninstalling
+	}
+	return false
+}
+
+func (x *InventoryHost) GetAgentElevation() AgentElevation {
+	if x != nil {
+		return x.AgentElevation
+	}
+	return AgentElevation_AGENT_ELEVATION_UNSPECIFIED
+}
+
+func (x *InventoryHost) GetAgentUser() string {
+	if x != nil && x.AgentUser != nil {
+		return *x.AgentUser
+	}
+	return ""
+}
+
 // InventoryRunCounts is what one refresh saw.
 type InventoryRunCounts struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2407,17 +2798,24 @@ type InventoryRunCounts struct {
 	TotalServices int32 `protobuf:"varint,1,opt,name=total_services,json=totalServices,proto3" json:"total_services,omitempty"`
 	// ...of which matched a host something could be run on.
 	ResolvedServices int32 `protobuf:"varint,2,opt,name=resolved_services,json=resolvedServices,proto3" json:"resolved_services,omitempty"`
-	// ...of which did not, which is not an error.
+	// ...of which did not. Not an error.
 	OrphanedServices int32 `protobuf:"varint,3,opt,name=orphaned_services,json=orphanedServices,proto3" json:"orphaned_services,omitempty"`
 	// Services that answered a probe.
 	AnsweredServices int32 `protobuf:"varint,4,opt,name=answered_services,json=answeredServices,proto3" json:"answered_services,omitempty"`
-	// Hosts in scope this run, with or without services.
+	// Hosts in scope this run, service or no service.
+	//
+	// A refresh attempts hosts as well as the services on them, so counting only
+	// services makes a refresh of a host with no database read as "0 of 0" - which is
+	// exactly what a run that did nothing looks like, on the one kind of host OM most
+	// exists to describe.
 	TotalHosts int32 `protobuf:"varint,5,opt,name=total_hosts,json=totalHosts,proto3" json:"total_hosts,omitempty"`
-	// ...of which had an executor to run a probe on.
+	// ...of which had somewhere to run a probe. The gap is the estate nothing can be
+	// dispatched to, which is a fact about onboarding rather than a failed run.
 	ProbeableHosts int32 `protobuf:"varint,6,opt,name=probeable_hosts,json=probeableHosts,proto3" json:"probeable_hosts,omitempty"`
 	// Hosts that answered.
 	AnsweredHosts int32 `protobuf:"varint,7,opt,name=answered_hosts,json=answeredHosts,proto3" json:"answered_hosts,omitempty"`
-	// Hosts whose scan has come back, answered or not, counted while the run is still going.
+	// Hosts whose scan has come back, answered or not. Counted up while the run is
+	// still going, so a page can say how far it has got.
 	FinishedHosts int32 `protobuf:"varint,8,opt,name=finished_hosts,json=finishedHosts,proto3" json:"finished_hosts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2582,27 +2980,41 @@ func (x *InventoryRunEntityService) GetError() string {
 	return ""
 }
 
-// InventoryRunEntity is one host a refresh attempted and what came of it, without the attributes
-// the probe found.
+// InventoryRunEntity is one host a refresh attempted, and what came of it.
+//
+// Host-oriented, because a refresh attempts hosts. A flat list of services - which
+// this was - cannot show a machine carrying a PMM client and no database, however
+// many times it is probed, and that machine is the case OM most exists to describe:
+// it is where a database can be installed.
+//
+// One dispatch covers every service on a host, so the host owns the timing and the
+// failure and its services carry only what is theirs. Previously the duration was
+// copied onto each service, which read as several measurements when it was one.
+//
+// Deliberately outcomes and not observations. What the probe *found* lives on the
+// estate, where it is upserted and stays current; a receipt that also carried the
+// attributes would be a second copy that goes stale the moment the next refresh runs.
 type InventoryRunEntity struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// PMM's node ID, the key OM holds this host under.
 	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	// The node's registered name.
 	HostName *string `protobuf:"bytes,2,opt,name=host_name,json=hostName,proto3,oneof" json:"host_name,omitempty"`
-	// The client its probe ran on, unset when none matched.
+	// The client its probe ran on. Unset when none matched.
 	ExecutorHost *string `protobuf:"bytes,3,opt,name=executor_host,json=executorHost,proto3,oneof" json:"executor_host,omitempty"`
 	// How that client was matched, or that it was not.
 	Resolution ExecutorResolution `protobuf:"varint,4,opt,name=resolution,proto3,enum=om.v1.ExecutorResolution" json:"resolution,omitempty"`
-	// Whether the host itself answered, regardless of its services.
+	// Whether the *host* answered. A different question from whether its services did:
+	// a host with no database answers perfectly well and has no services at all.
 	Answered bool `protobuf:"varint,5,opt,name=answered,proto3" json:"answered,omitempty"`
 	// The host's wall clock, dispatch to collected output.
 	DurationSeconds *float64 `protobuf:"fixed64,6,opt,name=duration_seconds,json=durationSeconds,proto3,oneof" json:"duration_seconds,omitempty"`
 	// The host-level failure, when its probe failed.
 	Error *string `protobuf:"bytes,7,opt,name=error,proto3,oneof" json:"error,omitempty"`
-	// The services on it; empty means none were found.
+	// The services on it. Empty is a meaningful answer, not a gap.
 	Services []*InventoryRunEntityService `protobuf:"bytes,8,rep,name=services,proto3" json:"services,omitempty"`
-	// The dispatch's task history ID, for opening the probe's log; unset when the dispatch got none.
+	// The task history id of the dispatch, so a reader can open the probe's own log.
+	// Unset when the dispatch never got one.
 	TaskHistoryId *int64 `protobuf:"varint,9,opt,name=task_history_id,json=taskHistoryId,proto3,oneof" json:"task_history_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2710,15 +3122,18 @@ type InventoryRun struct {
 	Status RunStatus `protobuf:"varint,2,opt,name=status,proto3,enum=om.v1.RunStatus" json:"status,omitempty"`
 	// When it began.
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	// When it stopped, unset while it is still going.
+	// When it stopped. Unset while it is still going.
 	EndTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	// What it saw.
 	Counts *InventoryRunCounts `protobuf:"bytes,5,opt,name=counts,proto3" json:"counts,omitempty"`
-	// The hosts it was limited to, empty when it refreshed the whole estate.
+	// The hosts it was limited to. Empty means it refreshed the whole estate, which is
+	// what the scheduled sweep does.
 	Scope []string `protobuf:"bytes,6,rep,name=scope,proto3" json:"scope,omitempty"`
 	// What went wrong, when something did.
 	Error *string `protobuf:"bytes,7,opt,name=error,proto3,oneof" json:"error,omitempty"`
-	// The nodes whose own scan or a service's scan failed in this run, sorted by name.
+	// The nodes this run failed to scan, sorted by name: the node's own scan failed, or
+	// a service on it did. What tells one run from the next, so the history can group
+	// runs that failed the same way and link each failure to its node.
 	FailingNodes  []*InventoryRunFailingNode `protobuf:"bytes,8,rep,name=failing_nodes,json=failingNodes,proto3" json:"failing_nodes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2815,7 +3230,8 @@ type InventoryRunFailingNode struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// PMM's node ID.
 	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	// The node name, empty when the run recorded none.
+	// The node name, which is what the Nodes page is addressed by. Empty when the run
+	// recorded none.
 	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2868,13 +3284,14 @@ func (x *InventoryRunFailingNode) GetName() string {
 // InventorySetting is one of the inventory app's configuration fields.
 type InventorySetting struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The field name, with nested fields `__`-delimited, e.g. SCHEDULE__every.
+	// The field name. Nested fields arrive `__`-delimited, e.g. SCHEDULE__every.
 	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// The value in effect.
 	Value *structpb.Value `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
 	// What it would be with no override.
 	DefaultValue *structpb.Value `protobuf:"bytes,3,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
-	// The field's type as the app's schema names it, for rendering an input.
+	// The field's type, for rendering an input. A string because the app's own schema
+	// names it, so this contract does not get to enumerate the possibilities.
 	Type string `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
 	// Whether it can be changed at runtime.
 	Reload SettingReload `protobuf:"varint,5,opt,name=reload,proto3,enum=om.v1.SettingReload" json:"reload,omitempty"`
@@ -2978,13 +3395,18 @@ func (x *InventorySetting) GetDescription() string {
 // ListInventoryHostsRequest is the request for ListInventoryHosts.
 type ListInventoryHostsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// When set, return only hosts that do (or do not) carry a registered service; unset returns both.
+	// When set, return only hosts that do (or do not) carry a registered service.
+	// Unset returns both, which is the ordinary listing.
 	HasService *bool `protobuf:"varint,1,opt,name=has_service,json=hasService,proto3,oneof" json:"has_service,omitempty"`
 	// When true, return only hosts currently failing.
 	Failing *bool `protobuf:"varint,2,opt,name=failing,proto3,oneof" json:"failing,omitempty"`
-	// When set, return only hosts that do (or do not) have an executor to run a probe on.
+	// When set, return only hosts that do (or do not) have an executor to run a probe
+	// on. Not a client name: the app filters on whether one is matched at all, and
+	// "which machines can nothing be dispatched to" is the question worth asking.
 	Executor *bool `protobuf:"varint,3,opt,name=executor,proto3,oneof" json:"executor,omitempty"`
-	// When set, return only hosts that are (or are not) automation_eligible.
+	// When set, return only hosts that are (or are not) automation_eligible. Applied
+	// in pmm-managed, after executor's own filter: om_inventory has no notion of
+	// pmm_agent_connected to filter on itself.
 	AutomationEligible *bool `protobuf:"varint,4,opt,name=automation_eligible,json=automationEligible,proto3,oneof" json:"automation_eligible,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
@@ -3548,11 +3970,14 @@ func (*DeleteInventoryServiceResponse) Descriptor() ([]byte, []int) {
 // ListInventoryRunsRequest is the request for ListInventoryRuns.
 type ListInventoryRunsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// How many to return, newest first: default 20, at most 100.
+	// How many to return, newest first. Defaults to 20, capped at 100.
 	Limit int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
-	// Inclusive lower bound on start_time, applied before limit; unset means no lower bound.
+	// Inclusive lower bound on start_time. Unset means no lower bound.
+	//
+	// Applied before limit, so a week window is the newest runs *in that week*,
+	// not the newest overall then those that happen to fall in it.
 	Since *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
-	// Inclusive upper bound on start_time; unset means no upper bound.
+	// Inclusive upper bound on start_time. Unset means no upper bound.
 	Until         *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=until,proto3" json:"until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3706,7 +4131,11 @@ type GetInventoryRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The run.
 	Run *InventoryRun `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
-	// What it attempted, one entry per host, returned only by GetInventoryRun.
+	// What it attempted, one entry per entity.
+	//
+	// Only on the detail response, never on the list: a refresh of a real estate has a
+	// row per service, and a history of twenty-five would carry the lot to render a
+	// page that shows one at a time.
 	Entities      []*InventoryRunEntity `protobuf:"bytes,2,rep,name=entities,proto3" json:"entities,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3759,8 +4188,16 @@ func (x *GetInventoryRunResponse) GetEntities() []*InventoryRunEntity {
 // TriggerInventoryRefreshRequest is the request for TriggerInventoryRefresh.
 type TriggerInventoryRefreshRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The hosts to refresh, by PMM node ID, at most 1000 and none empty; an empty list refreshes the
-	// whole estate.
+	// The hosts to refresh, by PMM node ID. Empty refreshes the whole estate.
+	//
+	// Plural on purpose: PMM's node ID is also OM's key, so ids pass through
+	// untranslated, and one host is a list of one. A surface taking a single id where
+	// the app takes a list would be a translation step in disguise.
+	//
+	// Bounded because a refresh dispatches a Nomad job per host: the empty list already
+	// means "the whole estate", so a caller naming hosts individually is naming a few,
+	// and an unbounded list is only reachable by accident. An empty string is rejected
+	// rather than forwarded, where it would read as a node ID that matches nothing.
 	NodeIds       []string `protobuf:"bytes,1,rep,name=node_ids,json=nodeIds,proto3" json:"node_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3803,8 +4240,11 @@ func (x *TriggerInventoryRefreshRequest) GetNodeIds() []string {
 	return nil
 }
 
-// TriggerInventoryRefreshResponse acknowledges an accepted refresh, which finishes tens of seconds
-// later.
+// TriggerInventoryRefreshResponse acknowledges an accepted refresh.
+//
+// Accepted, not finished. A refresh dispatches a Nomad job per host and takes tens of
+// seconds, unlike PMM's own collection pass, which never probes and completes in
+// milliseconds. Two triggers that different must not look alike to a caller.
 type TriggerInventoryRefreshResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The run's ID, to follow with GetInventoryRun.
@@ -3813,7 +4253,7 @@ type TriggerInventoryRefreshResponse struct {
 	Status RunStatus `protobuf:"varint,2,opt,name=status,proto3,enum=om.v1.RunStatus" json:"status,omitempty"`
 	// When it began.
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	// The hosts it will refresh, empty for the whole estate.
+	// The hosts it will refresh. Empty means the whole estate.
 	Scope         []string `protobuf:"bytes,4,rep,name=scope,proto3" json:"scope,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3880,15 +4320,23 @@ func (x *TriggerInventoryRefreshResponse) GetScope() []string {
 // TriggerHostBootstrapRequest is the request for TriggerHostBootstrap.
 type TriggerHostBootstrapRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// PMM's node IDs of the hosts to bootstrap into one replica set, exactly one or three.
+	// PMM's node IDs for the hosts to bootstrap into one replica set. Adamo's
+	// decided phase-1 scope (PMM-15347/questions.md Q5/Q12): exactly one or
+	// three, checked server-side since protoc-gen-validate has no "one of these
+	// counts" rule to state it declaratively.
 	NodeIds []string `protobuf:"bytes,1,rep,name=node_ids,json=nodeIds,proto3" json:"node_ids,omitempty"`
-	// The replica set's name, made of letters, digits, "-" and "_".
+	// The replica set's name: letters, digits, "-" and "_". PMM Extensions writes it
+	// unescaped into mongod.conf and the connection URI, and enforces the same rule.
 	ReplicaSetName string `protobuf:"bytes,2,opt,name=replica_set_name,json=replicaSetName,proto3" json:"replica_set_name,omitempty"`
-	// The MongoDB version to install, e.g. "7.0.8", whose major.minor every node's
-	// InventoryHost.supported_mongodb_versions must list.
+	// The MongoDB version to install, e.g. "7.0.8". Only the major version
+	// selects the install source; PSMDB does not ship parallel repos per minor
+	// version. Every node's OS release has to support it, as each node's
+	// InventoryHost.supported_mongodb_versions lists.
 	MongodbVersion string `protobuf:"bytes,3,opt,name=mongodb_version,json=mongodbVersion,proto3" json:"mongodb_version,omitempty"`
-	// The environment label for the resulting service, as in AddMongoDBServiceParams.environment;
-	// unset leaves it unlabelled.
+	// The monitoring environment to label the resulting service with, same free-form
+	// string as ManagementService's own AddMongoDBServiceParams.environment. Unset
+	// means unlabelled, same as adding a service without one today. Not sent to PMM Extensions
+	// at all -- see OmBootstrapRunConfig's own doc comment on PMM's side.
 	Environment *string `protobuf:"bytes,4,opt,name=environment,proto3,oneof" json:"environment,omitempty"`
 	// The cluster to label the resulting service with, same terms as `environment`.
 	Cluster *string `protobuf:"bytes,5,opt,name=cluster,proto3,oneof" json:"cluster,omitempty"`
@@ -3900,14 +4348,21 @@ type TriggerHostBootstrapRequest struct {
 	Port uint32 `protobuf:"varint,8,opt,name=port,proto3" json:"port,omitempty"`
 	// The interface(s) mongod listens on, on every host, e.g. "0.0.0.0".
 	BindIp string `protobuf:"bytes,9,opt,name=bind_ip,json=bindIp,proto3" json:"bind_ip,omitempty"`
-	// Per-host election settings keyed by node_ids entries, others rejected; a missing host or unset
-	// field gets MongoDB's defaults (priority 1, votes on).
+	// Per-host replica-set election settings, keyed by entries of node_ids. A
+	// host missing from this map -- including every host, when this is left
+	// empty -- gets MongoDB's own defaults (priority 1, votes on, not hidden,
+	// no delay), the phase-A behavior before per-member settings existed
+	// (PMM-15347/plan.md §6 Phase B). A field left unset on a host that *is*
+	// named gets the same default, rather than its proto3 zero value; see
+	// BootstrapMemberConfig.priority. A key outside node_ids is rejected.
 	MemberConfigs map[string]*BootstrapMemberConfig `protobuf:"bytes,10,rep,name=member_configs,json=memberConfigs,proto3" json:"member_configs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// MongoDB administrator to create with the root role; empty creates none.
 	AdminUsername string `protobuf:"bytes,11,opt,name=admin_username,json=adminUsername,proto3" json:"admin_username,omitempty"`
-	// Administrator's password, valid under SASLprep and requiring admin_username; if empty, PMM
-	// generates one and returns it in generated_admin_password.
+	// Administrator's password, valid under SASLprep; requires admin_username.
+	// Empty means PMM generates one and returns it in generated_admin_password.
 	AdminPassword string `protobuf:"bytes,12,opt,name=admin_password,json=adminPassword,proto3" json:"admin_password,omitempty"`
+	// The project to place the installed cluster in. Empty uses the default project.
+	ProjectId     string `protobuf:"bytes,13,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4026,23 +4481,46 @@ func (x *TriggerHostBootstrapRequest) GetAdminPassword() string {
 	return ""
 }
 
+func (x *TriggerHostBootstrapRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
 // BootstrapMemberConfig is one host's replica-set election settings, for
 // TriggerHostBootstrapRequest.member_configs.
 type BootstrapMemberConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Relative election priority, where 0 means this member can never become primary; unset means
-	// MongoDB's default of 1.
+	// Relative election priority. 0 means this member can never become primary.
+	//
+	// Optional because MongoDB's default is 1, and a proto3 uint32 cannot tell
+	// "leave it alone" from "0": a caller setting only `hidden` on every member
+	// would otherwise ask for a replica set no member of which can be elected.
+	// Unset means MongoDB's own default, exactly as a host absent from
+	// member_configs gets.
 	Priority *uint32 `protobuf:"varint,1,opt,name=priority,proto3,oneof" json:"priority,omitempty"`
-	// Whether this member votes in elections; unset means MongoDB's default, which is on.
+	// Whether this member gets a vote in elections. Optional for the same reason
+	// as `priority`, whose comment has the detail: unset means MongoDB's own
+	// default, which is on.
 	Votes *bool `protobuf:"varint,2,opt,name=votes,proto3,oneof" json:"votes,omitempty"`
 	// Whether this member is hidden from client read preference and
 	// db.hello()'s own output.
 	Hidden bool `protobuf:"varint,3,opt,name=hidden,proto3" json:"hidden,omitempty"`
-	// Seconds this member's data lags the primary (secondaryDelaySecs), 0 for none; nonzero requires
-	// priority 0 and votes off.
+	// Seconds this member's data intentionally lags the primary
+	// (secondaryDelaySecs). 0 means no delay. MongoDB requires priority 0 and
+	// votes off whenever this is nonzero -- TriggerHostBootstrap rejects a
+	// request that sets this without also setting those.
 	DelaySecs uint32 `protobuf:"varint,4,opt,name=delay_secs,json=delaySecs,proto3" json:"delay_secs,omitempty"`
-	// The interface(s) this member's mongod listens on, overriding the run-level bind_ip for this
-	// host; unset keeps the run's value.
+	// The interface(s) this member's mongod listens on, overriding the run-level
+	// bind_ip for this host alone. Unset keeps the run's value.
+	//
+	// Exists because the safe default is a host's *own* address and a three-member set
+	// has three different ones, so one run-level value can only be 0.0.0.0 -- the
+	// unsafe default this replaces -- or wrong for two of the three.
+	//
+	// Optional, so "leave it alone" is distinguishable from a deliberate empty string,
+	// the same reason priority and votes are.
 	BindIp        *string `protobuf:"bytes,5,opt,name=bind_ip,json=bindIp,proto3,oneof" json:"bind_ip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4113,13 +4591,13 @@ func (x *BootstrapMemberConfig) GetBindIp() string {
 	return ""
 }
 
-// TriggerHostBootstrapResponse acknowledges a planned bootstrap run, before any host is touched.
+// TriggerHostBootstrapResponse acknowledges a managed install operation, before any host is touched.
 type TriggerHostBootstrapResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The bootstrap run's ID, to poll with GetBootstrapRun.
-	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// Password PMM generated when admin_username came without admin_password, returned only in this
-	// response.
+	// The install operation's id. Poll GetOperation for its progress.
+	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// Password PMM generated when admin_username came without admin_password.
+	// Only returned here: PMM deletes its copy once the install no longer needs it.
 	GeneratedAdminPassword string `protobuf:"bytes,2,opt,name=generated_admin_password,json=generatedAdminPassword,proto3" json:"generated_admin_password,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
@@ -4155,9 +4633,9 @@ func (*TriggerHostBootstrapResponse) Descriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{48}
 }
 
-func (x *TriggerHostBootstrapResponse) GetRunId() string {
+func (x *TriggerHostBootstrapResponse) GetOperationId() string {
 	if x != nil {
-		return x.RunId
+		return x.OperationId
 	}
 	return ""
 }
@@ -4169,13 +4647,1126 @@ func (x *TriggerHostBootstrapResponse) GetGeneratedAdminPassword() string {
 	return ""
 }
 
-// BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the
-// run-level steps.
+// TriggerUninstallRequest asks to uninstall one managed cluster PMM installed.
+type TriggerUninstallRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The managed cluster to uninstall.
+	ClusterId     string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3" json:"cluster_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TriggerUninstallRequest) Reset() {
+	*x = TriggerUninstallRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TriggerUninstallRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TriggerUninstallRequest) ProtoMessage() {}
+
+func (x *TriggerUninstallRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TriggerUninstallRequest.ProtoReflect.Descriptor instead.
+func (*TriggerUninstallRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *TriggerUninstallRequest) GetClusterId() string {
+	if x != nil {
+		return x.ClusterId
+	}
+	return ""
+}
+
+// TriggerUninstallResponse acknowledges a checking uninstall operation, before any host is touched.
+type TriggerUninstallResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The uninstall operation's id. Poll GetOperation for its progress.
+	OperationId   string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TriggerUninstallResponse) Reset() {
+	*x = TriggerUninstallResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TriggerUninstallResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TriggerUninstallResponse) ProtoMessage() {}
+
+func (x *TriggerUninstallResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TriggerUninstallResponse.ProtoReflect.Descriptor instead.
+func (*TriggerUninstallResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *TriggerUninstallResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+// TriggerImportRequest asks to import an already-running replica set as a managed cluster, from a seed
+// MongoDB service PMM already monitors. PMM restarts no member; it adopts the cluster where it runs.
+type TriggerImportRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A monitored MongoDB service on one replica-set member; PMM expands from it to the whole set.
+	SeedServiceId string `protobuf:"bytes,1,opt,name=seed_service_id,json=seedServiceId,proto3" json:"seed_service_id,omitempty"`
+	// An administrator that can create PMM's automation user. Leave empty to be shown a command to run on
+	// the database instead, after which PMM verifies the user rather than creating it.
+	AdminUsername string `protobuf:"bytes,2,opt,name=admin_username,json=adminUsername,proto3" json:"admin_username,omitempty"`
+	// The administrator password, when admin_username is set. Never stored in the clear.
+	AdminPassword string `protobuf:"bytes,3,opt,name=admin_password,json=adminPassword,proto3" json:"admin_password,omitempty"`
+	// The administrator's authentication database. Empty defaults to admin.
+	AuthSource string `protobuf:"bytes,4,opt,name=auth_source,json=authSource,proto3" json:"auth_source,omitempty"`
+	// The authentication mechanism PMM uses; must be one the cluster enables.
+	Mechanism string `protobuf:"bytes,5,opt,name=mechanism,proto3" json:"mechanism,omitempty"`
+	// Optional TLS CA certificate (PEM) used to reach the members.
+	TlsCa string `protobuf:"bytes,6,opt,name=tls_ca,json=tlsCa,proto3" json:"tls_ca,omitempty"`
+	// Optional TLS client certificate and key (PEM).
+	TlsClient string `protobuf:"bytes,7,opt,name=tls_client,json=tlsClient,proto3" json:"tls_client,omitempty"`
+	// The project to place the imported cluster in. Empty uses the default project.
+	ProjectId     string `protobuf:"bytes,8,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TriggerImportRequest) Reset() {
+	*x = TriggerImportRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TriggerImportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TriggerImportRequest) ProtoMessage() {}
+
+func (x *TriggerImportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TriggerImportRequest.ProtoReflect.Descriptor instead.
+func (*TriggerImportRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *TriggerImportRequest) GetSeedServiceId() string {
+	if x != nil {
+		return x.SeedServiceId
+	}
+	return ""
+}
+
+func (x *TriggerImportRequest) GetAdminUsername() string {
+	if x != nil {
+		return x.AdminUsername
+	}
+	return ""
+}
+
+func (x *TriggerImportRequest) GetAdminPassword() string {
+	if x != nil {
+		return x.AdminPassword
+	}
+	return ""
+}
+
+func (x *TriggerImportRequest) GetAuthSource() string {
+	if x != nil {
+		return x.AuthSource
+	}
+	return ""
+}
+
+func (x *TriggerImportRequest) GetMechanism() string {
+	if x != nil {
+		return x.Mechanism
+	}
+	return ""
+}
+
+func (x *TriggerImportRequest) GetTlsCa() string {
+	if x != nil {
+		return x.TlsCa
+	}
+	return ""
+}
+
+func (x *TriggerImportRequest) GetTlsClient() string {
+	if x != nil {
+		return x.TlsClient
+	}
+	return ""
+}
+
+func (x *TriggerImportRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+// TriggerImportResponse acknowledges a checking import operation, before any credential is used.
+type TriggerImportResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The import operation's id. Poll GetOperation for its progress.
+	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// The mongosh createUser command to run on the database, for the show-a-command route (no admin
+	// credential given). It carries the automation user's PMM-generated password, so it is returned
+	// only here, never read back; run it on the primary, then PMM verifies the user before confirming.
+	// Unset for the admin-credential route.
+	ShowCommand   *string `protobuf:"bytes,2,opt,name=show_command,json=showCommand,proto3,oneof" json:"show_command,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TriggerImportResponse) Reset() {
+	*x = TriggerImportResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TriggerImportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TriggerImportResponse) ProtoMessage() {}
+
+func (x *TriggerImportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TriggerImportResponse.ProtoReflect.Descriptor instead.
+func (*TriggerImportResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *TriggerImportResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *TriggerImportResponse) GetShowCommand() string {
+	if x != nil && x.ShowCommand != nil {
+		return *x.ShowCommand
+	}
+	return ""
+}
+
+// TriggerReleaseRequest asks to release one managed cluster back to monitored.
+type TriggerReleaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The managed cluster to release.
+	ClusterId     string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3" json:"cluster_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TriggerReleaseRequest) Reset() {
+	*x = TriggerReleaseRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TriggerReleaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TriggerReleaseRequest) ProtoMessage() {}
+
+func (x *TriggerReleaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TriggerReleaseRequest.ProtoReflect.Descriptor instead.
+func (*TriggerReleaseRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *TriggerReleaseRequest) GetClusterId() string {
+	if x != nil {
+		return x.ClusterId
+	}
+	return ""
+}
+
+// TriggerReleaseResponse acknowledges a checking release operation, before anything is removed.
+type TriggerReleaseResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The release operation's id. Poll GetOperation for its progress.
+	OperationId   string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TriggerReleaseResponse) Reset() {
+	*x = TriggerReleaseResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TriggerReleaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TriggerReleaseResponse) ProtoMessage() {}
+
+func (x *TriggerReleaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TriggerReleaseResponse.ProtoReflect.Descriptor instead.
+func (*TriggerReleaseResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *TriggerReleaseResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+// ConfirmUninstallLivePlanRequest asks to re-seal an uninstall plan that readiness blocked on drift to
+// the hosts' live package sets, so the operator adopts what is on the hosts now and readiness re-runs.
+type ConfirmUninstallLivePlanRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The uninstall operation blocked on drift.
+	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// The version the caller read, fencing the reseal against a concurrent change.
+	Version       int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmUninstallLivePlanRequest) Reset() {
+	*x = ConfirmUninstallLivePlanRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmUninstallLivePlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmUninstallLivePlanRequest) ProtoMessage() {}
+
+func (x *ConfirmUninstallLivePlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmUninstallLivePlanRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmUninstallLivePlanRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *ConfirmUninstallLivePlanRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *ConfirmUninstallLivePlanRequest) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+// ConfirmUninstallLivePlanResponse returns the re-sealed operation, back in checking.
+type ConfirmUninstallLivePlanResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation.
+	Operation     *Operation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmUninstallLivePlanResponse) Reset() {
+	*x = ConfirmUninstallLivePlanResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmUninstallLivePlanResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmUninstallLivePlanResponse) ProtoMessage() {}
+
+func (x *ConfirmUninstallLivePlanResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmUninstallLivePlanResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmUninstallLivePlanResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *ConfirmUninstallLivePlanResponse) GetOperation() *Operation {
+	if x != nil {
+		return x.Operation
+	}
+	return nil
+}
+
+// GetUninstallReportRequest is the request for GetUninstallReport.
+type GetUninstallReportRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The uninstall operation to report on.
+	OperationId   string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUninstallReportRequest) Reset() {
+	*x = GetUninstallReportRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUninstallReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUninstallReportRequest) ProtoMessage() {}
+
+func (x *GetUninstallReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUninstallReportRequest.ProtoReflect.Descriptor instead.
+func (*GetUninstallReportRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *GetUninstallReportRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+// GetUninstallReportResponse returns one uninstall operation's readiness report.
+type GetUninstallReportResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The report.
+	Report        *UninstallReport `protobuf:"bytes,1,opt,name=report,proto3" json:"report,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUninstallReportResponse) Reset() {
+	*x = GetUninstallReportResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUninstallReportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUninstallReportResponse) ProtoMessage() {}
+
+func (x *GetUninstallReportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUninstallReportResponse.ProtoReflect.Descriptor instead.
+func (*GetUninstallReportResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *GetUninstallReportResponse) GetReport() *UninstallReport {
+	if x != nil {
+		return x.Report
+	}
+	return nil
+}
+
+// UninstallReport is an uninstall operation's readiness report: what the teardown will remove and
+// whether each member is ready, for the operator to review before confirming. It carries no secret --
+// the sealed plan's host paths and package names and the members' readiness, never the operation's
+// params or the executor output.
+type UninstallReport struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation this report is for.
+	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// The cluster being uninstalled.
+	ClusterId string `protobuf:"bytes,2,opt,name=cluster_id,json=clusterId,proto3" json:"cluster_id,omitempty"`
+	// The cluster's name, for display. Unset when the cluster has none.
+	ClusterName *string `protobuf:"bytes,3,opt,name=cluster_name,json=clusterName,proto3,oneof" json:"cluster_name,omitempty"`
+	// The phrase the operator types to confirm, e.g. "REMOVE rs-prod ab12cd" -- pass it to
+	// ConfirmOperation, or to AbandonOperation. The short id disambiguates non-unique cluster names.
+	ConfirmPhrase string `protobuf:"bytes,4,opt,name=confirm_phrase,json=confirmPhrase,proto3" json:"confirm_phrase,omitempty"`
+	// The reviewed report's digest, echoing Operation.report_digest, to pass to ConfirmOperation. Unset
+	// until the operation awaits confirmation.
+	ReportDigest *string `protobuf:"bytes,5,opt,name=report_digest,json=reportDigest,proto3,oneof" json:"report_digest,omitempty"`
+	// Whether every member is ready and the operation can be confirmed.
+	Ready bool `protobuf:"varint,6,opt,name=ready,proto3" json:"ready,omitempty"`
+	// Whether readiness blocked on package drift, so the operator may adopt the live plan with
+	// ConfirmUninstallLivePlan rather than being hard-refused.
+	Drifted bool `protobuf:"varint,7,opt,name=drifted,proto3" json:"drifted,omitempty"`
+	// Each member the teardown will remove, and whether it is ready.
+	Members       []*UninstallReportMember `protobuf:"bytes,8,rep,name=members,proto3" json:"members,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UninstallReport) Reset() {
+	*x = UninstallReport{}
+	mi := &file_om_v1_om_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UninstallReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UninstallReport) ProtoMessage() {}
+
+func (x *UninstallReport) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UninstallReport.ProtoReflect.Descriptor instead.
+func (*UninstallReport) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *UninstallReport) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *UninstallReport) GetClusterId() string {
+	if x != nil {
+		return x.ClusterId
+	}
+	return ""
+}
+
+func (x *UninstallReport) GetClusterName() string {
+	if x != nil && x.ClusterName != nil {
+		return *x.ClusterName
+	}
+	return ""
+}
+
+func (x *UninstallReport) GetConfirmPhrase() string {
+	if x != nil {
+		return x.ConfirmPhrase
+	}
+	return ""
+}
+
+func (x *UninstallReport) GetReportDigest() string {
+	if x != nil && x.ReportDigest != nil {
+		return *x.ReportDigest
+	}
+	return ""
+}
+
+func (x *UninstallReport) GetReady() bool {
+	if x != nil {
+		return x.Ready
+	}
+	return false
+}
+
+func (x *UninstallReport) GetDrifted() bool {
+	if x != nil {
+		return x.Drifted
+	}
+	return false
+}
+
+func (x *UninstallReport) GetMembers() []*UninstallReportMember {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+// UninstallReportMember is one member's entry in an uninstall readiness report: what the teardown
+// deletes on its host and whether it is ready.
+type UninstallReportMember struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The member's id.
+	MemberId string `protobuf:"bytes,1,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
+	// The host the member runs on.
+	Host string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	// PMM's node id for the host, when the plan sealed one.
+	NodeId *string `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3,oneof" json:"node_id,omitempty"`
+	// The data directory the teardown deletes. Unset when the plan recorded none.
+	DataPath *string `protobuf:"bytes,4,opt,name=data_path,json=dataPath,proto3,oneof" json:"data_path,omitempty"`
+	// The config file the teardown deletes. Unset when the plan recorded none.
+	ConfigFile *string `protobuf:"bytes,5,opt,name=config_file,json=configFile,proto3,oneof" json:"config_file,omitempty"`
+	// The keyfile the teardown deletes. Unset when the plan recorded none.
+	KeyfilePath *string `protobuf:"bytes,6,opt,name=keyfile_path,json=keyfilePath,proto3,oneof" json:"keyfile_path,omitempty"`
+	// The log file the teardown deletes. Unset when the plan recorded none.
+	LogPath *string `protobuf:"bytes,7,opt,name=log_path,json=logPath,proto3,oneof" json:"log_path,omitempty"`
+	// The packages the teardown purges.
+	Packages []string `protobuf:"bytes,8,rep,name=packages,proto3" json:"packages,omitempty"`
+	// This member's readiness: "ready", "checking" when no fresh scan has reported, or a reason code --
+	// "marker_absent", "marker_mismatch", "host_unreachable", "cannot_elevate" or "drift".
+	Readiness     string `protobuf:"bytes,9,opt,name=readiness,proto3" json:"readiness,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UninstallReportMember) Reset() {
+	*x = UninstallReportMember{}
+	mi := &file_om_v1_om_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UninstallReportMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UninstallReportMember) ProtoMessage() {}
+
+func (x *UninstallReportMember) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UninstallReportMember.ProtoReflect.Descriptor instead.
+func (*UninstallReportMember) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *UninstallReportMember) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *UninstallReportMember) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *UninstallReportMember) GetNodeId() string {
+	if x != nil && x.NodeId != nil {
+		return *x.NodeId
+	}
+	return ""
+}
+
+func (x *UninstallReportMember) GetDataPath() string {
+	if x != nil && x.DataPath != nil {
+		return *x.DataPath
+	}
+	return ""
+}
+
+func (x *UninstallReportMember) GetConfigFile() string {
+	if x != nil && x.ConfigFile != nil {
+		return *x.ConfigFile
+	}
+	return ""
+}
+
+func (x *UninstallReportMember) GetKeyfilePath() string {
+	if x != nil && x.KeyfilePath != nil {
+		return *x.KeyfilePath
+	}
+	return ""
+}
+
+func (x *UninstallReportMember) GetLogPath() string {
+	if x != nil && x.LogPath != nil {
+		return *x.LogPath
+	}
+	return ""
+}
+
+func (x *UninstallReportMember) GetPackages() []string {
+	if x != nil {
+		return x.Packages
+	}
+	return nil
+}
+
+func (x *UninstallReportMember) GetReadiness() string {
+	if x != nil {
+		return x.Readiness
+	}
+	return ""
+}
+
+// GetImportReportRequest is the request for GetImportReport.
+type GetImportReportRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The import operation to report on.
+	OperationId   string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetImportReportRequest) Reset() {
+	*x = GetImportReportRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetImportReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetImportReportRequest) ProtoMessage() {}
+
+func (x *GetImportReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetImportReportRequest.ProtoReflect.Descriptor instead.
+func (*GetImportReportRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *GetImportReportRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+// GetImportReportResponse returns one import operation's review report.
+type GetImportReportResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The report.
+	Report        *ImportReport `protobuf:"bytes,1,opt,name=report,proto3" json:"report,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetImportReportResponse) Reset() {
+	*x = GetImportReportResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetImportReportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetImportReportResponse) ProtoMessage() {}
+
+func (x *GetImportReportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetImportReportResponse.ProtoReflect.Descriptor instead.
+func (*GetImportReportResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *GetImportReportResponse) GetReport() *ImportReport {
+	if x != nil {
+		return x.Report
+	}
+	return nil
+}
+
+// ImportReport is an import operation's review report: the replica set PMM discovered and will adopt,
+// for the operator to review before confirming. It carries no secret -- the discovered topology and the
+// credential route, never the operation's params, the admin credential or the automation password.
+type ImportReport struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation this report is for.
+	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// The cluster PMM will create, as its preallocated id. Unset until the plan is sealed.
+	ClusterId *string `protobuf:"bytes,2,opt,name=cluster_id,json=clusterId,proto3,oneof" json:"cluster_id,omitempty"`
+	// The replica set being imported, by name.
+	ReplicaSetName string `protobuf:"bytes,3,opt,name=replica_set_name,json=replicaSetName,proto3" json:"replica_set_name,omitempty"`
+	// How PMM creates its automation user: "admin_creds" (PMM creates it with the supplied admin
+	// credential) or "show_command" (the operator runs createUser and PMM verifies it).
+	Route string `protobuf:"bytes,4,opt,name=route,proto3" json:"route,omitempty"`
+	// Whether PMM creates the cluster record ("imported") or adopts an existing monitored one ("installed").
+	Origin string `protobuf:"bytes,5,opt,name=origin,proto3" json:"origin,omitempty"`
+	// The reviewed report's digest, echoing Operation.report_digest, to pass to ConfirmOperation. Unset
+	// until the operation awaits confirmation.
+	ReportDigest *string `protobuf:"bytes,6,opt,name=report_digest,json=reportDigest,proto3,oneof" json:"report_digest,omitempty"`
+	// Whether the replica set is ready and the import can be confirmed.
+	Ready bool `protobuf:"varint,7,opt,name=ready,proto3" json:"ready,omitempty"`
+	// Each member PMM discovered in the replica set.
+	Members       []*ImportReportMember `protobuf:"bytes,8,rep,name=members,proto3" json:"members,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportReport) Reset() {
+	*x = ImportReport{}
+	mi := &file_om_v1_om_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportReport) ProtoMessage() {}
+
+func (x *ImportReport) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportReport.ProtoReflect.Descriptor instead.
+func (*ImportReport) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *ImportReport) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *ImportReport) GetClusterId() string {
+	if x != nil && x.ClusterId != nil {
+		return *x.ClusterId
+	}
+	return ""
+}
+
+func (x *ImportReport) GetReplicaSetName() string {
+	if x != nil {
+		return x.ReplicaSetName
+	}
+	return ""
+}
+
+func (x *ImportReport) GetRoute() string {
+	if x != nil {
+		return x.Route
+	}
+	return ""
+}
+
+func (x *ImportReport) GetOrigin() string {
+	if x != nil {
+		return x.Origin
+	}
+	return ""
+}
+
+func (x *ImportReport) GetReportDigest() string {
+	if x != nil && x.ReportDigest != nil {
+		return *x.ReportDigest
+	}
+	return ""
+}
+
+func (x *ImportReport) GetReady() bool {
+	if x != nil {
+		return x.Ready
+	}
+	return false
+}
+
+func (x *ImportReport) GetMembers() []*ImportReportMember {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+// ImportReportMember is one member in an import review report: the member PMM discovered and whether PMM
+// already monitors it.
+type ImportReportMember struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The member's preallocated id.
+	MemberId string `protobuf:"bytes,1,opt,name=member_id,json=memberId,proto3" json:"member_id,omitempty"`
+	// The host the member runs on.
+	Host string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	// The member's _id in the replica-set configuration.
+	RsMemberId int32 `protobuf:"varint,3,opt,name=rs_member_id,json=rsMemberId,proto3" json:"rs_member_id,omitempty"`
+	// Whether the member is an arbiter, which PMM reads without a credential and creates no user on.
+	IsArbiter bool `protobuf:"varint,4,opt,name=is_arbiter,json=isArbiter,proto3" json:"is_arbiter,omitempty"`
+	// Whether PMM already monitors this member, as a resolved node and service.
+	Monitored bool `protobuf:"varint,5,opt,name=monitored,proto3" json:"monitored,omitempty"`
+	// PMM's node id for the host, when the scan resolved one.
+	NodeId *string `protobuf:"bytes,6,opt,name=node_id,json=nodeId,proto3,oneof" json:"node_id,omitempty"`
+	// PMM's service id for the member, when the scan resolved one.
+	ServiceId *string `protobuf:"bytes,7,opt,name=service_id,json=serviceId,proto3,oneof" json:"service_id,omitempty"`
+	// How the member host's pmm-agent can become root to manage the member, measured at check time;
+	// unspecified when the scan did not measure it.
+	AgentElevation AgentElevation `protobuf:"varint,8,opt,name=agent_elevation,json=agentElevation,proto3,enum=om.v1.AgentElevation" json:"agent_elevation,omitempty"`
+	// The OS user the member host's pmm-agent runs as, when measured -- the user a sudoers grant names.
+	AgentUser     *string `protobuf:"bytes,9,opt,name=agent_user,json=agentUser,proto3,oneof" json:"agent_user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportReportMember) Reset() {
+	*x = ImportReportMember{}
+	mi := &file_om_v1_om_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportReportMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportReportMember) ProtoMessage() {}
+
+func (x *ImportReportMember) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportReportMember.ProtoReflect.Descriptor instead.
+func (*ImportReportMember) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *ImportReportMember) GetMemberId() string {
+	if x != nil {
+		return x.MemberId
+	}
+	return ""
+}
+
+func (x *ImportReportMember) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *ImportReportMember) GetRsMemberId() int32 {
+	if x != nil {
+		return x.RsMemberId
+	}
+	return 0
+}
+
+func (x *ImportReportMember) GetIsArbiter() bool {
+	if x != nil {
+		return x.IsArbiter
+	}
+	return false
+}
+
+func (x *ImportReportMember) GetMonitored() bool {
+	if x != nil {
+		return x.Monitored
+	}
+	return false
+}
+
+func (x *ImportReportMember) GetNodeId() string {
+	if x != nil && x.NodeId != nil {
+		return *x.NodeId
+	}
+	return ""
+}
+
+func (x *ImportReportMember) GetServiceId() string {
+	if x != nil && x.ServiceId != nil {
+		return *x.ServiceId
+	}
+	return ""
+}
+
+func (x *ImportReportMember) GetAgentElevation() AgentElevation {
+	if x != nil {
+		return x.AgentElevation
+	}
+	return AgentElevation_AGENT_ELEVATION_UNSPECIFIED
+}
+
+func (x *ImportReportMember) GetAgentUser() string {
+	if x != nil && x.AgentUser != nil {
+		return *x.AgentUser
+	}
+	return ""
+}
+
+// BootstrapStep is one step's progress -- a host's own, one of its rollback
+// steps, or one of the run's run-level steps. One shape for all three, the
+// same way om_bootstrap's own StepRecord is (see its doc comment): none of
+// the three contexts needs a field the others don't.
 type BootstrapStep struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+	// The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
+	// fixed enum -- the step list itself is per-strategy (only "packages" exists
+	// yet) and per-spec, so a reader renders whatever names actually came back.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
+	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
+	// StepStatus values, passed through verbatim rather than re-enumerated here,
+	// since this proto has no logic of its own to gate on them.
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// A human-readable outcome, set once the step reaches a terminal status.
 	Detail *string `protobuf:"bytes,3,opt,name=detail,proto3,oneof" json:"detail,omitempty"`
@@ -4188,7 +5779,7 @@ type BootstrapStep struct {
 
 func (x *BootstrapStep) Reset() {
 	*x = BootstrapStep{}
-	mi := &file_om_v1_om_proto_msgTypes[49]
+	mi := &file_om_v1_om_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4200,7 +5791,7 @@ func (x *BootstrapStep) String() string {
 func (*BootstrapStep) ProtoMessage() {}
 
 func (x *BootstrapStep) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[49]
+	mi := &file_om_v1_om_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4213,7 +5804,7 @@ func (x *BootstrapStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootstrapStep.ProtoReflect.Descriptor instead.
 func (*BootstrapStep) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{49}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *BootstrapStep) GetName() string {
@@ -4251,8 +5842,9 @@ type BootstrapHost struct {
 	Host string `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
 	// This host's own install steps, in the order they run.
 	Steps []*BootstrapStep `protobuf:"bytes,2,rep,name=steps,proto3" json:"steps,omitempty"`
-	// This host's teardown steps, planned up front and left "pending" unless the run rolls this host
-	// back.
+	// This host's teardown steps, planned up front alongside `steps` -- see
+	// om_bootstrap's own HostBootstrapState doc comment. Every entry stays
+	// "pending" unless the run actually rolls this host back.
 	RollbackSteps []*BootstrapStep `protobuf:"bytes,3,rep,name=rollback_steps,json=rollbackSteps,proto3" json:"rollback_steps,omitempty"`
 	// This host's post-install steps, dispatched only once every run-level step has
 	// succeeded -- e.g. enabling MongoDB authorization once the run's own
@@ -4271,7 +5863,7 @@ type BootstrapHost struct {
 
 func (x *BootstrapHost) Reset() {
 	*x = BootstrapHost{}
-	mi := &file_om_v1_om_proto_msgTypes[50]
+	mi := &file_om_v1_om_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4283,7 +5875,7 @@ func (x *BootstrapHost) String() string {
 func (*BootstrapHost) ProtoMessage() {}
 
 func (x *BootstrapHost) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[50]
+	mi := &file_om_v1_om_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4296,7 +5888,7 @@ func (x *BootstrapHost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BootstrapHost.ProtoReflect.Descriptor instead.
 func (*BootstrapHost) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{50}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *BootstrapHost) GetHost() string {
@@ -4338,7 +5930,7 @@ type GetBootstrapRunRequest struct {
 
 func (x *GetBootstrapRunRequest) Reset() {
 	*x = GetBootstrapRunRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[51]
+	mi := &file_om_v1_om_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4350,7 +5942,7 @@ func (x *GetBootstrapRunRequest) String() string {
 func (*GetBootstrapRunRequest) ProtoMessage() {}
 
 func (x *GetBootstrapRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[51]
+	mi := &file_om_v1_om_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4363,7 +5955,7 @@ func (x *GetBootstrapRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBootstrapRunRequest.ProtoReflect.Descriptor instead.
 func (*GetBootstrapRunRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{51}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *GetBootstrapRunRequest) GetRunId() string {
@@ -4373,19 +5965,24 @@ func (x *GetBootstrapRunRequest) GetRunId() string {
 	return ""
 }
 
-// GetBootstrapRunResponse is one bootstrap run in full, with in-flight steps reconciled as of this
-// call.
+// GetBootstrapRunResponse is one run, in full, as of this call.
+//
+// A thin proxy onto PMM Extensions' om_bootstrap GET /runs/{id}, which reconciles the
+// run's in-flight dispatches before answering -- so polling this is enough to
+// see a step's real outcome, not a stale snapshot.
 type GetBootstrapRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	RunId string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// The run's status: "running", "succeeded", "failed" or "rolled_back".
+	// "running", "succeeded", "failed", or "rolled_back" -- PMM Extensions' own
+	// BootstrapRunStatus values, passed through verbatim.
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// Every host's progress, in the order the run was created with.
 	Hosts []*BootstrapHost `protobuf:"bytes,3,rep,name=hosts,proto3" json:"hosts,omitempty"`
-	// The run-level steps, such as rs.initiate and creating PMM's monitoring user.
+	// The run-level steps (rs.initiate, creating PMM's monitoring user) -- see
+	// BootstrapStep's own doc comment for why these share its shape.
 	RunSteps []*BootstrapStep `protobuf:"bytes,4,rep,name=run_steps,json=runSteps,proto3" json:"run_steps,omitempty"`
-	// Set when the run failed outside any single step, e.g. when PMM Extensions rejected the request
-	// before planning.
+	// Set when the run itself failed outside any single step -- e.g. PMM Extensions
+	// rejected the request before planning anything.
 	Error *string `protobuf:"bytes,5,opt,name=error,proto3,oneof" json:"error,omitempty"`
 	// The replica set this run is building.
 	ReplicaSetName string `protobuf:"bytes,6,opt,name=replica_set_name,json=replicaSetName,proto3" json:"replica_set_name,omitempty"`
@@ -4393,15 +5990,20 @@ type GetBootstrapRunResponse struct {
 	MongodbVersion string `protobuf:"bytes,7,opt,name=mongodb_version,json=mongodbVersion,proto3" json:"mongodb_version,omitempty"`
 	// When this run was created.
 	StartedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	// When this run reached a terminal status, unset while it is still going.
+	// When this run reached a terminal status. Unset while it is still going.
 	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=finished_at,json=finishedAt,proto3,oneof" json:"finished_at,omitempty"`
-	// The environment label for this run's service, from TriggerHostBootstrapRequest.environment;
-	// unset when none was given.
+	// The monitoring environment this run's service will be (or was) labelled
+	// with, from TriggerHostBootstrapRequest.environment. Unset means the caller
+	// left it blank, or triggered this run before PMM tracked the field at all.
 	Environment *string `protobuf:"bytes,10,opt,name=environment,proto3,oneof" json:"environment,omitempty"`
 	// The cluster this run's service will be (or was) labelled with, same terms
 	// as `environment`.
 	Cluster *string `protobuf:"bytes,11,opt,name=cluster,proto3,oneof" json:"cluster,omitempty"`
-	// Whether CancelBootstrapRun asked this run to stop, after which every host is rolled back.
+	// Whether an operator has asked this run to stop -- see CancelBootstrapRun.
+	// Once set, PMM's own stepper rolls back every host, the same as a step that
+	// exhausted its retries (bootstrap_decision.go's runNeedsRollback), so a
+	// caller can show a run as "aborting" rather than simply "running" while
+	// that rollback is still in flight.
 	CancelRequested bool `protobuf:"varint,12,opt,name=cancel_requested,json=cancelRequested,proto3" json:"cancel_requested,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -4409,7 +6011,7 @@ type GetBootstrapRunResponse struct {
 
 func (x *GetBootstrapRunResponse) Reset() {
 	*x = GetBootstrapRunResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[52]
+	mi := &file_om_v1_om_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4421,7 +6023,7 @@ func (x *GetBootstrapRunResponse) String() string {
 func (*GetBootstrapRunResponse) ProtoMessage() {}
 
 func (x *GetBootstrapRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[52]
+	mi := &file_om_v1_om_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4434,7 +6036,7 @@ func (x *GetBootstrapRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBootstrapRunResponse.ProtoReflect.Descriptor instead.
 func (*GetBootstrapRunResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{52}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *GetBootstrapRunResponse) GetRunId() string {
@@ -4532,7 +6134,7 @@ type CancelBootstrapRunRequest struct {
 
 func (x *CancelBootstrapRunRequest) Reset() {
 	*x = CancelBootstrapRunRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[53]
+	mi := &file_om_v1_om_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4544,7 +6146,7 @@ func (x *CancelBootstrapRunRequest) String() string {
 func (*CancelBootstrapRunRequest) ProtoMessage() {}
 
 func (x *CancelBootstrapRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[53]
+	mi := &file_om_v1_om_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4557,7 +6159,7 @@ func (x *CancelBootstrapRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelBootstrapRunRequest.ProtoReflect.Descriptor instead.
 func (*CancelBootstrapRunRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{53}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *CancelBootstrapRunRequest) GetRunId() string {
@@ -4570,7 +6172,9 @@ func (x *CancelBootstrapRunRequest) GetRunId() string {
 // CancelBootstrapRunResponse is the response for CancelBootstrapRun.
 type CancelBootstrapRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The run as of recording the cancellation request, in the shape GetBootstrapRun returns.
+	// The run's state as of recording the cancellation request, in the same
+	// full shape GetBootstrapRun answers with -- see ListBootstrapRunsResponse
+	// for the same embedding, for the same reason.
 	Run           *GetBootstrapRunResponse `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4578,7 +6182,7 @@ type CancelBootstrapRunResponse struct {
 
 func (x *CancelBootstrapRunResponse) Reset() {
 	*x = CancelBootstrapRunResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[54]
+	mi := &file_om_v1_om_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4590,7 +6194,7 @@ func (x *CancelBootstrapRunResponse) String() string {
 func (*CancelBootstrapRunResponse) ProtoMessage() {}
 
 func (x *CancelBootstrapRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[54]
+	mi := &file_om_v1_om_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4603,7 +6207,7 @@ func (x *CancelBootstrapRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelBootstrapRunResponse.ProtoReflect.Descriptor instead.
 func (*CancelBootstrapRunResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{54}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *CancelBootstrapRunResponse) GetRun() *GetBootstrapRunResponse {
@@ -4616,7 +6220,7 @@ func (x *CancelBootstrapRunResponse) GetRun() *GetBootstrapRunResponse {
 // ListBootstrapRunsRequest is the request for ListBootstrapRuns.
 type ListBootstrapRunsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// How many to return, newest first: default 20, at most 100.
+	// How many to return, newest first. Defaults to 20, capped at 100.
 	Limit         int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4624,7 +6228,7 @@ type ListBootstrapRunsRequest struct {
 
 func (x *ListBootstrapRunsRequest) Reset() {
 	*x = ListBootstrapRunsRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[55]
+	mi := &file_om_v1_om_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4636,7 +6240,7 @@ func (x *ListBootstrapRunsRequest) String() string {
 func (*ListBootstrapRunsRequest) ProtoMessage() {}
 
 func (x *ListBootstrapRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[55]
+	mi := &file_om_v1_om_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4649,7 +6253,7 @@ func (x *ListBootstrapRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBootstrapRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListBootstrapRunsRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{55}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ListBootstrapRunsRequest) GetLimit() int32 {
@@ -4662,7 +6266,10 @@ func (x *ListBootstrapRunsRequest) GetLimit() int32 {
 // ListBootstrapRunsResponse returns the bootstrap run history, newest first.
 type ListBootstrapRunsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The runs, each in the full shape GetBootstrapRun returns.
+	// Each run in the same full shape GetBootstrapRun answers with, not a
+	// trimmed summary -- PMM Extensions' own GET /runs already returns every host's steps
+	// per row (see bootstrapRunToProto's doc comment), so there is no cheaper
+	// shape to ask it for.
 	Runs          []*GetBootstrapRunResponse `protobuf:"bytes,1,rep,name=runs,proto3" json:"runs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4670,7 +6277,7 @@ type ListBootstrapRunsResponse struct {
 
 func (x *ListBootstrapRunsResponse) Reset() {
 	*x = ListBootstrapRunsResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[56]
+	mi := &file_om_v1_om_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4682,7 +6289,7 @@ func (x *ListBootstrapRunsResponse) String() string {
 func (*ListBootstrapRunsResponse) ProtoMessage() {}
 
 func (x *ListBootstrapRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[56]
+	mi := &file_om_v1_om_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4695,7 +6302,7 @@ func (x *ListBootstrapRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBootstrapRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListBootstrapRunsResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{56}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ListBootstrapRunsResponse) GetRuns() []*GetBootstrapRunResponse {
@@ -4714,7 +6321,7 @@ type GetInventoryConfigRequest struct {
 
 func (x *GetInventoryConfigRequest) Reset() {
 	*x = GetInventoryConfigRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[57]
+	mi := &file_om_v1_om_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4726,7 +6333,7 @@ func (x *GetInventoryConfigRequest) String() string {
 func (*GetInventoryConfigRequest) ProtoMessage() {}
 
 func (x *GetInventoryConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[57]
+	mi := &file_om_v1_om_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4739,7 +6346,7 @@ func (x *GetInventoryConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInventoryConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetInventoryConfigRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{57}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{73}
 }
 
 // GetInventoryConfigResponse returns the inventory app's configuration.
@@ -4753,7 +6360,7 @@ type GetInventoryConfigResponse struct {
 
 func (x *GetInventoryConfigResponse) Reset() {
 	*x = GetInventoryConfigResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[58]
+	mi := &file_om_v1_om_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4765,7 +6372,7 @@ func (x *GetInventoryConfigResponse) String() string {
 func (*GetInventoryConfigResponse) ProtoMessage() {}
 
 func (x *GetInventoryConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[58]
+	mi := &file_om_v1_om_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4778,7 +6385,7 @@ func (x *GetInventoryConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInventoryConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetInventoryConfigResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{58}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *GetInventoryConfigResponse) GetSettings() []*InventorySetting {
@@ -4791,8 +6398,21 @@ func (x *GetInventoryConfigResponse) GetSettings() []*InventorySetting {
 // UpdateInventoryConfigRequest is the request for UpdateInventoryConfig.
 type UpdateInventoryConfigRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The fields to change as `{key: value}`, sent as the whole request body; at least one is
-	// required, and one invalid field rejects the batch.
+	// The fields to change, as `{key: value}`.
+	//
+	// A map of arbitrary JSON rather than named fields, because the app owns which
+	// fields exist and what they are typed as; mirroring them here would mean a proto
+	// change and a `make gen` every time it grows a setting. The app validates and
+	// rejects the batch as a whole.
+	//
+	// Bound to the HTTP body directly (`body: "values"`, not `body: "*"`), so the request
+	// this endpoint takes is the same object it forwards. The alternative wraps it as
+	// `{"values": {...}}`, which would make the proxy's shape differ from the shape of the
+	// thing being proxied for no gain to anyone reading either.
+	//
+	// A `Struct` carries no field rules, so "name at least one field" is enforced in the
+	// handler rather than declared here -- the only precondition on this surface that a
+	// generated validator does not express.
 	Values        *structpb.Struct `protobuf:"bytes,1,opt,name=values,proto3" json:"values,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4800,7 +6420,7 @@ type UpdateInventoryConfigRequest struct {
 
 func (x *UpdateInventoryConfigRequest) Reset() {
 	*x = UpdateInventoryConfigRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[59]
+	mi := &file_om_v1_om_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4812,7 +6432,7 @@ func (x *UpdateInventoryConfigRequest) String() string {
 func (*UpdateInventoryConfigRequest) ProtoMessage() {}
 
 func (x *UpdateInventoryConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[59]
+	mi := &file_om_v1_om_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4825,7 +6445,7 @@ func (x *UpdateInventoryConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateInventoryConfigRequest.ProtoReflect.Descriptor instead.
 func (*UpdateInventoryConfigRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{59}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *UpdateInventoryConfigRequest) GetValues() *structpb.Struct {
@@ -4839,6 +6459,11 @@ func (x *UpdateInventoryConfigRequest) GetValues() *structpb.Struct {
 type UpdateInventoryConfigResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Every field, not only the ones the request named.
+	//
+	// The whole resource, because an Update answers with the resource. It is also the only
+	// honest answer for a nested write: overriding a parent object changes what its
+	// children effectively resolve to, and a response scoped to the submitted keys would
+	// report the parent and leave a stale child beside it.
 	Settings      []*InventorySetting `protobuf:"bytes,1,rep,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4846,7 +6471,7 @@ type UpdateInventoryConfigResponse struct {
 
 func (x *UpdateInventoryConfigResponse) Reset() {
 	*x = UpdateInventoryConfigResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[60]
+	mi := &file_om_v1_om_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4858,7 +6483,7 @@ func (x *UpdateInventoryConfigResponse) String() string {
 func (*UpdateInventoryConfigResponse) ProtoMessage() {}
 
 func (x *UpdateInventoryConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[60]
+	mi := &file_om_v1_om_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4871,7 +6496,7 @@ func (x *UpdateInventoryConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateInventoryConfigResponse.ProtoReflect.Descriptor instead.
 func (*UpdateInventoryConfigResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{60}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *UpdateInventoryConfigResponse) GetSettings() []*InventorySetting {
@@ -4885,7 +6510,8 @@ func (x *UpdateInventoryConfigResponse) GetSettings() []*InventorySetting {
 // DeleteInventoryConfigOverride.
 type DeleteInventoryConfigOverrideRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The field whose override to remove, putting it back to its deployed value.
+	// The field whose override to remove, putting it back to its deployed value. Also the
+	// resource ID within the `overrides` collection.
 	Key           string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4893,7 +6519,7 @@ type DeleteInventoryConfigOverrideRequest struct {
 
 func (x *DeleteInventoryConfigOverrideRequest) Reset() {
 	*x = DeleteInventoryConfigOverrideRequest{}
-	mi := &file_om_v1_om_proto_msgTypes[61]
+	mi := &file_om_v1_om_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4905,7 +6531,7 @@ func (x *DeleteInventoryConfigOverrideRequest) String() string {
 func (*DeleteInventoryConfigOverrideRequest) ProtoMessage() {}
 
 func (x *DeleteInventoryConfigOverrideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[61]
+	mi := &file_om_v1_om_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4918,7 +6544,7 @@ func (x *DeleteInventoryConfigOverrideRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use DeleteInventoryConfigOverrideRequest.ProtoReflect.Descriptor instead.
 func (*DeleteInventoryConfigOverrideRequest) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{61}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *DeleteInventoryConfigOverrideRequest) GetKey() string {
@@ -4937,7 +6563,7 @@ type DeleteInventoryConfigOverrideResponse struct {
 
 func (x *DeleteInventoryConfigOverrideResponse) Reset() {
 	*x = DeleteInventoryConfigOverrideResponse{}
-	mi := &file_om_v1_om_proto_msgTypes[62]
+	mi := &file_om_v1_om_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4949,7 +6575,7 @@ func (x *DeleteInventoryConfigOverrideResponse) String() string {
 func (*DeleteInventoryConfigOverrideResponse) ProtoMessage() {}
 
 func (x *DeleteInventoryConfigOverrideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_om_v1_om_proto_msgTypes[62]
+	mi := &file_om_v1_om_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4962,7 +6588,1983 @@ func (x *DeleteInventoryConfigOverrideResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use DeleteInventoryConfigOverrideResponse.ProtoReflect.Descriptor instead.
 func (*DeleteInventoryConfigOverrideResponse) Descriptor() ([]byte, []int) {
-	return file_om_v1_om_proto_rawDescGZIP(), []int{62}
+	return file_om_v1_om_proto_rawDescGZIP(), []int{78}
+}
+
+// OmSetting is one Operations policy setting's effective value for a scope.
+type OmSetting struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The setting key.
+	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// The effective value; omitted for a secret key.
+	Value *structpb.Value `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	// Where the effective value came from.
+	Source OmSettingSource `protobuf:"varint,3,opt,name=source,proto3,enum=om.v1.OmSettingSource" json:"source,omitempty"`
+	// Whether an override is in effect, i.e. the value is not the registry default.
+	HasOverride bool `protobuf:"varint,4,opt,name=has_override,json=hasOverride,proto3" json:"has_override,omitempty"`
+	// Whether the value is held encrypted and never returned.
+	Secret bool `protobuf:"varint,5,opt,name=secret,proto3" json:"secret,omitempty"`
+	// Whether a secret key has a value set.
+	IsSet bool `protobuf:"varint,6,opt,name=is_set,json=isSet,proto3" json:"is_set,omitempty"`
+	// The setting's documentation, where it has any.
+	Description   *string `protobuf:"bytes,7,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OmSetting) Reset() {
+	*x = OmSetting{}
+	mi := &file_om_v1_om_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OmSetting) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OmSetting) ProtoMessage() {}
+
+func (x *OmSetting) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OmSetting.ProtoReflect.Descriptor instead.
+func (*OmSetting) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *OmSetting) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *OmSetting) GetValue() *structpb.Value {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+func (x *OmSetting) GetSource() OmSettingSource {
+	if x != nil {
+		return x.Source
+	}
+	return OmSettingSource_OM_SETTING_SOURCE_UNSPECIFIED
+}
+
+func (x *OmSetting) GetHasOverride() bool {
+	if x != nil {
+		return x.HasOverride
+	}
+	return false
+}
+
+func (x *OmSetting) GetSecret() bool {
+	if x != nil {
+		return x.Secret
+	}
+	return false
+}
+
+func (x *OmSetting) GetIsSet() bool {
+	if x != nil {
+		return x.IsSet
+	}
+	return false
+}
+
+func (x *OmSetting) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+// GetSettingsRequest is the request for GetSettings.
+type GetSettingsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset selects the global scope; set selects a cluster's effective settings.
+	ClusterId *string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3,oneof" json:"cluster_id,omitempty"`
+	// Set to resolve a project's effective settings; at most one of cluster_id and project_id.
+	ProjectId     *string `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSettingsRequest) Reset() {
+	*x = GetSettingsRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[80]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSettingsRequest) ProtoMessage() {}
+
+func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[80]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{80}
+}
+
+func (x *GetSettingsRequest) GetClusterId() string {
+	if x != nil && x.ClusterId != nil {
+		return *x.ClusterId
+	}
+	return ""
+}
+
+func (x *GetSettingsRequest) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
+	}
+	return ""
+}
+
+// GetSettingsResponse returns the settings resolved for a scope.
+type GetSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      []*OmSetting           `protobuf:"bytes,1,rep,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSettingsResponse) Reset() {
+	*x = GetSettingsResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[81]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSettingsResponse) ProtoMessage() {}
+
+func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[81]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSettingsResponse.ProtoReflect.Descriptor instead.
+func (*GetSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{81}
+}
+
+func (x *GetSettingsResponse) GetSettings() []*OmSetting {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+// UpdateSettingsRequest is the request for UpdateSettings.
+type UpdateSettingsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset selects the global scope; set selects a cluster.
+	ClusterId *string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3,oneof" json:"cluster_id,omitempty"`
+	// The keys to change, as `{key: value}`; the batch is validated and applied atomically.
+	Values *structpb.Struct `protobuf:"bytes,2,opt,name=values,proto3" json:"values,omitempty"`
+	// Set to write a project's settings; at most one of cluster_id and project_id.
+	ProjectId     *string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSettingsRequest) Reset() {
+	*x = UpdateSettingsRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[82]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSettingsRequest) ProtoMessage() {}
+
+func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[82]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSettingsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *UpdateSettingsRequest) GetClusterId() string {
+	if x != nil && x.ClusterId != nil {
+		return *x.ClusterId
+	}
+	return ""
+}
+
+func (x *UpdateSettingsRequest) GetValues() *structpb.Struct {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+func (x *UpdateSettingsRequest) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
+	}
+	return ""
+}
+
+// UpdateSettingsResponse returns the settings as they now stand for the scope.
+type UpdateSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      []*OmSetting           `protobuf:"bytes,1,rep,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSettingsResponse) Reset() {
+	*x = UpdateSettingsResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[83]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSettingsResponse) ProtoMessage() {}
+
+func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[83]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSettingsResponse.ProtoReflect.Descriptor instead.
+func (*UpdateSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{83}
+}
+
+func (x *UpdateSettingsResponse) GetSettings() []*OmSetting {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+// DeleteSettingOverrideRequest is the request for DeleteSettingOverride.
+type DeleteSettingOverrideRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset selects the global scope; set selects a cluster.
+	ClusterId *string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3,oneof" json:"cluster_id,omitempty"`
+	// The setting whose override to remove for the scope.
+	Key string `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
+	// Set to remove a project's override; at most one of cluster_id and project_id.
+	ProjectId     *string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3,oneof" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteSettingOverrideRequest) Reset() {
+	*x = DeleteSettingOverrideRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[84]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteSettingOverrideRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteSettingOverrideRequest) ProtoMessage() {}
+
+func (x *DeleteSettingOverrideRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[84]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteSettingOverrideRequest.ProtoReflect.Descriptor instead.
+func (*DeleteSettingOverrideRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{84}
+}
+
+func (x *DeleteSettingOverrideRequest) GetClusterId() string {
+	if x != nil && x.ClusterId != nil {
+		return *x.ClusterId
+	}
+	return ""
+}
+
+func (x *DeleteSettingOverrideRequest) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *DeleteSettingOverrideRequest) GetProjectId() string {
+	if x != nil && x.ProjectId != nil {
+		return *x.ProjectId
+	}
+	return ""
+}
+
+// DeleteSettingOverrideResponse acknowledges the revert.
+type DeleteSettingOverrideResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether an override was removed; false when none was in effect.
+	Removed       bool `protobuf:"varint,1,opt,name=removed,proto3" json:"removed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteSettingOverrideResponse) Reset() {
+	*x = DeleteSettingOverrideResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[85]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteSettingOverrideResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteSettingOverrideResponse) ProtoMessage() {}
+
+func (x *DeleteSettingOverrideResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[85]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteSettingOverrideResponse.ProtoReflect.Descriptor instead.
+func (*DeleteSettingOverrideResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{85}
+}
+
+func (x *DeleteSettingOverrideResponse) GetRemoved() bool {
+	if x != nil {
+		return x.Removed
+	}
+	return false
+}
+
+// OmProject is a configuration-grouping project for managed clusters.
+type OmProject struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The project's ID.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The project's display name.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Whether this is the always-present Default project, which cannot be deleted.
+	IsDefault bool `protobuf:"varint,3,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
+	// The number of live (not-removed) clusters in the project.
+	ClusterCount  int32 `protobuf:"varint,4,opt,name=cluster_count,json=clusterCount,proto3" json:"cluster_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OmProject) Reset() {
+	*x = OmProject{}
+	mi := &file_om_v1_om_proto_msgTypes[86]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OmProject) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OmProject) ProtoMessage() {}
+
+func (x *OmProject) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[86]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OmProject.ProtoReflect.Descriptor instead.
+func (*OmProject) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{86}
+}
+
+func (x *OmProject) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OmProject) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *OmProject) GetIsDefault() bool {
+	if x != nil {
+		return x.IsDefault
+	}
+	return false
+}
+
+func (x *OmProject) GetClusterCount() int32 {
+	if x != nil {
+		return x.ClusterCount
+	}
+	return 0
+}
+
+// ListProjectsRequest is the request for ListProjects.
+type ListProjectsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectsRequest) Reset() {
+	*x = ListProjectsRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[87]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectsRequest) ProtoMessage() {}
+
+func (x *ListProjectsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[87]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectsRequest.ProtoReflect.Descriptor instead.
+func (*ListProjectsRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{87}
+}
+
+// ListProjectsResponse returns the live projects.
+type ListProjectsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Projects      []*OmProject           `protobuf:"bytes,1,rep,name=projects,proto3" json:"projects,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectsResponse) Reset() {
+	*x = ListProjectsResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[88]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectsResponse) ProtoMessage() {}
+
+func (x *ListProjectsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[88]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectsResponse.ProtoReflect.Descriptor instead.
+func (*ListProjectsResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{88}
+}
+
+func (x *ListProjectsResponse) GetProjects() []*OmProject {
+	if x != nil {
+		return x.Projects
+	}
+	return nil
+}
+
+// GetProjectRequest is the request for GetProject.
+type GetProjectRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetProjectRequest) Reset() {
+	*x = GetProjectRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[89]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetProjectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetProjectRequest) ProtoMessage() {}
+
+func (x *GetProjectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[89]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetProjectRequest.ProtoReflect.Descriptor instead.
+func (*GetProjectRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{89}
+}
+
+func (x *GetProjectRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+// GetProjectResponse returns one project.
+type GetProjectResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Project       *OmProject             `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetProjectResponse) Reset() {
+	*x = GetProjectResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[90]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetProjectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetProjectResponse) ProtoMessage() {}
+
+func (x *GetProjectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[90]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetProjectResponse.ProtoReflect.Descriptor instead.
+func (*GetProjectResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{90}
+}
+
+func (x *GetProjectResponse) GetProject() *OmProject {
+	if x != nil {
+		return x.Project
+	}
+	return nil
+}
+
+// CreateProjectRequest is the request for CreateProject.
+type CreateProjectRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The new project's name; must not be blank.
+	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateProjectRequest) Reset() {
+	*x = CreateProjectRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[91]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateProjectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateProjectRequest) ProtoMessage() {}
+
+func (x *CreateProjectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[91]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateProjectRequest.ProtoReflect.Descriptor instead.
+func (*CreateProjectRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{91}
+}
+
+func (x *CreateProjectRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// CreateProjectResponse returns the created project.
+type CreateProjectResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Project       *OmProject             `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateProjectResponse) Reset() {
+	*x = CreateProjectResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[92]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateProjectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateProjectResponse) ProtoMessage() {}
+
+func (x *CreateProjectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[92]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateProjectResponse.ProtoReflect.Descriptor instead.
+func (*CreateProjectResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{92}
+}
+
+func (x *CreateProjectResponse) GetProject() *OmProject {
+	if x != nil {
+		return x.Project
+	}
+	return nil
+}
+
+// UpdateProjectRequest is the request for UpdateProject.
+type UpdateProjectRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	// The new name; must not be blank.
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateProjectRequest) Reset() {
+	*x = UpdateProjectRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[93]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProjectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProjectRequest) ProtoMessage() {}
+
+func (x *UpdateProjectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[93]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProjectRequest.ProtoReflect.Descriptor instead.
+func (*UpdateProjectRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{93}
+}
+
+func (x *UpdateProjectRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *UpdateProjectRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// UpdateProjectResponse returns the updated project.
+type UpdateProjectResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Project       *OmProject             `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateProjectResponse) Reset() {
+	*x = UpdateProjectResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[94]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProjectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProjectResponse) ProtoMessage() {}
+
+func (x *UpdateProjectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[94]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProjectResponse.ProtoReflect.Descriptor instead.
+func (*UpdateProjectResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{94}
+}
+
+func (x *UpdateProjectResponse) GetProject() *OmProject {
+	if x != nil {
+		return x.Project
+	}
+	return nil
+}
+
+// DeleteProjectRequest is the request for DeleteProject.
+type DeleteProjectRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteProjectRequest) Reset() {
+	*x = DeleteProjectRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[95]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteProjectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteProjectRequest) ProtoMessage() {}
+
+func (x *DeleteProjectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[95]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteProjectRequest.ProtoReflect.Descriptor instead.
+func (*DeleteProjectRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{95}
+}
+
+func (x *DeleteProjectRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+// DeleteProjectResponse acknowledges the deletion.
+type DeleteProjectResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteProjectResponse) Reset() {
+	*x = DeleteProjectResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[96]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteProjectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteProjectResponse) ProtoMessage() {}
+
+func (x *DeleteProjectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[96]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteProjectResponse.ProtoReflect.Descriptor instead.
+func (*DeleteProjectResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{96}
+}
+
+// Operation is one managed-cluster operation's history row: its lifecycle status and the
+// provenance around it.
+//
+// The inputs (params) and the review report are deliberately not on this surface. Both can
+// carry secrets, and until a caller's role reaches this service there is nothing to redact
+// them against, so they are withheld from every reader rather than shown to the wrong one.
+// report_digest, a hash, is safe and stands in for the reviewed report.
+type Operation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation's ID.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The operation kind, a feature's registered name.
+	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	// The kind's contract version at creation; a resume refuses a different one.
+	KindVersion int32 `protobuf:"varint,3,opt,name=kind_version,json=kindVersion,proto3" json:"kind_version,omitempty"`
+	// The cluster it acts on; unset for a cluster-less operation.
+	ClusterId *string `protobuf:"bytes,4,opt,name=cluster_id,json=clusterId,proto3,oneof" json:"cluster_id,omitempty"`
+	// The parent operation, when this is a child.
+	ParentOperationId *string `protobuf:"bytes,5,opt,name=parent_operation_id,json=parentOperationId,proto3,oneof" json:"parent_operation_id,omitempty"`
+	// One of: checking, awaiting_confirmation, queued, running, cancelling, succeeded,
+	// failed, cancelled, rolled_back, abandoned, external. A string, not an enum, because
+	// the set is this service's own and a caller renders it rather than branching on it.
+	Status string `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	// The monotonic version the optimistic-concurrency fence reads; pass it back to a
+	// confirm, cancel, resume or abandon to bind the action to the state that was read.
+	Version int32 `protobuf:"varint,7,opt,name=version,proto3" json:"version,omitempty"`
+	// The plan revision a confirm binds to; a return-to-checking bumps it.
+	ParamsRevision int32 `protobuf:"varint,8,opt,name=params_revision,json=paramsRevision,proto3" json:"params_revision,omitempty"`
+	// What started it: user, schedule or policy.
+	Trigger string `protobuf:"bytes,9,opt,name=trigger,proto3" json:"trigger,omitempty"`
+	// The reviewed report's digest, sealed when the operation awaits confirmation.
+	ReportDigest *string `protobuf:"bytes,10,opt,name=report_digest,json=reportDigest,proto3,oneof" json:"report_digest,omitempty"`
+	// A stable machine-readable failure code, set once it fails.
+	ErrorCode *string `protobuf:"bytes,11,opt,name=error_code,json=errorCode,proto3,oneof" json:"error_code,omitempty"`
+	// Who confirmed it, when a confirmation was required.
+	ConfirmedBy *string `protobuf:"bytes,12,opt,name=confirmed_by,json=confirmedBy,proto3,oneof" json:"confirmed_by,omitempty"`
+	// Who cancelled it.
+	CancelledBy *string `protobuf:"bytes,13,opt,name=cancelled_by,json=cancelledBy,proto3,oneof" json:"cancelled_by,omitempty"`
+	// When it was created.
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// When it entered running. Unset until it does.
+	StartedAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// When it reached a terminal status. Unset while not terminal.
+	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	// The earliest it may run, for a scheduled operation.
+	NotBefore *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=not_before,json=notBefore,proto3" json:"not_before,omitempty"`
+	// When it will be abandoned if still unfinished.
+	DeadlineAt *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=deadline_at,json=deadlineAt,proto3" json:"deadline_at,omitempty"`
+	// Per-host cleanup outcome a destructive kind records when a run is abandoned partway;
+	// empty for an operation that recorded none.
+	ResidualHosts []*ResidualHost `protobuf:"bytes,19,rep,name=residual_hosts,json=residualHosts,proto3" json:"residual_hosts,omitempty"`
+	// The om_bootstrap run an install operation created to carry out the install, once it
+	// has one; unset while an install is still checking, and for kinds that run no bootstrap.
+	BootstrapRunId *string `protobuf:"bytes,20,opt,name=bootstrap_run_id,json=bootstrapRunId,proto3,oneof" json:"bootstrap_run_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *Operation) Reset() {
+	*x = Operation{}
+	mi := &file_om_v1_om_proto_msgTypes[97]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Operation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Operation) ProtoMessage() {}
+
+func (x *Operation) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[97]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Operation.ProtoReflect.Descriptor instead.
+func (*Operation) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{97}
+}
+
+func (x *Operation) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Operation) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Operation) GetKindVersion() int32 {
+	if x != nil {
+		return x.KindVersion
+	}
+	return 0
+}
+
+func (x *Operation) GetClusterId() string {
+	if x != nil && x.ClusterId != nil {
+		return *x.ClusterId
+	}
+	return ""
+}
+
+func (x *Operation) GetParentOperationId() string {
+	if x != nil && x.ParentOperationId != nil {
+		return *x.ParentOperationId
+	}
+	return ""
+}
+
+func (x *Operation) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *Operation) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *Operation) GetParamsRevision() int32 {
+	if x != nil {
+		return x.ParamsRevision
+	}
+	return 0
+}
+
+func (x *Operation) GetTrigger() string {
+	if x != nil {
+		return x.Trigger
+	}
+	return ""
+}
+
+func (x *Operation) GetReportDigest() string {
+	if x != nil && x.ReportDigest != nil {
+		return *x.ReportDigest
+	}
+	return ""
+}
+
+func (x *Operation) GetErrorCode() string {
+	if x != nil && x.ErrorCode != nil {
+		return *x.ErrorCode
+	}
+	return ""
+}
+
+func (x *Operation) GetConfirmedBy() string {
+	if x != nil && x.ConfirmedBy != nil {
+		return *x.ConfirmedBy
+	}
+	return ""
+}
+
+func (x *Operation) GetCancelledBy() string {
+	if x != nil && x.CancelledBy != nil {
+		return *x.CancelledBy
+	}
+	return ""
+}
+
+func (x *Operation) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Operation) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *Operation) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+func (x *Operation) GetNotBefore() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NotBefore
+	}
+	return nil
+}
+
+func (x *Operation) GetDeadlineAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DeadlineAt
+	}
+	return nil
+}
+
+func (x *Operation) GetResidualHosts() []*ResidualHost {
+	if x != nil {
+		return x.ResidualHosts
+	}
+	return nil
+}
+
+func (x *Operation) GetBootstrapRunId() string {
+	if x != nil && x.BootstrapRunId != nil {
+		return *x.BootstrapRunId
+	}
+	return ""
+}
+
+// ResidualHost is one host's cleanup outcome in an abandoned operation's residual-hosts record.
+type ResidualHost struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The host the outcome is for.
+	Host string `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	// What remained on the host when the operation was abandoned.
+	Status        ResidualHostStatus `protobuf:"varint,2,opt,name=status,proto3,enum=om.v1.ResidualHostStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResidualHost) Reset() {
+	*x = ResidualHost{}
+	mi := &file_om_v1_om_proto_msgTypes[98]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResidualHost) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResidualHost) ProtoMessage() {}
+
+func (x *ResidualHost) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[98]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResidualHost.ProtoReflect.Descriptor instead.
+func (*ResidualHost) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{98}
+}
+
+func (x *ResidualHost) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *ResidualHost) GetStatus() ResidualHostStatus {
+	if x != nil {
+		return x.Status
+	}
+	return ResidualHostStatus_RESIDUAL_HOST_STATUS_UNSPECIFIED
+}
+
+// OperationStep is one dispatch within an operation.
+//
+// The step's result payload is withheld for the same reason as the operation's params: it is
+// arbitrary executor output that can carry secrets, and this surface cannot yet gate it.
+type OperationStep struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The step's ID.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// What the step targets: member, replica_set, node or run.
+	TargetKind string `protobuf:"bytes,2,opt,name=target_kind,json=targetKind,proto3" json:"target_kind,omitempty"`
+	// The targeted resource's ID.
+	TargetId string `protobuf:"bytes,3,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	// The phase it belongs to, e.g. "run".
+	Phase string `protobuf:"bytes,4,opt,name=phase,proto3" json:"phase,omitempty"`
+	// The step name within the phase.
+	Step string `protobuf:"bytes,5,opt,name=step,proto3" json:"step,omitempty"`
+	// Which attempt this is, from 1.
+	Attempt int32 `protobuf:"varint,6,opt,name=attempt,proto3" json:"attempt,omitempty"`
+	// One of: planned, dispatching, running, succeeded, failed, unknown.
+	Status string `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`
+	// The leader epoch it was dispatched under.
+	Epoch int64 `protobuf:"varint,8,opt,name=epoch,proto3" json:"epoch,omitempty"`
+	// The executor's task history ID, when it has one.
+	TaskHistoryId *string `protobuf:"bytes,9,opt,name=task_history_id,json=taskHistoryId,proto3,oneof" json:"task_history_id,omitempty"`
+	// When it was dispatched. Unset until it is.
+	DispatchedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=dispatched_at,json=dispatchedAt,proto3" json:"dispatched_at,omitempty"`
+	// When it finished. Unset while it runs.
+	FinishedAt    *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OperationStep) Reset() {
+	*x = OperationStep{}
+	mi := &file_om_v1_om_proto_msgTypes[99]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OperationStep) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OperationStep) ProtoMessage() {}
+
+func (x *OperationStep) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[99]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OperationStep.ProtoReflect.Descriptor instead.
+func (*OperationStep) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{99}
+}
+
+func (x *OperationStep) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OperationStep) GetTargetKind() string {
+	if x != nil {
+		return x.TargetKind
+	}
+	return ""
+}
+
+func (x *OperationStep) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *OperationStep) GetPhase() string {
+	if x != nil {
+		return x.Phase
+	}
+	return ""
+}
+
+func (x *OperationStep) GetStep() string {
+	if x != nil {
+		return x.Step
+	}
+	return ""
+}
+
+func (x *OperationStep) GetAttempt() int32 {
+	if x != nil {
+		return x.Attempt
+	}
+	return 0
+}
+
+func (x *OperationStep) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *OperationStep) GetEpoch() int64 {
+	if x != nil {
+		return x.Epoch
+	}
+	return 0
+}
+
+func (x *OperationStep) GetTaskHistoryId() string {
+	if x != nil && x.TaskHistoryId != nil {
+		return *x.TaskHistoryId
+	}
+	return ""
+}
+
+func (x *OperationStep) GetDispatchedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DispatchedAt
+	}
+	return nil
+}
+
+func (x *OperationStep) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+// ListOperationsRequest is the request for ListOperations.
+type ListOperationsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// When set, return only this cluster's operations; unset returns all of them.
+	ClusterId     *string `protobuf:"bytes,1,opt,name=cluster_id,json=clusterId,proto3,oneof" json:"cluster_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOperationsRequest) Reset() {
+	*x = ListOperationsRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[100]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOperationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOperationsRequest) ProtoMessage() {}
+
+func (x *ListOperationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[100]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOperationsRequest.ProtoReflect.Descriptor instead.
+func (*ListOperationsRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{100}
+}
+
+func (x *ListOperationsRequest) GetClusterId() string {
+	if x != nil && x.ClusterId != nil {
+		return *x.ClusterId
+	}
+	return ""
+}
+
+// ListOperationsResponse returns the operation history, newest first.
+type ListOperationsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operations.
+	Operations    []*Operation `protobuf:"bytes,1,rep,name=operations,proto3" json:"operations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOperationsResponse) Reset() {
+	*x = ListOperationsResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[101]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOperationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOperationsResponse) ProtoMessage() {}
+
+func (x *ListOperationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[101]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOperationsResponse.ProtoReflect.Descriptor instead.
+func (*ListOperationsResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{101}
+}
+
+func (x *ListOperationsResponse) GetOperations() []*Operation {
+	if x != nil {
+		return x.Operations
+	}
+	return nil
+}
+
+// GetOperationRequest is the request for GetOperation.
+type GetOperationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation to return.
+	OperationId   string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOperationRequest) Reset() {
+	*x = GetOperationRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[102]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOperationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOperationRequest) ProtoMessage() {}
+
+func (x *GetOperationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[102]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOperationRequest.ProtoReflect.Descriptor instead.
+func (*GetOperationRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{102}
+}
+
+func (x *GetOperationRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+// GetOperationResponse returns one operation and its dispatched steps.
+type GetOperationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation.
+	Operation *Operation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	// Its steps, by attempt then step.
+	Steps         []*OperationStep `protobuf:"bytes,2,rep,name=steps,proto3" json:"steps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOperationResponse) Reset() {
+	*x = GetOperationResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[103]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOperationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOperationResponse) ProtoMessage() {}
+
+func (x *GetOperationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[103]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOperationResponse.ProtoReflect.Descriptor instead.
+func (*GetOperationResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{103}
+}
+
+func (x *GetOperationResponse) GetOperation() *Operation {
+	if x != nil {
+		return x.Operation
+	}
+	return nil
+}
+
+func (x *GetOperationResponse) GetSteps() []*OperationStep {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+// ConfirmOperationRequest is the request for ConfirmOperation.
+type ConfirmOperationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation awaiting confirmation.
+	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// The version the caller reviewed. The confirm's optimistic fence: a rescan or any other
+	// change since the review has bumped it, so a stale confirm moves nothing.
+	Version int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	// The server-validated confirm phrase, for a kind that seals one on the operation; a
+	// kind that seals none ignores it.
+	ConfirmPhrase *string `protobuf:"bytes,3,opt,name=confirm_phrase,json=confirmPhrase,proto3,oneof" json:"confirm_phrase,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmOperationRequest) Reset() {
+	*x = ConfirmOperationRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[104]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmOperationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmOperationRequest) ProtoMessage() {}
+
+func (x *ConfirmOperationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[104]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmOperationRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmOperationRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{104}
+}
+
+func (x *ConfirmOperationRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *ConfirmOperationRequest) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *ConfirmOperationRequest) GetConfirmPhrase() string {
+	if x != nil && x.ConfirmPhrase != nil {
+		return *x.ConfirmPhrase
+	}
+	return ""
+}
+
+// ConfirmOperationResponse returns the operation as it now stands.
+type ConfirmOperationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation.
+	Operation     *Operation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmOperationResponse) Reset() {
+	*x = ConfirmOperationResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[105]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmOperationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmOperationResponse) ProtoMessage() {}
+
+func (x *ConfirmOperationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[105]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmOperationResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmOperationResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{105}
+}
+
+func (x *ConfirmOperationResponse) GetOperation() *Operation {
+	if x != nil {
+		return x.Operation
+	}
+	return nil
+}
+
+// CancelOperationRequest is the request for CancelOperation.
+type CancelOperationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation to cancel.
+	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// The version the caller read, fencing the cancel against a concurrent change.
+	Version       int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelOperationRequest) Reset() {
+	*x = CancelOperationRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[106]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelOperationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelOperationRequest) ProtoMessage() {}
+
+func (x *CancelOperationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[106]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelOperationRequest.ProtoReflect.Descriptor instead.
+func (*CancelOperationRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{106}
+}
+
+func (x *CancelOperationRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *CancelOperationRequest) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+// CancelOperationResponse returns the operation as it now stands.
+type CancelOperationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation.
+	Operation     *Operation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelOperationResponse) Reset() {
+	*x = CancelOperationResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[107]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelOperationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelOperationResponse) ProtoMessage() {}
+
+func (x *CancelOperationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[107]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelOperationResponse.ProtoReflect.Descriptor instead.
+func (*CancelOperationResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{107}
+}
+
+func (x *CancelOperationResponse) GetOperation() *Operation {
+	if x != nil {
+		return x.Operation
+	}
+	return nil
+}
+
+// ResumeOperationRequest is the request for ResumeOperation.
+type ResumeOperationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The failed operation to resume.
+	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// The version the caller read, fencing the resume against a concurrent change.
+	Version       int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResumeOperationRequest) Reset() {
+	*x = ResumeOperationRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[108]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResumeOperationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResumeOperationRequest) ProtoMessage() {}
+
+func (x *ResumeOperationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[108]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResumeOperationRequest.ProtoReflect.Descriptor instead.
+func (*ResumeOperationRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{108}
+}
+
+func (x *ResumeOperationRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *ResumeOperationRequest) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+// ResumeOperationResponse returns the operation as it now stands.
+type ResumeOperationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation.
+	Operation     *Operation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResumeOperationResponse) Reset() {
+	*x = ResumeOperationResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[109]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResumeOperationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResumeOperationResponse) ProtoMessage() {}
+
+func (x *ResumeOperationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[109]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResumeOperationResponse.ProtoReflect.Descriptor instead.
+func (*ResumeOperationResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{109}
+}
+
+func (x *ResumeOperationResponse) GetOperation() *Operation {
+	if x != nil {
+		return x.Operation
+	}
+	return nil
+}
+
+// AbandonOperationRequest is the request for AbandonOperation.
+type AbandonOperationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The failed operation to abandon.
+	OperationId string `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// The version the caller read, fencing the abandon against a concurrent change.
+	Version int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	// The server-validated confirm phrase, for a kind that seals one on the operation; a
+	// kind that seals none ignores it.
+	ConfirmPhrase *string `protobuf:"bytes,3,opt,name=confirm_phrase,json=confirmPhrase,proto3,oneof" json:"confirm_phrase,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbandonOperationRequest) Reset() {
+	*x = AbandonOperationRequest{}
+	mi := &file_om_v1_om_proto_msgTypes[110]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbandonOperationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbandonOperationRequest) ProtoMessage() {}
+
+func (x *AbandonOperationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[110]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbandonOperationRequest.ProtoReflect.Descriptor instead.
+func (*AbandonOperationRequest) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{110}
+}
+
+func (x *AbandonOperationRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *AbandonOperationRequest) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *AbandonOperationRequest) GetConfirmPhrase() string {
+	if x != nil && x.ConfirmPhrase != nil {
+		return *x.ConfirmPhrase
+	}
+	return ""
+}
+
+// AbandonOperationResponse returns the operation as it now stands.
+type AbandonOperationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation.
+	Operation     *Operation `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AbandonOperationResponse) Reset() {
+	*x = AbandonOperationResponse{}
+	mi := &file_om_v1_om_proto_msgTypes[111]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AbandonOperationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AbandonOperationResponse) ProtoMessage() {}
+
+func (x *AbandonOperationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_om_v1_om_proto_msgTypes[111]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AbandonOperationResponse.ProtoReflect.Descriptor instead.
+func (*AbandonOperationResponse) Descriptor() ([]byte, []int) {
+	return file_om_v1_om_proto_rawDescGZIP(), []int{111}
+}
+
+func (x *AbandonOperationResponse) GetOperation() *Operation {
+	if x != nil {
+		return x.Operation
+	}
+	return nil
 }
 
 var File_om_v1_om_proto protoreflect.FileDescriptor
@@ -5015,13 +8617,14 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\f_config_pathB\a\n" +
 	"\x05_argvB\x0e\n" +
 	"\f_observed_atB\r\n" +
-	"\v_last_up_at\"\xc5\x01\n" +
+	"\v_last_up_at\"\xdf\x01\n" +
 	"\aCluster\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tH\x00R\x04name\x88\x01\x01\x122\n" +
 	"\bservices\x18\x02 \x03(\v2\x16.om.v1.TopologyServiceR\bservices\x12\x0e\n" +
 	"\x02id\x18\x03 \x01(\tR\x02id\x12&\n" +
 	"\x04type\x18\x04 \x01(\x0e2\x12.om.v1.ClusterTypeR\x04type\x12,\n" +
-	"\x06health\x18\x05 \x01(\x0e2\x14.om.v1.ClusterHealthR\x06healthB\a\n" +
+	"\x06health\x18\x05 \x01(\x0e2\x14.om.v1.ClusterHealthR\x06health\x12\x18\n" +
+	"\amanaged\x18\x06 \x01(\bR\amanagedB\a\n" +
 	"\x05_name\"f\n" +
 	"\vEnvironment\x12\x1e\n" +
 	"\benv_name\x18\x01 \x01(\tH\x00R\aenvName\x88\x01\x01\x12*\n" +
@@ -5130,7 +8733,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\vlast_run_id\x18\b \x01(\tH\x02R\tlastRunId\x88\x01\x01B\r\n" +
 	"\v_last_errorB\x12\n" +
 	"\x10_last_error_codeB\x0e\n" +
-	"\f_last_run_id\"\xeb\x05\n" +
+	"\f_last_run_id\"\xdd\a\n" +
 	"\x10InventoryService\x12\x1d\n" +
 	"\n" +
 	"service_id\x18\x01 \x01(\tR\tserviceId\x12\x17\n" +
@@ -5149,7 +8752,12 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x0euptime_seconds\x18\f \x01(\x01H\bR\ruptimeSeconds\x88\x01\x01\x12,\n" +
 	"\x0freplication_set\x18\r \x01(\tH\tR\x0ereplicationSet\x88\x01\x01\x123\n" +
 	"\bobserved\x18\x0e \x01(\v2\x17.google.protobuf.StructR\bobserved\x127\n" +
-	"\tfreshness\x18\x0f \x01(\v2\x19.om.v1.InventoryFreshnessR\tfreshnessB\a\n" +
+	"\tfreshness\x18\x0f \x01(\v2\x19.om.v1.InventoryFreshnessR\tfreshness\x12'\n" +
+	"\rom_cluster_id\x18\x10 \x01(\tH\n" +
+	"R\vomClusterId\x88\x01\x01\x12*\n" +
+	"\x0ecluster_origin\x18\x11 \x01(\tH\vR\rclusterOrigin\x88\x01\x01\x12&\n" +
+	"\fcluster_kind\x18\x12 \x01(\tH\fR\vclusterKind\x88\x01\x01\x12*\n" +
+	"\x0ecluster_status\x18\x13 \x01(\tH\rR\rclusterStatus\x88\x01\x01B\a\n" +
 	"\x05_portB\a\n" +
 	"\x05_roleB\x14\n" +
 	"\x12_installed_versionB\x12\n" +
@@ -5159,7 +8767,11 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\r_probe_statusB\x11\n" +
 	"\x0f_server_runningB\x11\n" +
 	"\x0f_uptime_secondsB\x12\n" +
-	"\x10_replication_set\"\xd9\x06\n" +
+	"\x10_replication_setB\x10\n" +
+	"\x0e_om_cluster_idB\x11\n" +
+	"\x0f_cluster_originB\x0f\n" +
+	"\r_cluster_kindB\x11\n" +
+	"\x0f_cluster_status\"\xf0\a\n" +
 	"\rInventoryHost\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -5178,12 +8790,17 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x1aautomation_blocked_reasons\x18\x0e \x03(\tR\x18automationBlockedReasons\x12?\n" +
 	"\x1cautomation_blocked_by_design\x18\x0f \x01(\bR\x19automationBlockedByDesign\x12+\n" +
 	"\x12is_pmm_server_node\x18\x10 \x01(\bR\x0fisPmmServerNode\x12<\n" +
-	"\x1asupported_mongodb_versions\x18\x11 \x03(\tR\x18supportedMongodbVersionsB\n" +
+	"\x1asupported_mongodb_versions\x18\x11 \x03(\tR\x18supportedMongodbVersions\x12\"\n" +
+	"\funinstalling\x18\x12 \x01(\bR\funinstalling\x12>\n" +
+	"\x0fagent_elevation\x18\x13 \x01(\x0e2\x15.om.v1.AgentElevationR\x0eagentElevation\x12\"\n" +
+	"\n" +
+	"agent_user\x18\x14 \x01(\tH\x04R\tagentUser\x88\x01\x01B\n" +
 	"\n" +
 	"\b_addressB\x10\n" +
 	"\x0e_executor_hostB\x05\n" +
 	"\x03_osB\t\n" +
-	"\a_kernel\"\xda\x02\n" +
+	"\a_kernelB\r\n" +
+	"\v_agent_user\"\xda\x02\n" +
 	"\x12InventoryRunCounts\x12%\n" +
 	"\x0etotal_services\x18\x01 \x01(\x05R\rtotalServices\x12+\n" +
 	"\x11resolved_services\x18\x02 \x01(\x05R\x10resolvedServices\x12+\n" +
@@ -5302,7 +8919,7 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x06status\x18\x02 \x01(\x0e2\x10.om.v1.RunStatusR\x06status\x129\n" +
 	"\n" +
 	"start_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x12\x14\n" +
-	"\x05scope\x18\x04 \x03(\tR\x05scope\"\xea\x05\n" +
+	"\x05scope\x18\x04 \x03(\tR\x05scope\"\x89\x06\n" +
 	"\x1bTriggerHostBootstrapRequest\x12'\n" +
 	"\bnode_ids\x18\x01 \x03(\tB\f\xfaB\t\x92\x01\x06\b\x01\x10\x03\x18\x01R\anodeIds\x12E\n" +
 	"\x10replica_set_name\x18\x02 \x01(\tB\x1b\xfaB\x18r\x16\x10\x01\x18@2\x10^[A-Za-z0-9_-]+$R\x0ereplicaSetName\x120\n" +
@@ -5317,7 +8934,9 @@ const file_om_v1_om_proto_rawDesc = "" +
 	" \x03(\v25.om.v1.TriggerHostBootstrapRequest.MemberConfigsEntryR\rmemberConfigs\x12B\n" +
 	"\x0eadmin_username\x18\v \x01(\tB\x1b\xfaB\x18r\x16\x18@2\x12^[A-Za-z0-9._@-]*$R\radminUsername\x128\n" +
 	"\x0eadmin_password\x18\f \x01(\tB\x11\xfaB\n" +
-	"r\b\x10\b\x18\x80\x01\xd0\x01\x01\x88\xb5\x18\x01R\radminPassword\x1a^\n" +
+	"r\b\x10\b\x18\x80\x01\xd0\x01\x01\x88\xb5\x18\x01R\radminPassword\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\r \x01(\tR\tprojectId\x1a^\n" +
 	"\x12MemberConfigsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x122\n" +
 	"\x05value\x18\x02 \x01(\v2\x1c.om.v1.BootstrapMemberConfigR\x05value:\x028\x01B\x0e\n" +
@@ -5334,10 +8953,109 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\t_priorityB\b\n" +
 	"\x06_votesB\n" +
 	"\n" +
-	"\b_bind_ip\"u\n" +
-	"\x1cTriggerHostBootstrapResponse\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12>\n" +
-	"\x18generated_admin_password\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x16generatedAdminPassword\"\x88\x01\n" +
+	"\b_bind_ip\"\x81\x01\n" +
+	"\x1cTriggerHostBootstrapResponse\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12>\n" +
+	"\x18generated_admin_password\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x16generatedAdminPassword\"A\n" +
+	"\x17TriggerUninstallRequest\x12&\n" +
+	"\n" +
+	"cluster_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tclusterId\"=\n" +
+	"\x18TriggerUninstallResponse\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\"\xbb\x02\n" +
+	"\x14TriggerImportRequest\x12/\n" +
+	"\x0fseed_service_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\rseedServiceId\x12%\n" +
+	"\x0eadmin_username\x18\x02 \x01(\tR\radminUsername\x12+\n" +
+	"\x0eadmin_password\x18\x03 \x01(\tB\x04\x88\xb5\x18\x01R\radminPassword\x12\x1f\n" +
+	"\vauth_source\x18\x04 \x01(\tR\n" +
+	"authSource\x12\x1c\n" +
+	"\tmechanism\x18\x05 \x01(\tR\tmechanism\x12\x1b\n" +
+	"\x06tls_ca\x18\x06 \x01(\tB\x04\x88\xb5\x18\x01R\x05tlsCa\x12#\n" +
+	"\n" +
+	"tls_client\x18\a \x01(\tB\x04\x88\xb5\x18\x01R\ttlsClient\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\b \x01(\tR\tprojectId\"y\n" +
+	"\x15TriggerImportResponse\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12,\n" +
+	"\fshow_command\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01H\x00R\vshowCommand\x88\x01\x01B\x0f\n" +
+	"\r_show_command\"?\n" +
+	"\x15TriggerReleaseRequest\x12&\n" +
+	"\n" +
+	"cluster_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tclusterId\";\n" +
+	"\x16TriggerReleaseResponse\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\"p\n" +
+	"\x1fConfirmUninstallLivePlanRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\x12!\n" +
+	"\aversion\x18\x02 \x01(\x05B\a\xfaB\x04\x1a\x02(\x01R\aversion\"R\n" +
+	" ConfirmUninstallLivePlanResponse\x12.\n" +
+	"\toperation\x18\x01 \x01(\v2\x10.om.v1.OperationR\toperation\"G\n" +
+	"\x19GetUninstallReportRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"L\n" +
+	"\x1aGetUninstallReportResponse\x12.\n" +
+	"\x06report\x18\x01 \x01(\v2\x16.om.v1.UninstallReportR\x06report\"\xd7\x02\n" +
+	"\x0fUninstallReport\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x1d\n" +
+	"\n" +
+	"cluster_id\x18\x02 \x01(\tR\tclusterId\x12&\n" +
+	"\fcluster_name\x18\x03 \x01(\tH\x00R\vclusterName\x88\x01\x01\x12%\n" +
+	"\x0econfirm_phrase\x18\x04 \x01(\tR\rconfirmPhrase\x12(\n" +
+	"\rreport_digest\x18\x05 \x01(\tH\x01R\freportDigest\x88\x01\x01\x12\x14\n" +
+	"\x05ready\x18\x06 \x01(\bR\x05ready\x12\x18\n" +
+	"\adrifted\x18\a \x01(\bR\adrifted\x126\n" +
+	"\amembers\x18\b \x03(\v2\x1c.om.v1.UninstallReportMemberR\amembersB\x0f\n" +
+	"\r_cluster_nameB\x10\n" +
+	"\x0e_report_digest\"\xf8\x02\n" +
+	"\x15UninstallReportMember\x12\x1b\n" +
+	"\tmember_id\x18\x01 \x01(\tR\bmemberId\x12\x12\n" +
+	"\x04host\x18\x02 \x01(\tR\x04host\x12\x1c\n" +
+	"\anode_id\x18\x03 \x01(\tH\x00R\x06nodeId\x88\x01\x01\x12 \n" +
+	"\tdata_path\x18\x04 \x01(\tH\x01R\bdataPath\x88\x01\x01\x12$\n" +
+	"\vconfig_file\x18\x05 \x01(\tH\x02R\n" +
+	"configFile\x88\x01\x01\x12&\n" +
+	"\fkeyfile_path\x18\x06 \x01(\tH\x03R\vkeyfilePath\x88\x01\x01\x12\x1e\n" +
+	"\blog_path\x18\a \x01(\tH\x04R\alogPath\x88\x01\x01\x12\x1a\n" +
+	"\bpackages\x18\b \x03(\tR\bpackages\x12\x1c\n" +
+	"\treadiness\x18\t \x01(\tR\treadinessB\n" +
+	"\n" +
+	"\b_node_idB\f\n" +
+	"\n" +
+	"_data_pathB\x0e\n" +
+	"\f_config_fileB\x0f\n" +
+	"\r_keyfile_pathB\v\n" +
+	"\t_log_path\"D\n" +
+	"\x16GetImportReportRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"F\n" +
+	"\x17GetImportReportResponse\x12+\n" +
+	"\x06report\x18\x01 \x01(\v2\x13.om.v1.ImportReportR\x06report\"\xc3\x02\n" +
+	"\fImportReport\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\"\n" +
+	"\n" +
+	"cluster_id\x18\x02 \x01(\tH\x00R\tclusterId\x88\x01\x01\x12(\n" +
+	"\x10replica_set_name\x18\x03 \x01(\tR\x0ereplicaSetName\x12\x14\n" +
+	"\x05route\x18\x04 \x01(\tR\x05route\x12\x16\n" +
+	"\x06origin\x18\x05 \x01(\tR\x06origin\x12(\n" +
+	"\rreport_digest\x18\x06 \x01(\tH\x01R\freportDigest\x88\x01\x01\x12\x14\n" +
+	"\x05ready\x18\a \x01(\bR\x05ready\x123\n" +
+	"\amembers\x18\b \x03(\v2\x19.om.v1.ImportReportMemberR\amembersB\r\n" +
+	"\v_cluster_idB\x10\n" +
+	"\x0e_report_digest\"\xf4\x02\n" +
+	"\x12ImportReportMember\x12\x1b\n" +
+	"\tmember_id\x18\x01 \x01(\tR\bmemberId\x12\x12\n" +
+	"\x04host\x18\x02 \x01(\tR\x04host\x12 \n" +
+	"\frs_member_id\x18\x03 \x01(\x05R\n" +
+	"rsMemberId\x12\x1d\n" +
+	"\n" +
+	"is_arbiter\x18\x04 \x01(\bR\tisArbiter\x12\x1c\n" +
+	"\tmonitored\x18\x05 \x01(\bR\tmonitored\x12\x1c\n" +
+	"\anode_id\x18\x06 \x01(\tH\x00R\x06nodeId\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"service_id\x18\a \x01(\tH\x01R\tserviceId\x88\x01\x01\x12>\n" +
+	"\x0fagent_elevation\x18\b \x01(\x0e2\x15.om.v1.AgentElevationR\x0eagentElevation\x12\"\n" +
+	"\n" +
+	"agent_user\x18\t \x01(\tH\x02R\tagentUser\x88\x01\x01B\n" +
+	"\n" +
+	"\b_node_idB\r\n" +
+	"\v_service_idB\r\n" +
+	"\v_agent_user\"\x88\x01\n" +
 	"\rBootstrapStep\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x1b\n" +
@@ -5389,7 +9107,165 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\bsettings\x18\x01 \x03(\v2\x17.om.v1.InventorySettingR\bsettings\"A\n" +
 	"$DeleteInventoryConfigOverrideRequest\x12\x19\n" +
 	"\x03key\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x03key\"'\n" +
-	"%DeleteInventoryConfigOverrideResponse*_\n" +
+	"%DeleteInventoryConfigOverrideResponse\"\x84\x02\n" +
+	"\tOmSetting\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +
+	"\x05value\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x05value\x12.\n" +
+	"\x06source\x18\x03 \x01(\x0e2\x16.om.v1.OmSettingSourceR\x06source\x12!\n" +
+	"\fhas_override\x18\x04 \x01(\bR\vhasOverride\x12\x16\n" +
+	"\x06secret\x18\x05 \x01(\bR\x06secret\x12\x15\n" +
+	"\x06is_set\x18\x06 \x01(\bR\x05isSet\x12%\n" +
+	"\vdescription\x18\a \x01(\tH\x00R\vdescription\x88\x01\x01B\x0e\n" +
+	"\f_description\"z\n" +
+	"\x12GetSettingsRequest\x12\"\n" +
+	"\n" +
+	"cluster_id\x18\x01 \x01(\tH\x00R\tclusterId\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tH\x01R\tprojectId\x88\x01\x01B\r\n" +
+	"\v_cluster_idB\r\n" +
+	"\v_project_id\"C\n" +
+	"\x13GetSettingsResponse\x12,\n" +
+	"\bsettings\x18\x01 \x03(\v2\x10.om.v1.OmSettingR\bsettings\"\xae\x01\n" +
+	"\x15UpdateSettingsRequest\x12\"\n" +
+	"\n" +
+	"cluster_id\x18\x01 \x01(\tH\x00R\tclusterId\x88\x01\x01\x12/\n" +
+	"\x06values\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x06values\x12\"\n" +
+	"\n" +
+	"project_id\x18\x03 \x01(\tH\x01R\tprojectId\x88\x01\x01B\r\n" +
+	"\v_cluster_idB\r\n" +
+	"\v_project_id\"F\n" +
+	"\x16UpdateSettingsResponse\x12,\n" +
+	"\bsettings\x18\x01 \x03(\v2\x10.om.v1.OmSettingR\bsettings\"\x9f\x01\n" +
+	"\x1cDeleteSettingOverrideRequest\x12\"\n" +
+	"\n" +
+	"cluster_id\x18\x01 \x01(\tH\x00R\tclusterId\x88\x01\x01\x12\x19\n" +
+	"\x03key\x18\x02 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x03key\x12\"\n" +
+	"\n" +
+	"project_id\x18\x03 \x01(\tH\x01R\tprojectId\x88\x01\x01B\r\n" +
+	"\v_cluster_idB\r\n" +
+	"\v_project_id\"9\n" +
+	"\x1dDeleteSettingOverrideResponse\x12\x18\n" +
+	"\aremoved\x18\x01 \x01(\bR\aremoved\"s\n" +
+	"\tOmProject\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"is_default\x18\x03 \x01(\bR\tisDefault\x12#\n" +
+	"\rcluster_count\x18\x04 \x01(\x05R\fclusterCount\"\x15\n" +
+	"\x13ListProjectsRequest\"D\n" +
+	"\x14ListProjectsResponse\x12,\n" +
+	"\bprojects\x18\x01 \x03(\v2\x10.om.v1.OmProjectR\bprojects\";\n" +
+	"\x11GetProjectRequest\x12&\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tprojectId\"@\n" +
+	"\x12GetProjectResponse\x12*\n" +
+	"\aproject\x18\x01 \x01(\v2\x10.om.v1.OmProjectR\aproject\"3\n" +
+	"\x14CreateProjectRequest\x12\x1b\n" +
+	"\x04name\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x04name\"C\n" +
+	"\x15CreateProjectResponse\x12*\n" +
+	"\aproject\x18\x01 \x01(\v2\x10.om.v1.OmProjectR\aproject\"[\n" +
+	"\x14UpdateProjectRequest\x12&\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tprojectId\x12\x1b\n" +
+	"\x04name\x18\x02 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x04name\"C\n" +
+	"\x15UpdateProjectResponse\x12*\n" +
+	"\aproject\x18\x01 \x01(\v2\x10.om.v1.OmProjectR\aproject\">\n" +
+	"\x14DeleteProjectRequest\x12&\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\tprojectId\"\x17\n" +
+	"\x15DeleteProjectResponse\"\xd3\a\n" +
+	"\tOperation\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12!\n" +
+	"\fkind_version\x18\x03 \x01(\x05R\vkindVersion\x12\"\n" +
+	"\n" +
+	"cluster_id\x18\x04 \x01(\tH\x00R\tclusterId\x88\x01\x01\x123\n" +
+	"\x13parent_operation_id\x18\x05 \x01(\tH\x01R\x11parentOperationId\x88\x01\x01\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\tR\x06status\x12\x18\n" +
+	"\aversion\x18\a \x01(\x05R\aversion\x12'\n" +
+	"\x0fparams_revision\x18\b \x01(\x05R\x0eparamsRevision\x12\x18\n" +
+	"\atrigger\x18\t \x01(\tR\atrigger\x12(\n" +
+	"\rreport_digest\x18\n" +
+	" \x01(\tH\x02R\freportDigest\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"error_code\x18\v \x01(\tH\x03R\terrorCode\x88\x01\x01\x12&\n" +
+	"\fconfirmed_by\x18\f \x01(\tH\x04R\vconfirmedBy\x88\x01\x01\x12&\n" +
+	"\fcancelled_by\x18\r \x01(\tH\x05R\vcancelledBy\x88\x01\x01\x129\n" +
+	"\n" +
+	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"started_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12;\n" +
+	"\vfinished_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAt\x129\n" +
+	"\n" +
+	"not_before\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tnotBefore\x12;\n" +
+	"\vdeadline_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"deadlineAt\x12:\n" +
+	"\x0eresidual_hosts\x18\x13 \x03(\v2\x13.om.v1.ResidualHostR\rresidualHosts\x12-\n" +
+	"\x10bootstrap_run_id\x18\x14 \x01(\tH\x06R\x0ebootstrapRunId\x88\x01\x01B\r\n" +
+	"\v_cluster_idB\x16\n" +
+	"\x14_parent_operation_idB\x10\n" +
+	"\x0e_report_digestB\r\n" +
+	"\v_error_codeB\x0f\n" +
+	"\r_confirmed_byB\x0f\n" +
+	"\r_cancelled_byB\x13\n" +
+	"\x11_bootstrap_run_id\"U\n" +
+	"\fResidualHost\x12\x12\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\x121\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x19.om.v1.ResidualHostStatusR\x06status\"\x8e\x03\n" +
+	"\rOperationStep\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vtarget_kind\x18\x02 \x01(\tR\n" +
+	"targetKind\x12\x1b\n" +
+	"\ttarget_id\x18\x03 \x01(\tR\btargetId\x12\x14\n" +
+	"\x05phase\x18\x04 \x01(\tR\x05phase\x12\x12\n" +
+	"\x04step\x18\x05 \x01(\tR\x04step\x12\x18\n" +
+	"\aattempt\x18\x06 \x01(\x05R\aattempt\x12\x16\n" +
+	"\x06status\x18\a \x01(\tR\x06status\x12\x14\n" +
+	"\x05epoch\x18\b \x01(\x03R\x05epoch\x12+\n" +
+	"\x0ftask_history_id\x18\t \x01(\tH\x00R\rtaskHistoryId\x88\x01\x01\x12?\n" +
+	"\rdispatched_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\fdispatchedAt\x12;\n" +
+	"\vfinished_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAtB\x12\n" +
+	"\x10_task_history_id\"J\n" +
+	"\x15ListOperationsRequest\x12\"\n" +
+	"\n" +
+	"cluster_id\x18\x01 \x01(\tH\x00R\tclusterId\x88\x01\x01B\r\n" +
+	"\v_cluster_id\"J\n" +
+	"\x16ListOperationsResponse\x120\n" +
+	"\n" +
+	"operations\x18\x01 \x03(\v2\x10.om.v1.OperationR\n" +
+	"operations\"A\n" +
+	"\x13GetOperationRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\"r\n" +
+	"\x14GetOperationResponse\x12.\n" +
+	"\toperation\x18\x01 \x01(\v2\x10.om.v1.OperationR\toperation\x12*\n" +
+	"\x05steps\x18\x02 \x03(\v2\x14.om.v1.OperationStepR\x05steps\"\xa7\x01\n" +
+	"\x17ConfirmOperationRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\x12!\n" +
+	"\aversion\x18\x02 \x01(\x05B\a\xfaB\x04\x1a\x02(\x01R\aversion\x12*\n" +
+	"\x0econfirm_phrase\x18\x03 \x01(\tH\x00R\rconfirmPhrase\x88\x01\x01B\x11\n" +
+	"\x0f_confirm_phrase\"J\n" +
+	"\x18ConfirmOperationResponse\x12.\n" +
+	"\toperation\x18\x01 \x01(\v2\x10.om.v1.OperationR\toperation\"g\n" +
+	"\x16CancelOperationRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\x12!\n" +
+	"\aversion\x18\x02 \x01(\x05B\a\xfaB\x04\x1a\x02(\x01R\aversion\"I\n" +
+	"\x17CancelOperationResponse\x12.\n" +
+	"\toperation\x18\x01 \x01(\v2\x10.om.v1.OperationR\toperation\"g\n" +
+	"\x16ResumeOperationRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\x12!\n" +
+	"\aversion\x18\x02 \x01(\x05B\a\xfaB\x04\x1a\x02(\x01R\aversion\"I\n" +
+	"\x17ResumeOperationResponse\x12.\n" +
+	"\toperation\x18\x01 \x01(\v2\x10.om.v1.OperationR\toperation\"\xa7\x01\n" +
+	"\x17AbandonOperationRequest\x12*\n" +
+	"\foperation_id\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\voperationId\x12!\n" +
+	"\aversion\x18\x02 \x01(\x05B\a\xfaB\x04\x1a\x02(\x01R\aversion\x12*\n" +
+	"\x0econfirm_phrase\x18\x03 \x01(\tH\x00R\rconfirmPhrase\x88\x01\x01B\x11\n" +
+	"\x0f_confirm_phrase\"J\n" +
+	"\x18AbandonOperationResponse\x12.\n" +
+	"\toperation\x18\x01 \x01(\v2\x10.om.v1.OperationR\toperation*_\n" +
 	"\rServiceStatus\x12\x1e\n" +
 	"\x1aSERVICE_STATUS_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11SERVICE_STATUS_UP\x10\x01\x12\x17\n" +
@@ -5430,28 +9306,67 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x1aSETTING_RELOAD_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12SETTING_RELOAD_HOT\x10\x01\x12\x1e\n" +
 	"\x1aSETTING_RELOAD_NESTED_ONLY\x10\x02\x12\"\n" +
-	"\x1eSETTING_RELOAD_NOT_OVERRIDABLE\x10\x032\x87+\n" +
+	"\x1eSETTING_RELOAD_NOT_OVERRIDABLE\x10\x03*\xcc\x01\n" +
+	"\x0eAgentElevation\x12\x1f\n" +
+	"\x1bAGENT_ELEVATION_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14AGENT_ELEVATION_ROOT\x10\x01\x12\x1c\n" +
+	"\x18AGENT_ELEVATION_SUDO_ALL\x10\x02\x12 \n" +
+	"\x1cAGENT_ELEVATION_SUDO_LIMITED\x10\x03\x12%\n" +
+	"!AGENT_ELEVATION_NO_NEW_PRIVILEGES\x10\x04\x12\x18\n" +
+	"\x14AGENT_ELEVATION_NONE\x10\x05*\xaf\x01\n" +
+	"\x0fOmSettingSource\x12!\n" +
+	"\x1dOM_SETTING_SOURCE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19OM_SETTING_SOURCE_CLUSTER\x10\x01\x12\x1c\n" +
+	"\x18OM_SETTING_SOURCE_GLOBAL\x10\x02\x12\x1d\n" +
+	"\x19OM_SETTING_SOURCE_DEFAULT\x10\x03\x12\x1d\n" +
+	"\x19OM_SETTING_SOURCE_PROJECT\x10\x04*\xaa\x01\n" +
+	"\x12ResidualHostStatus\x12$\n" +
+	" RESIDUAL_HOST_STATUS_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cRESIDUAL_HOST_STATUS_REMOVED\x10\x01\x12$\n" +
+	" RESIDUAL_HOST_STATUS_NOT_REMOVED\x10\x02\x12&\n" +
+	"\"RESIDUAL_HOST_STATUS_STILL_RUNNING\x10\x032\xedd\n" +
 	"\tOmService\x12\x89\x02\n" +
 	"\vGetTopology\x12\x19.om.v1.GetTopologyRequest\x1a\x1a.om.v1.GetTopologyResponse\"\xc2\x01\x92A\xa7\x01\x12\x18Get the MongoDB topology\x1a\x8a\x01Returns every monitored MongoDB service, grouped by environment then cluster, with its identity, replica-set state, reachability and load.\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/om/topology\x12\xee\x01\n" +
 	"\x10ListTopologyRuns\x12\x1e.om.v1.ListTopologyRunsRequest\x1a\x1f.om.v1.ListTopologyRunsResponse\"\x98\x01\x92Ay\x12\x14List collection runs\x1aaReturns the recorded collection runs, newest first, with what each one saw and any errors it hit.\x82\xd3\xe4\x93\x02\x16\x12\x14/v1/om/topology/runs\x12\xf7\x01\n" +
 	"\x0eGetTopologyRun\x12\x1c.om.v1.GetTopologyRunRequest\x1a\x1d.om.v1.GetTopologyRunResponse\"\xa7\x01\x92A\x7f\x12\x14Get a collection run\x1agReturns one recorded collection run, with what it saw, how each source answered, and any errors it hit.\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/om/topology/runs/{run_id}\x12\x92\x02\n" +
 	"\x19TriggerTopologyCollection\x12'.om.v1.TriggerTopologyCollectionRequest\x1a(.om.v1.TriggerTopologyCollectionResponse\"\xa1\x01\x92Aw\x12\x18Trigger a collection run\x1a[Rebuilds the topology document from PMM inventory and VictoriaMetrics, and records the run.\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/om/topology/runs:collect\x12\xb5\x02\n" +
 	"\x12ListInventoryHosts\x12 .om.v1.ListInventoryHostsRequest\x1a!.om.v1.ListInventoryHostsResponse\"\xd9\x01\x92A\xb7\x01\x12\x14List inventory hosts\x1a\x9e\x01Returns every host the inventory app has a row for, whether or not a database was found on it, with the services on each and how current the observations are.\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/om/inventory/hosts\x12\xd2\x01\n" +
-	"\x10GetInventoryHost\x12\x1e.om.v1.GetInventoryHostRequest\x1a\x1f.om.v1.GetInventoryHostResponse\"}\x92AR\x12\x15Get an inventory host\x1a9Returns one host by PMM node ID, with the services on it.\x82\xd3\xe4\x93\x02\"\x12 /v1/om/inventory/hosts/{node_id}\x12\x9b\x02\n" +
-	"\x13DeleteInventoryHost\x12!.om.v1.DeleteInventoryHostRequest\x1a\".om.v1.DeleteInventoryHostResponse\"\xbc\x01\x92A\x90\x01\x12\x18Forget an inventory host\x1atRemoves a host and its services from the inventory, though a host PMM still knows about returns on the next refresh.\x82\xd3\xe4\x93\x02\"* /v1/om/inventory/hosts/{node_id}\x12\x8a\x02\n" +
+	"\x10GetInventoryHost\x12\x1e.om.v1.GetInventoryHostRequest\x1a\x1f.om.v1.GetInventoryHostResponse\"}\x92AR\x12\x15Get an inventory host\x1a9Returns one host by PMM node ID, with the services on it.\x82\xd3\xe4\x93\x02\"\x12 /v1/om/inventory/hosts/{node_id}\x12\x85\x03\n" +
+	"\x13DeleteInventoryHost\x12!.om.v1.DeleteInventoryHostRequest\x1a\".om.v1.DeleteInventoryHostResponse\"\xa6\x02\x92A\xfa\x01\x12\x18Forget an inventory host\x1a\xdd\x01Removes a host row and its services from the inventory app's estate. Not suppression: a host PMM still knows about comes back on the next refresh. For clearing rows left behind when a node was replaced and given a new ID.\x82\xd3\xe4\x93\x02\"* /v1/om/inventory/hosts/{node_id}\x12\x8a\x02\n" +
 	"\x15ListInventoryServices\x12#.om.v1.ListInventoryServicesRequest\x1a$.om.v1.ListInventoryServicesResponse\"\xa5\x01\x92A\x80\x01\x12\x17List inventory services\x1aeReturns every MongoDB service the inventory app has a row for, with what each last reported and when.\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/om/inventory/services\x12\xd1\x01\n" +
-	"\x13GetInventoryService\x12!.om.v1.GetInventoryServiceRequest\x1a\".om.v1.GetInventoryServiceResponse\"s\x92AB\x12\x18Get an inventory service\x1a&Returns one service by PMM service ID.\x82\xd3\xe4\x93\x02(\x12&/v1/om/inventory/services/{service_id}\x12\xa4\x02\n" +
-	"\x16DeleteInventoryService\x12$.om.v1.DeleteInventoryServiceRequest\x1a%.om.v1.DeleteInventoryServiceResponse\"\xbc\x01\x92A\x8a\x01\x12\x1bForget an inventory service\x1akRemoves one service from the inventory, though a service PMM still knows about returns on the next refresh.\x82\xd3\xe4\x93\x02(*&/v1/om/inventory/services/{service_id}\x12\xfc\x01\n" +
-	"\x11ListInventoryRuns\x12\x1f.om.v1.ListInventoryRunsRequest\x1a .om.v1.ListInventoryRunsResponse\"\xa3\x01\x92A\x82\x01\x12\x18List inventory refreshes\x1afReturns the inventory app's refresh history, newest first, separate from the topology collection runs.\x82\xd3\xe4\x93\x02\x17\x12\x15/v1/om/inventory/runs\x12\xdf\x01\n" +
-	"\x0fGetInventoryRun\x12\x1d.om.v1.GetInventoryRunRequest\x1a\x1e.om.v1.GetInventoryRunResponse\"\x8c\x01\x92Ac\x12\x18Get an inventory refresh\x1aGReturns one refresh by ID, with what it saw and which hosts it covered.\x82\xd3\xe4\x93\x02 \x12\x1e/v1/om/inventory/runs/{run_id}\x12\xbb\x02\n" +
-	"\x17TriggerInventoryRefresh\x12%.om.v1.TriggerInventoryRefreshRequest\x1a&.om.v1.TriggerInventoryRefreshResponse\"\xd0\x01\x92A\xa4\x01\x12\x15Refresh the inventory\x1a\x8a\x01Dispatches an on-host probe to every host, or only to node_ids, returning once accepted; 409 if another refresh already holds one of them.\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/om/inventory/runs:trigger\x12\xa9\x02\n" +
-	"\x14TriggerHostBootstrap\x12\".om.v1.TriggerHostBootstrapRequest\x1a#.om.v1.TriggerHostBootstrapResponse\"\xc7\x01\x92A\x98\x01\x12\x1cBootstrap one or three hosts\x1axPlans installing MongoDB on one or three hosts as one replica set monitored by PMM, and returns once the run is planned.\x82\xd3\xe4\x93\x02%:\x01*\" /v1/om/inventory/hosts:bootstrap\x12\xac\x02\n" +
-	"\x0fGetBootstrapRun\x12\x1d.om.v1.GetBootstrapRunRequest\x1a\x1e.om.v1.GetBootstrapRunResponse\"\xd9\x01\x92A\xa5\x01\x12\x1eGet a bootstrap run's progress\x1a\x82\x01Returns a bootstrap run's current status and each host's step-by-step progress, for polling a run started by TriggerHostBootstrap.\x82\xd3\xe4\x93\x02*\x12(/v1/om/inventory/bootstrap-runs/{run_id}\x12\x88\x02\n" +
-	"\x11ListBootstrapRuns\x12\x1f.om.v1.ListBootstrapRunsRequest\x1a .om.v1.ListBootstrapRunsResponse\"\xaf\x01\x92A\x84\x01\x12\x13List bootstrap runs\x1amReturns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.\x82\xd3\xe4\x93\x02!\x12\x1f/v1/om/inventory/bootstrap-runs\x12\xb4\x02\n" +
-	"\x12CancelBootstrapRun\x12 .om.v1.CancelBootstrapRunRequest\x1a!.om.v1.CancelBootstrapRunResponse\"\xd8\x01\x92A\x9d\x01\x12\x16Cancel a bootstrap run\x1a\x82\x01Asks a running bootstrap run to roll back every host, returning once the request is recorded; idempotent while the run is running.\x82\xd3\xe4\x93\x021\"//v1/om/inventory/bootstrap-runs/{run_id}:cancel\x12\x94\x02\n" +
-	"\x12GetInventoryConfig\x12 .om.v1.GetInventoryConfigRequest\x1a!.om.v1.GetInventoryConfigResponse\"\xb8\x01\x92A\x95\x01\x12\x1fGet the inventory configuration\x1arReturns every configuration field of the inventory app, its effective value, and whether an override is in effect.\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/om/inventory/config\x12\xaa\x02\n" +
-	"\x15UpdateInventoryConfig\x12#.om.v1.UpdateInventoryConfigRequest\x1a$.om.v1.UpdateInventoryConfigResponse\"\xc5\x01\x92A\x9a\x01\x12\"Change the inventory configuration\x1atApplies a batch of runtime-changeable configuration fields atomically, so one invalid field rejects the whole batch.\x82\xd3\xe4\x93\x02!:\x06values\x1a\x17/v1/om/inventory/config\x12\xba\x02\n" +
-	"\x1dDeleteInventoryConfigOverride\x12+.om.v1.DeleteInventoryConfigOverrideRequest\x1a,.om.v1.DeleteInventoryConfigOverrideResponse\"\xbd\x01\x92A\x8a\x01\x12'Revert an inventory configuration field\x1a_Idempotently removes one field's override, returning it to the value the deployment configured.\x82\xd3\xe4\x93\x02)*'/v1/om/inventory/config/overrides/{key}Bp\n" +
+	"\x13GetInventoryService\x12!.om.v1.GetInventoryServiceRequest\x1a\".om.v1.GetInventoryServiceResponse\"s\x92AB\x12\x18Get an inventory service\x1a&Returns one service by PMM service ID.\x82\xd3\xe4\x93\x02(\x12&/v1/om/inventory/services/{service_id}\x12\xc3\x02\n" +
+	"\x16DeleteInventoryService\x12$.om.v1.DeleteInventoryServiceRequest\x1a%.om.v1.DeleteInventoryServiceResponse\"\xdb\x01\x92A\xa9\x01\x12\x1bForget an inventory service\x1a\x89\x01Removes one service row from the inventory app's estate. Not suppression: a service PMM still knows about comes back on the next refresh.\x82\xd3\xe4\x93\x02(*&/v1/om/inventory/services/{service_id}\x12\xb1\x02\n" +
+	"\x11ListInventoryRuns\x12\x1f.om.v1.ListInventoryRunsRequest\x1a .om.v1.ListInventoryRunsResponse\"\xd8\x01\x92A\xb7\x01\x12\x18List inventory refreshes\x1a\x9a\x01Returns the inventory app's refresh history, newest first. Distinct from /v1/om/topology/runs, which is PMM's own collection pass and never probes a host.\x82\xd3\xe4\x93\x02\x17\x12\x15/v1/om/inventory/runs\x12\xdf\x01\n" +
+	"\x0fGetInventoryRun\x12\x1d.om.v1.GetInventoryRunRequest\x1a\x1e.om.v1.GetInventoryRunResponse\"\x8c\x01\x92Ac\x12\x18Get an inventory refresh\x1aGReturns one refresh by ID, with what it saw and which hosts it covered.\x82\xd3\xe4\x93\x02 \x12\x1e/v1/om/inventory/runs/{run_id}\x12\xa1\x03\n" +
+	"\x17TriggerInventoryRefresh\x12%.om.v1.TriggerInventoryRefreshRequest\x1a&.om.v1.TriggerInventoryRefreshResponse\"\xb6\x02\x92A\x8a\x02\x12\x15Refresh the inventory\x1a\xf0\x01Dispatches an on-host probe per executor host and returns as soon as the refresh is accepted. Takes tens of seconds, unlike /v1/om/topology/runs. Pass node_ids to refresh only those hosts; 409 when another refresh already holds one of them.\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/om/inventory/runs:trigger\x12\xd1\x03\n" +
+	"\x14TriggerHostBootstrap\x12\".om.v1.TriggerHostBootstrapRequest\x1a#.om.v1.TriggerHostBootstrapResponse\"\xef\x02\x92A\xc0\x02\x12\"Bootstrap one or three hosts (PoC)\x1a\x99\x02Plans installing MongoDB on one or three hosts through the Nomad client and initializing them as one replica set, monitored by PMM once it comes up. PMM-15347 proof-of-concept scope only. Returns as soon as the run is planned; PMM's own stepper drives it forward in the background.\x82\xd3\xe4\x93\x02%:\x01*\" /v1/om/inventory/hosts:bootstrap\x12\xf9\x02\n" +
+	"\x0fGetBootstrapRun\x12\x1d.om.v1.GetBootstrapRunRequest\x1a\x1e.om.v1.GetBootstrapRunResponse\"\xa6\x02\x92A\xf2\x01\x12$Get a bootstrap run's progress (PoC)\x1a\xc9\x01Returns one bootstrap run's current status and every host's step-by-step progress, reconciled against its in-flight dispatches as of this call. Poll this to watch a run started by TriggerHostBootstrap.\x82\xd3\xe4\x93\x02*\x12(/v1/om/inventory/bootstrap-runs/{run_id}\x12\x8e\x02\n" +
+	"\x11ListBootstrapRuns\x12\x1f.om.v1.ListBootstrapRunsRequest\x1a .om.v1.ListBootstrapRunsResponse\"\xb5\x01\x92A\x8a\x01\x12\x19List bootstrap runs (PoC)\x1amReturns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.\x82\xd3\xe4\x93\x02!\x12\x1f/v1/om/inventory/bootstrap-runs\x12\x94\x03\n" +
+	"\x12CancelBootstrapRun\x12 .om.v1.CancelBootstrapRunRequest\x1a!.om.v1.CancelBootstrapRunResponse\"\xb8\x02\x92A\xfd\x01\x12\x1cCancel a bootstrap run (PoC)\x1a\xdc\x01Requests that a running bootstrap run stop and roll back every host. Returns as soon as the request is recorded; PMM's own stepper drives the rollback forward in the background. Idempotent while the run is still running.\x82\xd3\xe4\x93\x021\"//v1/om/inventory/bootstrap-runs/{run_id}:cancel\x12\x94\x02\n" +
+	"\x12GetInventoryConfig\x12 .om.v1.GetInventoryConfigRequest\x1a!.om.v1.GetInventoryConfigResponse\"\xb8\x01\x92A\x95\x01\x12\x1fGet the inventory configuration\x1arReturns every configuration field of the inventory app, its effective value, and whether an override is in effect.\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/om/inventory/config\x12\xd6\x02\n" +
+	"\x15UpdateInventoryConfig\x12#.om.v1.UpdateInventoryConfigRequest\x1a$.om.v1.UpdateInventoryConfigResponse\"\xf1\x01\x92A\xc6\x01\x12\"Change the inventory configuration\x1a\x9f\x01Applies a batch of configuration changes atomically: one invalid field rejects the whole batch and writes nothing. Only runtime-changeable fields are accepted.\x82\xd3\xe4\x93\x02!:\x06values\x1a\x17/v1/om/inventory/config\x12\xbe\x02\n" +
+	"\x1dDeleteInventoryConfigOverride\x12+.om.v1.DeleteInventoryConfigOverrideRequest\x1a,.om.v1.DeleteInventoryConfigOverrideResponse\"\xc1\x01\x92A\x8e\x01\x12'Revert an inventory configuration field\x1acRemoves the override for one field so it returns to whatever the deployment configured. Idempotent.\x82\xd3\xe4\x93\x02)*'/v1/om/inventory/config/overrides/{key}\x12\xb2\x02\n" +
+	"\vGetSettings\x12\x19.om.v1.GetSettingsRequest\x1a\x1a.om.v1.GetSettingsResponse\"\xeb\x01\x92A\xd0\x01\x12\x17Get Operations settings\x1a\xb4\x01Returns every Operations policy setting resolved for a scope: a cluster override, else the global value, else the registry default. A secret setting reports only whether it is set.\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/om/settings\x12\x85\x02\n" +
+	"\x0eUpdateSettings\x12\x1c.om.v1.UpdateSettingsRequest\x1a\x1d.om.v1.UpdateSettingsResponse\"\xb5\x01\x92A\x97\x01\x12\x1aChange Operations settings\x1ayApplies a batch of settings changes atomically for a scope: one invalid field rejects the whole batch and writes nothing.\x82\xd3\xe4\x93\x02\x14:\x01*\x1a\x0f/v1/om/settings\x12\x94\x02\n" +
+	"\x15DeleteSettingOverride\x12#.om.v1.DeleteSettingOverrideRequest\x1a$.om.v1.DeleteSettingOverrideResponse\"\xaf\x01\x92A\x84\x01\x12\x1cRevert an Operations setting\x1adRemoves a scope's override for one setting. Idempotent: removing an absent override changes nothing.\x82\xd3\xe4\x93\x02!*\x1f/v1/om/settings/overrides/{key}\x12\xab\x01\n" +
+	"\fListProjects\x12\x1a.om.v1.ListProjectsRequest\x1a\x1b.om.v1.ListProjectsResponse\"b\x92AH\x12\rList projects\x1a7Returns every live project with its live cluster count.\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/om/projects\x12\xab\x01\n" +
+	"\n" +
+	"GetProject\x12\x18.om.v1.GetProjectRequest\x1a\x19.om.v1.GetProjectResponse\"h\x92AA\x12\rGet a project\x1a0Returns one project with its live cluster count.\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/om/projects/{project_id}\x12\xca\x01\n" +
+	"\rCreateProject\x12\x1b.om.v1.CreateProjectRequest\x1a\x1c.om.v1.CreateProjectResponse\"~\x92Aa\x12\x10Create a project\x1aMCreates a project. The name must be non-blank and unique among live projects.\x82\xd3\xe4\x93\x02\x14:\x01*\"\x0f/v1/om/projects\x12\xa8\x01\n" +
+	"\rUpdateProject\x12\x1b.om.v1.UpdateProjectRequest\x1a\x1c.om.v1.UpdateProjectResponse\"\\\x92A2\x12\x10Rename a project\x1a\x1eChanges a live project's name.\x82\xd3\xe4\x93\x02!:\x01*\x1a\x1c/v1/om/projects/{project_id}\x12\x9f\x02\n" +
+	"\rDeleteProject\x12\x1b.om.v1.DeleteProjectRequest\x1a\x1c.om.v1.DeleteProjectResponse\"\xd2\x01\x92A\xaa\x01\x12\x10Delete a project\x1a\x95\x01Deletes a project that has no live clusters. The Default project cannot be deleted; a released cluster keeps its project but does not block deletion.\x82\xd3\xe4\x93\x02\x1e*\x1c/v1/om/projects/{project_id}\x12\x99\x02\n" +
+	"\x0eListOperations\x12\x1c.om.v1.ListOperationsRequest\x1a\x1d.om.v1.ListOperationsResponse\"\xc9\x01\x92A\xac\x01\x12\x0fList operations\x1a\x98\x01Returns the managed-cluster operations, newest first, with each one's lifecycle status and provenance. Pass cluster_id to scope the list to one cluster.\x82\xd3\xe4\x93\x02\x13\x12\x11/v1/om/operations\x12\xe1\x01\n" +
+	"\fGetOperation\x12\x1a.om.v1.GetOperationRequest\x1a\x1b.om.v1.GetOperationResponse\"\x97\x01\x92Al\x12\x10Get an operation\x1aXReturns one operation by ID, with its lifecycle status and every step it has dispatched.\x82\xd3\xe4\x93\x02\"\x12 /v1/om/operations/{operation_id}\x12\xc8\x02\n" +
+	"\x10ConfirmOperation\x12\x1e.om.v1.ConfirmOperationRequest\x1a\x1f.om.v1.ConfirmOperationResponse\"\xf2\x01\x92A\xbb\x01\x12\x14Confirm an operation\x1a\xa2\x01Releases an operation awaiting confirmation to run, binding the reviewed plan by version: a rescan or other change since the review moves nothing and returns 409.\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/om/operations/{operation_id}:confirm\x12\xc0\x02\n" +
+	"\x0fCancelOperation\x12\x1d.om.v1.CancelOperationRequest\x1a\x1e.om.v1.CancelOperationResponse\"\xed\x01\x92A\xb7\x01\x12\x13Cancel an operation\x1a\x9f\x01Cancels a pre-running operation outright, releasing its locks; a running operation whose kind allows it goes to cancelling for compensation. Fenced by version.\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/om/operations/{operation_id}:cancel\x12\xd9\x02\n" +
+	"\x0fResumeOperation\x12\x1d.om.v1.ResumeOperationRequest\x1a\x1e.om.v1.ResumeOperationResponse\"\x86\x02\x92A\xd0\x01\x12\x13Resume an operation\x1a\xb8\x01Returns a failed, resumable operation to running, keeping the locks it held and clearing the attention it raised. Refused when the kind's contract version has moved. Fenced by version.\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/om/operations/{operation_id}:resume\x12\xbb\x02\n" +
+	"\x10AbandonOperation\x12\x1e.om.v1.AbandonOperationRequest\x1a\x1f.om.v1.AbandonOperationResponse\"\xe5\x01\x92A\xae\x01\x12\x14Abandon an operation\x1a\x95\x01Resolves a failed operation that will not be resumed: releases its locks and clears the attention it raised, leaving it abandoned. Fenced by version.\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/om/operations/{operation_id}:abandon\x12\xd7\x03\n" +
+	"\x10TriggerUninstall\x12\x1e.om.v1.TriggerUninstallRequest\x1a\x1f.om.v1.TriggerUninstallResponse\"\x81\x03\x92A\xcc\x02\x12\x1bUninstall a managed cluster\x1a\xac\x02Records a checking uninstall operation that removes a managed cluster PMM installed: it stops the members and deletes the packages, data and config PMM put on each host. Returns as soon as the operation is recorded; the operator confirms it before any host is touched. Poll GetOperation for progress.\x82\xd3\xe4\x93\x02+:\x01*\"&/v1/om/clusters/{cluster_id}:uninstall\x12\xeb\x03\n" +
+	"\x18ConfirmUninstallLivePlan\x12&.om.v1.ConfirmUninstallLivePlanRequest\x1a'.om.v1.ConfirmUninstallLivePlanResponse\"\xfd\x02\x92A\xbe\x02\x12*Adopt the live plan of a drifted uninstall\x1a\x8f\x02Re-seals an uninstall operation that readiness blocked on package drift to the hosts' live package sets, bumps its plan revision and returns it to checking so readiness re-runs. The operator still confirms the re-sealed plan before any host is touched. Fenced by version.\x82\xd3\xe4\x93\x025:\x01*\"0/v1/om/operations/{operation_id}:confirmLivePlan\x12\xe3\x03\n" +
+	"\x12GetUninstallReport\x12 .om.v1.GetUninstallReportRequest\x1a!.om.v1.GetUninstallReportResponse\"\x87\x03\x92A\xcb\x02\x12-Get an uninstall operation's readiness report\x1a\x99\x02Returns what an uninstall operation will remove -- the cluster, each member's host, the paths and packages the teardown deletes -- with each member's readiness, the confirm phrase and the reviewed report digest. The redacted review the operator confirms against; carries no secret.\x82\xd3\xe4\x93\x022\x120/v1/om/operations/{operation_id}/uninstallReport\x12\xc4\x03\n" +
+	"\x0fGetImportReport\x12\x1d.om.v1.GetImportReportRequest\x1a\x1e.om.v1.GetImportReportResponse\"\xf1\x02\x92A\xb8\x02\x12'Get an import operation's review report\x1a\x8c\x02Returns what an import will adopt -- the replica set, its members, and whether PMM already monitors each -- with the credential route, whether it is ready to confirm, and the reviewed report digest. The redacted review the operator confirms against; carries no secret.\x82\xd3\xe4\x93\x02/\x12-/v1/om/operations/{operation_id}/importReport\x12\x94\x04\n" +
+	"\rTriggerImport\x12\x1b.om.v1.TriggerImportRequest\x1a\x1c.om.v1.TriggerImportResponse\"\xc7\x03\x92A\xa2\x03\x12)Import a replica set as a managed cluster\x1a\xf4\x02Records a checking import operation that adopts an already-running replica set, from a seed MongoDB service PMM monitors, as a managed cluster. PMM restarts no member and changes no data; it scans the set, reports what it found, and -- once the operator confirms -- creates its automation user. Returns as soon as the operation is recorded. Poll GetOperation for progress.\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/om/clusters:import\x12\xb6\x04\n" +
+	"\x0eTriggerRelease\x12\x1c.om.v1.TriggerReleaseRequest\x1a\x1d.om.v1.TriggerReleaseResponse\"\xe6\x03\x92A\xb3\x03\x12\x19Release a managed cluster\x1a\x95\x03Records a checking release operation that stops PMM managing a cluster and hands it back to monitored, undoing what PMM created to manage it: it drops PMM's automation user and deletes its stored secrets. It changes no data and restarts no member; the cluster keeps running. Returns as soon as the operation is recorded; the operator confirms it before anything is removed. Poll GetOperation for progress.\x82\xd3\xe4\x93\x02):\x01*\"$/v1/om/clusters/{cluster_id}:releaseBp\n" +
 	"\tcom.om.v1B\aOmProtoP\x01Z%github.com/percona/pmm/api/om/v1;omv1\xa2\x02\x03OXX\xaa\x02\x05Om.V1\xca\x02\x05Om\\V1\xe2\x02\x11Om\\V1\\GPBMetadata\xea\x02\x06Om::V1b\x06proto3"
 
 var (
@@ -5466,208 +9381,329 @@ func file_om_v1_om_proto_rawDescGZIP() []byte {
 	return file_om_v1_om_proto_rawDescData
 }
 
-var (
-	file_om_v1_om_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-	file_om_v1_om_proto_msgTypes  = make([]protoimpl.MessageInfo, 66)
-	file_om_v1_om_proto_goTypes   = []any{
-		ServiceStatus(0),                              // 0: om.v1.ServiceStatus
-		ProcessRole(0),                                // 1: om.v1.ProcessRole
-		RunStatus(0),                                  // 2: om.v1.RunStatus
-		SourceStatus(0),                               // 3: om.v1.SourceStatus
-		ClusterType(0),                                // 4: om.v1.ClusterType
-		ClusterHealth(0),                              // 5: om.v1.ClusterHealth
-		ExecutorResolution(0),                         // 6: om.v1.ExecutorResolution
-		SettingReload(0),                              // 7: om.v1.SettingReload
-		(*TopologyService)(nil),                       // 8: om.v1.TopologyService
-		(*Cluster)(nil),                               // 9: om.v1.Cluster
-		(*Environment)(nil),                           // 10: om.v1.Environment
-		(*Summary)(nil),                               // 11: om.v1.Summary
-		(*Snapshot)(nil),                              // 12: om.v1.Snapshot
-		(*GetTopologyRequest)(nil),                    // 13: om.v1.GetTopologyRequest
-		(*GetTopologyResponse)(nil),                   // 14: om.v1.GetTopologyResponse
-		(*TopologyRunCounts)(nil),                     // 15: om.v1.TopologyRunCounts
-		(*SourceReport)(nil),                          // 16: om.v1.SourceReport
-		(*TopologyRunError)(nil),                      // 17: om.v1.TopologyRunError
-		(*TopologyRun)(nil),                           // 18: om.v1.TopologyRun
-		(*GetTopologyRunRequest)(nil),                 // 19: om.v1.GetTopologyRunRequest
-		(*GetTopologyRunResponse)(nil),                // 20: om.v1.GetTopologyRunResponse
-		(*ListTopologyRunsRequest)(nil),               // 21: om.v1.ListTopologyRunsRequest
-		(*ListTopologyRunsResponse)(nil),              // 22: om.v1.ListTopologyRunsResponse
-		(*TriggerTopologyCollectionRequest)(nil),      // 23: om.v1.TriggerTopologyCollectionRequest
-		(*TriggerTopologyCollectionResponse)(nil),     // 24: om.v1.TriggerTopologyCollectionResponse
-		(*InventoryExecutor)(nil),                     // 25: om.v1.InventoryExecutor
-		(*UnregisteredMongod)(nil),                    // 26: om.v1.UnregisteredMongod
-		(*InventoryFreshness)(nil),                    // 27: om.v1.InventoryFreshness
-		(*InventoryService)(nil),                      // 28: om.v1.InventoryService
-		(*InventoryHost)(nil),                         // 29: om.v1.InventoryHost
-		(*InventoryRunCounts)(nil),                    // 30: om.v1.InventoryRunCounts
-		(*InventoryRunEntityService)(nil),             // 31: om.v1.InventoryRunEntityService
-		(*InventoryRunEntity)(nil),                    // 32: om.v1.InventoryRunEntity
-		(*InventoryRun)(nil),                          // 33: om.v1.InventoryRun
-		(*InventoryRunFailingNode)(nil),               // 34: om.v1.InventoryRunFailingNode
-		(*InventorySetting)(nil),                      // 35: om.v1.InventorySetting
-		(*ListInventoryHostsRequest)(nil),             // 36: om.v1.ListInventoryHostsRequest
-		(*ListInventoryHostsResponse)(nil),            // 37: om.v1.ListInventoryHostsResponse
-		(*GetInventoryHostRequest)(nil),               // 38: om.v1.GetInventoryHostRequest
-		(*GetInventoryHostResponse)(nil),              // 39: om.v1.GetInventoryHostResponse
-		(*DeleteInventoryHostRequest)(nil),            // 40: om.v1.DeleteInventoryHostRequest
-		(*DeleteInventoryHostResponse)(nil),           // 41: om.v1.DeleteInventoryHostResponse
-		(*ListInventoryServicesRequest)(nil),          // 42: om.v1.ListInventoryServicesRequest
-		(*ListInventoryServicesResponse)(nil),         // 43: om.v1.ListInventoryServicesResponse
-		(*GetInventoryServiceRequest)(nil),            // 44: om.v1.GetInventoryServiceRequest
-		(*GetInventoryServiceResponse)(nil),           // 45: om.v1.GetInventoryServiceResponse
-		(*DeleteInventoryServiceRequest)(nil),         // 46: om.v1.DeleteInventoryServiceRequest
-		(*DeleteInventoryServiceResponse)(nil),        // 47: om.v1.DeleteInventoryServiceResponse
-		(*ListInventoryRunsRequest)(nil),              // 48: om.v1.ListInventoryRunsRequest
-		(*ListInventoryRunsResponse)(nil),             // 49: om.v1.ListInventoryRunsResponse
-		(*GetInventoryRunRequest)(nil),                // 50: om.v1.GetInventoryRunRequest
-		(*GetInventoryRunResponse)(nil),               // 51: om.v1.GetInventoryRunResponse
-		(*TriggerInventoryRefreshRequest)(nil),        // 52: om.v1.TriggerInventoryRefreshRequest
-		(*TriggerInventoryRefreshResponse)(nil),       // 53: om.v1.TriggerInventoryRefreshResponse
-		(*TriggerHostBootstrapRequest)(nil),           // 54: om.v1.TriggerHostBootstrapRequest
-		(*BootstrapMemberConfig)(nil),                 // 55: om.v1.BootstrapMemberConfig
-		(*TriggerHostBootstrapResponse)(nil),          // 56: om.v1.TriggerHostBootstrapResponse
-		(*BootstrapStep)(nil),                         // 57: om.v1.BootstrapStep
-		(*BootstrapHost)(nil),                         // 58: om.v1.BootstrapHost
-		(*GetBootstrapRunRequest)(nil),                // 59: om.v1.GetBootstrapRunRequest
-		(*GetBootstrapRunResponse)(nil),               // 60: om.v1.GetBootstrapRunResponse
-		(*CancelBootstrapRunRequest)(nil),             // 61: om.v1.CancelBootstrapRunRequest
-		(*CancelBootstrapRunResponse)(nil),            // 62: om.v1.CancelBootstrapRunResponse
-		(*ListBootstrapRunsRequest)(nil),              // 63: om.v1.ListBootstrapRunsRequest
-		(*ListBootstrapRunsResponse)(nil),             // 64: om.v1.ListBootstrapRunsResponse
-		(*GetInventoryConfigRequest)(nil),             // 65: om.v1.GetInventoryConfigRequest
-		(*GetInventoryConfigResponse)(nil),            // 66: om.v1.GetInventoryConfigResponse
-		(*UpdateInventoryConfigRequest)(nil),          // 67: om.v1.UpdateInventoryConfigRequest
-		(*UpdateInventoryConfigResponse)(nil),         // 68: om.v1.UpdateInventoryConfigResponse
-		(*DeleteInventoryConfigOverrideRequest)(nil),  // 69: om.v1.DeleteInventoryConfigOverrideRequest
-		(*DeleteInventoryConfigOverrideResponse)(nil), // 70: om.v1.DeleteInventoryConfigOverrideResponse
-		nil,                           // 71: om.v1.Summary.ProcessRoleCountsEntry
-		nil,                           // 72: om.v1.SourceReport.DetailEntry
-		nil,                           // 73: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
-		(*timestamppb.Timestamp)(nil), // 74: google.protobuf.Timestamp
-		(*structpb.Struct)(nil),       // 75: google.protobuf.Struct
-		(*structpb.Value)(nil),        // 76: google.protobuf.Value
-	}
-)
-
+var file_om_v1_om_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
+var file_om_v1_om_proto_msgTypes = make([]protoimpl.MessageInfo, 115)
+var file_om_v1_om_proto_goTypes = []any{
+	(ServiceStatus)(0),                            // 0: om.v1.ServiceStatus
+	(ProcessRole)(0),                              // 1: om.v1.ProcessRole
+	(RunStatus)(0),                                // 2: om.v1.RunStatus
+	(SourceStatus)(0),                             // 3: om.v1.SourceStatus
+	(ClusterType)(0),                              // 4: om.v1.ClusterType
+	(ClusterHealth)(0),                            // 5: om.v1.ClusterHealth
+	(ExecutorResolution)(0),                       // 6: om.v1.ExecutorResolution
+	(SettingReload)(0),                            // 7: om.v1.SettingReload
+	(AgentElevation)(0),                           // 8: om.v1.AgentElevation
+	(OmSettingSource)(0),                          // 9: om.v1.OmSettingSource
+	(ResidualHostStatus)(0),                       // 10: om.v1.ResidualHostStatus
+	(*TopologyService)(nil),                       // 11: om.v1.TopologyService
+	(*Cluster)(nil),                               // 12: om.v1.Cluster
+	(*Environment)(nil),                           // 13: om.v1.Environment
+	(*Summary)(nil),                               // 14: om.v1.Summary
+	(*Snapshot)(nil),                              // 15: om.v1.Snapshot
+	(*GetTopologyRequest)(nil),                    // 16: om.v1.GetTopologyRequest
+	(*GetTopologyResponse)(nil),                   // 17: om.v1.GetTopologyResponse
+	(*TopologyRunCounts)(nil),                     // 18: om.v1.TopologyRunCounts
+	(*SourceReport)(nil),                          // 19: om.v1.SourceReport
+	(*TopologyRunError)(nil),                      // 20: om.v1.TopologyRunError
+	(*TopologyRun)(nil),                           // 21: om.v1.TopologyRun
+	(*GetTopologyRunRequest)(nil),                 // 22: om.v1.GetTopologyRunRequest
+	(*GetTopologyRunResponse)(nil),                // 23: om.v1.GetTopologyRunResponse
+	(*ListTopologyRunsRequest)(nil),               // 24: om.v1.ListTopologyRunsRequest
+	(*ListTopologyRunsResponse)(nil),              // 25: om.v1.ListTopologyRunsResponse
+	(*TriggerTopologyCollectionRequest)(nil),      // 26: om.v1.TriggerTopologyCollectionRequest
+	(*TriggerTopologyCollectionResponse)(nil),     // 27: om.v1.TriggerTopologyCollectionResponse
+	(*InventoryExecutor)(nil),                     // 28: om.v1.InventoryExecutor
+	(*UnregisteredMongod)(nil),                    // 29: om.v1.UnregisteredMongod
+	(*InventoryFreshness)(nil),                    // 30: om.v1.InventoryFreshness
+	(*InventoryService)(nil),                      // 31: om.v1.InventoryService
+	(*InventoryHost)(nil),                         // 32: om.v1.InventoryHost
+	(*InventoryRunCounts)(nil),                    // 33: om.v1.InventoryRunCounts
+	(*InventoryRunEntityService)(nil),             // 34: om.v1.InventoryRunEntityService
+	(*InventoryRunEntity)(nil),                    // 35: om.v1.InventoryRunEntity
+	(*InventoryRun)(nil),                          // 36: om.v1.InventoryRun
+	(*InventoryRunFailingNode)(nil),               // 37: om.v1.InventoryRunFailingNode
+	(*InventorySetting)(nil),                      // 38: om.v1.InventorySetting
+	(*ListInventoryHostsRequest)(nil),             // 39: om.v1.ListInventoryHostsRequest
+	(*ListInventoryHostsResponse)(nil),            // 40: om.v1.ListInventoryHostsResponse
+	(*GetInventoryHostRequest)(nil),               // 41: om.v1.GetInventoryHostRequest
+	(*GetInventoryHostResponse)(nil),              // 42: om.v1.GetInventoryHostResponse
+	(*DeleteInventoryHostRequest)(nil),            // 43: om.v1.DeleteInventoryHostRequest
+	(*DeleteInventoryHostResponse)(nil),           // 44: om.v1.DeleteInventoryHostResponse
+	(*ListInventoryServicesRequest)(nil),          // 45: om.v1.ListInventoryServicesRequest
+	(*ListInventoryServicesResponse)(nil),         // 46: om.v1.ListInventoryServicesResponse
+	(*GetInventoryServiceRequest)(nil),            // 47: om.v1.GetInventoryServiceRequest
+	(*GetInventoryServiceResponse)(nil),           // 48: om.v1.GetInventoryServiceResponse
+	(*DeleteInventoryServiceRequest)(nil),         // 49: om.v1.DeleteInventoryServiceRequest
+	(*DeleteInventoryServiceResponse)(nil),        // 50: om.v1.DeleteInventoryServiceResponse
+	(*ListInventoryRunsRequest)(nil),              // 51: om.v1.ListInventoryRunsRequest
+	(*ListInventoryRunsResponse)(nil),             // 52: om.v1.ListInventoryRunsResponse
+	(*GetInventoryRunRequest)(nil),                // 53: om.v1.GetInventoryRunRequest
+	(*GetInventoryRunResponse)(nil),               // 54: om.v1.GetInventoryRunResponse
+	(*TriggerInventoryRefreshRequest)(nil),        // 55: om.v1.TriggerInventoryRefreshRequest
+	(*TriggerInventoryRefreshResponse)(nil),       // 56: om.v1.TriggerInventoryRefreshResponse
+	(*TriggerHostBootstrapRequest)(nil),           // 57: om.v1.TriggerHostBootstrapRequest
+	(*BootstrapMemberConfig)(nil),                 // 58: om.v1.BootstrapMemberConfig
+	(*TriggerHostBootstrapResponse)(nil),          // 59: om.v1.TriggerHostBootstrapResponse
+	(*TriggerUninstallRequest)(nil),               // 60: om.v1.TriggerUninstallRequest
+	(*TriggerUninstallResponse)(nil),              // 61: om.v1.TriggerUninstallResponse
+	(*TriggerImportRequest)(nil),                  // 62: om.v1.TriggerImportRequest
+	(*TriggerImportResponse)(nil),                 // 63: om.v1.TriggerImportResponse
+	(*TriggerReleaseRequest)(nil),                 // 64: om.v1.TriggerReleaseRequest
+	(*TriggerReleaseResponse)(nil),                // 65: om.v1.TriggerReleaseResponse
+	(*ConfirmUninstallLivePlanRequest)(nil),       // 66: om.v1.ConfirmUninstallLivePlanRequest
+	(*ConfirmUninstallLivePlanResponse)(nil),      // 67: om.v1.ConfirmUninstallLivePlanResponse
+	(*GetUninstallReportRequest)(nil),             // 68: om.v1.GetUninstallReportRequest
+	(*GetUninstallReportResponse)(nil),            // 69: om.v1.GetUninstallReportResponse
+	(*UninstallReport)(nil),                       // 70: om.v1.UninstallReport
+	(*UninstallReportMember)(nil),                 // 71: om.v1.UninstallReportMember
+	(*GetImportReportRequest)(nil),                // 72: om.v1.GetImportReportRequest
+	(*GetImportReportResponse)(nil),               // 73: om.v1.GetImportReportResponse
+	(*ImportReport)(nil),                          // 74: om.v1.ImportReport
+	(*ImportReportMember)(nil),                    // 75: om.v1.ImportReportMember
+	(*BootstrapStep)(nil),                         // 76: om.v1.BootstrapStep
+	(*BootstrapHost)(nil),                         // 77: om.v1.BootstrapHost
+	(*GetBootstrapRunRequest)(nil),                // 78: om.v1.GetBootstrapRunRequest
+	(*GetBootstrapRunResponse)(nil),               // 79: om.v1.GetBootstrapRunResponse
+	(*CancelBootstrapRunRequest)(nil),             // 80: om.v1.CancelBootstrapRunRequest
+	(*CancelBootstrapRunResponse)(nil),            // 81: om.v1.CancelBootstrapRunResponse
+	(*ListBootstrapRunsRequest)(nil),              // 82: om.v1.ListBootstrapRunsRequest
+	(*ListBootstrapRunsResponse)(nil),             // 83: om.v1.ListBootstrapRunsResponse
+	(*GetInventoryConfigRequest)(nil),             // 84: om.v1.GetInventoryConfigRequest
+	(*GetInventoryConfigResponse)(nil),            // 85: om.v1.GetInventoryConfigResponse
+	(*UpdateInventoryConfigRequest)(nil),          // 86: om.v1.UpdateInventoryConfigRequest
+	(*UpdateInventoryConfigResponse)(nil),         // 87: om.v1.UpdateInventoryConfigResponse
+	(*DeleteInventoryConfigOverrideRequest)(nil),  // 88: om.v1.DeleteInventoryConfigOverrideRequest
+	(*DeleteInventoryConfigOverrideResponse)(nil), // 89: om.v1.DeleteInventoryConfigOverrideResponse
+	(*OmSetting)(nil),                             // 90: om.v1.OmSetting
+	(*GetSettingsRequest)(nil),                    // 91: om.v1.GetSettingsRequest
+	(*GetSettingsResponse)(nil),                   // 92: om.v1.GetSettingsResponse
+	(*UpdateSettingsRequest)(nil),                 // 93: om.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil),                // 94: om.v1.UpdateSettingsResponse
+	(*DeleteSettingOverrideRequest)(nil),          // 95: om.v1.DeleteSettingOverrideRequest
+	(*DeleteSettingOverrideResponse)(nil),         // 96: om.v1.DeleteSettingOverrideResponse
+	(*OmProject)(nil),                             // 97: om.v1.OmProject
+	(*ListProjectsRequest)(nil),                   // 98: om.v1.ListProjectsRequest
+	(*ListProjectsResponse)(nil),                  // 99: om.v1.ListProjectsResponse
+	(*GetProjectRequest)(nil),                     // 100: om.v1.GetProjectRequest
+	(*GetProjectResponse)(nil),                    // 101: om.v1.GetProjectResponse
+	(*CreateProjectRequest)(nil),                  // 102: om.v1.CreateProjectRequest
+	(*CreateProjectResponse)(nil),                 // 103: om.v1.CreateProjectResponse
+	(*UpdateProjectRequest)(nil),                  // 104: om.v1.UpdateProjectRequest
+	(*UpdateProjectResponse)(nil),                 // 105: om.v1.UpdateProjectResponse
+	(*DeleteProjectRequest)(nil),                  // 106: om.v1.DeleteProjectRequest
+	(*DeleteProjectResponse)(nil),                 // 107: om.v1.DeleteProjectResponse
+	(*Operation)(nil),                             // 108: om.v1.Operation
+	(*ResidualHost)(nil),                          // 109: om.v1.ResidualHost
+	(*OperationStep)(nil),                         // 110: om.v1.OperationStep
+	(*ListOperationsRequest)(nil),                 // 111: om.v1.ListOperationsRequest
+	(*ListOperationsResponse)(nil),                // 112: om.v1.ListOperationsResponse
+	(*GetOperationRequest)(nil),                   // 113: om.v1.GetOperationRequest
+	(*GetOperationResponse)(nil),                  // 114: om.v1.GetOperationResponse
+	(*ConfirmOperationRequest)(nil),               // 115: om.v1.ConfirmOperationRequest
+	(*ConfirmOperationResponse)(nil),              // 116: om.v1.ConfirmOperationResponse
+	(*CancelOperationRequest)(nil),                // 117: om.v1.CancelOperationRequest
+	(*CancelOperationResponse)(nil),               // 118: om.v1.CancelOperationResponse
+	(*ResumeOperationRequest)(nil),                // 119: om.v1.ResumeOperationRequest
+	(*ResumeOperationResponse)(nil),               // 120: om.v1.ResumeOperationResponse
+	(*AbandonOperationRequest)(nil),               // 121: om.v1.AbandonOperationRequest
+	(*AbandonOperationResponse)(nil),              // 122: om.v1.AbandonOperationResponse
+	nil,                                           // 123: om.v1.Summary.ProcessRoleCountsEntry
+	nil,                                           // 124: om.v1.SourceReport.DetailEntry
+	nil,                                           // 125: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
+	(*timestamppb.Timestamp)(nil),                 // 126: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                       // 127: google.protobuf.Struct
+	(*structpb.Value)(nil),                        // 128: google.protobuf.Value
+}
 var file_om_v1_om_proto_depIdxs = []int32{
-	0,  // 0: om.v1.TopologyService.status:type_name -> om.v1.ServiceStatus
-	1,  // 1: om.v1.TopologyService.process_role:type_name -> om.v1.ProcessRole
-	74, // 2: om.v1.TopologyService.observed_at:type_name -> google.protobuf.Timestamp
-	74, // 3: om.v1.TopologyService.last_up_at:type_name -> google.protobuf.Timestamp
-	8,  // 4: om.v1.Cluster.services:type_name -> om.v1.TopologyService
-	4,  // 5: om.v1.Cluster.type:type_name -> om.v1.ClusterType
-	5,  // 6: om.v1.Cluster.health:type_name -> om.v1.ClusterHealth
-	9,  // 7: om.v1.Environment.clusters:type_name -> om.v1.Cluster
-	71, // 8: om.v1.Summary.process_role_counts:type_name -> om.v1.Summary.ProcessRoleCountsEntry
-	74, // 9: om.v1.Snapshot.generated_at:type_name -> google.protobuf.Timestamp
-	74, // 10: om.v1.Snapshot.observed_at:type_name -> google.protobuf.Timestamp
-	12, // 11: om.v1.GetTopologyResponse.snapshot:type_name -> om.v1.Snapshot
-	11, // 12: om.v1.GetTopologyResponse.summary:type_name -> om.v1.Summary
-	10, // 13: om.v1.GetTopologyResponse.environments:type_name -> om.v1.Environment
-	3,  // 14: om.v1.SourceReport.status:type_name -> om.v1.SourceStatus
-	72, // 15: om.v1.SourceReport.detail:type_name -> om.v1.SourceReport.DetailEntry
-	2,  // 16: om.v1.TopologyRun.status:type_name -> om.v1.RunStatus
-	74, // 17: om.v1.TopologyRun.start_time:type_name -> google.protobuf.Timestamp
-	74, // 18: om.v1.TopologyRun.end_time:type_name -> google.protobuf.Timestamp
-	15, // 19: om.v1.TopologyRun.counts:type_name -> om.v1.TopologyRunCounts
-	17, // 20: om.v1.TopologyRun.errors:type_name -> om.v1.TopologyRunError
-	16, // 21: om.v1.TopologyRun.sources:type_name -> om.v1.SourceReport
-	18, // 22: om.v1.GetTopologyRunResponse.run:type_name -> om.v1.TopologyRun
-	18, // 23: om.v1.ListTopologyRunsResponse.runs:type_name -> om.v1.TopologyRun
-	2,  // 24: om.v1.TriggerTopologyCollectionResponse.status:type_name -> om.v1.RunStatus
-	74, // 25: om.v1.TriggerTopologyCollectionResponse.start_time:type_name -> google.protobuf.Timestamp
-	74, // 26: om.v1.InventoryFreshness.first_seen_at:type_name -> google.protobuf.Timestamp
-	74, // 27: om.v1.InventoryFreshness.last_attempt_at:type_name -> google.protobuf.Timestamp
-	74, // 28: om.v1.InventoryFreshness.last_success_at:type_name -> google.protobuf.Timestamp
-	74, // 29: om.v1.InventoryFreshness.failing_since:type_name -> google.protobuf.Timestamp
-	75, // 30: om.v1.InventoryService.observed:type_name -> google.protobuf.Struct
-	27, // 31: om.v1.InventoryService.freshness:type_name -> om.v1.InventoryFreshness
-	25, // 32: om.v1.InventoryHost.executor:type_name -> om.v1.InventoryExecutor
-	26, // 33: om.v1.InventoryHost.unregistered_mongods:type_name -> om.v1.UnregisteredMongod
-	75, // 34: om.v1.InventoryHost.observed:type_name -> google.protobuf.Struct
-	27, // 35: om.v1.InventoryHost.freshness:type_name -> om.v1.InventoryFreshness
-	28, // 36: om.v1.InventoryHost.services:type_name -> om.v1.InventoryService
-	6,  // 37: om.v1.InventoryRunEntity.resolution:type_name -> om.v1.ExecutorResolution
-	31, // 38: om.v1.InventoryRunEntity.services:type_name -> om.v1.InventoryRunEntityService
-	2,  // 39: om.v1.InventoryRun.status:type_name -> om.v1.RunStatus
-	74, // 40: om.v1.InventoryRun.start_time:type_name -> google.protobuf.Timestamp
-	74, // 41: om.v1.InventoryRun.end_time:type_name -> google.protobuf.Timestamp
-	30, // 42: om.v1.InventoryRun.counts:type_name -> om.v1.InventoryRunCounts
-	34, // 43: om.v1.InventoryRun.failing_nodes:type_name -> om.v1.InventoryRunFailingNode
-	76, // 44: om.v1.InventorySetting.value:type_name -> google.protobuf.Value
-	76, // 45: om.v1.InventorySetting.default_value:type_name -> google.protobuf.Value
-	7,  // 46: om.v1.InventorySetting.reload:type_name -> om.v1.SettingReload
-	29, // 47: om.v1.ListInventoryHostsResponse.hosts:type_name -> om.v1.InventoryHost
-	29, // 48: om.v1.GetInventoryHostResponse.host:type_name -> om.v1.InventoryHost
-	28, // 49: om.v1.ListInventoryServicesResponse.services:type_name -> om.v1.InventoryService
-	28, // 50: om.v1.GetInventoryServiceResponse.service:type_name -> om.v1.InventoryService
-	74, // 51: om.v1.ListInventoryRunsRequest.since:type_name -> google.protobuf.Timestamp
-	74, // 52: om.v1.ListInventoryRunsRequest.until:type_name -> google.protobuf.Timestamp
-	33, // 53: om.v1.ListInventoryRunsResponse.runs:type_name -> om.v1.InventoryRun
-	33, // 54: om.v1.GetInventoryRunResponse.run:type_name -> om.v1.InventoryRun
-	32, // 55: om.v1.GetInventoryRunResponse.entities:type_name -> om.v1.InventoryRunEntity
-	2,  // 56: om.v1.TriggerInventoryRefreshResponse.status:type_name -> om.v1.RunStatus
-	74, // 57: om.v1.TriggerInventoryRefreshResponse.start_time:type_name -> google.protobuf.Timestamp
-	73, // 58: om.v1.TriggerHostBootstrapRequest.member_configs:type_name -> om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
-	57, // 59: om.v1.BootstrapHost.steps:type_name -> om.v1.BootstrapStep
-	57, // 60: om.v1.BootstrapHost.rollback_steps:type_name -> om.v1.BootstrapStep
-	57, // 61: om.v1.BootstrapHost.finalize_steps:type_name -> om.v1.BootstrapStep
-	58, // 62: om.v1.GetBootstrapRunResponse.hosts:type_name -> om.v1.BootstrapHost
-	57, // 63: om.v1.GetBootstrapRunResponse.run_steps:type_name -> om.v1.BootstrapStep
-	74, // 64: om.v1.GetBootstrapRunResponse.started_at:type_name -> google.protobuf.Timestamp
-	74, // 65: om.v1.GetBootstrapRunResponse.finished_at:type_name -> google.protobuf.Timestamp
-	60, // 66: om.v1.CancelBootstrapRunResponse.run:type_name -> om.v1.GetBootstrapRunResponse
-	60, // 67: om.v1.ListBootstrapRunsResponse.runs:type_name -> om.v1.GetBootstrapRunResponse
-	35, // 68: om.v1.GetInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
-	75, // 69: om.v1.UpdateInventoryConfigRequest.values:type_name -> google.protobuf.Struct
-	35, // 70: om.v1.UpdateInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
-	55, // 71: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry.value:type_name -> om.v1.BootstrapMemberConfig
-	13, // 72: om.v1.OmService.GetTopology:input_type -> om.v1.GetTopologyRequest
-	21, // 73: om.v1.OmService.ListTopologyRuns:input_type -> om.v1.ListTopologyRunsRequest
-	19, // 74: om.v1.OmService.GetTopologyRun:input_type -> om.v1.GetTopologyRunRequest
-	23, // 75: om.v1.OmService.TriggerTopologyCollection:input_type -> om.v1.TriggerTopologyCollectionRequest
-	36, // 76: om.v1.OmService.ListInventoryHosts:input_type -> om.v1.ListInventoryHostsRequest
-	38, // 77: om.v1.OmService.GetInventoryHost:input_type -> om.v1.GetInventoryHostRequest
-	40, // 78: om.v1.OmService.DeleteInventoryHost:input_type -> om.v1.DeleteInventoryHostRequest
-	42, // 79: om.v1.OmService.ListInventoryServices:input_type -> om.v1.ListInventoryServicesRequest
-	44, // 80: om.v1.OmService.GetInventoryService:input_type -> om.v1.GetInventoryServiceRequest
-	46, // 81: om.v1.OmService.DeleteInventoryService:input_type -> om.v1.DeleteInventoryServiceRequest
-	48, // 82: om.v1.OmService.ListInventoryRuns:input_type -> om.v1.ListInventoryRunsRequest
-	50, // 83: om.v1.OmService.GetInventoryRun:input_type -> om.v1.GetInventoryRunRequest
-	52, // 84: om.v1.OmService.TriggerInventoryRefresh:input_type -> om.v1.TriggerInventoryRefreshRequest
-	54, // 85: om.v1.OmService.TriggerHostBootstrap:input_type -> om.v1.TriggerHostBootstrapRequest
-	59, // 86: om.v1.OmService.GetBootstrapRun:input_type -> om.v1.GetBootstrapRunRequest
-	63, // 87: om.v1.OmService.ListBootstrapRuns:input_type -> om.v1.ListBootstrapRunsRequest
-	61, // 88: om.v1.OmService.CancelBootstrapRun:input_type -> om.v1.CancelBootstrapRunRequest
-	65, // 89: om.v1.OmService.GetInventoryConfig:input_type -> om.v1.GetInventoryConfigRequest
-	67, // 90: om.v1.OmService.UpdateInventoryConfig:input_type -> om.v1.UpdateInventoryConfigRequest
-	69, // 91: om.v1.OmService.DeleteInventoryConfigOverride:input_type -> om.v1.DeleteInventoryConfigOverrideRequest
-	14, // 92: om.v1.OmService.GetTopology:output_type -> om.v1.GetTopologyResponse
-	22, // 93: om.v1.OmService.ListTopologyRuns:output_type -> om.v1.ListTopologyRunsResponse
-	20, // 94: om.v1.OmService.GetTopologyRun:output_type -> om.v1.GetTopologyRunResponse
-	24, // 95: om.v1.OmService.TriggerTopologyCollection:output_type -> om.v1.TriggerTopologyCollectionResponse
-	37, // 96: om.v1.OmService.ListInventoryHosts:output_type -> om.v1.ListInventoryHostsResponse
-	39, // 97: om.v1.OmService.GetInventoryHost:output_type -> om.v1.GetInventoryHostResponse
-	41, // 98: om.v1.OmService.DeleteInventoryHost:output_type -> om.v1.DeleteInventoryHostResponse
-	43, // 99: om.v1.OmService.ListInventoryServices:output_type -> om.v1.ListInventoryServicesResponse
-	45, // 100: om.v1.OmService.GetInventoryService:output_type -> om.v1.GetInventoryServiceResponse
-	47, // 101: om.v1.OmService.DeleteInventoryService:output_type -> om.v1.DeleteInventoryServiceResponse
-	49, // 102: om.v1.OmService.ListInventoryRuns:output_type -> om.v1.ListInventoryRunsResponse
-	51, // 103: om.v1.OmService.GetInventoryRun:output_type -> om.v1.GetInventoryRunResponse
-	53, // 104: om.v1.OmService.TriggerInventoryRefresh:output_type -> om.v1.TriggerInventoryRefreshResponse
-	56, // 105: om.v1.OmService.TriggerHostBootstrap:output_type -> om.v1.TriggerHostBootstrapResponse
-	60, // 106: om.v1.OmService.GetBootstrapRun:output_type -> om.v1.GetBootstrapRunResponse
-	64, // 107: om.v1.OmService.ListBootstrapRuns:output_type -> om.v1.ListBootstrapRunsResponse
-	62, // 108: om.v1.OmService.CancelBootstrapRun:output_type -> om.v1.CancelBootstrapRunResponse
-	66, // 109: om.v1.OmService.GetInventoryConfig:output_type -> om.v1.GetInventoryConfigResponse
-	68, // 110: om.v1.OmService.UpdateInventoryConfig:output_type -> om.v1.UpdateInventoryConfigResponse
-	70, // 111: om.v1.OmService.DeleteInventoryConfigOverride:output_type -> om.v1.DeleteInventoryConfigOverrideResponse
-	92, // [92:112] is the sub-list for method output_type
-	72, // [72:92] is the sub-list for method input_type
-	72, // [72:72] is the sub-list for extension type_name
-	72, // [72:72] is the sub-list for extension extendee
-	0,  // [0:72] is the sub-list for field type_name
+	0,   // 0: om.v1.TopologyService.status:type_name -> om.v1.ServiceStatus
+	1,   // 1: om.v1.TopologyService.process_role:type_name -> om.v1.ProcessRole
+	126, // 2: om.v1.TopologyService.observed_at:type_name -> google.protobuf.Timestamp
+	126, // 3: om.v1.TopologyService.last_up_at:type_name -> google.protobuf.Timestamp
+	11,  // 4: om.v1.Cluster.services:type_name -> om.v1.TopologyService
+	4,   // 5: om.v1.Cluster.type:type_name -> om.v1.ClusterType
+	5,   // 6: om.v1.Cluster.health:type_name -> om.v1.ClusterHealth
+	12,  // 7: om.v1.Environment.clusters:type_name -> om.v1.Cluster
+	123, // 8: om.v1.Summary.process_role_counts:type_name -> om.v1.Summary.ProcessRoleCountsEntry
+	126, // 9: om.v1.Snapshot.generated_at:type_name -> google.protobuf.Timestamp
+	126, // 10: om.v1.Snapshot.observed_at:type_name -> google.protobuf.Timestamp
+	15,  // 11: om.v1.GetTopologyResponse.snapshot:type_name -> om.v1.Snapshot
+	14,  // 12: om.v1.GetTopologyResponse.summary:type_name -> om.v1.Summary
+	13,  // 13: om.v1.GetTopologyResponse.environments:type_name -> om.v1.Environment
+	3,   // 14: om.v1.SourceReport.status:type_name -> om.v1.SourceStatus
+	124, // 15: om.v1.SourceReport.detail:type_name -> om.v1.SourceReport.DetailEntry
+	2,   // 16: om.v1.TopologyRun.status:type_name -> om.v1.RunStatus
+	126, // 17: om.v1.TopologyRun.start_time:type_name -> google.protobuf.Timestamp
+	126, // 18: om.v1.TopologyRun.end_time:type_name -> google.protobuf.Timestamp
+	18,  // 19: om.v1.TopologyRun.counts:type_name -> om.v1.TopologyRunCounts
+	20,  // 20: om.v1.TopologyRun.errors:type_name -> om.v1.TopologyRunError
+	19,  // 21: om.v1.TopologyRun.sources:type_name -> om.v1.SourceReport
+	21,  // 22: om.v1.GetTopologyRunResponse.run:type_name -> om.v1.TopologyRun
+	21,  // 23: om.v1.ListTopologyRunsResponse.runs:type_name -> om.v1.TopologyRun
+	2,   // 24: om.v1.TriggerTopologyCollectionResponse.status:type_name -> om.v1.RunStatus
+	126, // 25: om.v1.TriggerTopologyCollectionResponse.start_time:type_name -> google.protobuf.Timestamp
+	126, // 26: om.v1.InventoryFreshness.first_seen_at:type_name -> google.protobuf.Timestamp
+	126, // 27: om.v1.InventoryFreshness.last_attempt_at:type_name -> google.protobuf.Timestamp
+	126, // 28: om.v1.InventoryFreshness.last_success_at:type_name -> google.protobuf.Timestamp
+	126, // 29: om.v1.InventoryFreshness.failing_since:type_name -> google.protobuf.Timestamp
+	127, // 30: om.v1.InventoryService.observed:type_name -> google.protobuf.Struct
+	30,  // 31: om.v1.InventoryService.freshness:type_name -> om.v1.InventoryFreshness
+	28,  // 32: om.v1.InventoryHost.executor:type_name -> om.v1.InventoryExecutor
+	29,  // 33: om.v1.InventoryHost.unregistered_mongods:type_name -> om.v1.UnregisteredMongod
+	127, // 34: om.v1.InventoryHost.observed:type_name -> google.protobuf.Struct
+	30,  // 35: om.v1.InventoryHost.freshness:type_name -> om.v1.InventoryFreshness
+	31,  // 36: om.v1.InventoryHost.services:type_name -> om.v1.InventoryService
+	8,   // 37: om.v1.InventoryHost.agent_elevation:type_name -> om.v1.AgentElevation
+	6,   // 38: om.v1.InventoryRunEntity.resolution:type_name -> om.v1.ExecutorResolution
+	34,  // 39: om.v1.InventoryRunEntity.services:type_name -> om.v1.InventoryRunEntityService
+	2,   // 40: om.v1.InventoryRun.status:type_name -> om.v1.RunStatus
+	126, // 41: om.v1.InventoryRun.start_time:type_name -> google.protobuf.Timestamp
+	126, // 42: om.v1.InventoryRun.end_time:type_name -> google.protobuf.Timestamp
+	33,  // 43: om.v1.InventoryRun.counts:type_name -> om.v1.InventoryRunCounts
+	37,  // 44: om.v1.InventoryRun.failing_nodes:type_name -> om.v1.InventoryRunFailingNode
+	128, // 45: om.v1.InventorySetting.value:type_name -> google.protobuf.Value
+	128, // 46: om.v1.InventorySetting.default_value:type_name -> google.protobuf.Value
+	7,   // 47: om.v1.InventorySetting.reload:type_name -> om.v1.SettingReload
+	32,  // 48: om.v1.ListInventoryHostsResponse.hosts:type_name -> om.v1.InventoryHost
+	32,  // 49: om.v1.GetInventoryHostResponse.host:type_name -> om.v1.InventoryHost
+	31,  // 50: om.v1.ListInventoryServicesResponse.services:type_name -> om.v1.InventoryService
+	31,  // 51: om.v1.GetInventoryServiceResponse.service:type_name -> om.v1.InventoryService
+	126, // 52: om.v1.ListInventoryRunsRequest.since:type_name -> google.protobuf.Timestamp
+	126, // 53: om.v1.ListInventoryRunsRequest.until:type_name -> google.protobuf.Timestamp
+	36,  // 54: om.v1.ListInventoryRunsResponse.runs:type_name -> om.v1.InventoryRun
+	36,  // 55: om.v1.GetInventoryRunResponse.run:type_name -> om.v1.InventoryRun
+	35,  // 56: om.v1.GetInventoryRunResponse.entities:type_name -> om.v1.InventoryRunEntity
+	2,   // 57: om.v1.TriggerInventoryRefreshResponse.status:type_name -> om.v1.RunStatus
+	126, // 58: om.v1.TriggerInventoryRefreshResponse.start_time:type_name -> google.protobuf.Timestamp
+	125, // 59: om.v1.TriggerHostBootstrapRequest.member_configs:type_name -> om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry
+	108, // 60: om.v1.ConfirmUninstallLivePlanResponse.operation:type_name -> om.v1.Operation
+	70,  // 61: om.v1.GetUninstallReportResponse.report:type_name -> om.v1.UninstallReport
+	71,  // 62: om.v1.UninstallReport.members:type_name -> om.v1.UninstallReportMember
+	74,  // 63: om.v1.GetImportReportResponse.report:type_name -> om.v1.ImportReport
+	75,  // 64: om.v1.ImportReport.members:type_name -> om.v1.ImportReportMember
+	8,   // 65: om.v1.ImportReportMember.agent_elevation:type_name -> om.v1.AgentElevation
+	76,  // 66: om.v1.BootstrapHost.steps:type_name -> om.v1.BootstrapStep
+	76,  // 67: om.v1.BootstrapHost.rollback_steps:type_name -> om.v1.BootstrapStep
+	76,  // 68: om.v1.BootstrapHost.finalize_steps:type_name -> om.v1.BootstrapStep
+	77,  // 69: om.v1.GetBootstrapRunResponse.hosts:type_name -> om.v1.BootstrapHost
+	76,  // 70: om.v1.GetBootstrapRunResponse.run_steps:type_name -> om.v1.BootstrapStep
+	126, // 71: om.v1.GetBootstrapRunResponse.started_at:type_name -> google.protobuf.Timestamp
+	126, // 72: om.v1.GetBootstrapRunResponse.finished_at:type_name -> google.protobuf.Timestamp
+	79,  // 73: om.v1.CancelBootstrapRunResponse.run:type_name -> om.v1.GetBootstrapRunResponse
+	79,  // 74: om.v1.ListBootstrapRunsResponse.runs:type_name -> om.v1.GetBootstrapRunResponse
+	38,  // 75: om.v1.GetInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
+	127, // 76: om.v1.UpdateInventoryConfigRequest.values:type_name -> google.protobuf.Struct
+	38,  // 77: om.v1.UpdateInventoryConfigResponse.settings:type_name -> om.v1.InventorySetting
+	128, // 78: om.v1.OmSetting.value:type_name -> google.protobuf.Value
+	9,   // 79: om.v1.OmSetting.source:type_name -> om.v1.OmSettingSource
+	90,  // 80: om.v1.GetSettingsResponse.settings:type_name -> om.v1.OmSetting
+	127, // 81: om.v1.UpdateSettingsRequest.values:type_name -> google.protobuf.Struct
+	90,  // 82: om.v1.UpdateSettingsResponse.settings:type_name -> om.v1.OmSetting
+	97,  // 83: om.v1.ListProjectsResponse.projects:type_name -> om.v1.OmProject
+	97,  // 84: om.v1.GetProjectResponse.project:type_name -> om.v1.OmProject
+	97,  // 85: om.v1.CreateProjectResponse.project:type_name -> om.v1.OmProject
+	97,  // 86: om.v1.UpdateProjectResponse.project:type_name -> om.v1.OmProject
+	126, // 87: om.v1.Operation.created_at:type_name -> google.protobuf.Timestamp
+	126, // 88: om.v1.Operation.started_at:type_name -> google.protobuf.Timestamp
+	126, // 89: om.v1.Operation.finished_at:type_name -> google.protobuf.Timestamp
+	126, // 90: om.v1.Operation.not_before:type_name -> google.protobuf.Timestamp
+	126, // 91: om.v1.Operation.deadline_at:type_name -> google.protobuf.Timestamp
+	109, // 92: om.v1.Operation.residual_hosts:type_name -> om.v1.ResidualHost
+	10,  // 93: om.v1.ResidualHost.status:type_name -> om.v1.ResidualHostStatus
+	126, // 94: om.v1.OperationStep.dispatched_at:type_name -> google.protobuf.Timestamp
+	126, // 95: om.v1.OperationStep.finished_at:type_name -> google.protobuf.Timestamp
+	108, // 96: om.v1.ListOperationsResponse.operations:type_name -> om.v1.Operation
+	108, // 97: om.v1.GetOperationResponse.operation:type_name -> om.v1.Operation
+	110, // 98: om.v1.GetOperationResponse.steps:type_name -> om.v1.OperationStep
+	108, // 99: om.v1.ConfirmOperationResponse.operation:type_name -> om.v1.Operation
+	108, // 100: om.v1.CancelOperationResponse.operation:type_name -> om.v1.Operation
+	108, // 101: om.v1.ResumeOperationResponse.operation:type_name -> om.v1.Operation
+	108, // 102: om.v1.AbandonOperationResponse.operation:type_name -> om.v1.Operation
+	58,  // 103: om.v1.TriggerHostBootstrapRequest.MemberConfigsEntry.value:type_name -> om.v1.BootstrapMemberConfig
+	16,  // 104: om.v1.OmService.GetTopology:input_type -> om.v1.GetTopologyRequest
+	24,  // 105: om.v1.OmService.ListTopologyRuns:input_type -> om.v1.ListTopologyRunsRequest
+	22,  // 106: om.v1.OmService.GetTopologyRun:input_type -> om.v1.GetTopologyRunRequest
+	26,  // 107: om.v1.OmService.TriggerTopologyCollection:input_type -> om.v1.TriggerTopologyCollectionRequest
+	39,  // 108: om.v1.OmService.ListInventoryHosts:input_type -> om.v1.ListInventoryHostsRequest
+	41,  // 109: om.v1.OmService.GetInventoryHost:input_type -> om.v1.GetInventoryHostRequest
+	43,  // 110: om.v1.OmService.DeleteInventoryHost:input_type -> om.v1.DeleteInventoryHostRequest
+	45,  // 111: om.v1.OmService.ListInventoryServices:input_type -> om.v1.ListInventoryServicesRequest
+	47,  // 112: om.v1.OmService.GetInventoryService:input_type -> om.v1.GetInventoryServiceRequest
+	49,  // 113: om.v1.OmService.DeleteInventoryService:input_type -> om.v1.DeleteInventoryServiceRequest
+	51,  // 114: om.v1.OmService.ListInventoryRuns:input_type -> om.v1.ListInventoryRunsRequest
+	53,  // 115: om.v1.OmService.GetInventoryRun:input_type -> om.v1.GetInventoryRunRequest
+	55,  // 116: om.v1.OmService.TriggerInventoryRefresh:input_type -> om.v1.TriggerInventoryRefreshRequest
+	57,  // 117: om.v1.OmService.TriggerHostBootstrap:input_type -> om.v1.TriggerHostBootstrapRequest
+	78,  // 118: om.v1.OmService.GetBootstrapRun:input_type -> om.v1.GetBootstrapRunRequest
+	82,  // 119: om.v1.OmService.ListBootstrapRuns:input_type -> om.v1.ListBootstrapRunsRequest
+	80,  // 120: om.v1.OmService.CancelBootstrapRun:input_type -> om.v1.CancelBootstrapRunRequest
+	84,  // 121: om.v1.OmService.GetInventoryConfig:input_type -> om.v1.GetInventoryConfigRequest
+	86,  // 122: om.v1.OmService.UpdateInventoryConfig:input_type -> om.v1.UpdateInventoryConfigRequest
+	88,  // 123: om.v1.OmService.DeleteInventoryConfigOverride:input_type -> om.v1.DeleteInventoryConfigOverrideRequest
+	91,  // 124: om.v1.OmService.GetSettings:input_type -> om.v1.GetSettingsRequest
+	93,  // 125: om.v1.OmService.UpdateSettings:input_type -> om.v1.UpdateSettingsRequest
+	95,  // 126: om.v1.OmService.DeleteSettingOverride:input_type -> om.v1.DeleteSettingOverrideRequest
+	98,  // 127: om.v1.OmService.ListProjects:input_type -> om.v1.ListProjectsRequest
+	100, // 128: om.v1.OmService.GetProject:input_type -> om.v1.GetProjectRequest
+	102, // 129: om.v1.OmService.CreateProject:input_type -> om.v1.CreateProjectRequest
+	104, // 130: om.v1.OmService.UpdateProject:input_type -> om.v1.UpdateProjectRequest
+	106, // 131: om.v1.OmService.DeleteProject:input_type -> om.v1.DeleteProjectRequest
+	111, // 132: om.v1.OmService.ListOperations:input_type -> om.v1.ListOperationsRequest
+	113, // 133: om.v1.OmService.GetOperation:input_type -> om.v1.GetOperationRequest
+	115, // 134: om.v1.OmService.ConfirmOperation:input_type -> om.v1.ConfirmOperationRequest
+	117, // 135: om.v1.OmService.CancelOperation:input_type -> om.v1.CancelOperationRequest
+	119, // 136: om.v1.OmService.ResumeOperation:input_type -> om.v1.ResumeOperationRequest
+	121, // 137: om.v1.OmService.AbandonOperation:input_type -> om.v1.AbandonOperationRequest
+	60,  // 138: om.v1.OmService.TriggerUninstall:input_type -> om.v1.TriggerUninstallRequest
+	66,  // 139: om.v1.OmService.ConfirmUninstallLivePlan:input_type -> om.v1.ConfirmUninstallLivePlanRequest
+	68,  // 140: om.v1.OmService.GetUninstallReport:input_type -> om.v1.GetUninstallReportRequest
+	72,  // 141: om.v1.OmService.GetImportReport:input_type -> om.v1.GetImportReportRequest
+	62,  // 142: om.v1.OmService.TriggerImport:input_type -> om.v1.TriggerImportRequest
+	64,  // 143: om.v1.OmService.TriggerRelease:input_type -> om.v1.TriggerReleaseRequest
+	17,  // 144: om.v1.OmService.GetTopology:output_type -> om.v1.GetTopologyResponse
+	25,  // 145: om.v1.OmService.ListTopologyRuns:output_type -> om.v1.ListTopologyRunsResponse
+	23,  // 146: om.v1.OmService.GetTopologyRun:output_type -> om.v1.GetTopologyRunResponse
+	27,  // 147: om.v1.OmService.TriggerTopologyCollection:output_type -> om.v1.TriggerTopologyCollectionResponse
+	40,  // 148: om.v1.OmService.ListInventoryHosts:output_type -> om.v1.ListInventoryHostsResponse
+	42,  // 149: om.v1.OmService.GetInventoryHost:output_type -> om.v1.GetInventoryHostResponse
+	44,  // 150: om.v1.OmService.DeleteInventoryHost:output_type -> om.v1.DeleteInventoryHostResponse
+	46,  // 151: om.v1.OmService.ListInventoryServices:output_type -> om.v1.ListInventoryServicesResponse
+	48,  // 152: om.v1.OmService.GetInventoryService:output_type -> om.v1.GetInventoryServiceResponse
+	50,  // 153: om.v1.OmService.DeleteInventoryService:output_type -> om.v1.DeleteInventoryServiceResponse
+	52,  // 154: om.v1.OmService.ListInventoryRuns:output_type -> om.v1.ListInventoryRunsResponse
+	54,  // 155: om.v1.OmService.GetInventoryRun:output_type -> om.v1.GetInventoryRunResponse
+	56,  // 156: om.v1.OmService.TriggerInventoryRefresh:output_type -> om.v1.TriggerInventoryRefreshResponse
+	59,  // 157: om.v1.OmService.TriggerHostBootstrap:output_type -> om.v1.TriggerHostBootstrapResponse
+	79,  // 158: om.v1.OmService.GetBootstrapRun:output_type -> om.v1.GetBootstrapRunResponse
+	83,  // 159: om.v1.OmService.ListBootstrapRuns:output_type -> om.v1.ListBootstrapRunsResponse
+	81,  // 160: om.v1.OmService.CancelBootstrapRun:output_type -> om.v1.CancelBootstrapRunResponse
+	85,  // 161: om.v1.OmService.GetInventoryConfig:output_type -> om.v1.GetInventoryConfigResponse
+	87,  // 162: om.v1.OmService.UpdateInventoryConfig:output_type -> om.v1.UpdateInventoryConfigResponse
+	89,  // 163: om.v1.OmService.DeleteInventoryConfigOverride:output_type -> om.v1.DeleteInventoryConfigOverrideResponse
+	92,  // 164: om.v1.OmService.GetSettings:output_type -> om.v1.GetSettingsResponse
+	94,  // 165: om.v1.OmService.UpdateSettings:output_type -> om.v1.UpdateSettingsResponse
+	96,  // 166: om.v1.OmService.DeleteSettingOverride:output_type -> om.v1.DeleteSettingOverrideResponse
+	99,  // 167: om.v1.OmService.ListProjects:output_type -> om.v1.ListProjectsResponse
+	101, // 168: om.v1.OmService.GetProject:output_type -> om.v1.GetProjectResponse
+	103, // 169: om.v1.OmService.CreateProject:output_type -> om.v1.CreateProjectResponse
+	105, // 170: om.v1.OmService.UpdateProject:output_type -> om.v1.UpdateProjectResponse
+	107, // 171: om.v1.OmService.DeleteProject:output_type -> om.v1.DeleteProjectResponse
+	112, // 172: om.v1.OmService.ListOperations:output_type -> om.v1.ListOperationsResponse
+	114, // 173: om.v1.OmService.GetOperation:output_type -> om.v1.GetOperationResponse
+	116, // 174: om.v1.OmService.ConfirmOperation:output_type -> om.v1.ConfirmOperationResponse
+	118, // 175: om.v1.OmService.CancelOperation:output_type -> om.v1.CancelOperationResponse
+	120, // 176: om.v1.OmService.ResumeOperation:output_type -> om.v1.ResumeOperationResponse
+	122, // 177: om.v1.OmService.AbandonOperation:output_type -> om.v1.AbandonOperationResponse
+	61,  // 178: om.v1.OmService.TriggerUninstall:output_type -> om.v1.TriggerUninstallResponse
+	67,  // 179: om.v1.OmService.ConfirmUninstallLivePlan:output_type -> om.v1.ConfirmUninstallLivePlanResponse
+	69,  // 180: om.v1.OmService.GetUninstallReport:output_type -> om.v1.GetUninstallReportResponse
+	73,  // 181: om.v1.OmService.GetImportReport:output_type -> om.v1.GetImportReportResponse
+	63,  // 182: om.v1.OmService.TriggerImport:output_type -> om.v1.TriggerImportResponse
+	65,  // 183: om.v1.OmService.TriggerRelease:output_type -> om.v1.TriggerReleaseResponse
+	144, // [144:184] is the sub-list for method output_type
+	104, // [104:144] is the sub-list for method input_type
+	104, // [104:104] is the sub-list for extension type_name
+	104, // [104:104] is the sub-list for extension extendee
+	0,   // [0:104] is the sub-list for field type_name
 }
 
 func init() { file_om_v1_om_proto_init() }
@@ -5693,15 +9729,29 @@ func file_om_v1_om_proto_init() {
 	file_om_v1_om_proto_msgTypes[34].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[46].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[47].OneofWrappers = []any{}
-	file_om_v1_om_proto_msgTypes[49].OneofWrappers = []any{}
 	file_om_v1_om_proto_msgTypes[52].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[59].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[60].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[63].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[64].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[65].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[68].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[79].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[80].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[82].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[84].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[97].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[99].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[100].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[104].OneofWrappers = []any{}
+	file_om_v1_om_proto_msgTypes[110].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_om_v1_om_proto_rawDesc), len(file_om_v1_om_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   66,
+			NumEnums:      11,
+			NumMessages:   115,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

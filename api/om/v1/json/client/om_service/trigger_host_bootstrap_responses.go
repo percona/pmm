@@ -189,18 +189,26 @@ TriggerHostBootstrapBody TriggerHostBootstrapRequest is the request for TriggerH
 swagger:model TriggerHostBootstrapBody
 */
 type TriggerHostBootstrapBody struct {
-	// PMM's node IDs of the hosts to bootstrap into one replica set, exactly one or three.
+	// PMM's node IDs for the hosts to bootstrap into one replica set. Adamo's
+	// decided phase-1 scope (PMM-15347/questions.md Q5/Q12): exactly one or
+	// three, checked server-side since protoc-gen-validate has no "one of these
+	// counts" rule to state it declaratively.
 	NodeIds []string `json:"node_ids"`
 
-	// The replica set's name, made of letters, digits, "-" and "_".
+	// The replica set's name: letters, digits, "-" and "_". PMM Extensions writes it
+	// unescaped into mongod.conf and the connection URI, and enforces the same rule.
 	ReplicaSetName string `json:"replica_set_name,omitempty"`
 
-	// The MongoDB version to install, e.g. "7.0.8", whose major.minor every node's
-	// InventoryHost.supported_mongodb_versions must list.
+	// The MongoDB version to install, e.g. "7.0.8". Only the major version
+	// selects the install source; PSMDB does not ship parallel repos per minor
+	// version. Every node's OS release has to support it, as each node's
+	// InventoryHost.supported_mongodb_versions lists.
 	MongodbVersion string `json:"mongodb_version,omitempty"`
 
-	// The environment label for the resulting service, as in AddMongoDBServiceParams.environment;
-	// unset leaves it unlabelled.
+	// The monitoring environment to label the resulting service with, same free-form
+	// string as ManagementService's own AddMongoDBServiceParams.environment. Unset
+	// means unlabelled, same as adding a service without one today. Not sent to PMM Extensions
+	// at all -- see OmBootstrapRunConfig's own doc comment on PMM's side.
 	Environment *string `json:"environment,omitempty"`
 
 	// The cluster to label the resulting service with, same terms as `environment`.
@@ -218,16 +226,24 @@ type TriggerHostBootstrapBody struct {
 	// The interface(s) mongod listens on, on every host, e.g. "0.0.0.0".
 	BindIP string `json:"bind_ip,omitempty"`
 
-	// Per-host election settings keyed by node_ids entries, others rejected; a missing host or unset
-	// field gets MongoDB's defaults (priority 1, votes on).
+	// Per-host replica-set election settings, keyed by entries of node_ids. A
+	// host missing from this map -- including every host, when this is left
+	// empty -- gets MongoDB's own defaults (priority 1, votes on, not hidden,
+	// no delay), the phase-A behavior before per-member settings existed
+	// (PMM-15347/plan.md §6 Phase B). A field left unset on a host that *is*
+	// named gets the same default, rather than its proto3 zero value; see
+	// BootstrapMemberConfig.priority. A key outside node_ids is rejected.
 	MemberConfigs map[string]TriggerHostBootstrapParamsBodyMemberConfigsAnon `json:"member_configs,omitempty"`
 
 	// MongoDB administrator to create with the root role; empty creates none.
 	AdminUsername string `json:"admin_username,omitempty"`
 
-	// Administrator's password, valid under SASLprep and requiring admin_username; if empty, PMM
-	// generates one and returns it in generated_admin_password.
+	// Administrator's password, valid under SASLprep; requires admin_username.
+	// Empty means PMM generates one and returns it in generated_admin_password.
 	AdminPassword string `json:"admin_password,omitempty"`
+
+	// The project to place the installed cluster in. Empty uses the default project.
+	ProjectID string `json:"project_id,omitempty"`
 }
 
 // Validate validates this trigger host bootstrap body
@@ -547,15 +563,15 @@ func (o *TriggerHostBootstrapDefaultBodyDetailsItems0) UnmarshalBinary(b []byte)
 }
 
 /*
-TriggerHostBootstrapOKBody TriggerHostBootstrapResponse acknowledges a planned bootstrap run, before any host is touched.
+TriggerHostBootstrapOKBody TriggerHostBootstrapResponse acknowledges a managed install operation, before any host is touched.
 swagger:model TriggerHostBootstrapOKBody
 */
 type TriggerHostBootstrapOKBody struct {
-	// The bootstrap run's ID, to poll with GetBootstrapRun.
-	RunID string `json:"run_id,omitempty"`
+	// The install operation's id. Poll GetOperation for its progress.
+	OperationID string `json:"operation_id,omitempty"`
 
-	// Password PMM generated when admin_username came without admin_password, returned only in this
-	// response.
+	// Password PMM generated when admin_username came without admin_password.
+	// Only returned here: PMM deletes its copy once the install no longer needs it.
 	GeneratedAdminPassword string `json:"generated_admin_password,omitempty"`
 }
 
@@ -593,23 +609,39 @@ TriggerHostBootstrapParamsBodyMemberConfigsAnon BootstrapMemberConfig is one hos
 swagger:model TriggerHostBootstrapParamsBodyMemberConfigsAnon
 */
 type TriggerHostBootstrapParamsBodyMemberConfigsAnon struct {
-	// Relative election priority, where 0 means this member can never become primary; unset means
-	// MongoDB's default of 1.
+	// Relative election priority. 0 means this member can never become primary.
+	//
+	// Optional because MongoDB's default is 1, and a proto3 uint32 cannot tell
+	// "leave it alone" from "0": a caller setting only `hidden` on every member
+	// would otherwise ask for a replica set no member of which can be elected.
+	// Unset means MongoDB's own default, exactly as a host absent from
+	// member_configs gets.
 	Priority *int64 `json:"priority,omitempty"`
 
-	// Whether this member votes in elections; unset means MongoDB's default, which is on.
+	// Whether this member gets a vote in elections. Optional for the same reason
+	// as `priority`, whose comment has the detail: unset means MongoDB's own
+	// default, which is on.
 	Votes *bool `json:"votes,omitempty"`
 
 	// Whether this member is hidden from client read preference and
 	// db.hello()'s own output.
 	Hidden bool `json:"hidden,omitempty"`
 
-	// Seconds this member's data lags the primary (secondaryDelaySecs), 0 for none; nonzero requires
-	// priority 0 and votes off.
+	// Seconds this member's data intentionally lags the primary
+	// (secondaryDelaySecs). 0 means no delay. MongoDB requires priority 0 and
+	// votes off whenever this is nonzero -- TriggerHostBootstrap rejects a
+	// request that sets this without also setting those.
 	DelaySecs int64 `json:"delay_secs,omitempty"`
 
-	// The interface(s) this member's mongod listens on, overriding the run-level bind_ip for this
-	// host; unset keeps the run's value.
+	// The interface(s) this member's mongod listens on, overriding the run-level
+	// bind_ip for this host alone. Unset keeps the run's value.
+	//
+	// Exists because the safe default is a host's *own* address and a three-member set
+	// has three different ones, so one run-level value can only be 0.0.0.0 -- the
+	// unsafe default this replaces -- or wrong for two of the three.
+	//
+	// Optional, so "leave it alone" is distinguishable from a deliberate empty string,
+	// the same reason priority and votes are.
 	BindIP *string `json:"bind_ip,omitempty"`
 }
 

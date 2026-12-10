@@ -84,21 +84,6 @@ func TestOmBootstrapSecret(t *testing.T) {
 		assert.Equal(t, want, found)
 	})
 
-	t.Run("deletes one run's secret and lists the runs that still have one", func(t *testing.T) {
-		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, newTestOmBootstrapSecret("run-delete")))
-		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, newTestOmBootstrapSecret("run-keep")))
-
-		require.NoError(t, models.DeleteOmBootstrapSecret(db.Querier, "run-delete"))
-		require.NoError(t, models.DeleteOmBootstrapSecret(db.Querier, "run-delete"))
-
-		_, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-delete")
-		require.ErrorIs(t, err, models.ErrNotFound)
-		runIDs, err := models.FindOmBootstrapSecretRunIDs(db.Querier)
-		require.NoError(t, err)
-		assert.Contains(t, runIDs, "run-keep")
-		assert.NotContains(t, runIDs, "run-delete")
-	})
-
 	t.Run("reports a run with no secret as not found", func(t *testing.T) {
 		_, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-missing")
 		require.ErrorIs(t, err, models.ErrNotFound)

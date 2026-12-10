@@ -55,10 +55,11 @@ export const SETTING_GROUP_LABEL: Record<SettingGroup, string> = {
   advanced: 'Advanced',
 };
 
-const groupOf = (key: string): SettingGroup => SETTING_GROUP[key] ?? 'advanced';
+const groupOf = (setting: OmInventorySetting): SettingGroup =>
+  SETTING_GROUP[setting.key] ?? 'advanced';
 
-/** The periods `SCHEDULE__period` accepts. */
-const PERIODS = ['minutes', 'hours', 'days'] as const;
+/** The periods `SCHEDULE__period` accepts, from `sqlalchemy_celery_beat`. */
+const PERIODS = ['seconds', 'minutes', 'hours', 'days'] as const;
 
 /** Which input can edit a field. */
 type InputKind = 'bool' | 'int' | 'period' | 'text';
@@ -107,121 +108,20 @@ function toWireValue(setting: OmInventorySetting, draft: string): unknown {
   }
 }
 
-const asNumber = (value: unknown) =>
-  typeof value === 'number' ? value : undefined;
-
-/** The tightest of the bounds a whole number must satisfy, or undefined for none. */
-const tightest = (
-  pick: (...values: number[]) => number,
-  values: (number | undefined)[]
-) => {
-  const present = values.filter(
-    (value): value is number => value !== undefined
-  );
-  return present.length ? pick(...present) : undefined;
-};
-
-/** The inclusive integer range a field accepts, starting at 1 when the app gives no lower bound. */
-function intRange(setting: OmInventorySetting): {
-  min: number;
-  max?: number;
-  appMin: boolean;
-} {
-  const constraints = setting.constraints;
-  const gt = asNumber(constraints?.gt);
-  const lt = asNumber(constraints?.lt);
-  const lower = tightest(Math.max, [
-    asNumber(constraints?.ge),
-    gt === undefined ? undefined : Math.floor(gt) + 1,
-  ]);
-  const upper = tightest(Math.min, [
-    asNumber(constraints?.le),
-    lt === undefined ? undefined : Math.ceil(lt) - 1,
-  ]);
-  return { min: lower ?? 1, max: upper, appMin: lower !== undefined };
-}
-
-/** The rule an integer field states under its box. */
-function intHint(setting: OmInventorySetting): string {
-  const { min, max, appMin } = intRange(setting);
-  if (max === undefined) {
-    return min === 1
-      ? 'A whole number greater than zero.'
-      : `A whole number of at least ${min}.`;
-  }
-  // Without a lower bound from the app, 1 is only this form's floor, not a rule to state.
-  return appMin
-    ? `A whole number from ${min} to ${max}.`
-    : `A whole number greater than zero, at most ${max}.`;
-}
-
-/** Whether a draft can be submitted, so an out-of-range value is refused beside its field. */
+/**
+ * Whether a draft can be submitted.
+ *
+ * Every integer knob here is a count or a duration, and zero breaks each of them: a
+ * zero semaphore admits nobody, a zero interval is not a schedule, a zero retention
+ * keeps nothing. The app rejects them too - refusing here saves a round trip and says
+ * so beside the field rather than in a banner.
+ */
 function isValid(setting: OmInventorySetting, draft: string): boolean {
-  if (draft.trim().length === 0) {
-    return false;
-  }
   if (inputKind(setting) !== 'int') {
-    return true;
+    return draft.trim().length > 0;
   }
   const parsed = Number(draft);
-  const { min, max } = intRange(setting);
-  return (
-    Number.isInteger(parsed) &&
-    parsed >= min &&
-    (max === undefined || parsed <= max)
-  );
-}
-
-/** One entry of the app's 422 detail, which pmm-managed passes on as the message. */
-interface Refusal {
-  loc: unknown[];
-  msg: string;
-  type?: unknown;
-}
-
-const isRefusal = (entry: unknown): entry is Refusal =>
-  typeof entry === 'object' &&
-  entry !== null &&
-  Array.isArray((entry as Refusal).loc) &&
-  typeof (entry as Refusal).msg === 'string';
-
-/** A refusal's reason, with the setting keys it names spelled as their labels. */
-const refusalReason = (msg: string) =>
-  msg
-    .replace(/^Value error, /, '')
-    .replace(/\b[A-Z][A-Z_]+\b/g, (word) => SETTING_LABEL[word] ?? word);
-
-/**
- * One line per reason the app gave, after the fields it refused for that reason; a
- * cross-field rule names its fields itself.
- */
-function refusals(message: string, labelOf: (key: string) => string): string[] {
-  let detail: unknown;
-  try {
-    detail = JSON.parse(message);
-  } catch {
-    return [message];
-  }
-  if (
-    !Array.isArray(detail) ||
-    detail.length === 0 ||
-    !detail.every(isRefusal)
-  ) {
-    return [message];
-  }
-  const fields = new Map<string, string[]>();
-  for (const { loc, msg, type } of detail) {
-    const reason = refusalReason(msg);
-    const key = loc[0] === 'body' ? loc[1] : undefined;
-    const named = fields.get(reason) ?? [];
-    if (type !== 'cross_field' && typeof key === 'string') {
-      named.push(labelOf(key));
-    }
-    fields.set(reason, named);
-  }
-  return [...fields].map(([reason, named]) =>
-    named.length ? `${[...new Set(named)].join(', ')}: ${reason}` : reason
-  );
+  return Number.isInteger(parsed) && parsed > 0;
 }
 
 /** One field, rendered as whatever can edit it. */
@@ -249,7 +149,7 @@ const SettingField = ({
   // rule and the complaint are one sentence; text stays quiet until empty.
   const hint =
     kind === 'int'
-      ? intHint(setting)
+      ? 'A whole number greater than zero.'
       : valid
         ? undefined
         : 'This field cannot be empty.';
@@ -337,7 +237,29 @@ const SettingField = ({
   );
 };
 
-/** Edits the OM settings that apply without a restart, one tab at a time, and saves every tab's changes in one request. */
+/**
+ * OM's configuration, as a form.
+ *
+ * Three rules, each of which is a way for this form to lie:
+ *
+ * - **Only runtime-changeable fields appear at all.** A field needing a restart would
+ *   promise a change it cannot deliver, and showing one read-only beside editable ones
+ *   just raises the question of why. `reload === 'SETTING_RELOAD_HOT'` is the filter, and it is what
+ *   drops the ones that are not: `CREDENTIALS_PATH`, deliberately not overridable
+ *   because it names a file read on every database host and handed to a driver as a
+ *   URI, `FASTAPI_ENV`, which is the framework's rather than OM's, and `ENABLED`,
+ *   which PMM sets from its own switch.
+ * - **The effective value is shown, never the submitted one.** The form re-reads after
+ *   writing and re-seeds from what comes back. Beat runs as a forked side-car process,
+ *   and a form that echoed the submission would look identical whether or not the
+ *   change reached it.
+ * - **Units and costs are stated.** "1800" beside "wedged after" is ambiguous in a way
+ *   that matters, and an interval that dispatches a job to every host is an
+ *   operational choice rather than a preference.
+ *
+ * Saved as one batch, because the app applies one: a single bad key rejects all of it
+ * and writes nothing, so per-field saves would misrepresent what the API does.
+ */
 export const ConfigForm = ({
   group,
 }: {
@@ -439,18 +361,17 @@ export const ConfigForm = ({
   // Partitioned for display only. `dirty`, `invalid` and `save` above still span every
   // field, so an edit made on one tab is not lost by looking at another and Save means
   // the same thing wherever it is pressed.
-  const shown = editable.filter((setting) => groupOf(setting.key) === group);
+  const shown = editable.filter((setting) => groupOf(setting) === group);
 
   // Save spans every tab, so a field on another one is named with its tab.
-  const labelOf = (key: string) => {
-    const label = SETTING_LABEL[key] ?? key;
-    const settingGroup = groupOf(key);
-    return settingGroup === group
-      ? label
-      : `${label} (${SETTING_GROUP_LABEL[settingGroup]} tab)`;
-  };
   const labels = (fields: OmInventorySetting[]) =>
-    fields.map((setting) => labelOf(setting.key));
+    fields.map((setting) => {
+      const label = SETTING_LABEL[setting.key] ?? setting.key;
+      const settingGroup = groupOf(setting);
+      return settingGroup === group
+        ? label
+        : `${label} (${SETTING_GROUP_LABEL[settingGroup]} tab)`;
+    });
   const names = (fields: OmInventorySetting[]) => labels(fields).join(', ');
 
   return (
@@ -483,14 +404,14 @@ export const ConfigForm = ({
         <OmError
           placement="action"
           title="Could not save"
-          messages={refusals(update.error.message, labelOf)}
+          messages={update.error.message}
         />
       )}
       {reset.isError && (
         <OmError
           placement="action"
           title="Could not reset"
-          messages={refusals(reset.error.message, labelOf)}
+          messages={reset.error.message}
         />
       )}
 

@@ -21,26 +21,30 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 	"time"
-
-	"google.golang.org/grpc/status"
-
-	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
 )
 
 const bootstrapPollInterval = 15 * time.Second
 
-// bootstrapInventoryRefreshWindow bounds how long a succeeded run waits in the sweep for the inventory
-// app to show its services, and how long a failure must last before the stepper settles the run.
+// bootstrapInventoryRefreshWindow bounds how long a registered run waits in the sweep for the inventory
+// app to show its service, so a host whose service never appears cannot pin the run there forever.
 const bootstrapInventoryRefreshWindow = 5 * time.Minute
 
+// A run with no finish time cannot be aged, so it is not held.
+func refreshRetryWindowOpen(run *extensionsBootstrapRun, now time.Time) bool {
+	if run.FinishedAt == nil {
+		return false
+	}
+	return now.Sub(*run.FinishedAt) < bootstrapInventoryRefreshWindow
+}
+
 const (
-	bootstrapMongoDBUsername = "pmm"
-	createAdminUserStep      = "create_admin_user"
+	bootstrapMongoDBUsername    = "pmm"
+	automationMongoDBUsername   = "pmm_automation"
+	createAdminUserStep         = "create_admin_user"
+	createPmmAutomationUserStep = "create_pmm_automation_user"
 )
 
 var errAdminPasswordGone = errors.New("the administrator password is not stored")
@@ -84,9 +88,8 @@ func (s *Service) stepBootstrapRuns(ctx context.Context) {
 		return
 	}
 
-	stepped := make(map[string]struct{})
 	for _, runStatus := range [...]string{bootstrapRunRunning, bootstrapRunSucceeded} {
-		runs, err := s.bootstrap.listRuns(ctx, runStatus, "", 0)
+		runs, err := s.bootstrap.listRuns(ctx, runStatus, 0)
 		if err != nil {
 			s.l.Warnf("failed to list %s bootstrap runs: %s", runStatus, err)
 			continue
@@ -95,44 +98,8 @@ func (s *Service) stepBootstrapRuns(ctx context.Context) {
 			if _, done := registered[run.ID]; done {
 				continue
 			}
-			stepped[run.ID] = struct{}{}
 			s.stepBootstrapRun(ctx, run.ID)
 		}
-	}
-	s.dropLeftoverRunSecrets(ctx, registered, stepped)
-}
-
-// dropLeftoverRunSecrets deletes the stored secrets of registered or spent runs this tick did not step,
-// such as runs that ended before an upgrade or whose delete failed.
-func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, stepped map[string]struct{}) {
-	runIDs, err := models.FindOmBootstrapSecretRunIDs(s.db.Querier)
-	if err != nil {
-		s.l.Warnf("failed to list the bootstrap runs with stored secrets: %s", err)
-		return
-	}
-
-	for _, runID := range runIDs {
-		if _, ok := stepped[runID]; ok {
-			continue
-		}
-		if _, ok := registered[runID]; !ok {
-			run, err := s.bootstrap.getRun(ctx, runID)
-			if err != nil {
-				s.l.Debugf("bootstrap run %s: failed to fetch to check its stored secrets: %s", runID, err)
-				continue
-			}
-			if !runSecretsSpent(*run) {
-				continue
-			}
-		}
-		s.dropRunSecrets(runID)
-	}
-}
-
-func (s *Service) dropRunSecrets(runID string) {
-	err := models.DeleteOmBootstrapSecret(s.db.Querier, runID)
-	if err != nil {
-		s.l.Warnf("bootstrap run %s: failed to delete its stored secrets: %s", runID, err)
 	}
 }
 
@@ -143,9 +110,7 @@ func (s *Service) stepBootstrapRun(ctx context.Context, runID string) {
 		return
 	}
 
-	if runSecretsSpent(*run) {
-		s.dropRunSecrets(run.ID)
-	} else if adminPasswordSpent(*run) {
+	if adminPasswordSpent(*run) {
 		err = models.ClearOmBootstrapAdminPassword(s.db.Querier, run.ID)
 		if err != nil {
 			s.l.Warnf("bootstrap run %s: failed to clear the administrator password: %s", run.ID, err)
@@ -168,15 +133,12 @@ func (s *Service) advanceRunningRun(ctx context.Context, run *extensionsBootstra
 			s.finishBootstrapRun(ctx, run, bootstrapRunRolledBack, rolledBackReason(*run))
 			return
 		}
-		if runRollbackFailed(*run) {
-			reason := rollbackFailedReason(*run)
-			s.l.Warnf("bootstrap run %s: %s", run.ID, reason)
-			s.finishBootstrapRun(ctx, run, bootstrapRunFailed, reason)
-			return
-		}
 		for _, host := range run.Hosts {
 			if action := nextRollbackAction(host); action != nil {
 				s.dispatchRollback(ctx, run, host.Host, action.name)
+			} else if hostRollbackStarted(host) && !hostRollbackDone(host) {
+				s.l.Warnf("bootstrap run %s: host %s's rollback is stuck; an operator needs to intervene",
+					run.ID, host.Host)
 			}
 		}
 		return
@@ -254,71 +216,43 @@ func (s *Service) finishBootstrapRun(ctx context.Context, run *extensionsBootstr
 	}
 }
 
-// completeSucceededRun registers a succeeded run's hosts and settles the run once they are confirmed or the window closes.
+// completeSucceededRun registers a succeeded run's hosts with PMM, then marks the run registered once the
+// inventory app shows a service on each host or bootstrapInventoryRefreshWindow has passed.
 func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBootstrapRun) {
-	config, err := models.StartOmBootstrapRunRegistration(s.db.Querier, run.ID)
-	if err != nil {
-		s.l.Warnf("bootstrap run %s: failed to load its registration state: %s", run.ID, err)
-		return
-	}
-	now := time.Now()
-	windowOpen := now.Sub(*config.RegistrationStartedAt) < bootstrapInventoryRefreshWindow
-	// giveUp settles the run once a failure has outlasted the window, keeping what the last good check found.
-	giveUp := func(reason string) {
-		lastGood := config.RegistrationStartedAt
-		if config.RegistrationCheckedAt != nil {
-			lastGood = config.RegistrationCheckedAt
-		}
-		if now.Sub(*lastGood) < bootstrapInventoryRefreshWindow {
-			return
-		}
-		problems := config.RegistrationErrors
-		if len(problems) == 0 {
-			problems = make(models.OmRegistrationErrors, len(run.Hosts))
-			for _, host := range run.Hosts {
-				problems[host.Host] = reason
-			}
-		}
-		s.markRunRegistered(ctx, run.ID, problems)
-	}
-
 	secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, run.ID)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: succeeded but has no stored secret to register with: %s", run.ID, err)
-		if errors.Is(err, models.ErrNotFound) {
-			giveUp("Couldn't start monitoring this node: the monitoring credentials are missing. Add its MongoDB service to PMM manually.")
-		} else {
-			giveUp("Couldn't start monitoring this node: " + status.Convert(err).Message() + ". Add its MongoDB service to PMM manually.")
-		}
 		return
 	}
+	environment, cluster := s.bootstrapRunConfigLabels(run.ID)
 
 	hostsByExecutor, err := s.inventoryHostsByExecutor(ctx)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: failed to look up the inventory app's hosts: %s", run.ID, err)
-		giveUp("Couldn't start monitoring this node: " + status.Convert(err).Message() + ". Add its MongoDB service to PMM manually.")
 		return
 	}
 
-	problems := make(models.OmRegistrationErrors)
 	unconfirmed := make([]string, 0, len(run.Hosts))
+	done := 0
 	for _, host := range run.Hosts {
 		inventoryHost, ok := hostsByExecutor[host.Host]
 		if !ok {
 			s.l.Warnf("bootstrap run %s: executor %s has no row in the inventory app yet", run.ID, host.Host)
-			problems[host.Host] = "This node isn't on the Nodes page. Reconnect it to PMM, then add its MongoDB service manually."
 			continue
 		}
-		err = s.registerBootstrapHost(ctx, inventoryHost.NodeID, host.Host, run.ReplicaSetName, run.Port,
-			config.Environment, config.Cluster, secret.MongoDBUsername.Reveal(), secret.MongoDBPassword.Reveal())
+		refs, err := s.registerBootstrapHost(ctx, inventoryHost.NodeID, host.Host, run.ReplicaSetName, run.Port, environment, cluster,
+			secret.MongoDBUsername.Reveal(), secret.MongoDBPassword.Reveal())
 		if err != nil {
 			s.l.Warnf("bootstrap run %s: failed to register %s with PMM: %s", run.ID, host.Host, err)
-			problems[host.Host] = err.Error()
 			continue
 		}
-		if !hasBootstrapService(inventoryHost, host.Host, run.Port) {
+		err = models.LinkInstalledMemberByHost(s.db.Querier, host.Host, refs.nodeID, refs.serviceID, refs.exporterAgentID)
+		if err != nil {
+			s.l.Warnf("bootstrap run %s: registered %s but failed to link its member: %s", run.ID, host.Host, err)
+		}
+		done++
+		if len(inventoryHost.Services) == 0 {
 			unconfirmed = append(unconfirmed, inventoryHost.NodeID)
-			problems[host.Host] = "This node's MongoDB service isn't showing as monitored yet. If it's missing from PMM Inventory, add it to PMM manually."
 		}
 	}
 
@@ -328,32 +262,17 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 		s.triggerScopedInventoryRefresh(ctx, unconfirmed)
 	}
 
-	// This tick's lookup predates its registrations and syncs, so only a later tick can confirm them.
-	if len(problems) > 0 && (windowOpen || config.RegistrationCheckedAt == nil) {
-		err = models.RecordOmBootstrapRunRegistrationCheck(s.db.Querier, run.ID, problems)
-		if err != nil {
-			s.l.Warnf("bootstrap run %s: failed to record its registration check: %s", run.ID, err)
-		}
+	if done < len(run.Hosts) {
 		return
 	}
-	s.markRunRegistered(ctx, run.ID, problems)
-}
-
-// markRunRegistered takes the run out of the sweep, recording what PMM could not register or confirm.
-func (s *Service) markRunRegistered(ctx context.Context, runID string, problems models.OmRegistrationErrors) {
-	for _, host := range slices.Sorted(maps.Keys(problems)) {
-		s.l.Warnf("bootstrap run %s: gave up registering %s with PMM: %s", runID, host, problems[host])
+	if len(unconfirmed) > 0 && refreshRetryWindowOpen(run, time.Now()) {
+		// The sync answers 202 and completes in the background, so this tick's probe can miss the service;
+		// keep the run in the sweep until a later tick sees it.
+		return
 	}
-	// Nothing reads a registered run's secret, so it goes with the mark.
-	err := s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		err := models.MarkOmBootstrapRunRegistered(tx.Querier, runID, problems)
-		if err != nil {
-			return err
-		}
-		return models.DeleteOmBootstrapSecret(tx.Querier, runID)
-	})
+	err = models.MarkOmBootstrapRunRegistered(s.db.Querier, run.ID)
 	if err != nil {
-		s.l.Warnf("bootstrap run %s: failed to record its registration: %s", runID, err)
+		s.l.Warnf("bootstrap run %s: registered every host, but failed to record it: %s", run.ID, err)
 	}
 }
 
@@ -371,6 +290,12 @@ func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (ma
 			return nil, err
 		}
 		return map[string]string{"username": secret.MongoDBUsername.Reveal(), "password": secret.MongoDBPassword.Reveal()}, nil
+	case createPmmAutomationUserStep:
+		secret, err := s.ensureBootstrapSecret(ctx, runID)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"username": secret.AutomationUsername.Reveal(), "password": secret.AutomationPassword.Reveal()}, nil
 	case createAdminUserStep:
 		secret, err := models.FindOmBootstrapSecretByRunID(s.db.Querier, runID)
 		if errors.Is(err, models.ErrNotFound) {
@@ -415,20 +340,26 @@ func (s *Service) ensureBootstrapSecret(_ context.Context, runID string) (*model
 	return created, nil
 }
 
-// newBootstrapSecret generates a run's monitoring user password and keyFile.
+// newBootstrapSecret generates a run's monitoring and automation user passwords and keyFile.
 func newBootstrapSecret() (*models.OmBootstrapSecret, error) {
 	password, err := generateBootstrapSecret(bootstrapPasswordBytes)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate a password: %w", err)
+	}
+	automationPassword, err := generateBootstrapSecret(bootstrapPasswordBytes)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate the automation password: %w", err)
 	}
 	keyFile, err := generateBootstrapSecret(bootstrapKeyFileBytes)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate a keyFile: %w", err)
 	}
 	return &models.OmBootstrapSecret{
-		MongoDBUsername: bootstrapMongoDBUsername,
-		MongoDBPassword: models.OmMongoDBPassword(password),
-		KeyFile:         models.OmKeyFile(keyFile),
+		MongoDBUsername:    bootstrapMongoDBUsername,
+		MongoDBPassword:    models.OmMongoDBPassword(password),
+		AutomationUsername: automationMongoDBUsername,
+		AutomationPassword: models.OmAutomationPassword(automationPassword),
+		KeyFile:            models.OmKeyFile(keyFile),
 	}, nil
 }
 

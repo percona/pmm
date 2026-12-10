@@ -7,16 +7,14 @@
 package realtimeanalyticsv1
 
 import (
-	reflect "reflect"
-	sync "sync"
-	unsafe "unsafe"
-
+	_ "github.com/percona/pmm/api/extensions/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
-
-	_ "github.com/percona/pmm/api/extensions/v1"
+	reflect "reflect"
+	sync "sync"
+	unsafe "unsafe"
 )
 
 const (
@@ -821,21 +819,18 @@ func file_realtimeanalytics_v1_query_proto_rawDescGZIP() []byte {
 	return file_realtimeanalytics_v1_query_proto_rawDescData
 }
 
-var (
-	file_realtimeanalytics_v1_query_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-	file_realtimeanalytics_v1_query_proto_msgTypes  = make([]protoimpl.MessageInfo, 4)
-	file_realtimeanalytics_v1_query_proto_goTypes   = []any{
-		BlockedStatus(0),              // 0: realtimeanalytics.v1.BlockedStatus
-		LockType(0),                   // 1: realtimeanalytics.v1.LockType
-		(*QueryMongoDBData)(nil),      // 2: realtimeanalytics.v1.QueryMongoDBData
-		(*BlockingTransaction)(nil),   // 3: realtimeanalytics.v1.BlockingTransaction
-		(*QueryMySQLData)(nil),        // 4: realtimeanalytics.v1.QueryMySQLData
-		(*QueryData)(nil),             // 5: realtimeanalytics.v1.QueryData
-		(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
-		(*durationpb.Duration)(nil),   // 7: google.protobuf.Duration
-	}
-)
-
+var file_realtimeanalytics_v1_query_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_realtimeanalytics_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_realtimeanalytics_v1_query_proto_goTypes = []any{
+	(BlockedStatus)(0),            // 0: realtimeanalytics.v1.BlockedStatus
+	(LockType)(0),                 // 1: realtimeanalytics.v1.LockType
+	(*QueryMongoDBData)(nil),      // 2: realtimeanalytics.v1.QueryMongoDBData
+	(*BlockingTransaction)(nil),   // 3: realtimeanalytics.v1.BlockingTransaction
+	(*QueryMySQLData)(nil),        // 4: realtimeanalytics.v1.QueryMySQLData
+	(*QueryData)(nil),             // 5: realtimeanalytics.v1.QueryData
+	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 7: google.protobuf.Duration
+}
 var file_realtimeanalytics_v1_query_proto_depIdxs = []int32{
 	6,  // 0: realtimeanalytics.v1.QueryMongoDBData.operation_start_time:type_name -> google.protobuf.Timestamp
 	7,  // 1: realtimeanalytics.v1.BlockingTransaction.wait_duration:type_name -> google.protobuf.Duration

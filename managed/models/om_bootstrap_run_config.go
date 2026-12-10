@@ -16,7 +16,6 @@
 package models
 
 import (
-	"database/sql/driver"
 	"time"
 
 	"gopkg.in/reform.v1"
@@ -32,28 +31,9 @@ type OmBootstrapRunConfig struct {
 	Environment string    `reform:"environment"`
 	Cluster     string    `reform:"cluster"`
 	CreatedAt   time.Time `reform:"created_at"`
-	// RegistrationStartedAt is when the stepper first tried to register the run's hosts.
-	RegistrationStartedAt *time.Time `reform:"registration_started_at"`
-	// RegistrationCheckedAt is when the stepper last read the inventory app for the run.
-	RegistrationCheckedAt *time.Time `reform:"registration_checked_at"`
-	// RegisteredAt is nil until PMM has finished registering the run's hosts, successfully or not.
-	RegisteredAt       *time.Time           `reform:"registered_at"`
-	RegistrationErrors OmRegistrationErrors `reform:"registration_errors"`
+	// RegisteredAt is nil until every host of the run is registered in PMM's inventory.
+	RegisteredAt *time.Time `reform:"registered_at"`
 }
-
-// OmRegistrationErrors maps an executor host to why PMM has not registered or seen its MongoDB service.
-type OmRegistrationErrors map[string]string
-
-// Value implements database/sql/driver.Valuer interface, storing an empty map as NULL.
-func (e OmRegistrationErrors) Value() (driver.Value, error) {
-	if len(e) == 0 {
-		return nil, nil //nolint:nilnil
-	}
-	return jsonValue(e)
-}
-
-// Scan implements database/sql.Scanner interface.
-func (e *OmRegistrationErrors) Scan(src any) error { return jsonScan(e, src) }
 
 // BeforeInsert implements reform.BeforeInserter.
 func (c *OmBootstrapRunConfig) BeforeInsert() error {
@@ -64,14 +44,9 @@ func (c *OmBootstrapRunConfig) BeforeInsert() error {
 // AfterFind implements reform.AfterFinder.
 func (c *OmBootstrapRunConfig) AfterFind() error {
 	c.CreatedAt = c.CreatedAt.UTC()
-	if c.RegistrationStartedAt != nil {
-		c.RegistrationStartedAt = new(c.RegistrationStartedAt.UTC())
-	}
-	if c.RegistrationCheckedAt != nil {
-		c.RegistrationCheckedAt = new(c.RegistrationCheckedAt.UTC())
-	}
 	if c.RegisteredAt != nil {
-		c.RegisteredAt = new(c.RegisteredAt.UTC())
+		registeredAt := c.RegisteredAt.UTC()
+		c.RegisteredAt = &registeredAt
 	}
 	return nil
 }

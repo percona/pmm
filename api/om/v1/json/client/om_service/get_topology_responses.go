@@ -789,6 +789,10 @@ type GetTopologyOKBodyEnvironmentsItems0ClustersItems0 struct {
 	// ClusterHealth is a cluster's health verdict, whose only value is UNSPECIFIED.
 	// Enum: ["CLUSTER_HEALTH_UNSPECIFIED"]
 	Health *string `json:"health,omitempty"`
+
+	// Whether Operations manages this cluster: at least one observed service is a live
+	// member of a managed cluster record. A plain monitored cluster is false.
+	Managed bool `json:"managed,omitempty"`
 }
 
 // Validate validates this get topology OK body environments items0 clusters items0

@@ -22,6 +22,7 @@ import {
   OM_ROUTE_CLUSTER,
   OM_ROUTE_INSTALL,
   OM_ROUTE_NODES,
+  OM_ROUTE_PROJECTS,
   OM_ROUTE_SETTINGS,
 } from './constants';
 
@@ -40,6 +41,7 @@ const CHILD_PATTERNS = [
   OM_ROUTE_CLUSTER,
   OM_ROUTE_NODES,
   OM_ROUTE_AUTOMATIONS,
+  OM_ROUTE_PROJECTS,
   OM_ROUTE_SETTINGS,
   // The retired routes still resolve a base, so a redirect lands somewhere real.
   ...Object.keys(OM_LEGACY_REDIRECTS),

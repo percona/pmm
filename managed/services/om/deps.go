@@ -21,6 +21,8 @@ import (
 
 	v1 "github.com/prometheus/client_golang/api/prometheus/v1"
 	"github.com/prometheus/common/model"
+
+	"github.com/percona/pmm/managed/models"
 )
 
 // victoriaMetricsClient is a subset of methods of prometheus' API used by this package.
@@ -45,4 +47,34 @@ type agentConnectionChecker interface {
 // since pmm-agent only starts a new exporter in response to this push.
 type agentStateUpdater interface {
 	RequestStateUpdate(ctx context.Context, pmmAgentID string)
+}
+
+// OperationEffects runs an operation's post-commit side effects, which touch pmm-agent and the
+// inventory app and so cannot run inside the finalize transaction. The Service implements it.
+type OperationEffects interface {
+	SettleRemovedNodes(ctx context.Context, nodeIDs []string)
+}
+
+// CheckProvider supplies a checking operation's declared check set and the current facts the driver
+// evaluates it against. E0-T4's health projection implements it; a fake stands in for tests.
+type CheckProvider interface {
+	CheckInputs(ctx context.Context, op *models.OmOperation, kind OperationKind) (CheckSet, map[string]any, map[string]time.Duration, map[string]map[string]any, error)
+}
+
+// StepExecutorProvider supplies the executor that runs a running operation's steps on the host.
+// E0-T3 implements it; a fake stands in for tests.
+type StepExecutorProvider interface {
+	Executor(op *models.OmOperation, kind OperationKind) (StepExecutor, error)
+}
+
+// VerifyProvider confirms an operation's out-of-band prerequisite is in place before it may await
+// confirmation; the import show-command route uses it to check the operator created the automation user.
+type VerifyProvider interface {
+	Verify(ctx context.Context, op *models.OmOperation) (bool, error)
+}
+
+// mongoActionStarter starts a credentialed MongoDB query action on a pmm-agent, its result landing in
+// an action_results row the caller polls; ActionsService fulfils it.
+type mongoActionStarter interface {
+	StartMongoDBQueryReplSetGetStatusAction(ctx context.Context, id, pmmAgentID, dsn string, files map[string]string, tdp *models.DelimiterPair) error
 }

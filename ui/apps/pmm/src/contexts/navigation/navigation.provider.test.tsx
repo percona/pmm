@@ -350,6 +350,7 @@ describe('NavigationProvider', () => {
       ['om-fleet', `${OM_PATH}/clusters/3f2a9c01d4e5b678`],
       ['om-nodes', `${OM_PATH}/nodes`],
       ['om-automations', `${OM_PATH}/automations`],
+      ['om-projects', `${OM_PATH}/projects`],
       ['om-settings', `${OM_PATH}/settings`],
     ])('marks %s active inside the MongoDB menu', (childId, path) => {
       const navTree = renderNavTree(TEST_USER_ADMIN, {

@@ -60,30 +60,45 @@ import { ScanProgress } from './components/ScanProgress';
 import { NotOnboardedDialog } from './components/NotOnboardedDialog';
 import { OmHeader } from './components/OmHeader';
 import { ScanFailureDetail } from './components/ScanFailureDetail';
+import {
+  ElevationFix,
+  ELEVATION_REASON,
+  needsElevationFix,
+} from './components/ElevationFix';
 import { Unavailable } from './components/Unavailable';
-import { formatCompactDuration, pluralize, reasonSentences } from './format';
+import { formatCompactDuration, pluralize } from './format';
 import {
   ageSeconds,
   describeScanFailure,
+  hostHasManagedService,
   isFailing,
   toHostRows,
+  importableServicesOf,
+  releasableClustersOf,
+  uninstallableClustersOf,
   type ScanFailure,
 } from './inventory';
 import {
   useForgetHost,
   useIsEstateRefreshing,
-  useIsScanHeld,
   useOmBootstrapRuns,
   useOmInventoryHosts,
   useRefreshInventory,
 } from './inventoryHooks';
+import {
+  isOperationBusy,
+  isOperationPending,
+  useOmOperations,
+} from './operationHooks';
+import { ImportDialog } from './components/ImportDialog';
+import { ReleaseDialog } from './components/ReleaseDialog';
+import { UninstallDialog } from './components/UninstallDialog';
 import { isBootstrapRunActive } from './api';
 import { useScanConflict } from './ScanFeedback';
 import { AdminAction } from './components/AdminAction';
 import { useOmBase } from './useOmBase';
 import type { OmHostRow } from './types';
 import { OmError } from './components/OmError';
-import { substringSearch, useSearchedColumns } from './tableSearch';
 
 /**
  * The columns a row opens with: which node, what is on it, whether Operations can
@@ -105,11 +120,20 @@ const HIDDEN_BY_DEFAULT = {
   executor_host: false,
 };
 
-/** The Hosts page's own filter on top of the estate, `all` by default so that no host is hidden unasked. */
-type HostFilter = 'ready' | 'unmonitored' | 'monitored' | 'failing' | 'all';
+/**
+ * The Hosts page's own filter, on top of what the estate returns.
+ *
+ * `all` is the default: a filter that hides rows by default reads as data loss the
+ * first time it hides something a reader expected to see, which is exactly what
+ * happened here in review — a host that already had a database on it vanished
+ * under the old `available`-by-default and looked like a sync bug. `unmonitored`
+ * and `monitored` are still one click away, for the two narrower questions
+ * ("where could I install something" / "what is PMM already watching") — they
+ * just no longer answer themselves on page load.
+ */
+type HostFilter = 'unmonitored' | 'monitored' | 'failing' | 'all';
 
 const HOST_FILTERS: { id: HostFilter; label: string }[] = [
-  { id: 'ready', label: 'Ready to install' },
   { id: 'unmonitored', label: 'Not monitored' },
   { id: 'monitored', label: 'Monitored' },
   { id: 'all', label: 'All' },
@@ -120,10 +144,7 @@ const HOST_FILTERS: { id: HostFilter; label: string }[] = [
  * `failing` is not a chip but is a filter all the same, so it is accepted too.
  */
 function parseHostFilter(value: string | null): HostFilter {
-  return value === 'ready' ||
-    value === 'unmonitored' ||
-    value === 'monitored' ||
-    value === 'failing'
+  return value === 'unmonitored' || value === 'monitored' || value === 'failing'
     ? value
     : 'all';
 }
@@ -147,9 +168,6 @@ function matchesHostFilter(row: OmHostRow, filter: HostFilter): boolean {
   }
   if (filter === 'failing') {
     return countsAsFailing(row);
-  }
-  if (filter === 'ready') {
-    return row.automation_eligible;
   }
   const monitored = row.database_state === 'has_service';
   return filter === 'monitored' ? monitored : !monitored;
@@ -247,16 +265,20 @@ const ExecutorCell = ({
  */
 const BUSY_TITLE = 'Already part of an install in progress.';
 
-/** Every Scan waits while one request is sent, since they share one mutation. */
-const SCAN_SENDING_TITLE = 'A scan request is being sent.';
+/** Why a cluster's Uninstall is disabled: it already has an operation holding it. */
+const CLUSTER_BUSY_TITLE = 'This cluster already has an operation in progress.';
 
-// PMM Server's own checkbox says what its Automation hover does.
+const PMM_SERVER_TITLE =
+  "This is the PMM Server. Operations can't install or change databases here.";
+
+const UNINSTALLING_TITLE =
+  'A managed cluster on this node is being uninstalled.';
+
+/** Whether a managed cluster on this node is mid-uninstall, so its teardown shows on the node. */
+const isUninstalling = (row: OmHostRow): boolean => row.uninstalling;
+
 const selectionBlockedTitle = (row: OmHostRow, busy: boolean): string | null =>
-  row.is_pmm_server_node
-    ? automationBlockedTitle(row.automation_blocked_reasons)
-    : busy
-      ? BUSY_TITLE
-      : null;
+  row.is_pmm_server_node ? PMM_SERVER_TITLE : busy ? BUSY_TITLE : null;
 
 const notATargetLabel = (row: OmHostRow) =>
   row.is_pmm_server_node ? 'PMM Server' : 'Not a target';
@@ -270,7 +292,7 @@ const notATargetLabel = (row: OmHostRow) =>
  * the two cannot drift.
  */
 const automationBlockedTitle = (reasons: string[]) =>
-  reasonSentences(reasons) || 'Not eligible for automation.';
+  reasons.join('; ') || 'Not eligible for automation.';
 
 /**
  * Why the bulk Install button is disabled for this selection count.
@@ -298,6 +320,17 @@ const selectionCountTitle = (count: number): string => {
 
 const INSTALLABLE_SELECTION_SIZES = [1, 3];
 
+/**
+ * A bare node that only its agent's missing root keeps out of automation, so the
+ * install wizard can open and walk the operator through granting it rather than the
+ * row refusing the button outright.
+ */
+const installableAfterElevationFix = (row: OmHostRow): boolean =>
+  !row.automation_eligible &&
+  !row.is_pmm_server_node &&
+  row.database_state === 'installable' &&
+  needsElevationFix(row.agent_elevation);
+
 /** Why the bulk Install cannot start on this selection, or `null` when it can. */
 const bulkInstallBlockedTitle = (
   selected: OmHostRow[],
@@ -310,7 +343,7 @@ const bulkInstallBlockedTitle = (
     if (isBusy(row)) {
       return 'A selected node is already part of an install in progress.';
     }
-    if (!row.automation_eligible) {
+    if (!row.automation_eligible && !installableAfterElevationFix(row)) {
       return 'Every selected node must be eligible for automation.';
     }
   }
@@ -351,14 +384,43 @@ const AutomationCell = ({ row, busy }: { row: OmHostRow; busy: boolean }) => {
       </Tooltip>
     );
   }
+  if (isUninstalling(row)) {
+    return (
+      <Tooltip title={UNINSTALLING_TITLE}>
+        <Chip size="small" color="info" label="Uninstalling" />
+      </Tooltip>
+    );
+  }
   if (row.automation_eligible) {
     return (
       <Chip size="small" color="success" variant="outlined" label="Ready" />
     );
   }
-  // Two kinds of ineligible, and conflating them was a false alarm: a healthy
-  // replica-set member and the PMM Server's own node are not things to go and fix,
-  // they are nodes Operations deliberately leaves alone. Only a fault gets the
+  // An agent that cannot gain root needs attention wherever it sits, a monitored
+  // member included: import still needs that access. The fix lives in the row's
+  // detail panel and the install wizard, so the chip carries the reason on hover.
+  if (needsElevationFix(row.agent_elevation) && !row.is_pmm_server_node) {
+    return (
+      <Tooltip title={ELEVATION_REASON}>
+        <Chip size="small" color="warning" label="Needs attention" />
+      </Tooltip>
+    );
+  }
+  // A monitored member cannot be installed onto, but automation still applies to it:
+  // its cluster can be imported and managed. So a healthy one is in good standing,
+  // "Ready", not a non-target - the Database column already says it is monitored. One
+  // whose scans are failing keeps the by-design label rather than claiming readiness.
+  if (
+    row.database_state === 'has_service' &&
+    !row.is_pmm_server_node &&
+    !describeScanFailure(row.freshness)
+  ) {
+    return (
+      <Chip size="small" color="success" variant="outlined" label="Ready" />
+    );
+  }
+  // The rest of by-design is genuinely off limits to automation: the PMM Server's own
+  // node, or a node carrying a mongod Operations did not install. Only a fault gets the
   // warning colour and the word "attention".
   if (row.automation_blocked_by_design) {
     return (
@@ -435,19 +497,28 @@ const RepoCell = ({ row }: { row: OmHostRow }) => {
  * machine and invite someone to install over a port already in use.
  */
 const DatabaseCell = ({ row }: { row: OmHostRow }) => {
+  // A registered service that belongs to an Operations cluster reads as Managed, not just Monitored.
+  const managed =
+    row.database_state === 'has_service' && hostHasManagedService(row);
   const extra =
     row.database_state === 'has_service'
       ? ` (${row.service_count})`
       : row.database_state === 'unregistered_only'
         ? ` (${row.unregistered_mongods.length})`
         : '';
+  const label = managed
+    ? 'Managed'
+    : HOST_DATABASE_STATE_LABEL[row.database_state];
+  const phrase = managed
+    ? 'At least one MongoDB service here belongs to a cluster PMM Operations manages.'
+    : HOST_DATABASE_STATE_PHRASE[row.database_state];
   return (
-    <Tooltip title={HOST_DATABASE_STATE_PHRASE[row.database_state]}>
+    <Tooltip title={phrase}>
       <Chip
         size="small"
         color={HOST_DATABASE_STATE_COLOR[row.database_state]}
         variant={row.database_state === 'has_service' ? 'filled' : 'outlined'}
-        label={`${HOST_DATABASE_STATE_LABEL[row.database_state]}${extra}`}
+        label={`${label}${extra}`}
       />
     </Tooltip>
   );
@@ -461,16 +532,10 @@ function useColumns(
 ): MRT_ColumnDef<OmHostRow>[] {
   return useMemo(
     () => [
-      {
-        accessorKey: 'name',
-        header: 'Node',
-        size: 180,
-        enableGlobalFilter: true,
-      },
+      { accessorKey: 'name', header: 'Node', size: 180 },
       {
         accessorKey: 'address',
         header: 'Address',
-        enableGlobalFilter: true,
         Cell: ({ row: { original } }) =>
           original.address ?? <Unavailable reason="not_applicable" />,
       },
@@ -561,7 +626,7 @@ function useColumns(
             return age == null ? (
               <Unavailable reason="probe_never_succeeded" />
             ) : (
-              <Age value={collected} label="Last collected" />
+              <Age value={collected} />
             );
           }
           return (
@@ -582,9 +647,8 @@ function useColumns(
                   'Never collected. Expand for the full error.'
                 ) : (
                   <>
-                    Last collected{' '}
-                    <Age value={collected} label="Last collected" />. Expand for
-                    the full error.
+                    Last collected <Age value={collected} />. Expand for the
+                    full error.
                   </>
                 )}
               </Typography>
@@ -644,6 +708,21 @@ const HostDetail = ({ row }: { row: OmHostRow }) => {
           </Stack>
         )}
       </Box>
+      {needsElevationFix(row.agent_elevation) && !row.is_pmm_server_node && (
+        <Box>
+          <Typography variant="subtitle2" gutterBottom color="warning.main">
+            Automation access
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            {ELEVATION_REASON} Grant it, then Scan the node to re-check.
+          </Typography>
+          <ElevationFix
+            host={row.name}
+            user={row.agent_user}
+            elevation={row.agent_elevation}
+          />
+        </Box>
+      )}
       {row.unregistered_mongods.length > 0 && (
         <Box>
           <Typography variant="subtitle2" gutterBottom color="warning.main">
@@ -839,14 +918,28 @@ const ForgetDialog = ({
 export const NodesPage = () => {
   const { data, isPending, isError, error } = useOmInventoryHosts();
   const refresh = useRefreshInventory();
+  // Any active run, matching AutomationsScansTab's button: firing an estate-wide sweep into
+  // one already in flight only earns a 409, and the row actions below cannot succeed
+  // against a host that sweep already holds. The refetch when a sweep lands is the
+  // estate query's own business now, so this page no longer arranges it.
   const refreshing = useIsEstateRefreshing();
-  // One request at a time: they share one mutation, whose state follows the last.
-  const isScanHeld = useIsScanHeld(refresh.isPending);
   const { conflict: scanConflict, runningScan } = useScanConflict(refresh);
   const navigate = useNavigate();
   const omBase = useOmBase();
   const { canMutate } = useAuth();
   const [forgetting, setForgetting] = useState<OmHostRow[]>([]);
+  const [uninstalling, setUninstalling] = useState<{
+    clusterId: string;
+    clusterName: string;
+  } | null>(null);
+  const [releasing, setReleasing] = useState<{
+    clusterId: string;
+    clusterName: string;
+  } | null>(null);
+  const [importing, setImporting] = useState<{
+    seedServiceId: string;
+    replicaSetName: string;
+  } | null>(null);
   const { enqueueSnackbar } = useSnackbar();
   // In the URL rather than in state, so another page can link straight to a filtered
   // view (Automations' Install MongoDB opens this page on `unmonitored`).
@@ -884,6 +977,29 @@ export const NodesPage = () => {
     }
     return busy;
   }, [bootstrapRuns.data]);
+  const operations = useOmOperations();
+  // Clusters with an open operation, so a second trigger stays visible but disabled. Gated
+  // on the cluster id, not a row's executor, so it is not wrongly enabled on a sibling member.
+  const busyClusterIds = useMemo(() => {
+    const busy = new Set<string>();
+    for (const op of operations.data ?? []) {
+      if (op.cluster_id && isOperationBusy(op)) {
+        busy.add(op.cluster_id);
+      }
+    }
+    return busy;
+  }, [operations.data]);
+  // Clusters whose holding operation has not started tearing down: Uninstall reopens that
+  // pending operation (the trigger is idempotent) instead of being a dead disabled item.
+  const pendingClusterIds = useMemo(() => {
+    const pending = new Set<string>();
+    for (const op of operations.data ?? []) {
+      if (op.cluster_id && isOperationPending(op)) {
+        pending.add(op.cluster_id);
+      }
+    }
+    return pending;
+  }, [operations.data]);
   const isHostBusy = (row: OmHostRow) =>
     Boolean(row.executor_host && busyExecutorHosts.has(row.executor_host));
   const rows = useMemo(() => toHostRows(data), [data]);
@@ -900,6 +1016,22 @@ export const NodesPage = () => {
     () => rows.filter((row) => matchesHostFilter(row, hostFilter)),
     [rows, hostFilter]
   );
+  // Only the selected rows that are currently visible: a selection made under one
+  // filter should not let a bulk action reach into rows the reader cannot see.
+  const selectedRows = useMemo(
+    () =>
+      canMutate ? filteredRows.filter((row) => rowSelection[row.node_id]) : [],
+    [canMutate, filteredRows, rowSelection]
+  );
+  const bulkInstallBlocked = bulkInstallBlockedTitle(selectedRows, isHostBusy);
+  const bulkInstallPath = useMemo(
+    () =>
+      `${omBase}/${OM_ROUTE_INSTALL}?nodes=${selectedRows
+        .map((row) => row.node_id)
+        .join(',')}`,
+    [omBase, selectedRows]
+  );
+
   const counts = useMemo(
     () => ({
       total: rows.length,
@@ -925,11 +1057,9 @@ export const NodesPage = () => {
   // destination is a row here, not a new view.
   const focusNode = searchParams.get('node') ?? '';
 
-  const searched = useSearchedColumns(filteredRows, HIDDEN_BY_DEFAULT);
-
   const table = useMaterialReactTable({
     columns,
-    data: searched.data,
+    data: filteredRows,
     // The server-issued id, not MRT's default row index. These rows are refetched on a
     // timer and again whenever a refresh lands, so an insertion or a reorder would move
     // an open detail panel onto a different host. The run and cluster tables already
@@ -951,7 +1081,6 @@ export const NodesPage = () => {
     // is "hide this column", which the chooser in the toolbar already does.
     layoutMode: 'grid',
     enableColumnActions: false,
-    ...substringSearch<OmHostRow>('Search name or address'),
     // The actions column has to hold "Scan" beside "Install MongoDB", and MRT's
     // default for it is narrower than that - so the install action was clipped at
     // the right edge, which is the same width problem all over again.
@@ -1003,92 +1132,169 @@ export const NodesPage = () => {
     positionToolbarAlertBanner: 'none',
     positionActionsColumn: 'last',
     onRowSelectionChange: setRowSelection,
-    onColumnVisibilityChange: searched.onColumnVisibilityChange,
-    state: { rowSelection, columnVisibility: searched.columnVisibility },
+    state: { rowSelection },
     renderDetailPanel: ({ row }) => <HostDetail row={row.original} />,
-    renderRowActions: ({ row }) => {
-      const held = isScanHeld([row.original.node_id]);
-      return (
-        <Stack direction="row" spacing={1}>
-          <AdminAction
-            title={
-              held
-                ? refresh.isPending
-                  ? SCAN_SENDING_TITLE
-                  : 'A scan of this node is already running.'
-                : 'Scan this node now. Starts a job and takes tens of seconds; the row updates when it lands.'
-            }
+    renderRowActions: ({ row }) => (
+      <Stack direction="row" spacing={1}>
+        <AdminAction title="Scan this node now. Starts a job and takes tens of seconds; the row updates when it lands.">
+          <Button
+            size="small"
+            disabled={refresh.isPending || refreshing}
+            onClick={() => refresh.refreshHosts([row.original.node_id])}
           >
-            <Button
-              size="small"
-              disabled={held}
-              onClick={() => refresh.refreshHosts([row.original.node_id])}
-            >
-              Scan
-            </Button>
-          </AdminAction>
-          <AdminAction
-            title={
-              isHostBusy(row.original)
-                ? BUSY_TITLE
-                : row.original.automation_eligible
-                  ? 'Install MongoDB on this node and initialize a single-member replica set.'
+            Scan
+          </Button>
+        </AdminAction>
+        <AdminAction
+          title={
+            isHostBusy(row.original)
+              ? BUSY_TITLE
+              : row.original.automation_eligible
+                ? 'Install MongoDB on this node and initialize a single-member replica set.'
+                : installableAfterElevationFix(row.original)
+                  ? 'The install wizard walks you through granting this node the root access it needs first.'
                   : automationBlockedTitle(
                       row.original.automation_blocked_reasons
                     )
+          }
+        >
+          <Button
+            size="small"
+            variant="outlined"
+            disabled={
+              (!row.original.automation_eligible &&
+                !installableAfterElevationFix(row.original)) ||
+              isHostBusy(row.original)
+            }
+            onClick={() =>
+              navigate(
+                `${omBase}/${OM_ROUTE_INSTALL}?nodes=${row.original.node_id}`
+              )
             }
           >
-            <Button
-              size="small"
-              variant="outlined"
-              disabled={
-                !row.original.automation_eligible || isHostBusy(row.original)
-              }
-              onClick={() =>
-                navigate(
-                  `${omBase}/${OM_ROUTE_INSTALL}?nodes=${row.original.node_id}`
-                )
-              }
-            >
-              Install MongoDB
-            </Button>
-          </AdminAction>
-          {/* Behind the ellipsis, not beside the daily actions: three text buttons
-              did not fit the row, and Forget was the one falling off the right edge
-              and it belongs behind a menu on its own account too, named for what
-              it is for rather than for what it deletes. */}
-          {/* No actions at all on PMM Server's own node. Forget would clear Operations'
-              record of the machine PMM runs on, the next scan would put it straight
-              back, and in between the fleet would be wrong - so the menu has nothing
-              to show and is not rendered. */}
-          {canMutate && !row.original.is_pmm_server_node && (
-            <RowOverflowMenu label={`More actions for ${row.original.name}`}>
-              {(close) => [
-                /* A disabled MenuItem fires no pointer events, so the span lets the Tooltip explain why. */
-                <Tooltip
-                  key="forget"
-                  title={isHostBusy(row.original) ? BUSY_TITLE : ''}
+            Install MongoDB
+          </Button>
+        </AdminAction>
+        {/* Behind the ellipsis, not beside the daily actions: three text buttons
+            did not fit the row, and Forget was the one falling off the right edge
+            and it belongs behind a menu on its own account too, named for what
+            it is for rather than for what it deletes. */}
+        {/* No actions at all on PMM Server's own node. Forget would clear Operations'
+            record of the machine PMM runs on, the next scan would put it straight
+            back, and in between the fleet would be wrong - so the menu has nothing
+            to show and is not rendered. */}
+        {canMutate && !row.original.is_pmm_server_node && (
+          <RowOverflowMenu label={`More actions for ${row.original.name}`}>
+            {(close) => [
+              /* Wrapped in a span because a disabled MUI MenuItem fires no pointer
+                 events, so the Tooltip would never open on the one state it exists
+                 to explain - the reason AdminAction wraps the buttons. An
+                 empty title renders no tooltip, so an idle node is unaffected. */
+              <Tooltip
+                key="forget"
+                title={isHostBusy(row.original) ? BUSY_TITLE : ''}
+              >
+                <Box component="span">
+                  <MenuItem
+                    disabled={isHostBusy(row.original)}
+                    onClick={() => {
+                      setForgetting([row.original]);
+                      close();
+                    }}
+                  >
+                    Remove duplicate entry
+                  </MenuItem>
+                </Box>
+              </Tooltip>,
+              /* One Uninstall item per cluster the host's services belong to - a host can
+                 carry more than one, and Uninstall is cluster-scoped. A pending operation
+                 reopens its dialog to confirm or cancel; only an active teardown disables it. */
+              ...uninstallableClustersOf(row.original).map((cluster) => {
+                const clusterPending = pendingClusterIds.has(
+                  cluster.cluster_id
+                );
+                const clusterBusy =
+                  busyClusterIds.has(cluster.cluster_id) && !clusterPending;
+                return (
+                  <Tooltip
+                    key={`uninstall-${cluster.cluster_id}`}
+                    title={clusterBusy ? CLUSTER_BUSY_TITLE : ''}
+                  >
+                    <Box component="span">
+                      <MenuItem
+                        disabled={clusterBusy}
+                        onClick={() => {
+                          setUninstalling({
+                            clusterId: cluster.cluster_id,
+                            clusterName: cluster.name,
+                          });
+                          close();
+                        }}
+                      >
+                        {clusterPending ? 'Resume uninstall' : 'Uninstall'}{' '}
+                        {cluster.name}
+                      </MenuItem>
+                    </Box>
+                  </Tooltip>
+                );
+              }),
+              /* One Release item per managed cluster the host's services belong to. Release
+                 stops PMM managing the cluster and hands it back to monitored; a pending
+                 operation reopens its dialog, only an active release disables it. */
+              ...releasableClustersOf(row.original).map((cluster) => {
+                const clusterPending = pendingClusterIds.has(
+                  cluster.cluster_id
+                );
+                const clusterBusy =
+                  busyClusterIds.has(cluster.cluster_id) && !clusterPending;
+                return (
+                  <Tooltip
+                    key={`release-${cluster.cluster_id}`}
+                    title={clusterBusy ? CLUSTER_BUSY_TITLE : ''}
+                  >
+                    <Box component="span">
+                      <MenuItem
+                        disabled={clusterBusy}
+                        onClick={() => {
+                          setReleasing({
+                            clusterId: cluster.cluster_id,
+                            clusterName: cluster.name,
+                          });
+                          close();
+                        }}
+                      >
+                        {clusterPending ? 'Resume release' : 'Stop managing'}{' '}
+                        {cluster.name}
+                      </MenuItem>
+                    </Box>
+                  </Tooltip>
+                );
+              }),
+              /* One Import item per monitored replica set the host seeds. Import is
+                 idempotent per seed, so reopening it resumes a pending import rather
+                 than starting a second; no busy gating is needed. */
+              ...importableServicesOf(row.original).map((seed) => (
+                <MenuItem
+                  key={`import-${seed.service_id}`}
+                  onClick={() => {
+                    setImporting({
+                      seedServiceId: seed.service_id,
+                      replicaSetName: seed.name,
+                    });
+                    close();
+                  }}
                 >
-                  <Box component="span">
-                    <MenuItem
-                      disabled={isHostBusy(row.original)}
-                      onClick={() => {
-                        setForgetting([row.original]);
-                        close();
-                      }}
-                    >
-                      Remove duplicate entry
-                    </MenuItem>
-                  </Box>
-                </Tooltip>,
-              ]}
-            </RowOverflowMenu>
-          )}
-        </Stack>
-      );
-    },
+                  Import {seed.name}
+                </MenuItem>
+              )),
+            ]}
+          </RowOverflowMenu>
+        )}
+      </Stack>
+    ),
     initialState: {
       density: 'compact',
+      columnVisibility: HIDDEN_BY_DEFAULT,
       sorting: [{ id: 'name', desc: false }],
       // Seeded from ?node=, so an error elsewhere can link to the one node it is
       // about and land on that row rather than on a fleet the reader has to search.
@@ -1098,15 +1304,6 @@ export const NodesPage = () => {
       globalFilter: focusNode,
     },
   });
-  // Only the selected rows still shown: a selection made under one filter or search
-  // should not let a bulk action reach into rows the reader cannot see.
-  const selectedRows = canMutate
-    ? table.getFilteredSelectedRowModel().rows.map((row) => row.original)
-    : [];
-  const selectedIds = selectedRows.map((row) => row.node_id);
-  const selectionHeld = isScanHeld(selectedIds);
-  const bulkInstallBlocked = bulkInstallBlockedTitle(selectedRows, isHostBusy);
-  const bulkInstallPath = `${omBase}/${OM_ROUTE_INSTALL}?nodes=${selectedIds.join(',')}`;
 
   if (isPending) {
     return <LinearProgress />;
@@ -1144,19 +1341,11 @@ export const NodesPage = () => {
           <Stack direction="row" alignItems="center" gap={2}>
             <HostFilterChips value={hostFilter} onChange={setHostFilter} />
             <ScanProgress />
-            <AdminAction
-              title={
-                isScanHeld([])
-                  ? refresh.isPending
-                    ? SCAN_SENDING_TITLE
-                    : 'A scan is already running.'
-                  : 'Scan every node. Starts one job per node and takes tens of seconds.'
-              }
-            >
+            <AdminAction title="Scan every node. Starts one job per node and takes tens of seconds.">
               <Button
                 variant="contained"
                 startIcon={<PlayArrowIcon />}
-                disabled={isScanHeld([])}
+                disabled={refresh.isPending || refreshing}
                 onClick={() => refresh.refreshAll()}
               >
                 {refreshing ? 'Scanning…' : 'Scan all'}
@@ -1261,22 +1450,14 @@ export const NodesPage = () => {
           <Typography variant="body2">
             <strong>{selectedRows.length}</strong> selected
           </Typography>
-          <Tooltip
-            title={
-              selectionHeld
-                ? refresh.isPending
-                  ? SCAN_SENDING_TITLE
-                  : 'A scan of a selected node is already running.'
-                : 'Scan every selected node. Starts one job per node and takes tens of seconds.'
-            }
-          >
+          <Tooltip title="Scan every selected node. Starts one job per node and takes tens of seconds.">
             <Box component="span">
               <Button
                 size="small"
                 variant="outlined"
-                disabled={selectionHeld}
+                disabled={refresh.isPending || refreshing}
                 onClick={() => {
-                  refresh.refreshHosts(selectedIds);
+                  refresh.refreshHosts(selectedRows.map((row) => row.node_id));
                   setRowSelection({});
                 }}
               >
@@ -1325,6 +1506,27 @@ export const NodesPage = () => {
           setRowSelection({});
         }}
       />
+      {uninstalling && (
+        <UninstallDialog
+          clusterId={uninstalling.clusterId}
+          clusterName={uninstalling.clusterName}
+          onClose={() => setUninstalling(null)}
+        />
+      )}
+      {releasing && (
+        <ReleaseDialog
+          clusterId={releasing.clusterId}
+          clusterName={releasing.clusterName}
+          onClose={() => setReleasing(null)}
+        />
+      )}
+      {importing && (
+        <ImportDialog
+          seedServiceId={importing.seedServiceId}
+          replicaSetName={importing.replicaSetName}
+          onClose={() => setImporting(null)}
+        />
+      )}
     </Box>
   );
 };

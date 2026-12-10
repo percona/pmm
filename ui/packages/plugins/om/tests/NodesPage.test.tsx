@@ -22,16 +22,20 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { SnackbarProvider } from 'notistack';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { browserTimezone } from '@pmm-extensions/framework';
 import { OmApiError } from '../src/api';
 import { NodesPage } from '../src/NodesPage';
 import { ADMIN_REQUIRED } from '../src/components/AdminAction';
+import { sudoersCommand } from '../src/components/ElevationFix';
 import { asReadOnlyReader } from './auth';
-import type { OmInventoryHost, OmInventoryRun } from '../src/types';
-import { LocationProbe } from './testUtils';
+import type {
+  OmInventoryHost,
+  OmInventoryService,
+  OmOperation,
+} from '../src/types';
 
 const {
   useOmInventoryHosts,
@@ -40,7 +44,7 @@ const {
   useForgetHost,
   useOmBootstrapRuns,
   useActiveInventoryRun,
-  scanHistory,
+  useOmOperations,
 } = vi.hoisted(() => ({
   useOmInventoryHosts: vi.fn(),
   useRefreshInventory: vi.fn(),
@@ -48,24 +52,27 @@ const {
   useForgetHost: vi.fn(),
   useOmBootstrapRuns: vi.fn(),
   useActiveInventoryRun: vi.fn(),
-  // The runs useIsScanHeld reads; the rule over them is the real one.
-  scanHistory: { runs: [] as OmInventoryRun[] },
+  useOmOperations: vi.fn(),
 }));
 
-vi.mock('../src/inventoryHooks', async () => {
-  const { isScanHeld } = await import('../src/inventory');
-  return {
-    useOmInventoryHosts,
-    useRefreshInventory,
-    useIsEstateRefreshing,
-    useIsScanHeld: (requesting?: boolean) => (wanted: string[]) =>
-      isScanHeld(scanHistory.runs, wanted, requesting),
-    useForgetHost,
-    useOmBootstrapRuns,
-    useActiveInventoryRun,
-    useScanInFlight: () => ({ run: undefined, expectedSeconds: null }),
-  };
-});
+vi.mock('../src/inventoryHooks', () => ({
+  useOmInventoryHosts,
+  useRefreshInventory,
+  useIsEstateRefreshing,
+  useForgetHost,
+  useOmBootstrapRuns,
+  useActiveInventoryRun,
+  useScanInFlight: () => ({ run: undefined, expectedSeconds: null }),
+}));
+
+// Only the query is stubbed; isOperationBusy stays real so the busy-cluster gate is
+// exercised with whatever operations a test supplies.
+vi.mock('../src/operationHooks', async () => ({
+  ...(await vi.importActual<typeof import('../src/operationHooks')>(
+    '../src/operationHooks'
+  )),
+  useOmOperations,
+}));
 
 const host = (overrides: Partial<OmInventoryHost> = {}): OmInventoryHost => ({
   node_id: 'node-1',
@@ -78,6 +85,7 @@ const host = (overrides: Partial<OmInventoryHost> = {}): OmInventoryHost => ({
   automation_blocked_by_design: false,
   is_pmm_server_node: false,
   supported_mongodb_versions: ['7.0', '8.0'],
+  uninstalling: false,
   pmm_agent_connected: true,
   executor: { registered: true, reachable: true, driver_healthy: true },
   observed: {},
@@ -89,6 +97,27 @@ const host = (overrides: Partial<OmInventoryHost> = {}): OmInventoryHost => ({
 });
 
 const forgetOne = vi.fn();
+
+/** A monitored service that belongs to a managed cluster PMM installed as a replica set. */
+const managedService = (
+  overrides: Partial<OmInventoryService> = {}
+): OmInventoryService => ({
+  service_id: 'svc-m',
+  node_id: 'node-1',
+  observed: {},
+  freshness: { consecutive_failures: 0 },
+  om_cluster_id: 'cluster-a',
+  cluster_origin: 'installed',
+  cluster_kind: 'replica_set',
+  replication_set: 'rs-a',
+  ...overrides,
+});
+
+/** Where the page has sent the router: its own filter, or the install wizard. */
+const LocationProbe = () => {
+  const { pathname, search } = useLocation();
+  return <output data-testid="location">{`${pathname}${search}`}</output>;
+};
 
 const currentLocation = () => screen.getByTestId('location').textContent;
 
@@ -155,10 +184,10 @@ describe('NodesPage', () => {
       isError: false,
     });
     useIsEstateRefreshing.mockReturnValue(false);
-    scanHistory.runs = [];
     useActiveInventoryRun.mockReturnValue({ run: undefined, updatedAt: 0 });
     useForgetHost.mockReturnValue({ mutateAsync: forgetOne, isPending: false });
     useOmBootstrapRuns.mockReturnValue({ data: [] });
+    useOmOperations.mockReturnValue({ data: [] });
     forgetOne.mockResolvedValue(undefined);
   });
 
@@ -330,6 +359,45 @@ describe('NodesPage', () => {
     expect(within(row).queryByText('Needs attention')).toBeNull();
   });
 
+  it('calls a healthy monitored member Ready, not a non-target', () => {
+    renderPage([
+      host({
+        services: [managedService()],
+        automation_eligible: false,
+        automation_blocked_by_design: true,
+        automation_blocked_reasons: [
+          'a MongoDB service is already registered on this node',
+        ],
+      }),
+    ]);
+
+    const row = rowFor('node00');
+    expect(within(row).getByText('Ready')).toBeInTheDocument();
+    expect(within(row).queryByText('Not a target')).toBeNull();
+  });
+
+  it('does not call a monitored member with failing scans Ready', () => {
+    renderPage([
+      host({
+        services: [managedService()],
+        automation_eligible: false,
+        automation_blocked_by_design: true,
+        automation_blocked_reasons: [
+          'a MongoDB service is already registered on this node',
+        ],
+        freshness: {
+          consecutive_failures: 3,
+          failing_since: '2026-10-06T09:00:00Z',
+          last_error: 'host is not reachable',
+        },
+      }),
+    ]);
+
+    const row = rowFor('node00');
+    expect(within(row).queryByText('Ready')).toBeNull();
+    expect(within(row).getByText('Not a target')).toBeInTheDocument();
+  });
+
   it('still says needs attention when the block is a fault', () => {
     renderPage([
       host({
@@ -362,6 +430,8 @@ describe('NodesPage', () => {
     ).toBeDisabled();
   });
 
+  // Scanning is estate-wide, so a sweep in flight has to disable the per-row trigger
+  // too - otherwise a reader queues a second scan of a node already being scanned.
   // PMM Server's own node gets no actions menu at all. Forget there would clear
   // Operations' record of the machine PMM runs on, the next scan would put it
   // straight back, and in between the fleet would be wrong - so there is nothing
@@ -525,204 +595,16 @@ describe('NodesPage', () => {
     expect(screen.getByText('node01')).toBeInTheDocument();
   });
 
-  it('searches node names, and addresses while shown, by substring', async () => {
-    renderPage(
-      [
-        host({
-          node_id: 'n1',
-          name: 'sharded-cluster-cfg01',
-          address: '10.0.0.1',
-        }),
-        host({
-          node_id: 'n2',
-          name: 'sharded-cluster-mongos01',
-          address: '10.0.0.2',
-        }),
-        host({
-          node_id: 'n3',
-          name: 'sharded-cluster-shard00svr1',
-          address: '10.0.0.3',
-        }),
-        host({
-          node_id: 'n4',
-          name: 'sharded-cluster-shard01svr0',
-          address: '10.0.0.4',
-        }),
-        host({ node_id: 'node-9', name: 'rs-node', address: '10.0.1.5' }),
-        host({ node_id: 'n6', name: 'arbiter', address: '10.0.0.9' }),
-      ],
-      '/?node=shard01'
-    );
-    const shown = () =>
-      ['cfg01', 'mongos01', 'shard00svr1', 'shard01svr0']
-        .map((suffix) => `sharded-cluster-${suffix}`)
-        .concat('rs-node', 'arbiter')
-        .filter((name) => screen.queryByText(name));
+  it('disables the row Scan while a sweep is running', () => {
+    useIsEstateRefreshing.mockReturnValue(true);
+    renderPage();
 
-    expect(shown()).toEqual(['sharded-cluster-shard01svr0']);
-
-    // Every address holds a 0, but Address is hidden, so only the names count.
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'Search name or address' }),
-      { target: { value: '0' } }
-    );
-    await waitFor(() =>
-      expect(shown()).toEqual([
-        'sharded-cluster-cfg01',
-        'sharded-cluster-mongos01',
-        'sharded-cluster-shard00svr1',
-        'sharded-cluster-shard01svr0',
-      ])
-    );
-
-    // The only 9 in rs-node is in its node ID, which is not searched.
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'Search name or address' }),
-      { target: { value: '9' } }
-    );
-    await waitFor(() => expect(shown()).toEqual([]));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show/Hide columns' }));
-    fireEvent.click(within(screen.getByRole('menu')).getByLabelText('Address'));
-    await waitFor(() => expect(shown()).toEqual(['arbiter']));
+    expect(
+      within(rowFor('node00')).getByRole('button', { name: 'Scan' })
+    ).toBeDisabled();
   });
 
-  it('leaves a selected node the search hides out of the bulk actions', async () => {
-    const refreshHosts = vi.fn();
-    useRefreshInventory.mockReturnValue({
-      refreshAll: vi.fn(),
-      refreshHosts,
-      isPending: false,
-      isError: false,
-    });
-    renderPage([
-      host({ node_id: 'n1', name: 'shard-01' }),
-      host({ node_id: 'n2', name: 'shard01' }),
-    ]);
-    selectRows('shard-01', 'shard01');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show/Hide search' }));
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'Search name or address' }),
-      { target: { value: 'shard01' } }
-    );
-    await waitFor(() => expect(screen.queryByText('shard-01')).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'Scan selected' }));
-
-    expect(refreshHosts).toHaveBeenCalledWith(['n2']);
-  });
-
-  // PMM Extensions refuses a scan that overlaps a running one, and a scan of every
-  // node while any scan runs, so only those are disabled.
-  describe('while a scan runs', () => {
-    const fleet3 = () => [
-      host({ node_id: 'n1', name: 'node00' }),
-      host({ node_id: 'n2', name: 'node01' }),
-      host({ node_id: 'n3', name: 'node02' }),
-    ];
-    const hold = (...scopes: string[][]) => {
-      useIsEstateRefreshing.mockReturnValue(true);
-      scanHistory.runs = scopes.map(
-        (scope) =>
-          ({
-            run_id: scope.join(),
-            status: 'RUN_STATUS_RUNNING',
-            scope,
-          }) as OmInventoryRun
-      );
-    };
-    const rowScan = (name: string) =>
-      within(rowFor(name)).getByRole('button', { name: 'Scan' });
-    const scanSelected = () =>
-      screen.getByRole('button', { name: 'Scan selected' });
-
-    it('disables Scan only on the nodes the scans hold', async () => {
-      hold(['n1'], ['n3']);
-      renderPage(fleet3());
-
-      expect(rowScan('node00')).toBeDisabled();
-      expect(rowScan('node01')).toBeEnabled();
-      expect(rowScan('node02')).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Scanning…' })).toBeDisabled();
-      fireEvent.mouseOver(rowScan('node00').parentElement as HTMLElement);
-      expect(await screen.findByRole('tooltip')).toHaveTextContent(
-        'A scan of this node is already running.'
-      );
-    });
-
-    it('disables every Scan during a scan of every node', () => {
-      hold([]);
-      renderPage(fleet3());
-
-      for (const name of ['node00', 'node01', 'node02']) {
-        expect(rowScan(name)).toBeDisabled();
-      }
-    });
-
-    it('disables Scan selected once a selected node is held', () => {
-      hold(['n2']);
-      renderPage(fleet3());
-
-      selectRows('node00', 'node02');
-      expect(scanSelected()).toBeEnabled();
-      selectRows('node01');
-      expect(scanSelected()).toBeDisabled();
-    });
-
-    // They share one mutation, whose error and state follow only the last request.
-    it('holds every Scan while a scan request is still being sent, and says so', async () => {
-      useRefreshInventory.mockReturnValue({
-        refreshAll: vi.fn(),
-        refreshHosts: vi.fn(),
-        isPending: true,
-        isError: false,
-        variables: ['n2'],
-      });
-      renderPage(fleet3());
-
-      expect(rowScan('node00')).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Scan all' })).toBeDisabled();
-      fireEvent.mouseOver(rowScan('node00').parentElement as HTMLElement);
-      expect(await screen.findByRole('tooltip')).toHaveTextContent(
-        'A scan request is being sent.'
-      );
-    });
-
-    it('says why Scan all is disabled, while sending and while a scan runs', async () => {
-      useRefreshInventory.mockReturnValue({
-        refreshAll: vi.fn(),
-        refreshHosts: vi.fn(),
-        isPending: true,
-        isError: false,
-        variables: ['n2'],
-      });
-      const { unmount } = renderPage(fleet3());
-      const scanAll = (name: string) =>
-        screen.getByRole('button', { name }).parentElement as HTMLElement;
-
-      fireEvent.mouseOver(scanAll('Scan all'));
-      expect(await screen.findByRole('tooltip')).toHaveTextContent(
-        'A scan request is being sent.'
-      );
-      unmount();
-
-      useRefreshInventory.mockReturnValue({
-        refreshAll: vi.fn(),
-        refreshHosts: vi.fn(),
-        isPending: false,
-        isError: false,
-      });
-      hold(['n1']);
-      renderPage(fleet3());
-
-      fireEvent.mouseOver(scanAll('Scanning…'));
-      expect(await screen.findByRole('tooltip')).toHaveTextContent(
-        'A scan is already running.'
-      );
-    });
-  });
-
-  it('puts the local collection time and zone on the Collected hover', async () => {
+  it('puts the local collection time and zone on the Collected hover', () => {
     const collected = new Date(Date.now() - 3 * 60 * 1000).toISOString();
     renderPage([
       host({
@@ -730,13 +612,13 @@ describe('NodesPage', () => {
       }),
     ]);
 
-    fireEvent.mouseOver(within(rowFor('node00')).getByText('3m ago'));
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      `Last collected ${new Date(collected).toLocaleString()} (${browserTimezone()})`
+    expect(within(rowFor('node00')).getByText('3m ago')).toHaveAttribute(
+      'title',
+      `${new Date(collected).toLocaleString()} (${browserTimezone()})`
     );
   });
 
-  it("puts the local collection time and zone on a failing node's last collection", async () => {
+  it("puts the local collection time and zone on a failing node's last collection", () => {
     const collected = new Date(Date.now() - 40 * 60 * 1000).toISOString();
     renderPage([
       host({
@@ -752,9 +634,9 @@ describe('NodesPage', () => {
     expect(rowFor('node00')).toHaveTextContent(
       'Last collected 40m ago. Expand for the full error.'
     );
-    fireEvent.mouseOver(within(rowFor('node00')).getByText('40m ago'));
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      `Last collected ${new Date(collected).toLocaleString()} (${browserTimezone()})`
+    expect(within(rowFor('node00')).getByText('40m ago')).toHaveAttribute(
+      'title',
+      `${new Date(collected).toLocaleString()} (${browserTimezone()})`
     );
   });
 
@@ -770,6 +652,85 @@ describe('NodesPage', () => {
       'href',
       expect.stringMatching(/\/automations\?tab=scans$/)
     );
+  });
+
+  describe('a node whose agent cannot elevate', () => {
+    const expand = (name: string) =>
+      fireEvent.click(
+        within(rowFor(name)).getByRole('button', { name: /expand/i })
+      );
+
+    it('offers the sudoers drop-in in the expanded row, naming the agent user', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          automation_blocked_reasons: [
+            "this node's pmm-agent cannot gain the root access Operations needs to manage MongoDB",
+          ],
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+          agent_user: 'pmm',
+        }),
+      ]);
+      expand('node00');
+
+      expect(screen.getByText('Automation access')).toBeInTheDocument();
+      expect(screen.getByRole('textbox')).toHaveValue(sudoersCommand('pmm'));
+    });
+
+    it('does not offer it for an eligible node', () => {
+      renderPage([host({ agent_elevation: 'AGENT_ELEVATION_ROOT' })]);
+      expand('node00');
+
+      expect(screen.queryByText('Automation access')).toBeNull();
+    });
+
+    it('says Needs attention without spelling the reason inline', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          automation_blocked_reasons: [
+            "this node's pmm-agent cannot gain the root access Operations needs to manage MongoDB",
+          ],
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      const row = rowFor('node00');
+      expect(within(row).getByText('Needs attention')).toBeInTheDocument();
+      expect(within(row).queryByText(/cannot gain the root access/)).toBeNull();
+    });
+
+    it('needs attention even on a monitored member that cannot elevate', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          automation_blocked_by_design: true,
+          automation_blocked_reasons: [
+            'a MongoDB service is already registered on this node',
+          ],
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      const row = rowFor('node00');
+      expect(within(row).getByText('Needs attention')).toBeInTheDocument();
+      expect(within(row).queryByText('Not a target')).toBeNull();
+    });
+
+    it('keeps Install MongoDB usable on an installable node that only needs root', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      expect(
+        within(rowFor('node00')).getByRole('button', {
+          name: 'Install MongoDB',
+        })
+      ).toBeEnabled();
+    });
   });
 
   describe('a node whose scans are failing', () => {
@@ -919,9 +880,6 @@ describe('NodesPage', () => {
         is_pmm_server_node: true,
         automation_eligible: false,
         automation_blocked_by_design: true,
-        automation_blocked_reasons: [
-          'this is the node PMM Server itself runs on, which Operations never installs onto',
-        ],
         freshness: failing(),
       }),
       host({ node_id: 'node-2', name: 'node01', freshness: failing() }),
@@ -947,7 +905,7 @@ describe('NodesPage', () => {
 
       fireEvent.mouseOver(chip);
       expect((await screen.findByRole('tooltip')).textContent).toBe(
-        'This is the node PMM Server itself runs on, which Operations never installs onto.'
+        'this is the node PMM Server itself runs on, which Operations never installs onto'
       );
     });
 
@@ -958,35 +916,13 @@ describe('NodesPage', () => {
         name: 'Toggle select row',
       });
       expect(checkbox).toBeDisabled();
-      // The same text as its Automation hover.
-      const why =
-        'This is the node PMM Server itself runs on, which Operations never installs onto.';
-      expect(checkbox).toHaveAccessibleDescription(why);
+      expect(checkbox).toHaveAccessibleDescription(
+        "This is the PMM Server. Operations can't install or change databases here."
+      );
 
       fireEvent.mouseOver(checkbox.closest('span.MuiBox-root') as HTMLElement);
-      expect((await screen.findByRole('tooltip')).textContent).toBe(why);
-    });
-
-    it('keeps a node Operations cannot install onto selectable, with its reasons as sentences', async () => {
-      renderPage([
-        host({
-          name: 'old-os',
-          automation_eligible: false,
-          automation_blocked_reasons: [
-            'this node runs Ubuntu 20.04, which Operations cannot install onto (supported: Ubuntu 22.04, Ubuntu 24.04)',
-            'PMM has no address for this node',
-          ],
-        }),
-      ]);
-
-      expect(within(rowFor('old-os')).getByRole('checkbox')).toBeEnabled();
-      fireEvent.mouseOver(
-        within(rowFor('old-os')).getByRole('button', {
-          name: 'Install MongoDB',
-        }).parentElement as HTMLElement
-      );
       expect((await screen.findByRole('tooltip')).textContent).toBe(
-        'This node runs Ubuntu 20.04, which Operations cannot install onto (supported: Ubuntu 22.04, Ubuntu 24.04). PMM has no address for this node.'
+        "This is the PMM Server. Operations can't install or change databases here."
       );
     });
 
@@ -1159,30 +1095,6 @@ describe('NodesPage', () => {
       );
     });
 
-    // Not monitored also lists nodes an install cannot target, such as an unreachable one.
-    it('shows only the nodes an install can target under Ready to install', () => {
-      renderPage(
-        [
-          ...fleet(),
-          host({
-            node_id: 'n3',
-            name: 'unreachable-node',
-            automation_eligible: false,
-            automation_blocked_reasons: [
-              'this node has no automation agent that answers',
-            ],
-          }),
-        ],
-        '/?filter=ready'
-      );
-
-      expect(rowFor('empty-node')).toBeTruthy();
-      expect(screen.queryByText('unreachable-node')).toBeNull();
-      expect(
-        screen.getByRole('button', { name: 'Ready to install' })
-      ).toHaveClass('MuiChip-filled');
-    });
-
     it.each(['/', '/?filter=bogus'])('shows every node at %s', (route) => {
       renderPage(fleet(), route);
 
@@ -1258,6 +1170,23 @@ describe('NodesPage', () => {
       expect(await hoverBulkInstall()).toBe(
         'Every selected node must be eligible for automation.'
       );
+    });
+
+    it('stays enabled when a selected node only needs root', () => {
+      renderPage([
+        host({
+          node_id: 'n1',
+          name: 'node00',
+          automation_eligible: false,
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      selectRows('node00');
+
+      expect(bulkInstall()).toBeEnabled();
+      fireEvent.click(bulkInstall());
+      expect(currentLocation()).toBe('/nodes/install?nodes=n1');
     });
 
     it('is the only bulk Install: the selection bar has none', () => {
@@ -1356,6 +1285,35 @@ describe('NodesPage', () => {
         screen.getByText(/There are no scan results yet\.$/)
       ).toBeInTheDocument();
       expect(screen.queryByText(/press Scan all/)).toBeNull();
+    });
+  });
+
+  describe('the per-cluster Uninstall action', () => {
+    it('offers Uninstall for an installed replica-set cluster the host carries', () => {
+      renderPage([host({ services: [managedService()] })]);
+      openRowMenu('node00');
+      expect(
+        screen.getByRole('menuitem', { name: 'Uninstall rs-a' })
+      ).toBeInTheDocument();
+    });
+
+    it('offers no Uninstall for an imported cluster', () => {
+      renderPage([
+        host({ services: [managedService({ cluster_origin: 'imported' })] }),
+      ]);
+      openRowMenu('node00');
+      expect(screen.queryByText(/^Uninstall /)).toBeNull();
+    });
+
+    it('disables Uninstall while that cluster already has an operation', () => {
+      useOmOperations.mockReturnValue({
+        data: [{ cluster_id: 'cluster-a', status: 'running' } as OmOperation],
+      });
+      renderPage([host({ services: [managedService()] })]);
+      openRowMenu('node00');
+      expect(
+        screen.getByRole('menuitem', { name: 'Uninstall rs-a' })
+      ).toHaveAttribute('aria-disabled', 'true');
     });
   });
 });

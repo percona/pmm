@@ -28,7 +28,6 @@ import {
   Button,
   Checkbox,
   CircularProgress,
-  Link,
   MenuItem,
   Stack,
   Step,
@@ -67,12 +66,19 @@ import {
   initialMongodbVersion,
   replicaSetNameError,
 } from './installForm';
-import { dataDirFreeBytes, osId, toHostRows } from './inventory';
+import { dataDirFreeBytes, toHostRows } from './inventory';
 import {
+  useIsEstateRefreshing,
   useOmInventoryHosts,
-  useReplicaSetNameCheck,
+  useRefreshInventory,
   useTriggerHostBootstrap,
 } from './inventoryHooks';
+import { useOmProjects } from './projectHooks';
+import {
+  ElevationFix,
+  ELEVATION_REASON,
+  needsElevationFix,
+} from './components/ElevationFix';
 import { NodeNamesLinked } from './components/NodeNamesLinked';
 import { SecurityPosture } from './components/SecurityPosture';
 import { HostReadiness } from './components/HostReadiness';
@@ -288,9 +294,9 @@ const ELECTION_SETTING_HELP = [
  * `NodesPage`'s eligibility table.
  *
  * PMM-15347 PoC only: one or three hosts, keyFile auth, TLS off. Once
- * bootstrap is triggered this navigates to Automations with the new run's row
- * unfolded (`?expand=<run_id>`, see {@link AutomationsPage}'s own doc
- * comment) rather than showing progress here — Automations is already the
+ * bootstrap is triggered this navigates to Automations with the new install
+ * operation's row unfolded (`?expand=<operation_id>`, see {@link AutomationsPage}'s
+ * own doc comment) rather than showing progress here — Automations is already the
  * page a run's progress survives a refresh on, so watching it there from the
  * start avoids two places that render the same thing.
  */
@@ -321,6 +327,21 @@ export const BootstrapPage = () => {
     () => hosts.filter((host) => !host.automation_eligible),
     [hosts]
   );
+  // A missing-root block is fixable here, in the wizard, so it is held apart from the
+  // blocks that can only be fixed on the node itself: the operator grants root below
+  // and re-scans, rather than being sent back to change the selection.
+  const elevationBlockedHosts = useMemo(
+    () =>
+      blockedHosts.filter((host) => needsElevationFix(host.agent_elevation)),
+    [blockedHosts]
+  );
+  const otherBlockedHosts = useMemo(
+    () =>
+      blockedHosts.filter((host) => !needsElevationFix(host.agent_elevation)),
+    [blockedHosts]
+  );
+  const refresh = useRefreshInventory();
+  const scanning = useIsEstateRefreshing();
 
   // The scan measures the default data path only, so this says nothing about another.
   const lowDiskHosts = useMemo(
@@ -350,6 +371,9 @@ export const BootstrapPage = () => {
     : '';
   const [environment, setEnvironment] = useState('');
   const [cluster, setCluster] = useState('');
+  // Empty means the default project, which the select also shows until the operator picks
+  // another; the backend applies that same default, so an untouched form sends nothing.
+  const [projectId, setProjectId] = useState('');
   const [dataPath, setDataPath] = useState(DEFAULT_DATA_PATH);
   const [logPath, setLogPath] = useState(DEFAULT_LOG_PATH);
   const [port, setPort] = useState(DEFAULT_PORT);
@@ -438,50 +462,6 @@ export const BootstrapPage = () => {
     [hosts, memberConfigs]
   );
 
-  // A custom data path is left to the install's own pre-check, which measures it.
-  const lowDiskAtDataPath =
-    dataPath.trim().replace(/\/+$/, '') === DEFAULT_DATA_PATH
-      ? lowDiskHosts
-      : [];
-  const nameError = replicaSetNameError(replicaSetName);
-  // Sent as the cluster label, so the Fleet page shows a value the user saw here
-  // rather than its own fallback to the replica set name.
-  const effectiveCluster = cluster.trim() || replicaSetName;
-  // A refused run can hold its name while it rolls back; the refusal already says what went wrong.
-  const refusedRequest = bootstrap.isError ? bootstrap.variables : undefined;
-  const nameRefused =
-    refusedRequest?.replicaSetName === replicaSetName &&
-    refusedRequest.environment === (environment.trim() || undefined) &&
-    refusedRequest.cluster === effectiveCluster;
-  // Stopped once the install is requested, since from then on the install itself holds the name.
-  const nameCheckEnabled =
-    activeStep > 0 &&
-    replicaSetName !== '' &&
-    nameError === null &&
-    !bootstrap.isPending &&
-    !bootstrap.isSuccess &&
-    !nameRefused;
-  const nameCheck = useReplicaSetNameCheck(
-    replicaSetName,
-    environment.trim(),
-    cluster.trim(),
-    nameCheckEnabled
-  );
-  // Read only while enabled: a check still in flight at the install answers about the install's own run.
-  const nameAnswer = nameCheckEnabled ? nameCheck.data : undefined;
-  // A failed recheck keeps the previous answer, and the trigger checks the name again anyway.
-  const nameCheckFailed =
-    nameCheckEnabled && nameCheck.isError && nameAnswer === undefined;
-  // Shown beside the field: a name in use, or a check PMM could not make.
-  const nameRefusal = nameCheckFailed
-    ? `PMM could not check whether this replica set name is free: ${nameCheck.error.message}`
-    : (nameAnswer ?? null);
-  // Review waits for PMM's answer, which the trigger would otherwise be the first to give.
-  const nameProblem =
-    nameCheckEnabled && nameRefusal === null && nameAnswer === undefined
-      ? 'Checking whether this replica set name is free.'
-      : nameRefusal;
-
   const blockers = configureBlockers({
     replicaSetName,
     mongodbVersion: selectedVersion,
@@ -499,9 +479,8 @@ export const BootstrapPage = () => {
       passwordMode === 'enter'
         ? { value: adminPassword, confirmation: adminPasswordConfirmation }
         : null,
-    replicaSetNameProblem: nameProblem,
-    lowDiskHosts: lowDiskAtDataPath,
   });
+  const nameError = replicaSetNameError(replicaSetName);
   const usernameError = adminUsernameError(adminUsername);
   // Judged once typed, so an untouched field does not start out red.
   const passwordError =
@@ -513,32 +492,29 @@ export const BootstrapPage = () => {
       ? adminPasswordMismatchError(adminPassword, adminPasswordConfirmation)
       : null;
   const generatedPassword = bootstrap.data?.generated_admin_password;
-  // The PMM Server's own node is refused on its own, and its OS is not a choice to compare.
-  const distributions = new Map<string, string[]>();
-  for (const host of hosts) {
-    const id = osId(host);
-    if (id !== null && !host.is_pmm_server_node) {
-      distributions.set(id, [...(distributions.get(id) ?? []), host.name]);
-    }
-  }
-  const mixedDistributions = distributions.size > 1;
+  // Sent as the cluster label, so the Fleet page shows a value the user saw here
+  // rather than its own fallback to the replica set name.
+  const effectiveCluster = cluster.trim() || replicaSetName;
+
+  const projects = useOmProjects();
+  const projectOptions = projects.data ?? [];
+  const defaultProjectId =
+    projectOptions.find((project) => project.is_default)?.id ?? '';
+  const selectedProjectId = projectId || defaultProjectId;
+  const selectedProjectName =
+    projectOptions.find((project) => project.id === selectedProjectId)?.name ??
+    'Default';
 
   const selectionBlockers = [
     !isSupportedHostCount(hosts.length) &&
       `Select exactly one node for a single-member replica set, or three for a three-member one. ${hosts.length} selected.`,
-    blockedHosts.length > 0 &&
+    otherBlockedHosts.length > 0 &&
       `${
-        blockedHosts.length === 1
+        otherBlockedHosts.length === 1
           ? '1 selected node cannot'
-          : `${blockedHosts.length} selected nodes cannot`
+          : `${otherBlockedHosts.length} selected nodes cannot`
       } be installed onto. Fix each one on the node itself, or go back and change the selection.`,
-    mixedDistributions &&
-      `The selected nodes run different Linux distributions (${Array.from(
-        distributions,
-        ([id, names]) => `${id} on ${names.join(', ')}`
-      ).join('; ')}). Go back and select nodes that all run the same one.`,
     blockedHosts.length === 0 &&
-      !mixedDistributions &&
       mongodbVersions.length === 0 &&
       'The selected nodes have no MongoDB version in common. Go back and select nodes whose OS releases support the same one.',
   ].filter((blocker): blocker is string => typeof blocker === 'string');
@@ -552,6 +528,7 @@ export const BootstrapPage = () => {
     setMongodbVersion('');
     setEnvironment('');
     setCluster('');
+    setProjectId('');
     setDataPath(DEFAULT_DATA_PATH);
     setLogPath(DEFAULT_LOG_PATH);
     setPort(DEFAULT_PORT);
@@ -594,7 +571,7 @@ export const BootstrapPage = () => {
       password={generatedPassword}
       onSaved={() =>
         navigate(
-          `${omBase}/${OM_ROUTE_AUTOMATIONS}?expand=${bootstrap.data?.run_id}`
+          `${omBase}/${OM_ROUTE_AUTOMATIONS}?expand=${bootstrap.data?.operation_id}`
         )
       }
     />
@@ -651,6 +628,7 @@ export const BootstrapPage = () => {
       mongodbVersion: selectedVersion,
       environment: environment.trim() || undefined,
       cluster: effectiveCluster,
+      projectId: projectId || undefined,
       dataPath,
       logPath,
       port: Number(port),
@@ -679,7 +657,9 @@ export const BootstrapPage = () => {
     if (accepted.generated_admin_password) {
       return;
     }
-    navigate(`${omBase}/${OM_ROUTE_AUTOMATIONS}?expand=${accepted.run_id}`);
+    navigate(
+      `${omBase}/${OM_ROUTE_AUTOMATIONS}?expand=${accepted.operation_id}`
+    );
   };
 
   return (
@@ -728,6 +708,41 @@ export const BootstrapPage = () => {
               ))}
             </TableBody>
           </Table>
+          {elevationBlockedHosts.length > 0 && (
+            <Stack spacing={1}>
+              <Alert severity="warning">
+                {elevationBlockedHosts.length === 1
+                  ? ELEVATION_REASON
+                  : "Some selected nodes' pmm-agents cannot gain the root access Operations needs to install and manage MongoDB."}{' '}
+                Grant it on{' '}
+                {elevationBlockedHosts.length === 1 ? 'the node' : 'each node'}{' '}
+                below, then re-scan.
+              </Alert>
+              {elevationBlockedHosts.map((host) => (
+                <ElevationFix
+                  key={host.node_id}
+                  host={host.name}
+                  user={host.agent_user}
+                  elevation={host.agent_elevation}
+                />
+              ))}
+              <Box>
+                <Button
+                  variant="outlined"
+                  disabled={refresh.isPending || scanning}
+                  onClick={() =>
+                    refresh.refreshHosts(
+                      elevationBlockedHosts.map((host) => host.node_id)
+                    )
+                  }
+                >
+                  {scanning
+                    ? 'Scanning…'
+                    : `Re-scan ${elevationBlockedHosts.length === 1 ? 'node' : 'nodes'}`}
+                </Button>
+              </Box>
+            </Stack>
+          )}
         </Stack>
       )}
 
@@ -746,23 +761,9 @@ export const BootstrapPage = () => {
               required
               autoFocus
               fullWidth
-              error={nameError !== null || nameRefusal !== null}
+              error={nameError !== null}
               helperText={
                 nameError ??
-                (nameCheckFailed ? (
-                  <>
-                    {nameRefusal}{' '}
-                    <Link
-                      component="button"
-                      type="button"
-                      onClick={() => void nameCheck.refetch()}
-                    >
-                      Check again
-                    </Link>
-                  </>
-                ) : (
-                  nameRefusal
-                )) ??
                 'Letters, digits, - and _, up to 64 characters. For example, rs0.'
               }
             />
@@ -812,6 +813,20 @@ export const BootstrapPage = () => {
               )}
             />
             <TextField
+              select
+              label="Project"
+              value={selectedProjectId}
+              onChange={(event) => setProjectId(event.target.value)}
+              disabled={projects.isPending || projectOptions.length === 0}
+              helperText="The project this managed cluster belongs to. Defaults to Default."
+            >
+              {projectOptions.map((project) => (
+                <MenuItem key={project.id} value={project.id}>
+                  {project.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
               label="Data path"
               value={dataPath}
               onChange={(event) => setDataPath(event.target.value)}
@@ -819,13 +834,15 @@ export const BootstrapPage = () => {
               fullWidth
               helperText="On every node. Where mongod stores its data."
             />
-            {lowDiskAtDataPath.length > 0 && (
-              <OmError
-                placement="item"
-                messages={`The install needs at least ${MIN_DATA_DIR_FREE_BYTES / GIB} GiB free at the data path, and the last scan found less at ${DEFAULT_DATA_PATH} on ${lowDiskAtDataPath.join(', ')}. Choose a data path on a larger disk, or free space there first.`}
-                itemTestId="om-low-disk"
-              />
-            )}
+            {dataPath.trim() === DEFAULT_DATA_PATH &&
+              lowDiskHosts.length > 0 && (
+                <Alert severity="warning" data-testid="om-low-disk-warning">
+                  The install needs at least {MIN_DATA_DIR_FREE_BYTES / GIB} GiB
+                  free at the data path, and the last scan found less at{' '}
+                  {DEFAULT_DATA_PATH} on {lowDiskHosts.join(', ')}. Choose a
+                  data path on a larger disk, or free space there first.
+                </Alert>
+              )}
             <TextField
               label="Log path"
               value={logPath}
@@ -1030,7 +1047,6 @@ export const BootstrapPage = () => {
             maxWidth: hasNonDefaultMemberConfig(memberConfigs) ? 720 : 480,
           }}
         >
-          <SecurityPosture />
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -1055,6 +1071,7 @@ export const BootstrapPage = () => {
                   ['MongoDB version', selectedVersion || '—'],
                   ['Environment', environment || '—'],
                   ['Cluster', effectiveCluster],
+                  ['Project', selectedProjectName],
                   ['Data path', dataPath],
                   ['Log path', logPath],
                   ['Port', port],
@@ -1123,15 +1140,13 @@ export const BootstrapPage = () => {
             <OmError
               placement="action"
               title="Could not start the install"
-              // PMM reports every problem at once, one kind per line.
-              messages={bootstrap.error.message.split('\n').map((line) => (
+              messages={
                 <NodeNamesLinked
-                  key={line}
-                  text={line}
+                  text={bootstrap.error.message}
                   nodeNames={knownNodeNames}
                   omBase={omBase}
                 />
-              ))}
+              }
             />
           )}
         </Stack>
@@ -1146,8 +1161,11 @@ export const BootstrapPage = () => {
               // Blocks rather than warns. Every one of these conditions describes
               // a run that cannot succeed, so letting the user through would only
               // move the failure to the final button - which is the complaint
-              // itself.
-              disabled={selectionBlockers.length > 0}
+              // itself. A missing-root block holds Configure too, until the fix
+              // above has been granted and a re-scan clears it.
+              disabled={
+                selectionBlockers.length > 0 || elevationBlockedHosts.length > 0
+              }
               onClick={() => {
                 if (selectedVersion === '') {
                   setMongodbVersion(initialMongodbVersion(mongodbVersions));

@@ -16,9 +16,9 @@
 package om
 
 import (
-	"cmp"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -31,15 +31,17 @@ import (
 	"time"
 
 	"github.com/AlekSi/pointer"
+	"github.com/google/uuid"
 	"github.com/xdg-go/stringprep"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	"gopkg.in/reform.v1"
 
 	omv1 "github.com/percona/pmm/api/om/v1"
 	"github.com/percona/pmm/managed/models"
-	"github.com/percona/pmm/managed/services"
 )
 
 // maxInventoryRunLimit matches ListInventoryRunsRequest.limit's lte: 100 and the app's le=100,
@@ -90,86 +92,38 @@ func (s *Service) ListInventoryHosts(ctx context.Context, req *omv1.ListInventor
 		return nil, err
 	}
 
-	inventory, err := s.readPMMInventory()
+	connectedNodes, err := s.pmmAgentConnectedByNode()
+	if err != nil {
+		return nil, err
+	}
+
+	serverNodes, err := s.pmmServerNodeIDs()
 	if err != nil {
 		return nil, err
 	}
 
 	support := s.readInstallSupport(ctx)
-	now := time.Now()
+	serviceClusters, err := s.serviceClusters()
+	if err != nil {
+		return nil, err
+	}
+	liveServiceIDs, err := s.liveMongoDBServiceIDs()
+	if err != nil {
+		return nil, err
+	}
+	removingNodes, err := s.removingClusterNodes()
+	if err != nil {
+		return nil, err
+	}
 	response := &omv1.ListInventoryHostsResponse{Hosts: make([]*omv1.InventoryHost, 0, len(hosts))}
 	for _, host := range hosts {
-		proto := inventoryHostToProto(host, inventory.node(host.NodeID, host.Services), support, now)
+		proto := inventoryHostToProto(host, connectedNodes[host.NodeID], serverNodes[host.NodeID], support, serviceClusters, liveServiceIDs, removingNodes)
 		if req.AutomationEligible != nil && proto.AutomationEligible != req.GetAutomationEligible() {
 			continue
 		}
 		response.Hosts = append(response.Hosts, proto)
 	}
 	return response, nil
-}
-
-// pmmNodeFacts is what PMM's own inventory says about one node.
-type pmmNodeFacts struct {
-	pmmAgentConnected bool
-	isPMMServer       bool
-	hasMongoDBService bool
-}
-
-// pmmInventory is PMM's own inventory of the nodes Operations may install onto, fresher than PMM Extensions' synced copy.
-type pmmInventory struct {
-	connected    map[string]bool
-	servers      map[string]bool
-	mongoDBNodes map[string]bool
-	mongoDBIDs   map[string]bool
-}
-
-// node counts a service PMM Extensions attached to the node only while PMM still has it, since PMM
-// Extensions also attaches services by address and keeps ones PMM has deleted.
-func (i pmmInventory) node(nodeID string, attached []extensionsService) pmmNodeFacts {
-	return pmmNodeFacts{
-		pmmAgentConnected: i.connected[nodeID],
-		isPMMServer:       i.servers[nodeID],
-		hasMongoDBService: i.mongoDBNodes[nodeID] || slices.ContainsFunc(attached,
-			func(service extensionsService) bool { return i.mongoDBIDs[service.ServiceID] }),
-	}
-}
-
-func (s *Service) readPMMInventory() (pmmInventory, error) {
-	connected, err := s.pmmAgentConnectedByNode()
-	if err != nil {
-		return pmmInventory{}, err
-	}
-	servers, err := s.pmmServerNodeIDs()
-	if err != nil {
-		return pmmInventory{}, err
-	}
-	mongoDBServices, err := s.mongoDBServices()
-	if err != nil {
-		return pmmInventory{}, err
-	}
-	mongoDBNodes := make(map[string]bool, len(mongoDBServices))
-	mongoDBIDs := make(map[string]bool, len(mongoDBServices))
-	for _, service := range mongoDBServices {
-		mongoDBNodes[service.NodeID] = true
-		mongoDBIDs[service.ServiceID] = true
-	}
-	return pmmInventory{
-		connected:    connected,
-		servers:      servers,
-		mongoDBNodes: mongoDBNodes,
-		mongoDBIDs:   mongoDBIDs,
-	}, nil
-}
-
-func (s *Service) mongoDBServices() ([]*models.Service, error) {
-	if s.db == nil {
-		return nil, nil
-	}
-	services, err := models.FindServices(s.db.Querier, models.ServiceFilters{ServiceType: new(models.MongoDBServiceType)})
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to list MongoDB services: %s", err)
-	}
-	return services, nil
 }
 
 func (s *Service) pmmAgentConnectedByNode() (map[string]bool, error) {
@@ -208,6 +162,65 @@ func (s *Service) pmmServerNodeIDs() (map[string]bool, error) {
 	return servers, nil
 }
 
+// serviceClusters maps each service to the managed cluster it belongs to, so the inventory
+// read can tell a client which cluster a service is part of.
+func (s *Service) serviceClusters() (map[string]models.ServiceCluster, error) {
+	if s.db == nil {
+		return map[string]models.ServiceCluster{}, nil
+	}
+	clusters, err := models.ServiceClustersByServiceID(s.db.Querier)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to map services to clusters: %s", err)
+	}
+	return clusters, nil
+}
+
+// removingClusterNodes is the set of node IDs whose managed cluster is being uninstalled, so a node reads
+// as uninstalling for the whole teardown even after its service is forgotten.
+func (s *Service) removingClusterNodes() (map[string]bool, error) {
+	if s.db == nil {
+		return map[string]bool{}, nil
+	}
+	nodes, err := models.NodeIDsInRemovingClusters(s.db.Querier)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to find nodes being uninstalled: %s", err)
+	}
+	return nodes, nil
+}
+
+// liveMongoDBServiceIDs is the set of MongoDB services PMM still registers, the authoritative answer to
+// whether a node is occupied that an install decision reads instead of the estate PMM's own copy lags.
+func (s *Service) liveMongoDBServiceIDs() (map[string]bool, error) {
+	if s.db == nil {
+		//nolint:nilnil // absent store: nil tells liveServices to leave the estate untouched
+		return nil, nil
+	}
+	services, err := models.FindServices(s.db.Querier, models.ServiceFilters{ServiceType: new(models.MongoDBServiceType)})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list MongoDB services: %s", err)
+	}
+	ids := make(map[string]bool, len(services))
+	for _, service := range services {
+		ids[service.ServiceID] = true
+	}
+	return ids, nil
+}
+
+// liveServices drops the estate services PMM no longer registers, so a sweep that re-added a just-removed
+// service does not make the host read as occupied before the sweep reconciles the estate.
+func liveServices(services []extensionsService, live map[string]bool) []extensionsService {
+	if live == nil {
+		return services
+	}
+	kept := make([]extensionsService, 0, len(services))
+	for _, service := range services {
+		if live[service.ServiceID] {
+			kept = append(kept, service)
+		}
+	}
+	return kept
+}
+
 // GetInventoryHost returns one host.
 func (s *Service) GetInventoryHost(ctx context.Context, req *omv1.GetInventoryHostRequest) (*omv1.GetInventoryHostResponse, error) {
 	probe, err := s.inventoryProbe()
@@ -222,13 +235,30 @@ func (s *Service) GetInventoryHost(ctx context.Context, req *omv1.GetInventoryHo
 		return nil, err
 	}
 
-	inventory, err := s.readPMMInventory()
+	connectedNodes, err := s.pmmAgentConnectedByNode()
+	if err != nil {
+		return nil, err
+	}
+
+	serverNodes, err := s.pmmServerNodeIDs()
 	if err != nil {
 		return nil, err
 	}
 	support := s.readInstallSupport(ctx)
+	serviceClusters, err := s.serviceClusters()
+	if err != nil {
+		return nil, err
+	}
+	liveServiceIDs, err := s.liveMongoDBServiceIDs()
+	if err != nil {
+		return nil, err
+	}
+	removingNodes, err := s.removingClusterNodes()
+	if err != nil {
+		return nil, err
+	}
 	return &omv1.GetInventoryHostResponse{
-		Host: inventoryHostToProto(host, inventory.node(host.NodeID, host.Services), support, time.Now()),
+		Host: inventoryHostToProto(host, connectedNodes[host.NodeID], serverNodes[host.NodeID], support, serviceClusters, liveServiceIDs, removingNodes),
 	}, nil
 }
 
@@ -277,9 +307,13 @@ func (s *Service) ListInventoryServices(ctx context.Context, req *omv1.ListInven
 		return nil, err
 	}
 
+	serviceClusters, err := s.serviceClusters()
+	if err != nil {
+		return nil, err
+	}
 	response := &omv1.ListInventoryServicesResponse{Services: make([]*omv1.InventoryService, 0, len(services))}
 	for _, service := range services {
-		response.Services = append(response.Services, inventoryServiceToProto(service))
+		response.Services = append(response.Services, inventoryServiceToProto(service, serviceClusters))
 	}
 	return response, nil
 }
@@ -297,7 +331,11 @@ func (s *Service) GetInventoryService(ctx context.Context, req *omv1.GetInventor
 	if err != nil {
 		return nil, err
 	}
-	return &omv1.GetInventoryServiceResponse{Service: inventoryServiceToProto(service)}, nil
+	serviceClusters, err := s.serviceClusters()
+	if err != nil {
+		return nil, err
+	}
+	return &omv1.GetInventoryServiceResponse{Service: inventoryServiceToProto(service, serviceClusters)}, nil
 }
 
 // DeleteInventoryService forgets one service.
@@ -415,14 +453,17 @@ func (s *Service) TriggerInventoryRefresh(ctx context.Context, req *omv1.Trigger
 	return response, nil
 }
 
-// memberConfigViolations checks per-member settings against node_ids and the rules rs.initiate() enforces,
-// so a set it would refuse fails here rather than minutes into a run, naming each node as names does.
-func memberConfigViolations(nodeIDs, names []string, memberConfigs map[string]*omv1.BootstrapMemberConfig) []string {
+// validateMemberConfigs checks per-member settings against node_ids and the rules rs.initiate() enforces,
+// so a set it would refuse fails here rather than minutes into a run.
+func validateMemberConfigs(nodeIDs []string, memberConfigs map[string]*omv1.BootstrapMemberConfig) error {
+	nodeIDSet := make(map[string]bool, len(nodeIDs))
+	for _, nodeID := range nodeIDs {
+		nodeIDSet[nodeID] = true
+	}
 	var violations []string
 	for _, nodeID := range slices.Sorted(maps.Keys(memberConfigs)) {
 		member := memberConfigs[nodeID]
-		i := slices.Index(nodeIDs, nodeID)
-		if i < 0 {
+		if !nodeIDSet[nodeID] {
 			violations = append(violations, fmt.Sprintf(
 				"member_configs names host %s, which is not in node_ids", nodeID,
 			))
@@ -432,13 +473,13 @@ func memberConfigViolations(nodeIDs, names []string, memberConfigs map[string]*o
 		// since unset means MongoDB's defaults of priority 1 and a vote.
 		if member.GetDelaySecs() > 0 && (member.Priority == nil || *member.Priority != 0 || member.Votes == nil || *member.Votes) {
 			violations = append(violations, fmt.Sprintf(
-				"host %s: a delayed member (delay_secs > 0) must also set priority 0 and votes off", names[i],
+				"host %s: a delayed member (delay_secs > 0) must also set priority 0 and votes off", nodeID,
 			))
 		}
 		// rs.initiate() refuses a hidden member that can be elected; unset priority means the default of 1.
 		if member.GetHidden() && (member.Priority == nil || *member.Priority > 0) {
 			violations = append(violations, fmt.Sprintf(
-				"host %s: a hidden member must also set priority 0, since MongoDB will not elect a member that clients cannot see", names[i],
+				"host %s: a hidden member must also set priority 0, since MongoDB will not elect a member that clients cannot see", nodeID,
 			))
 		}
 	}
@@ -463,51 +504,11 @@ func memberConfigViolations(nodeIDs, names []string, memberConfigs map[string]*o
 		violations = append(violations,
 			"member_configs leaves every host with priority 0; a replica set needs at least one member that can become primary")
 	}
-	return violations
-}
 
-// runIgnoredSettings names the requested settings the accepted run does not echo back, or "".
-// An om_bootstrap older than these fields accepts the request but silently ignores them.
-func runIgnoredSettings(planned extensionsTriggerBootstrapRunRequest, accepted *extensionsBootstrapRun) string {
-	var ignored []string
-	if planned.DataPath != "" && accepted.DataPath != planned.DataPath {
-		ignored = append(ignored, "the data path")
+	if len(violations) > 0 {
+		return status.Error(codes.InvalidArgument, strings.Join(violations, "; "))
 	}
-	if planned.LogPath != "" && accepted.LogPath != planned.LogPath {
-		ignored = append(ignored, "the log path")
-	}
-	if planned.Port != 0 && accepted.Port != planned.Port {
-		ignored = append(ignored, "the port")
-	}
-	if planned.BindIP != "" && accepted.BindIP != planned.BindIP {
-		ignored = append(ignored, "the bind address")
-	}
-	for host, member := range planned.MemberConfigs {
-		got, ok := accepted.MemberConfigs[host]
-		if !ok || !sameMemberConfig(got, member) {
-			ignored = append(ignored, "the per-member replica-set settings")
-			break
-		}
-	}
-	if _, ok := runStep(*accepted, createAdminUserStep); planned.CreateAdminUser && !ok {
-		ignored = append(ignored, "the administrator user")
-	}
-	return strings.Join(ignored, ", ")
-}
-
-// sameMemberConfig compares requested and accepted settings for one host. Optional fields left unset
-// are skipped, since the app echoes back its own default for them.
-func sameMemberConfig(accepted, planned extensionsMemberConfig) bool {
-	if pointer.GetUint32(planned.Priority) != pointer.GetUint32(accepted.Priority) && planned.Priority != nil {
-		return false
-	}
-	if planned.Votes != nil && pointer.GetBool(planned.Votes) != pointer.GetBool(accepted.Votes) {
-		return false
-	}
-	if planned.BindIP != nil && pointer.GetString(planned.BindIP) != pointer.GetString(accepted.BindIP) {
-		return false
-	}
-	return planned.Hidden == accepted.Hidden && planned.DelaySecs == accepted.DelaySecs
+	return nil
 }
 
 // abandonRun cancels a run PMM cannot carry through, best-effort.
@@ -552,158 +553,57 @@ func newAdminSecret(req *omv1.TriggerHostBootstrapRequest) (*models.OmBootstrapS
 	return secret, generated, nil
 }
 
-// executorReason says why nothing can be dispatched to this host, or "" when its automation agent can run jobs.
-func executorReason(host extensionsHost, executor *omv1.InventoryExecutor) string {
-	// These strings are shown on the Nodes page and in the install wizard, so they do not name the scheduler.
-	if host.ExecutorHost == nil || *host.ExecutorHost == "" || executor == nil || !executor.GetReachable() {
-		return "this node has no automation agent that answers"
+// executorUnusable says why nothing can be dispatched to this host, or "" if nothing is known to be wrong.
+// Only an explicit false rejects; a host without an executor sub-document is left to PMM Extensions.
+func executorUnusable(host extensionsHost) string {
+	executor, ok := host.Observed["executor"].(map[string]any)
+	if !ok {
+		return ""
 	}
-	if !executor.GetDriverHealthy() {
-		return "this node's automation agent cannot run jobs"
+
+	// These strings reach the install wizard as user-facing text, so they do not name the scheduler.
+	reachable, ok := executor["reachable"].(bool)
+	if ok && !reachable {
+		return "its automation agent is not reachable"
+	}
+	driverHealthy, ok := executor["driver_healthy"].(bool)
+	if ok && !driverHealthy {
+		return "its automation agent's job driver is not healthy"
 	}
 	return ""
 }
 
-// hostNotReadyReasons returns why an install on this node would fail (hostNotATargetReasons says why it must not be tried),
-// and whether those reasons are properties of the node rather than faults.
-func hostNotReadyReasons(
-	host extensionsHost,
-	node pmmNodeFacts,
-	executor *omv1.InventoryExecutor,
-	support installSupport,
-	now time.Time,
-) ([]string, bool) {
-	var reasons []string
-	if !node.pmmAgentConnected {
-		reasons = append(reasons, "PMM Client is not installed or not connected")
-	}
-	unusable := executorReason(host, executor)
-	if unusable != "" {
-		reasons = append(reasons, unusable)
-	}
-	if host.FailingSince != nil {
-		reason := "the scans of this node have been failing for " + services.FormatAge(now.Sub(*host.FailingSince))
-		if host.LastError != nil && *host.LastError != "" {
-			reason += ": " + *host.LastError
-		}
-		reasons = append(reasons, reason)
-	}
-	releaseReason, byDesign := support.releaseReason(host.Observed)
-	if releaseReason != "" {
-		reasons = append(reasons, releaseReason)
-	}
-	repo, _ := host.Observed["repo"].(map[string]any)
-	reachable := observedBool(repo, "reachable")
-	if reachable != nil && !*reachable {
-		reason := "the last scan could not reach Percona's repository"
-		detail := observedString(repo, "error")
-		if detail != nil {
-			reason += ": " + *detail
-		}
-		reasons = append(reasons, reason)
-	}
-	// A scan leaves out a fact it found nothing for, so one that reported the OS and no package manager found none.
-	_, hasPackageManager := host.Observed["package_manager"]
-	if observedString(host.Observed, "os_id") != nil && !hasPackageManager {
-		reasons = append(reasons, "the last scan found no package manager on this node")
-	}
-	if host.Address == nil || *host.Address == "" {
-		reasons = append(reasons, "PMM has no address for this node")
-	}
-	return reasons, byDesign
-}
-
-// refuseBootstrapProblems rejects the request with every problem PMM can see before a run exists, and
-// otherwise returns the one OS the selected nodes share.
-func (s *Service) refuseBootstrapProblems(
-	ctx context.Context,
-	req *omv1.TriggerHostBootstrapRequest,
-	hosts []extensionsHost,
-	support installSupport,
-) (string, error) {
-	inventory, err := s.readPMMInventory()
-	if err != nil {
-		return "", err
-	}
-	nodeIDs := req.GetNodeIds()
-	names := make([]string, len(hosts))
-	for i, host := range hosts {
-		names[i] = cmp.Or(host.Name, nodeIDs[i])
-	}
-
-	var problems []string
-	violations := memberConfigViolations(nodeIDs, names, req.GetMemberConfigs())
-	if len(violations) > 0 {
-		problems = append(problems, strings.Join(violations, "; "))
-	}
-
-	now := time.Now()
-	var notTargets, notReady, targetNames []string
-	var targets []extensionsHost
+// refuseNodesNotReadyToInstall rejects the request, naming every node that cannot be installed onto,
+// and otherwise returns the one OS the selected nodes share.
+func refuseNodesNotReadyToInstall(nodeIDs []string, hosts []extensionsHost, support installSupport) (string, error) {
+	blocked := make([]string, 0, len(hosts))
 	osIDs := make(map[string][]string)
 	for i, host := range hosts {
-		node := inventory.node(nodeIDs[i], host.Services)
-		// The PMM Server's own node is refused on its own, and its OS is not a choice to compare.
-		osID := observedString(host.Observed, "os_id")
-		if osID != nil && !node.isPMMServer {
-			osIDs[*osID] = append(osIDs[*osID], names[i])
-		}
-		reasons := hostNotATargetReasons(node, host)
-		if len(reasons) > 0 {
-			notTargets = append(notTargets, names[i]+": "+strings.Join(reasons, "; "))
+		name := hostDisplayName(host, nodeIDs[i])
+		problems := hostNotReadyReasons(host, support)
+		if len(problems) > 0 {
+			blocked = append(blocked, fmt.Sprintf("%s: %s", name, strings.Join(problems, "; ")))
 			continue
 		}
-		targetNames, targets = append(targetNames, names[i]), append(targets, host)
-		reasons, _ = hostNotReadyReasons(host, node, executorToProto(host.Observed), support, now)
-		if len(reasons) > 0 {
-			notReady = append(notReady, names[i]+": "+strings.Join(reasons, "; "))
-		}
+		osID, _ := host.Observed["os_id"].(string)
+		osIDs[osID] = append(osIDs[osID], name)
 	}
-	if len(notTargets) > 0 {
-		problems = append(problems, fmt.Sprintf(
-			"Operations does not install onto %d of the selected node(s) -- %s. Remove them from the selection.",
-			len(notTargets), strings.Join(notTargets, "; ")))
-	}
-	if len(notReady) > 0 {
-		problems = append(problems, fmt.Sprintf(
+	if len(blocked) > 0 {
+		return "", status.Errorf(codes.FailedPrecondition,
 			"%d of the selected node(s) cannot be installed onto -- %s. Each has to be fixed on the node itself; "+
 				"its newest scan on the Nodes page says what failed.",
-			len(notReady), strings.Join(notReady, "; ")))
+			len(blocked), strings.Join(blocked, "; "))
 	}
 	if len(osIDs) > 1 {
 		groups := make([]string, 0, len(osIDs))
-		for osID, osNames := range osIDs {
-			groups = append(groups, fmt.Sprintf("%s on %s", osID, strings.Join(osNames, ", ")))
+		for osID, names := range osIDs {
+			groups = append(groups, fmt.Sprintf("%s on %s", osID, strings.Join(names, ", ")))
 		}
 		slices.Sort(groups)
-		problems = append(problems, fmt.Sprintf(
-			"The selected nodes do not all run the same operating system (%s); a mixed-OS replica set is out of "+
-				"phase-1 scope, so select nodes that run one of them.",
-			strings.Join(groups, "; ")))
-	}
-	unsupported := support.unsupportedMongoDBVersion(req.GetMongodbVersion(), targetNames, targets)
-	if unsupported != "" {
-		problems = append(problems, unsupported)
-	}
-	inUse, err := s.replicaSetNameInUse(ctx, req.GetEnvironment(), req.GetCluster(), req.GetReplicaSetName())
-	if err != nil {
-		inUse = fmt.Sprintf("PMM could not check whether replica set name %s is already used: %s",
-			req.GetReplicaSetName(), status.Convert(err).Message())
-	}
-	if inUse != "" {
-		problems = append(problems, inUse)
-	}
-
-	if len(problems) > 0 {
-		code := codes.InvalidArgument
-		if len(notTargets) > 0 || len(notReady) > 0 || inUse != "" {
-			code = codes.FailedPrecondition
-		}
-		// One line per kind of problem, which the wizard lists apart; a scan error can span several.
-		for i, problem := range problems {
-			problems[i] = strings.Join(strings.Fields(problem), " ")
-		}
-		return "", status.Error(code, strings.Join(problems, "\n"))
+		return "", status.Errorf(codes.InvalidArgument,
+			"the selected nodes do not all run the same operating system (%s); a mixed-OS replica set is out of "+
+				"phase-1 scope, so select nodes that run one of them",
+			strings.Join(groups, "; "))
 	}
 	for osID := range osIDs {
 		return osID, nil
@@ -711,104 +611,62 @@ func (s *Service) refuseBootstrapProblems(
 	return "", status.Error(codes.InvalidArgument, "node_ids is empty")
 }
 
-// replicaSetNameInUse says why an install cannot use a replica set name in an environment and cluster, or "" when it can.
-func (s *Service) replicaSetNameInUse(ctx context.Context, environment, cluster, name string) (string, error) {
-	// A blank cluster stands for the replica set name, as the wizard sends it and Fleet groups by it.
-	cluster = cmp.Or(cluster, name)
-	var runs []extensionsBootstrapRun
-	for _, runStatus := range []string{bootstrapRunRunning, bootstrapRunSucceeded} {
-		listed, err := s.bootstrap.listRuns(ctx, runStatus, name, maxBootstrapRunLimit)
-		if err != nil {
-			return "", err
-		}
-		runs = append(runs, listed...)
+// hostNotReadyReasons returns why an install on this node would fail, as opposed to why it must not be
+// attempted at all, which is hostNotATargetReasons.
+func hostNotReadyReasons(host extensionsHost, support installSupport) []string {
+	var reasons []string
+	if host.ExecutorHost == nil || *host.ExecutorHost == "" {
+		reasons = append(reasons, "no automation agent is registered for it, so nothing can be dispatched to it")
+	} else if unusable := executorUnusable(host); unusable != "" {
+		reasons = append(reasons, unusable)
 	}
-	now := time.Now()
-	for _, run := range runs {
-		// Checked here too: an om_bootstrap older than the name filter ignores it.
-		if run.ReplicaSetName != name {
-			continue
-		}
-		// A finished run holds its name only while PMM registers it, so a member PMM cannot register does not hold it for good.
-		if run.Status == bootstrapRunSucceeded && !refreshRetryWindowOpen(&run, now) {
-			continue
-		}
-		config := &models.OmBootstrapRunConfig{}
-		if s.db != nil {
-			found, err := models.FindOmBootstrapRunConfigByRunID(s.db.Querier, run.ID)
-			if err != nil && !errors.Is(err, models.ErrNotFound) {
-				return "", status.Errorf(codes.Internal, "failed to read bootstrap run %s: %s", run.ID, err)
-			}
-			if err == nil {
-				config = found
-			}
-		}
-		if config.RegisteredAt != nil || config.Environment != environment || cmp.Or(config.Cluster, name) != cluster {
-			continue
-		}
-		state := "is still running"
-		switch {
-		case run.Status == bootstrapRunSucceeded:
-			state = "has finished, but PMM has not registered its members yet"
-		case runIsRollingBack(run):
-			state = "is being rolled back"
-		}
-		return fmt.Sprintf("Replica set name %s is already used in this environment and cluster by an install "+
-			"that %s. Choose another name.", name, state), nil
+	if observedString(host.Observed, "os_id") == nil {
+		reasons = append(reasons,
+			"no scan has reported its operating system, so its scans are not landing")
+	} else if reason, _ := support.releaseReason(host.Observed); reason != "" {
+		reasons = append(reasons, reason)
 	}
-
-	// Read after the runs, so an install registered in between already has its services in PMM.
-	mongoDBServices, err := s.mongoDBServices()
-	if err != nil {
-		return "", err
-	}
-	var holders []string
-	for _, service := range mongoDBServices {
-		if service.ReplicationSet == name && service.Environment == environment &&
-			cmp.Or(service.Cluster, service.ReplicationSet) == cluster {
-			holders = append(holders, service.ServiceName)
-		}
-	}
-	if len(holders) > 0 {
-		return fmt.Sprintf("Replica set name %s is already used in this environment and cluster by the MongoDB "+
-			"service(s) %s. Choose another name.", name, strings.Join(holders, ", ")), nil
-	}
-	return "", nil
+	return reasons
 }
 
-// takeTriggerSlot waits for the trigger slot until ctx ends, so a request whose client gave up stops waiting.
-func (s *Service) takeTriggerSlot(ctx context.Context) error {
-	s.triggerSlotOnce.Do(func() { s.triggerSlot = make(chan struct{}, 1) })
-	select {
-	case s.triggerSlot <- struct{}{}:
+func hostDisplayName(host extensionsHost, nodeID string) string {
+	if host.Name != "" {
+		return host.Name
+	}
+	return nodeID
+}
+
+// refuseNodesThatAreNotTargets rejects the request, naming every node that must never be installed onto.
+func (s *Service) refuseNodesThatAreNotTargets(nodeIDs []string, hosts []extensionsHost) error {
+	serverNodes, err := s.pmmServerNodeIDs()
+	if err != nil {
+		return err
+	}
+	liveServiceIDs, err := s.liveMongoDBServiceIDs()
+	if err != nil {
+		return err
+	}
+
+	blocked := make([]string, 0, len(hosts))
+	for i, host := range hosts {
+		host.Services = liveServices(host.Services, liveServiceIDs)
+		reasons := hostNotATargetReasons(serverNodes[nodeIDs[i]], host)
+		if len(reasons) == 0 {
+			continue
+		}
+		blocked = append(blocked, fmt.Sprintf("%s: %s",
+			hostDisplayName(host, nodeIDs[i]), strings.Join(reasons, "; ")))
+	}
+	if len(blocked) == 0 {
 		return nil
-	case <-ctx.Done():
-		return status.FromContextError(ctx.Err()).Err()
 	}
+	return status.Errorf(codes.FailedPrecondition,
+		"Operations does not install onto %d of the selected node(s) -- %s. Remove them from the selection.",
+		len(blocked), strings.Join(blocked, "; "))
 }
 
-func (s *Service) releaseTriggerSlot() {
-	<-s.triggerSlot
-}
-
-// CheckReplicaSetName says why TriggerHostBootstrap would refuse a replica set name, so the wizard can say it first.
-func (s *Service) CheckReplicaSetName(ctx context.Context, req *omv1.CheckReplicaSetNameRequest) (*omv1.CheckReplicaSetNameResponse, error) {
-	if s.bootstrap == nil {
-		return nil, status.Error(codes.FailedPrecondition, extensionsNotConfigured)
-	}
-	inUse, err := s.replicaSetNameInUse(ctx, req.GetEnvironment(), req.GetCluster(), req.GetReplicaSetName())
-	if err != nil {
-		return nil, err
-	}
-	response := &omv1.CheckReplicaSetNameResponse{}
-	if inUse != "" {
-		response.InUse = &inUse
-	}
-	return response, nil
-}
-
-// TriggerHostBootstrap plans installing MongoDB on one or three hosts and initializing them as one replica set.
-// The om_bootstrap app keys hosts by executor host name rather than node ID, since that is the name Nomad knows.
+// TriggerHostBootstrap validates a request to install MongoDB on one or three nodes as one replica set
+// and records a checking install operation the driver then gates on its readiness and carries out.
 func (s *Service) TriggerHostBootstrap(ctx context.Context, req *omv1.TriggerHostBootstrapRequest) (*omv1.TriggerHostBootstrapResponse, error) {
 	probe, err := s.inventoryProbe()
 	if err != nil {
@@ -821,6 +679,11 @@ func (s *Service) TriggerHostBootstrap(ctx context.Context, req *omv1.TriggerHos
 	if len(nodeIDs) != 1 && len(nodeIDs) != 3 {
 		return nil, status.Errorf(codes.InvalidArgument,
 			"node_ids must have exactly one or three entries, got %d", len(nodeIDs))
+	}
+
+	err = validateMemberConfigs(nodeIDs, req.GetMemberConfigs())
+	if err != nil {
+		return nil, err
 	}
 
 	secret, generatedPassword, err := newAdminSecret(req)
@@ -839,89 +702,122 @@ func (s *Service) TriggerHostBootstrap(ctx context.Context, req *omv1.TriggerHos
 		hosts = append(hosts, host)
 	}
 
+	// Enforced here, not only in the UI: automation_eligible is advisory, can be minutes stale,
+	// and a direct API call never reads it.
+	err = s.refuseNodesThatAreNotTargets(nodeIDs, hosts)
+	if err != nil {
+		return nil, err
+	}
+
 	support := s.readInstallSupport(ctx)
 	if support.err != nil {
 		return nil, support.err
 	}
-	// Held until the run's labels are stored, so a concurrent trigger's name check sees this run.
-	err = s.takeTriggerSlot(ctx)
+	osID, err := refuseNodesNotReadyToInstall(nodeIDs, hosts, support)
 	if err != nil {
 		return nil, err
 	}
-	defer s.releaseTriggerSlot()
-
-	// Enforced here, not only in the UI: automation_eligible is advisory, can be minutes stale,
-	// and a direct API call never reads it.
-	osID, err := s.refuseBootstrapProblems(ctx, req, hosts, support)
+	err = support.refuseUnsupportedMongoDBVersion(req.GetMongodbVersion(), nodeIDs, hosts)
+	if err != nil {
+		return nil, err
+	}
+	err = s.refuseUnknownProject(ctx, req.GetProjectId())
 	if err != nil {
 		return nil, err
 	}
 
-	// Nothing below can fail: every node has been judged, so this only assembles.
-	executorHosts := make([]string, 0, len(nodeIDs))
-	memberConfigs := make(map[string]extensionsMemberConfig, len(req.GetMemberConfigs()))
+	hostsByNode := make(map[string]string, len(nodeIDs))
 	for i, nodeID := range nodeIDs {
-		executorHost := *hosts[i].ExecutorHost
-		executorHosts = append(executorHosts, executorHost)
-		if member, ok := req.GetMemberConfigs()[nodeID]; ok {
-			memberConfigs[executorHost] = extensionsMemberConfig{
-				Priority:  member.Priority,
-				Votes:     member.Votes,
-				Hidden:    member.GetHidden(),
-				DelaySecs: member.GetDelaySecs(),
-				BindIP:    member.BindIp,
-			}
-		}
+		hostsByNode[nodeID] = pointer.GetString(hosts[i].ExecutorHost)
 	}
-
-	planned := extensionsTriggerBootstrapRunRequest{
-		Hosts:           executorHosts,
-		InstallMethod:   "packages",
-		OS:              osID,
-		MongoDBVersion:  req.GetMongodbVersion(),
-		ReplicaSetName:  req.GetReplicaSetName(),
-		DataPath:        req.GetDataPath(),
-		LogPath:         req.GetLogPath(),
-		Port:            req.GetPort(),
-		BindIP:          req.GetBindIp(),
-		MemberConfigs:   memberConfigs,
-		CreateAdminUser: secret != nil,
-	}
-	run, err := s.bootstrap.triggerRun(ctx, planned)
+	params, err := installPlanParams(nodeIDs, hostsByNode, osID, req)
 	if err != nil {
 		return nil, err
 	}
-
-	ignored := runIgnoredSettings(planned, run)
-	if ignored != "" {
-		s.abandonRun(ctx, run.ID, "PMM Extensions did not apply "+ignored)
-		return nil, status.Errorf(codes.FailedPrecondition,
-			"PMM Extensions accepted the run but did not apply %s, so it would come up on its own defaults "+
-				"instead of the settings you chose; its om_bootstrap app is older than this PMM. "+
-				"The run has been cancelled", ignored)
+	operationID := uuid.New().String()
+	op := &models.OmOperation{
+		ID:             operationID,
+		Kind:           installKind,
+		KindVersion:    1,
+		Status:         models.OmOperationChecking,
+		DeadlineAt:     deadlineFromNow(installDeadline),
+		Version:        1,
+		ParamsRevision: 1,
+		Trigger:        models.OmTriggerUser,
+		Principal:      []byte(`{"actor":"operator"}`),
+		Params:         params,
+		ErrorFields:    []byte("{}"),
 	}
-
-	if secret != nil {
-		secret.RunID = run.ID
-		err = models.CreateOmBootstrapSecret(s.db.Querier, secret)
-		if err != nil {
-			s.abandonRun(ctx, run.ID, fmt.Sprintf("failed to store its credentials: %s", err))
-			return nil, status.Errorf(codes.Internal,
-				"failed to store the run's credentials, so the run has been cancelled: %s", err)
+	err = s.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		insertErr := tx.Insert(op)
+		if insertErr != nil {
+			return insertErr
 		}
-	}
-
-	if environment, cluster := req.GetEnvironment(), req.GetCluster(); environment != "" || cluster != "" {
-		config := &models.OmBootstrapRunConfig{RunID: run.ID, Environment: environment, Cluster: cluster}
-		err = models.CreateOmBootstrapRunConfig(s.db.Querier, config)
-		if err != nil {
-			s.abandonRun(ctx, run.ID, fmt.Sprintf("failed to store its environment and cluster: %s", err))
-			return nil, status.Errorf(codes.Internal,
-				"failed to store the run's environment and cluster, so the run has been cancelled: %s", err)
+		if secret != nil {
+			secret.RunID = operationID
+			return models.CreateOmBootstrapSecret(tx.Querier, secret)
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to record the install operation: %s", err)
 	}
 
-	return &omv1.TriggerHostBootstrapResponse{RunId: run.ID, GeneratedAdminPassword: generatedPassword}, nil
+	return &omv1.TriggerHostBootstrapResponse{
+		OperationId:            operationID,
+		GeneratedAdminPassword: generatedPassword,
+	}, nil
+}
+
+// refuseUnknownProject rejects an install whose target project is not a live project, empty meaning the default.
+func (s *Service) refuseUnknownProject(ctx context.Context, projectID string) error {
+	if projectID == "" {
+		return nil
+	}
+	project, err := models.FindOmProject(s.db.WithContext(ctx), projectID)
+	if err != nil {
+		if errors.Is(err, models.ErrNotFound) {
+			return status.Errorf(codes.InvalidArgument, "project '%s' does not exist", projectID)
+		}
+		return status.Errorf(codes.Internal, "failed to read the project: %s", err)
+	}
+	if project.RemovedAt != nil {
+		return status.Errorf(codes.InvalidArgument, "project '%s' is not a live project", projectID)
+	}
+	return nil
+}
+
+// installPlanParams seals the request's non-secret settings into the install operation's params; the
+// admin password is never placed here, only in the write-ahead secret.
+func installPlanParams(nodeIDs []string, hostsByNode map[string]string, osID string, req *omv1.TriggerHostBootstrapRequest) ([]byte, error) {
+	memberConfigs := make(map[string]json.RawMessage, len(req.GetMemberConfigs()))
+	for nodeID, member := range req.GetMemberConfigs() {
+		raw, err := protojson.Marshal(member)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "failed to encode the config for node %s: %s", nodeID, err)
+		}
+		memberConfigs[nodeID] = raw
+	}
+	params, err := json.Marshal(installParams{
+		NodeIDs:        nodeIDs,
+		Hosts:          hostsByNode,
+		OS:             osID,
+		ReplicaSetName: req.GetReplicaSetName(),
+		MongoDBVersion: req.GetMongodbVersion(),
+		DataPath:       req.GetDataPath(),
+		LogPath:        req.GetLogPath(),
+		Port:           req.GetPort(),
+		BindIP:         req.GetBindIp(),
+		MemberConfigs:  memberConfigs,
+		Environment:    req.GetEnvironment(),
+		Cluster:        req.GetCluster(),
+		ProjectID:      req.GetProjectId(),
+		AdminUsername:  req.GetAdminUsername(),
+	})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to encode the install plan: %s", err)
+	}
+	return params, nil
 }
 
 // inventoryHostsByExecutor returns every inventory host that has an executor, keyed by executor host name.
@@ -1038,6 +934,34 @@ func (s *Service) triggerScopedInventoryRefresh(ctx context.Context, nodeIDs []s
 	s.markRefreshed(due, time.Now())
 }
 
+// nudgeInventory resyncs the estate and re-probes the given nodes, so a just-deregistered service leaves
+// om_inventory without waiting for the periodic sweep. Best-effort: both triggers are themselves debounced.
+func (s *Service) nudgeInventory(ctx context.Context, nodeIDs []string) {
+	s.triggerInventorySync(ctx)
+	if len(nodeIDs) > 0 {
+		s.triggerScopedInventoryRefresh(ctx, nodeIDs)
+	}
+}
+
+// SettleRemovedNodes refreshes each node's pmm-agent so it stops an exporter the operation removed, then
+// re-probes the nodes so the inventory reflects the teardown without waiting for a sweep. Best-effort.
+func (s *Service) SettleRemovedNodes(ctx context.Context, nodeIDs []string) {
+	ctx = asService(ctx)
+	if s.stateUpdater != nil {
+		for _, nodeID := range nodeIDs {
+			agents, err := models.FindPMMAgentsRunningOnNode(s.db.Querier, nodeID)
+			if err != nil {
+				s.l.Warnf("failed to find a pmm-agent on node %s to settle after uninstall: %s", nodeID, err)
+				continue
+			}
+			for _, agent := range agents {
+				s.stateUpdater.RequestStateUpdate(ctx, agent.AgentID)
+			}
+		}
+	}
+	s.nudgeInventory(ctx, nodeIDs)
+}
+
 func (s *Service) refreshDue(nodeIDs []string, now time.Time) []string {
 	s.refreshRequestedMu.Lock()
 	defer s.refreshRequestedMu.Unlock()
@@ -1110,7 +1034,8 @@ func (s *Service) GetBootstrapRun(ctx context.Context, req *omv1.GetBootstrapRun
 		return nil, err
 	}
 
-	return s.bootstrapRunResponse(ctx, run)
+	environment, cluster := s.bootstrapRunConfigLabels(run.ID)
+	return bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), s.bootstrapRunRegistered(run.ID), environment, cluster), nil
 }
 
 // CancelBootstrapRun asks PMM Extensions to flag a run for cancellation and, best-effort, stop its
@@ -1121,26 +1046,15 @@ func (s *Service) CancelBootstrapRun(ctx context.Context, req *omv1.CancelBootst
 		return nil, err
 	}
 
-	run, err := bootstrap.getRun(ctx, req.GetRunId())
+	run, err := bootstrap.cancelRun(ctx, req.GetRunId())
 	if err != nil {
 		return nil, err
-	}
-	// PMM Extensions stops every running step on each cancel, rollback steps included, so only the first one reaches it.
-	if !run.CancelRequested {
-		if run.Status == bootstrapRunRunning && runIsRollingBack(*run) {
-			return nil, status.Errorf(codes.FailedPrecondition, "bootstrap run %s is rolling back and can no longer be aborted", run.ID)
-		}
-		run, err = bootstrap.cancelRun(ctx, run.ID)
-		if err != nil {
-			return nil, err
-		}
 	}
 
-	response, err := s.bootstrapRunResponse(ctx, run)
-	if err != nil {
-		return nil, err
-	}
-	return &omv1.CancelBootstrapRunResponse{Run: response}, nil
+	environment, cluster := s.bootstrapRunConfigLabels(run.ID)
+	return &omv1.CancelBootstrapRunResponse{
+		Run: bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), s.bootstrapRunRegistered(run.ID), environment, cluster),
+	}, nil
 }
 
 // ListBootstrapRuns returns the bootstrap run history in every status, newest first.
@@ -1158,60 +1072,59 @@ func (s *Service) ListBootstrapRuns(ctx context.Context, req *omv1.ListBootstrap
 		limit = maxBootstrapRunLimit
 	}
 
-	runs, err := bootstrap.listRuns(ctx, "", "", limit)
+	runs, err := bootstrap.listRuns(ctx, "", limit)
 	if err != nil {
 		return nil, err
 	}
 
-	configs := make([]models.OmBootstrapRunConfig, len(runs))
-	var unconfirmed bool
-	for i := range runs {
-		configs[i], err = s.bootstrapRunConfig(runs[i].ID)
-		if err != nil {
-			return nil, status.Error(codes.Internal, err.Error())
-		}
-		unconfirmed = unconfirmed || confirmsAgainstInventory(&runs[i], configs[i])
+	statuses := make([]string, len(runs))
+	for i, run := range runs {
+		statuses[i] = run.Status
 	}
-	hostsByExecutor := s.confirmMonitoringLookup(ctx, unconfirmed)
+	hostsByExecutor := s.confirmMonitoringLookup(ctx, statuses...)
 
 	proto := make([]*omv1.GetBootstrapRunResponse, 0, len(runs))
 	for i := range runs {
-		proto = append(proto, bootstrapRunToProto(&runs[i], configs[i], hostsByExecutor))
+		environment, cluster := s.bootstrapRunConfigLabels(runs[i].ID)
+		proto = append(proto, bootstrapRunToProto(&runs[i], hostsByExecutor, s.bootstrapRunRegistered(runs[i].ID), environment, cluster))
 	}
 	return &omv1.ListBootstrapRunsResponse{Runs: proto}, nil
 }
 
-func (s *Service) bootstrapRunResponse(ctx context.Context, run *extensionsBootstrapRun) (*omv1.GetBootstrapRunResponse, error) {
-	config, err := s.bootstrapRunConfig(run.ID)
-	if err != nil {
-		return nil, status.Error(codes.Internal, err.Error())
-	}
-	hostsByExecutor := s.confirmMonitoringLookup(ctx, confirmsAgainstInventory(run, config))
-	return bootstrapRunToProto(run, config, hostsByExecutor), nil
-}
-
-// bootstrapRunConfig returns the run's stored configuration, or an empty one if PMM holds none.
-func (s *Service) bootstrapRunConfig(runID string) (models.OmBootstrapRunConfig, error) {
+// bootstrapRunRegistered reports whether PMM has registered every host of the run. A missing config row means
+// the run was never registered, as MarkOmBootstrapRunRegistered is what creates it.
+func (s *Service) bootstrapRunRegistered(runID string) bool {
 	if s.db == nil {
-		return models.OmBootstrapRunConfig{}, nil
+		return false
 	}
 	config, err := models.FindOmBootstrapRunConfigByRunID(s.db.Querier, runID)
-	if errors.Is(err, models.ErrNotFound) {
-		return models.OmBootstrapRunConfig{}, nil
-	}
 	if err != nil {
-		return models.OmBootstrapRunConfig{}, fmt.Errorf("failed to load the stored configuration of bootstrap run %s: %w", runID, err)
+		if !errors.Is(err, models.ErrNotFound) {
+			s.l.Warnf("bootstrap run %s: failed to load whether it is registered: %s", runID, err)
+		}
+		return false
 	}
-	return *config, nil
+	return config.RegisteredAt != nil
 }
 
-// confirmsAgainstInventory reports whether a run's confirm_monitoring steps depend on the inventory app.
-func confirmsAgainstInventory(run *extensionsBootstrapRun, config models.OmBootstrapRunConfig) bool {
-	return run.Status == bootstrapRunSucceeded && (config.RegisteredAt == nil || len(config.RegistrationErrors) > 0)
+func (s *Service) bootstrapRunConfigLabels(runID string) (string, string) {
+	if s.db == nil {
+		return "", ""
+	}
+	config, err := models.FindOmBootstrapRunConfigByRunID(s.db.Querier, runID)
+	if err != nil {
+		if !errors.Is(err, models.ErrNotFound) {
+			s.l.Warnf("bootstrap run %s: failed to load its environment/cluster: %s", runID, err)
+		}
+		return "", ""
+	}
+	return config.Environment, config.Cluster
 }
 
-// confirmMonitoringLookup returns nil when not needed or on failure, which reads every host as unconfirmed.
-func (s *Service) confirmMonitoringLookup(ctx context.Context, needed bool) map[string]extensionsHost {
+// confirmMonitoringLookup fetches the inventory hosts only when a run has succeeded, as nothing else can be
+// confirmed. It returns nil on failure, which reads every host as still unconfirmed.
+func (s *Service) confirmMonitoringLookup(ctx context.Context, statuses ...string) map[string]extensionsHost {
+	needed := slices.Contains(statuses, bootstrapRunSucceeded)
 	if !needed {
 		return nil
 	}
@@ -1227,34 +1140,28 @@ func (s *Service) confirmMonitoringLookup(ctx context.Context, needed bool) map[
 // has noticed the registered service. It is appended to finalize_steps so it renders wherever steps do.
 const confirmMonitoringStepName = "confirm_monitoring"
 
-// confirmMonitoringStep reads the stepper's recorded outcome before the live inventory.
-func confirmMonitoringStep(
-	run *extensionsBootstrapRun, config models.OmBootstrapRunConfig, executorHost string, hostsByExecutor map[string]extensionsHost,
-) *omv1.BootstrapStep {
-	step := &omv1.BootstrapStep{Name: confirmMonitoringStepName, Status: bootstrapStepPending}
-	reason, gaveUp := config.RegistrationErrors[executorHost]
-	switch {
-	case run.Status != bootstrapRunSucceeded:
-	case config.RegisteredAt != nil && !gaveUp,
-		hasBootstrapService(hostsByExecutor[executorHost], executorHost, run.Port):
-		step.Status = bootstrapStepSucceeded
-	case config.RegisteredAt != nil:
-		step.Status = bootstrapStepFailed
-		step.Detail = &reason
-	default:
-		step.Status = bootstrapStepRunning
+// A registered run was confirmed once, before PMM marked it registered (see completeSucceededRun), so it stays
+// confirmed. Checking the live inventory instead would make it pending again as soon as the service is removed
+// by an uninstall, and the run would keep its node busy ("Installing") for good.
+func confirmMonitoringStep(runStatus, executorHost string, registered bool, hostsByExecutor map[string]extensionsHost) *omv1.BootstrapStep {
+	stepStatus := bootstrapStepPending
+	if runStatus == bootstrapRunSucceeded {
+		stepStatus = bootstrapStepRunning
+		if registered {
+			stepStatus = bootstrapStepSucceeded
+		} else if host, ok := hostsByExecutor[executorHost]; ok && len(host.Services) > 0 {
+			stepStatus = bootstrapStepSucceeded
+		}
 	}
-	return step
+	return &omv1.BootstrapStep{Name: confirmMonitoringStepName, Status: stepStatus}
 }
 
-func bootstrapRunToProto(
-	run *extensionsBootstrapRun, config models.OmBootstrapRunConfig, hostsByExecutor map[string]extensionsHost,
-) *omv1.GetBootstrapRunResponse {
+func bootstrapRunToProto(run *extensionsBootstrapRun, hostsByExecutor map[string]extensionsHost, registered bool, environment, cluster string) *omv1.GetBootstrapRunResponse {
 	hosts := make([]*omv1.BootstrapHost, 0, len(run.Hosts))
 	for _, host := range run.Hosts {
 		finalizeSteps := bootstrapStepsToProto(host.FinalizeSteps)
 		finalizeSteps = append(finalizeSteps,
-			confirmMonitoringStep(run, config, host.Host, hostsByExecutor))
+			confirmMonitoringStep(run.Status, host.Host, registered, hostsByExecutor))
 		hosts = append(hosts, &omv1.BootstrapHost{
 			Host:          host.Host,
 			Steps:         bootstrapStepsToProto(host.Steps),
@@ -1272,8 +1179,8 @@ func bootstrapRunToProto(
 		MongodbVersion:  run.MongoDBVersion,
 		StartedAt:       timestamppb.New(run.StartedAt),
 		FinishedAt:      optionalTimestamp(run.FinishedAt),
-		Environment:     optional(config.Environment),
-		Cluster:         optional(config.Cluster),
+		Environment:     optional(environment),
+		Cluster:         optional(cluster),
 		CancelRequested: run.CancelRequested,
 	}
 }
@@ -1415,9 +1322,22 @@ func (s *Service) DeleteInventoryConfigOverride(
 	return &omv1.DeleteInventoryConfigOverrideResponse{}, nil
 }
 
-func inventoryHostToProto(host extensionsHost, node pmmNodeFacts, support installSupport, now time.Time) *omv1.InventoryHost {
+func inventoryHostToProto(
+	host extensionsHost,
+	pmmAgentConnected bool,
+	isPMMServer bool,
+	support installSupport,
+	serviceClusters map[string]models.ServiceCluster,
+	liveServiceIDs map[string]bool,
+	removingNodes map[string]bool,
+) *omv1.InventoryHost {
+	host.Services = liveServices(host.Services, liveServiceIDs)
 	executor := executorToProto(host.Observed)
-	eligible, reasons, byDesign := automationEligibility(executor, node, host, support, now)
+	eligible, reasons, byDesign := automationEligibility(executor, pmmAgentConnected, isPMMServer, host, support)
+	elevation := ""
+	if measured := observedString(host.Observed, factAgentElevation); measured != nil {
+		elevation = *measured
+	}
 	out := &omv1.InventoryHost{
 		NodeId:                    host.NodeID,
 		Name:                      host.Name,
@@ -1430,28 +1350,31 @@ func inventoryHostToProto(host extensionsHost, node pmmNodeFacts, support instal
 		Observed:                  observedToStruct(host.Observed),
 		Freshness:                 freshnessToProto(host.extensionsFreshness),
 		Services:                  make([]*omv1.InventoryService, 0, len(host.Services)),
-		PmmAgentConnected:         node.pmmAgentConnected,
+		PmmAgentConnected:         pmmAgentConnected,
 		AutomationEligible:        eligible,
 		AutomationBlockedReasons:  reasons,
 		AutomationBlockedByDesign: byDesign,
-		IsPmmServerNode:           node.isPMMServer,
+		IsPmmServerNode:           isPMMServer,
 		SupportedMongodbVersions:  support.release(host.Observed).versions,
+		Uninstalling:              removingNodes[host.NodeID],
+		AgentElevation:            agentElevationToProto(elevation),
+		AgentUser:                 sanitizedAgentUser(host.Observed),
 	}
 	for _, service := range host.Services {
-		out.Services = append(out.Services, inventoryServiceToProto(service))
+		out.Services = append(out.Services, inventoryServiceToProto(service, serviceClusters))
 	}
 	return out
 }
 
 // hostNotATargetReasons returns why Operations must never install onto this node. TriggerHostBootstrap
 // enforces these too, since eligibility is advisory and can be stale.
-func hostNotATargetReasons(node pmmNodeFacts, host extensionsHost) []string {
-	if node.isPMMServer {
+func hostNotATargetReasons(isPMMServer bool, host extensionsHost) []string {
+	if isPMMServer {
 		return []string{
 			"this is the node PMM Server itself runs on, which Operations never installs onto",
 		}
 	}
-	if node.hasMongoDBService {
+	if len(host.Services) > 0 {
 		return []string{"a MongoDB service is already registered on this node"}
 	}
 	if unregisteredMongodCount(host.Observed) > 0 {
@@ -1469,22 +1392,77 @@ func hostNotATargetReasons(node pmmNodeFacts, host extensionsHost) []string {
 // The last result reports whether the host is blocked by design rather than by a fault.
 func automationEligibility(
 	executor *omv1.InventoryExecutor,
-	node pmmNodeFacts,
+	pmmAgentConnected bool,
+	isPMMServer bool,
 	host extensionsHost,
 	support installSupport,
-	now time.Time,
 ) (bool, []string, bool) {
-	reasons := hostNotATargetReasons(node, host)
+	reasons := hostNotATargetReasons(isPMMServer, host)
 	byDesign := len(reasons) > 0
-	if node.isPMMServer {
+	if isPMMServer {
 		// The PMM Server reason stands alone: its image reports os_id "ol", and an unsupported-OS reason
 		// would invite reinstalling the machine PMM runs on.
 		return false, reasons, true
 	}
-	notReady, releaseByDesign := hostNotReadyReasons(host, node, executor, support, now)
-	reasons = append(reasons, notReady...)
+	if !pmmAgentConnected {
+		reasons = append(reasons, "PMM Client is not installed or not connected")
+	}
+	// These reasons are shown on the Nodes page, so they do not name the scheduler.
+	if executor == nil || !executor.GetReachable() {
+		reasons = append(reasons, "this node has no automation agent that answers")
+	} else if !executor.GetDriverHealthy() {
+		reasons = append(reasons, "this node's automation agent cannot run jobs")
+	}
+	reason, releaseByDesign := support.releaseReason(host.Observed)
+	if reason != "" {
+		byDesign = byDesign || releaseByDesign
+		reasons = append(reasons, reason)
+	}
+	if elevation := observedString(host.Observed, factAgentElevation); elevation != nil {
+		if elevationReason := agentElevationReason(*elevation); elevationReason != "" {
+			reasons = append(reasons, elevationReason)
+		}
+	}
+	if host.Address == nil || *host.Address == "" {
+		reasons = append(reasons, "PMM has no address for this node")
+	}
 	eligible := len(reasons) == 0
-	return eligible, reasons, !eligible && (byDesign || releaseByDesign)
+	return eligible, reasons, !eligible && byDesign
+}
+
+// agentElevationReason returns the nodes-view reason a measured agent elevation blocks automation, or
+// empty when the agent runs as root or full sudo, or when no elevation has been measured yet.
+func agentElevationReason(elevation string) string {
+	if elevationManages(elevation) {
+		return ""
+	}
+	switch elevation {
+	case elevationSudoLimited:
+		return "this node's pmm-agent can sudo only specific commands, not the full access Operations needs"
+	case elevationNoNewPrivileges:
+		return "this node's pmm-agent runs under NoNewPrivileges, so it cannot gain root access"
+	default:
+		return "this node's pmm-agent cannot gain the root access Operations needs to manage MongoDB"
+	}
+}
+
+// agentElevationToProto maps a measured elevation wire value to its proto enum, reading an unmeasured or
+// unrecognised value as unspecified so a client switches on a known value or treats it as not yet known.
+func agentElevationToProto(elevation string) omv1.AgentElevation {
+	switch elevation {
+	case elevationRoot:
+		return omv1.AgentElevation_AGENT_ELEVATION_ROOT
+	case elevationSudoAll:
+		return omv1.AgentElevation_AGENT_ELEVATION_SUDO_ALL
+	case elevationSudoLimited:
+		return omv1.AgentElevation_AGENT_ELEVATION_SUDO_LIMITED
+	case elevationNoNewPrivileges:
+		return omv1.AgentElevation_AGENT_ELEVATION_NO_NEW_PRIVILEGES
+	case elevationNone:
+		return omv1.AgentElevation_AGENT_ELEVATION_NONE
+	default:
+		return omv1.AgentElevation_AGENT_ELEVATION_UNSPECIFIED
+	}
 }
 
 func unregisteredMongodCount(observed map[string]any) int {
@@ -1495,8 +1473,8 @@ func unregisteredMongodCount(observed map[string]any) int {
 	return len(entries)
 }
 
-func inventoryServiceToProto(service extensionsService) *omv1.InventoryService {
-	return &omv1.InventoryService{
+func inventoryServiceToProto(service extensionsService, serviceClusters map[string]models.ServiceCluster) *omv1.InventoryService {
+	out := &omv1.InventoryService{
 		ServiceId:        service.ServiceID,
 		NodeId:           service.NodeID,
 		Name:             service.Name,
@@ -1513,6 +1491,18 @@ func inventoryServiceToProto(service extensionsService) *omv1.InventoryService {
 		Observed:         observedToStruct(service.Observed),
 		Freshness:        freshnessToProto(service.extensionsFreshness),
 	}
+	cluster, ok := serviceClusters[service.ServiceID]
+	if ok {
+		clusterID := cluster.ClusterID
+		origin := string(cluster.Origin)
+		kind := string(cluster.Kind)
+		status := string(cluster.Status)
+		out.OmClusterId = &clusterID
+		out.ClusterOrigin = &origin
+		out.ClusterKind = &kind
+		out.ClusterStatus = &status
+	}
+	return out
 }
 
 func inventoryRunToProto(run extensionsRun) *omv1.InventoryRun {
@@ -1590,26 +1580,9 @@ func inventorySettingsToProto(settings []extensionsSetting) []*omv1.InventorySet
 			HasOverride:  setting.HasOverride,
 			IsAdvanced:   setting.IsAdvanced,
 			Description:  optionalString(setting.Description),
-			Constraints:  constraintsToProto(setting.Constraints),
 		})
 	}
 	return out
-}
-
-func constraintsToProto(constraints *extensionsConstraints) *omv1.InventorySettingConstraints {
-	if constraints == nil {
-		return nil
-	}
-	return &omv1.InventorySettingConstraints{
-		Ge:         optionalValue(constraints.Ge),
-		Gt:         optionalValue(constraints.Gt),
-		Le:         optionalValue(constraints.Le),
-		Lt:         optionalValue(constraints.Lt),
-		MultipleOf: optionalValue(constraints.MultipleOf),
-		MinLength:  constraints.MinLength,
-		MaxLength:  constraints.MaxLength,
-		Pattern:    constraints.Pattern,
-	}
 }
 
 func freshnessToProto(f extensionsFreshness) *omv1.InventoryFreshness {
@@ -1696,14 +1669,6 @@ func anyToValue(value any) *structpb.Value {
 		return nil
 	}
 	return encoded
-}
-
-// optionalValue leaves a JSON null unset, where anyToValue keeps it as a null value.
-func optionalValue(value any) *structpb.Value {
-	if value == nil {
-		return nil
-	}
-	return anyToValue(value)
 }
 
 func observedString(observed map[string]any, key string) *string {

@@ -20,6 +20,7 @@ import { useState } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BootstrapPage } from '../src/BootstrapPage';
+import { sudoersCommand } from '../src/components/ElevationFix';
 import type { OmHostBootstrapAccepted, OmInventoryHost } from '../src/types';
 
 const host = (i: number): OmInventoryHost => ({
@@ -40,6 +41,7 @@ const host = (i: number): OmInventoryHost => ({
   automation_blocked_by_design: false,
   is_pmm_server_node: false,
   supported_mongodb_versions: ['7.0', '8.0'],
+  uninstalling: false,
 });
 
 const HOSTS = [host(1), host(2), host(3)];
@@ -50,12 +52,7 @@ const HOSTS = [host(1), host(2), host(3)];
  * `vi.mock`'s factory is hoisted and evaluated once, so the hook has to read this on
  * every call rather than closing over a value fixed at mock time.
  */
-const triggerState: {
-  isError: boolean;
-  error?: { message: string };
-  // The request PMM refused, as useMutation keeps it in `variables`.
-  variables?: Record<string, unknown>;
-} = {
+const triggerState: { isError: boolean; error?: { message: string } } = {
   isError: false,
 };
 
@@ -68,27 +65,13 @@ const hostsState: { data: OmInventoryHost[]; isError: boolean } = {
 /** What the wizard actually asked for, so a test can assert the request itself. */
 const triggerCalls: Record<string, unknown>[] = [];
 
-/** PMM's answer about the replica set name, and every question the wizard asked. */
-const nameCheckState: {
-  inUse: string | null;
-  pending: boolean;
-  error: string | null;
-  // The answer a failed recheck keeps, as useQuery does.
-  previous?: string | null;
-  // An answer to a check in flight when the wizard stopped asking, which useQuery still stores.
-  late?: string;
-  calls: {
-    name: string;
-    environment: string;
-    cluster: string;
-    enabled: boolean;
-  }[];
-} = { inUse: null, pending: false, error: null, calls: [] };
+/** Whether a scan is in flight, mutable for the same reason as hostsState. */
+const scanningState = { value: false };
 
-/** How many times the wizard asked PMM to check the name again. */
-const nameCheckRefetch = vi.fn();
-
-const { enqueueSnackbar } = vi.hoisted(() => ({ enqueueSnackbar: vi.fn() }));
+const { enqueueSnackbar, refreshHosts } = vi.hoisted(() => ({
+  enqueueSnackbar: vi.fn(),
+  refreshHosts: vi.fn(),
+}));
 vi.mock('notistack', () => ({ enqueueSnackbar }));
 
 vi.mock('../src/inventoryHooks', () => ({
@@ -98,29 +81,8 @@ vi.mock('../src/inventoryHooks', () => ({
     isError: hostsState.isError,
     error: hostsState.isError ? new Error('refresh failed') : null,
   }),
-  useReplicaSetNameCheck: (
-    name: string,
-    environment: string,
-    cluster: string,
-    enabled: boolean
-  ) => {
-    nameCheckState.calls.push({ name, environment, cluster, enabled });
-    if (enabled && nameCheckState.error) {
-      return {
-        data: nameCheckState.previous,
-        isError: true,
-        error: new Error(nameCheckState.error),
-        refetch: nameCheckRefetch,
-      };
-    }
-    return {
-      data:
-        enabled && !nameCheckState.pending
-          ? nameCheckState.inUse
-          : nameCheckState.late,
-      isError: false,
-    };
-  },
+  useRefreshInventory: () => ({ refreshHosts, isPending: false }),
+  useIsEstateRefreshing: () => scanningState.value,
   // Keeps the accepted run as `data`, re-rendering like useMutation does.
   useTriggerHostBootstrap: () => {
     const [data, setData] = useState<OmHostBootstrapAccepted>();
@@ -128,23 +90,34 @@ vi.mock('../src/inventoryHooks', () => ({
       mutateAsync: async (request: Record<string, unknown>) => {
         triggerCalls.push(request);
         const accepted: OmHostBootstrapAccepted = request.adminPassword
-          ? { run_id: 'run-1' }
-          : { run_id: 'run-1', generated_admin_password: 'generated-secret' };
+          ? { operation_id: 'operation-1' }
+          : {
+              operation_id: 'operation-1',
+              generated_admin_password: 'generated-secret',
+            };
         setData(accepted);
         return accepted;
       },
       data,
       reset: () => setData(undefined),
       isPending: false,
-      isSuccess: data !== undefined,
       isError: triggerState.isError,
       error: triggerState.error,
-      variables: triggerState.variables,
     };
   },
 }));
 vi.mock('../src/topologyHooks', () => ({
   useOmTopology: () => ({ data: undefined }),
+}));
+vi.mock('../src/projectHooks', () => ({
+  useOmProjects: () => ({
+    data: [
+      { id: 'default-id', name: 'Default', is_default: true, cluster_count: 1 },
+      { id: 'prod-id', name: 'prod-east', is_default: false, cluster_count: 0 },
+    ],
+    isPending: false,
+    isError: false,
+  }),
 }));
 
 /** Land on Configure for all three nodes, with the replica set named. */
@@ -288,16 +261,13 @@ describe('BootstrapPage install refusal', () => {
   afterEach(() => {
     triggerState.isError = false;
     triggerState.error = undefined;
-    triggerState.variables = undefined;
-    nameCheckState.inUse = null;
-    nameCheckState.calls.length = 0;
   });
 
   it('links every node the refusal names to that node and its scan', () => {
     triggerState.isError = true;
     triggerState.error = {
       message:
-        '2 of the selected node(s) cannot be installed onto -- db01: no scan has reported its operating system; db03: this node has no automation agent that answers.',
+        '2 of the selected node(s) cannot be installed onto -- db01: no scan has reported its operating system; db03: no automation agent is registered for it.',
     };
 
     render(
@@ -327,87 +297,6 @@ describe('BootstrapPage install refusal', () => {
     );
     // db02 is in the selection but not in the refusal, so it is not blamed.
     expect(screen.queryByRole('link', { name: 'db02' })).toBeNull();
-  });
-
-  it('stays on Review with the refusal while the name check would count the refused run', () => {
-    const page = () => (
-      <MemoryRouter initialEntries={['/operations/nodes/install?nodes=node-1']}>
-        <Routes>
-          <Route path="/operations/nodes/install" element={<BootstrapPage />} />
-        </Routes>
-      </MemoryRouter>
-    );
-    const { rerender } = render(page());
-    fireEvent.click(screen.getByRole('button', { name: 'Configure' }));
-    fireEvent.change(screen.getByLabelText(/Replica set name/), {
-      target: { value: 'rs-orders' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-
-    triggerState.isError = true;
-    triggerState.error = {
-      message:
-        'PMM Extensions accepted the run but did not apply port, so it would come up on its own defaults instead of the settings you chose; its om_bootstrap app is older than this PMM. The run has been cancelled',
-    };
-    triggerState.variables = {
-      replicaSetName: 'rs-orders',
-      environment: undefined,
-      cluster: 'rs-orders',
-    };
-    nameCheckState.inUse =
-      'Replica set name rs-orders is already used in this environment and cluster by an install that is still running. Choose another name.';
-    rerender(page());
-
-    expect(
-      screen.getByRole('button', { name: 'Install MongoDB' })
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('om-error')).toHaveTextContent(
-      'PMM Extensions accepted the run but did not apply port'
-    );
-    expect(screen.queryAllByText(/still running/)).toHaveLength(0);
-    expect(nameCheckState.calls.at(-1)?.enabled).toBe(false);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    fireEvent.change(screen.getByLabelText(/Replica set name/), {
-      target: { value: 'rs-orders2' },
-    });
-
-    expect(nameCheckState.calls.at(-1)).toEqual({
-      name: 'rs-orders2',
-      environment: '',
-      cluster: '',
-      enabled: true,
-    });
-  });
-
-  it('lists each kind of problem PMM reports on its own line', () => {
-    triggerState.isError = true;
-    triggerState.error = {
-      message:
-        '1 of the selected node(s) cannot be installed onto -- db01: the last scan found no package manager on this node.\n' +
-        'Replica set name rs-orders is already used in this environment and cluster by an install that is still running. Choose another name.',
-    };
-
-    render(
-      <MemoryRouter initialEntries={['/operations/nodes/install?nodes=node-1']}>
-        <Routes>
-          <Route path="/operations/nodes/install" element={<BootstrapPage />} />
-        </Routes>
-      </MemoryRouter>
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Configure' }));
-    fireEvent.change(screen.getByLabelText(/Replica set name/), {
-      target: { value: 'rs-orders' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-
-    const items = within(screen.getByTestId('om-error')).getAllByRole(
-      'listitem'
-    );
-    expect(items.map((item) => item.textContent)).toEqual([
-      '1 of the selected node(s) cannot be installed onto -- db01: the last scan found no package manager on this node.',
-      'Replica set name rs-orders is already used in this environment and cluster by an install that is still running. Choose another name.',
-    ]);
   });
 });
 
@@ -458,6 +347,7 @@ describe('BootstrapPage step 1 preconditions', () => {
 
   afterEach(() => {
     hostsState.data = HOSTS;
+    scanningState.value = false;
   });
 
   const blocked = (overrides: Partial<OmInventoryHost>) => {
@@ -489,21 +379,37 @@ describe('BootstrapPage step 1 preconditions', () => {
     ).toBeInTheDocument();
   });
 
-  it('blocks Configure when the selected nodes run different distributions', () => {
-    hostsState.data = [
-      { ...host(1), observed: { os_id: 'ubuntu' } },
-      { ...host(2), observed: { os_id: 'rocky' } },
-      { ...host(3), observed: { os_id: 'ubuntu' } },
-    ];
+  it('offers the sudoers fix and a re-scan for a node that only needs root', () => {
+    refreshHosts.mockClear();
+    blocked({
+      automation_eligible: false,
+      agent_elevation: 'AGENT_ELEVATION_NONE',
+      agent_user: 'pmm',
+    });
 
     renderStep1();
 
     expect(screen.getByRole('button', { name: 'Configure' })).toBeDisabled();
-    expect(
-      screen.getByText(
-        'The selected nodes run different Linux distributions (ubuntu on db01, db03; rocky on db02). Go back and select nodes that all run the same one.'
-      )
-    ).toBeInTheDocument();
+    // The in-wizard remediation, not the "fix it on the node and come back" refusal.
+    expect(screen.queryByText(/cannot be installed onto/)).toBeNull();
+    expect(screen.getByRole('textbox')).toHaveValue(sudoersCommand('pmm'));
+
+    fireEvent.click(screen.getByRole('button', { name: /Re-scan/ }));
+    expect(refreshHosts).toHaveBeenCalledWith(['node-1']);
+  });
+
+  it('shows the re-scan running while a scan is in flight', () => {
+    scanningState.value = true;
+    blocked({
+      automation_eligible: false,
+      agent_elevation: 'AGENT_ELEVATION_NONE',
+      agent_user: 'pmm',
+    });
+
+    renderStep1();
+
+    const button = screen.getByRole('button', { name: 'Scanning…' });
+    expect(button).toBeDisabled();
   });
 
   it('blocks Configure when the selected nodes share no MongoDB version', () => {
@@ -528,7 +434,7 @@ describe('BootstrapPage step 1 preconditions', () => {
     renderStep1();
 
     expect(
-      screen.getByText('No scan has reported its operating system yet.')
+      screen.getByText('no scan has reported its operating system yet')
     ).toBeInTheDocument();
   });
 
@@ -625,7 +531,7 @@ describe('BootstrapPage security posture', () => {
     ).toBeInTheDocument();
   });
 
-  it('blocks Review when a scan found too little space at the default data path', () => {
+  it('warns beside the data path when a scan found too little space there', () => {
     hostsState.data = [
       { ...host(1), observed: { data_dir_free_bytes: 1024 ** 3 } },
       host(2),
@@ -633,32 +539,17 @@ describe('BootstrapPage security posture', () => {
     ];
     try {
       openConfigureStep();
-      fireEvent.change(screen.getByLabelText(/Replica set name/), {
-        target: { value: 'rs0' },
-      });
 
-      expect(screen.getByTestId('om-low-disk')).toHaveTextContent(
+      expect(screen.getByTestId('om-low-disk-warning')).toHaveTextContent(
         'The install needs at least 5 GiB free at the data path, and the last ' +
           'scan found less at /var/lib/mongo on db01 (1.0 GiB).'
       );
-      expect(screen.getByRole('button', { name: 'Review' })).toBeDisabled();
-      expect(screen.getByTestId('om-review-blockers')).toHaveTextContent(
-        'Free space at the data path on db01 (1.0 GiB)'
-      );
 
-      // A trailing slash names the same directory.
-      fireEvent.change(screen.getByLabelText(/Data path/), {
-        target: { value: '/var/lib/mongo/' },
-      });
-      expect(screen.getByTestId('om-low-disk')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Review' })).toBeDisabled();
-
-      // The scan measured the default path only; another is left to the install's pre-check.
+      // The scan measured the default path only; another one it knows nothing about.
       fireEvent.change(screen.getByLabelText(/Data path/), {
         target: { value: '/data/mongo' },
       });
-      expect(screen.queryByTestId('om-low-disk')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Review' })).toBeEnabled();
+      expect(screen.queryByTestId('om-low-disk-warning')).toBeNull();
     } finally {
       hostsState.data = HOSTS;
     }
@@ -673,7 +564,7 @@ describe('BootstrapPage security posture', () => {
     try {
       openConfigureStep();
 
-      expect(screen.queryByTestId('om-low-disk')).toBeNull();
+      expect(screen.queryByTestId('om-low-disk-warning')).toBeNull();
     } finally {
       hostsState.data = HOSTS;
     }
@@ -701,23 +592,6 @@ describe('BootstrapPage security posture', () => {
     expect(alert.textContent).toMatch(/not encrypted/);
     expect(alert.textContent).toMatch(/LDAP/);
     expect(alert.textContent).toMatch(/KMIP/);
-  });
-
-  it('states the same posture again at Review', () => {
-    openConfigureStep();
-    fireEvent.change(screen.getByLabelText(/Replica set name/), {
-      target: { value: 'rs0' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-
-    expect(
-      screen.getByRole('button', { name: 'Install MongoDB' })
-    ).toBeInTheDocument();
-    const alert = screen
-      .getByText('Security in this developer preview')
-      .closest('.MuiAlert-root') as HTMLElement;
-    expect(alert.textContent).toMatch(/keyFile/);
-    expect(alert.textContent).toMatch(/not encrypted/);
   });
 
   it('says developer preview, never Tech Preview', () => {
@@ -793,86 +667,33 @@ describe('BootstrapPage configure guidance', () => {
     hostsState.data = HOSTS;
   });
 
-  it('refuses a replica set name PMM says is already used, beside the field', () => {
-    nameCheckState.inUse =
-      'Replica set name rs0 is already used in this environment and cluster by the MongoDB service(s) orders-1. Choose another name.';
-    try {
-      openConfigureStep();
-      typeInto(/Replica set name/, 'rs0');
-      typeInto(/Environment/, 'prod ');
-
-      expect(
-        screen.getAllByText(
-          'Replica set name rs0 is already used in this environment and cluster by the MongoDB service(s) orders-1. Choose another name.'
-        )
-      ).toHaveLength(2);
-      expect(screen.getByRole('button', { name: 'Review' })).toBeDisabled();
-      // Asked with the labels the install would carry, trimmed as they are sent.
-      expect(nameCheckState.calls.at(-1)).toEqual({
-        name: 'rs0',
-        environment: 'prod',
-        cluster: '',
-        enabled: true,
-      });
-    } finally {
-      nameCheckState.inUse = null;
-      nameCheckState.calls.length = 0;
-    }
-  });
-
-  it('holds Review until PMM has answered about the name', () => {
-    nameCheckState.pending = true;
-    try {
-      openConfigureStep();
-      typeInto(/Replica set name/, 'rs0');
-
-      expect(screen.getByRole('button', { name: 'Review' })).toBeDisabled();
-      expect(screen.getByTestId('om-review-blockers')).toHaveTextContent(
-        'Checking whether this replica set name is free.'
-      );
-    } finally {
-      nameCheckState.pending = false;
-    }
-  });
-
-  it('blocks Review, and says why beside the field, when PMM cannot check the name', () => {
-    nameCheckState.error = 'PMM Extensions is unreachable';
-    try {
-      openConfigureStep();
-      typeInto(/Replica set name/, 'rs0');
-
-      expect(screen.getByRole('button', { name: 'Review' })).toBeDisabled();
-      expect(screen.getByTestId('om-review-blockers')).toHaveTextContent(
-        'PMM could not check whether this replica set name is free: PMM Extensions is unreachable'
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-      expect(nameCheckRefetch).toHaveBeenCalledTimes(1);
-    } finally {
-      nameCheckState.error = null;
-    }
-  });
-
-  it('lets Review through when only a recheck of a free name fails', () => {
-    nameCheckState.error = 'PMM Extensions is unreachable';
-    nameCheckState.previous = null;
-    try {
-      openConfigureStep();
-      typeInto(/Replica set name/, 'rs0');
-
-      expect(screen.getByRole('button', { name: 'Review' })).toBeEnabled();
-      expect(screen.queryByText(/PMM could not check/)).toBeNull();
-    } finally {
-      nameCheckState.error = null;
-      nameCheckState.previous = undefined;
-    }
-  });
-
-  it('asks about a name only once it is well formed', () => {
+  it('defaults the project to Default and sends none when untouched', async () => {
     openConfigureStep();
-    typeInto(/Replica set name/, 'rs 0');
 
-    expect(nameCheckState.calls.at(-1)?.enabled).toBe(false);
-    nameCheckState.calls.length = 0;
+    expect(screen.getByRole('combobox', { name: /Project/ })).toHaveTextContent(
+      'Default'
+    );
+
+    typeInto(/Replica set name/, 'rs0');
+    fireEvent.click(review());
+    fireEvent.click(screen.getByRole('button', { name: 'Install MongoDB' }));
+
+    await vi.waitFor(() => expect(triggerCalls).toHaveLength(1));
+    expect(triggerCalls[0].projectId).toBeUndefined();
+  });
+
+  it('sends the chosen project id', async () => {
+    openConfigureStep();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Project/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'prod-east' }));
+
+    typeInto(/Replica set name/, 'rs0');
+    fireEvent.click(review());
+    fireEvent.click(screen.getByRole('button', { name: 'Install MongoDB' }));
+
+    await vi.waitFor(() => expect(triggerCalls).toHaveLength(1));
+    expect(triggerCalls[0].projectId).toBe('prod-id');
   });
 
   it('offers only the supported versions, with 7.0 selected', () => {
@@ -1110,44 +931,6 @@ describe('BootstrapPage database administrator', () => {
       ).toBeInTheDocument();
     } finally {
       hostsState.isError = false;
-    }
-  });
-
-  it('stops checking the name once the install holds it, staying on Review behind the password', async () => {
-    const { rerender } = renderWizard();
-    configure();
-    fireEvent.click(review());
-    fireEvent.click(screen.getByRole('button', { name: 'Install MongoDB' }));
-    await screen.findByRole('dialog');
-
-    nameCheckState.late =
-      'Replica set name rs0 is already used in this environment and cluster by an install that is still running. Choose another name.';
-    try {
-      rerender(
-        <MemoryRouter
-          initialEntries={['/operations/nodes/install?nodes=node-1']}
-        >
-          <Routes>
-            <Route
-              path="/operations/nodes/install"
-              element={<BootstrapPage />}
-            />
-          </Routes>
-        </MemoryRouter>
-      );
-
-      expect(nameCheckState.calls.at(-1)?.enabled).toBe(false);
-      expect(screen.queryAllByText(/still running/)).toHaveLength(0);
-      // The dialog hides the page from the accessibility tree.
-      expect(
-        screen.getByRole('button', { name: 'Install MongoDB', hidden: true })
-      ).toBeInTheDocument();
-      expect(
-        within(screen.getByRole('dialog')).getByDisplayValue('generated-secret')
-      ).toBeInTheDocument();
-    } finally {
-      nameCheckState.late = undefined;
-      nameCheckState.calls.length = 0;
     }
   });
 
