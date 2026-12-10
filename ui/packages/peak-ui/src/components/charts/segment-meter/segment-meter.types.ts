@@ -5,7 +5,7 @@ export interface SegmentMeterProps extends Omit<
   BoxProps,
   'children' | 'color'
 > {
-  /** Share of the total, from 0 to 1; any share above 0 fills at least one dash, and only 1 fills them all. */
+  /** Share of the total, from 0 to 1; any share above 0 fills at least one dash, and only 1 fills them all. A non-finite value, such as `NaN`, shows an empty meter that reads as no data. */
   value: number;
   /**
    * Number of dashes the meter is split into; at least 2, so a partial share never fills them all.

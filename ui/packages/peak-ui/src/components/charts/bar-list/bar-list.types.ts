@@ -4,7 +4,7 @@ import type { ChartColor } from '../../../design/chart-colors';
 export interface BarListItem {
   /** Name of the row, such as a latency range; unique within the list. */
   label: string;
-  /** Size of the row, usually a share from 0 to 1; bars are drawn relative to the largest. */
+  /** Size of the row, usually a share from 0 to 1; bars are drawn relative to the largest. A non-finite value, such as `NaN`, shows as a row with no value. */
   value: number;
 }
 

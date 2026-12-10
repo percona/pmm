@@ -21,7 +21,10 @@ const BarList = forwardRef<HTMLDListElement, BarListProps>(
     ref
   ) => {
     const theme = useTheme();
-    const max = Math.max(0, ...items.map((item) => item.value));
+    const max = Math.max(
+      0,
+      ...items.map((item) => item.value).filter(Number.isFinite)
+    );
 
     return (
       <Box
@@ -53,7 +56,7 @@ const BarList = forwardRef<HTMLDListElement, BarListProps>(
               gap={1}
               minWidth={0}
             >
-              {value > 0 ? (
+              {Number.isFinite(value) && value > 0 ? (
                 <>
                   <Box
                     aria-hidden

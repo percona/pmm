@@ -35,6 +35,27 @@ describe('BarList', () => {
     bars.forEach((bar) => expect(bar).toHaveAttribute('aria-hidden', 'true'));
   });
 
+  it('shows a non-finite value as an empty row, without skewing the other bars', () => {
+    const { container } = renderInTheme(
+      <BarList
+        items={[
+          ...items,
+          { label: 'NaN', value: NaN },
+          { label: 'Infinity', value: Infinity },
+        ]}
+      />
+    );
+
+    expect(
+      screen.getAllByRole('definition').map((value) => value.textContent)
+    ).toEqual(['50%', '6.4%', '25%', '—No data', '—No data', '—No data']);
+    expect(
+      Array.from(container.querySelectorAll<HTMLElement>('[data-bar]')).map(
+        (bar) => bar.style.width || getComputedStyle(bar).width
+      )
+    ).toEqual(['80%', '10.16%', '40%']);
+  });
+
   it('shows the empty glyph but reads "no data" for an empty row', () => {
     renderInTheme(
       <BarList items={items} emptyLabel="n/a" emptyText="Nothing measured" />

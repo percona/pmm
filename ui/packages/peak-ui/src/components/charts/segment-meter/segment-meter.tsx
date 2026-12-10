@@ -2,6 +2,7 @@ import { forwardRef } from 'react';
 import Box from '@mui/material/Box';
 import { useTheme } from '@mui/material/styles';
 import { getChartColor } from '../../../design/chart-colors';
+import { CHARTS_EMPTY_TEXT } from '../charts.constants';
 import { formatShare, shareToPercent } from '../charts.utils';
 import type { SegmentMeterProps } from './segment-meter.types';
 
@@ -26,7 +27,8 @@ const SegmentMeter = forwardRef<HTMLDivElement, SegmentMeterProps>(
   ) => {
     const theme = useTheme();
     const segments = Math.max(2, Math.floor(requestedSegments));
-    const share = Math.min(1, Math.max(0, value));
+    const known = Number.isFinite(value);
+    const share = known ? Math.min(1, Math.max(0, value)) : 0;
     const filled = getFilledSegments(share, segments);
     const fill = getChartColor(theme, color);
     const a11y = decorative
@@ -37,7 +39,9 @@ const SegmentMeter = forwardRef<HTMLDivElement, SegmentMeterProps>(
           'aria-valuemin': 0,
           'aria-valuemax': 100,
           'aria-valuenow': shareToPercent(share),
-          'aria-valuetext': valueText ?? `${formatShare(share)} of total`,
+          'aria-valuetext':
+            valueText ??
+            (known ? `${formatShare(share)} of total` : CHARTS_EMPTY_TEXT),
         };
 
     return (

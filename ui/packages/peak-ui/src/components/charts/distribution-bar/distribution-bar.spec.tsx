@@ -55,6 +55,21 @@ describe('DistributionBar', () => {
     );
   });
 
+  it('counts a non-finite part as 0, so the others keep their shares', () => {
+    renderInTheme(
+      <DistributionBar
+        segments={[...segments, { id: 'bad', label: 'Bad', value: NaN }]}
+        ariaLabel="Query time"
+      />
+    );
+
+    expect(
+      within(screen.getByRole('list', { name: 'Query time' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent)
+    ).toEqual(['CPU 60%', 'I/O 30%', 'Lock 6%', 'Other 4%', 'Bad 0%']);
+  });
+
   it('keeps the legend for screen readers when it is hidden', () => {
     renderInTheme(
       <DistributionBar segments={segments} hideLegend ariaLabel="Query time" />

@@ -23,6 +23,18 @@ describe('SegmentMeter', () => {
     expect(filledCount(container)).toBe(filled);
   });
 
+  it.each([NaN, Infinity])(
+    'shows an empty meter that reads as no data for %s',
+    (value) => {
+      const { container } = renderInTheme(<SegmentMeter value={value} />);
+
+      const meter = screen.getByRole('meter');
+      expect(meter).toHaveAttribute('aria-valuenow', '0');
+      expect(meter).toHaveAttribute('aria-valuetext', 'No data');
+      expect(filledCount(container)).toBe(0);
+    }
+  );
+
   it('splits into the given number of dashes', () => {
     const { container } = renderInTheme(
       <SegmentMeter value={0.5} segments={10} />

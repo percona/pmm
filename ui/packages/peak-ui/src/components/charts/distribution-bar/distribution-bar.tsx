@@ -25,7 +25,9 @@ const DistributionBar = forwardRef<HTMLDivElement, DistributionBarProps>(
     ref
   ) => {
     const theme = useTheme();
-    const values = segments.map((segment) => Math.max(0, segment.value));
+    const values = segments.map((segment) =>
+      Number.isFinite(segment.value) ? Math.max(0, segment.value) : 0
+    );
     const total = values.reduce((sum, value) => sum + value, 0);
     const parts = segments.map((segment, index) => {
       const share = total > 0 ? values[index] / total : 0;

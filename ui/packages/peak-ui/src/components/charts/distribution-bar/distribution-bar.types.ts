@@ -6,7 +6,7 @@ export interface DistributionBarSegment {
   id: string;
   /** Name of the part, shown in the legend. */
   label: string;
-  /** Amount in any unit; each part's share is its value over the sum of all values. */
+  /** Amount in any unit; each part's share is its value over the sum of all values. A non-finite value, such as `NaN`, counts as 0. */
   value: number;
   /** Theme color of the part; defaults to the `palette.charts` color at its position. */
   color?: ChartColor;
