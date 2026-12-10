@@ -51,6 +51,14 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "vm-url" {
+		err := runVMURL()
+		if err != nil {
+			logrus.Errorf("PMM_VM_URL: %s", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	envSettings, errs, warns := envvars.ParseEnvVars(os.Environ())
 	disableInternalClickhouse, _ := strconv.ParseBool(os.Getenv("PMM_DISABLE_BUILTIN_CLICKHOUSE"))
@@ -109,7 +117,7 @@ func main() {
 // All nodes of an HA cluster share one PostgreSQL database but keep their own key file, so
 // letting a node generate its own key leaves it unable to decrypt rows written by the others.
 func checkHAEncryptionKey() error {
-	path := encryption.KeyPath()
+	path := encryption.DefaultKeyPath()
 
 	info, err := os.Stat(path)
 	switch {
