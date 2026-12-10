@@ -15,7 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import Stack from '@mui/material/Stack';
 import { Table } from '@percona/peak-ui';
 import { MRT_ExpandAllButton, MRT_ExpandButton } from 'material-react-table';
@@ -51,10 +51,13 @@ import { CLUSTER_COLUMNS, DEFAULT_COLUMN } from './ClustersTable.constants';
 export const ClustersTable = ({
   rows,
   updatedAt,
+  rowActions,
 }: {
   rows: OmClusterRow[];
   /** When the rows were fetched, as a timestamp. */
   updatedAt: number;
+  /** A row's operations menu, or null when the cluster offers none. */
+  rowActions?: (row: OmClusterRow) => ReactNode;
 }) => {
   const [grouping, setGrouping] = useSessionGrouping<ClusterGrouping>(
     GROUPING_STORAGE_KEY,
@@ -92,6 +95,13 @@ export const ClustersTable = ({
       // TanStack only searches a column whose first row holds a string; a cluster can lack a name.
       getColumnCanGlobalFilter={() => true}
       enableHiding
+      enableRowActions={Boolean(rowActions)}
+      positionActionsColumn="last"
+      renderRowActions={
+        rowActions
+          ? ({ row }) => (row.getIsGrouped() ? null : rowActions(row.original))
+          : undefined
+      }
       // The server-issued id: labels repeat or are missing, and expansion must survive refetches.
       getRowId={(row) => row.id}
       renderDetailPanel={({ row }) => (
@@ -130,6 +140,7 @@ export const ClustersTable = ({
         </Stack>
       )}
       displayColumnDefOptions={{
+        'mrt-row-actions': { size: 60 },
         'mrt-row-expand': {
           size: 60,
           Header: ({ table }) => <MRT_ExpandAllButton table={table} />,

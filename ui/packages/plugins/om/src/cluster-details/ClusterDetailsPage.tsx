@@ -20,6 +20,7 @@ import { useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import LinearProgress from '@mui/material/LinearProgress';
 import Stack from '@mui/material/Stack';
+import { useClusterOperations } from '../components/ClusterOperations';
 import { EmptyState } from '../components/EmptyState';
 import { OmError } from '../components/OmError';
 import { SnapshotBar } from '../components/SnapshotBar';
@@ -64,6 +65,9 @@ const ClusterDetails = ({
     limit: WINDOWED_RUN_LIMIT,
   });
   const inventoryServices = useOmInventoryServices();
+  const operations = useClusterOperations({
+    services: inventoryServices.data ?? [],
+  });
   const events = useMemo(
     () =>
       clusterEvents({
@@ -91,6 +95,8 @@ const ClusterDetails = ({
         cluster={cluster}
         clusters={clusters}
         metrics={metrics.data}
+        hasOperation={Boolean(operations.operationFor(cluster))}
+        operationItems={(close) => operations.menuItemsFor(cluster, close)}
       />
       <Stack gap={1}>
         <SnapshotBar envelope={snapshot} />
@@ -133,6 +139,7 @@ const ClusterDetails = ({
         metricsStatus={metrics.status}
       />
       <EventsTable events={events} />
+      {operations.dialogs}
     </Stack>
   );
 };

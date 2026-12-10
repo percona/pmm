@@ -51,6 +51,10 @@ vi.mock('../inventoryHooks', () => ({
   useOmInventoryServices,
   useLastScanFinishedAt: () => ({ status: 'ready', finishedAt: null }),
 }));
+vi.mock('../operationHooks', async (importActual) => ({
+  ...(await importActual<typeof import('../operationHooks')>()),
+  useOmOperations: () => ({ data: [] }),
+}));
 
 const renderPage = () =>
   render(
@@ -1162,6 +1166,7 @@ describe('FleetClustersTab', () => {
         'Health',
         'Version',
         'Last seen',
+        'Actions',
       ]);
 
       showColumn('Max CPU');

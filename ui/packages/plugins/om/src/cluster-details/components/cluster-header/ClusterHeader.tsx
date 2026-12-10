@@ -73,10 +73,15 @@ export const ClusterHeader = ({
   cluster,
   clusters,
   metrics,
+  operationItems,
+  hasOperation,
 }: {
   cluster: OmClusterRow;
   clusters: OmClusterRow[];
   metrics?: ClusterMetrics;
+  /** Import/Release menu items for this cluster, rendered into the actions menu. */
+  operationItems?: (close: () => void) => ReactNode;
+  hasOperation?: boolean;
 }) => {
   const base = useOmBase();
   const replicaSet = singleReplicaSet(cluster);
@@ -159,15 +164,16 @@ export const ClusterHeader = ({
           >
             {Messages.header.dashboard}
           </Button>
-          {AVAILABLE_CLUSTER_ACTIONS.length > 0 && (
+          {(hasOperation || AVAILABLE_CLUSTER_ACTIONS.length > 0) && (
             <MenuButton buttonText={Messages.header.clusterActions}>
-              {(handleClose: () => void) =>
-                AVAILABLE_CLUSTER_ACTIONS.map((action) => (
+              {(handleClose: () => void) => [
+                operationItems?.(handleClose),
+                ...AVAILABLE_CLUSTER_ACTIONS.map((action) => (
                   <MenuItem key={action.id} onClick={handleClose}>
                     {action.label}
                   </MenuItem>
-                ))
-              }
+                )),
+              ]}
             </MenuButton>
           )}
         </Stack>

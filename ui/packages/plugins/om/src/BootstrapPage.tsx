@@ -107,6 +107,15 @@ const MIN_DATA_DIR_FREE_BYTES = 5 * GIB;
  */
 const WIZARD_STEPS = ['Nodes', 'Configure', 'Review'] as const;
 
+// Launched from the fleet with no node preselection, the wizard picks the nodes itself in a
+// leading step, so every later step index shifts by one.
+const PICKER_WIZARD_STEPS = ['Select nodes', ...WIZARD_STEPS] as const;
+
+/** The node ids a `?nodes=` launch preselected. */
+function nodesParam(params: URLSearchParams): string[] {
+  return (params.get('nodes') ?? '').split(',').filter((id) => id.length > 0);
+}
+
 /** Adamo's decided phase-1 topology: a replica set of exactly one or three members. */
 function isSupportedHostCount(count: number): boolean {
   return count === 1 || count === 3;
@@ -306,22 +315,41 @@ export const BootstrapPage = () => {
   const [params] = useSearchParams();
   const hostsQuery = useOmInventoryHosts();
 
-  const selectedIds = useMemo(
-    () =>
-      new Set(
-        (params.get('nodes') ?? '').split(',').filter((id) => id.length > 0)
-      ),
-    [params]
+  // Launched from the fleet with no `?nodes=`: the wizard picks the nodes in a leading step.
+  const pickerMode = (params.get('nodes') ?? '') === '';
+  const [pickedIds, setPickedIds] = useState<Set<string>>(
+    () => new Set(nodesParam(params))
   );
   const hosts = useMemo(
     () =>
-      toHostRows(hostsQuery.data).filter((host) =>
-        selectedIds.has(host.node_id)
-      ),
-    [hostsQuery.data, selectedIds]
+      toHostRows(hostsQuery.data).filter((host) => pickedIds.has(host.node_id)),
+    [hostsQuery.data, pickedIds]
   );
+  const installableHosts = useMemo(
+    () =>
+      toHostRows(hostsQuery.data).filter(
+        (host) => host.database_state === 'installable'
+      ),
+    [hostsQuery.data]
+  );
+  const togglePicked = (nodeId: string) =>
+    setPickedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeId)) {
+        next.delete(nodeId);
+      } else {
+        next.add(nodeId);
+      }
+      return next;
+    });
+
+  const steps = pickerMode ? PICKER_WIZARD_STEPS : WIZARD_STEPS;
+  const nodesStep = pickerMode ? 1 : 0;
+  const configureStep = nodesStep + 1;
+  const reviewStep = nodesStep + 2;
 
   const backToHosts = () => navigate(`${omBase}/${OM_ROUTE_NODES}`);
+  const backToFleet = () => navigate(omBase);
 
   const blockedHosts = useMemo(
     () => hosts.filter((host) => !host.automation_eligible),
@@ -524,11 +552,12 @@ export const BootstrapPage = () => {
   // not carry over a previous run id or an in-flight mutation's error.
   useEffect(() => {
     setActiveStep(0);
+    setPickedIds(new Set(nodesParam(params)));
     setReplicaSetName('');
     setMongodbVersion('');
     setEnvironment('');
     setCluster('');
-    setProjectId('');
+    setProjectId(params.get('project') ?? '');
     setDataPath(DEFAULT_DATA_PATH);
     setLogPath(DEFAULT_LOG_PATH);
     setPort(DEFAULT_PORT);
@@ -559,10 +588,10 @@ export const BootstrapPage = () => {
 
   // Review shows no blockers, so a refetch that invalidates the form sends the user back to see why.
   useEffect(() => {
-    if (activeStep === 2 && blockers.length > 0) {
-      setActiveStep(1);
+    if (activeStep === reviewStep && blockers.length > 0) {
+      setActiveStep(configureStep);
     }
-  }, [activeStep, blockers.length]);
+  }, [activeStep, blockers.length, reviewStep, configureStep]);
 
   // Rendered by every return below, so a failed background refetch cannot take the password with it.
   const passwordDialog = generatedPassword && (
@@ -665,17 +694,68 @@ export const BootstrapPage = () => {
   return (
     <Stack gap={2}>
       <OmHeader
-        title={`Install MongoDB on ${hosts.length === 1 ? hosts[0].name : `${hosts.length} nodes`}`}
+        title={
+          hosts.length === 0
+            ? 'Install MongoDB'
+            : `Install MongoDB on ${hosts.length === 1 ? hosts[0].name : `${hosts.length} nodes`}`
+        }
       />
       <Stepper activeStep={activeStep} sx={{ mb: 1 }}>
-        {WIZARD_STEPS.map((label) => (
+        {steps.map((label) => (
           <Step key={label}>
             <StepLabel>{label}</StepLabel>
           </Step>
         ))}
       </Stepper>
 
-      {activeStep === 0 && (
+      {pickerMode && activeStep === 0 && (
+        <Stack spacing={2}>
+          <Typography variant="body2" color="text.secondary">
+            Select the nodes to install MongoDB onto: one for a single-member
+            replica set, or three for a three-member one.
+          </Typography>
+          {installableHosts.length === 0 ? (
+            <Alert severity="info">
+              No nodes are ready to install onto. A node must run the pmm-agent
+              and carry no MongoDB yet. Register one on the Nodes page, then
+              return.
+            </Alert>
+          ) : (
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell padding="checkbox" />
+                  <TableCell>Node</TableCell>
+                  <TableCell>Address</TableCell>
+                  <TableCell>Operating system</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {installableHosts.map((host) => (
+                  <TableRow
+                    key={host.node_id}
+                    hover
+                    onClick={() => togglePicked(host.node_id)}
+                    sx={{ cursor: 'pointer' }}
+                  >
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        checked={pickedIds.has(host.node_id)}
+                        slotProps={{ input: { 'aria-label': host.name } }}
+                      />
+                    </TableCell>
+                    <TableCell>{host.name}</TableCell>
+                    <TableCell>{host.address ?? '—'}</TableCell>
+                    <TableCell>{host.os ?? '—'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Stack>
+      )}
+
+      {activeStep === nodesStep && (
         <Stack spacing={2}>
           {/* Moved here from Review (P8, by way of PMM-15661's own out-of-scope
               list). This is the step where the user decides whether to begin, and
@@ -746,7 +826,7 @@ export const BootstrapPage = () => {
         </Stack>
       )}
 
-      {activeStep === 1 && (
+      {activeStep === configureStep && (
         <Stack spacing={2} sx={{ maxWidth: hosts.length > 1 ? 720 : 480 }}>
           <Typography variant="body2" color="text.secondary">
             Percona Server for MongoDB, installed and initialized as a{' '}
@@ -1040,7 +1120,7 @@ export const BootstrapPage = () => {
         </Stack>
       )}
 
-      {activeStep === 2 && (
+      {activeStep === reviewStep && (
         <Stack
           spacing={2}
           sx={{
@@ -1153,9 +1233,23 @@ export const BootstrapPage = () => {
       )}
 
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
-        {activeStep === 0 && (
+        {pickerMode && activeStep === 0 && (
           <>
-            <Button onClick={backToHosts}>Cancel</Button>
+            <Button onClick={backToFleet}>Cancel</Button>
+            <Button
+              variant="contained"
+              disabled={!isSupportedHostCount(pickedIds.size)}
+              onClick={() => setActiveStep(nodesStep)}
+            >
+              Continue
+            </Button>
+          </>
+        )}
+        {activeStep === nodesStep && (
+          <>
+            <Button onClick={pickerMode ? () => setActiveStep(0) : backToHosts}>
+              {pickerMode ? 'Back' : 'Cancel'}
+            </Button>
             <Button
               variant="contained"
               // Blocks rather than warns. Every one of these conditions describes
@@ -1170,7 +1264,7 @@ export const BootstrapPage = () => {
                 if (selectedVersion === '') {
                   setMongodbVersion(initialMongodbVersion(mongodbVersions));
                 }
-                setActiveStep(1);
+                setActiveStep(configureStep);
               }}
             >
               Configure
@@ -1184,13 +1278,13 @@ export const BootstrapPage = () => {
             )}
           </>
         )}
-        {activeStep === 1 && (
+        {activeStep === configureStep && (
           <>
-            <Button onClick={() => setActiveStep(0)}>Back</Button>
+            <Button onClick={() => setActiveStep(nodesStep)}>Back</Button>
             <Button
               variant="contained"
               disabled={blockers.length > 0}
-              onClick={() => setActiveStep(2)}
+              onClick={() => setActiveStep(reviewStep)}
               aria-describedby={
                 blockers.length > 0 ? 'om-review-blockers' : undefined
               }
@@ -1199,9 +1293,9 @@ export const BootstrapPage = () => {
             </Button>
           </>
         )}
-        {activeStep === 2 && (
+        {activeStep === reviewStep && (
           <>
-            <Button onClick={() => setActiveStep(1)}>Back</Button>
+            <Button onClick={() => setActiveStep(configureStep)}>Back</Button>
             <Button
               variant="contained"
               disabled={bootstrap.isPending}
@@ -1213,7 +1307,7 @@ export const BootstrapPage = () => {
         )}
       </Stack>
       {/* Neutral rather than red: an untouched form is incomplete, not wrong. */}
-      {activeStep === 1 && blockers.length > 0 && (
+      {activeStep === configureStep && blockers.length > 0 && (
         <Box id="om-review-blockers" data-testid="om-review-blockers">
           <Typography variant="body2" color="text.secondary">
             Before Review:

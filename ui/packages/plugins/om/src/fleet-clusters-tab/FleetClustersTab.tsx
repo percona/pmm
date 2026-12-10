@@ -19,21 +19,43 @@ import { useMemo } from 'react';
 import LinearProgress from '@mui/material/LinearProgress';
 import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
+import { useClusterOperations } from '../components/ClusterOperations';
 import { EmptyState } from '../components/EmptyState';
 import { OmError } from '../components/OmError';
+import { RowOverflowMenu } from '../components/RowOverflowMenu';
 import { SnapshotBar } from '../components/SnapshotBar';
 import { FLEET_NOT_COLLECTED, OPERATIONS_DOC_URL } from '../constants';
 import { useOmInventoryServices } from '../inventoryHooks';
 import { toClusterRows } from '../topology';
 import { useOmTopology } from '../topologyHooks';
+import type { OmClusterRow } from '../types';
 import { ClustersTable } from './components/clusters-table';
 import { Messages } from './FleetClustersTab.messages';
+import { clusterDisplayName } from './FleetClustersTab.utils';
 
-export const FleetClustersTab = () => {
+export const FleetClustersTab = ({
+  activeProjectId,
+}: {
+  /** The fleet's active project, seeding an import launched from a row. */
+  activeProjectId?: string;
+}) => {
   const { data, isPending, isError, error, dataUpdatedAt } = useOmTopology();
-  const { isError: inventoryFailed, error: inventoryError } =
-    useOmInventoryServices();
+  const {
+    data: inventoryServices,
+    isError: inventoryFailed,
+    error: inventoryError,
+  } = useOmInventoryServices();
   const rows = useMemo(() => toClusterRows(data), [data]);
+  const operations = useClusterOperations({
+    services: inventoryServices ?? [],
+    activeProjectId,
+  });
+  const rowActions = (row: OmClusterRow) =>
+    operations.operationFor(row) ? (
+      <RowOverflowMenu label={Messages.actions.menu(clusterDisplayName(row))}>
+        {(close) => operations.menuItemsFor(row, close)}
+      </RowOverflowMenu>
+    ) : null;
 
   if (isPending) {
     return <LinearProgress />;
@@ -78,8 +100,13 @@ export const FleetClustersTab = () => {
           </Link>
         </EmptyState>
       ) : (
-        <ClustersTable rows={rows} updatedAt={dataUpdatedAt} />
+        <ClustersTable
+          rows={rows}
+          updatedAt={dataUpdatedAt}
+          rowActions={rowActions}
+        />
       )}
+      {operations.dialogs}
     </Stack>
   );
 };

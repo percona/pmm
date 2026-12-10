@@ -54,6 +54,10 @@ vi.mock('../inventoryHooks', () => ({
   useOmInventoryRuns: () => ({ data: [] }),
   useOmInventoryServices: () => ({ data: [] }),
 }));
+vi.mock('../operationHooks', async (importActual) => ({
+  ...(await importActual<typeof import('../operationHooks')>()),
+  useOmOperations: () => ({ data: [] }),
+}));
 
 const loaded = (data: OmTopologyResponse) =>
   useOmTopology.mockReturnValue({

@@ -108,10 +108,13 @@ const MemberRow = ({ member }: { member: OmImportReportMember }) => (
 export const ImportDialog = ({
   seedServiceId,
   replicaSetName,
+  initialProjectId,
   onClose,
 }: {
   seedServiceId: string;
   replicaSetName: string | null;
+  /** Pre-selected project, from the fleet's active project; the default wins when unset. */
+  initialProjectId?: string;
   onClose: () => void;
 }) => {
   const trigger = useTriggerImport();
@@ -129,14 +132,19 @@ export const ImportDialog = ({
   const clipboard = useCopyToClipboard();
   const projects = useOmProjects();
 
-  // Pre-select the default project once the list loads; an empty id means the backend's default, so the
-  // wizard still works when the projects API is absent and the list stays empty.
+  // Pre-select the active project if one was passed, else the default, once the list loads;
+  // an empty id means the backend's default, so the wizard still works when the list is empty.
   useEffect(() => {
     const list = projects.data;
     if (projectId === '' && list && list.length > 0) {
-      setProjectId((list.find((project) => project.is_default) ?? list[0]).id);
+      const seeded = initialProjectId
+        ? list.find((project) => project.id === initialProjectId)
+        : undefined;
+      setProjectId(
+        (seeded ?? list.find((project) => project.is_default) ?? list[0]).id
+      );
     }
-  }, [projects.data, projectId]);
+  }, [projects.data, projectId, initialProjectId]);
 
   const { data: opData } = useOmOperation(operationId);
   const operation = opData?.operation;
