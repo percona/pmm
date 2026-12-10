@@ -66,6 +66,7 @@ func (s *Service) TriggerRelease(ctx context.Context, req *omv1.TriggerReleaseRe
 			KindVersion:    1,
 			ClusterID:      &clusterID,
 			Status:         models.OmOperationChecking,
+			DeadlineAt:     deadlineFromNow(releaseDeadline),
 			Version:        1,
 			ParamsRevision: 1,
 			Trigger:        models.OmTriggerUser,

@@ -91,6 +91,16 @@ func (k OperationKind) Confirms(trigger models.OmOperationTrigger) bool {
 	return k.ConfirmsFor(trigger)
 }
 
+// deadlineFromNow returns the absolute deadline a duration from now, or nil when the kind sets none, so
+// an operation created now is reaped once it outlives its kind's deadline.
+func deadlineFromNow(d time.Duration) *time.Time {
+	if d <= 0 {
+		return nil
+	}
+	t := time.Now().Add(d)
+	return &t
+}
+
 // confirmPhrase is the server-validated phrase this kind seals on an operation at confirmation
 // time, empty when the kind requires none.
 func (k OperationKind) confirmPhrase(op *models.OmOperation) string {
