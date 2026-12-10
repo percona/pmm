@@ -6,15 +6,39 @@ import {
   getIncidents,
   setAgentBudget,
   setAgentPromptVersion,
+  setBuiltinGateway,
 } from './aiGovernance';
 
-const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const { get, post, put } = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  put: vi.fn(),
+}));
 
-vi.mock('./api', () => ({ aiGovernanceApi: { get, post } }));
+vi.mock('./api', () => ({ aiGovernanceApi: { get, post, put } }));
 
 describe('aiGovernance API', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('turns the built-in gateway on and maps its state', async () => {
+    put.mockResolvedValue({
+      data: {
+        mode: 'builtin',
+        builtin_url: 'https://pmm.example/llm',
+        builtin_enabled: true,
+        builtin_state: 'starting',
+        status: { reachable: false, error: 'LiteLLM unreachable' },
+      },
+    });
+
+    const g = await setBuiltinGateway(true);
+
+    expect(put).toHaveBeenCalledWith('/gateway', { builtin_enabled: true });
+    expect(g.builtinEnabled).toBe(true);
+    expect(g.builtinState).toBe('starting');
+    expect(g.reachable).toBe(false);
   });
 
   it('maps the snake_case agent list', async () => {

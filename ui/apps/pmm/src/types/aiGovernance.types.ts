@@ -215,6 +215,10 @@ export interface GatewayState {
   models: string[];
   neededModels: string[];
   changedAt: number | null;
+  /** Whether an admin turned the gateway built into PMM on; it runs only while PMM governs it. */
+  builtinEnabled: boolean;
+  /** The built-in gateway's process: running, starting, stopped, backoff, fatal or unknown. */
+  builtinState: string;
 }
 
 export interface GatewayUpdate {

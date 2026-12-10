@@ -220,5 +220,22 @@ export const Messages = {
       mode === 'external'
         ? 'PMM now governs your LiteLLM gateway.'
         : 'PMM now governs its built-in gateway.',
+    builtinSwitch: 'Built-in gateway',
+    builtinNote:
+      'Runs LiteLLM inside PMM Server, which uses about 0.9 GB of RAM while it is on. Choosing your own gateway stops it.',
+    builtinState: (state: string) =>
+      ({
+        running: 'Running',
+        starting: 'Starting',
+        stopped: 'Stopped',
+        backoff: 'Restarting',
+        fatal: 'Failed',
+      })[state] ?? 'Unknown',
+    builtinPending: (enabling: boolean) =>
+      enabling ? 'Starting, this can take a minute' : 'Stopping',
+    builtinSaved: (enabled: boolean) =>
+      enabled ? 'The built-in gateway is on.' : 'The built-in gateway is off.',
+    builtinOff:
+      'The built-in gateway is off. Turn it on above to let PMM govern it.',
   },
 };

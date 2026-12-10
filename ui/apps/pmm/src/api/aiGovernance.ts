@@ -375,6 +375,8 @@ interface RawGatewayState {
   status?: { reachable?: boolean; error?: string; models?: string[] };
   needed_models?: string[];
   changed_at?: number | null;
+  builtin_enabled?: boolean;
+  builtin_state?: string;
 }
 
 const toGatewayState = (g: RawGatewayState): GatewayState => ({
@@ -389,6 +391,8 @@ const toGatewayState = (g: RawGatewayState): GatewayState => ({
   models: g.status?.models ?? [],
   neededModels: g.needed_models ?? [],
   changedAt: g.changed_at ?? null,
+  builtinEnabled: !!g.builtin_enabled,
+  builtinState: g.builtin_state ?? 'unknown',
 });
 
 export const getGateway = async (): Promise<GatewayState> => {
@@ -404,6 +408,15 @@ export const setGateway = async (
     url: update.url,
     master_key: update.masterKey,
     public_url: update.publicUrl,
+  });
+  return toGatewayState(res.data);
+};
+
+export const setBuiltinGateway = async (
+  enabled: boolean
+): Promise<GatewayState> => {
+  const res = await aiGovernanceApi.put<RawGatewayState>('/gateway', {
+    builtin_enabled: enabled,
   });
   return toGatewayState(res.data);
 };

@@ -17,6 +17,7 @@ import {
   rejectIdentity,
   setAgentBudget,
   setAgentPromptVersion,
+  setBuiltinGateway,
   setGateway,
   unblockAgent,
 } from 'api/aiGovernance';
@@ -199,6 +200,17 @@ export const useSetGateway = () => {
   return useMutation({
     mutationKey: ['aiGovernance:setGateway'],
     mutationFn: (update: GatewayUpdate) => setGateway(update),
+    onSettled: () =>
+      invalidate(['aiGovernance:gateway'], AI_GOVERNANCE_KEYS.agents),
+  });
+};
+
+export const useSetBuiltinGateway = () => {
+  const invalidate = useInvalidate();
+
+  return useMutation({
+    mutationKey: ['aiGovernance:setBuiltinGateway'],
+    mutationFn: (enabled: boolean) => setBuiltinGateway(enabled),
     onSettled: () =>
       invalidate(['aiGovernance:gateway'], AI_GOVERNANCE_KEYS.agents),
   });

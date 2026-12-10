@@ -35,6 +35,7 @@ const api = vi.hoisted(() => ({
   rejectIdentity: vi.fn(),
   getGateway: vi.fn(),
   setGateway: vi.fn(),
+  setBuiltinGateway: vi.fn(),
 }));
 
 vi.mock('api/aiGovernance', () => api);
@@ -201,6 +202,8 @@ const GATEWAY: GatewayState = {
   models: ['mac-agent'],
   neededModels: ['mac-agent', 'mac-assistant'],
   changedAt: null,
+  builtinEnabled: true,
+  builtinState: 'running',
 };
 
 const renderPage = (path = '/ai-agents', user = TEST_USER_ADMIN) =>
@@ -243,6 +246,11 @@ describe('AiAgentsPage', () => {
     api.setGateway.mockImplementation(async (u: { mode: string }) => ({
       ...GATEWAY,
       mode: u.mode,
+    }));
+    api.setBuiltinGateway.mockImplementation(async (enabled: boolean) => ({
+      ...GATEWAY,
+      builtinEnabled: enabled,
+      builtinState: enabled ? 'running' : 'stopped',
     }));
     api.listObservedAgents.mockResolvedValue([
       {
@@ -596,6 +604,110 @@ describe('AiAgentsPage', () => {
         publicUrl: 'https://llm.corp',
       })
     );
+  });
+
+  it('turns the built-in gateway off and shows its state', async () => {
+    renderPage('/ai-agents/gateway');
+
+    expect(
+      await screen.findByTestId('ai-gateway-builtin-state')
+    ).toHaveTextContent('Running');
+    expect(screen.getByTestId('ai-gateway-builtin')).toHaveTextContent(
+      Messages.gateway.builtinNote
+    );
+    const toggle = screen.getByLabelText(Messages.gateway.builtinSwitch);
+    expect(toggle).toBeChecked();
+
+    fireEvent.click(toggle);
+
+    await waitFor(() =>
+      expect(api.setBuiltinGateway).toHaveBeenCalledWith(false)
+    );
+    await waitFor(() =>
+      expect(enqueueSnackbar).toHaveBeenCalledWith(
+        Messages.gateway.builtinSaved(false),
+        { variant: 'success' }
+      )
+    );
+    expect(api.setGateway).not.toHaveBeenCalled();
+  });
+
+  it('turns the built-in gateway on', async () => {
+    api.getGateway.mockResolvedValue({
+      ...GATEWAY,
+      builtinEnabled: false,
+      builtinState: 'stopped',
+    });
+    renderPage('/ai-agents/gateway');
+
+    expect(
+      await screen.findByTestId('ai-gateway-builtin-state')
+    ).toHaveTextContent('Stopped');
+    expect(screen.getByTestId('ai-gateway-builtin-off')).toBeInTheDocument();
+    const toggle = screen.getByLabelText(Messages.gateway.builtinSwitch);
+    expect(toggle).not.toBeChecked();
+
+    fireEvent.click(toggle);
+
+    await waitFor(() =>
+      expect(api.setBuiltinGateway).toHaveBeenCalledWith(true)
+    );
+    await waitFor(() =>
+      expect(enqueueSnackbar).toHaveBeenCalledWith(
+        Messages.gateway.builtinSaved(true),
+        { variant: 'success' }
+      )
+    );
+  });
+
+  it('reports a built-in gateway that did not start', async () => {
+    api.getGateway.mockResolvedValue({
+      ...GATEWAY,
+      builtinEnabled: false,
+      builtinState: 'stopped',
+    });
+    api.setBuiltinGateway.mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 500,
+        data: {
+          detail: 'the built-in gateway is on, but did not start: timeout',
+        },
+      },
+    });
+    renderPage('/ai-agents/gateway');
+
+    fireEvent.click(
+      await screen.findByLabelText(Messages.gateway.builtinSwitch)
+    );
+
+    await waitFor(() =>
+      expect(enqueueSnackbar).toHaveBeenCalledWith(
+        'the built-in gateway is on, but did not start: timeout',
+        { variant: 'error' }
+      )
+    );
+  });
+
+  it('does not switch to the built-in gateway while it is off', async () => {
+    api.getGateway.mockResolvedValue({
+      ...GATEWAY,
+      mode: 'external',
+      externalUrl: 'http://litellm.corp:4000',
+      hasMasterKey: true,
+      builtinEnabled: false,
+      builtinState: 'stopped',
+    });
+    renderPage('/ai-agents/gateway');
+
+    fireEvent.click(
+      await screen.findByRole('radio', {
+        name: Messages.gateway.builtin('https://pmm.example/llm'),
+      })
+    );
+
+    expect(screen.getByTestId('ai-gateway-builtin-off')).toBeInTheDocument();
+    expect(screen.getByTestId('ai-gateway-save')).toBeDisabled();
   });
 
   it('is restricted to admins', () => {

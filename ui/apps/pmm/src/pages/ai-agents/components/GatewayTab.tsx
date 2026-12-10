@@ -6,10 +6,15 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Chip } from '@percona/peak-ui';
-import { useGateway, useSetGateway } from 'hooks/api/useAiGovernance';
+import {
+  useGateway,
+  useSetBuiltinGateway,
+  useSetGateway,
+} from 'hooks/api/useAiGovernance';
 import { enqueueSnackbar } from 'notistack';
 import { type FC, useState } from 'react';
 import type {
@@ -22,6 +27,62 @@ import { formatTime, governanceErrorMessage } from '../aiAgents.utils';
 import { GovernanceErrorAlert } from './GovernanceErrorAlert';
 
 const URL_RE = /^https?:\/\/\S+$/;
+
+const BUILTIN_STATE_COLOR: Record<string, 'success' | 'warning' | 'error'> = {
+  running: 'success',
+  starting: 'warning',
+  backoff: 'error',
+  fatal: 'error',
+};
+
+const BuiltinSwitch: FC<{ gateway: GatewayState }> = ({ gateway }) => {
+  const { mutate, isPending, variables } = useSetBuiltinGateway();
+
+  const toggle = (enabled: boolean) =>
+    mutate(enabled, {
+      onSuccess: () =>
+        enqueueSnackbar(Messages.gateway.builtinSaved(enabled), {
+          variant: 'success',
+        }),
+      onError: (e) =>
+        enqueueSnackbar(governanceErrorMessage(e), { variant: 'error' }),
+    });
+
+  return (
+    <Stack sx={{ gap: 0.5 }} data-testid="ai-gateway-builtin">
+      <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
+        <FormControlLabel
+          control={
+            <Switch
+              checked={isPending ? !!variables : gateway.builtinEnabled}
+              disabled={isPending}
+              onChange={(_, v) => toggle(v)}
+              data-testid="ai-gateway-builtin-switch"
+            />
+          }
+          label={Messages.gateway.builtinSwitch}
+        />
+        <Chip
+          size="small"
+          color={
+            isPending
+              ? 'warning'
+              : (BUILTIN_STATE_COLOR[gateway.builtinState] ?? 'default')
+          }
+          label={
+            isPending
+              ? Messages.gateway.builtinPending(!!variables)
+              : Messages.gateway.builtinState(gateway.builtinState)
+          }
+          data-testid="ai-gateway-builtin-state"
+        />
+      </Stack>
+      <Typography variant="caption" color="text.secondary">
+        {Messages.gateway.builtinNote}
+      </Typography>
+    </Stack>
+  );
+};
 
 const Status: FC<{ gateway: GatewayState }> = ({ gateway }) => {
   const missing = gateway.neededModels.filter(
@@ -82,7 +143,7 @@ const GatewayForm: FC<{ gateway: GatewayState }> = ({ gateway }) => {
   const publicOk = !publicUrl || URL_RE.test(publicUrl);
   const canSave =
     mode === 'builtin'
-      ? gateway.mode !== 'builtin'
+      ? gateway.mode !== 'builtin' && gateway.builtinEnabled
       : urlOk && publicOk && (!!masterKey || keySaved);
 
   const save = () => {
@@ -118,6 +179,11 @@ const GatewayForm: FC<{ gateway: GatewayState }> = ({ gateway }) => {
           label={Messages.gateway.external}
         />
       </RadioGroup>
+      {mode === 'builtin' && !gateway.builtinEnabled && (
+        <Alert severity="info" data-testid="ai-gateway-builtin-off">
+          {Messages.gateway.builtinOff}
+        </Alert>
+      )}
       {mode === 'external' && (
         <Stack sx={{ gap: 2, maxWidth: 640 }}>
           <TextField
@@ -184,6 +250,7 @@ export const GatewayTab: FC = () => {
         <Card variant="outlined">
           <CardContent>
             <Stack sx={{ gap: 3 }}>
+              <BuiltinSwitch gateway={data} />
               <Status gateway={data} />
               <GatewayForm
                 key={`${data.mode}-${data.externalUrl}`}
