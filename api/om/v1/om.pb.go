@@ -30,10 +30,8 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// ServiceStatus is whether the exporter reached a service.
-//
-// Two values and no third: this is the exporter's reachability, not the server's health.
-// "we did not look" is UNSPECIFIED, which the collector never emits.
+// ServiceStatus is whether the exporter reached a service, which is reachability rather than
+// server health; UNSPECIFIED is never returned.
 type ServiceStatus int32
 
 const (
@@ -85,10 +83,7 @@ func (ServiceStatus) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{0}
 }
 
-// ProcessRole is what a mongod or mongos is doing in the deployment.
-//
-// Not the same axis as replica-set state: a SHARDSVR can be PRIMARY or SECONDARY. This
-// is the role the process was started in, which is a property of the deployment's shape.
+// ProcessRole is the role a mongod or mongos was started in, independent of its replica-set state.
 type ProcessRole int32
 
 const (
@@ -152,33 +147,21 @@ func (ProcessRole) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{1}
 }
 
-// RunStatus is how a run ended, for both kinds of run.
-//
-// Shared by the topology collection pass and the inventory refresh deliberately: the two
-// runs differ in what they do, not in how they finish, and two identical enums would
-// invite them to drift apart for no reason.
+// RunStatus is how a topology collection run or an inventory refresh ended.
 type RunStatus int32
 
 const (
 	RunStatus_RUN_STATUS_UNSPECIFIED RunStatus = 0
-	// Still going. Not a terminal status.
+	// Still going, which is not a terminal status.
 	RunStatus_RUN_STATUS_RUNNING RunStatus = 1
 	// Everything it attempted answered.
 	RunStatus_RUN_STATUS_SUCCESS RunStatus = 2
-	// Some of it did. The counts say which. For an inventory refresh this is the common
-	// steady state rather than an alarm: a row routinely outlives the executor that served
-	// it.
+	// Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
 	RunStatus_RUN_STATUS_PARTIAL RunStatus = 3
 	// The run itself failed, as opposed to the things it was probing.
 	RunStatus_RUN_STATUS_FAILED RunStatus = 4
-	// Refused before doing any work, because another refresh already held the hosts it
-	// would have covered. Neither a failure nor a success: it did nothing, deliberately,
-	// and it is recorded so a schedule cannot look like it fired and found nothing.
-	//
-	// Only an inventory refresh reaches this. The collection pass has a single-flight
-	// guard too, but a refusal there never reaches a run row at all -- the RPC answers
-	// Aborted (already running) or FailedPrecondition (not the HA leader) and nothing is
-	// recorded, so this status never applies to it.
+	// Refused without doing any work because another refresh held its hosts; only an inventory
+	// refresh reports it.
 	RunStatus_RUN_STATUS_SKIPPED RunStatus = 5
 )
 
@@ -230,9 +213,6 @@ func (RunStatus) EnumDescriptor() ([]byte, []int) {
 }
 
 // SourceStatus is how completely one collection source answered.
-//
-// Separate from RunStatus because it carries DISABLED, which a run cannot be: a source
-// switched off in configuration is a deliberate state, not a degraded one.
 type SourceStatus int32
 
 const (
@@ -292,11 +272,8 @@ func (SourceStatus) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{3}
 }
 
-// ClusterType is the shape buildDocument inferred for one grouped service inventory.
-//
-// Inferred, not reconstructed: this package groups services by label and infers a shape
-// from what is in the group, it does not walk a replica set's own config to build a
-// member list. See the package comment.
+// ClusterType is the shape inferred from a group of services that share a label, not read from
+// the replica-set configuration.
 type ClusterType int32
 
 const (
@@ -353,11 +330,7 @@ func (ClusterType) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{4}
 }
 
-// ClusterHealth is a reserved verdict slot, not yet computed by anything.
-//
-// UNSPECIFIED is the only value that exists today. It is declared now, alongside the
-// applyHealth seam in the collector, so a rollup status has a field to land in without a
-// later schema change -- see the om package's health-pipeline comment.
+// ClusterHealth is a cluster's health verdict, whose only value is UNSPECIFIED.
 type ClusterHealth int32
 
 const (
@@ -401,11 +374,7 @@ func (ClusterHealth) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{5}
 }
 
-// ExecutorResolution is how a host was matched to the client its probe ran on.
-//
-// ORPHANED is why nothing ran, and it is not an error: a host with no executor is a fact
-// about onboarding. NAME and ADDRESS record *which* of the two joins matched, because a
-// host reachable only by address is a different estate problem from one matched by name.
+// ExecutorResolution is how a host was matched to the client its probe ran on, or that it was not.
 type ExecutorResolution int32
 
 const (
@@ -462,14 +431,6 @@ func (ExecutorResolution) EnumDescriptor() ([]byte, []int) {
 }
 
 // SettingReload is how a configuration field may be overridden, if at all.
-//
-// Mirrors the app's own three-valued classification rather than collapsing it to
-// editable/not. NESTED_ONLY is the one that would be lost: the parent object rejects a
-// whole-object write while its children accept one, so a form that read it as
-// "not overridable" would refuse to edit a leaf the API would have accepted.
-//
-// The distinction a form has to respect: rendering a NOT_OVERRIDABLE field as editable
-// promises a change the API cannot deliver.
 type SettingReload int32
 
 const (
@@ -526,21 +487,7 @@ func (SettingReload) EnumDescriptor() ([]byte, []int) {
 	return file_om_v1_om_proto_rawDescGZIP(), []int{7}
 }
 
-// TopologyService represents one monitored MongoDB service as the topology document
-// records it.
-//
-// Two conventions for "no value", and they differ on purpose. cpu_usage_percent and
-// connections_free_percent are -1 when not measured, never absent and never 0, because
-// zero CPU is a legitimate reading and a numeric column must keep "idle" and "unknown"
-// apart. replication_lag_seconds and oplog_window_seconds are `optional`, so the key is
-// absent when they do not apply -- a router and a standalone have no replica-set oplog --
-// which is a different statement from -1's "we could not measure it".
-//
-// The optional fields were wrapper messages until the REST contract was checked:
-// protoc-gen-openapiv2 does not mark a wrapper field x-nullable, so the swagger schema
-// and the generated Go client both collapsed to a value type and lost the distinction
-// entirely. `optional` gives x-nullable and a pointer, at the cost of protojson omitting
-// the key rather than emitting an explicit null.
+// TopologyService is one monitored MongoDB service as the topology document records it.
 type TopologyService struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Service name as PMM inventory registered it.
@@ -549,9 +496,9 @@ type TopologyService struct {
 	Host *string `protobuf:"bytes,2,opt,name=host,proto3,oneof" json:"host,omitempty"`
 	// host:port as the replica set itself addresses the member.
 	Endpoint *string `protobuf:"bytes,3,opt,name=endpoint,proto3,oneof" json:"endpoint,omitempty"`
-	// PMM's service ID. The join key against VictoriaMetrics.
+	// PMM's service ID, the join key against VictoriaMetrics.
 	ServiceId *string `protobuf:"bytes,4,opt,name=service_id,json=serviceId,proto3,oneof" json:"service_id,omitempty"`
-	// Always "mongodb" today.
+	// The service type, always "mongodb".
 	ServiceType *string `protobuf:"bytes,5,opt,name=service_type,json=serviceType,proto3,oneof" json:"service_type,omitempty"`
 	// Running server version.
 	Version *string `protobuf:"bytes,6,opt,name=version,proto3,oneof" json:"version,omitempty"`
@@ -575,26 +522,18 @@ type TopologyService struct {
 	ReplicationLagSeconds *float64 `protobuf:"fixed64,15,opt,name=replication_lag_seconds,json=replicationLagSeconds,proto3,oneof" json:"replication_lag_seconds,omitempty"`
 	// Seconds of history the oplog holds; unset where there is no replica-set oplog.
 	OplogWindowSeconds *float64 `protobuf:"fixed64,16,opt,name=oplog_window_seconds,json=oplogWindowSeconds,proto3,oneof" json:"oplog_window_seconds,omitempty"`
-	// The MongoDB binary installed on the node, which is not necessarily the one
-	// running. Divergence from `version` is the upgraded-but-not-restarted case. Only
-	// an on-host probe can see it, so this is unset wherever one has not run.
+	// The installed MongoDB version, which differs from `version` after an upgrade without a restart;
+	// unset until an on-host probe has run.
 	InstalledVersion *string `protobuf:"bytes,17,opt,name=installed_version,json=installedVersion,proto3,oneof" json:"installed_version,omitempty"`
-	// The configuration file the running server read. Probe-only.
+	// The configuration file the running server read, set only by an on-host probe.
 	ConfigPath *string `protobuf:"bytes,18,opt,name=config_path,json=configPath,proto3,oneof" json:"config_path,omitempty"`
-	// The command line the running server was started with. Probe-only.
+	// The command line the running server was started with, set only by an on-host probe.
 	Argv *string `protobuf:"bytes,19,opt,name=argv,proto3,oneof" json:"argv,omitempty"`
-	// When the newest *live* field on this row was observed, unset when every field on it
-	// is either absent or not time-bounded (inventory only, no metric and no probe ever
-	// seen). This is the row's own provenance -- Snapshot.observed_at is the newest across
-	// the whole estate, which cannot tell "this row is current" from "this row is the one
-	// that made the snapshot look fresh". A field's own MergedField.ObservedAt exists
-	// internally; this is the first one exposed on the wire.
+	// When this row's newest time-bounded field was observed, unset when it has none, as on an
+	// inventory-only row.
 	ObservedAt *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=observed_at,json=observedAt,proto3,oneof" json:"observed_at,omitempty"`
-	// When this service was last seen up, to the minute: the newest moment its mongodb_up
-	// read 1 within the 24 hours collection reads metrics over. Set only while status is
-	// DOWN, so a reader can say how long it has been down - from metrics rather than the
-	// scan, because a scan can succeed while mongod is down. Unset while UP, and on a DOWN
-	// service that was not up at any point in those 24 hours.
+	// When a DOWN service was last seen up within the past 24 hours, to the minute; unset while UP or
+	// when it was not up in that window.
 	LastUpAt      *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=last_up_at,json=lastUpAt,proto3,oneof" json:"last_up_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -777,27 +716,19 @@ func (x *TopologyService) GetLastUpAt() *timestamppb.Timestamp {
 	return nil
 }
 
-// Cluster represents one grouped service inventory: every service PMM's inventory
-// labelled with the same (environment, cluster) or (environment, replication_set), not a
-// reconstructed replica-set or sharded-cluster topology. A sharded cluster here is a flat
-// list of mongos, configsvr and shardsvr rows that share a label -- see ClusterType for
-// the one thing inferred about that shape, and the package comment for what is
-// deliberately not.
+// Cluster is one group of services sharing the same environment and cluster (or replication_set)
+// labels, not a reconstructed topology.
 type Cluster struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Cluster label, unset when its services carry none. Not a stable identity: two
-	// clusters can share this label (a second generation of a sandbox reusing a name), and
-	// `id` is what tells them apart.
+	// Cluster label, unset when its services carry none; `id`, not this, tells clusters apart.
 	Name *string `protobuf:"bytes,1,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	// Its services, ordered by name.
 	Services []*TopologyService `protobuf:"bytes,2,rep,name=services,proto3" json:"services,omitempty"`
-	// Opaque, server-issued, stable across a rename of `name`. Derived from
-	// (environment, cluster, replication_set) so the same estate group always gets the
-	// same id -- clients must not parse it or assume a derivation.
+	// Opaque ID, the same for the same group across runs; clients must not parse it.
 	Id string `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
-	// What buildDocument inferred about this group's shape.
+	// The shape inferred from this group's services.
 	Type ClusterType `protobuf:"varint,4,opt,name=type,proto3,enum=om.v1.ClusterType" json:"type,omitempty"`
-	// Reserved for the health pipeline. Always UNSPECIFIED today.
+	// The cluster's health verdict, always UNSPECIFIED.
 	Health        ClusterHealth `protobuf:"varint,5,opt,name=health,proto3,enum=om.v1.ClusterHealth" json:"health,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1021,11 +952,8 @@ type Snapshot struct {
 	GeneratedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
 	// The newest observation in it, unset when nothing was observed at all.
 	ObservedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
-	// Whether the document is older than the staleness grace period. Also true, with
-	// observed_at unset and every environment empty, on a genuinely cold estate -- no
-	// collection has completed anywhere yet. That is a startup state, not a statement that
-	// the estate itself is empty; a reader should render it as "collecting" rather than as
-	// an empty result.
+	// Whether the document is older than the staleness grace period, also true with observed_at unset
+	// before any collection has completed.
 	Stale bool `protobuf:"varint,3,opt,name=stale,proto3" json:"stale,omitempty"`
 	// The document schema version.
 	SchemaVersion int32 `protobuf:"varint,4,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
@@ -1100,8 +1028,7 @@ func (x *Snapshot) GetRunId() string {
 	return ""
 }
 
-// GetTopologyRequest is the request for GetTopology. It takes no parameters: the
-// document describes the whole estate, and filtering it is the caller's business.
+// GetTopologyRequest is the request for GetTopology, which takes no parameters.
 type GetTopologyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1228,7 +1155,7 @@ type TopologyRunCounts struct {
 	TotalServices int32 `protobuf:"varint,1,opt,name=total_services,json=totalServices,proto3" json:"total_services,omitempty"`
 	// ...of which carried a service ID to join metrics on.
 	ResolvedServices int32 `protobuf:"varint,2,opt,name=resolved_services,json=resolvedServices,proto3" json:"resolved_services,omitempty"`
-	// ...of which did not. Not an error.
+	// ...of which did not, which is not an error.
 	OrphanedServices int32 `protobuf:"varint,3,opt,name=orphaned_services,json=orphanedServices,proto3" json:"orphaned_services,omitempty"`
 	// Services metrics actually observed as reachable.
 	SuccessfulProbes int32 `protobuf:"varint,4,opt,name=successful_probes,json=successfulProbes,proto3" json:"successful_probes,omitempty"`
@@ -1304,15 +1231,9 @@ func (x *TopologyRunCounts) GetStaleServices() int32 {
 }
 
 // SourceReport says how completely one collection source answered, and what it saw.
-//
-// Recorded per source so a thin document is legible rather than merely thin: a snapshot
-// assembled with metrics=ok and probe=failed is still correct about every version and
-// honest about reachability.
 type SourceReport struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The source key, e.g. "inventory", "metrics" or "probe". An open set on purpose: a
-	// source is named by whatever produced it, so this stays a string where the statuses
-	// beside it are enums.
+	// The source key from an open set, e.g. "inventory", "metrics" or "probe".
 	Source string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
 	// How completely it answered.
 	Status SourceStatus `protobuf:"varint,2,opt,name=status,proto3,enum=om.v1.SourceStatus" json:"status,omitempty"`
@@ -1651,7 +1572,7 @@ func (x *GetTopologyRunResponse) GetRun() *TopologyRun {
 // ListTopologyRunsRequest is the request for ListTopologyRuns.
 type ListTopologyRunsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// How many runs to return, newest first. Defaults to 25, capped at 100.
+	// How many runs to return, newest first: default 25, at most 100.
 	Limit         int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1841,13 +1762,8 @@ func (x *TriggerTopologyCollectionResponse) GetStartTime() *timestamppb.Timestam
 	return nil
 }
 
-// InventoryExecutor reports whether PMM Extensions can run anything on a host.
-//
-// Three flags rather than one, because "orphaned" hid three different problems with
-// three different fixes: never onboarded (registered false), onboarded and down
-// (reachable false), and up with a broken raw_exec driver (driver_healthy false). This
-// is PMM Extensions' own knowledge rather than probe output, so it is filled in for every host
-// on every sweep, including hosts no probe reached.
+// InventoryExecutor reports whether PMM Extensions can run anything on a host, set on every host
+// whether or not a probe reached it.
 type InventoryExecutor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Whether the Tasks backend knows this node at all.
@@ -1920,11 +1836,8 @@ func (x *InventoryExecutor) GetDetail() string {
 	return ""
 }
 
-// UnregisteredMongod is a mongod found running that PMM has no service for.
-//
-// Most often an arbiter that was not added to PMM, which nothing else in OM would
-// report at all. Also what stands in the way of installing anything over a port that
-// is already taken.
+// UnregisteredMongod is a running mongod that PMM has no service for, most often an arbiter not
+// added to PMM.
 type UnregisteredMongod struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The port it is listening on.
@@ -2006,38 +1919,25 @@ func (x *UnregisteredMongod) GetPid() int32 {
 	return 0
 }
 
-// InventoryFreshness says how current the rest of a row is, and how it is failing.
-//
-// Carried on hosts and services alike because the estate is upserted rather than
-// rebuilt: a row keeps what it last reported, so every attribute is only meaningful
-// beside the time it was collected. `failing_since` is the *first* failure after the
-// last success, which is what makes "failing for three days" expressible rather than
-// only "failed a minute ago".
+// InventoryFreshness says how current a host or service row is, and since when it has been failing.
 type InventoryFreshness struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// When OM first wrote a row for this entity.
 	FirstSeenAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=first_seen_at,json=firstSeenAt,proto3" json:"first_seen_at,omitempty"`
 	// When a refresh last tried it.
 	LastAttemptAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=last_attempt_at,json=lastAttemptAt,proto3" json:"last_attempt_at,omitempty"`
-	// When it last answered. Unset means it never has, which is different from having
-	// answered nothing.
+	// When it last answered, unset if it never has.
 	LastSuccessAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=last_success_at,json=lastSuccessAt,proto3" json:"last_success_at,omitempty"`
-	// The first failure after the last success. Unset means it is not failing.
+	// The first failure after the last success, unset when it is not failing.
 	FailingSince *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=failing_since,json=failingSince,proto3" json:"failing_since,omitempty"`
 	// Failures since the last success.
 	ConsecutiveFailures int32 `protobuf:"varint,5,opt,name=consecutive_failures,json=consecutiveFailures,proto3" json:"consecutive_failures,omitempty"`
 	// The most recent failure detail.
 	LastError *string `protobuf:"bytes,6,opt,name=last_error,json=lastError,proto3,oneof" json:"last_error,omitempty"`
-	// What kind of failure last_error is, so a reader can be told what to do about it
-	// without parsing the message. Unset while healthy, and for a failure recorded
-	// before the code existed. One of: dispatch_rejected, not_started, timed_out,
-	// blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
-	// database_unreachable, database_auth_failed, database_error, unknown. A string
-	// rather than an enum so PMM Extensions can add a kind without a proto change;
-	// treat an unrecognised value as unknown.
+	// The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;
+	// treat an unrecognized value as unknown.
 	LastErrorCode *string `protobuf:"bytes,7,opt,name=last_error_code,json=lastErrorCode,proto3,oneof" json:"last_error_code,omitempty"`
-	// The PMM Extensions scan run that last attempted this entity, so a page stating
-	// its failure can link to the run that produced it. Unset until a run has.
+	// The PMM Extensions scan run that last attempted this entity, unset until one has.
 	LastRunId     *string `protobuf:"bytes,8,opt,name=last_run_id,json=lastRunId,proto3,oneof" json:"last_run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2129,17 +2029,11 @@ func (x *InventoryFreshness) GetLastRunId() string {
 	return ""
 }
 
-// InventoryService is one MongoDB service OM has probed, or tried to.
-//
-// The typed fields are the ones a table sorts by; `observed` carries the whole
-// document besides. That split is deliberate: the app stores observations as JSON so
-// that collecting a new attribute is a payload change rather than a schema change, and
-// enumerating every attribute here would put that coupling straight back. A new
-// attribute appears in `observed` the day it is collected and is promoted to a field
-// of its own only when something wants to sort by it.
+// InventoryService is one MongoDB service OM has probed, or tried to, with the full observation
+// in `observed`.
 type InventoryService struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// PMM's service ID. The join key against the topology document.
+	// PMM's service ID, the join key against the topology document.
 	ServiceId string `protobuf:"bytes,1,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	// The node it runs on, as PMM's node ID.
 	NodeId string `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
@@ -2149,9 +2043,8 @@ type InventoryService struct {
 	Port *int32 `protobuf:"varint,4,opt,name=port,proto3,oneof" json:"port,omitempty"`
 	// PRIMARY, SECONDARY, ARBITER, or unset.
 	Role *string `protobuf:"bytes,5,opt,name=role,proto3,oneof" json:"role,omitempty"`
-	// The MongoDB binary installed on the node, which is not necessarily the one
-	// running. Divergence from running_version is the upgraded-but-not-restarted case,
-	// and no metric anywhere carries it.
+	// The installed MongoDB version, which differs from running_version after an upgrade without a
+	// restart.
 	InstalledVersion *string `protobuf:"bytes,6,opt,name=installed_version,json=installedVersion,proto3,oneof" json:"installed_version,omitempty"`
 	// The version the running server reports.
 	RunningVersion *string `protobuf:"bytes,7,opt,name=running_version,json=runningVersion,proto3,oneof" json:"running_version,omitempty"`
@@ -2161,7 +2054,7 @@ type InventoryService struct {
 	Argv *string `protobuf:"bytes,9,opt,name=argv,proto3,oneof" json:"argv,omitempty"`
 	// What the last probe of this service concluded, in the payload's own words.
 	ProbeStatus *string `protobuf:"bytes,10,opt,name=probe_status,json=probeStatus,proto3,oneof" json:"probe_status,omitempty"`
-	// Whether a server was found running. Unset where no probe has looked.
+	// Whether a server was found running, unset where no probe has looked.
 	ServerRunning *bool `protobuf:"varint,11,opt,name=server_running,json=serverRunning,proto3,oneof" json:"server_running,omitempty"`
 	// How long it has been up, seconds.
 	UptimeSeconds *float64 `protobuf:"fixed64,12,opt,name=uptime_seconds,json=uptimeSeconds,proto3,oneof" json:"uptime_seconds,omitempty"`
@@ -2310,25 +2203,19 @@ func (x *InventoryService) GetFreshness() *InventoryFreshness {
 	return nil
 }
 
-// InventoryHost is one machine OM knows about, with the services on it.
-//
-// A host is a row whether or not any MongoDB was found on it. That is what makes
-// "which machines have no database" a query rather than an absence, and it is the only
-// way a machine that has never run one appears at all - which is the case installing a
-// database somewhere later depends on.
+// InventoryHost is one machine OM knows about, with the services on it, whether or not any MongoDB
+// was found there.
 type InventoryHost struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// PMM's node ID. Also what a scoped refresh is addressed by.
+	// PMM's node ID, which a scoped refresh also takes.
 	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	// The node name PMM registered.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// The node address PMM registered.
 	Address *string `protobuf:"bytes,3,opt,name=address,proto3,oneof" json:"address,omitempty"`
-	// The Nomad client that serves it. Unset means nothing can be run there, which is a
-	// fact about the estate rather than a probe failure.
+	// The Nomad client that serves it, unset when nothing can be run there.
 	ExecutorHost *string `protobuf:"bytes,4,opt,name=executor_host,json=executorHost,proto3,oneof" json:"executor_host,omitempty"`
-	// The operating system, as the host reports it. Worth having from a probe because
-	// PMM does not know it for some nodes.
+	// The operating system, as the host reports it.
 	Os *string `protobuf:"bytes,5,opt,name=os,proto3,oneof" json:"os,omitempty"`
 	// The kernel release.
 	Kernel *string `protobuf:"bytes,6,opt,name=kernel,proto3,oneof" json:"kernel,omitempty"`
@@ -2341,50 +2228,24 @@ type InventoryHost struct {
 	Observed *structpb.Struct `protobuf:"bytes,9,opt,name=observed,proto3" json:"observed,omitempty"`
 	// How current the above is, and how it is failing.
 	Freshness *InventoryFreshness `protobuf:"bytes,10,opt,name=freshness,proto3" json:"freshness,omitempty"`
-	// The services on it. Empty is a meaningful answer, not a gap.
+	// The services on it; empty means none were found.
 	Services []*InventoryService `protobuf:"bytes,11,rep,name=services,proto3" json:"services,omitempty"`
-	// Whether PMM's own agent registry currently has a connected pmm-agent for this
-	// node, independent of anything the probe collected. This is the "PMM-Client
-	// installed and healthy" signal om_inventory has no way to answer on its own: a
-	// node existing in the inventory only means PMM registered it once, not that its
-	// agent is alive now.
+	// Whether PMM currently has a connected pmm-agent for this node, independent of what the probe
+	// collected.
 	PmmAgentConnected bool `protobuf:"varint,12,opt,name=pmm_agent_connected,json=pmmAgentConnected,proto3" json:"pmm_agent_connected,omitempty"`
-	// Whether this host is eligible for OM automation -- provisioning via
-	// TriggerHostBootstrap, not just probing: pmm_agent_connected is true, and
-	// executor reports reachable and driver-healthy. Computed once here so every
-	// consumer agrees on one definition rather than recomputing it from the
-	// fields above separately.
+	// Whether this host can be provisioned with TriggerHostBootstrap; automation_blocked_reasons
+	// lists what stops it.
 	AutomationEligible bool `protobuf:"varint,13,opt,name=automation_eligible,json=automationEligible,proto3" json:"automation_eligible,omitempty"`
-	// Why automation_eligible is false, one entry per unmet condition. Empty when it
-	// is true.
+	// Why automation_eligible is false, one entry per unmet condition, empty when it is true.
 	AutomationBlockedReasons []string `protobuf:"bytes,14,rep,name=automation_blocked_reasons,json=automationBlockedReasons,proto3" json:"automation_blocked_reasons,omitempty"`
-	// Whether the block is a property of this node rather than a fault on it.
-	//
-	// Both kinds make automation_eligible false, and a reader has to tell them apart:
-	// "the PMM Server's own node" and "a MongoDB service is already registered here"
-	// describe nodes that are working exactly as intended, while an unreachable agent
-	// or an unhealthy driver is something to go and fix. Without this a consumer can
-	// only guess from the reason strings, and would paint a healthy replica-set member
-	// as needing attention.
-	//
-	// False when eligible, so it never has to be read alongside automation_eligible to
-	// mean anything.
+	// Whether automation is blocked by what this node is, such as PMM Server's own node or one with a
+	// registered service, rather than by a fault; false when eligible.
 	AutomationBlockedByDesign bool `protobuf:"varint,15,opt,name=automation_blocked_by_design,json=automationBlockedByDesign,proto3" json:"automation_blocked_by_design,omitempty"`
-	// Whether this is the node PMM Server itself runs on.
-	//
-	// Carried as its own field rather than left to be inferred from
-	// automation_blocked_reasons, because a consumer that matched on the sentence would
-	// break the first time it is reworded, and automation_blocked_by_design cannot say
-	// it: a registered replica-set member sets that flag too, and Forget is a perfectly
-	// reasonable thing to offer on one of those.
-	//
-	// What it is for: Operations offers no automation action on this node at all, Forget
-	// included. Forgetting it would clear Operations' record of the machine PMM runs on,
-	// the next scan would put it straight back, and in between the fleet would be wrong.
+	// Whether this is the node PMM Server itself runs on, which Operations offers no automation
+	// action for, Forget included.
 	IsPmmServerNode bool `protobuf:"varint,16,opt,name=is_pmm_server_node,json=isPmmServerNode,proto3" json:"is_pmm_server_node,omitempty"`
-	// The MongoDB versions, as major.minor and oldest first, that Operations installs onto
-	// this node's OS release. Empty when it installs none there, the release is not known,
-	// or PMM could not read the supported releases; automation_blocked_reasons says which.
+	// The MongoDB versions, as major.minor and oldest first, that Operations installs on this node's
+	// OS release; when empty, automation_blocked_reasons says why.
 	SupportedMongodbVersions []string `protobuf:"bytes,17,rep,name=supported_mongodb_versions,json=supportedMongodbVersions,proto3" json:"supported_mongodb_versions,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
@@ -2546,24 +2407,17 @@ type InventoryRunCounts struct {
 	TotalServices int32 `protobuf:"varint,1,opt,name=total_services,json=totalServices,proto3" json:"total_services,omitempty"`
 	// ...of which matched a host something could be run on.
 	ResolvedServices int32 `protobuf:"varint,2,opt,name=resolved_services,json=resolvedServices,proto3" json:"resolved_services,omitempty"`
-	// ...of which did not. Not an error.
+	// ...of which did not, which is not an error.
 	OrphanedServices int32 `protobuf:"varint,3,opt,name=orphaned_services,json=orphanedServices,proto3" json:"orphaned_services,omitempty"`
 	// Services that answered a probe.
 	AnsweredServices int32 `protobuf:"varint,4,opt,name=answered_services,json=answeredServices,proto3" json:"answered_services,omitempty"`
-	// Hosts in scope this run, service or no service.
-	//
-	// A refresh attempts hosts as well as the services on them, so counting only
-	// services makes a refresh of a host with no database read as "0 of 0" - which is
-	// exactly what a run that did nothing looks like, on the one kind of host OM most
-	// exists to describe.
+	// Hosts in scope this run, with or without services.
 	TotalHosts int32 `protobuf:"varint,5,opt,name=total_hosts,json=totalHosts,proto3" json:"total_hosts,omitempty"`
-	// ...of which had somewhere to run a probe. The gap is the estate nothing can be
-	// dispatched to, which is a fact about onboarding rather than a failed run.
+	// ...of which had an executor to run a probe on.
 	ProbeableHosts int32 `protobuf:"varint,6,opt,name=probeable_hosts,json=probeableHosts,proto3" json:"probeable_hosts,omitempty"`
 	// Hosts that answered.
 	AnsweredHosts int32 `protobuf:"varint,7,opt,name=answered_hosts,json=answeredHosts,proto3" json:"answered_hosts,omitempty"`
-	// Hosts whose scan has come back, answered or not. Counted up while the run is
-	// still going, so a page can say how far it has got.
+	// Hosts whose scan has come back, answered or not, counted while the run is still going.
 	FinishedHosts int32 `protobuf:"varint,8,opt,name=finished_hosts,json=finishedHosts,proto3" json:"finished_hosts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2728,41 +2582,27 @@ func (x *InventoryRunEntityService) GetError() string {
 	return ""
 }
 
-// InventoryRunEntity is one host a refresh attempted, and what came of it.
-//
-// Host-oriented, because a refresh attempts hosts. A flat list of services - which
-// this was - cannot show a machine carrying a PMM client and no database, however
-// many times it is probed, and that machine is the case OM most exists to describe:
-// it is where a database can be installed.
-//
-// One dispatch covers every service on a host, so the host owns the timing and the
-// failure and its services carry only what is theirs. Previously the duration was
-// copied onto each service, which read as several measurements when it was one.
-//
-// Deliberately outcomes and not observations. What the probe *found* lives on the
-// estate, where it is upserted and stays current; a receipt that also carried the
-// attributes would be a second copy that goes stale the moment the next refresh runs.
+// InventoryRunEntity is one host a refresh attempted and what came of it, without the attributes
+// the probe found.
 type InventoryRunEntity struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// PMM's node ID, the key OM holds this host under.
 	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	// The node's registered name.
 	HostName *string `protobuf:"bytes,2,opt,name=host_name,json=hostName,proto3,oneof" json:"host_name,omitempty"`
-	// The client its probe ran on. Unset when none matched.
+	// The client its probe ran on, unset when none matched.
 	ExecutorHost *string `protobuf:"bytes,3,opt,name=executor_host,json=executorHost,proto3,oneof" json:"executor_host,omitempty"`
 	// How that client was matched, or that it was not.
 	Resolution ExecutorResolution `protobuf:"varint,4,opt,name=resolution,proto3,enum=om.v1.ExecutorResolution" json:"resolution,omitempty"`
-	// Whether the *host* answered. A different question from whether its services did:
-	// a host with no database answers perfectly well and has no services at all.
+	// Whether the host itself answered, regardless of its services.
 	Answered bool `protobuf:"varint,5,opt,name=answered,proto3" json:"answered,omitempty"`
 	// The host's wall clock, dispatch to collected output.
 	DurationSeconds *float64 `protobuf:"fixed64,6,opt,name=duration_seconds,json=durationSeconds,proto3,oneof" json:"duration_seconds,omitempty"`
 	// The host-level failure, when its probe failed.
 	Error *string `protobuf:"bytes,7,opt,name=error,proto3,oneof" json:"error,omitempty"`
-	// The services on it. Empty is a meaningful answer, not a gap.
+	// The services on it; empty means none were found.
 	Services []*InventoryRunEntityService `protobuf:"bytes,8,rep,name=services,proto3" json:"services,omitempty"`
-	// The task history id of the dispatch, so a reader can open the probe's own log.
-	// Unset when the dispatch never got one.
+	// The dispatch's task history ID, for opening the probe's log; unset when the dispatch got none.
 	TaskHistoryId *int64 `protobuf:"varint,9,opt,name=task_history_id,json=taskHistoryId,proto3,oneof" json:"task_history_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2870,18 +2710,15 @@ type InventoryRun struct {
 	Status RunStatus `protobuf:"varint,2,opt,name=status,proto3,enum=om.v1.RunStatus" json:"status,omitempty"`
 	// When it began.
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	// When it stopped. Unset while it is still going.
+	// When it stopped, unset while it is still going.
 	EndTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	// What it saw.
 	Counts *InventoryRunCounts `protobuf:"bytes,5,opt,name=counts,proto3" json:"counts,omitempty"`
-	// The hosts it was limited to. Empty means it refreshed the whole estate, which is
-	// what the scheduled sweep does.
+	// The hosts it was limited to, empty when it refreshed the whole estate.
 	Scope []string `protobuf:"bytes,6,rep,name=scope,proto3" json:"scope,omitempty"`
 	// What went wrong, when something did.
 	Error *string `protobuf:"bytes,7,opt,name=error,proto3,oneof" json:"error,omitempty"`
-	// The nodes this run failed to scan, sorted by name: the node's own scan failed, or
-	// a service on it did. What tells one run from the next, so the history can group
-	// runs that failed the same way and link each failure to its node.
+	// The nodes whose own scan or a service's scan failed in this run, sorted by name.
 	FailingNodes  []*InventoryRunFailingNode `protobuf:"bytes,8,rep,name=failing_nodes,json=failingNodes,proto3" json:"failing_nodes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2978,8 +2815,7 @@ type InventoryRunFailingNode struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// PMM's node ID.
 	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	// The node name, which is what the Nodes page is addressed by. Empty when the run
-	// recorded none.
+	// The node name, empty when the run recorded none.
 	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3032,14 +2868,13 @@ func (x *InventoryRunFailingNode) GetName() string {
 // InventorySetting is one of the inventory app's configuration fields.
 type InventorySetting struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The field name. Nested fields arrive `__`-delimited, e.g. SCHEDULE__every.
+	// The field name, with nested fields `__`-delimited, e.g. SCHEDULE__every.
 	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// The value in effect.
 	Value *structpb.Value `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
 	// What it would be with no override.
 	DefaultValue *structpb.Value `protobuf:"bytes,3,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
-	// The field's type, for rendering an input. A string because the app's own schema
-	// names it, so this contract does not get to enumerate the possibilities.
+	// The field's type as the app's schema names it, for rendering an input.
 	Type string `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
 	// Whether it can be changed at runtime.
 	Reload SettingReload `protobuf:"varint,5,opt,name=reload,proto3,enum=om.v1.SettingReload" json:"reload,omitempty"`
@@ -3143,18 +2978,13 @@ func (x *InventorySetting) GetDescription() string {
 // ListInventoryHostsRequest is the request for ListInventoryHosts.
 type ListInventoryHostsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// When set, return only hosts that do (or do not) carry a registered service.
-	// Unset returns both, which is the ordinary listing.
+	// When set, return only hosts that do (or do not) carry a registered service; unset returns both.
 	HasService *bool `protobuf:"varint,1,opt,name=has_service,json=hasService,proto3,oneof" json:"has_service,omitempty"`
 	// When true, return only hosts currently failing.
 	Failing *bool `protobuf:"varint,2,opt,name=failing,proto3,oneof" json:"failing,omitempty"`
-	// When set, return only hosts that do (or do not) have an executor to run a probe
-	// on. Not a client name: the app filters on whether one is matched at all, and
-	// "which machines can nothing be dispatched to" is the question worth asking.
+	// When set, return only hosts that do (or do not) have an executor to run a probe on.
 	Executor *bool `protobuf:"varint,3,opt,name=executor,proto3,oneof" json:"executor,omitempty"`
-	// When set, return only hosts that are (or are not) automation_eligible. Applied
-	// in pmm-managed, after executor's own filter: om_inventory has no notion of
-	// pmm_agent_connected to filter on itself.
+	// When set, return only hosts that are (or are not) automation_eligible.
 	AutomationEligible *bool `protobuf:"varint,4,opt,name=automation_eligible,json=automationEligible,proto3,oneof" json:"automation_eligible,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
@@ -3718,14 +3548,11 @@ func (*DeleteInventoryServiceResponse) Descriptor() ([]byte, []int) {
 // ListInventoryRunsRequest is the request for ListInventoryRuns.
 type ListInventoryRunsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// How many to return, newest first. Defaults to 20, capped at 100.
+	// How many to return, newest first: default 20, at most 100.
 	Limit int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
-	// Inclusive lower bound on start_time. Unset means no lower bound.
-	//
-	// Applied before limit, so a week window is the newest runs *in that week*,
-	// not the newest overall then those that happen to fall in it.
+	// Inclusive lower bound on start_time, applied before limit; unset means no lower bound.
 	Since *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
-	// Inclusive upper bound on start_time. Unset means no upper bound.
+	// Inclusive upper bound on start_time; unset means no upper bound.
 	Until         *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=until,proto3" json:"until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3879,11 +3706,7 @@ type GetInventoryRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The run.
 	Run *InventoryRun `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
-	// What it attempted, one entry per entity.
-	//
-	// Only on the detail response, never on the list: a refresh of a real estate has a
-	// row per service, and a history of twenty-five would carry the lot to render a
-	// page that shows one at a time.
+	// What it attempted, one entry per host, returned only by GetInventoryRun.
 	Entities      []*InventoryRunEntity `protobuf:"bytes,2,rep,name=entities,proto3" json:"entities,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3936,16 +3759,8 @@ func (x *GetInventoryRunResponse) GetEntities() []*InventoryRunEntity {
 // TriggerInventoryRefreshRequest is the request for TriggerInventoryRefresh.
 type TriggerInventoryRefreshRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The hosts to refresh, by PMM node ID. Empty refreshes the whole estate.
-	//
-	// Plural on purpose: PMM's node ID is also OM's key, so ids pass through
-	// untranslated, and one host is a list of one. A surface taking a single id where
-	// the app takes a list would be a translation step in disguise.
-	//
-	// Bounded because a refresh dispatches a Nomad job per host: the empty list already
-	// means "the whole estate", so a caller naming hosts individually is naming a few,
-	// and an unbounded list is only reachable by accident. An empty string is rejected
-	// rather than forwarded, where it would read as a node ID that matches nothing.
+	// The hosts to refresh, by PMM node ID, at most 1000 and none empty; an empty list refreshes the
+	// whole estate.
 	NodeIds       []string `protobuf:"bytes,1,rep,name=node_ids,json=nodeIds,proto3" json:"node_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3988,11 +3803,8 @@ func (x *TriggerInventoryRefreshRequest) GetNodeIds() []string {
 	return nil
 }
 
-// TriggerInventoryRefreshResponse acknowledges an accepted refresh.
-//
-// Accepted, not finished. A refresh dispatches a Nomad job per host and takes tens of
-// seconds, unlike PMM's own collection pass, which never probes and completes in
-// milliseconds. Two triggers that different must not look alike to a caller.
+// TriggerInventoryRefreshResponse acknowledges an accepted refresh, which finishes tens of seconds
+// later.
 type TriggerInventoryRefreshResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The run's ID, to follow with GetInventoryRun.
@@ -4001,7 +3813,7 @@ type TriggerInventoryRefreshResponse struct {
 	Status RunStatus `protobuf:"varint,2,opt,name=status,proto3,enum=om.v1.RunStatus" json:"status,omitempty"`
 	// When it began.
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	// The hosts it will refresh. Empty means the whole estate.
+	// The hosts it will refresh, empty for the whole estate.
 	Scope         []string `protobuf:"bytes,4,rep,name=scope,proto3" json:"scope,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4068,23 +3880,15 @@ func (x *TriggerInventoryRefreshResponse) GetScope() []string {
 // TriggerHostBootstrapRequest is the request for TriggerHostBootstrap.
 type TriggerHostBootstrapRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// PMM's node IDs for the hosts to bootstrap into one replica set. Adamo's
-	// decided phase-1 scope (PMM-15347/questions.md Q5/Q12): exactly one or
-	// three, checked server-side since protoc-gen-validate has no "one of these
-	// counts" rule to state it declaratively.
+	// PMM's node IDs of the hosts to bootstrap into one replica set, exactly one or three.
 	NodeIds []string `protobuf:"bytes,1,rep,name=node_ids,json=nodeIds,proto3" json:"node_ids,omitempty"`
-	// The replica set's name: letters, digits, "-" and "_". PMM Extensions writes it
-	// unescaped into mongod.conf and the connection URI, and enforces the same rule.
+	// The replica set's name, made of letters, digits, "-" and "_".
 	ReplicaSetName string `protobuf:"bytes,2,opt,name=replica_set_name,json=replicaSetName,proto3" json:"replica_set_name,omitempty"`
-	// The MongoDB version to install, e.g. "7.0.8". Only the major version
-	// selects the install source; PSMDB does not ship parallel repos per minor
-	// version. Every node's OS release has to support it, as each node's
-	// InventoryHost.supported_mongodb_versions lists.
+	// The MongoDB version to install, e.g. "7.0.8", whose major.minor every node's
+	// InventoryHost.supported_mongodb_versions must list.
 	MongodbVersion string `protobuf:"bytes,3,opt,name=mongodb_version,json=mongodbVersion,proto3" json:"mongodb_version,omitempty"`
-	// The monitoring environment to label the resulting service with, same free-form
-	// string as ManagementService's own AddMongoDBServiceParams.environment. Unset
-	// means unlabelled, same as adding a service without one today. Not sent to PMM Extensions
-	// at all -- see OmBootstrapRunConfig's own doc comment on PMM's side.
+	// The environment label for the resulting service, as in AddMongoDBServiceParams.environment;
+	// unset leaves it unlabelled.
 	Environment *string `protobuf:"bytes,4,opt,name=environment,proto3,oneof" json:"environment,omitempty"`
 	// The cluster to label the resulting service with, same terms as `environment`.
 	Cluster *string `protobuf:"bytes,5,opt,name=cluster,proto3,oneof" json:"cluster,omitempty"`
@@ -4096,18 +3900,13 @@ type TriggerHostBootstrapRequest struct {
 	Port uint32 `protobuf:"varint,8,opt,name=port,proto3" json:"port,omitempty"`
 	// The interface(s) mongod listens on, on every host, e.g. "0.0.0.0".
 	BindIp string `protobuf:"bytes,9,opt,name=bind_ip,json=bindIp,proto3" json:"bind_ip,omitempty"`
-	// Per-host replica-set election settings, keyed by entries of node_ids. A
-	// host missing from this map -- including every host, when this is left
-	// empty -- gets MongoDB's own defaults (priority 1, votes on, not hidden,
-	// no delay), the phase-A behavior before per-member settings existed
-	// (PMM-15347/plan.md §6 Phase B). A field left unset on a host that *is*
-	// named gets the same default, rather than its proto3 zero value; see
-	// BootstrapMemberConfig.priority. A key outside node_ids is rejected.
+	// Per-host election settings keyed by node_ids entries, others rejected; a missing host or unset
+	// field gets MongoDB's defaults (priority 1, votes on).
 	MemberConfigs map[string]*BootstrapMemberConfig `protobuf:"bytes,10,rep,name=member_configs,json=memberConfigs,proto3" json:"member_configs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// MongoDB administrator to create with the root role; empty creates none.
 	AdminUsername string `protobuf:"bytes,11,opt,name=admin_username,json=adminUsername,proto3" json:"admin_username,omitempty"`
-	// Administrator's password, valid under SASLprep; requires admin_username.
-	// Empty means PMM generates one and returns it in generated_admin_password.
+	// Administrator's password, valid under SASLprep and requiring admin_username; if empty, PMM
+	// generates one and returns it in generated_admin_password.
 	AdminPassword string `protobuf:"bytes,12,opt,name=admin_password,json=adminPassword,proto3" json:"admin_password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4231,35 +4030,19 @@ func (x *TriggerHostBootstrapRequest) GetAdminPassword() string {
 // TriggerHostBootstrapRequest.member_configs.
 type BootstrapMemberConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Relative election priority. 0 means this member can never become primary.
-	//
-	// Optional because MongoDB's default is 1, and a proto3 uint32 cannot tell
-	// "leave it alone" from "0": a caller setting only `hidden` on every member
-	// would otherwise ask for a replica set no member of which can be elected.
-	// Unset means MongoDB's own default, exactly as a host absent from
-	// member_configs gets.
+	// Relative election priority, where 0 means this member can never become primary; unset means
+	// MongoDB's default of 1.
 	Priority *uint32 `protobuf:"varint,1,opt,name=priority,proto3,oneof" json:"priority,omitempty"`
-	// Whether this member gets a vote in elections. Optional for the same reason
-	// as `priority`, whose comment has the detail: unset means MongoDB's own
-	// default, which is on.
+	// Whether this member votes in elections; unset means MongoDB's default, which is on.
 	Votes *bool `protobuf:"varint,2,opt,name=votes,proto3,oneof" json:"votes,omitempty"`
 	// Whether this member is hidden from client read preference and
 	// db.hello()'s own output.
 	Hidden bool `protobuf:"varint,3,opt,name=hidden,proto3" json:"hidden,omitempty"`
-	// Seconds this member's data intentionally lags the primary
-	// (secondaryDelaySecs). 0 means no delay. MongoDB requires priority 0 and
-	// votes off whenever this is nonzero -- TriggerHostBootstrap rejects a
-	// request that sets this without also setting those.
+	// Seconds this member's data lags the primary (secondaryDelaySecs), 0 for none; nonzero requires
+	// priority 0 and votes off.
 	DelaySecs uint32 `protobuf:"varint,4,opt,name=delay_secs,json=delaySecs,proto3" json:"delay_secs,omitempty"`
-	// The interface(s) this member's mongod listens on, overriding the run-level
-	// bind_ip for this host alone. Unset keeps the run's value.
-	//
-	// Exists because the safe default is a host's *own* address and a three-member set
-	// has three different ones, so one run-level value can only be 0.0.0.0 -- the
-	// unsafe default this replaces -- or wrong for two of the three.
-	//
-	// Optional, so "leave it alone" is distinguishable from a deliberate empty string,
-	// the same reason priority and votes are.
+	// The interface(s) this member's mongod listens on, overriding the run-level bind_ip for this
+	// host; unset keeps the run's value.
 	BindIp        *string `protobuf:"bytes,5,opt,name=bind_ip,json=bindIp,proto3,oneof" json:"bind_ip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4333,10 +4116,10 @@ func (x *BootstrapMemberConfig) GetBindIp() string {
 // TriggerHostBootstrapResponse acknowledges a planned bootstrap run, before any host is touched.
 type TriggerHostBootstrapResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The om_bootstrap run's id. Poll GetBootstrapRun for its progress.
+	// The bootstrap run's ID, to poll with GetBootstrapRun.
 	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// Password PMM generated when admin_username came without admin_password.
-	// Only returned here: PMM deletes its copy once the install no longer needs it.
+	// Password PMM generated when admin_username came without admin_password, returned only in this
+	// response.
 	GeneratedAdminPassword string `protobuf:"bytes,2,opt,name=generated_admin_password,json=generatedAdminPassword,proto3" json:"generated_admin_password,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
@@ -4386,19 +4169,13 @@ func (x *TriggerHostBootstrapResponse) GetGeneratedAdminPassword() string {
 	return ""
 }
 
-// BootstrapStep is one step's progress -- a host's own, one of its rollback
-// steps, or one of the run's run-level steps. One shape for all three, the
-// same way om_bootstrap's own StepRecord is (see its doc comment): none of
-// the three contexts needs a field the others don't.
+// BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the
+// run-level steps.
 type BootstrapStep struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
-	// fixed enum -- the step list itself is per-strategy (only "packages" exists
-	// yet) and per-spec, so a reader renders whatever names actually came back.
+	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
-	// StepStatus values, passed through verbatim rather than re-enumerated here,
-	// since this proto has no logic of its own to gate on them.
+	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// A human-readable outcome, set once the step reaches a terminal status.
 	Detail *string `protobuf:"bytes,3,opt,name=detail,proto3,oneof" json:"detail,omitempty"`
@@ -4474,9 +4251,8 @@ type BootstrapHost struct {
 	Host string `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
 	// This host's own install steps, in the order they run.
 	Steps []*BootstrapStep `protobuf:"bytes,2,rep,name=steps,proto3" json:"steps,omitempty"`
-	// This host's teardown steps, planned up front alongside `steps` -- see
-	// om_bootstrap's own HostBootstrapState doc comment. Every entry stays
-	// "pending" unless the run actually rolls this host back.
+	// This host's teardown steps, planned up front and left "pending" unless the run rolls this host
+	// back.
 	RollbackSteps []*BootstrapStep `protobuf:"bytes,3,rep,name=rollback_steps,json=rollbackSteps,proto3" json:"rollback_steps,omitempty"`
 	// This host's post-install steps, dispatched only once every run-level step has
 	// succeeded -- e.g. enabling MongoDB authorization once the run's own
@@ -4597,24 +4373,19 @@ func (x *GetBootstrapRunRequest) GetRunId() string {
 	return ""
 }
 
-// GetBootstrapRunResponse is one run, in full, as of this call.
-//
-// A thin proxy onto PMM Extensions' om_bootstrap GET /runs/{id}, which reconciles the
-// run's in-flight dispatches before answering -- so polling this is enough to
-// see a step's real outcome, not a stale snapshot.
+// GetBootstrapRunResponse is one bootstrap run in full, with in-flight steps reconciled as of this
+// call.
 type GetBootstrapRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	RunId string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// "running", "succeeded", "failed", or "rolled_back" -- PMM Extensions' own
-	// BootstrapRunStatus values, passed through verbatim.
+	// The run's status: "running", "succeeded", "failed" or "rolled_back".
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// Every host's progress, in the order the run was created with.
 	Hosts []*BootstrapHost `protobuf:"bytes,3,rep,name=hosts,proto3" json:"hosts,omitempty"`
-	// The run-level steps (rs.initiate, creating PMM's monitoring user) -- see
-	// BootstrapStep's own doc comment for why these share its shape.
+	// The run-level steps, such as rs.initiate and creating PMM's monitoring user.
 	RunSteps []*BootstrapStep `protobuf:"bytes,4,rep,name=run_steps,json=runSteps,proto3" json:"run_steps,omitempty"`
-	// Set when the run itself failed outside any single step -- e.g. PMM Extensions
-	// rejected the request before planning anything.
+	// Set when the run failed outside any single step, e.g. when PMM Extensions rejected the request
+	// before planning.
 	Error *string `protobuf:"bytes,5,opt,name=error,proto3,oneof" json:"error,omitempty"`
 	// The replica set this run is building.
 	ReplicaSetName string `protobuf:"bytes,6,opt,name=replica_set_name,json=replicaSetName,proto3" json:"replica_set_name,omitempty"`
@@ -4622,20 +4393,15 @@ type GetBootstrapRunResponse struct {
 	MongodbVersion string `protobuf:"bytes,7,opt,name=mongodb_version,json=mongodbVersion,proto3" json:"mongodb_version,omitempty"`
 	// When this run was created.
 	StartedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	// When this run reached a terminal status. Unset while it is still going.
+	// When this run reached a terminal status, unset while it is still going.
 	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=finished_at,json=finishedAt,proto3,oneof" json:"finished_at,omitempty"`
-	// The monitoring environment this run's service will be (or was) labelled
-	// with, from TriggerHostBootstrapRequest.environment. Unset means the caller
-	// left it blank, or triggered this run before PMM tracked the field at all.
+	// The environment label for this run's service, from TriggerHostBootstrapRequest.environment;
+	// unset when none was given.
 	Environment *string `protobuf:"bytes,10,opt,name=environment,proto3,oneof" json:"environment,omitempty"`
 	// The cluster this run's service will be (or was) labelled with, same terms
 	// as `environment`.
 	Cluster *string `protobuf:"bytes,11,opt,name=cluster,proto3,oneof" json:"cluster,omitempty"`
-	// Whether an operator has asked this run to stop -- see CancelBootstrapRun.
-	// Once set, PMM's own stepper rolls back every host, the same as a step that
-	// exhausted its retries (bootstrap_decision.go's runNeedsRollback), so a
-	// caller can show a run as "aborting" rather than simply "running" while
-	// that rollback is still in flight.
+	// Whether CancelBootstrapRun asked this run to stop, after which every host is rolled back.
 	CancelRequested bool `protobuf:"varint,12,opt,name=cancel_requested,json=cancelRequested,proto3" json:"cancel_requested,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -4804,9 +4570,7 @@ func (x *CancelBootstrapRunRequest) GetRunId() string {
 // CancelBootstrapRunResponse is the response for CancelBootstrapRun.
 type CancelBootstrapRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The run's state as of recording the cancellation request, in the same
-	// full shape GetBootstrapRun answers with -- see ListBootstrapRunsResponse
-	// for the same embedding, for the same reason.
+	// The run as of recording the cancellation request, in the shape GetBootstrapRun returns.
 	Run           *GetBootstrapRunResponse `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4852,7 +4616,7 @@ func (x *CancelBootstrapRunResponse) GetRun() *GetBootstrapRunResponse {
 // ListBootstrapRunsRequest is the request for ListBootstrapRuns.
 type ListBootstrapRunsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// How many to return, newest first. Defaults to 20, capped at 100.
+	// How many to return, newest first: default 20, at most 100.
 	Limit         int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4898,10 +4662,7 @@ func (x *ListBootstrapRunsRequest) GetLimit() int32 {
 // ListBootstrapRunsResponse returns the bootstrap run history, newest first.
 type ListBootstrapRunsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Each run in the same full shape GetBootstrapRun answers with, not a
-	// trimmed summary -- PMM Extensions' own GET /runs already returns every host's steps
-	// per row (see bootstrapRunToProto's doc comment), so there is no cheaper
-	// shape to ask it for.
+	// The runs, each in the full shape GetBootstrapRun returns.
 	Runs          []*GetBootstrapRunResponse `protobuf:"bytes,1,rep,name=runs,proto3" json:"runs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5030,21 +4791,8 @@ func (x *GetInventoryConfigResponse) GetSettings() []*InventorySetting {
 // UpdateInventoryConfigRequest is the request for UpdateInventoryConfig.
 type UpdateInventoryConfigRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The fields to change, as `{key: value}`.
-	//
-	// A map of arbitrary JSON rather than named fields, because the app owns which
-	// fields exist and what they are typed as; mirroring them here would mean a proto
-	// change and a `make gen` every time it grows a setting. The app validates and
-	// rejects the batch as a whole.
-	//
-	// Bound to the HTTP body directly (`body: "values"`, not `body: "*"`), so the request
-	// this endpoint takes is the same object it forwards. The alternative wraps it as
-	// `{"values": {...}}`, which would make the proxy's shape differ from the shape of the
-	// thing being proxied for no gain to anyone reading either.
-	//
-	// A `Struct` carries no field rules, so "name at least one field" is enforced in the
-	// handler rather than declared here -- the only precondition on this surface that a
-	// generated validator does not express.
+	// The fields to change as `{key: value}`, sent as the whole request body; at least one is
+	// required, and one invalid field rejects the batch.
 	Values        *structpb.Struct `protobuf:"bytes,1,opt,name=values,proto3" json:"values,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5091,11 +4839,6 @@ func (x *UpdateInventoryConfigRequest) GetValues() *structpb.Struct {
 type UpdateInventoryConfigResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Every field, not only the ones the request named.
-	//
-	// The whole resource, because an Update answers with the resource. It is also the only
-	// honest answer for a nested write: overriding a parent object changes what its
-	// children effectively resolve to, and a response scoped to the submitted keys would
-	// report the parent and leave a stale child beside it.
 	Settings      []*InventorySetting `protobuf:"bytes,1,rep,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5142,8 +4885,7 @@ func (x *UpdateInventoryConfigResponse) GetSettings() []*InventorySetting {
 // DeleteInventoryConfigOverride.
 type DeleteInventoryConfigOverrideRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The field whose override to remove, putting it back to its deployed value. Also the
-	// resource ID within the `overrides` collection.
+	// The field whose override to remove, putting it back to its deployed value.
 	Key           string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5688,28 +5430,28 @@ const file_om_v1_om_proto_rawDesc = "" +
 	"\x1aSETTING_RELOAD_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12SETTING_RELOAD_HOT\x10\x01\x12\x1e\n" +
 	"\x1aSETTING_RELOAD_NESTED_ONLY\x10\x02\x12\"\n" +
-	"\x1eSETTING_RELOAD_NOT_OVERRIDABLE\x10\x032\xb60\n" +
+	"\x1eSETTING_RELOAD_NOT_OVERRIDABLE\x10\x032\x87+\n" +
 	"\tOmService\x12\x89\x02\n" +
 	"\vGetTopology\x12\x19.om.v1.GetTopologyRequest\x1a\x1a.om.v1.GetTopologyResponse\"\xc2\x01\x92A\xa7\x01\x12\x18Get the MongoDB topology\x1a\x8a\x01Returns every monitored MongoDB service, grouped by environment then cluster, with its identity, replica-set state, reachability and load.\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/om/topology\x12\xee\x01\n" +
 	"\x10ListTopologyRuns\x12\x1e.om.v1.ListTopologyRunsRequest\x1a\x1f.om.v1.ListTopologyRunsResponse\"\x98\x01\x92Ay\x12\x14List collection runs\x1aaReturns the recorded collection runs, newest first, with what each one saw and any errors it hit.\x82\xd3\xe4\x93\x02\x16\x12\x14/v1/om/topology/runs\x12\xf7\x01\n" +
 	"\x0eGetTopologyRun\x12\x1c.om.v1.GetTopologyRunRequest\x1a\x1d.om.v1.GetTopologyRunResponse\"\xa7\x01\x92A\x7f\x12\x14Get a collection run\x1agReturns one recorded collection run, with what it saw, how each source answered, and any errors it hit.\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/om/topology/runs/{run_id}\x12\x92\x02\n" +
 	"\x19TriggerTopologyCollection\x12'.om.v1.TriggerTopologyCollectionRequest\x1a(.om.v1.TriggerTopologyCollectionResponse\"\xa1\x01\x92Aw\x12\x18Trigger a collection run\x1a[Rebuilds the topology document from PMM inventory and VictoriaMetrics, and records the run.\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/om/topology/runs:collect\x12\xb5\x02\n" +
 	"\x12ListInventoryHosts\x12 .om.v1.ListInventoryHostsRequest\x1a!.om.v1.ListInventoryHostsResponse\"\xd9\x01\x92A\xb7\x01\x12\x14List inventory hosts\x1a\x9e\x01Returns every host the inventory app has a row for, whether or not a database was found on it, with the services on each and how current the observations are.\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/om/inventory/hosts\x12\xd2\x01\n" +
-	"\x10GetInventoryHost\x12\x1e.om.v1.GetInventoryHostRequest\x1a\x1f.om.v1.GetInventoryHostResponse\"}\x92AR\x12\x15Get an inventory host\x1a9Returns one host by PMM node ID, with the services on it.\x82\xd3\xe4\x93\x02\"\x12 /v1/om/inventory/hosts/{node_id}\x12\x85\x03\n" +
-	"\x13DeleteInventoryHost\x12!.om.v1.DeleteInventoryHostRequest\x1a\".om.v1.DeleteInventoryHostResponse\"\xa6\x02\x92A\xfa\x01\x12\x18Forget an inventory host\x1a\xdd\x01Removes a host row and its services from the inventory app's estate. Not suppression: a host PMM still knows about comes back on the next refresh. For clearing rows left behind when a node was replaced and given a new ID.\x82\xd3\xe4\x93\x02\"* /v1/om/inventory/hosts/{node_id}\x12\x8a\x02\n" +
+	"\x10GetInventoryHost\x12\x1e.om.v1.GetInventoryHostRequest\x1a\x1f.om.v1.GetInventoryHostResponse\"}\x92AR\x12\x15Get an inventory host\x1a9Returns one host by PMM node ID, with the services on it.\x82\xd3\xe4\x93\x02\"\x12 /v1/om/inventory/hosts/{node_id}\x12\x9b\x02\n" +
+	"\x13DeleteInventoryHost\x12!.om.v1.DeleteInventoryHostRequest\x1a\".om.v1.DeleteInventoryHostResponse\"\xbc\x01\x92A\x90\x01\x12\x18Forget an inventory host\x1atRemoves a host and its services from the inventory, though a host PMM still knows about returns on the next refresh.\x82\xd3\xe4\x93\x02\"* /v1/om/inventory/hosts/{node_id}\x12\x8a\x02\n" +
 	"\x15ListInventoryServices\x12#.om.v1.ListInventoryServicesRequest\x1a$.om.v1.ListInventoryServicesResponse\"\xa5\x01\x92A\x80\x01\x12\x17List inventory services\x1aeReturns every MongoDB service the inventory app has a row for, with what each last reported and when.\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/om/inventory/services\x12\xd1\x01\n" +
-	"\x13GetInventoryService\x12!.om.v1.GetInventoryServiceRequest\x1a\".om.v1.GetInventoryServiceResponse\"s\x92AB\x12\x18Get an inventory service\x1a&Returns one service by PMM service ID.\x82\xd3\xe4\x93\x02(\x12&/v1/om/inventory/services/{service_id}\x12\xc3\x02\n" +
-	"\x16DeleteInventoryService\x12$.om.v1.DeleteInventoryServiceRequest\x1a%.om.v1.DeleteInventoryServiceResponse\"\xdb\x01\x92A\xa9\x01\x12\x1bForget an inventory service\x1a\x89\x01Removes one service row from the inventory app's estate. Not suppression: a service PMM still knows about comes back on the next refresh.\x82\xd3\xe4\x93\x02(*&/v1/om/inventory/services/{service_id}\x12\xb1\x02\n" +
-	"\x11ListInventoryRuns\x12\x1f.om.v1.ListInventoryRunsRequest\x1a .om.v1.ListInventoryRunsResponse\"\xd8\x01\x92A\xb7\x01\x12\x18List inventory refreshes\x1a\x9a\x01Returns the inventory app's refresh history, newest first. Distinct from /v1/om/topology/runs, which is PMM's own collection pass and never probes a host.\x82\xd3\xe4\x93\x02\x17\x12\x15/v1/om/inventory/runs\x12\xdf\x01\n" +
-	"\x0fGetInventoryRun\x12\x1d.om.v1.GetInventoryRunRequest\x1a\x1e.om.v1.GetInventoryRunResponse\"\x8c\x01\x92Ac\x12\x18Get an inventory refresh\x1aGReturns one refresh by ID, with what it saw and which hosts it covered.\x82\xd3\xe4\x93\x02 \x12\x1e/v1/om/inventory/runs/{run_id}\x12\xa1\x03\n" +
-	"\x17TriggerInventoryRefresh\x12%.om.v1.TriggerInventoryRefreshRequest\x1a&.om.v1.TriggerInventoryRefreshResponse\"\xb6\x02\x92A\x8a\x02\x12\x15Refresh the inventory\x1a\xf0\x01Dispatches an on-host probe per executor host and returns as soon as the refresh is accepted. Takes tens of seconds, unlike /v1/om/topology/runs. Pass node_ids to refresh only those hosts; 409 when another refresh already holds one of them.\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/om/inventory/runs:trigger\x12\xd1\x03\n" +
-	"\x14TriggerHostBootstrap\x12\".om.v1.TriggerHostBootstrapRequest\x1a#.om.v1.TriggerHostBootstrapResponse\"\xef\x02\x92A\xc0\x02\x12\"Bootstrap one or three hosts (PoC)\x1a\x99\x02Plans installing MongoDB on one or three hosts through the Nomad client and initializing them as one replica set, monitored by PMM once it comes up. PMM-15347 proof-of-concept scope only. Returns as soon as the run is planned; PMM's own stepper drives it forward in the background.\x82\xd3\xe4\x93\x02%:\x01*\" /v1/om/inventory/hosts:bootstrap\x12\xf9\x02\n" +
-	"\x0fGetBootstrapRun\x12\x1d.om.v1.GetBootstrapRunRequest\x1a\x1e.om.v1.GetBootstrapRunResponse\"\xa6\x02\x92A\xf2\x01\x12$Get a bootstrap run's progress (PoC)\x1a\xc9\x01Returns one bootstrap run's current status and every host's step-by-step progress, reconciled against its in-flight dispatches as of this call. Poll this to watch a run started by TriggerHostBootstrap.\x82\xd3\xe4\x93\x02*\x12(/v1/om/inventory/bootstrap-runs/{run_id}\x12\x8e\x02\n" +
-	"\x11ListBootstrapRuns\x12\x1f.om.v1.ListBootstrapRunsRequest\x1a .om.v1.ListBootstrapRunsResponse\"\xb5\x01\x92A\x8a\x01\x12\x19List bootstrap runs (PoC)\x1amReturns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.\x82\xd3\xe4\x93\x02!\x12\x1f/v1/om/inventory/bootstrap-runs\x12\x94\x03\n" +
-	"\x12CancelBootstrapRun\x12 .om.v1.CancelBootstrapRunRequest\x1a!.om.v1.CancelBootstrapRunResponse\"\xb8\x02\x92A\xfd\x01\x12\x1cCancel a bootstrap run (PoC)\x1a\xdc\x01Requests that a running bootstrap run stop and roll back every host. Returns as soon as the request is recorded; PMM's own stepper drives the rollback forward in the background. Idempotent while the run is still running.\x82\xd3\xe4\x93\x021\"//v1/om/inventory/bootstrap-runs/{run_id}:cancel\x12\x94\x02\n" +
-	"\x12GetInventoryConfig\x12 .om.v1.GetInventoryConfigRequest\x1a!.om.v1.GetInventoryConfigResponse\"\xb8\x01\x92A\x95\x01\x12\x1fGet the inventory configuration\x1arReturns every configuration field of the inventory app, its effective value, and whether an override is in effect.\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/om/inventory/config\x12\xd6\x02\n" +
-	"\x15UpdateInventoryConfig\x12#.om.v1.UpdateInventoryConfigRequest\x1a$.om.v1.UpdateInventoryConfigResponse\"\xf1\x01\x92A\xc6\x01\x12\"Change the inventory configuration\x1a\x9f\x01Applies a batch of configuration changes atomically: one invalid field rejects the whole batch and writes nothing. Only runtime-changeable fields are accepted.\x82\xd3\xe4\x93\x02!:\x06values\x1a\x17/v1/om/inventory/config\x12\xbe\x02\n" +
-	"\x1dDeleteInventoryConfigOverride\x12+.om.v1.DeleteInventoryConfigOverrideRequest\x1a,.om.v1.DeleteInventoryConfigOverrideResponse\"\xc1\x01\x92A\x8e\x01\x12'Revert an inventory configuration field\x1acRemoves the override for one field so it returns to whatever the deployment configured. Idempotent.\x82\xd3\xe4\x93\x02)*'/v1/om/inventory/config/overrides/{key}Bp\n" +
+	"\x13GetInventoryService\x12!.om.v1.GetInventoryServiceRequest\x1a\".om.v1.GetInventoryServiceResponse\"s\x92AB\x12\x18Get an inventory service\x1a&Returns one service by PMM service ID.\x82\xd3\xe4\x93\x02(\x12&/v1/om/inventory/services/{service_id}\x12\xa4\x02\n" +
+	"\x16DeleteInventoryService\x12$.om.v1.DeleteInventoryServiceRequest\x1a%.om.v1.DeleteInventoryServiceResponse\"\xbc\x01\x92A\x8a\x01\x12\x1bForget an inventory service\x1akRemoves one service from the inventory, though a service PMM still knows about returns on the next refresh.\x82\xd3\xe4\x93\x02(*&/v1/om/inventory/services/{service_id}\x12\xfc\x01\n" +
+	"\x11ListInventoryRuns\x12\x1f.om.v1.ListInventoryRunsRequest\x1a .om.v1.ListInventoryRunsResponse\"\xa3\x01\x92A\x82\x01\x12\x18List inventory refreshes\x1afReturns the inventory app's refresh history, newest first, separate from the topology collection runs.\x82\xd3\xe4\x93\x02\x17\x12\x15/v1/om/inventory/runs\x12\xdf\x01\n" +
+	"\x0fGetInventoryRun\x12\x1d.om.v1.GetInventoryRunRequest\x1a\x1e.om.v1.GetInventoryRunResponse\"\x8c\x01\x92Ac\x12\x18Get an inventory refresh\x1aGReturns one refresh by ID, with what it saw and which hosts it covered.\x82\xd3\xe4\x93\x02 \x12\x1e/v1/om/inventory/runs/{run_id}\x12\xbb\x02\n" +
+	"\x17TriggerInventoryRefresh\x12%.om.v1.TriggerInventoryRefreshRequest\x1a&.om.v1.TriggerInventoryRefreshResponse\"\xd0\x01\x92A\xa4\x01\x12\x15Refresh the inventory\x1a\x8a\x01Dispatches an on-host probe to every host, or only to node_ids, returning once accepted; 409 if another refresh already holds one of them.\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/om/inventory/runs:trigger\x12\xa9\x02\n" +
+	"\x14TriggerHostBootstrap\x12\".om.v1.TriggerHostBootstrapRequest\x1a#.om.v1.TriggerHostBootstrapResponse\"\xc7\x01\x92A\x98\x01\x12\x1cBootstrap one or three hosts\x1axPlans installing MongoDB on one or three hosts as one replica set monitored by PMM, and returns once the run is planned.\x82\xd3\xe4\x93\x02%:\x01*\" /v1/om/inventory/hosts:bootstrap\x12\xac\x02\n" +
+	"\x0fGetBootstrapRun\x12\x1d.om.v1.GetBootstrapRunRequest\x1a\x1e.om.v1.GetBootstrapRunResponse\"\xd9\x01\x92A\xa5\x01\x12\x1eGet a bootstrap run's progress\x1a\x82\x01Returns a bootstrap run's current status and each host's step-by-step progress, for polling a run started by TriggerHostBootstrap.\x82\xd3\xe4\x93\x02*\x12(/v1/om/inventory/bootstrap-runs/{run_id}\x12\x88\x02\n" +
+	"\x11ListBootstrapRuns\x12\x1f.om.v1.ListBootstrapRunsRequest\x1a .om.v1.ListBootstrapRunsResponse\"\xaf\x01\x92A\x84\x01\x12\x13List bootstrap runs\x1amReturns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.\x82\xd3\xe4\x93\x02!\x12\x1f/v1/om/inventory/bootstrap-runs\x12\xb4\x02\n" +
+	"\x12CancelBootstrapRun\x12 .om.v1.CancelBootstrapRunRequest\x1a!.om.v1.CancelBootstrapRunResponse\"\xd8\x01\x92A\x9d\x01\x12\x16Cancel a bootstrap run\x1a\x82\x01Asks a running bootstrap run to roll back every host, returning once the request is recorded; idempotent while the run is running.\x82\xd3\xe4\x93\x021\"//v1/om/inventory/bootstrap-runs/{run_id}:cancel\x12\x94\x02\n" +
+	"\x12GetInventoryConfig\x12 .om.v1.GetInventoryConfigRequest\x1a!.om.v1.GetInventoryConfigResponse\"\xb8\x01\x92A\x95\x01\x12\x1fGet the inventory configuration\x1arReturns every configuration field of the inventory app, its effective value, and whether an override is in effect.\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/om/inventory/config\x12\xaa\x02\n" +
+	"\x15UpdateInventoryConfig\x12#.om.v1.UpdateInventoryConfigRequest\x1a$.om.v1.UpdateInventoryConfigResponse\"\xc5\x01\x92A\x9a\x01\x12\"Change the inventory configuration\x1atApplies a batch of runtime-changeable configuration fields atomically, so one invalid field rejects the whole batch.\x82\xd3\xe4\x93\x02!:\x06values\x1a\x17/v1/om/inventory/config\x12\xba\x02\n" +
+	"\x1dDeleteInventoryConfigOverride\x12+.om.v1.DeleteInventoryConfigOverrideRequest\x1a,.om.v1.DeleteInventoryConfigOverrideResponse\"\xbd\x01\x92A\x8a\x01\x12'Revert an inventory configuration field\x1a_Idempotently removes one field's override, returning it to the value the deployment configured.\x82\xd3\xe4\x93\x02)*'/v1/om/inventory/config/overrides/{key}Bp\n" +
 	"\tcom.om.v1B\aOmProtoP\x01Z%github.com/percona/pmm/api/om/v1;omv1\xa2\x02\x03OXX\xaa\x02\x05Om.V1\xca\x02\x05Om\\V1\xe2\x02\x11Om\\V1\\GPBMetadata\xea\x02\x06Om::V1b\x06proto3"
 
 var (

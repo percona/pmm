@@ -516,16 +516,12 @@ func (o *GetInventoryHostOKBody) UnmarshalBinary(b []byte) error {
 }
 
 /*
-GetInventoryHostOKBodyHost InventoryHost is one machine OM knows about, with the services on it.
-//
-// A host is a row whether or not any MongoDB was found on it. That is what makes
-// "which machines have no database" a query rather than an absence, and it is the only
-// way a machine that has never run one appears at all - which is the case installing a
-// database somewhere later depends on.
+GetInventoryHostOKBodyHost InventoryHost is one machine OM knows about, with the services on it, whether or not any MongoDB
+// was found there.
 swagger:model GetInventoryHostOKBodyHost
 */
 type GetInventoryHostOKBodyHost struct {
-	// PMM's node ID. Also what a scoped refresh is addressed by.
+	// PMM's node ID, which a scoped refresh also takes.
 	NodeID string `json:"node_id,omitempty"`
 
 	// The node name PMM registered.
@@ -534,12 +530,10 @@ type GetInventoryHostOKBodyHost struct {
 	// The node address PMM registered.
 	Address *string `json:"address,omitempty"`
 
-	// The Nomad client that serves it. Unset means nothing can be run there, which is a
-	// fact about the estate rather than a probe failure.
+	// The Nomad client that serves it, unset when nothing can be run there.
 	ExecutorHost *string `json:"executor_host,omitempty"`
 
-	// The operating system, as the host reports it. Worth having from a probe because
-	// PMM does not know it for some nodes.
+	// The operating system, as the host reports it.
 	Os *string `json:"os,omitempty"`
 
 	// The kernel release.
@@ -552,56 +546,30 @@ type GetInventoryHostOKBodyHost struct {
 	// above.
 	Observed any `json:"observed,omitempty"`
 
-	// The services on it. Empty is a meaningful answer, not a gap.
+	// The services on it; empty means none were found.
 	Services []*GetInventoryHostOKBodyHostServicesItems0 `json:"services"`
 
-	// Whether PMM's own agent registry currently has a connected pmm-agent for this
-	// node, independent of anything the probe collected. This is the "PMM-Client
-	// installed and healthy" signal om_inventory has no way to answer on its own: a
-	// node existing in the inventory only means PMM registered it once, not that its
-	// agent is alive now.
+	// Whether PMM currently has a connected pmm-agent for this node, independent of what the probe
+	// collected.
 	PMMAgentConnected bool `json:"pmm_agent_connected,omitempty"`
 
-	// Whether this host is eligible for OM automation -- provisioning via
-	// TriggerHostBootstrap, not just probing: pmm_agent_connected is true, and
-	// executor reports reachable and driver-healthy. Computed once here so every
-	// consumer agrees on one definition rather than recomputing it from the
-	// fields above separately.
+	// Whether this host can be provisioned with TriggerHostBootstrap; automation_blocked_reasons
+	// lists what stops it.
 	AutomationEligible bool `json:"automation_eligible,omitempty"`
 
-	// Why automation_eligible is false, one entry per unmet condition. Empty when it
-	// is true.
+	// Why automation_eligible is false, one entry per unmet condition, empty when it is true.
 	AutomationBlockedReasons []string `json:"automation_blocked_reasons"`
 
-	// Whether the block is a property of this node rather than a fault on it.
-	//
-	// Both kinds make automation_eligible false, and a reader has to tell them apart:
-	// "the PMM Server's own node" and "a MongoDB service is already registered here"
-	// describe nodes that are working exactly as intended, while an unreachable agent
-	// or an unhealthy driver is something to go and fix. Without this a consumer can
-	// only guess from the reason strings, and would paint a healthy replica-set member
-	// as needing attention.
-	//
-	// False when eligible, so it never has to be read alongside automation_eligible to
-	// mean anything.
+	// Whether automation is blocked by what this node is, such as PMM Server's own node or one with a
+	// registered service, rather than by a fault; false when eligible.
 	AutomationBlockedByDesign bool `json:"automation_blocked_by_design,omitempty"`
 
-	// Whether this is the node PMM Server itself runs on.
-	//
-	// Carried as its own field rather than left to be inferred from
-	// automation_blocked_reasons, because a consumer that matched on the sentence would
-	// break the first time it is reworded, and automation_blocked_by_design cannot say
-	// it: a registered replica-set member sets that flag too, and Forget is a perfectly
-	// reasonable thing to offer on one of those.
-	//
-	// What it is for: Operations offers no automation action on this node at all, Forget
-	// included. Forgetting it would clear Operations' record of the machine PMM runs on,
-	// the next scan would put it straight back, and in between the fleet would be wrong.
+	// Whether this is the node PMM Server itself runs on, which Operations offers no automation
+	// action for, Forget included.
 	IsPMMServerNode bool `json:"is_pmm_server_node,omitempty"`
 
-	// The MongoDB versions, as major.minor and oldest first, that Operations installs onto
-	// this node's OS release. Empty when it installs none there, the release is not known,
-	// or PMM could not read the supported releases; automation_blocked_reasons says which.
+	// The MongoDB versions, as major.minor and oldest first, that Operations installs on this node's
+	// OS release; when empty, automation_blocked_reasons says why.
 	SupportedMongodbVersions []string `json:"supported_mongodb_versions"`
 
 	// executor
@@ -888,13 +856,8 @@ func (o *GetInventoryHostOKBodyHost) UnmarshalBinary(b []byte) error {
 }
 
 /*
-GetInventoryHostOKBodyHostExecutor InventoryExecutor reports whether PMM Extensions can run anything on a host.
-//
-// Three flags rather than one, because "orphaned" hid three different problems with
-// three different fixes: never onboarded (registered false), onboarded and down
-// (reachable false), and up with a broken raw_exec driver (driver_healthy false). This
-// is PMM Extensions' own knowledge rather than probe output, so it is filled in for every host
-// on every sweep, including hosts no probe reached.
+GetInventoryHostOKBodyHostExecutor InventoryExecutor reports whether PMM Extensions can run anything on a host, set on every host
+// whether or not a probe reached it.
 swagger:model GetInventoryHostOKBodyHostExecutor
 */
 type GetInventoryHostOKBodyHostExecutor struct {
@@ -940,13 +903,7 @@ func (o *GetInventoryHostOKBodyHostExecutor) UnmarshalBinary(b []byte) error {
 }
 
 /*
-GetInventoryHostOKBodyHostFreshness InventoryFreshness says how current the rest of a row is, and how it is failing.
-//
-// Carried on hosts and services alike because the estate is upserted rather than
-// rebuilt: a row keeps what it last reported, so every attribute is only meaningful
-// beside the time it was collected. `failing_since` is the *first* failure after the
-// last success, which is what makes "failing for three days" expressible rather than
-// only "failed a minute ago".
+GetInventoryHostOKBodyHostFreshness InventoryFreshness says how current a host or service row is, and since when it has been failing.
 swagger:model GetInventoryHostOKBodyHostFreshness
 */
 type GetInventoryHostOKBodyHostFreshness struct {
@@ -958,12 +915,11 @@ type GetInventoryHostOKBodyHostFreshness struct {
 	// Format: date-time
 	LastAttemptAt strfmt.DateTime `json:"last_attempt_at,omitempty"`
 
-	// When it last answered. Unset means it never has, which is different from having
-	// answered nothing.
+	// When it last answered, unset if it never has.
 	// Format: date-time
 	LastSuccessAt strfmt.DateTime `json:"last_success_at,omitempty"`
 
-	// The first failure after the last success. Unset means it is not failing.
+	// The first failure after the last success, unset when it is not failing.
 	// Format: date-time
 	FailingSince strfmt.DateTime `json:"failing_since,omitempty"`
 
@@ -973,17 +929,11 @@ type GetInventoryHostOKBodyHostFreshness struct {
 	// The most recent failure detail.
 	LastError *string `json:"last_error,omitempty"`
 
-	// What kind of failure last_error is, so a reader can be told what to do about it
-	// without parsing the message. Unset while healthy, and for a failure recorded
-	// before the code existed. One of: dispatch_rejected, not_started, timed_out,
-	// blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
-	// database_unreachable, database_auth_failed, database_error, unknown. A string
-	// rather than an enum so PMM Extensions can add a kind without a proto change;
-	// treat an unrecognised value as unknown.
+	// The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;
+	// treat an unrecognized value as unknown.
 	LastErrorCode *string `json:"last_error_code,omitempty"`
 
-	// The PMM Extensions scan run that last attempted this entity, so a page stating
-	// its failure can link to the run that produced it. Unset until a run has.
+	// The PMM Extensions scan run that last attempted this entity, unset until one has.
 	LastRunID *string `json:"last_run_id,omitempty"`
 }
 
@@ -1085,18 +1035,12 @@ func (o *GetInventoryHostOKBodyHostFreshness) UnmarshalBinary(b []byte) error {
 }
 
 /*
-GetInventoryHostOKBodyHostServicesItems0 InventoryService is one MongoDB service OM has probed, or tried to.
-//
-// The typed fields are the ones a table sorts by; `observed` carries the whole
-// document besides. That split is deliberate: the app stores observations as JSON so
-// that collecting a new attribute is a payload change rather than a schema change, and
-// enumerating every attribute here would put that coupling straight back. A new
-// attribute appears in `observed` the day it is collected and is promoted to a field
-// of its own only when something wants to sort by it.
+GetInventoryHostOKBodyHostServicesItems0 InventoryService is one MongoDB service OM has probed, or tried to, with the full observation
+// in `observed`.
 swagger:model GetInventoryHostOKBodyHostServicesItems0
 */
 type GetInventoryHostOKBodyHostServicesItems0 struct {
-	// PMM's service ID. The join key against the topology document.
+	// PMM's service ID, the join key against the topology document.
 	ServiceID string `json:"service_id,omitempty"`
 
 	// The node it runs on, as PMM's node ID.
@@ -1111,9 +1055,8 @@ type GetInventoryHostOKBodyHostServicesItems0 struct {
 	// PRIMARY, SECONDARY, ARBITER, or unset.
 	Role *string `json:"role,omitempty"`
 
-	// The MongoDB binary installed on the node, which is not necessarily the one
-	// running. Divergence from running_version is the upgraded-but-not-restarted case,
-	// and no metric anywhere carries it.
+	// The installed MongoDB version, which differs from running_version after an upgrade without a
+	// restart.
 	InstalledVersion *string `json:"installed_version,omitempty"`
 
 	// The version the running server reports.
@@ -1128,7 +1071,7 @@ type GetInventoryHostOKBodyHostServicesItems0 struct {
 	// What the last probe of this service concluded, in the payload's own words.
 	ProbeStatus *string `json:"probe_status,omitempty"`
 
-	// Whether a server was found running. Unset where no probe has looked.
+	// Whether a server was found running, unset where no probe has looked.
 	ServerRunning *bool `json:"server_running,omitempty"`
 
 	// How long it has been up, seconds.
@@ -1238,13 +1181,7 @@ func (o *GetInventoryHostOKBodyHostServicesItems0) UnmarshalBinary(b []byte) err
 }
 
 /*
-GetInventoryHostOKBodyHostServicesItems0Freshness InventoryFreshness says how current the rest of a row is, and how it is failing.
-//
-// Carried on hosts and services alike because the estate is upserted rather than
-// rebuilt: a row keeps what it last reported, so every attribute is only meaningful
-// beside the time it was collected. `failing_since` is the *first* failure after the
-// last success, which is what makes "failing for three days" expressible rather than
-// only "failed a minute ago".
+GetInventoryHostOKBodyHostServicesItems0Freshness InventoryFreshness says how current a host or service row is, and since when it has been failing.
 swagger:model GetInventoryHostOKBodyHostServicesItems0Freshness
 */
 type GetInventoryHostOKBodyHostServicesItems0Freshness struct {
@@ -1256,12 +1193,11 @@ type GetInventoryHostOKBodyHostServicesItems0Freshness struct {
 	// Format: date-time
 	LastAttemptAt strfmt.DateTime `json:"last_attempt_at,omitempty"`
 
-	// When it last answered. Unset means it never has, which is different from having
-	// answered nothing.
+	// When it last answered, unset if it never has.
 	// Format: date-time
 	LastSuccessAt strfmt.DateTime `json:"last_success_at,omitempty"`
 
-	// The first failure after the last success. Unset means it is not failing.
+	// The first failure after the last success, unset when it is not failing.
 	// Format: date-time
 	FailingSince strfmt.DateTime `json:"failing_since,omitempty"`
 
@@ -1271,17 +1207,11 @@ type GetInventoryHostOKBodyHostServicesItems0Freshness struct {
 	// The most recent failure detail.
 	LastError *string `json:"last_error,omitempty"`
 
-	// What kind of failure last_error is, so a reader can be told what to do about it
-	// without parsing the message. Unset while healthy, and for a failure recorded
-	// before the code existed. One of: dispatch_rejected, not_started, timed_out,
-	// blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
-	// database_unreachable, database_auth_failed, database_error, unknown. A string
-	// rather than an enum so PMM Extensions can add a kind without a proto change;
-	// treat an unrecognised value as unknown.
+	// The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;
+	// treat an unrecognized value as unknown.
 	LastErrorCode *string `json:"last_error_code,omitempty"`
 
-	// The PMM Extensions scan run that last attempted this entity, so a page stating
-	// its failure can link to the run that produced it. Unset until a run has.
+	// The PMM Extensions scan run that last attempted this entity, unset until one has.
 	LastRunID *string `json:"last_run_id,omitempty"`
 }
 
@@ -1383,11 +1313,8 @@ func (o *GetInventoryHostOKBodyHostServicesItems0Freshness) UnmarshalBinary(b []
 }
 
 /*
-GetInventoryHostOKBodyHostUnregisteredMongodsItems0 UnregisteredMongod is a mongod found running that PMM has no service for.
-//
-// Most often an arbiter that was not added to PMM, which nothing else in OM would
-// report at all. Also what stands in the way of installing anything over a port that
-// is already taken.
+GetInventoryHostOKBodyHostUnregisteredMongodsItems0 UnregisteredMongod is a running mongod that PMM has no service for, most often an arbiter not
+// added to PMM.
 swagger:model GetInventoryHostOKBodyHostUnregisteredMongodsItems0
 */
 type GetInventoryHostOKBodyHostUnregisteredMongodsItems0 struct {
