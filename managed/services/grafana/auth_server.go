@@ -85,6 +85,11 @@ var rules = map[string]role{
 	"/advisors.v1.AdvisorService/DeleteAdvisorCheck": admin,
 	"/advisors.v1.AdvisorService/TestAdvisorCheck":   admin,
 
+	// pt-summary output describes the host. The pt-*-summary service actions share
+	// StartServiceAction with the QAN ones, so the actions server checks their role.
+	"/actions.v1.ActionsService/StartPTSummaryAction": editor,
+	"/v1/actions:startNodeAction":                     editor,
+
 	"/v1/alerting":                    viewer,
 	"/v1/alerting/rules":              editor,
 	"/v1/alerting/thresholds":         admin,
