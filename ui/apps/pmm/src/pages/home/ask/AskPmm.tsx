@@ -13,7 +13,8 @@ import { formatWrittenAt, isCompleteView } from '../home.utils';
 import { ShareDialog } from '../share/ShareDialog';
 import { ViewRenderer } from '../view/ViewRenderer';
 import { PromptBox } from './PromptBox';
-import { StreamSteps } from './StreamSteps';
+import { StepList } from './StepList';
+import { stepTitles } from './steps';
 import { useAssistantStream } from './useAssistantStream';
 
 export interface AskRequest {
@@ -117,7 +118,12 @@ export const AskPmm: FC<AskPmmProps> = ({
         onSubmit={submit}
       />
       {(running || steps.length > 0) && (
-        <StreamSteps steps={steps} running={running} onStop={stop} />
+        <StepList
+          steps={steps}
+          titles={stepTitles(view?.blocks)}
+          running={running}
+          onStop={stop}
+        />
       )}
       {view && (
         <Stack spacing={1}>

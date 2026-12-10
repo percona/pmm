@@ -13,7 +13,8 @@ import {
 } from 'hooks/api/useHome';
 import { Pin, TimeWindow } from 'types/home.types';
 import { PromptBox } from '../ask/PromptBox';
-import { StreamSteps } from '../ask/StreamSteps';
+import { StepList } from '../ask/StepList';
+import { stepTitles } from '../ask/steps';
 import { useAssistantStream } from '../ask/useAssistantStream';
 import { formatWrittenAt, isCompleteView } from '../home.utils';
 import { ShareDialog } from '../share/ShareDialog';
@@ -95,8 +96,9 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
                 />
               )}
               {(running || stream.steps.length > 0) && (
-                <StreamSteps
+                <StepList
                   steps={stream.steps}
+                  titles={stepTitles(stream.view?.blocks)}
                   running={running}
                   onStop={stream.stop}
                 />
