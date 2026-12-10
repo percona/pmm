@@ -147,12 +147,12 @@ export const FleetEventsCard = ({ rows }: { rows: OmClusterRow[] }) => {
         <CategorySplit byCategory={summary.byCategory} />
         <Stack gap={0.5}>
           {summary.failingMembers > 0 && (
-            <Line color="warning.main">
+            <Line color="error.main">
               {eventsCard.failingMembers(summary.failingMembers)}
             </Line>
           )}
           {summary.pendingRestart > 0 && (
-            <Line color="warning.main">
+            <Line color="error.main">
               {eventsCard.pendingRestart(summary.pendingRestart)}
             </Line>
           )}
