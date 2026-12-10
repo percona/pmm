@@ -218,3 +218,18 @@ export function formatBytes(bytes: number): string {
   const digits = value < 10 && unit > 0 ? 1 : 0;
   return `${value.toFixed(digits)} ${BYTE_UNITS[unit]}`;
 }
+
+/**
+ * Reasons PMM sends as clauses, so it can embed them in a sentence of its own, as
+ * sentences: each capitalized and ended with a period, joined by a space.
+ */
+export function reasonSentences(reasons: string[]): string {
+  return reasons
+    .map((reason) => reason.trim())
+    .filter(Boolean)
+    .map(
+      (reason) =>
+        `${reason[0].toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? '' : '.'}`
+    )
+    .join(' ');
+}

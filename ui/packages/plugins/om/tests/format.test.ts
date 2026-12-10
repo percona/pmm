@@ -24,6 +24,7 @@ import {
   formatBytes,
   formatCompactNumber,
   formatMillis,
+  reasonSentences,
 } from '../src/format';
 
 describe('formatCompactDuration', () => {
@@ -130,5 +131,28 @@ describe('formatMillis', () => {
     [0.185, '0.2 ms'],
   ])('reads %d as %s', (value, expected) => {
     expect(formatMillis(value)).toBe(expected);
+  });
+});
+
+describe('reasonSentences', () => {
+  it('makes each clause a sentence and joins them with a space', () => {
+    expect(
+      reasonSentences([
+        'this node has no automation agent that answers',
+        'PMM has no address for this node',
+      ])
+    ).toBe(
+      'This node has no automation agent that answers. PMM has no address for this node.'
+    );
+  });
+
+  it('adds no second full stop, and drops empty reasons', () => {
+    expect(reasonSentences(['it is done.', '  ', 'is it?'])).toBe(
+      'It is done. Is it?'
+    );
+  });
+
+  it('is empty for no reasons', () => {
+    expect(reasonSentences([])).toBe('');
   });
 });
