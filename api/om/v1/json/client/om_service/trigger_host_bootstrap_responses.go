@@ -192,7 +192,7 @@ type TriggerHostBootstrapBody struct {
 	// PMM's node IDs of the hosts to bootstrap into one replica set, exactly one or three.
 	NodeIds []string `json:"node_ids"`
 
-	// The replica set's name, made of letters, digits, "-" and "_".
+	// The replica set's name, 1 to 64 letters, digits, "-" and "_".
 	ReplicaSetName string `json:"replica_set_name,omitempty"`
 
 	// The MongoDB version to install, e.g. "7.0.8", whose major.minor every node's
@@ -218,15 +218,15 @@ type TriggerHostBootstrapBody struct {
 	// The interface(s) mongod listens on, on every host, e.g. "0.0.0.0".
 	BindIP string `json:"bind_ip,omitempty"`
 
-	// Per-host election settings keyed by node_ids entries, others rejected; a missing host or unset
-	// field gets MongoDB's defaults (priority 1, votes on).
+	// Per-host election settings keyed by node_ids entries, any other key rejected; a missing host or
+	// unset field gets MongoDB's defaults (priority 1, votes on).
 	MemberConfigs map[string]TriggerHostBootstrapParamsBodyMemberConfigsAnon `json:"member_configs,omitempty"`
 
 	// MongoDB administrator to create with the root role; empty creates none.
 	AdminUsername string `json:"admin_username,omitempty"`
 
-	// Administrator's password, valid under SASLprep and requiring admin_username; if empty, PMM
-	// generates one and returns it in generated_admin_password.
+	// Administrator's password, 8 to 128 characters valid under SASLprep; empty with admin_username set
+	// makes PMM generate one into generated_admin_password.
 	AdminPassword string `json:"admin_password,omitempty"`
 }
 
@@ -593,8 +593,8 @@ TriggerHostBootstrapParamsBodyMemberConfigsAnon BootstrapMemberConfig is one hos
 swagger:model TriggerHostBootstrapParamsBodyMemberConfigsAnon
 */
 type TriggerHostBootstrapParamsBodyMemberConfigsAnon struct {
-	// Relative election priority, where 0 means this member can never become primary; unset means
-	// MongoDB's default of 1.
+	// Relative election priority up to 1000, where 0 means this member can never become primary;
+	// unset means MongoDB's default of 1.
 	Priority *int64 `json:"priority,omitempty"`
 
 	// Whether this member votes in elections; unset means MongoDB's default, which is on.

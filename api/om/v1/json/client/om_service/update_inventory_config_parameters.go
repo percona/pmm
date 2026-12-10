@@ -59,8 +59,8 @@ UpdateInventoryConfigParams contains all the parameters to send to the API endpo
 type UpdateInventoryConfigParams struct {
 	/* Values.
 
-	     The fields to change as `{key: value}`, sent as the whole request body; at least one is
-	required, and one invalid field rejects the batch.
+	     The fields to change as `{key: value}`, the whole request body: 1 to 100 fields nested at most
+	10 levels, ENABLED excluded; one invalid field rejects the batch.
 	*/
 	Values any
 

@@ -516,8 +516,8 @@ func (o *GetInventoryServiceOKBody) UnmarshalBinary(b []byte) error {
 }
 
 /*
-GetInventoryServiceOKBodyService InventoryService is one MongoDB service OM has probed, or tried to, with the full observation
-// in `observed`.
+GetInventoryServiceOKBodyService InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full
+// observation in `observed`.
 swagger:model GetInventoryServiceOKBodyService
 */
 type GetInventoryServiceOKBodyService struct {
@@ -688,8 +688,9 @@ type GetInventoryServiceOKBodyServiceFreshness struct {
 	// The most recent failure detail.
 	LastError *string `json:"last_error,omitempty"`
 
-	// The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;
-	// treat an unrecognized value as unknown.
+	// The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,
+	// blocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,
+	// database_auth_failed, database_error or unknown; treat any other value as unknown.
 	LastErrorCode *string `json:"last_error_code,omitempty"`
 
 	// The PMM Extensions scan run that last attempted this entity, unset until one has.

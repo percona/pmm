@@ -414,12 +414,11 @@ func (o *GetBootstrapRunDefaultBodyDetailsItems0) UnmarshalBinary(b []byte) erro
 }
 
 /*
-GetBootstrapRunOKBody GetBootstrapRunResponse is one bootstrap run in full, with in-flight steps reconciled as of this
-// call.
+GetBootstrapRunOKBody GetBootstrapRunResponse is one bootstrap run in full.
 swagger:model GetBootstrapRunOKBody
 */
 type GetBootstrapRunOKBody struct {
-	// run id
+	// The run's ID, as TriggerHostBootstrapResponse.run_id returned it.
 	RunID string `json:"run_id,omitempty"`
 
 	// The run's status: "running", "succeeded", "failed" or "rolled_back".
@@ -431,8 +430,8 @@ type GetBootstrapRunOKBody struct {
 	// The run-level steps, such as rs.initiate and creating PMM's monitoring user.
 	RunSteps []*GetBootstrapRunOKBodyRunStepsItems0 `json:"run_steps"`
 
-	// Set when the run failed outside any single step, e.g. when PMM Extensions rejected the request
-	// before planning.
+	// Why PMM ended the run, e.g. the step that exhausted its retries or a cancellation; unset while
+	// it is running or after it succeeded.
 	Error *string `json:"error,omitempty"`
 
 	// The replica set this run is building.
@@ -457,7 +456,8 @@ type GetBootstrapRunOKBody struct {
 	// as `environment`.
 	Cluster *string `json:"cluster,omitempty"`
 
-	// Whether CancelBootstrapRun asked this run to stop, after which every host is rolled back.
+	// Whether a cancellation was requested, by CancelBootstrapRun or by PMM itself, after which every
+	// host is rolled back.
 	CancelRequested bool `json:"cancel_requested,omitempty"`
 }
 

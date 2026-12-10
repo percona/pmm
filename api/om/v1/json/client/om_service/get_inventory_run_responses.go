@@ -614,7 +614,7 @@ type GetInventoryRunOKBodyEntitiesItems0 struct {
 	// The host-level failure, when its probe failed.
 	Error *string `json:"error,omitempty"`
 
-	// The services on it; empty means none were found.
+	// The services PMM has registered on this host, as this refresh saw them; empty means it has none.
 	Services []*GetInventoryRunOKBodyEntitiesItems0ServicesItems0 `json:"services"`
 
 	// The dispatch's task history ID, for opening the probe's log; unset when the dispatch got none.
@@ -783,7 +783,7 @@ type GetInventoryRunOKBodyEntitiesItems0ServicesItems0 struct {
 	// PMM's service ID, when OM could key one.
 	ServiceID *string `json:"service_id,omitempty"`
 
-	// Its name, so a reader is not left joining UUIDs by hand.
+	// The service's name.
 	ServiceName *string `json:"service_name,omitempty"`
 
 	// Whether the host returned a usable record for it.
@@ -834,9 +834,9 @@ type GetInventoryRunOKBodyRun struct {
 	//  - RUN_STATUS_RUNNING: Still going, which is not a terminal status.
 	//  - RUN_STATUS_SUCCESS: Everything it attempted answered.
 	//  - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
-	//  - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.
-	//  - RUN_STATUS_SKIPPED: Refused without doing any work because another refresh held its hosts; only an inventory
-	// refresh reports it.
+	//  - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.
+	//  - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was
+	// switched off; only an inventory refresh reports it.
 	// Enum: ["RUN_STATUS_UNSPECIFIED","RUN_STATUS_RUNNING","RUN_STATUS_SUCCESS","RUN_STATUS_PARTIAL","RUN_STATUS_FAILED","RUN_STATUS_SKIPPED"]
 	Status *string `json:"status,omitempty"`
 
@@ -1174,7 +1174,7 @@ type GetInventoryRunOKBodyRunFailingNodesItems0 struct {
 	// PMM's node ID.
 	NodeID string `json:"node_id,omitempty"`
 
-	// The node name, empty when the run recorded none.
+	// The node name, or the node ID when the run recorded no name.
 	Name string `json:"name,omitempty"`
 }
 

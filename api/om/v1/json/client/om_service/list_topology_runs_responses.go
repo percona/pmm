@@ -537,9 +537,9 @@ type ListTopologyRunsOKBodyRunsItems0 struct {
 	//  - RUN_STATUS_RUNNING: Still going, which is not a terminal status.
 	//  - RUN_STATUS_SUCCESS: Everything it attempted answered.
 	//  - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
-	//  - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.
-	//  - RUN_STATUS_SKIPPED: Refused without doing any work because another refresh held its hosts; only an inventory
-	// refresh reports it.
+	//  - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.
+	//  - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was
+	// switched off; only an inventory refresh reports it.
 	// Enum: ["RUN_STATUS_UNSPECIFIED","RUN_STATUS_RUNNING","RUN_STATUS_SUCCESS","RUN_STATUS_PARTIAL","RUN_STATUS_FAILED","RUN_STATUS_SKIPPED"]
 	Status *string `json:"status,omitempty"`
 
@@ -987,8 +987,7 @@ type ListTopologyRunsOKBodyRunsItems0SourcesItems0 struct {
 	// How many facts it produced.
 	Facts int32 `json:"facts,omitempty"`
 
-	// Source-specific counters, rendered as strings so a source can report whatever it has
-	// without this contract naming every counter.
+	// Source-specific counters as strings; the keys vary by source.
 	Detail map[string]string `json:"detail,omitempty"`
 }
 

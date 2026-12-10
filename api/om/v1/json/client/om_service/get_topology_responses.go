@@ -767,7 +767,8 @@ GetTopologyOKBodyEnvironmentsItems0ClustersItems0 Cluster is one group of servic
 swagger:model GetTopologyOKBodyEnvironmentsItems0ClustersItems0
 */
 type GetTopologyOKBodyEnvironmentsItems0ClustersItems0 struct {
-	// Cluster label, unset when its services carry none; `id`, not this, tells clusters apart.
+	// The cluster label, else the replication_set label, unset when its services carry neither; `id`,
+	// not this, tells clusters apart.
 	Name *string `json:"name,omitempty"`
 
 	// Its services, ordered by name.
@@ -1259,7 +1260,7 @@ type GetTopologyOKBodySnapshot struct {
 	// Format: date-time
 	ObservedAt strfmt.DateTime `json:"observed_at,omitempty"`
 
-	// Whether the document is older than the staleness grace period, also true with observed_at unset
+	// Whether the newest observation is more than 5 minutes old, also true with observed_at unset
 	// before any collection has completed.
 	Stale bool `json:"stale,omitempty"`
 

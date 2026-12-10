@@ -550,8 +550,7 @@ type GetInventoryConfigOKBodySettingsItems0 struct {
 	// Enum: ["SETTING_RELOAD_UNSPECIFIED","SETTING_RELOAD_HOT","SETTING_RELOAD_NESTED_ONLY","SETTING_RELOAD_NOT_OVERRIDABLE"]
 	Reload *string `json:"reload,omitempty"`
 
-	// Whether an override is in effect, which is how "why is it set to this" is
-	// answerable without also reading the deployment's configuration file.
+	// Whether an override is in effect rather than the deployment's configured value.
 	HasOverride bool `json:"has_override,omitempty"`
 
 	// Whether to hide it behind an "advanced" disclosure.

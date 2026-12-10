@@ -95,7 +95,7 @@ type ClientService interface {
 }
 
 /*
-CancelBootstrapRun cancels a bootstrap run
+CancelBootstrapRun cancels a bootstrap run preview
 
 Asks a running bootstrap run to roll back every host, returning once the request is recorded; idempotent while the run is running.
 */
@@ -185,7 +185,7 @@ func (a *Client) DeleteInventoryConfigOverride(params *DeleteInventoryConfigOver
 /*
 DeleteInventoryHost forgets an inventory host
 
-Removes a host and its services from the inventory, though a host PMM still knows about returns on the next refresh.
+Removes a host and its services from the inventory, e.g. one left behind when its node got a new ID; a host PMM still knows about returns on a full refresh.
 */
 func (a *Client) DeleteInventoryHost(params *DeleteInventoryHostParams, opts ...ClientOption) (*DeleteInventoryHostOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -229,7 +229,7 @@ func (a *Client) DeleteInventoryHost(params *DeleteInventoryHostParams, opts ...
 /*
 DeleteInventoryService forgets an inventory service
 
-Removes one service from the inventory, though a service PMM still knows about returns on the next refresh.
+Removes one service from the inventory, though a service PMM still knows about returns on the next refresh of its host.
 */
 func (a *Client) DeleteInventoryService(params *DeleteInventoryServiceParams, opts ...ClientOption) (*DeleteInventoryServiceOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -271,9 +271,9 @@ func (a *Client) DeleteInventoryService(params *DeleteInventoryServiceParams, op
 }
 
 /*
-GetBootstrapRun gets a bootstrap run s progress
+GetBootstrapRun gets a bootstrap run s progress preview
 
-Returns a bootstrap run's current status and each host's step-by-step progress, for polling a run started by TriggerHostBootstrap.
+Returns a bootstrap run's status and each host's step-by-step progress, with running steps reconciled as of this call, for polling a TriggerHostBootstrap run.
 */
 func (a *Client) GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOption) (*GetBootstrapRunOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -579,7 +579,7 @@ func (a *Client) GetTopologyRun(params *GetTopologyRunParams, opts ...ClientOpti
 }
 
 /*
-ListBootstrapRuns lists bootstrap runs
+ListBootstrapRuns lists bootstrap runs preview
 
 Returns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.
 */
@@ -799,7 +799,7 @@ func (a *Client) ListTopologyRuns(params *ListTopologyRunsParams, opts ...Client
 }
 
 /*
-TriggerHostBootstrap bootstraps one or three hosts
+TriggerHostBootstrap bootstraps one or three hosts preview
 
 Plans installing MongoDB on one or three hosts as one replica set monitored by PMM, and returns once the run is planned.
 */
@@ -845,7 +845,7 @@ func (a *Client) TriggerHostBootstrap(params *TriggerHostBootstrapParams, opts .
 /*
 TriggerInventoryRefresh refreshes the inventory
 
-Dispatches an on-host probe to every host, or only to node_ids, returning once accepted; 409 if another refresh already holds one of them.
+Dispatches an on-host probe to every host with a usable executor, or only to node_ids, returning once accepted; 409 if another refresh holds one of them.
 */
 func (a *Client) TriggerInventoryRefresh(params *TriggerInventoryRefreshParams, opts ...ClientOption) (*TriggerInventoryRefreshOK, error) {
 	// NOTE: parameters are not validated before sending

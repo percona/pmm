@@ -21,7 +21,7 @@
         "tags": [
           "OmService"
         ],
-        "summary": "List bootstrap runs",
+        "summary": "List bootstrap runs (preview)",
         "operationId": "ListBootstrapRuns",
         "parameters": [
           {
@@ -43,10 +43,11 @@
                   "description": "The runs, each in the full shape GetBootstrapRun returns.",
                   "type": "array",
                   "items": {
-                    "description": "GetBootstrapRunResponse is one bootstrap run in full, with in-flight steps reconciled as of this\ncall.",
+                    "description": "GetBootstrapRunResponse is one bootstrap run in full.",
                     "type": "object",
                     "properties": {
                       "run_id": {
+                        "description": "The run's ID, as TriggerHostBootstrapResponse.run_id returned it.",
                         "type": "string",
                         "x-order": 0
                       },
@@ -204,7 +205,7 @@
                         "x-order": 3
                       },
                       "error": {
-                        "description": "Set when the run failed outside any single step, e.g. when PMM Extensions rejected the request\nbefore planning.",
+                        "description": "Why PMM ended the run, e.g. the step that exhausted its retries or a cancellation; unset while\nit is running or after it succeeded.",
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 4
@@ -245,7 +246,7 @@
                         "x-order": 10
                       },
                       "cancel_requested": {
-                        "description": "Whether CancelBootstrapRun asked this run to stop, after which every host is rolled back.",
+                        "description": "Whether a cancellation was requested, by CancelBootstrapRun or by PMM itself, after which every\nhost is rolled back.",
                         "type": "boolean",
                         "x-order": 11
                       }
@@ -292,11 +293,11 @@
     },
     "/v1/om/inventory/bootstrap-runs/{run_id}": {
       "get": {
-        "description": "Returns a bootstrap run's current status and each host's step-by-step progress, for polling a run started by TriggerHostBootstrap.",
+        "description": "Returns a bootstrap run's status and each host's step-by-step progress, with running steps reconciled as of this call, for polling a TriggerHostBootstrap run.",
         "tags": [
           "OmService"
         ],
-        "summary": "Get a bootstrap run's progress",
+        "summary": "Get a bootstrap run's progress (preview)",
         "operationId": "GetBootstrapRun",
         "parameters": [
           {
@@ -311,10 +312,11 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "description": "GetBootstrapRunResponse is one bootstrap run in full, with in-flight steps reconciled as of this\ncall.",
+              "description": "GetBootstrapRunResponse is one bootstrap run in full.",
               "type": "object",
               "properties": {
                 "run_id": {
+                  "description": "The run's ID, as TriggerHostBootstrapResponse.run_id returned it.",
                   "type": "string",
                   "x-order": 0
                 },
@@ -472,7 +474,7 @@
                   "x-order": 3
                 },
                 "error": {
-                  "description": "Set when the run failed outside any single step, e.g. when PMM Extensions rejected the request\nbefore planning.",
+                  "description": "Why PMM ended the run, e.g. the step that exhausted its retries or a cancellation; unset while\nit is running or after it succeeded.",
                   "type": "string",
                   "x-nullable": true,
                   "x-order": 4
@@ -513,7 +515,7 @@
                   "x-order": 10
                 },
                 "cancel_requested": {
-                  "description": "Whether CancelBootstrapRun asked this run to stop, after which every host is rolled back.",
+                  "description": "Whether a cancellation was requested, by CancelBootstrapRun or by PMM itself, after which every\nhost is rolled back.",
                   "type": "boolean",
                   "x-order": 11
                 }
@@ -560,7 +562,7 @@
         "tags": [
           "OmService"
         ],
-        "summary": "Cancel a bootstrap run",
+        "summary": "Cancel a bootstrap run (preview)",
         "operationId": "CancelBootstrapRun",
         "parameters": [
           {
@@ -579,10 +581,11 @@
               "type": "object",
               "properties": {
                 "run": {
-                  "description": "GetBootstrapRunResponse is one bootstrap run in full, with in-flight steps reconciled as of this\ncall.",
+                  "description": "GetBootstrapRunResponse is one bootstrap run in full.",
                   "type": "object",
                   "properties": {
                     "run_id": {
+                      "description": "The run's ID, as TriggerHostBootstrapResponse.run_id returned it.",
                       "type": "string",
                       "x-order": 0
                     },
@@ -740,7 +743,7 @@
                       "x-order": 3
                     },
                     "error": {
-                      "description": "Set when the run failed outside any single step, e.g. when PMM Extensions rejected the request\nbefore planning.",
+                      "description": "Why PMM ended the run, e.g. the step that exhausted its retries or a cancellation; unset while\nit is running or after it succeeded.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 4
@@ -781,7 +784,7 @@
                       "x-order": 10
                     },
                     "cancel_requested": {
-                      "description": "Whether CancelBootstrapRun asked this run to stop, after which every host is rolled back.",
+                      "description": "Whether a cancellation was requested, by CancelBootstrapRun or by PMM itself, after which every\nhost is rolled back.",
                       "type": "boolean",
                       "x-order": 11
                     }
@@ -878,7 +881,7 @@
                         "x-order": 4
                       },
                       "has_override": {
-                        "description": "Whether an override is in effect, which is how \"why is it set to this\" is\nanswerable without also reading the deployment's configuration file.",
+                        "description": "Whether an override is in effect rather than the deployment's configured value.",
                         "type": "boolean",
                         "x-order": 5
                       },
@@ -942,7 +945,7 @@
         "operationId": "UpdateInventoryConfig",
         "parameters": [
           {
-            "description": "The fields to change as `{key: value}`, sent as the whole request body; at least one is\nrequired, and one invalid field rejects the batch.",
+            "description": "The fields to change as `{key: value}`, the whole request body: 1 to 100 fields nested at most\n10 levels, ENABLED excluded; one invalid field rejects the batch.",
             "name": "values",
             "in": "body",
             "required": true,
@@ -996,7 +999,7 @@
                         "x-order": 4
                       },
                       "has_override": {
-                        "description": "Whether an override is in effect, which is how \"why is it set to this\" is\nanswerable without also reading the deployment's configuration file.",
+                        "description": "Whether an override is in effect rather than the deployment's configured value.",
                         "type": "boolean",
                         "x-order": 5
                       },
@@ -1063,7 +1066,7 @@
         "parameters": [
           {
             "type": "string",
-            "description": "The field whose override to remove, putting it back to its deployed value.",
+            "description": "The field whose override to remove, putting it back to its deployed value; ENABLED is refused.",
             "name": "key",
             "in": "path",
             "required": true
@@ -1176,7 +1179,7 @@
                         "x-order": 2
                       },
                       "executor_host": {
-                        "description": "The Nomad client that serves it, unset when nothing can be run there.",
+                        "description": "The Nomad client matched to it by name or address, unset when none matched; executor says\nwhether it can run anything.",
                         "type": "string",
                         "x-nullable": true,
                         "x-order": 3
@@ -1208,7 +1211,7 @@
                             "x-order": 1
                           },
                           "driver_healthy": {
-                            "description": "Whether its raw_exec driver is healthy, which is what a probe actually needs.",
+                            "description": "Whether its raw_exec driver, which runs the probe, is healthy.",
                             "type": "boolean",
                             "x-order": 2
                           },
@@ -1310,7 +1313,7 @@
                             "x-order": 5
                           },
                           "last_error_code": {
-                            "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;\ntreat an unrecognized value as unknown.",
+                            "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 6
@@ -1325,10 +1328,10 @@
                         "x-order": 9
                       },
                       "services": {
-                        "description": "The services on it; empty means none were found.",
+                        "description": "The MongoDB services PMM has registered on this node; empty means it has none.",
                         "type": "array",
                         "items": {
-                          "description": "InventoryService is one MongoDB service OM has probed, or tried to, with the full observation\nin `observed`.",
+                          "description": "InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full\nobservation in `observed`.",
                           "type": "object",
                           "properties": {
                             "service_id": {
@@ -1454,7 +1457,7 @@
                                   "x-order": 5
                                 },
                                 "last_error_code": {
-                                  "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;\ntreat an unrecognized value as unknown.",
+                                  "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
                                   "type": "string",
                                   "x-nullable": true,
                                   "x-order": 6
@@ -1478,7 +1481,7 @@
                         "x-order": 11
                       },
                       "automation_eligible": {
-                        "description": "Whether this host can be provisioned with TriggerHostBootstrap; automation_blocked_reasons\nlists what stops it.",
+                        "description": "Whether every condition for installing onto this host holds, a connected pmm-agent included;\nautomation_blocked_reasons lists each unmet one.",
                         "type": "boolean",
                         "x-order": 12
                       },
@@ -1496,7 +1499,7 @@
                         "x-order": 14
                       },
                       "is_pmm_server_node": {
-                        "description": "Whether this is the node PMM Server itself runs on, which Operations offers no automation\naction for, Forget included.",
+                        "description": "Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses and the\nOperations UI offers no action for.",
                         "type": "boolean",
                         "x-order": 15
                       },
@@ -1594,7 +1597,7 @@
                       "x-order": 2
                     },
                     "executor_host": {
-                      "description": "The Nomad client that serves it, unset when nothing can be run there.",
+                      "description": "The Nomad client matched to it by name or address, unset when none matched; executor says\nwhether it can run anything.",
                       "type": "string",
                       "x-nullable": true,
                       "x-order": 3
@@ -1626,7 +1629,7 @@
                           "x-order": 1
                         },
                         "driver_healthy": {
-                          "description": "Whether its raw_exec driver is healthy, which is what a probe actually needs.",
+                          "description": "Whether its raw_exec driver, which runs the probe, is healthy.",
                           "type": "boolean",
                           "x-order": 2
                         },
@@ -1728,7 +1731,7 @@
                           "x-order": 5
                         },
                         "last_error_code": {
-                          "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;\ntreat an unrecognized value as unknown.",
+                          "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
                           "type": "string",
                           "x-nullable": true,
                           "x-order": 6
@@ -1743,10 +1746,10 @@
                       "x-order": 9
                     },
                     "services": {
-                      "description": "The services on it; empty means none were found.",
+                      "description": "The MongoDB services PMM has registered on this node; empty means it has none.",
                       "type": "array",
                       "items": {
-                        "description": "InventoryService is one MongoDB service OM has probed, or tried to, with the full observation\nin `observed`.",
+                        "description": "InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full\nobservation in `observed`.",
                         "type": "object",
                         "properties": {
                           "service_id": {
@@ -1872,7 +1875,7 @@
                                 "x-order": 5
                               },
                               "last_error_code": {
-                                "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;\ntreat an unrecognized value as unknown.",
+                                "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
                                 "type": "string",
                                 "x-nullable": true,
                                 "x-order": 6
@@ -1896,7 +1899,7 @@
                       "x-order": 11
                     },
                     "automation_eligible": {
-                      "description": "Whether this host can be provisioned with TriggerHostBootstrap; automation_blocked_reasons\nlists what stops it.",
+                      "description": "Whether every condition for installing onto this host holds, a connected pmm-agent included;\nautomation_blocked_reasons lists each unmet one.",
                       "type": "boolean",
                       "x-order": 12
                     },
@@ -1914,7 +1917,7 @@
                       "x-order": 14
                     },
                     "is_pmm_server_node": {
-                      "description": "Whether this is the node PMM Server itself runs on, which Operations offers no automation\naction for, Forget included.",
+                      "description": "Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses and the\nOperations UI offers no action for.",
                       "type": "boolean",
                       "x-order": 15
                     },
@@ -1966,7 +1969,7 @@
         }
       },
       "delete": {
-        "description": "Removes a host and its services from the inventory, though a host PMM still knows about returns on the next refresh.",
+        "description": "Removes a host and its services from the inventory, e.g. one left behind when its node got a new ID; a host PMM still knows about returns on a full refresh.",
         "tags": [
           "OmService"
         ],
@@ -2029,7 +2032,7 @@
         "tags": [
           "OmService"
         ],
-        "summary": "Bootstrap one or three hosts",
+        "summary": "Bootstrap one or three hosts (preview)",
         "operationId": "TriggerHostBootstrap",
         "parameters": [
           {
@@ -2050,7 +2053,7 @@
                   "x-order": 0
                 },
                 "replica_set_name": {
-                  "description": "The replica set's name, made of letters, digits, \"-\" and \"_\".",
+                  "description": "The replica set's name, 1 to 64 letters, digits, \"-\" and \"_\".",
                   "type": "string",
                   "x-order": 1
                 },
@@ -2093,14 +2096,14 @@
                   "x-order": 8
                 },
                 "member_configs": {
-                  "description": "Per-host election settings keyed by node_ids entries, others rejected; a missing host or unset\nfield gets MongoDB's defaults (priority 1, votes on).",
+                  "description": "Per-host election settings keyed by node_ids entries, any other key rejected; a missing host or\nunset field gets MongoDB's defaults (priority 1, votes on).",
                   "type": "object",
                   "additionalProperties": {
                     "description": "BootstrapMemberConfig is one host's replica-set election settings, for\nTriggerHostBootstrapRequest.member_configs.",
                     "type": "object",
                     "properties": {
                       "priority": {
-                        "description": "Relative election priority, where 0 means this member can never become primary; unset means\nMongoDB's default of 1.",
+                        "description": "Relative election priority up to 1000, where 0 means this member can never become primary;\nunset means MongoDB's default of 1.",
                         "type": "integer",
                         "format": "int64",
                         "x-nullable": true,
@@ -2139,7 +2142,7 @@
                   "x-order": 10
                 },
                 "admin_password": {
-                  "description": "Administrator's password, valid under SASLprep and requiring admin_username; if empty, PMM\ngenerates one and returns it in generated_admin_password.",
+                  "description": "Administrator's password, 8 to 128 characters valid under SASLprep; empty with admin_username set\nmakes PMM generate one into generated_admin_password.",
                   "type": "string",
                   "x-order": 11
                 }
@@ -2252,7 +2255,7 @@
                         "x-order": 0
                       },
                       "status": {
-                        "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.\n - RUN_STATUS_SKIPPED: Refused without doing any work because another refresh held its hosts; only an inventory\nrefresh reports it.",
+                        "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
                         "type": "string",
                         "default": "RUN_STATUS_UNSPECIFIED",
                         "enum": [
@@ -2359,7 +2362,7 @@
                               "x-order": 0
                             },
                             "name": {
-                              "description": "The node name, empty when the run recorded none.",
+                              "description": "The node name, or the node ID when the run recorded no name.",
                               "type": "string",
                               "x-order": 1
                             }
@@ -2442,7 +2445,7 @@
                       "x-order": 0
                     },
                     "status": {
-                      "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.\n - RUN_STATUS_SKIPPED: Refused without doing any work because another refresh held its hosts; only an inventory\nrefresh reports it.",
+                      "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
                       "type": "string",
                       "default": "RUN_STATUS_UNSPECIFIED",
                       "enum": [
@@ -2549,7 +2552,7 @@
                             "x-order": 0
                           },
                           "name": {
-                            "description": "The node name, empty when the run recorded none.",
+                            "description": "The node name, or the node ID when the run recorded no name.",
                             "type": "string",
                             "x-order": 1
                           }
@@ -2615,7 +2618,7 @@
                         "x-order": 6
                       },
                       "services": {
-                        "description": "The services on it; empty means none were found.",
+                        "description": "The services PMM has registered on this host, as this refresh saw them; empty means it has none.",
                         "type": "array",
                         "items": {
                           "description": "InventoryRunEntityService is one service on a host, as a refresh saw it.",
@@ -2628,7 +2631,7 @@
                               "x-order": 0
                             },
                             "service_name": {
-                              "description": "Its name, so a reader is not left joining UUIDs by hand.",
+                              "description": "The service's name.",
                               "type": "string",
                               "x-nullable": true,
                               "x-order": 1
@@ -2698,7 +2701,7 @@
     },
     "/v1/om/inventory/runs:trigger": {
       "post": {
-        "description": "Dispatches an on-host probe to every host, or only to node_ids, returning once accepted; 409 if another refresh already holds one of them.",
+        "description": "Dispatches an on-host probe to every host with a usable executor, or only to node_ids, returning once accepted; 409 if another refresh holds one of them.",
         "tags": [
           "OmService"
         ],
@@ -2739,7 +2742,7 @@
                   "x-order": 0
                 },
                 "status": {
-                  "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.\n - RUN_STATUS_SKIPPED: Refused without doing any work because another refresh held its hosts; only an inventory\nrefresh reports it.",
+                  "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
                   "type": "string",
                   "default": "RUN_STATUS_UNSPECIFIED",
                   "enum": [
@@ -2836,7 +2839,7 @@
                   "description": "The services.",
                   "type": "array",
                   "items": {
-                    "description": "InventoryService is one MongoDB service OM has probed, or tried to, with the full observation\nin `observed`.",
+                    "description": "InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full\nobservation in `observed`.",
                     "type": "object",
                     "properties": {
                       "service_id": {
@@ -2962,7 +2965,7 @@
                             "x-order": 5
                           },
                           "last_error_code": {
-                            "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;\ntreat an unrecognized value as unknown.",
+                            "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 6
@@ -3042,7 +3045,7 @@
               "type": "object",
               "properties": {
                 "service": {
-                  "description": "InventoryService is one MongoDB service OM has probed, or tried to, with the full observation\nin `observed`.",
+                  "description": "InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full\nobservation in `observed`.",
                   "type": "object",
                   "properties": {
                     "service_id": {
@@ -3168,7 +3171,7 @@
                           "x-order": 5
                         },
                         "last_error_code": {
-                          "description": "The kind of failure last_error is, e.g. timed_out or database_auth_failed, unset while healthy;\ntreat an unrecognized value as unknown.",
+                          "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
                           "type": "string",
                           "x-nullable": true,
                           "x-order": 6
@@ -3222,7 +3225,7 @@
         }
       },
       "delete": {
-        "description": "Removes one service from the inventory, though a service PMM still knows about returns on the next refresh.",
+        "description": "Removes one service from the inventory, though a service PMM still knows about returns on the next refresh of its host.",
         "tags": [
           "OmService"
         ],
@@ -3311,7 +3314,7 @@
                       "x-order": 1
                     },
                     "stale": {
-                      "description": "Whether the document is older than the staleness grace period, also true with observed_at unset\nbefore any collection has completed.",
+                      "description": "Whether the newest observation is more than 5 minutes old, also true with observed_at unset\nbefore any collection has completed.",
                       "type": "boolean",
                       "x-order": 2
                     },
@@ -3410,7 +3413,7 @@
                           "type": "object",
                           "properties": {
                             "name": {
-                              "description": "Cluster label, unset when its services carry none; `id`, not this, tells clusters apart.",
+                              "description": "The cluster label, else the replication_set label, unset when its services carry neither; `id`,\nnot this, tells clusters apart.",
                               "type": "string",
                               "x-nullable": true,
                               "x-order": 0
@@ -3676,7 +3679,7 @@
                         "x-order": 0
                       },
                       "status": {
-                        "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.\n - RUN_STATUS_SKIPPED: Refused without doing any work because another refresh held its hosts; only an inventory\nrefresh reports it.",
+                        "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
                         "type": "string",
                         "default": "RUN_STATUS_UNSPECIFIED",
                         "enum": [
@@ -3802,7 +3805,7 @@
                               "x-order": 2
                             },
                             "detail": {
-                              "description": "Source-specific counters, rendered as strings so a source can report whatever it has\nwithout this contract naming every counter.",
+                              "description": "Source-specific counters as strings; the keys vary by source.",
                               "type": "object",
                               "additionalProperties": {
                                 "type": "string"
@@ -3888,7 +3891,7 @@
                       "x-order": 0
                     },
                     "status": {
-                      "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.\n - RUN_STATUS_SKIPPED: Refused without doing any work because another refresh held its hosts; only an inventory\nrefresh reports it.",
+                      "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
                       "type": "string",
                       "default": "RUN_STATUS_UNSPECIFIED",
                       "enum": [
@@ -4014,7 +4017,7 @@
                             "x-order": 2
                           },
                           "detail": {
-                            "description": "Source-specific counters, rendered as strings so a source can report whatever it has\nwithout this contract naming every counter.",
+                            "description": "Source-specific counters as strings; the keys vary by source.",
                             "type": "object",
                             "additionalProperties": {
                               "type": "string"
@@ -4098,7 +4101,7 @@
                   "x-order": 0
                 },
                 "status": {
-                  "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.\n - RUN_STATUS_SKIPPED: Refused without doing any work because another refresh held its hosts; only an inventory\nrefresh reports it.",
+                  "description": "RunStatus is how a topology collection run or an inventory refresh ended.\n\n - RUN_STATUS_RUNNING: Still going, which is not a terminal status.\n - RUN_STATUS_SUCCESS: Everything it attempted answered.\n - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.\n - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.\n - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was\nswitched off; only an inventory refresh reports it.",
                   "type": "string",
                   "default": "RUN_STATUS_UNSPECIFIED",
                   "enum": [
