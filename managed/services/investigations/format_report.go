@@ -18,8 +18,10 @@ package investigations
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -194,6 +196,34 @@ func parseRemediationSteps(content string) []string {
 
 var numberPrefixRe = regexp.MustCompile(`^\s*\d+[.)]\s*|^\s*[-*•]\s*`)
 
+var chartBlockRe = regexp.MustCompile("(?ms)^```chart\\b[^\\n]*\\n.*?^```[ \\t]*$")
+
+// addChartSection copies the ```chart blocks of the raw report into a Charts section before the next steps,
+// since the formatter turns the report's Evidence into evidence entries and would drop them.
+func addChartSection(fr *FormattedReport, rawMarkdown string) {
+	charts := chartBlockRe.FindAllString(rawMarkdown, -1)
+	if len(charts) == 0 {
+		return
+	}
+	for _, s := range fr.Sections {
+		if strings.Contains(s.Content, "```chart") {
+			return
+		}
+	}
+	section := Section{Title: "Charts", Type: BlockTypeMarkdown, Content: strings.Join(charts, "\n\n")}
+	pos := len(fr.Sections)
+	for i, s := range fr.Sections {
+		if s.Type == BlockTypeRemediationSteps {
+			pos = i
+			break
+		}
+	}
+	fr.Sections = slices.Insert(fr.Sections, pos, section)
+}
+
+// doubtPhrases mark an observation the report itself leaves open; found in the conclusions they lower confidence.
+var doubtPhrases = []string{"unexplained", "not explained", "not confirmed", "unconfirmed", "cannot be confirmed", "can't be confirmed"}
+
 // ComputeConfidence calculates deterministic confidence from report content.
 func ComputeConfidence(fr FormattedReport) (band string, score int, rationale string) { //nolint:nonamedreturns
 	score = 50
@@ -201,33 +231,61 @@ func ComputeConfidence(fr FormattedReport) (band string, score int, rationale st
 	// Evidence quality (+0..25)
 	evidenceN := min(len(fr.Evidence), 4) //nolint:mnd
 	score += evidenceN * 5                //nolint:mnd
-	if hasAtLeastTwoEvidenceKinds(fr.Evidence) {
+	kinds := evidenceKinds(fr.Evidence)
+	if kinds >= 2 { //nolint:mnd
 		score += 5
 	}
 
 	// Coverage/completeness (+0..15)
-	if strings.TrimSpace(fr.RootCauseSummary) != "" &&
+	complete := strings.TrimSpace(fr.RootCauseSummary) != "" &&
 		strings.TrimSpace(fr.ResolutionSummary) != "" &&
-		strings.TrimSpace(fr.Summary) != "" {
+		strings.TrimSpace(fr.Summary) != ""
+	if complete {
 		score += 10
 	}
-	if len(fr.TimelineEvents) >= 2 && hasTwoValidTimelineEvents(fr.TimelineEvents) {
+	timeline := validTimelineEvents(fr.TimelineEvents)
+	if timeline >= 2 { //nolint:mnd
 		score += 5
 	}
 
-	// Uncertainty penalties (-0..40)
+	summaryWord := "an incomplete"
+	if complete {
+		summaryWord = "a complete"
+	}
+	reasons := []string{fmt.Sprintf("From %d evidence items of %d kinds, %s summary and %d timeline events.",
+		len(fr.Evidence), kinds, summaryWord, timeline)}
+
+	// Uncertainty penalties (-0..60)
 	text := strings.ToLower(fr.Summary + "\n" + fr.SummaryDetailed + "\n" + fr.RootCauseSummary)
 	if strings.Contains(text, "inconclusive") || strings.Contains(text, "unable to determine") {
 		score -= 15
+		reasons = append(reasons, "Lowered because the summary calls the result inconclusive.")
 	}
 	if strings.Contains(text, "possible causes") || strings.Contains(text, "multiple causes") {
 		score -= 10
+		reasons = append(reasons, "Lowered because the summary names several possible causes.")
 	}
 	if len(fr.Evidence) == 0 {
 		score -= 10
 	}
 	if strings.Contains(text, "might be") || strings.Contains(text, "could be") {
 		score -= 5
+		reasons = append(reasons, "Lowered because the summary hedges.")
+	}
+	var conclusions strings.Builder
+	conclusions.WriteString(text)
+	for _, s := range fr.Sections {
+		title := strings.ToLower(s.Title)
+		if strings.Contains(title, "conclusion") || strings.Contains(title, "root cause") {
+			conclusions.WriteString("\n" + strings.ToLower(s.Content))
+		}
+	}
+	for _, p := range doubtPhrases {
+		if strings.Contains(conclusions.String(), p) {
+			score -= 20
+			reasons = append(reasons, "Lowered because the conclusions call something "+p+".")
+			break
+		}
 	}
 
 	if score < 0 {
@@ -245,39 +303,27 @@ func ComputeConfidence(fr FormattedReport) (band string, score int, rationale st
 	default:
 		band = "low"
 	}
-	rationale = "Computed from evidence count/diversity, report completeness, and uncertainty signals."
-	return band, score, rationale
+	return band, score, strings.Join(reasons, " ")
 }
 
-func hasAtLeastTwoEvidenceKinds(e []EvidenceEntry) bool {
+func evidenceKinds(e []EvidenceEntry) int {
 	kinds := map[string]struct{}{}
 	for _, it := range e {
 		k := strings.TrimSpace(it.Kind)
-		if k == "" {
-			continue
-		}
-		kinds[k] = struct{}{}
-		if len(kinds) >= 2 { //nolint:mnd
-			return true
+		if k != "" {
+			kinds[k] = struct{}{}
 		}
 	}
-	return false
+	return len(kinds)
 }
 
-func hasTwoValidTimelineEvents(events []TimelineEvent) bool {
+func validTimelineEvents(events []TimelineEvent) int {
 	valid := 0
 	for _, ev := range events {
-		if strings.TrimSpace(ev.EventTime) == "" {
-			continue
-		}
-		_, err := time.Parse(time.RFC3339, ev.EventTime)
-		if err != nil {
-			continue
-		}
-		valid++
-		if valid >= 2 { //nolint:mnd
-			return true
+		_, err := time.Parse(time.RFC3339, strings.TrimSpace(ev.EventTime))
+		if err == nil {
+			valid++
 		}
 	}
-	return false
+	return valid
 }

@@ -351,6 +351,7 @@ func (h *Handlers) formatChatInvestigation(ctx context.Context, id, transcript s
 	if err != nil {
 		l.Warnf("Format chat investigation: %v", err)
 	} else {
+		addChartSection(report, transcript)
 		h.applyFormattedReport(inv, report, false)
 		inv.Status = "completed"
 	}

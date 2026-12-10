@@ -106,8 +106,7 @@ func (h *Handlers) PostInvestigationChat(w http.ResponseWriter, r *http.Request,
 	ctx := r.Context()
 	client := adre.NewClientFromSettings(settings, adre.ResolveHolmesAPIKey(h.db, h.l))
 	ctxStr := buildInvestigationContext(inv)
-	investigationPrompt := adre.WithKubernetesGuidance(h.db, adre.ResolveChatSystemPrompt(settings, "investigation"))
-	systemWithContext := investigationPrompt + "\n\nCurrent investigation context:\n" + ctxStr
+	systemWithContext := h.investigationSystemPrompt(settings) + "\n\nCurrent investigation context:\n" + ctxStr
 
 	// Build history from existing messages only (oldest first); new user message is sent as Ask.
 	var history []any
@@ -274,12 +273,11 @@ func (h *Handlers) runInvestigationBackground(id string, _ *models.Investigation
 		h.l.Warnf("findSimilar: %v", err)
 	}
 	ctxStr += similarContext(similar)
-	invPrompt := adre.WithKubernetesGuidance(h.db, adre.ResolveChatSystemPrompt(settings, "investigation"))
 	client := adre.NewClientFromSettings(settings, adre.ResolveHolmesAPIKey(h.db, h.l))
 	ask := "Generate the full investigation report for this incident.\n\nContext:\n" + ctxStr
 	chatReq := &adre.ChatRequest{
 		Ask:                    ask,
-		AdditionalSystemPrompt: invPrompt + "\n\nCurrent investigation context:\n" + ctxStr,
+		AdditionalSystemPrompt: h.investigationSystemPrompt(settings) + "\n\nCurrent investigation context:\n" + ctxStr,
 		BehaviorControls:       adre.ResolveBehaviorControlsForInvestigation(settings),
 		Model:                  strings.TrimSpace(settings.Adre.InvestigationModel),
 	}
@@ -331,6 +329,7 @@ func (h *Handlers) runInvestigationBackground(id string, _ *models.Investigation
 	if formatErr == nil { //nolint:nestif
 		report, parseErr := ParseFormattedReport(formattedJSON)
 		if parseErr == nil {
+			addChartSection(report, lastContent)
 			h.applyFormattedReport(inv, report, true)
 		} else {
 			h.l.Warnf("ParseFormattedReport: %v", parseErr)
@@ -373,6 +372,13 @@ func (h *Handlers) runInvestigationBackground(id string, _ *models.Investigation
 	if h.reportNotifier != nil {
 		h.reportNotifier.PostInvestigationReport(ctx, inv)
 	}
+}
+
+// investigationSystemPrompt is the system prompt of an investigation run or its chat; the investigation page shows
+// charts like the Assistant page does.
+func (h *Handlers) investigationSystemPrompt(settings *models.Settings) string {
+	prompt := adre.WithKubernetesGuidance(h.db, adre.ResolveChatSystemPrompt(settings, "investigation"))
+	return strings.TrimRight(prompt, "\n") + "\n\n" + adre.ChartGuidance
 }
 
 // applyFormattedReport stores a formatted report on inv (saved by the caller) and adds its sections

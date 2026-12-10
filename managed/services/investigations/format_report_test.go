@@ -47,3 +47,97 @@ func TestParseRemediationSteps_skipsCodeFences(t *testing.T) {
 		assert.False(t, strings.HasPrefix(s, "```"), "no step should be a code-fence marker: %q", s)
 	}
 }
+
+func TestAddChartSection(t *testing.T) {
+	t.Parallel()
+	const lag = "```chart ds=\"Metrics\" title=\"Replica lag\" from=\"2026-12-10T17:00:00Z\" to=\"2026-12-10T17:30:00Z\" unit=\"s\"\n" +
+		"max by (service_name) (mysql_slave_status_seconds_behind_source)\n" +
+		"```"
+	const commits = "```chart ds=\"ClickHouse\" title=\"Commits\"\n" +
+		"SELECT $__timeInterval(period_start) AS t, SUM(num_queries) FROM pmm.metrics WHERE $__timeFilter(period_start) GROUP BY t ORDER BY t\n" +
+		"```"
+	raw := "## Summary\nLag grew.\n\n## Evidence\n### Lag\n" + lag + "\n\n```sql\nSHOW REPLICA STATUS\\G\n```\n\n" + commits + "\n\n## Recommendations\n1. Fix it."
+
+	t.Run("adds the report's chart blocks before the next steps", func(t *testing.T) {
+		t.Parallel()
+		fr := FormattedReport{Sections: []Section{
+			{Title: "Key Findings", Type: BlockTypeFinding, Content: "Lag grew."},
+			{Title: "Next Steps", Type: BlockTypeRemediationSteps, Content: "1. Fix it."},
+		}}
+		addChartSection(&fr, raw)
+		assert.Equal(t, []Section{
+			{Title: "Key Findings", Type: BlockTypeFinding, Content: "Lag grew."},
+			{Title: "Charts", Type: BlockTypeMarkdown, Content: lag + "\n\n" + commits},
+			{Title: "Next Steps", Type: BlockTypeRemediationSteps, Content: "1. Fix it."},
+		}, fr.Sections)
+	})
+
+	t.Run("appends when there are no next steps", func(t *testing.T) {
+		t.Parallel()
+		fr := FormattedReport{Sections: []Section{{Title: "Key Findings", Type: BlockTypeFinding, Content: "x"}}}
+		addChartSection(&fr, lag)
+		assert.Equal(t, Section{Title: "Charts", Type: BlockTypeMarkdown, Content: lag}, fr.Sections[1])
+	})
+
+	t.Run("leaves a report without charts alone", func(t *testing.T) {
+		t.Parallel()
+		fr := FormattedReport{Sections: []Section{{Title: "Key Findings", Type: BlockTypeFinding, Content: "x"}}}
+		addChartSection(&fr, "## Summary\nNo charts.\n```sql\nSELECT 1\n```")
+		assert.Len(t, fr.Sections, 1)
+	})
+
+	t.Run("does not repeat charts the formatter already kept", func(t *testing.T) {
+		t.Parallel()
+		fr := FormattedReport{Sections: []Section{{Title: "Evidence", Type: BlockTypeMarkdown, Content: lag}}}
+		addChartSection(&fr, raw)
+		assert.Len(t, fr.Sections, 1)
+	})
+}
+
+func TestComputeConfidence(t *testing.T) {
+	t.Parallel()
+	report := func(conclusions string) FormattedReport {
+		return FormattedReport{
+			Summary:           "Replication lag grew after 17:05.",
+			RootCauseSummary:  "Write load on the source outpaces the replica.",
+			ResolutionSummary: "Throttle the load.",
+			Evidence: []EvidenceEntry{
+				{Kind: "metric"}, {Kind: "metric"}, {Kind: "log"}, {Kind: "config"},
+			},
+			TimelineEvents: []TimelineEvent{
+				{EventTime: "2026-12-10T17:05:00Z"}, {EventTime: "2026-12-10T17:20:00Z"},
+			},
+			Sections: []Section{
+				{Title: "Key Findings", Type: BlockTypeFinding, Content: "Lag grew."},
+				{Title: "Conclusions and Possible Root causes", Type: BlockTypeMarkdown, Content: conclusions},
+				{Title: "Limitations", Type: BlockTypeMarkdown, Content: "The cause of the row lock waits is not confirmed."},
+			},
+		}
+	}
+
+	t.Run("a complete report without doubts is high", func(t *testing.T) {
+		t.Parallel()
+		band, score, rationale := ComputeConfidence(report("The write load is the direct cause."))
+		assert.Equal(t, "high", band)
+		assert.Equal(t, 90, score)
+		assert.Equal(t, "From 4 evidence items of 3 kinds, a complete summary and 2 timeline events.", rationale)
+	})
+
+	t.Run("an unexplained observation in the conclusions caps it at medium", func(t *testing.T) {
+		t.Parallel()
+		band, score, rationale := ComputeConfidence(report("The write load is the direct cause. The post-17:20 drop in apply throughput is unexplained."))
+		assert.Equal(t, "medium", band)
+		assert.Equal(t, 70, score)
+		assert.Equal(t, "From 4 evidence items of 3 kinds, a complete summary and 2 timeline events. "+
+			"Lowered because the conclusions call something unexplained.", rationale)
+	})
+
+	t.Run("doubts in the summary count too", func(t *testing.T) {
+		t.Parallel()
+		fr := report("The write load is the direct cause.")
+		fr.RootCauseSummary += " The cause of the slowdown is not confirmed."
+		band, _, rationale := ComputeConfidence(fr)
+		assert.Equal(t, "medium", band)
+		assert.Contains(t, rationale, "Lowered because the conclusions call something not confirmed.")
+	})
+}

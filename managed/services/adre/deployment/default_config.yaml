@@ -711,12 +711,13 @@ toolsets:
             description: "Title words, e.g. MySQL Instance Summary, ProxySQL, HAProxy."
 
   pmm-db-actions:
-    description: "Read-only diagnostics on a monitored database via PMM Actions (EXPLAIN, SHOW CREATE TABLE, SHOW INDEX, SHOW TABLE STATUS)."
+    description: "Read-only diagnostics on a monitored database via PMM Actions (EXPLAIN, SHOW CREATE TABLE, SHOW INDEX, SHOW TABLE STATUS, pt-summary reports)."
     llm_instructions: |
       Slow-query and performance questions: EXPLAIN the 1–3 query patterns that dominate total time (do not skip it), then SHOW CREATE TABLE / SHOW INDEX on the tables they use, and recommend concrete fixes with the full ALTER/CREATE statement. Summarize the output in the reply (access type, key, rows, scan vs index).
       query_id is the pmm.metrics queryid hash (select any(queryid) when grouping by fingerprint) — never fingerprint or example text.
       database: for MySQL only the QAN schema column, and only when it came from pmm.metrics; otherwise omit it — never infer it from table, service or node names.
       PostgreSQL has SHOW actions only and MongoDB none: give the user the EXPLAIN (ANALYZE, BUFFERS) / explain("executionStats") command to run.
+      Settings and state that metrics do not collect (string settings such as binlog_format or sql_mode, the processlist, InnoDB status, plugins, the my.cnf contents): pt_mysql_summary, pt_postgres_summary or pt_mongodb_summary on the service, with match set to a case-insensitive regex of the report lines to keep (match="binlog_format|sql_mode"). The MySQL report is about 18 KB without match.
     tags:
       - core
     transformers:
@@ -727,7 +728,7 @@ toolsets:
             Summarize for an on-call engineer. Preserve UUIDs, alert names, panel ids/titles, and exact SQL/errors when critical. Group healthy items; highlight anomalies and required actions. Be concise.
     tools:
       - name: pmm_db_action
-        description: "Run a read-only PMM Action on a monitored database and return its output. EXPLAIN actions take query_id; SHOW actions take table_name."
+        description: "Run a read-only PMM Action on a monitored database and return its output. EXPLAIN actions take query_id; SHOW actions take table_name; pt_*_summary actions take an optional match regex."
         command: |
           set -euo pipefail
           PMM_URL="${PMM_URL%/}"
@@ -736,14 +737,17 @@ toolsets:
           QID={{ query_id | default('') }}
           TBL={{ table_name | default('') }}
           DBNAME={{ database | default('') }}
+          MATCH={{ match | default('') }}
           [ "$QID" = None ] && QID=
           [ "$TBL" = None ] && TBL=
           [ "$DBNAME" = None ] && DBNAME=
+          [ "$MATCH" = None ] && MATCH=
           case "$ACTION" in
             mysql_explain|mysql_explain_json)
               [ -n "$QID" ] || { echo "Error: query_id (pmm.metrics queryid) is required for $ACTION"; exit 1; } ;;
             mysql_show_create_table|mysql_show_index|mysql_show_table_status|postgres_show_create_table|postgres_show_index)
               [ -n "$TBL" ] || { echo "Error: table_name is required for $ACTION"; exit 1; } ;;
+            pt_mysql_summary|pt_postgres_summary|pt_mongodb_summary) ;;
             *)
               echo "Error: unknown action $ACTION"; exit 1 ;;
           esac
@@ -755,7 +759,7 @@ toolsets:
           RESP=$(curl -s -k -X POST "${PMM_URL}/v1/actions:startServiceAction" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)" -H "Content-Type: application/json" -d "$PAYLOAD")
           AID=$(printf '%s' "$RESP" | jq -r 'to_entries[0].value.action_id? // empty' 2>/dev/null || true)
           [ -n "$AID" ] || { echo "Start failed: $RESP"; exit 1; }
-          for _ in $(seq 1 20); do
+          for _ in $(seq 1 45); do
             sleep 2
             R=$(curl -s -k "${PMM_URL}/v1/actions/${AID}" -H "Authorization: Bearer $(printenv PMM_API_TOKEN)")
             ERR=$(printf '%s' "$R" | jq -r '.error // empty')
@@ -764,6 +768,7 @@ toolsets:
               OUT=$(printf '%s' "$R" | jq -r '.output // empty')
               case "$ACTION" in
                 mysql_explain*) printf '%s' "$OUT" | base64 -d 2>/dev/null || printf '%s\n' "$OUT" ;;
+                pt_*) if [ -n "$MATCH" ]; then printf '%s\n' "$OUT" | grep -iE -- "$MATCH" || echo "No line of the report matches $MATCH"; else printf '%s\n' "$OUT"; fi ;;
                 *) printf '%s\n' "$OUT" ;;
               esac
               exit 0
@@ -773,8 +778,8 @@ toolsets:
           exit 1
         parameters:
           action:
-            description: "mysql_explain | mysql_explain_json (need query_id); mysql_show_create_table | mysql_show_index | mysql_show_table_status | postgres_show_create_table | postgres_show_index (need table_name)."
-            enum: [mysql_explain, mysql_explain_json, mysql_show_create_table, mysql_show_index, mysql_show_table_status, postgres_show_create_table, postgres_show_index]
+            description: "mysql_explain | mysql_explain_json (need query_id); mysql_show_create_table | mysql_show_index | mysql_show_table_status | postgres_show_create_table | postgres_show_index (need table_name); pt_mysql_summary | pt_postgres_summary | pt_mongodb_summary (service only, optional match)."
+            enum: [mysql_explain, mysql_explain_json, mysql_show_create_table, mysql_show_index, mysql_show_table_status, postgres_show_create_table, postgres_show_index, pt_mysql_summary, pt_postgres_summary, pt_mongodb_summary]
           service_id:
             description: "Service UUID from inventory."
           query_id:
@@ -785,6 +790,9 @@ toolsets:
             required: false
           database:
             description: "Database: MySQL = QAN schema column; PostgreSQL = database name. Omit when unknown."
+            required: false
+          match:
+            description: "For pt_*_summary: case-insensitive regex of the report lines to return, e.g. binlog_format|sql_mode."
             required: false
   pmm-nomad:
     enabled: true

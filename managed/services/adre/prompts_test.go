@@ -125,6 +125,28 @@ func TestInvestigationFormatPromptUntouched(t *testing.T) {
 	assert.NotContains(t, InvestigationFormatPrompt, scopeGuardrailMarker, "ScopeGuardrail must not be applied to InvestigationFormatPrompt (would corrupt strict JSON output)")
 }
 
+func TestAccuracyRulesPresentInChatAndInvestigationDefaults(t *testing.T) {
+	t.Parallel()
+	settings := &models.Settings{}
+
+	for _, mode := range []string{"fast", "investigation"} {
+		got := ResolveChatSystemPrompt(settings, mode)
+		assert.Contains(t, got, AccuracyRules, "%s: AccuracyRules missing", mode)
+		assert.Contains(t, got, "pt_mysql_summary", "%s: the summary action for uncollected values is missing", mode)
+		assert.Contains(t, got, "SET PERSIST_ONLY", "%s: the read-only variable rule is missing", mode)
+	}
+	assert.NotContains(t, InvestigationFormatPrompt, AccuracyRules)
+}
+
+func TestInvestigationPromptRequiresChangeCheck(t *testing.T) {
+	t.Parallel()
+
+	got := ResolveChatSystemPrompt(&models.Settings{}, "investigation")
+	assert.Contains(t, got, "Change check (every investigation, before concluding)")
+	assert.Contains(t, got, "DDL and SET/SET PERSIST statements in QAN")
+	assert.NotContains(t, got, "replica lag → primary write burst", "the five-whys example must not presume the cause")
+}
+
 func TestSubstantiveResponseFormatPresentInDefaults(t *testing.T) {
 	t.Parallel()
 	settings := &models.Settings{}
