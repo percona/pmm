@@ -118,9 +118,9 @@ Pass the `--no-encryption` flag to the `pmm-dump` CLI tool to skip the password 
 Datasets created in PMM 3.11.0 or earlier include the passwords of PMM's ClickHouse and VictoriaMetrics databases, and the login token of the user who created the dataset. Anyone who has the dataset can use them. If you shared such a dataset, revoke the credentials:
 {.power-number}
 
-1. Sign out the user who created the dataset.
-2. Rotate the API tokens that this user used.
-3. If PMM Server uses an external ClickHouse or VictoriaMetrics, change their passwords.
+1. Sign out all sessions of the user who created the dataset.
+2. If the dataset was created through the API with a service account token, rotate that token.
+3. If PMM Server uses an external ClickHouse or VictoriaMetrics, or runs in high availability mode, change their passwords and update PMM Server with the new ones.
 
 ## Related topics
 
