@@ -34,6 +34,10 @@ const (
 	defaultRunnerLeaseTTL = 30 * time.Second
 )
 
+// reasonOperationTimedOut is the error code a checking or running operation carries when it is failed
+// for outliving its kind's deadline.
+const reasonOperationTimedOut = "operation_timed_out"
+
 // Runner renews the leader lease each tick and drives every checking and running operation one phase,
 // letting the version and epoch fences, not the loop, keep a deposed leader from acting.
 type Runner struct {
@@ -121,9 +125,54 @@ func (r *Runner) Tick(ctx context.Context) {
 		r.l.WithError(err).Warn("failed to renew leader lease")
 		return
 	}
+	r.failExpired(ctx, epoch)
 	r.driveChecking(ctx)
 	r.driveRunning(ctx, epoch)
 	r.driveCancelling(ctx, epoch)
+}
+
+// failExpired fails every checking or running operation past its deadline, so a kind's deadline is
+// enforced and a stuck operation reaches a terminal state instead of checking or running forever.
+func (r *Runner) failExpired(ctx context.Context, epoch int64) {
+	rows, err := r.db.WithContext(ctx).SelectAllFrom(models.OmOperationTable,
+		"WHERE status IN ('checking', 'running') AND deadline_at IS NOT NULL AND deadline_at < now() ORDER BY created_at")
+	if err != nil {
+		r.l.WithError(err).Warn("failed to list operations past their deadline")
+		return
+	}
+	for _, row := range rows {
+		if ctx.Err() != nil {
+			return
+		}
+		op := row.(*models.OmOperation) //nolint:forcetypeassert
+		timeoutErr := r.failOneExpired(ctx, op, epoch)
+		if timeoutErr != nil {
+			r.l.WithField("operation_id", op.ID).WithError(timeoutErr).Warn("failed to time out an operation past its deadline")
+		}
+	}
+}
+
+// failOneExpired times out one operation: a checking operation fails like a blocking rule, and a
+// running operation fails like a failed step, keeping its locks and raising attention on its cluster.
+func (r *Runner) failOneExpired(ctx context.Context, op *models.OmOperation, epoch int64) error {
+	switch op.Status {
+	case models.OmOperationChecking:
+		_, err := failChecking(ctx, r.db, op, reasonOperationTimedOut)
+		return err
+	case models.OmOperationRunning:
+		return r.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+			if op.ClusterID != nil {
+				return failRunningOperation(tx, op.ID, *op.ClusterID, reasonOperationTimedOut, epoch)
+			}
+			_, err := tx.Exec(
+				"UPDATE om_operations SET status = 'failed', error_code = $1, version = version + 1 "+
+					"WHERE id = $2 AND status = 'running' AND EXISTS (SELECT 1 FROM om_leader_lease WHERE epoch = $3)",
+				reasonOperationTimedOut, op.ID, epoch)
+			return err
+		})
+	default:
+		return nil
+	}
 }
 
 // renewLease takes or renews the leader lease and returns the current epoch.

@@ -50,7 +50,7 @@ func clearOperationFailed(q *reform.Querier, clusterID string) error {
 
 // resumeOperation moves a resumable failed operation back to running (keeping its locks) and clears
 // the operation_failed it raised; a different kind_version is refused and the row stays failed.
-func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation, seenVersion int32) (bool, error) {
+func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation, seenVersion int32, kind OperationKind) (bool, error) {
 	resumed := false
 	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
 		// A failure before the start gate holds no locks, so resume it back to checking to re-acquire
@@ -72,6 +72,13 @@ func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 			return nil
 		}
 		resumed = true
+		// Re-stamp the deadline from now so a resume after a timeout is not re-failed on the next tick
+		// by the deadline sweep reading the old, already-past deadline.
+		_, err = tx.Exec("UPDATE om_operations SET deadline_at = $1 WHERE id = $2",
+			deadlineFromNow(kind.Deadline), op.ID)
+		if err != nil {
+			return err
+		}
 		if target == models.OmOperationChecking {
 			// An explicit resume re-scans the members and judges only on a reading collected after it,
 			// so an agent's elevation fixed since the failure is read afresh, not left over from before;
