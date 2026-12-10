@@ -10,7 +10,7 @@ import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { Page } from 'components/page';
 import { useDeleteView, usePinView, useShare } from 'hooks/api/useHome';
 import { PMM_NEW_NAV_HOME_URL } from 'lib/constants';
-import { ViewRenderer } from '../view/ViewRenderer';
+import { AnswerCard } from '../view/AnswerCard';
 
 const NOT_FOUND = 404;
 
@@ -80,7 +80,7 @@ export const SharedViewPage: FC = () => {
   const { spec, userLogin, isOwner } = share;
   const mutationError = pin.error ?? remove.error;
   const writtenAt = spec.writtenAt ? new Date(spec.writtenAt) : undefined;
-  const banner = [
+  const meta = [
     `Shared by ${userLogin}`,
     `${window.from.toLocaleString()}–${window.to.toLocaleString()}`,
     writtenAt && !Number.isNaN(writtenAt.getTime())
@@ -92,46 +92,47 @@ export const SharedViewPage: FC = () => {
 
   return (
     <Page title="Shared answer" hideTitle>
-      <Stack spacing={2}>
-        <Typography variant="h1">{spec.title}</Typography>
-        <Stack spacing={0.5}>
-          <Typography variant="body2" color="text.secondary">
-            {banner}
-          </Typography>
-          {emptyBlocks.size > 0 && (
-            <Typography variant="body2" color="text.secondary">
+      <AnswerCard
+        view={spec}
+        window={window}
+        shared
+        meta={meta}
+        onEmptyChange={onEmptyChange}
+        banner={
+          emptyBlocks.size > 0 ? (
+            <Alert severity="info">
               {`Some blocks show no data for you. The text was written for ${userLogin}.`}
-            </Typography>
-          )}
-        </Stack>
-        <ViewRenderer
-          view={spec}
-          window={window}
-          shared
-          onEmptyChange={onEmptyChange}
-        />
-        {mutationError && (
-          <Alert severity="error">{mutationError.message}</Alert>
-        )}
-        <Stack direction="row" spacing={1}>
-          <Button
-            variant="contained"
-            disabled={pin.isPending}
-            onClick={() => pin.mutate(spec)}
-          >
-            Pin to my Home
-          </Button>
-          {isOwner && (
+            </Alert>
+          ) : undefined
+        }
+        footer={
+          mutationError ? (
+            <Alert severity="error">{mutationError.message}</Alert>
+          ) : undefined
+        }
+        actions={
+          <Stack direction="row" spacing={1}>
             <Button
-              color="error"
-              disabled={remove.isPending}
-              onClick={() => remove.mutate(id)}
+              size="small"
+              variant="contained"
+              disabled={pin.isPending}
+              onClick={() => pin.mutate(spec)}
             >
-              Delete link
+              Pin to my Home
             </Button>
-          )}
-        </Stack>
-      </Stack>
+            {isOwner && (
+              <Button
+                size="small"
+                color="error"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(id)}
+              >
+                Delete link
+              </Button>
+            )}
+          </Stack>
+        }
+      />
     </Page>
   );
 };

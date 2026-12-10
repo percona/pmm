@@ -36,7 +36,7 @@ vi.mock('../view/ViewRenderer', () => ({
 const spec: View = {
   title: 'Load',
   writtenAt: '2026-01-01T11:58:00Z',
-  blocks: [],
+  blocks: [{ id: 'b1', type: 'text', text: 'hi' }],
   range: '15m',
 };
 const share: Share = {
@@ -125,11 +125,17 @@ describe('SharedViewPage', () => {
       await screen.findByRole('button', { name: 'report empty' })
     );
 
-    expect(
-      await screen.findByText(
-        /Some blocks show no data for you\. The text was written for ana\./
-      )
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Some blocks show no data for you. The text was written for ana.'
+    );
+  });
+
+  it('shows no range chip', async () => {
+    renderPage();
+
+    await screen.findByText(/Shared by ana/);
+    expect(screen.queryByText('Last 15m')).not.toBeInTheDocument();
+    expect(screen.getByText('AI answer')).toBeInTheDocument();
   });
 
   it('pins the shared spec to the Home and goes there', async () => {
