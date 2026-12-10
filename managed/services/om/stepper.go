@@ -245,7 +245,7 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 			continue
 		}
 		done++
-		if !hasBootstrapService(inventoryHost, host.Host, run.Port) {
+		if !hasBootstrapService(s.db.Querier, inventoryHost, host.Host, run.Port) {
 			unconfirmed = append(unconfirmed, inventoryHost.NodeID)
 		}
 	}

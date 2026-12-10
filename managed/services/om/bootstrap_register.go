@@ -36,17 +36,26 @@ func pushMetricsFor(pmmAgentID string) bool {
 	return pmmAgentID != models.PMMServerAgentID
 }
 
-// bootstrapServiceName keys an install's service on its host rather than its replica set name,
-// because service names are unique across PMM and every member shares the replica set name.
+// bootstrapServiceName names an install's service after its host, since every member shares the replica set name.
 func bootstrapServiceName(host string) string {
 	return host + "-mongod"
 }
 
-// hasBootstrapService reports whether the inventory app lists the service an install registers on executorHost.
-func hasBootstrapService(host extensionsHost, executorHost string, port uint32) bool {
+// isBootstrapService reports whether a PMM service is the one an install registers on the node and port.
+func isBootstrapService(service *models.Service, nodeID string, port uint32) bool {
+	return service.NodeID == nodeID && service.ServiceType == models.MongoDBServiceType &&
+		service.Port != nil && uint32(*service.Port) == port
+}
+
+// hasBootstrapService reports whether PMM holds the install's service on the host and the inventory app lists it.
+func hasBootstrapService(q *reform.Querier, host extensionsHost, executorHost string, port uint32) bool {
 	name := bootstrapServiceName(executorHost)
-	return slices.ContainsFunc(host.Services, func(service extensionsService) bool {
-		return service.Name == name && service.Port != nil && int64(*service.Port) == int64(port)
+	service, err := models.FindServiceByName(q, name)
+	if err != nil || !isBootstrapService(service, host.NodeID, port) {
+		return false
+	}
+	return slices.ContainsFunc(host.Services, func(listed extensionsService) bool {
+		return listed.Name == name && listed.Port != nil && int64(*listed.Port) == int64(port)
 	})
 }
 
@@ -94,7 +103,7 @@ func (s *Service) registerBootstrapHost(
 			serviceID = service.ServiceID
 		case err != nil:
 			return fmt.Errorf("failed to look up service %s: %w", name, err)
-		case existing.NodeID != nodeID || existing.ServiceType != models.MongoDBServiceType || pointer.GetUint16(existing.Port) != servicePort:
+		case !isBootstrapService(existing, nodeID, port):
 			endpoint := "port " + strconv.Itoa(int(pointer.GetUint16(existing.Port)))
 			if existing.Port == nil && existing.Socket != nil {
 				endpoint = "socket " + *existing.Socket

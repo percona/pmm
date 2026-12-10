@@ -18,6 +18,7 @@ package om
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -2085,8 +2086,6 @@ func TestTriggerHostBootstrapAdminCredentials(t *testing.T) {
 }
 
 func TestGetBootstrapRun(t *testing.T) {
-	t.Parallel()
-
 	t.Run("projects a run's hosts, rollback steps, and run-level steps", func(t *testing.T) {
 		t.Parallel()
 
@@ -2135,11 +2134,18 @@ func TestGetBootstrapRun(t *testing.T) {
 		assert.Equal(t, "rs_initiate", response.GetRunSteps()[0].GetName())
 	})
 
-	t.Run("confirms monitoring against the inventory app once the run has succeeded", func(t *testing.T) {
-		t.Parallel()
-
-		// The run, then the host list confirmMonitoringLookup fetches once it sees "succeeded". Only n1 lists the
-		// install's own service: n2 lists none yet, n3 someone else's, n4 the install's name on another port.
+	t.Run("confirms monitoring once PMM holds the install's service and the inventory app lists it", func(t *testing.T) {
+		db := storeTestDB(t)
+		nodes := make(map[string]string, 5)
+		for _, host := range []string{"n1", "n2", "n3", "n4", "n5"} {
+			nodes[host], _ = registerTestNode(t, db, host)
+		}
+		for _, host := range []string{"n1", "n2", "n3", "n4"} {
+			addTestService(t, db, models.MongoDBServiceType, nodes[host], host+"-mongod", "rs-orders-prod", new(uint16(27017)))
+		}
+		addTestService(t, db, models.MongoDBServiceType, nodes["n5"], "n5-mongod", "rs-orders-prod", nil)
+		// Only n1 is confirmed: n2's service is not listed yet, n3 lists someone else's, n4 the install's name on
+		// another port, and n5's is socket-only in PMM though PMM Extensions lists it on the default port.
 		stub := newSEPStubSeq(t, http.StatusOK,
 			`{
 				"id": "run-abc",
@@ -2154,17 +2160,20 @@ func TestGetBootstrapRun(t *testing.T) {
 					{"host": "n1", "steps": [], "rollback_steps": [], "finalize_steps": []},
 					{"host": "n2", "steps": [], "rollback_steps": [], "finalize_steps": []},
 					{"host": "n3", "steps": [], "rollback_steps": [], "finalize_steps": []},
-					{"host": "n4", "steps": [], "rollback_steps": [], "finalize_steps": []}
+					{"host": "n4", "steps": [], "rollback_steps": [], "finalize_steps": []},
+					{"host": "n5", "steps": [], "rollback_steps": [], "finalize_steps": []}
 				],
 				"run_steps": []
 			}`,
-			`{"items": [
-				{"node_id": "node-1", "executor_host": "n1", "services": [{"service_id": "s1", "name": "n1-mongod", "port": 27017}]},
-				{"node_id": "node-2", "executor_host": "n2", "services": []},
-				{"node_id": "node-3", "executor_host": "n3", "services": [{"service_id": "s3", "name": "mongo-1", "port": 27017}]},
-				{"node_id": "node-4", "executor_host": "n4", "services": [{"service_id": "s4", "name": "n4-mongod", "port": 27018}]}
-			], "total": 4, "offset": 0, "limit": 200}`)
+			fmt.Sprintf(`{"items": [
+				{"node_id": "%s", "executor_host": "n1", "services": [{"service_id": "s1", "name": "n1-mongod", "port": 27017}]},
+				{"node_id": "%s", "executor_host": "n2", "services": []},
+				{"node_id": "%s", "executor_host": "n3", "services": [{"service_id": "s3", "name": "mongo-1", "port": 27017}]},
+				{"node_id": "%s", "executor_host": "n4", "services": [{"service_id": "s4", "name": "n4-mongod", "port": 27018}]},
+				{"node_id": "%s", "executor_host": "n5", "services": [{"service_id": "s5", "name": "n5-mongod", "port": 27017}]}
+			], "total": 5, "offset": 0, "limit": 200}`, nodes["n1"], nodes["n2"], nodes["n3"], nodes["n4"], nodes["n5"]))
 		svc := stub.service(t)
+		svc.db = db
 
 		response, err := svc.GetBootstrapRun(callerContext(t),
 			&omv1.GetBootstrapRunRequest{RunId: "run-abc"})
@@ -2173,7 +2182,7 @@ func TestGetBootstrapRun(t *testing.T) {
 		require.Len(t, stub.calls, 2)
 		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc", stub.calls[0].path)
 		assert.Equal(t, "/api/apps/om_inventory/hosts", stub.calls[1].path)
-		require.Len(t, response.GetHosts(), 4)
+		require.Len(t, response.GetHosts(), 5)
 		n1Confirm := response.GetHosts()[0].GetFinalizeSteps()[0]
 		assert.Equal(t, "confirm_monitoring", n1Confirm.GetName())
 		assert.Equal(t, "succeeded", n1Confirm.GetStatus())
@@ -2252,11 +2261,10 @@ func TestCancelBootstrapRun(t *testing.T) {
 }
 
 func TestListBootstrapRuns(t *testing.T) {
-	t.Parallel()
-
 	t.Run("projects every run in the same shape GetBootstrapRun answers with", func(t *testing.T) {
-		t.Parallel()
-
+		db := storeTestDB(t)
+		nodeID, _ := registerTestNode(t, db, "n1")
+		addTestService(t, db, models.MongoDBServiceType, nodeID, "n1-mongod", "rs-orders-prod", new(uint16(27017)))
 		stub := newSEPStubSeq(t, http.StatusOK, `[
 			{
 				"id": "run-abc",
@@ -2284,8 +2292,9 @@ func TestListBootstrapRuns(t *testing.T) {
 			}
 		]`,
 			// confirmMonitoringLookup's GET /hosts, fetched because run-abc succeeded.
-			`{"items": [{"node_id": "node-1", "executor_host": "n1", "services": [{"service_id": "s1", "name": "n1-mongod", "port": 27017}]}], "total": 1, "offset": 0, "limit": 200}`)
+			fmt.Sprintf(`{"items": [{"node_id": "%s", "executor_host": "n1", "services": [{"service_id": "s1", "name": "n1-mongod", "port": 27017}]}], "total": 1, "offset": 0, "limit": 200}`, nodeID))
 		svc := stub.service(t)
+		svc.db = db
 
 		response, err := svc.ListBootstrapRuns(callerContext(t), &omv1.ListBootstrapRunsRequest{})
 

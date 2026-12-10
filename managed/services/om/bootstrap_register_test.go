@@ -49,7 +49,7 @@ func registerTestNode(t *testing.T, db *reform.DB, nodeName string) (string, str
 	return node.NodeID, pmmAgent.AgentID
 }
 
-// addTestService registers a service on the node that no install created; a nil port makes it socket-only.
+// addTestService registers a service no install created, socket-only when port is nil.
 func addTestService(t *testing.T, db *reform.DB, serviceType models.ServiceType, nodeID, name, replicaSetName string, port *uint16) {
 	t.Helper()
 	params := &models.AddDBMSServiceParams{
