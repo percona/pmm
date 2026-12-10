@@ -18,18 +18,19 @@
 import type { ReactNode } from 'react';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
-import type { MRT_ColumnDef } from 'material-react-table';
+import type { MRT_ColumnDef, MRT_SortingFn } from 'material-react-table';
 import { Percent } from '../../../components/Metric';
 import { Unavailable } from '../../../components/Unavailable';
 import { formatCompactDuration } from '../../../format';
-import { clusterHealthRank } from '../../../topology';
-import type { OmClusterHealth, OmClusterRow } from '../../../types';
+import type { OmClusterRow } from '../../../types';
 import {
   LAG_ALERT_SECONDS,
   OPLOG_WARN_SECONDS,
 } from '../../FleetClustersTab.constants';
 import { Messages } from '../../FleetClustersTab.messages';
+import type { GroupingColumn } from '../../FleetClustersTab.types';
 import {
+  GROUP_ORDER,
   GROUP_VALUE,
   compareVersionLists,
   describeRoles,
@@ -53,9 +54,17 @@ const withTooltip = (label: string, tooltip: string) => () => (
   </Tooltip>
 );
 
+/** Clusters in GROUP_ORDER; group rows tie unless grouped by this column. */
+const inGroupOrder =
+  (column: GroupingColumn): MRT_SortingFn<OmClusterRow> =>
+  (rowA, rowB) =>
+    rowA.getIsGrouped() && rowA.groupingColumnId !== column
+      ? 0
+      : GROUP_ORDER[column](rowA.original, rowB.original);
+
 export const DEFAULT_COLUMN: Partial<MRT_ColumnDef<OmClusterRow>> = {
   enableGlobalFilter: false,
-  // Group rows tie on every column, so sorting keeps the groups in GROUP_ORDER.
+  // Group rows tie on every column but the grouping one, which sorts in GROUP_ORDER.
   // Not undefined: sortUndefined orders two undefined values instead of tying them.
   aggregationFn: () => 0,
   // The group header names the group; its row repeats it nowhere else.
@@ -82,12 +91,12 @@ export const CLUSTER_COLUMNS: MRT_ColumnDef<OmClusterRow>[] = [
       original.cluster_name ?? <Unavailable reason="not_applicable" />,
   },
   {
-    // The raw type, which sorts as its label does.
     accessorFn: GROUP_VALUE.type,
     id: 'type',
     header: columns.type,
     size: 120,
     filterFn: filterBy('type'),
+    sortingFn: inGroupOrder('type'),
     Cell: ({ row: { original } }) => <ClusterTypeCell cluster={original} />,
   },
   {
@@ -107,6 +116,7 @@ export const CLUSTER_COLUMNS: MRT_ColumnDef<OmClusterRow>[] = [
     header: columns.environment,
     size: 200,
     filterFn: filterBy('env_name'),
+    sortingFn: inGroupOrder('env_name'),
     Cell: ({ row: { original } }) => environmentLabel(original),
   },
   {
@@ -115,9 +125,7 @@ export const CLUSTER_COLUMNS: MRT_ColumnDef<OmClusterRow>[] = [
     size: 170,
     filterFn: filterBy('health'),
     // Worst first ascending
-    sortingFn: (a, b, columnId) =>
-      clusterHealthRank(a.getValue<OmClusterHealth>(columnId)) -
-      clusterHealthRank(b.getValue<OmClusterHealth>(columnId)),
+    sortingFn: inGroupOrder('health'),
     Cell: ({ row: { original } }) => <ClusterHealthCell cluster={original} />,
   },
   {

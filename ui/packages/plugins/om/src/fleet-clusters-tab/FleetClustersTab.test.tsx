@@ -1213,7 +1213,7 @@ describe('FleetClustersTab', () => {
       ).toEqual(['older', 'newer']);
     });
 
-    it.each(['Members', 'Version', 'Last seen'])(
+    it.each(['Members', 'Version', 'Last seen', 'Environment'])(
       'keeps the groups in order when sorted by %s',
       (column) => {
         // The unassigned group sorts first on any per-group sum or first cluster.
@@ -1270,6 +1270,33 @@ describe('FleetClustersTab', () => {
         ]);
       }
     );
+
+    it('keeps the type groups in order when grouped and sorted by Type', () => {
+      // As raw values, replica set sorts before sharded.
+      useOmTopology.mockReturnValue({
+        data: topology([
+          {
+            env_name: 'production',
+            clusters: [
+              cluster({ name: 'replica' }),
+              cluster({ name: 'sharded', type: 'CLUSTER_TYPE_SHARDED' }),
+            ],
+          },
+        ]),
+        isPending: false,
+        isError: false,
+      });
+      renderPage();
+      groupBy('Type');
+
+      fireEvent.click(
+        within(screen.getByRole('columnheader', { name: /^Type/ })).getByText(
+          'Type'
+        )
+      );
+
+      expect(groupSummaries()).toEqual(['Sharded: 1', 'Replica set: 1']);
+    });
 
     it('sorts Members by the share of members up, clusters with none first', () => {
       const members = (name: string, up: number, total: number) =>
