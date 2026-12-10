@@ -434,6 +434,7 @@ describe('NavigationProvider AI entries', () => {
       childIds(renderNavTree(TEST_USER_ADMIN), 'ai-agents-section')
     ).toEqual([
       'ai-agents-overview',
+      'ai-agent-runs',
       'ai-agent-details',
       'ai-agent-sql',
       'ai-agent-llm',
@@ -443,11 +444,12 @@ describe('NavigationProvider AI entries', () => {
   });
 
   it.each([TEST_USER_EDITOR, TEST_USER_VIEWER])(
-    'shows only the dashboards to $orgRole',
+    'leaves the control page out for $orgRole',
     (user) => {
-      expect(childIds(renderNavTree(user), 'ai-agents-section')).not.toContain(
-        'ai-agents'
-      );
+      const ids = childIds(renderNavTree(user), 'ai-agents-section');
+
+      expect(ids).not.toContain('ai-agents');
+      expect(ids).toContain('ai-agent-runs');
     }
   );
 
@@ -455,6 +457,12 @@ describe('NavigationProvider AI entries', () => {
     ['assistant', 'ai', PMM_ASSISTANT_PATH],
     ['investigations', 'ai', `${PMM_NEW_NAV_PATH}/investigations/abc`],
     ['ai-agents', 'ai-agents-section', `${PMM_AI_AGENTS_PATH}/approvals`],
+    ['ai-agent-runs', 'ai-agents-section', `${PMM_AI_AGENTS_PATH}/runs`],
+    [
+      'ai-agent-runs',
+      'ai-agents-section',
+      `${PMM_AI_AGENTS_PATH}/runs/0af7651916cd43dd8448eb211c80319c`,
+    ],
   ])('marks %s active inside %s for %s', (childId, sectionId, path) => {
     const navTree = renderNavTree(TEST_USER_ADMIN, {
       initialEntries: [path],

@@ -53,6 +53,8 @@ import { AdvisorScheduler } from 'pages/advisors/scheduler';
 import { AlertsPage } from 'pages/alerting/status';
 import { LogsPage } from 'pages/logs/LogsPage';
 import { AiAgentsPage } from 'pages/ai-agents/AiAgentsPage';
+import { AgentRunPage } from 'pages/ai-agents/runs/AgentRunPage';
+import { AgentRunsPage } from 'pages/ai-agents/runs/AgentRunsPage';
 import { AtwApp } from '@pmm-extensions/plugins-atw';
 import { OmApp } from '@pmm/plugins-om';
 import { OmPage } from 'om/OmPage';
@@ -161,6 +163,14 @@ const router = createBrowserRouter(
             {
               path: 'logs/:tab?',
               element: <LogsPage />,
+            },
+            {
+              path: 'ai-agents/runs',
+              element: <AgentRunsPage />,
+            },
+            {
+              path: 'ai-agents/runs/:traceId',
+              element: <AgentRunPage />,
             },
             {
               path: 'ai-agents/:tab?',

@@ -246,6 +246,15 @@ describe('addAiAgents', () => {
     expect(childIds(section).at(-1)).toBe('ai-agents');
   });
 
+  it('lists agent runs right after the overview, for everyone', () => {
+    for (const user of [TEST_USER_ADMIN, TEST_USER_VIEWER]) {
+      expect(childIds(addAiAgents(user)).slice(0, 2)).toEqual([
+        'ai-agents-overview',
+        'ai-agent-runs',
+      ]);
+    }
+  });
+
   it.each([TEST_USER_EDITOR, TEST_USER_VIEWER])(
     'leaves the control page out for $orgRole',
     (user) => {

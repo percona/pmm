@@ -26,6 +26,11 @@ export const PMM_LOGS_PATH = `${PMM_NEW_NAV_PATH}/logs`;
 export const PMM_ASSISTANT_CONFIG_PATH = `${PMM_NEW_NAV_PATH}/configuration/assistant`;
 export const PMM_ASSISTANT_CONFIG_URL = `/pmm-ui${PMM_ASSISTANT_CONFIG_PATH}/configuration`;
 export const PMM_AI_AGENTS_PATH = `${PMM_NEW_NAV_PATH}/ai-agents`;
+export const PMM_AI_AGENT_RUNS_PATH = `${PMM_AI_AGENTS_PATH}/runs`;
+export const agentRunUrl = (traceId: string) =>
+  `${PMM_AI_AGENT_RUNS_PATH}/${encodeURIComponent(traceId)}`;
+export const agentTraceDashboardUrl = (traceId: string) =>
+  `${PMM_NEW_NAV_GRAFANA_PATH}/d/ai-agent-trace/agent-trace?var-trace_id=${encodeURIComponent(traceId)}`;
 // The AI agent governance side-car, proxied by nginx.
 export const AI_GOVERNANCE_API_URL = '/v1/ai-agents/';
 // A Claude Code agent sends usage metrics, not task traces, so its dashboard is Coding agents.

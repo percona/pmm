@@ -1,5 +1,6 @@
 import {
   PMM_AI_AGENTS_PATH,
+  PMM_AI_AGENT_RUNS_PATH,
   PMM_ASSISTANT_CONFIG_PATH,
   PMM_ASSISTANT_PATH,
   PMM_LOGS_PATH,
@@ -548,6 +549,12 @@ export const NAV_AI_AGENTS_SECTION: NavItem = {
       icon: PageviewOutlined,
       text: 'Agent overview',
       url: `${PMM_NEW_NAV_GRAFANA_PATH}/d/ai-agents-overview`,
+    },
+    {
+      id: 'ai-agent-runs',
+      text: 'Agent runs',
+      url: PMM_AI_AGENT_RUNS_PATH,
+      matches: [PMM_AI_AGENT_RUNS_PATH, `${PMM_AI_AGENT_RUNS_PATH}/*`],
     },
     {
       id: 'ai-agent-details',
