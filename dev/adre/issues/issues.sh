@@ -7,7 +7,7 @@ set -uo pipefail
 MYSQL_PRIMARY=${MYSQL_PRIMARY:-ps_pmm_replication_8_4_1}
 MYSQL_REPLICA=${MYSQL_REPLICA:-ps_pmm_replication_8_4_2}
 PG=${PG:-pdpgsql_pmm_17_1}
-PG_UNIT=${PG_UNIT:-postgresql@17-main}
+PG_UNIT=${PG_UNIT:-postgresql-17}
 MONGOS=${MONGOS:-mongos}
 MONGO_ROOT=${MONGO_ROOT:-root:root}
 # MySQL installed on the VM itself and run by systemd, for incidents that stop the server.
