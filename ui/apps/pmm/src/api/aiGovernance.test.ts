@@ -43,6 +43,7 @@ describe('aiGovernance API', () => {
         permissions: ['explain'],
         pendingApprovals: 2,
         hasLlmKey: true,
+        harness: null,
         identity: null,
       },
     ]);

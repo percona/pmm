@@ -1,10 +1,12 @@
 import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Chip, Table, type MRT_ColumnDef } from '@percona/peak-ui';
 import { useObservedAgents } from 'hooks/api/useAiGovernance';
-import { aiAgentDetailsUrl } from 'lib/constants';
+import { aiAgentDashboardUrl } from 'lib/constants';
 import { type FC, useMemo, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import type { AgentHarness, ObservedAgent } from 'types/aiGovernance.types';
 import { Messages } from '../AiAgentsPage.messages';
 import { formatTime } from '../aiAgents.utils';
@@ -24,14 +26,17 @@ export const ObservedAgents: FC = () => {
         accessorKey: 'name',
         header: Messages.observed.columns.name,
         Cell: ({ row: { original } }) => (
-          <Typography
-            component="a"
-            href={aiAgentDetailsUrl(original.name)}
+          <Link
+            component={RouterLink}
+            to={aiAgentDashboardUrl(
+              original.name,
+              original.kinds.includes('Claude Code')
+            )}
             variant="body2"
-            sx={{ fontWeight: 600, color: 'primary.main' }}
+            sx={{ fontWeight: 600 }}
           >
             {original.name}
-          </Typography>
+          </Link>
         ),
       },
       {

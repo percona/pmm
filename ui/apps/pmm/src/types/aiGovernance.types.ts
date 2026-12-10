@@ -12,6 +12,8 @@ export interface GovernedAgent {
   permissions: string[];
   pendingApprovals: number;
   hasLlmKey: boolean;
+  /** What the agent was added as, such as claude-code; null when it was not added through PMM's setup. */
+  harness: string | null;
   /** The verified workload identity the agent last got gateway access with; null when it never used one. */
   identity: AgentIdentity | null;
 }

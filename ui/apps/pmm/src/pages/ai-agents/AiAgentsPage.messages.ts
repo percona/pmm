@@ -1,6 +1,5 @@
 export const Messages = {
   title: 'AI Agents',
-  dashboards: 'Grafana dashboards:',
   tabs: {
     agents: 'Agents',
     approvals: 'Approvals',

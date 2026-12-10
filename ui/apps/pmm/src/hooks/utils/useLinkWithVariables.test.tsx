@@ -123,6 +123,25 @@ describe('useLinkWithVariables', () => {
     expect(result.current).toBe('/extensions/task-manager');
   });
 
+  it('should not take a page whose path is part of the dashboard uid for that dashboard', async () => {
+    const OVERVIEW = '/graph/d/ai-agents-overview';
+    vi.mocked(messenger.sendMessageWithResult).mockResolvedValue({
+      url: '/d/ai-agents-overview/agent-overview?from=now-30m&to=now',
+    });
+    const { result } = renderHook(() => useLinkWithVariables(OVERVIEW), {
+      wrapper: ({ children }) =>
+        wrapWithRouter(wrapWithGrafana(children, { grafanaReady: true }), {
+          initialEntries: ['/ai-agents'],
+        }),
+    });
+
+    await waitFor(() =>
+      expect(result.current).toBe(
+        '/graph/d/ai-agents-overview/agent-overview?from=now-30m&to=now'
+      )
+    );
+  });
+
   it('should keep the current dashboard expansion when a previous one arrives last', async () => {
     const OTHER = '/graph/d/node-memory/memory-details';
     let resolveFirst: (value: { url: string }) => void = () => {};

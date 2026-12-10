@@ -31,9 +31,10 @@ import {
   useGovernedAgents,
 } from 'hooks/api/useAiGovernance';
 import { useTableUrlState } from 'hooks/utils/useTableUrlState';
-import { aiAgentDetailsUrl } from 'lib/constants';
+import { aiAgentDashboardUrl } from 'lib/constants';
 import { enqueueSnackbar } from 'notistack';
 import { type FC, useCallback, useMemo, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import {
   type AgentChangeResult,
   type GovernedAgent,
@@ -255,7 +256,11 @@ export const AgentsTab: FC = () => {
         Cell: ({ row: { original } }) => (
           <Stack>
             <Link
-              href={aiAgentDetailsUrl(original.name)}
+              component={RouterLink}
+              to={aiAgentDashboardUrl(
+                original.name,
+                original.harness === 'claude-code'
+              )}
               variant="body2"
               sx={{ fontWeight: 600 }}
               data-testid={`ai-agent-details-${original.name}`}

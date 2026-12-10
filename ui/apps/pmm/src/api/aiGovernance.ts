@@ -33,6 +33,7 @@ interface RawAgent {
   permissions?: string[];
   pending_approvals?: number;
   has_llm_key?: boolean;
+  harness?: string | null;
   identity?: { iss: string; sub: string; last_seen: number } | null;
 }
 
@@ -104,6 +105,7 @@ const toAgent = (a: RawAgent): GovernedAgent => ({
   permissions: a.permissions ?? [],
   pendingApprovals: a.pending_approvals ?? 0,
   hasLlmKey: !!a.has_llm_key,
+  harness: a.harness ?? null,
   identity: a.identity
     ? {
         iss: a.identity.iss,

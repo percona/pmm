@@ -53,6 +53,7 @@ const AGENTS: GovernedAgent[] = [
     permissions: ['top_queries', 'explain'],
     pendingApprovals: 1,
     hasLlmKey: true,
+    harness: null,
     identity: {
       iss: 'https://agent-platform.example',
       sub: 'shop/agents/sql-analyst',
@@ -68,6 +69,7 @@ const AGENTS: GovernedAgent[] = [
     permissions: [],
     pendingApprovals: 0,
     hasLlmKey: false,
+    harness: null,
     identity: null,
   },
 ];
@@ -354,31 +356,16 @@ describe('AiAgentsPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('links to the Grafana dashboards of the agents', async () => {
+  it('links each agent to its dashboard and leaves navigation to the menu', async () => {
     renderPage();
 
-    expect(
-      await screen.findByRole('link', { name: 'Agent overview' })
-    ).toHaveAttribute('href', '/graph/d/ai-agents-overview');
-    expect(screen.getByRole('link', { name: 'Agent SQL' })).toHaveAttribute(
-      'href',
-      '/graph/d/ai-agent-sql'
-    );
-    expect(screen.getByRole('link', { name: 'Model calls' })).toHaveAttribute(
-      'href',
-      '/graph/d/ai-agent-llm'
-    );
-    expect(screen.getByRole('link', { name: 'Coding agents' })).toHaveAttribute(
-      'href',
-      '/graph/d/claude-code-usage'
-    );
-    // each agent opens its own details dashboard
     expect(
       await screen.findByTestId('ai-agent-details-sql-analyst')
     ).toHaveAttribute(
       'href',
       '/graph/d/ai-agent-details?var-agent=sql-analyst'
     );
+    expect(screen.queryByRole('link', { name: 'Agent overview' })).toBeNull();
   });
 
   it('blocks an agent and reloads the list', async () => {

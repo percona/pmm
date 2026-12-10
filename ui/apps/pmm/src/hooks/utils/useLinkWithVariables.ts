@@ -43,8 +43,8 @@ export const useLinkWithVariables = (url?: string) => {
       return;
     }
 
-    // if it's the current dashboards just update url
-    if (url.includes(location.pathname)) {
+    // if it's the current dashboards just update url; a page path such as /ai-agents can also appear in a dashboard uid
+    if (location.pathname.includes('/d/') && url.includes(location.pathname)) {
       setResolved({ url, link: constructUrl(location) });
     } else if (grafanaReady) {
       // Grafana can answer out of order, so drop an answer for a superseded URL

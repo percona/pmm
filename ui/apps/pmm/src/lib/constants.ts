@@ -28,15 +28,11 @@ export const PMM_ASSISTANT_CONFIG_URL = `/pmm-ui${PMM_ASSISTANT_CONFIG_PATH}/con
 export const PMM_AI_AGENTS_PATH = `${PMM_NEW_NAV_PATH}/ai-agents`;
 // The AI agent governance side-car, proxied by nginx.
 export const AI_GOVERNANCE_API_URL = '/v1/ai-agents/';
-export const AI_AGENTS_DASHBOARDS = [
-  { uid: 'ai-agents-overview', title: 'Agent overview' },
-  { uid: 'ai-agent-details', title: 'Agent details' },
-  { uid: 'ai-agent-sql', title: 'Agent SQL' },
-  { uid: 'ai-agent-llm', title: 'Model calls' },
-  { uid: 'claude-code-usage', title: 'Coding agents' },
-];
-export const aiAgentDetailsUrl = (agent: string) =>
-  `/graph/d/ai-agent-details?var-agent=${encodeURIComponent(agent)}`;
+// A Claude Code agent sends usage metrics, not task traces, so its dashboard is Coding agents.
+export const aiAgentDashboardUrl = (agent: string, claudeCode = false) =>
+  claudeCode
+    ? `${PMM_NEW_NAV_GRAFANA_PATH}/d/claude-code-usage?var-service=${encodeURIComponent(agent)}`
+    : `${PMM_NEW_NAV_GRAFANA_PATH}/d/ai-agent-details?var-agent=${encodeURIComponent(agent)}`;
 export const PMM_HELP_PATH = `${PMM_NEW_NAV_PATH}/help`;
 export const PMM_NEW_NAV_UPDATES_PATH = `${PMM_NEW_NAV_PATH}/updates`;
 export const PMM_SUPPORT_URL = 'https://per.co.na/pmm_documentation';

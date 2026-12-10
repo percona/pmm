@@ -24,6 +24,19 @@ describe('AiAgentsInventory', () => {
         permissions: [],
         pendingApprovals: 0,
         hasLlmKey: true,
+        harness: null,
+        identity: null,
+      },
+      {
+        name: 'team-claude',
+        blocked: false,
+        maxBudget: 5,
+        spend: 0,
+        promptVersion: 'v1',
+        permissions: [],
+        pendingApprovals: 0,
+        hasLlmKey: true,
+        harness: 'claude-code',
         identity: null,
       },
     ]);
@@ -42,6 +55,10 @@ describe('AiAgentsInventory', () => {
     expect(await screen.findByText('support-bot')).toHaveAttribute(
       'href',
       '/graph/d/ai-agent-details?var-agent=support-bot'
+    );
+    expect(screen.getByText('team-claude')).toHaveAttribute(
+      'href',
+      '/graph/d/claude-code-usage?var-service=team-claude'
     );
     fireEvent.click(screen.getByTestId('inventory-add-ai-agent'));
     expect(screen.getByTestId('ai-add-agent-dialog')).toBeInTheDocument();
