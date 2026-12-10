@@ -61,7 +61,8 @@ RENDERER_IMAGE="${RENDERER_IMAGE:-docker.io/grafana/grafana-image-renderer:lates
 HOLMES_CONFIG_DIR="${HOLMES_CONFIG_DIR:-./holmes-config}"
 PMM_HTTPS_PORT="${PMM_HTTPS_PORT:-443}"             # new install: host port PMM's HTTPS (8443) is published on
 PMM_VOLUME="${PMM_VOLUME:-pmm-data}"                # new install: PMM's data volume
-PMM_ADMIN_PASSWORD="${PMM_ADMIN_PASSWORD:-$(openssl rand -base64 18 | tr -d '/+=')}"
+# PMM's password policy needs a symbol, a digit and both letter cases, which the random part may lack.
+PMM_ADMIN_PASSWORD="${PMM_ADMIN_PASSWORD:-$(openssl rand -base64 18 | tr -d '/+=')-Pa1}"
 HOLMES_URL="${HOLMES_URL:-https://holmesgpt:5050}"  # how PMM reaches Holmes (container name on the shared network)
 PMM_LOCAL="${PMM_LOCAL:-}"                          # how THIS script reaches PMM; default https://localhost on its published port
 PMM_PORT=443
@@ -516,7 +517,11 @@ else
   wait_ready "$DOCKER logs pmm-server"
   # A new data volume starts with admin/admin; set the password this install keeps in .env.
   if ! curl -ksf -o /dev/null -u "admin:$PMM_ADMIN_PASSWORD" "$PMM_LOCAL/v1/server/version"; then
-    $DOCKER exec pmm-server change-admin-password "$PMM_ADMIN_PASSWORD" >/dev/null
+    if ! out=$($DOCKER exec pmm-server change-admin-password "$PMM_ADMIN_PASSWORD" 2>&1); then
+      echo "ERROR: PMM refused the admin password from .env: $(printf '%s\n' "$out" | grep -m1 '^Error')"
+      echo "       It needs 12 or more characters with upper- and lowercase letters, a digit and a symbol."
+      exit 1
+    fi
     echo "         admin password set"
   fi
   require_assistant PMM_IMAGE
