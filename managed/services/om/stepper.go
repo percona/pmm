@@ -275,7 +275,7 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 			problems[host.Host] = err.Error()
 			continue
 		}
-		if !hasBootstrapService(inventoryHost, host.Host, run.Port) {
+		if !hasBootstrapService(s.db.Querier, inventoryHost, host.Host, run.Port) {
 			unconfirmed = append(unconfirmed, inventoryHost.NodeID)
 			problems[host.Host] = "This node's MongoDB service isn't showing as monitored yet. If it's missing from PMM Inventory, add it to PMM manually."
 		}

@@ -984,7 +984,7 @@ func (s *Service) ListBootstrapRuns(ctx context.Context, req *omv1.ListBootstrap
 
 	proto := make([]*omv1.GetBootstrapRunResponse, 0, len(runs))
 	for i := range runs {
-		proto = append(proto, bootstrapRunToProto(&runs[i], configs[i], hostsByExecutor))
+		proto = append(proto, s.bootstrapRunToProto(&runs[i], configs[i], hostsByExecutor))
 	}
 	return &omv1.ListBootstrapRunsResponse{Runs: proto}, nil
 }
@@ -995,7 +995,7 @@ func (s *Service) bootstrapRunResponse(ctx context.Context, run *extensionsBoots
 		return nil, status.Error(codes.Internal, err.Error())
 	}
 	hostsByExecutor := s.confirmMonitoringLookup(ctx, confirmsAgainstInventory(run, config))
-	return bootstrapRunToProto(run, config, hostsByExecutor), nil
+	return s.bootstrapRunToProto(run, config, hostsByExecutor), nil
 }
 
 // bootstrapRunConfig returns the run's stored configuration, or an empty one if PMM holds none.
@@ -1036,7 +1036,7 @@ func (s *Service) confirmMonitoringLookup(ctx context.Context, needed bool) map[
 const confirmMonitoringStepName = "confirm_monitoring"
 
 // confirmMonitoringStep reads the stepper's recorded outcome before the live inventory.
-func confirmMonitoringStep(
+func (s *Service) confirmMonitoringStep(
 	run *extensionsBootstrapRun, config models.OmBootstrapRunConfig, executorHost string, hostsByExecutor map[string]extensionsHost,
 ) *omv1.BootstrapStep {
 	step := &omv1.BootstrapStep{Name: confirmMonitoringStepName, Status: bootstrapStepPending}
@@ -1044,7 +1044,7 @@ func confirmMonitoringStep(
 	switch {
 	case run.Status != bootstrapRunSucceeded:
 	case config.RegisteredAt != nil && !gaveUp,
-		hasBootstrapService(hostsByExecutor[executorHost], executorHost, run.Port):
+		hasBootstrapService(s.db.Querier, hostsByExecutor[executorHost], executorHost, run.Port):
 		step.Status = bootstrapStepSucceeded
 	case config.RegisteredAt != nil:
 		step.Status = bootstrapStepFailed
@@ -1055,14 +1055,14 @@ func confirmMonitoringStep(
 	return step
 }
 
-func bootstrapRunToProto(
+func (s *Service) bootstrapRunToProto(
 	run *extensionsBootstrapRun, config models.OmBootstrapRunConfig, hostsByExecutor map[string]extensionsHost,
 ) *omv1.GetBootstrapRunResponse {
 	hosts := make([]*omv1.BootstrapHost, 0, len(run.Hosts))
 	for _, host := range run.Hosts {
 		finalizeSteps := bootstrapStepsToProto(host.FinalizeSteps)
 		finalizeSteps = append(finalizeSteps,
-			confirmMonitoringStep(run, config, host.Host, hostsByExecutor))
+			s.confirmMonitoringStep(run, config, host.Host, hostsByExecutor))
 		hosts = append(hosts, &omv1.BootstrapHost{
 			Host:          host.Host,
 			Steps:         bootstrapStepsToProto(host.Steps),
