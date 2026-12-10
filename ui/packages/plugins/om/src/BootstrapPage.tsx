@@ -633,7 +633,9 @@ export const BootstrapPage = () => {
     );
   }
 
-  if (hosts.length === 0) {
+  // In picker mode the leading step is where the nodes get chosen, so an empty
+  // selection opens the picker rather than sending the user back to the Nodes page.
+  if (!pickerMode && hosts.length === 0) {
     return (
       <Stack gap={2}>
         <OmHeader title="Install MongoDB" />
