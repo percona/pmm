@@ -1,4 +1,4 @@
-import { TimeWindow, View } from 'types/home.types';
+import { Problem, TimeWindow, View } from 'types/home.types';
 
 export const RANGE_PRESETS = ['15m', '1h', '6h', '24h'];
 
@@ -163,4 +163,23 @@ export function qanServiceUrl(serviceName: string, w: TimeWindow): string {
 export function splitLead(markdown: string): { lead: string; rest: string } {
   const [lead, ...rest] = markdown.split(/\n\s*\n/);
   return { lead, rest: rest.join('\n\n') };
+}
+
+// Problems per group, grouped as the problem list colours them: critical and error, warning, everything else.
+export function severityCounts(problems: Problem[]): {
+  critical: number;
+  warnings: number;
+  notices: number;
+} {
+  const counts = { critical: 0, warnings: 0, notices: 0 };
+  for (const { severity } of problems) {
+    if (severity === 'critical' || severity === 'error') {
+      counts.critical++;
+    } else if (severity === 'warning') {
+      counts.warnings++;
+    } else {
+      counts.notices++;
+    }
+  }
+  return counts;
 }

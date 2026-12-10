@@ -9,6 +9,7 @@ import {
   qanQueryUrl,
   qanServiceUrl,
   resolveWindow,
+  severityCounts,
   splitLead,
   stepFor,
   viewWindow,
@@ -148,6 +149,29 @@ describe('splitLead', () => {
     expect(splitLead('One paragraph.')).toEqual({
       lead: 'One paragraph.',
       rest: '',
+    });
+  });
+});
+
+describe('severityCounts', () => {
+  it('groups severities the way the problem list colours them', () => {
+    const problem = (severity: string) => ({
+      severity,
+      service: '',
+      node: '',
+      what: '',
+      source: '',
+      since: '',
+      url: '',
+    });
+    const problems = ['critical', 'error', 'warning', 'notice', 'info', ''].map(
+      problem
+    );
+
+    expect(severityCounts(problems)).toEqual({
+      critical: 2,
+      warnings: 1,
+      notices: 3,
     });
   });
 });
