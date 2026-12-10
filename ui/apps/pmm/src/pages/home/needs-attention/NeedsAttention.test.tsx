@@ -47,4 +47,16 @@ describe('NeedsAttention', () => {
 
     expect(screen.getByText('Needs attention')).toBeInTheDocument();
   });
+
+  it('shows placeholder rows instead of a spinner while loading', () => {
+    useProblems.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+    });
+    renderCard();
+
+    expect(screen.getAllByTestId('problem-skeleton')).toHaveLength(3);
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
 });
