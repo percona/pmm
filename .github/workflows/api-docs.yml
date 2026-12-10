@@ -31,11 +31,11 @@ jobs:
           echo "VERSION=$VERSION" >> $GITHUB_ENV
 
       - name: API
-        uses: readmeio/rdme@ddeeeaf11f42cfab0d49100b503ab4489817acd6 # v10.10.1
+        uses: readmeio/rdme@fc9bbdfe60307d5d9a7c54264ef54240320ca937 # v11.0.1
         with:
           rdme: openapi upload ./api/swagger/swagger.json --useSpecVersion --slug=pmm-api.json --key=${{ secrets.README_TOKEN }}
 
       - name: Markdown docs
-        uses: readmeio/rdme@ddeeeaf11f42cfab0d49100b503ab4489817acd6 # v10.10.1
+        uses: readmeio/rdme@fc9bbdfe60307d5d9a7c54264ef54240320ca937 # v11.0.1
         with:
           rdme: reference upload documentation/api/ --branch=${{ env.VERSION }}  --key=${{ secrets.README_TOKEN }}
