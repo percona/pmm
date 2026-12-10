@@ -2,13 +2,17 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { AdreChatStreamOptions } from 'api/adre';
 import { mapServerRowsToChat, useAdreChat } from './useAdreChat';
 
-const { listAdreConversations, getAdreMessages, adreChatStream, enqueueSnackbar } =
-  vi.hoisted(() => ({
-    listAdreConversations: vi.fn(),
-    getAdreMessages: vi.fn(),
-    adreChatStream: vi.fn(),
-    enqueueSnackbar: vi.fn(),
-  }));
+const {
+  listAdreConversations,
+  getAdreMessages,
+  adreChatStream,
+  enqueueSnackbar,
+} = vi.hoisted(() => ({
+  listAdreConversations: vi.fn(),
+  getAdreMessages: vi.fn(),
+  adreChatStream: vi.fn(),
+  enqueueSnackbar: vi.fn(),
+}));
 
 vi.mock('api/adre', async (importOriginal) => ({
   ...(await importOriginal<typeof import('api/adre')>()),
@@ -45,9 +49,15 @@ describe('useAdreChat', () => {
     adreChatStream.mockImplementation(
       (_body: unknown, options: AdreChatStreamOptions) =>
         new Promise<void>((_resolve, reject) => {
-          options.onProgress?.({ type: 'start_tool', id: 't1', toolName: 'pmm_list_services' });
+          options.onProgress?.({
+            type: 'start_tool',
+            id: 't1',
+            toolName: 'pmm_list_services',
+          });
           options.signal?.addEventListener('abort', () =>
-            reject(new DOMException('The user aborted a request.', 'AbortError'))
+            reject(
+              new DOMException('The user aborted a request.', 'AbortError')
+            )
           );
         })
     );
@@ -67,7 +77,10 @@ describe('useAdreChat', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.chatError).toBeNull();
     expect(enqueueSnackbar).not.toHaveBeenCalled();
-    expect(result.current.history.map((m) => m.role)).toEqual(['user', 'assistant']);
+    expect(result.current.history.map((m) => m.role)).toEqual([
+      'user',
+      'assistant',
+    ]);
     const last = result.current.history[1];
     expect(last.content).toBe('_Stopped before the answer was finished._');
     expect(last.progressSteps).toEqual([

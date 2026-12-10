@@ -96,3 +96,32 @@ func TestChatTranscript(t *testing.T) {
 	assert.LessOrEqual(t, len(short), 60)
 	assert.Contains(t, short, "Still failing.", "a long chat keeps its latest turns")
 }
+
+func TestToolFromRowTellsEmptyFromFailed(t *testing.T) {
+	t.Parallel()
+	row := func(status, errText string) models.AdreMessage {
+		b, err := json.Marshal(map[string]any{
+			"tool_name": "execute_prometheus_instant_query",
+			"result":    map[string]any{"status": status, "error": errText, "params": map[string]any{"description": "Find replicas", "query": "mysql_slave_status_sql_running"}},
+		})
+		require.NoError(t, err)
+		return models.AdreMessage{Role: "tool", ToolResultJSON: b}
+	}
+
+	empty, ok := toolFromRow(row("error", "The prometheus query returned no result. Is the query correct?"))
+	require.True(t, ok)
+	assert.Equal(t, "`execute_prometheus_instant_query` — Find replicas (no data)", firstLine(empty.evidence()))
+
+	failed, ok := toolFromRow(row("error", "Query execution failed with unexpected status code: 422."))
+	require.True(t, ok)
+	assert.Equal(t, "`execute_prometheus_instant_query` — Find replicas (failed)", firstLine(failed.evidence()))
+
+	fine, ok := toolFromRow(row("success", ""))
+	require.True(t, ok)
+	assert.Equal(t, "`execute_prometheus_instant_query` — Find replicas", firstLine(fine.evidence()))
+}
+
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
+}

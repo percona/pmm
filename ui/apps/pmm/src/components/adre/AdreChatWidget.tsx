@@ -40,7 +40,10 @@ import {
 } from 'hooks/useAdreChat';
 import { useGrafana } from 'contexts/grafana';
 import { PanelScrollRootProvider } from 'components/adre/adre-chat-markdown';
-import { getMarkdownComponents } from 'components/adre/adre-chat-markdown.helpers';
+import {
+  getMarkdownComponents,
+  remarkCodeMeta,
+} from 'components/adre/adre-chat-markdown.helpers';
 import { HolmesUsageFooter } from 'components/adre/HolmesUsageFooter';
 import { AdreWorkingStatus } from 'components/adre/AdreWorkingStatus';
 import { buildGrafanaDashboardContext } from 'components/adre/grafana-context';
@@ -306,7 +309,7 @@ const ChatMessageBubble = memo<ChatMessageBubbleProps>(
               )}
               {(msg.content || response || '').trim() ? (
                 <Markdown
-                  remarkPlugins={[remarkGfm]}
+                  remarkPlugins={[remarkGfm, remarkCodeMeta]}
                   rehypePlugins={[rehypeRaw]}
                   components={mdComponents}
                 >

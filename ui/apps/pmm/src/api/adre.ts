@@ -897,7 +897,7 @@ export const queryChartSeries = async (
     queries: [
       {
         refId: 'A',
-        datasource,
+        datasource: { uid: datasource.uid, type: datasource.type },
         ...chartExploreQuery(spec),
         intervalMs: Math.max(1000, Math.round((range.to - range.from) / 300)),
         maxDataPoints: 300,

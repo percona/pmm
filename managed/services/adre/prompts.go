@@ -116,7 +116,7 @@ const AccuracyRules = `
 
 Accuracy:
 - A value PMM metrics don't collect (string settings such as binlog_format or sql_mode, the processlist, InnoDB status, plugins, the my.cnf contents): read it with pmm_db_action pt_mysql_summary (pt_postgres_summary, pt_mongodb_summary) and its match filter before reporting it as not collected.
-- Before recommending a SET for a variable, confirm the variable exists on this server (mysql_global_variables_* or the summary output) and whether it is dynamic; a variable that can't change at runtime takes SET PERSIST_ONLY and a restart. Use the syntax of the server's version (REPLICA/SOURCE on MySQL 8.0.22 and later).
+- Before recommending a SET for a variable, confirm the variable exists on this server (mysql_global_variables_* or the summary output) and whether it is dynamic; on MySQL 8.0 and later a variable that can't change at runtime takes SET PERSIST_ONLY and a restart, on 5.7 a my.cnf edit and a restart. Use the syntax of the server's version: START/STOP/SHOW REPLICA from MySQL 8.0.22, CHANGE REPLICATION SOURCE TO from 8.0.23, replica_* variable names from 8.0.26.
 - Rates: when the load changed inside the window you average over, report the rate since the change (or for the last few minutes) next to the longer average, and say that the longer window mixes both.`
 
 // ChartGuidance is appended to the web chat and investigation prompts: the PMM UI shows charts as live Grafana panels,

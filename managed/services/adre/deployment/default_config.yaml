@@ -768,7 +768,18 @@ toolsets:
               OUT=$(printf '%s' "$R" | jq -r '.output // empty')
               case "$ACTION" in
                 mysql_explain*) printf '%s' "$OUT" | base64 -d 2>/dev/null || printf '%s\n' "$OUT" ;;
-                pt_*) if [ -n "$MATCH" ]; then printf '%s\n' "$OUT" | grep -iE -- "$MATCH" || echo "No line of the report matches $MATCH"; else printf '%s\n' "$OUT"; fi ;;
+                pt_*)
+                  # The report prints my.cnf, which can hold credentials; they must not reach the LLM.
+                  OUT=$(printf '%s\n' "$OUT" | sed -E 's/(password[^=:|]*[=:|][[:space:]]*).*/\1<redacted>/I')
+                  if [ -z "$MATCH" ]; then
+                    printf '%s\n' "$OUT"
+                  elif LINES=$(printf '%s\n' "$OUT" | grep -iE -- "$MATCH"); then
+                    printf '%s\n' "$LINES"
+                  elif [ $? -eq 1 ]; then
+                    echo "No line of the report matches $MATCH"
+                  else
+                    echo "Error: match is not a valid extended regular expression (grep -E): $MATCH"; exit 1
+                  fi ;;
                 *) printf '%s\n' "$OUT" ;;
               esac
               exit 0
@@ -792,7 +803,7 @@ toolsets:
             description: "Database: MySQL = QAN schema column; PostgreSQL = database name. Omit when unknown."
             required: false
           match:
-            description: "For pt_*_summary: case-insensitive regex of the report lines to return, e.g. binlog_format|sql_mode."
+            description: "For pt_*_summary: case-insensitive extended regex (grep -E, no \\d) of the report lines to return, e.g. binlog_format|sql_mode."
             required: false
   pmm-nomad:
     enabled: true

@@ -46,6 +46,7 @@ type chatTool struct {
 	Name   string
 	Params map[string]any
 	Failed bool
+	Empty  bool
 }
 
 // chatTurn is one question of an Assistant chat with its answer and the tool calls behind it.
@@ -60,6 +61,7 @@ func toolFromRow(m models.AdreMessage) (chatTool, bool) {
 		ToolName string `json:"tool_name"`
 		Result   struct {
 			Status string         `json:"status"`
+			Error  string         `json:"error"`
 			Params map[string]any `json:"params"`
 		} `json:"result"`
 	}
@@ -71,7 +73,11 @@ func toolFromRow(m models.AdreMessage) (chatTool, bool) {
 	if name == "" || slices.Contains(chatInternalTools, name) {
 		return chatTool{}, false
 	}
-	return chatTool{Name: name, Params: payload.Result.Params, Failed: payload.Result.Status == "error"}, true
+	// HolmesGPT reports a query that matched no series as an error.
+	empty := payload.Result.Status == "no_data" ||
+		(payload.Result.Status == "error" && strings.Contains(payload.Result.Error, "returned no result"))
+	failed := payload.Result.Status == "error" && !empty
+	return chatTool{Name: name, Params: payload.Result.Params, Failed: failed, Empty: empty}, true
 }
 
 // chatTurns groups a chat's rows into turns; tool rows join the turn they were saved in, before or after its answer.
@@ -121,8 +127,11 @@ func (c chatTool) evidence() string {
 	if d := paramString(c.Params, "description"); d != "" {
 		b.WriteString(" — " + d)
 	}
-	if c.Failed {
+	switch {
+	case c.Failed:
 		b.WriteString(" (failed)")
+	case c.Empty:
+		b.WriteString(" (no data)")
 	}
 	query := paramString(c.Params, "query")
 	switch {
@@ -351,7 +360,6 @@ func (h *Handlers) formatChatInvestigation(ctx context.Context, id, transcript s
 	if err != nil {
 		l.Warnf("Format chat investigation: %v", err)
 	} else {
-		addChartSection(report, transcript)
 		h.applyFormattedReport(inv, report, false)
 		inv.Status = "completed"
 	}

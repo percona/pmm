@@ -132,6 +132,25 @@ func TestComputeConfidence(t *testing.T) {
 			"Lowered because the conclusions call something unexplained.", rationale)
 	})
 
+	t.Run("an alternative the conclusions rule out keeps it high", func(t *testing.T) {
+		t.Parallel()
+		band, score, _ := ComputeConfidence(report("The write load is the direct cause. Disk saturation was considered and is not confirmed."))
+		assert.Equal(t, "high", band)
+		assert.Equal(t, 90, score)
+	})
+
+	t.Run("a report without evidence says so", func(t *testing.T) {
+		t.Parallel()
+		fr := report("The write load is the direct cause.")
+		fr.Evidence = []EvidenceEntry{{Kind: "metric"}}
+		_, _, rationale := ComputeConfidence(fr)
+		assert.Equal(t, "From 1 evidence item of 1 kind, a complete summary and 2 timeline events.", rationale)
+		fr.Evidence = nil
+		_, _, rationale = ComputeConfidence(fr)
+		assert.Contains(t, rationale, "From 0 evidence items of 0 kinds")
+		assert.Contains(t, rationale, "Lowered because the report cites no evidence.")
+	})
+
 	t.Run("doubts in the summary count too", func(t *testing.T) {
 		t.Parallel()
 		fr := report("The write load is the direct cause.")

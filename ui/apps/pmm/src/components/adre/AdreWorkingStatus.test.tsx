@@ -21,8 +21,12 @@ describe('AdreWorkingStatus', () => {
     const { rerender } = render(
       <AdreWorkingStatus startedAt={Date.now()} steps={1} />
     );
-    expect(screen.getByRole('status')).toHaveTextContent('Working… 0:00 · 1 step');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Working… 0:00 · 1 step'
+    );
     rerender(<AdreWorkingStatus startedAt={Date.now()} steps={12} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Working… 0:00 · 12 steps');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Working… 0:00 · 12 steps'
+    );
   });
 });

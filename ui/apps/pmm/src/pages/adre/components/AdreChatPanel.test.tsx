@@ -4,15 +4,19 @@ import { wrapWithQueryProvider } from 'utils/testUtils';
 import { AdreChatPanel } from './AdreChatPanel';
 import type { AlertItem } from './AdreAlertsPanel';
 
-const { handleSend, chatOptions, chatState, fromChat } = vi.hoisted(() => ({
-  handleSend: vi.fn(),
-  chatOptions: vi.fn(),
-  chatState: {
-    allMessages: [] as unknown[],
-    conversationId: null as number | null,
-  },
-  fromChat: vi.fn(),
-}));
+const { handleSend, stop, chatOptions, chatState, fromChat } = vi.hoisted(
+  () => ({
+    handleSend: vi.fn(),
+    stop: vi.fn(),
+    chatOptions: vi.fn(),
+    chatState: {
+      allMessages: [] as unknown[],
+      conversationId: null as number | null,
+      loading: false,
+    },
+    fromChat: vi.fn(),
+  })
+);
 
 vi.mock('hooks/api/useAdre', () => ({
   useAdreModels: () => ({ data: [], status: 'success' }),
@@ -34,12 +38,13 @@ vi.mock('hooks/useAdreChat', () => ({
     return {
       response: '',
       reasoning: '',
-      loading: false,
+      loading: chatState.loading,
       progressSteps: [],
       allMessages: chatState.allMessages,
       settings: undefined,
       chatError: null,
       handleSend,
+      stop,
       conversationId: chatState.conversationId,
       conversations: [{ id: 5, title: 'Failed logins' }],
       conversationsLoading: false,
@@ -98,6 +103,7 @@ describe('AdreChatPanel', () => {
   beforeEach(() => {
     chatState.allMessages = [];
     chatState.conversationId = null;
+    chatState.loading = false;
     localStorage.clear();
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -114,6 +120,27 @@ describe('AdreChatPanel', () => {
       'Failed logins ran at about 100 a minute.'
     );
     expect(answer).not.toHaveStyle({ alignSelf: 'flex-end' });
+  });
+
+  it('stops a running answer and shows how long it has run', () => {
+    chatState.loading = true;
+    chatState.allMessages = [
+      { role: 'user', content: 'Why the lag?', timestamp: Date.now() },
+      {
+        role: 'assistant',
+        content: '',
+        timestamp: Date.now(),
+        streaming: true,
+      },
+    ];
+    renderPanel();
+
+    expect(screen.getByRole('status')).toHaveTextContent('Thinking… 0:0');
+    expect(
+      screen.queryByRole('button', { name: 'Send' })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 
   it('turns an answered chat into an investigation', () => {

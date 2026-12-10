@@ -189,14 +189,22 @@ export const stepLink = (
 
 const MAX_ERROR_LENGTH = 300;
 const PYTHON_BYTES_RE = /^(.*?)\s*Response: b'(.*)'\s*$/s;
-const PYTHON_ESCAPES: Record<string, string> = { '\\': '\\', "'": "'", n: '\n', t: '\t' };
+const PYTHON_ESCAPES: Record<string, string> = {
+  '\\': '\\',
+  "'": "'",
+  n: '\n',
+  t: '\t',
+};
 
 /** A tool error as people read it: a Python bytes response decoded to its message, then shortened. */
 export const readableToolError = (raw: string): string => {
   let text = raw.trim();
   const m = PYTHON_BYTES_RE.exec(text);
   if (m) {
-    const body = m[2].replace(/\\(.)/g, (all, c: string) => PYTHON_ESCAPES[c] ?? all);
+    const body = m[2].replace(
+      /\\(.)/g,
+      (all, c: string) => PYTHON_ESCAPES[c] ?? all
+    );
     try {
       const parsed = JSON.parse(body) as { error?: unknown; message?: unknown };
       const message = parsed.error ?? parsed.message;
@@ -207,7 +215,9 @@ export const readableToolError = (raw: string): string => {
       // not JSON: keep the error as it came
     }
   }
-  return text.length > MAX_ERROR_LENGTH ? `${text.slice(0, MAX_ERROR_LENGTH)}…` : text;
+  return text.length > MAX_ERROR_LENGTH
+    ? `${text.slice(0, MAX_ERROR_LENGTH)}…`
+    : text;
 };
 
 // HolmesGPT reports a query that matched no series as an error; for a step that only checked something, empty is an answer.

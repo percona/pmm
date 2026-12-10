@@ -25,6 +25,8 @@ import (
 	"strings"
 	"time"
 
+	"gopkg.in/reform.v1"
+
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/services/adre"
 )
@@ -106,7 +108,7 @@ func (h *Handlers) PostInvestigationChat(w http.ResponseWriter, r *http.Request,
 	ctx := r.Context()
 	client := adre.NewClientFromSettings(settings, adre.ResolveHolmesAPIKey(h.db, h.l))
 	ctxStr := buildInvestigationContext(inv)
-	systemWithContext := h.investigationSystemPrompt(settings) + "\n\nCurrent investigation context:\n" + ctxStr
+	systemWithContext := investigationSystemPrompt(h.db, settings) + "\n\nCurrent investigation context:\n" + ctxStr
 
 	// Build history from existing messages only (oldest first); new user message is sent as Ask.
 	var history []any
@@ -277,7 +279,7 @@ func (h *Handlers) runInvestigationBackground(id string, _ *models.Investigation
 	ask := "Generate the full investigation report for this incident.\n\nContext:\n" + ctxStr
 	chatReq := &adre.ChatRequest{
 		Ask:                    ask,
-		AdditionalSystemPrompt: h.investigationSystemPrompt(settings) + "\n\nCurrent investigation context:\n" + ctxStr,
+		AdditionalSystemPrompt: investigationSystemPrompt(h.db, settings) + "\n\nCurrent investigation context:\n" + ctxStr,
 		BehaviorControls:       adre.ResolveBehaviorControlsForInvestigation(settings),
 		Model:                  strings.TrimSpace(settings.Adre.InvestigationModel),
 	}
@@ -327,9 +329,8 @@ func (h *Handlers) runInvestigationBackground(id string, _ *models.Investigation
 		})
 	}
 	if formatErr == nil { //nolint:nestif
-		report, parseErr := ParseFormattedReport(formattedJSON)
+		report, parseErr := runReport(formattedJSON, lastContent)
 		if parseErr == nil {
-			addChartSection(report, lastContent)
 			h.applyFormattedReport(inv, report, true)
 		} else {
 			h.l.Warnf("ParseFormattedReport: %v", parseErr)
@@ -376,9 +377,19 @@ func (h *Handlers) runInvestigationBackground(id string, _ *models.Investigation
 
 // investigationSystemPrompt is the system prompt of an investigation run or its chat; the investigation page shows
 // charts like the Assistant page does.
-func (h *Handlers) investigationSystemPrompt(settings *models.Settings) string {
-	prompt := adre.WithKubernetesGuidance(h.db, adre.ResolveChatSystemPrompt(settings, "investigation"))
+func investigationSystemPrompt(q reform.DBTX, settings *models.Settings) string {
+	prompt := adre.WithKubernetesGuidance(q, adre.ResolveChatSystemPrompt(settings, "investigation"))
 	return strings.TrimRight(prompt, "\n") + "\n\n" + adre.ChartGuidance
+}
+
+// runReport is the formatted report of an investigation run, with the raw report's charts.
+func runReport(formattedJSON []byte, rawMarkdown string) (*FormattedReport, error) {
+	report, err := ParseFormattedReport(formattedJSON)
+	if err != nil {
+		return nil, err
+	}
+	addChartSection(report, rawMarkdown)
+	return report, nil
 }
 
 // applyFormattedReport stores a formatted report on inv (saved by the caller) and adds its sections

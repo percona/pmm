@@ -3,7 +3,10 @@ import { FC, ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
-import { getMarkdownComponents } from 'components/adre/adre-chat-markdown.helpers';
+import {
+  getMarkdownComponents,
+  remarkCodeMeta,
+} from 'components/adre/adre-chat-markdown.helpers';
 import {
   adreColors,
   answerBodySx,
@@ -40,7 +43,7 @@ export const BlockFrame: FC<{ title?: string; children: ReactNode }> = ({
 /** Markdown in a report section, rendered like an Assistant answer. */
 export const BlockMarkdown: FC<{ text: string }> = ({ text }) => (
   <Markdown
-    remarkPlugins={[remarkGfm]}
+    remarkPlugins={[remarkGfm, remarkCodeMeta]}
     rehypePlugins={[rehypeRaw]}
     components={getMarkdownComponents(text)}
   >

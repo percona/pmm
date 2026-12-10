@@ -17,7 +17,7 @@ import { useKioskMode } from 'hooks/utils/useKioskMode';
 import { useAuth } from 'contexts/auth';
 import { useColorMode } from 'hooks/theme';
 import { getLocationUrl, isMigratedPage } from './grafana.utils';
-import messenger from 'lib/messenger';
+import messenger, { registerGrafanaMessenger } from 'lib/messenger';
 import { useSettings, useFrontendSettings } from 'hooks/api/useSettings';
 import { useServiceTypes } from 'hooks/api/useServices';
 import { useQueryClient } from '@tanstack/react-query';
@@ -85,11 +85,7 @@ export const GrafanaProvider: FC<PropsWithChildren> = ({ children }) => {
   useEffect(() => {
     if (!isLoaded || !isBrowser()) return;
 
-    // Look the iframe up on each send so the iframe is looked up each time a message is sent
-    messenger.setTargetWindow(undefined, '#grafana-iframe');
-    // Chart and panel iframes run pmm-compat too; their location and title must not drive the shell.
-    messenger.acceptOnlyFrom('#grafana-iframe');
-    messenger.register();
+    registerGrafanaMessenger();
 
     // -------- INCOMING FROM GRAFANA --------
 

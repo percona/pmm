@@ -85,9 +85,12 @@ const AdreChart: FC<{ spec: ChartSpec }> = ({ spec }) => {
   return (
     <Box>
       {embed}
-      <Typography role="note" sx={{ mt: -0.5, mb: 1.5, fontSize: 12, color: '#FCD34D' }}>
-        This query matched no series in this window, so the chart is empty. A metric or label name in it may be
-        wrong: open it in Explore to check.
+      <Typography
+        role="note"
+        sx={{ mt: -0.5, mb: 1.5, fontSize: 12, color: '#FCD34D' }}
+      >
+        This query matched no series in this window, so the chart is empty. A
+        metric or label name in it may be wrong: open it in Explore to check.
       </Typography>
     </Box>
   );

@@ -51,7 +51,10 @@ const StepItem: FC<{
         ) : step.failed ? (
           <Close aria-label="Failed" sx={{ fontSize: 16, color: '#FCA5A5' }} />
         ) : step.empty ? (
-          <Remove aria-label="No data" sx={{ fontSize: 16, color: '#A9A7B0' }} />
+          <Remove
+            aria-label="No data"
+            sx={{ fontSize: 16, color: '#A9A7B0' }}
+          />
         ) : (
           <Check aria-label="Done" sx={{ fontSize: 16, color: '#86EFAC' }} />
         )}
@@ -91,7 +94,9 @@ const StepItem: FC<{
           </Typography>
         )}
         {step.empty && (
-          <Typography sx={{ fontSize: 12, color: '#A9A7B0' }}>No data</Typography>
+          <Typography sx={{ fontSize: 12, color: '#A9A7B0' }}>
+            No data
+          </Typography>
         )}
         {(query || link) && (
           <Stack direction="row" flexWrap="wrap" sx={{ ml: -0.75 }}>

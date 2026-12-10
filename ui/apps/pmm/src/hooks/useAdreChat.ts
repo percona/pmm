@@ -516,7 +516,12 @@ export function useAdreChat(options: UseAdreChatOptions = {}) {
         if (controller.signal.aborted) {
           const stoppedSteps = progressStepsRef.current.map((s) =>
             s.status === 'running'
-              ? { ...s, status: 'done' as const, failed: true, error: 'Stopped' }
+              ? {
+                  ...s,
+                  status: 'done' as const,
+                  failed: true,
+                  error: 'Stopped',
+                }
               : s
           );
           setHistory((prev: ChatMessage[]) => [

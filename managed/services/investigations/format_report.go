@@ -221,7 +221,8 @@ func addChartSection(fr *FormattedReport, rawMarkdown string) {
 	fr.Sections = slices.Insert(fr.Sections, pos, section)
 }
 
-// doubtPhrases mark an observation the report itself leaves open; found in the conclusions they lower confidence.
+// doubtPhrases in the summary or root cause mark a cause the report leaves open; in the other conclusions only
+// "unexplained" counts, since "not confirmed" there usually rules an alternative out.
 var doubtPhrases = []string{"unexplained", "not explained", "not confirmed", "unconfirmed", "cannot be confirmed", "can't be confirmed"}
 
 // ComputeConfidence calculates deterministic confidence from report content.
@@ -252,8 +253,8 @@ func ComputeConfidence(fr FormattedReport) (band string, score int, rationale st
 	if complete {
 		summaryWord = "a complete"
 	}
-	reasons := []string{fmt.Sprintf("From %d evidence items of %d kinds, %s summary and %d timeline events.",
-		len(fr.Evidence), kinds, summaryWord, timeline)}
+	reasons := []string{fmt.Sprintf("From %s of %s, %s summary and %s.",
+		count(len(fr.Evidence), "evidence item"), count(kinds, "kind"), summaryWord, count(timeline, "timeline event"))}
 
 	// Uncertainty penalties (-0..60)
 	text := strings.ToLower(fr.Summary + "\n" + fr.SummaryDetailed + "\n" + fr.RootCauseSummary)
@@ -267,25 +268,15 @@ func ComputeConfidence(fr FormattedReport) (band string, score int, rationale st
 	}
 	if len(fr.Evidence) == 0 {
 		score -= 10
+		reasons = append(reasons, "Lowered because the report cites no evidence.")
 	}
 	if strings.Contains(text, "might be") || strings.Contains(text, "could be") {
 		score -= 5
 		reasons = append(reasons, "Lowered because the summary hedges.")
 	}
-	var conclusions strings.Builder
-	conclusions.WriteString(text)
-	for _, s := range fr.Sections {
-		title := strings.ToLower(s.Title)
-		if strings.Contains(title, "conclusion") || strings.Contains(title, "root cause") {
-			conclusions.WriteString("\n" + strings.ToLower(s.Content))
-		}
-	}
-	for _, p := range doubtPhrases {
-		if strings.Contains(conclusions.String(), p) {
-			score -= 20
-			reasons = append(reasons, "Lowered because the conclusions call something "+p+".")
-			break
-		}
+	if doubt := doubtIn(fr); doubt != "" {
+		score -= 20
+		reasons = append(reasons, "Lowered because the conclusions call something "+doubt+".")
 	}
 
 	if score < 0 {
@@ -304,6 +295,31 @@ func ComputeConfidence(fr FormattedReport) (band string, score int, rationale st
 		band = "low"
 	}
 	return band, score, strings.Join(reasons, " ")
+}
+
+// doubtIn returns the first doubt phrase in the report's summary, root cause or conclusion sections.
+func doubtIn(fr FormattedReport) string {
+	cause := strings.ToLower(fr.Summary + "\n" + fr.RootCauseSummary)
+	for _, p := range doubtPhrases {
+		if strings.Contains(cause, p) {
+			return p
+		}
+	}
+	for _, s := range fr.Sections {
+		title := strings.ToLower(s.Title)
+		if (strings.Contains(title, "conclusion") || strings.Contains(title, "root cause")) &&
+			strings.Contains(strings.ToLower(s.Content), "unexplained") {
+			return "unexplained"
+		}
+	}
+	return ""
+}
+
+func count(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 func evidenceKinds(e []EvidenceEntry) int {

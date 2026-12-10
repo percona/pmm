@@ -15,7 +15,10 @@ import type {
   InvestigationComment,
   InvestigationMessage,
 } from 'api/investigations';
-import { getMarkdownComponents } from 'components/adre/adre-chat-markdown.helpers';
+import {
+  getMarkdownComponents,
+  remarkCodeMeta,
+} from 'components/adre/adre-chat-markdown.helpers';
 import { HolmesUsageFooter } from 'components/adre/HolmesUsageFooter';
 import {
   adreColors,
@@ -118,7 +121,7 @@ export const InvestigationChat: FC<InvestigationChatProps> = ({
               </Typography>
               <Box sx={answerBodySx}>
                 <Markdown
-                  remarkPlugins={[remarkGfm]}
+                  remarkPlugins={[remarkGfm, remarkCodeMeta]}
                   rehypePlugins={[rehypeRaw]}
                   components={getMarkdownComponents(m.content)}
                 >

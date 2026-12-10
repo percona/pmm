@@ -63,7 +63,10 @@ describe('AdreStepsList', () => {
               toolName: 'execute_prometheus_instant_query',
               status: 'done',
               empty: true,
-              params: { query: 'mysql_slave_status_sql_running', description: 'Find replicas' },
+              params: {
+                query: 'mysql_slave_status_sql_running',
+                description: 'Find replicas',
+              },
             },
           ]}
         />

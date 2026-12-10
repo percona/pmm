@@ -148,10 +148,16 @@ describe('panelLinksByImage', () => {
 });
 
 describe('seriesInQueryResponse', () => {
-  const frame = (rows: number) => ({ data: { values: [Array(rows).fill(1), Array(rows).fill(2)] } });
+  const frame = (rows: number) => ({
+    data: { values: [Array(rows).fill(1), Array(rows).fill(2)] },
+  });
 
   it('counts the frames that hold rows', () => {
-    expect(seriesInQueryResponse({ results: { A: { frames: [frame(3), frame(0), frame(1)] } } })).toBe(2);
+    expect(
+      seriesInQueryResponse({
+        results: { A: { frames: [frame(3), frame(0), frame(1)] } },
+      })
+    ).toBe(2);
   });
 
   it('is zero when the query matched nothing', () => {
@@ -161,7 +167,9 @@ describe('seriesInQueryResponse', () => {
 
   it('throws the error of a failed query', () => {
     expect(() =>
-      seriesInQueryResponse({ results: { A: { error: 'bad_data: parse error' } } })
+      seriesInQueryResponse({
+        results: { A: { error: 'bad_data: parse error' } },
+      })
     ).toThrow('bad_data: parse error');
   });
 });
