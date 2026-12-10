@@ -1934,9 +1934,10 @@ type InventoryFreshness struct {
 	ConsecutiveFailures int32 `protobuf:"varint,5,opt,name=consecutive_failures,json=consecutiveFailures,proto3" json:"consecutive_failures,omitempty"`
 	// The most recent failure detail.
 	LastError *string `protobuf:"bytes,6,opt,name=last_error,json=lastError,proto3,oneof" json:"last_error,omitempty"`
-	// The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,
-	// blocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,
-	// database_auth_failed, database_error or unknown; treat any other value as unknown.
+	// The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,
+	// timed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
+	// database_unreachable, database_auth_failed, database_error or unknown; treat any other value as
+	// unknown.
 	LastErrorCode *string `protobuf:"bytes,7,opt,name=last_error_code,json=lastErrorCode,proto3,oneof" json:"last_error_code,omitempty"`
 	// The PMM Extensions scan run that last attempted this entity, unset until one has.
 	LastRunId     *string `protobuf:"bytes,8,opt,name=last_run_id,json=lastRunId,proto3,oneof" json:"last_run_id,omitempty"`
@@ -2030,8 +2031,8 @@ func (x *InventoryFreshness) GetLastRunId() string {
 	return ""
 }
 
-// InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full
-// observation in `observed`.
+// InventoryService is one MongoDB service PMM registered, as OM last observed it, kept until
+// forgotten, with the full observation in `observed`.
 type InventoryService struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// PMM's service ID, the join key against the topology document.
@@ -2230,21 +2231,22 @@ type InventoryHost struct {
 	Observed *structpb.Struct `protobuf:"bytes,9,opt,name=observed,proto3" json:"observed,omitempty"`
 	// How current the above is, and how it is failing.
 	Freshness *InventoryFreshness `protobuf:"bytes,10,opt,name=freshness,proto3" json:"freshness,omitempty"`
-	// The MongoDB services PMM has registered on this node; empty means it has none.
+	// The MongoDB services PMM had registered on this node at a refresh, kept until forgotten; empty
+	// means none.
 	Services []*InventoryService `protobuf:"bytes,11,rep,name=services,proto3" json:"services,omitempty"`
 	// Whether PMM currently has a connected pmm-agent for this node, independent of what the probe
 	// collected.
 	PmmAgentConnected bool `protobuf:"varint,12,opt,name=pmm_agent_connected,json=pmmAgentConnected,proto3" json:"pmm_agent_connected,omitempty"`
 	// Whether every condition for installing onto this host holds, a connected pmm-agent included;
-	// automation_blocked_reasons lists each unmet one.
+	// automation_blocked_reasons says why not.
 	AutomationEligible bool `protobuf:"varint,13,opt,name=automation_eligible,json=automationEligible,proto3" json:"automation_eligible,omitempty"`
-	// Why automation_eligible is false, one entry per unmet condition, empty when it is true.
+	// Why automation_eligible is false, empty when it is true.
 	AutomationBlockedReasons []string `protobuf:"bytes,14,rep,name=automation_blocked_reasons,json=automationBlockedReasons,proto3" json:"automation_blocked_reasons,omitempty"`
 	// Whether automation is blocked by what this node is, such as PMM Server's own node or one with a
 	// registered service, rather than by a fault; false when eligible.
 	AutomationBlockedByDesign bool `protobuf:"varint,15,opt,name=automation_blocked_by_design,json=automationBlockedByDesign,proto3" json:"automation_blocked_by_design,omitempty"`
-	// Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses and the
-	// Operations UI offers no action for.
+	// Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses to
+	// install onto.
 	IsPmmServerNode bool `protobuf:"varint,16,opt,name=is_pmm_server_node,json=isPmmServerNode,proto3" json:"is_pmm_server_node,omitempty"`
 	// The MongoDB versions, as major.minor and oldest first, that Operations installs on this node's
 	// OS release; when empty, automation_blocked_reasons says why.
@@ -2602,7 +2604,7 @@ type InventoryRunEntity struct {
 	DurationSeconds *float64 `protobuf:"fixed64,6,opt,name=duration_seconds,json=durationSeconds,proto3,oneof" json:"duration_seconds,omitempty"`
 	// The host-level failure, when its probe failed.
 	Error *string `protobuf:"bytes,7,opt,name=error,proto3,oneof" json:"error,omitempty"`
-	// The services PMM has registered on this host, as this refresh saw them; empty means it has none.
+	// The services PMM had registered on this host, as this refresh saw them; empty means none.
 	Services []*InventoryRunEntityService `protobuf:"bytes,8,rep,name=services,proto3" json:"services,omitempty"`
 	// The dispatch's task history ID, for opening the probe's log; unset when the dispatch got none.
 	TaskHistoryId *int64 `protobuf:"varint,9,opt,name=task_history_id,json=taskHistoryId,proto3,oneof" json:"task_history_id,omitempty"`
@@ -3901,13 +3903,13 @@ type TriggerHostBootstrapRequest struct {
 	Port uint32 `protobuf:"varint,8,opt,name=port,proto3" json:"port,omitempty"`
 	// The interface(s) mongod listens on, on every host, e.g. "0.0.0.0".
 	BindIp string `protobuf:"bytes,9,opt,name=bind_ip,json=bindIp,proto3" json:"bind_ip,omitempty"`
-	// Per-host election settings keyed by node_ids entries, any other key rejected; a missing host or
-	// unset field gets MongoDB's defaults (priority 1, votes on).
+	// Per-host member settings keyed by node_ids entries, any other key rejected; a host left out
+	// gets priority 1, votes on and the run's bind_ip.
 	MemberConfigs map[string]*BootstrapMemberConfig `protobuf:"bytes,10,rep,name=member_configs,json=memberConfigs,proto3" json:"member_configs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// MongoDB administrator to create with the root role; empty creates none.
 	AdminUsername string `protobuf:"bytes,11,opt,name=admin_username,json=adminUsername,proto3" json:"admin_username,omitempty"`
-	// Administrator's password, 8 to 128 characters valid under SASLprep; empty with admin_username set
-	// makes PMM generate one into generated_admin_password.
+	// Administrator's password, 8 to 128 SASLprep-valid characters, only with admin_username; if
+	// empty with it set, PMM generates one into generated_admin_password.
 	AdminPassword string `protobuf:"bytes,12,opt,name=admin_password,json=adminPassword,proto3" json:"admin_password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

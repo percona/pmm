@@ -368,16 +368,17 @@ message InventoryFreshness {
   int32 consecutive_failures = 5;
   // The most recent failure detail.
   optional string last_error = 6;
-  // The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,
-  // blocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,
-  // database_auth_failed, database_error or unknown; treat any other value as unknown.
+  // The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,
+  // timed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
+  // database_unreachable, database_auth_failed, database_error or unknown; treat any other value as
+  // unknown.
   optional string last_error_code = 7;
   // The PMM Extensions scan run that last attempted this entity, unset until one has.
   optional string last_run_id = 8;
 }
 
-// InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full
-// observation in `observed`.
+// InventoryService is one MongoDB service PMM registered, as OM last observed it, kept until
+// forgotten, with the full observation in `observed`.
 message InventoryService {
   // PMM's service ID, the join key against the topology document.
   string service_id = 1;
@@ -441,22 +442,23 @@ message InventoryHost {
   google.protobuf.Struct observed = 9;
   // How current the above is, and how it is failing.
   InventoryFreshness freshness = 10;
-  // The MongoDB services PMM has registered on this node; empty means it has none.
+  // The MongoDB services PMM had registered on this node at a refresh, kept until forgotten; empty
+  // means none.
   repeated InventoryService services = 11;
 
   // Whether PMM currently has a connected pmm-agent for this node, independent of what the probe
   // collected.
   bool pmm_agent_connected = 12;
   // Whether every condition for installing onto this host holds, a connected pmm-agent included;
-  // automation_blocked_reasons lists each unmet one.
+  // automation_blocked_reasons says why not.
   bool automation_eligible = 13;
-  // Why automation_eligible is false, one entry per unmet condition, empty when it is true.
+  // Why automation_eligible is false, empty when it is true.
   repeated string automation_blocked_reasons = 14;
   // Whether automation is blocked by what this node is, such as PMM Server's own node or one with a
   // registered service, rather than by a fault; false when eligible.
   bool automation_blocked_by_design = 15;
-  // Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses and the
-  // Operations UI offers no action for.
+  // Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses to
+  // install onto.
   bool is_pmm_server_node = 16;
   // The MongoDB versions, as major.minor and oldest first, that Operations installs on this node's
   // OS release; when empty, automation_blocked_reasons says why.
@@ -512,7 +514,7 @@ message InventoryRunEntity {
   optional double duration_seconds = 6;
   // The host-level failure, when its probe failed.
   optional string error = 7;
-  // The services PMM has registered on this host, as this refresh saw them; empty means it has none.
+  // The services PMM had registered on this host, as this refresh saw them; empty means none.
   repeated InventoryRunEntityService services = 8;
   // The dispatch's task history ID, for opening the probe's log; unset when the dispatch got none.
   optional int64 task_history_id = 9;
@@ -731,16 +733,16 @@ message TriggerHostBootstrapRequest {
   }];
   // The interface(s) mongod listens on, on every host, e.g. "0.0.0.0".
   string bind_ip = 9 [(validate.rules).string.min_len = 1];
-  // Per-host election settings keyed by node_ids entries, any other key rejected; a missing host or
-  // unset field gets MongoDB's defaults (priority 1, votes on).
+  // Per-host member settings keyed by node_ids entries, any other key rejected; a host left out
+  // gets priority 1, votes on and the run's bind_ip.
   map<string, BootstrapMemberConfig> member_configs = 10;
   // MongoDB administrator to create with the root role; empty creates none.
   string admin_username = 11 [(validate.rules).string = {
     max_len: 64
     pattern: "^[A-Za-z0-9._@-]*$"
   }];
-  // Administrator's password, 8 to 128 characters valid under SASLprep; empty with admin_username set
-  // makes PMM generate one into generated_admin_password.
+  // Administrator's password, 8 to 128 SASLprep-valid characters, only with admin_username; if
+  // empty with it set, PMM generates one into generated_admin_password.
   string admin_password = 12 [
     (extensions.v1.sensitive) = REDACT_TYPE_FULL,
     (validate.rules).string = {

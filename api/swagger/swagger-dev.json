@@ -36953,7 +36953,7 @@
                             "x-order": 5
                           },
                           "last_error_code": {
-                            "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
+                            "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 6
@@ -36968,10 +36968,10 @@
                         "x-order": 9
                       },
                       "services": {
-                        "description": "The MongoDB services PMM has registered on this node; empty means it has none.",
+                        "description": "The MongoDB services PMM had registered on this node at a refresh, kept until forgotten; empty\nmeans none.",
                         "type": "array",
                         "items": {
-                          "description": "InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full\nobservation in `observed`.",
+                          "description": "InventoryService is one MongoDB service PMM registered, as OM last observed it, kept until\nforgotten, with the full observation in `observed`.",
                           "type": "object",
                           "properties": {
                             "service_id": {
@@ -37097,7 +37097,7 @@
                                   "x-order": 5
                                 },
                                 "last_error_code": {
-                                  "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
+                                  "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
                                   "type": "string",
                                   "x-nullable": true,
                                   "x-order": 6
@@ -37121,12 +37121,12 @@
                         "x-order": 11
                       },
                       "automation_eligible": {
-                        "description": "Whether every condition for installing onto this host holds, a connected pmm-agent included;\nautomation_blocked_reasons lists each unmet one.",
+                        "description": "Whether every condition for installing onto this host holds, a connected pmm-agent included;\nautomation_blocked_reasons says why not.",
                         "type": "boolean",
                         "x-order": 12
                       },
                       "automation_blocked_reasons": {
-                        "description": "Why automation_eligible is false, one entry per unmet condition, empty when it is true.",
+                        "description": "Why automation_eligible is false, empty when it is true.",
                         "type": "array",
                         "items": {
                           "type": "string"
@@ -37139,7 +37139,7 @@
                         "x-order": 14
                       },
                       "is_pmm_server_node": {
-                        "description": "Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses and the\nOperations UI offers no action for.",
+                        "description": "Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses to\ninstall onto.",
                         "type": "boolean",
                         "x-order": 15
                       },
@@ -37371,7 +37371,7 @@
                           "x-order": 5
                         },
                         "last_error_code": {
-                          "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
+                          "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
                           "type": "string",
                           "x-nullable": true,
                           "x-order": 6
@@ -37386,10 +37386,10 @@
                       "x-order": 9
                     },
                     "services": {
-                      "description": "The MongoDB services PMM has registered on this node; empty means it has none.",
+                      "description": "The MongoDB services PMM had registered on this node at a refresh, kept until forgotten; empty\nmeans none.",
                       "type": "array",
                       "items": {
-                        "description": "InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full\nobservation in `observed`.",
+                        "description": "InventoryService is one MongoDB service PMM registered, as OM last observed it, kept until\nforgotten, with the full observation in `observed`.",
                         "type": "object",
                         "properties": {
                           "service_id": {
@@ -37515,7 +37515,7 @@
                                 "x-order": 5
                               },
                               "last_error_code": {
-                                "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
+                                "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
                                 "type": "string",
                                 "x-nullable": true,
                                 "x-order": 6
@@ -37539,12 +37539,12 @@
                       "x-order": 11
                     },
                     "automation_eligible": {
-                      "description": "Whether every condition for installing onto this host holds, a connected pmm-agent included;\nautomation_blocked_reasons lists each unmet one.",
+                      "description": "Whether every condition for installing onto this host holds, a connected pmm-agent included;\nautomation_blocked_reasons says why not.",
                       "type": "boolean",
                       "x-order": 12
                     },
                     "automation_blocked_reasons": {
-                      "description": "Why automation_eligible is false, one entry per unmet condition, empty when it is true.",
+                      "description": "Why automation_eligible is false, empty when it is true.",
                       "type": "array",
                       "items": {
                         "type": "string"
@@ -37557,7 +37557,7 @@
                       "x-order": 14
                     },
                     "is_pmm_server_node": {
-                      "description": "Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses and the\nOperations UI offers no action for.",
+                      "description": "Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses to\ninstall onto.",
                       "type": "boolean",
                       "x-order": 15
                     },
@@ -37736,7 +37736,7 @@
                   "x-order": 8
                 },
                 "member_configs": {
-                  "description": "Per-host election settings keyed by node_ids entries, any other key rejected; a missing host or\nunset field gets MongoDB's defaults (priority 1, votes on).",
+                  "description": "Per-host member settings keyed by node_ids entries, any other key rejected; a host left out\ngets priority 1, votes on and the run's bind_ip.",
                   "type": "object",
                   "additionalProperties": {
                     "description": "BootstrapMemberConfig is one host's replica-set election settings, for\nTriggerHostBootstrapRequest.member_configs.",
@@ -37782,7 +37782,7 @@
                   "x-order": 10
                 },
                 "admin_password": {
-                  "description": "Administrator's password, 8 to 128 characters valid under SASLprep; empty with admin_username set\nmakes PMM generate one into generated_admin_password.",
+                  "description": "Administrator's password, 8 to 128 SASLprep-valid characters, only with admin_username; if\nempty with it set, PMM generates one into generated_admin_password.",
                   "type": "string",
                   "x-order": 11
                 }
@@ -38258,7 +38258,7 @@
                         "x-order": 6
                       },
                       "services": {
-                        "description": "The services PMM has registered on this host, as this refresh saw them; empty means it has none.",
+                        "description": "The services PMM had registered on this host, as this refresh saw them; empty means none.",
                         "type": "array",
                         "items": {
                           "description": "InventoryRunEntityService is one service on a host, as a refresh saw it.",
@@ -38479,7 +38479,7 @@
                   "description": "The services.",
                   "type": "array",
                   "items": {
-                    "description": "InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full\nobservation in `observed`.",
+                    "description": "InventoryService is one MongoDB service PMM registered, as OM last observed it, kept until\nforgotten, with the full observation in `observed`.",
                     "type": "object",
                     "properties": {
                       "service_id": {
@@ -38605,7 +38605,7 @@
                             "x-order": 5
                           },
                           "last_error_code": {
-                            "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
+                            "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
                             "type": "string",
                             "x-nullable": true,
                             "x-order": 6
@@ -38685,7 +38685,7 @@
               "type": "object",
               "properties": {
                 "service": {
-                  "description": "InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full\nobservation in `observed`.",
+                  "description": "InventoryService is one MongoDB service PMM registered, as OM last observed it, kept until\nforgotten, with the full observation in `observed`.",
                   "type": "object",
                   "properties": {
                     "service_id": {
@@ -38811,7 +38811,7 @@
                           "x-order": 5
                         },
                         "last_error_code": {
-                          "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,\nblocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,\ndatabase_auth_failed, database_error or unknown; treat any other value as unknown.",
+                          "description": "The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,\ntimed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,\ndatabase_unreachable, database_auth_failed, database_error or unknown; treat any other value as\nunknown.",
                           "type": "string",
                           "x-nullable": true,
                           "x-order": 6

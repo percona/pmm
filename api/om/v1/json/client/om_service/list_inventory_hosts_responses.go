@@ -556,7 +556,8 @@ type ListInventoryHostsOKBodyHostsItems0 struct {
 	// above.
 	Observed any `json:"observed,omitempty"`
 
-	// The MongoDB services PMM has registered on this node; empty means it has none.
+	// The MongoDB services PMM had registered on this node at a refresh, kept until forgotten; empty
+	// means none.
 	Services []*ListInventoryHostsOKBodyHostsItems0ServicesItems0 `json:"services"`
 
 	// Whether PMM currently has a connected pmm-agent for this node, independent of what the probe
@@ -564,18 +565,18 @@ type ListInventoryHostsOKBodyHostsItems0 struct {
 	PMMAgentConnected bool `json:"pmm_agent_connected,omitempty"`
 
 	// Whether every condition for installing onto this host holds, a connected pmm-agent included;
-	// automation_blocked_reasons lists each unmet one.
+	// automation_blocked_reasons says why not.
 	AutomationEligible bool `json:"automation_eligible,omitempty"`
 
-	// Why automation_eligible is false, one entry per unmet condition, empty when it is true.
+	// Why automation_eligible is false, empty when it is true.
 	AutomationBlockedReasons []string `json:"automation_blocked_reasons"`
 
 	// Whether automation is blocked by what this node is, such as PMM Server's own node or one with a
 	// registered service, rather than by a fault; false when eligible.
 	AutomationBlockedByDesign bool `json:"automation_blocked_by_design,omitempty"`
 
-	// Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses and the
-	// Operations UI offers no action for.
+	// Whether this is the node PMM Server itself runs on, which TriggerHostBootstrap refuses to
+	// install onto.
 	IsPMMServerNode bool `json:"is_pmm_server_node,omitempty"`
 
 	// The MongoDB versions, as major.minor and oldest first, that Operations installs on this node's
@@ -939,9 +940,10 @@ type ListInventoryHostsOKBodyHostsItems0Freshness struct {
 	// The most recent failure detail.
 	LastError *string `json:"last_error,omitempty"`
 
-	// The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,
-	// blocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,
-	// database_auth_failed, database_error or unknown; treat any other value as unknown.
+	// The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,
+	// timed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
+	// database_unreachable, database_auth_failed, database_error or unknown; treat any other value as
+	// unknown.
 	LastErrorCode *string `json:"last_error_code,omitempty"`
 
 	// The PMM Extensions scan run that last attempted this entity, unset until one has.
@@ -1046,8 +1048,8 @@ func (o *ListInventoryHostsOKBodyHostsItems0Freshness) UnmarshalBinary(b []byte)
 }
 
 /*
-ListInventoryHostsOKBodyHostsItems0ServicesItems0 InventoryService is one MongoDB service PMM has registered, as OM last observed it, with the full
-// observation in `observed`.
+ListInventoryHostsOKBodyHostsItems0ServicesItems0 InventoryService is one MongoDB service PMM registered, as OM last observed it, kept until
+// forgotten, with the full observation in `observed`.
 swagger:model ListInventoryHostsOKBodyHostsItems0ServicesItems0
 */
 type ListInventoryHostsOKBodyHostsItems0ServicesItems0 struct {
@@ -1218,9 +1220,10 @@ type ListInventoryHostsOKBodyHostsItems0ServicesItems0Freshness struct {
 	// The most recent failure detail.
 	LastError *string `json:"last_error,omitempty"`
 
-	// The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started, timed_out,
-	// blocked, environment_setup_failed, scan_crashed, scan_lost, no_output, database_unreachable,
-	// database_auth_failed, database_error or unknown; treat any other value as unknown.
+	// The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,
+	// timed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
+	// database_unreachable, database_auth_failed, database_error or unknown; treat any other value as
+	// unknown.
 	LastErrorCode *string `json:"last_error_code,omitempty"`
 
 	// The PMM Extensions scan run that last attempted this entity, unset until one has.

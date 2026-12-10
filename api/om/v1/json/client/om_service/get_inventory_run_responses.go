@@ -614,7 +614,7 @@ type GetInventoryRunOKBodyEntitiesItems0 struct {
 	// The host-level failure, when its probe failed.
 	Error *string `json:"error,omitempty"`
 
-	// The services PMM has registered on this host, as this refresh saw them; empty means it has none.
+	// The services PMM had registered on this host, as this refresh saw them; empty means none.
 	Services []*GetInventoryRunOKBodyEntitiesItems0ServicesItems0 `json:"services"`
 
 	// The dispatch's task history ID, for opening the probe's log; unset when the dispatch got none.

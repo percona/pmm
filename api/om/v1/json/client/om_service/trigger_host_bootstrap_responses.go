@@ -218,15 +218,15 @@ type TriggerHostBootstrapBody struct {
 	// The interface(s) mongod listens on, on every host, e.g. "0.0.0.0".
 	BindIP string `json:"bind_ip,omitempty"`
 
-	// Per-host election settings keyed by node_ids entries, any other key rejected; a missing host or
-	// unset field gets MongoDB's defaults (priority 1, votes on).
+	// Per-host member settings keyed by node_ids entries, any other key rejected; a host left out
+	// gets priority 1, votes on and the run's bind_ip.
 	MemberConfigs map[string]TriggerHostBootstrapParamsBodyMemberConfigsAnon `json:"member_configs,omitempty"`
 
 	// MongoDB administrator to create with the root role; empty creates none.
 	AdminUsername string `json:"admin_username,omitempty"`
 
-	// Administrator's password, 8 to 128 characters valid under SASLprep; empty with admin_username set
-	// makes PMM generate one into generated_admin_password.
+	// Administrator's password, 8 to 128 SASLprep-valid characters, only with admin_username; if
+	// empty with it set, PMM generates one into generated_admin_password.
 	AdminPassword string `json:"admin_password,omitempty"`
 }
 
