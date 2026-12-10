@@ -300,8 +300,6 @@ export const Messages = {
       logsRetentionLabel: 'Log retention (days)',
       tracesRetentionLabel: 'Trace retention (days)',
       metricsRetentionLabel: 'Metrics retention (days)',
-      retentionHelp:
-        'Unless you change them, these follow the Data retention in Advanced settings. Enter 0 to make one follow it again.',
       disabledWarning:
         'When disabled, PMM Server stops receiving OTLP logs from agents. Existing ClickHouse data is kept until TTL expires.',
     },

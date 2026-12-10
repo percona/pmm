@@ -54,6 +54,9 @@ func TestSettings(t *testing.T) {
 		// stored by the startup migration, see TestKeyCheckRefusesAnotherKey
 		assert.NotEmpty(t, actual.EncryptionKeyCheck)
 		expected.EncryptionKeyCheck = actual.EncryptionKeyCheck
+		expected.Otel.LogsRetentionDays = pointer.ToInt(models.OtelLogsRetentionDaysDefault)
+		expected.Otel.TracesRetentionDays = pointer.ToInt(models.OtelTracesRetentionDaysDefault)
+		expected.Otel.MetricsRetentionDays = pointer.ToInt(models.OtelClickHouseMetricsRetentionDaysDefault)
 		expected.Adre.Enabled = pointer.ToBool(models.AdreEnabledDefault)
 		expected.Adre.DefaultChatMode = "fast"
 		expected.Adre.AdreSchemaVersion = models.AdreSchemaVersionCurrent
@@ -89,6 +92,9 @@ func TestSettings(t *testing.T) {
 			AWSPartitions:           []string{"aws"},
 		}
 		expected.AdvisorNotifications.Severities = models.DefaultAdvisorNotificationSeverities()
+		expected.Otel.LogsRetentionDays = pointer.ToInt(models.OtelLogsRetentionDaysDefault)
+		expected.Otel.TracesRetentionDays = pointer.ToInt(models.OtelTracesRetentionDaysDefault)
+		expected.Otel.MetricsRetentionDays = pointer.ToInt(models.OtelClickHouseMetricsRetentionDaysDefault)
 		expected.Adre.Enabled = pointer.ToBool(models.AdreEnabledDefault)
 		expected.Adre.DefaultChatMode = "fast"
 		expected.Adre.AdreSchemaVersion = models.AdreSchemaVersionCurrent

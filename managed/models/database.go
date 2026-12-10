@@ -2384,13 +2384,6 @@ $old$`,
 			PRIMARY KEY (key)
 		)`,
 	},
-	157: {
-		// OTEL retention now follows the data retention unless set; the old defaults were written into every
-		// installation, so values equal to them are read as never set.
-		`UPDATE settings SET settings = settings #- '{otel,logs_retention_days}' WHERE settings #>> '{otel,logs_retention_days}' = '7'`,
-		`UPDATE settings SET settings = settings #- '{otel,traces_retention_days}' WHERE settings #>> '{otel,traces_retention_days}' = '7'`,
-		`UPDATE settings SET settings = settings #- '{otel,metrics_retention_days}' WHERE settings #>> '{otel,metrics_retention_days}' = '90'`,
-	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

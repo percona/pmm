@@ -716,18 +716,17 @@ func (s *Server) ChangeSettings(ctx context.Context, req *serverv1.ChangeSetting
 		}
 
 		if req.Otel != nil {
-			// 0 in the request means "unchanged", so a negative retention asks to follow the data retention again.
 			settingsParams.OtelCollectorEnabled = &req.Otel.CollectorEnabled
 			if req.Otel.LogsRetentionDays != 0 {
-				d := max(0, int(req.Otel.LogsRetentionDays))
+				d := int(req.Otel.LogsRetentionDays)
 				settingsParams.OtelLogsRetentionDays = &d
 			}
 			if req.Otel.TracesRetentionDays != 0 {
-				d := max(0, int(req.Otel.TracesRetentionDays))
+				d := int(req.Otel.TracesRetentionDays)
 				settingsParams.OtelTracesRetentionDays = &d
 			}
 			if req.Otel.MetricsRetentionDays != 0 {
-				d := max(0, int(req.Otel.MetricsRetentionDays))
+				d := int(req.Otel.MetricsRetentionDays)
 				settingsParams.OtelMetricsRetentionDays = &d
 			}
 		}
