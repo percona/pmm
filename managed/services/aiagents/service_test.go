@@ -18,6 +18,7 @@ package aiagents
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -131,4 +132,31 @@ func TestGuide(t *testing.T) {
 	assert.NotContains(t, s.Env, "OTEL_RESOURCE_ATTRIBUTES")
 	assert.NotContains(t, s.Prompt, "built-in gateway", "an external gateway is not PMM's to turn on")
 	assert.Equal(t, "https://p/graph/d/ai-agent-details?var-agent=bot", s.Dashboard)
+}
+
+type fakeGrafana struct {
+	Grafana
+
+	deleted   []string
+	deleteErr error
+}
+
+func (f *fakeGrafana) DeleteServiceAccountByName(_ context.Context, accountName string, _ http.Header) error {
+	f.deleted = append(f.deleted, accountName)
+	return f.deleteErr
+}
+
+func TestDeleteTelemetryAccount(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	g := &fakeGrafana{}
+	s := New(Params{Grafana: g})
+	assert.Equal(t, "ok", s.deleteTelemetryAccount(ctx, "ci-bot", http.Header{}))
+	assert.Equal(t, []string{"ai-agent-ci-bot"}, g.deleted, "the account the Add flow created")
+
+	g.deleteErr = errors.New("403 forbidden")
+	assert.Equal(t, "grafana error: 403 forbidden", s.deleteTelemetryAccount(ctx, "ci-bot", http.Header{}))
+
+	assert.Equal(t, "n/a", New(Params{}).deleteTelemetryAccount(ctx, "ci-bot", http.Header{}))
 }

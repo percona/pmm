@@ -65,6 +65,26 @@ export const Messages = {
       `${name} now uses prompt ${version}`,
     gatewayFailed: (gateway: string) =>
       `Saved, but the LLM gateway did not apply it: ${gateway}`,
+    remove: {
+      menu: 'Remove agent',
+      title: 'Confirmation required',
+      warning: 'Attention! This action is irreversible!',
+      message: (name: string) =>
+        `By removing agent “${name}” you will not be able to recover it. Are you sure you want to remove it?`,
+      effects: [
+        'Its gateway key and its telemetry token stop working.',
+        'Its history stays in the dashboards.',
+        'Its database role, if it has one, is not dropped: drop it yourself if you want.',
+      ],
+      confirm: 'Yes, remove agent',
+      done: (name: string) => `Agent “${name}” was removed`,
+      partlyDone: (name: string, problems: string[]) =>
+        `Agent “${name}” was removed, but ${problems.join('; ')}`,
+      gatewayFailed: (result: string) =>
+        `its gateway key may still work: ${result}`,
+      telemetryFailed: (result: string) =>
+        `its telemetry token may still work: ${result}`,
+    },
   },
   add: {
     title: 'Add AI agent',

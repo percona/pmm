@@ -49,6 +49,7 @@ type Grafana interface {
 	IsCurrentUserAdmin(ctx context.Context, authHeaders http.Header) (bool, error)
 	GetCurrentUserLogin(ctx context.Context, authHeaders http.Header) (string, error)
 	CreateViewerToken(ctx context.Context, accountName string, authHeaders http.Header) (string, error)
+	DeleteServiceAccountByName(ctx context.Context, accountName string, authHeaders http.Header) error
 }
 
 // DBExecutor runs what governance does inside the monitored databases: agents' database roles, approved statements.

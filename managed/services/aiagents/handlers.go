@@ -344,7 +344,7 @@ func (s *Service) addAgent(w http.ResponseWriter, r *http.Request, _ []string) {
 	key, err := s.ensureKey(r.Context(), req.Name)
 	var token string
 	if err == nil {
-		token, err = s.grafana.CreateViewerToken(r.Context(), "ai-agent-"+req.Name, authHeaders(r))
+		token, err = s.grafana.CreateViewerToken(r.Context(), telemetryAccount(req.Name), authHeaders(r))
 	}
 	if err != nil {
 		s.audit(actor, req.Name, "agent.add", "", "failed", map[string]string{"error": truncate(err.Error(), 300)})
@@ -410,8 +410,28 @@ func (s *Service) removeAgent(w http.ResponseWriter, r *http.Request, p []string
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	s.audit(s.actor(r), a.Name, "agent.remove", "", "ok", map[string]string{"gateway": res})
-	writeJSON(w, http.StatusOK, map[string]string{"agent": a.Name, "gateway": res})
+	token := s.deleteTelemetryAccount(r.Context(), a.Name, authHeaders(r))
+	s.audit(s.actor(r), a.Name, "agent.remove", "", "ok", map[string]string{"gateway": res, "telemetry_token": token}) //nolint:contextcheck
+	writeJSON(w, http.StatusOK, map[string]string{"agent": a.Name, "gateway": res, "telemetry_token": token})
+}
+
+// telemetryAccount is the Grafana service account whose token an agent sends its telemetry with.
+func telemetryAccount(agent string) string {
+	return "ai-agent-" + agent
+}
+
+// deleteTelemetryAccount deletes the agent's Grafana service account, and so its telemetry token, and reports how
+// that went.
+func (s *Service) deleteTelemetryAccount(ctx context.Context, agent string, authHeaders http.Header) string {
+	if s.grafana == nil {
+		return "n/a"
+	}
+	err := s.grafana.DeleteServiceAccountByName(ctx, telemetryAccount(agent), authHeaders)
+	if err != nil {
+		s.l.Warnf("Failed to delete the service account of agent %s: %v.", agent, err)
+		return "grafana error: " + err.Error()
+	}
+	return "ok"
 }
 
 func burstValue(a *models.AIAgent) float64 {

@@ -1,5 +1,6 @@
 import type {
   AgentChangeResult,
+  AgentRemoveResult,
   Approval,
   ApprovalDecision,
   ApprovalStatus,
@@ -361,8 +362,15 @@ export const addAgent = async (agent: NewAgent): Promise<AgentSetup> => {
   return res.data;
 };
 
-export const removeAgent = async (name: string): Promise<void> => {
-  await aiGovernanceApi.delete(`/agents/${encodeURIComponent(name)}`);
+export const removeAgent = async (name: string): Promise<AgentRemoveResult> => {
+  const res = await aiGovernanceApi.delete<{
+    gateway?: string;
+    telemetry_token?: string;
+  }>(`/agents/${encodeURIComponent(name)}`);
+  return {
+    gateway: res.data.gateway ?? 'ok',
+    telemetryToken: res.data.telemetry_token,
+  };
 };
 
 interface RawGatewayState {
