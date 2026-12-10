@@ -25,6 +25,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	httptransport "github.com/go-openapi/runtime/client"
 	"github.com/stretchr/testify/assert"
@@ -62,6 +63,8 @@ func (r *logRecorder) String() string {
 
 // exchange describes one request and the response a test server gives to it.
 type exchange struct {
+	// Follows the path of the request, "?" included.
+	requestQuery        string
 	requestHeader       http.Header
 	requestBody         string
 	responseHeader      http.Header
@@ -114,7 +117,8 @@ func (e exchange) run(t *testing.T) outcome {
 	if e.requestBody != "" {
 		body = strings.NewReader(e.requestBody)
 	}
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/v1/inventory/services", body)
+	target := server.URL + "/v1/inventory/services" + e.requestQuery
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, target, body)
 	require.NoError(t, err)
 	req.Header = e.requestHeader.Clone()
 	if req.Header == nil {
@@ -124,8 +128,10 @@ func (e exchange) run(t *testing.T) outcome {
 		req.Header.Set("Content-Type", "application/json")
 	}
 
+	sentBody := req.Body
 	resp, err := rt.Transport.RoundTrip(req)
 	require.NoError(t, err)
+	assert.Equal(t, sentBody, req.Body, "logging must not change the request it is given")
 	clientReceived, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
@@ -258,6 +264,21 @@ func TestSetDebugRedactsURLCredentials(t *testing.T) {
 			body:        "cannot reach https://admin:123456/" + secret + "@pmm-server:8443/",
 			expected:    "cannot reach https://admin:***@pmm-server:8443/",
 		},
+		"with an unencoded @ before an unencoded slash in the password": {
+			contentType: "text/plain",
+			body:        "cannot reach https://admin:pa@" + secret + "/" + secret + "@pmm-server:8443/",
+			expected:    "cannot reach https://admin:***@pmm-server:8443/",
+		},
+		"with an unencoded @ before an unencoded question mark in the password": {
+			contentType: "text/plain",
+			body:        "cannot reach https://admin:pa@" + secret + "?" + secret + "@pmm-server:8443/",
+			expected:    "cannot reach https://admin:***@pmm-server:8443/",
+		},
+		"with an unencoded slash in the password, before another URL": {
+			contentType: "text/plain",
+			body:        "https://admin:pa/" + secret + "@pmm-server-1:8443/,https://admin:" + secret + "@pmm-server-2:8443/",
+			expected:    "https://admin:***@pmm-server-1:8443/,https://admin:***@pmm-server-2:8443/",
+		},
 		"after a URL with credentials": {
 			contentType: "text/plain",
 			body:        "https://admin:" + secret + "@pmm-server-1:8443/,https://admin:" + secret + "@pmm-server-2:8443/",
@@ -293,6 +314,7 @@ func TestSetDebugRedactsHeaders(t *testing.T) {
 		},
 		responseHeader: http.Header{
 			"Set-Cookie":  {"grafana_session=" + secret + "; Path=/"},
+			"Location":    {"https://admin:" + secret + "@pmm-server:8443/"},
 			"X-Served-By": {"pmm-managed"},
 		},
 		responseBody: `{}`,
@@ -302,9 +324,57 @@ func TestSetDebugRedactsHeaders(t *testing.T) {
 	assert.Contains(t, got.log, "Proxy-Authorization: Basic ***\n")
 	assert.Contains(t, got.log, "Cookie: ***\n")
 	assert.Contains(t, got.log, "Set-Cookie: ***\n")
+	assert.Contains(t, got.log, "Location: https://admin:***@pmm-server:8443/\n")
 	assert.Contains(t, got.log, "Accept: application/json\n", "headers which are not secret have to stay in the debug log")
 	assert.Contains(t, got.log, "X-Served-By: pmm-managed\n", "headers which are not secret have to stay in the debug log")
 	assert.NotContains(t, got.log, secret)
+}
+
+func TestSetDebugRedactsURLCredentialsInTheRequestLine(t *testing.T) {
+	t.Parallel()
+
+	got := exchange{requestQuery: "?next=https://admin:" + secret + "@pmm-server:8443/", responseBody: `{}`}.run(t)
+
+	assert.Contains(t, got.log, "POST /v1/inventory/services?next=https://admin:***@pmm-server:8443/ HTTP/1.1\n")
+	assert.NotContains(t, got.log, secret)
+}
+
+// TestRedactURLCredentialsTakesLinearTime guards against scanning the text again for every URL in it,
+// which takes minutes for a megabyte of them.
+func TestRedactURLCredentialsTakesLinearTime(t *testing.T) {
+	t.Parallel()
+
+	for name, url := range map[string]string{
+		"one inside the other":        "a://",
+		"with a password":             "a://admin:" + secret + "@pmm-server/",
+		"with what may be a password": "a://admin:" + secret + "/",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			text := strings.Repeat(url, 100_000/len(url))
+
+			start := time.Now()
+			redactURLCredentials(text)
+
+			assert.Less(t, time.Since(start), 2*time.Second)
+		})
+	}
+}
+
+func TestSetDebugRedactsJSONOfAnyMediaType(t *testing.T) {
+	t.Parallel()
+
+	for _, contentType := range []string{"application/json; charset=utf-8", "application/problem+json"} {
+		t.Run(contentType, func(t *testing.T) {
+			t.Parallel()
+
+			got := exchange{responseContentType: contentType, responseBody: `{"password":"` + secret + `"}`}.run(t)
+
+			assert.Contains(t, got.log, `"password": "***"`)
+			assert.NotContains(t, got.log, secret)
+		})
+	}
 }
 
 func TestSetDebugRedactsAnAuthorizationWithoutAScheme(t *testing.T) {
@@ -341,7 +411,8 @@ func TestSetDebugKeepsTheRest(t *testing.T) {
 			`"tls_cert":"-----BEGIN CERTIFICATE-----","address":"db.example.com"}}`,
 		responseBody: `{"valkey":{"service_id":"s1"},"is_password_set":true,"is_tls_key_set":false,` +
 			`"queries":18446744073709551615,"url":"https://pmm-server:8443/graph/d/x?var=a@b",` +
-			`"ipv6":"https://[::1]:8443/graph/d/x?var=a@b","user_only":"https://pmm@pmm-server:8443/"}`,
+			`"ipv6":"https://[::1]:8443/graph/d/x?var=a@b","user_only":"https://pmm@pmm-server:8443/",` +
+			`"example":"SELECT a < b && c > d"}`,
 	}.run(t)
 
 	for _, expected := range []string{
@@ -361,6 +432,7 @@ func TestSetDebugKeepsTheRest(t *testing.T) {
 		`"url": "https://pmm-server:8443/graph/d/x?var=a@b"`,
 		`"ipv6": "https://[::1]:8443/graph/d/x?var=a@b"`,
 		`"user_only": "https://pmm@pmm-server:8443/"`,
+		`"example": "SELECT a < b && c > d"`,
 	} {
 		assert.Contains(t, got.log, expected)
 	}

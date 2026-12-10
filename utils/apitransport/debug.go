@@ -35,8 +35,11 @@ import (
 // redacted is what a secret is replaced with in the log.
 const redacted = "***"
 
-// urlPattern matches a URL up to the next space, quote or angle bracket, so a password holding one unencoded is not found.
-var urlPattern = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>]+`)
+// urlDelimiters are the characters a URL in a text ends at, so a password holding one unencoded is not found.
+const urlDelimiters = " \t\n\f\r\"'<>"
+
+// schemePattern matches the start of a URL.
+var schemePattern = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://`)
 
 // SetDebug makes rt log its requests and responses to l, secrets redacted, if debug is set.
 // It wraps rt.Transport, so call it after Configure or ConfigureLocal.
@@ -240,12 +243,40 @@ func isSecretName(name string) bool {
 
 // redactURLCredentials redacts the password of every URL in s.
 func redactURLCredentials(s string) string {
-	return urlPattern.ReplaceAllStringFunc(s, redactURLPassword)
+	schemes := schemePattern.FindAllStringIndex(s, -1)
+	if schemes == nil {
+		return s
+	}
+
+	var b strings.Builder
+	written := 0
+	for i, scheme := range schemes {
+		start, end := scheme[1], len(s)
+		if i+1 < len(schemes) {
+			// A URL ends where the next one starts, so a password holding "://" is not found in full.
+			end = schemes[i+1][0]
+		}
+		length := strings.IndexAny(s[start:end], urlDelimiters)
+		if length >= 0 {
+			end = start + length
+		}
+
+		colon, at, found := passwordBounds(s[start:end])
+		if !found {
+			continue
+		}
+		b.WriteString(s[written : start+colon+1])
+		b.WriteString(redacted)
+		written = start + at
+	}
+	b.WriteString(s[written:])
+
+	return b.String()
 }
 
-// redactURLPassword redacts the password of the URL u and of the URLs inside it.
-func redactURLPassword(u string) string {
-	scheme, rest, _ := strings.Cut(u, "://")
+// passwordBounds returns the indexes of the ":" and the "@" around the password in rest,
+// the text from the "scheme://" of a URL to the next URL or delimiter.
+func passwordBounds(rest string) (int, int, bool) {
 	authority := rest
 	pathStart := strings.IndexAny(rest, "/?#")
 	if pathStart >= 0 {
@@ -254,18 +285,20 @@ func redactURLPassword(u string) string {
 
 	colon := strings.IndexByte(authority, ':')
 	at := strings.LastIndexByte(authority, '@')
-	if at < 0 && colon >= 0 {
+	if colon < 0 || (at >= 0 && at < colon) {
+		return 0, 0, false
+	}
+	if at < 0 {
+		// A password written with an unencoded "/", "?" or "#" ends the authority early.
+		// One that reads as a port up to there cannot be told from a host with a path, and stays in the log.
 		_, err := strconv.ParseUint(authority[colon+1:], 10, 16)
-		isHostPort := strings.HasPrefix(authority, "[") || err == nil
-		if !isHostPort {
-			// A password written with an unencoded "/", "?" or "#" ends the authority early.
-			// One that reads as a port up to there cannot be told from a host with a path, and stays in the log.
-			at = strings.LastIndexByte(rest, '@')
+		if strings.HasPrefix(authority, "[") || err == nil {
+			return 0, 0, false
 		}
 	}
-	if colon < 0 || at < colon {
-		return scheme + "://" + redactURLCredentials(rest)
-	}
 
-	return scheme + "://" + rest[:colon] + ":" + redacted + redactURLCredentials(rest[at:])
+	// The password may hold an unencoded "@" too, so an "@" in the path of the URL goes with it.
+	at = strings.LastIndexByte(rest, '@')
+
+	return colon, at, at > colon
 }

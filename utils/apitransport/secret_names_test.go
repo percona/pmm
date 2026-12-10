@@ -46,6 +46,25 @@ func sensitiveFieldNames(messages protoreflect.MessageDescriptors, names map[str
 	}
 }
 
+func TestIsSecretName(t *testing.T) {
+	t.Parallel()
+
+	for name, expected := range map[string]bool{
+		"password":       true,
+		"agent_password": true,
+		"AgentPassword":  true,
+		"auth_token":     true,
+		"client_secret":  true,
+		"tls_key":        true,
+		"key":            true,
+		"valkey":         false,
+		"keys":           false,
+		"username":       false,
+	} {
+		assert.Equal(t, expected, isSecretName(name), "field %s", name)
+	}
+}
+
 // TestIsSecretNameCoversSensitiveAPIFields checks isSecretName against the fields the APIs called
 // through these transports annotate as sensitive.
 func TestIsSecretNameCoversSensitiveAPIFields(t *testing.T) {
