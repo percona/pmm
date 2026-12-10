@@ -23,8 +23,12 @@ import (
 	"testing"
 	"time"
 
+	httptransport "github.com/go-openapi/runtime/client"
+	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/percona/pmm/utils/apitransport"
 )
 
 func TestRetryTransport(t *testing.T) {
@@ -83,6 +87,29 @@ func TestRetryTransportGivesUp(t *testing.T) {
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	assert.Equal(t, "unavailable", string(body))
+}
+
+// TestRetryTransportUnderDebugLog checks that a request whose body the debug log has read is
+// still resent.
+func TestRetryTransportUnderDebugLog(t *testing.T) {
+	t.Parallel()
+
+	srv, calls := newRetryTestServer(t, 1, "application/json", http.StatusOK)
+	rt := httptransport.New(srv.Listener.Addr().String(), "/", []string{"http"})
+	rt.Transport = &retryTransport{next: srv.Client().Transport, delay: 10 * time.Millisecond, duration: time.Minute}
+	apitransport.SetDebug(rt, logrus.New(), true)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL, strings.NewReader("request body"))
+	require.NoError(t, err)
+	// A body of a type the debug log reads.
+	req.Header.Set("Content-Type", "text/plain")
+
+	resp, err := rt.Transport.RoundTrip(req)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = resp.Body.Close() })
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, int32(2), calls.Load())
 }
 
 // newRetryTestServer returns a server answering its first unavailable requests with a 503 of

@@ -67,6 +67,8 @@ type exchange struct {
 	responseHeader      http.Header
 	responseContentType string
 	responseBody        string
+	// Makes the test server answer without a Content-Length header.
+	responseChunked bool
 }
 
 // outcome is what the three parties to an exchange ended up with.
@@ -93,6 +95,9 @@ func (e exchange) run(t *testing.T) outcome {
 			rw.Header()["Content-Type"] = nil
 		default:
 			rw.Header().Set("Content-Type", e.responseContentType)
+		}
+		if e.responseChunked {
+			rw.(http.Flusher).Flush()
 		}
 		_, _ = rw.Write([]byte(e.responseBody))
 	}))
@@ -173,6 +178,26 @@ func TestSetDebugRedactsSecretFields(t *testing.T) {
 	}
 }
 
+// TestSetDebugRedactsSecretsInLists covers a list which is not itself under a secret field.
+func TestSetDebugRedactsSecretsInLists(t *testing.T) {
+	t.Parallel()
+
+	for name, body := range map[string]string{
+		"under a field": `{"agents":[{"password":"` + secret + `"},{"url":"https://admin:` + secret + `@pmm-server:8443/"}]}`,
+		"at the top":    `[{"password":"` + secret + `"},{"url":"https://admin:` + secret + `@pmm-server:8443/"}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got := exchange{responseBody: body}.run(t)
+
+			assert.Contains(t, got.log, `"password": "***"`)
+			assert.Contains(t, got.log, `"url": "https://admin:***@pmm-server:8443/"`)
+			assert.NotContains(t, got.log, secret)
+		})
+	}
+}
+
 func TestSetDebugRedactsEverythingUnderASecretField(t *testing.T) {
 	t.Parallel()
 
@@ -218,6 +243,26 @@ func TestSetDebugRedactsURLCredentials(t *testing.T) {
 			body:        "cannot reach https://admin:pa?" + secret + "@pmm-server:8443/",
 			expected:    "cannot reach https://admin:***@pmm-server:8443/",
 		},
+		"with an unencoded hash in the password": {
+			contentType: "text/plain",
+			body:        "cannot reach https://admin:pa#" + secret + "@pmm-server:8443/",
+			expected:    "cannot reach https://admin:***@pmm-server:8443/",
+		},
+		"with an unencoded slash at the start of the password": {
+			contentType: "text/plain",
+			body:        "cannot reach https://admin:/" + secret + "@pmm-server:8443/",
+			expected:    "cannot reach https://admin:***@pmm-server:8443/",
+		},
+		"with digits which are not a port before an unencoded slash in the password": {
+			contentType: "text/plain",
+			body:        "cannot reach https://admin:123456/" + secret + "@pmm-server:8443/",
+			expected:    "cannot reach https://admin:***@pmm-server:8443/",
+		},
+		"after a URL with credentials": {
+			contentType: "text/plain",
+			body:        "https://admin:" + secret + "@pmm-server-1:8443/,https://admin:" + secret + "@pmm-server-2:8443/",
+			expected:    "https://admin:***@pmm-server-1:8443/,https://admin:***@pmm-server-2:8443/",
+		},
 		"after a URL without credentials": {
 			contentType: "text/plain",
 			body:        "https://pmm-server:8443/login?next=https://admin:" + secret + "@pmm-server:8443/",
@@ -260,6 +305,31 @@ func TestSetDebugRedactsHeaders(t *testing.T) {
 	assert.Contains(t, got.log, "Accept: application/json\n", "headers which are not secret have to stay in the debug log")
 	assert.Contains(t, got.log, "X-Served-By: pmm-managed\n", "headers which are not secret have to stay in the debug log")
 	assert.NotContains(t, got.log, secret)
+}
+
+func TestSetDebugRedactsAnAuthorizationWithoutAScheme(t *testing.T) {
+	t.Parallel()
+
+	got := exchange{requestHeader: http.Header{"Authorization": {secret}}, responseBody: `{}`}.run(t)
+
+	assert.Contains(t, got.log, "Authorization: ***\n")
+	assert.NotContains(t, got.log, secret)
+}
+
+// TestSetDebugLogsAResponseOfUnknownLength covers a chunked response, which is what nginx makes
+// of one it compresses.
+func TestSetDebugLogsAResponseOfUnknownLength(t *testing.T) {
+	t.Parallel()
+
+	body := `{"mysql":{"username":"pmm","password":"` + secret + `"}}`
+
+	got := exchange{responseBody: body, responseChunked: true}.run(t)
+
+	require.NotContains(t, got.log, "Content-Length:", "the test server is expected to send no length")
+	assert.Contains(t, got.log, `"username": "pmm"`)
+	assert.Contains(t, got.log, `"password": "***"`)
+	assert.NotContains(t, got.log, secret)
+	assert.Equal(t, body, got.clientReceived, "logging must not change what is received")
 }
 
 // TestSetDebugKeepsTheRest checks that nothing but the secrets goes missing from the log.

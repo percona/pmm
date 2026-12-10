@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	httptransport "github.com/go-openapi/runtime/client"
@@ -34,7 +35,7 @@ import (
 // redacted is what a secret is replaced with in the log.
 const redacted = "***"
 
-// urlPattern matches a URL up to the next space, quote or angle bracket.
+// urlPattern matches a URL up to the next space, quote or angle bracket, so a password holding one unencoded is not found.
 var urlPattern = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>]+`)
 
 // SetDebug makes rt log its requests and responses to l, secrets redacted, if debug is set.
@@ -254,9 +255,11 @@ func redactURLPassword(u string) string {
 	colon := strings.IndexByte(authority, ':')
 	at := strings.LastIndexByte(authority, '@')
 	if at < 0 && colon >= 0 {
-		isHostPort := strings.HasPrefix(authority, "[") || strings.Trim(authority[colon+1:], "0123456789") == ""
+		_, err := strconv.ParseUint(authority[colon+1:], 10, 16)
+		isHostPort := strings.HasPrefix(authority, "[") || err == nil
 		if !isHostPort {
 			// A password written with an unencoded "/", "?" or "#" ends the authority early.
+			// One that reads as a port up to there cannot be told from a host with a path, and stays in the log.
 			at = strings.LastIndexByte(rest, '@')
 		}
 	}

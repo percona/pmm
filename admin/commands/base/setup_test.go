@@ -414,6 +414,11 @@ func TestSetupClientsDebugRedactsSecrets(t *testing.T) {
 			logged := clienttest.CaptureDebugLog(t)
 			SetupClients(&flags.GlobalFlags{ServerURL: serverURL, EnableDebug: tc.debug, EnableTrace: tc.trace})
 
+			// That dump goes to stderr, where the captured log does not see it.
+			rt, ok := inventoryClient.Default.Transport.(*httptransport.Runtime)
+			require.True(t, ok, "expected the inventory client to use a go-openapi runtime")
+			assert.False(t, rt.Debug, "go-openapi's own dump has to stay off")
+
 			res, err := inventoryClient.Default.AgentsService.ChangeAgent(&agents.ChangeAgentParams{
 				AgentID: "agent-1",
 				Body: agents.ChangeAgentBody{
