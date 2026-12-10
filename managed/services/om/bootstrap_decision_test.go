@@ -93,7 +93,7 @@ func TestNextRunStepAction(t *testing.T) {
 	t.Run("waits until every host has succeeded", func(t *testing.T) {
 		run := extensionsBootstrapRun{
 			Hosts:    []extensionsBootstrapHost{succeededHost, pendingHost},
-			RunSteps: []extensionsBootstrapStep{step("rs_initiate", bootstrapStepPending, 0)},
+			RunSteps: []extensionsBootstrapStep{step("initiate_replica_set", bootstrapStepPending, 0)},
 		}
 		assert.Nil(t, nextRunStepAction(run))
 	})
@@ -101,30 +101,30 @@ func TestNextRunStepAction(t *testing.T) {
 	t.Run("dispatches the first pending run-level step once every host is done", func(t *testing.T) {
 		run := extensionsBootstrapRun{
 			Hosts:    []extensionsBootstrapHost{succeededHost, succeededHost},
-			RunSteps: []extensionsBootstrapStep{step("rs_initiate", bootstrapStepPending, 0)},
+			RunSteps: []extensionsBootstrapStep{step("initiate_replica_set", bootstrapStepPending, 0)},
 		}
 		action := nextRunStepAction(run)
 		require.NotNil(t, action)
-		assert.Equal(t, "rs_initiate", action.name)
+		assert.Equal(t, "initiate_replica_set", action.name)
 	})
 
 	t.Run("moves to the next run-level step once the first succeeded", func(t *testing.T) {
 		run := extensionsBootstrapRun{
 			Hosts: []extensionsBootstrapHost{succeededHost},
 			RunSteps: []extensionsBootstrapStep{
-				step("rs_initiate", bootstrapStepSucceeded, 1),
-				step("create_pmm_monitoring_user", bootstrapStepPending, 0),
+				step("initiate_replica_set", bootstrapStepSucceeded, 1),
+				step("a_later_run_step", bootstrapStepPending, 0),
 			},
 		}
 		action := nextRunStepAction(run)
 		require.NotNil(t, action)
-		assert.Equal(t, "create_pmm_monitoring_user", action.name)
+		assert.Equal(t, "a_later_run_step", action.name)
 	})
 
 	t.Run("gives up once a run-level step exhausts its retries", func(t *testing.T) {
 		run := extensionsBootstrapRun{
 			Hosts:    []extensionsBootstrapHost{succeededHost},
-			RunSteps: []extensionsBootstrapStep{step("rs_initiate", bootstrapStepFailed, bootstrapMaxAttempts)},
+			RunSteps: []extensionsBootstrapStep{step("initiate_replica_set", bootstrapStepFailed, bootstrapMaxAttempts)},
 		}
 		assert.Nil(t, nextRunStepAction(run))
 	})
@@ -133,39 +133,39 @@ func TestNextRunStepAction(t *testing.T) {
 func TestNextFinalizeAction(t *testing.T) {
 	t.Run("dispatches the first pending finalize step", func(t *testing.T) {
 		host := extensionsBootstrapHost{FinalizeSteps: []extensionsBootstrapStep{
-			step("enable_auth", bootstrapStepPending, 0),
+			step("a_finalize_step", bootstrapStepPending, 0),
 		}}
 		action := nextFinalizeAction(host)
 		require.NotNil(t, action)
-		assert.Equal(t, "enable_auth", action.name)
+		assert.Equal(t, "a_finalize_step", action.name)
 	})
 
 	t.Run("waits while a finalize step is running", func(t *testing.T) {
 		host := extensionsBootstrapHost{FinalizeSteps: []extensionsBootstrapStep{
-			step("enable_auth", bootstrapStepRunning, 1),
+			step("a_finalize_step", bootstrapStepRunning, 1),
 		}}
 		assert.Nil(t, nextFinalizeAction(host))
 	})
 
 	t.Run("retries a failed finalize step under the attempt cap", func(t *testing.T) {
 		host := extensionsBootstrapHost{FinalizeSteps: []extensionsBootstrapStep{
-			step("enable_auth", bootstrapStepFailed, 1),
+			step("a_finalize_step", bootstrapStepFailed, 1),
 		}}
 		action := nextFinalizeAction(host)
 		require.NotNil(t, action)
-		assert.Equal(t, "enable_auth", action.name)
+		assert.Equal(t, "a_finalize_step", action.name)
 	})
 
 	t.Run("gives up once the attempt cap is reached", func(t *testing.T) {
 		host := extensionsBootstrapHost{FinalizeSteps: []extensionsBootstrapStep{
-			step("enable_auth", bootstrapStepFailed, bootstrapMaxAttempts),
+			step("a_finalize_step", bootstrapStepFailed, bootstrapMaxAttempts),
 		}}
 		assert.Nil(t, nextFinalizeAction(host))
 	})
 
 	t.Run("has nothing to do once every finalize step succeeded", func(t *testing.T) {
 		host := extensionsBootstrapHost{FinalizeSteps: []extensionsBootstrapStep{
-			step("enable_auth", bootstrapStepSucceeded, 1),
+			step("a_finalize_step", bootstrapStepSucceeded, 1),
 		}}
 		assert.Nil(t, nextFinalizeAction(host))
 	})
@@ -174,16 +174,16 @@ func TestNextFinalizeAction(t *testing.T) {
 func TestRunStepsSucceeded(t *testing.T) {
 	t.Run("false while a run-level step is still pending", func(t *testing.T) {
 		run := extensionsBootstrapRun{RunSteps: []extensionsBootstrapStep{
-			step("rs_initiate", bootstrapStepSucceeded, 1),
-			step("create_pmm_monitoring_user", bootstrapStepPending, 0),
+			step("initiate_replica_set", bootstrapStepSucceeded, 1),
+			step("a_later_run_step", bootstrapStepPending, 0),
 		}}
 		assert.False(t, runStepsSucceeded(run))
 	})
 
 	t.Run("true once every run-level step succeeded or was skipped", func(t *testing.T) {
 		run := extensionsBootstrapRun{RunSteps: []extensionsBootstrapStep{
-			step("rs_initiate", bootstrapStepSucceeded, 1),
-			step("create_pmm_monitoring_user", bootstrapStepSucceeded, 1),
+			step("initiate_replica_set", bootstrapStepSucceeded, 1),
+			step("a_later_run_step", bootstrapStepSucceeded, 1),
 		}}
 		assert.True(t, runStepsSucceeded(run))
 	})
@@ -212,7 +212,7 @@ func TestRunNeedsRollback(t *testing.T) {
 
 	t.Run("true once a run-level step exhausts its retries", func(t *testing.T) {
 		run := extensionsBootstrapRun{
-			RunSteps: []extensionsBootstrapStep{step("rs_initiate", bootstrapStepFailed, bootstrapMaxAttempts)},
+			RunSteps: []extensionsBootstrapStep{step("initiate_replica_set", bootstrapStepFailed, bootstrapMaxAttempts)},
 		}
 		assert.True(t, runNeedsRollback(run))
 	})
@@ -228,7 +228,7 @@ func TestRunNeedsRollback(t *testing.T) {
 		run := extensionsBootstrapRun{
 			Hosts: []extensionsBootstrapHost{{
 				Steps:         []extensionsBootstrapStep{step("verify", bootstrapStepSucceeded, 1)},
-				FinalizeSteps: []extensionsBootstrapStep{step("enable_auth", bootstrapStepFailed, bootstrapMaxAttempts)},
+				FinalizeSteps: []extensionsBootstrapStep{step("a_finalize_step", bootstrapStepFailed, bootstrapMaxAttempts)},
 			}},
 		}
 		assert.True(t, runNeedsRollback(run))
@@ -274,7 +274,7 @@ func TestRunIsRollingBack(t *testing.T) {
 
 func TestAdminPasswordSpent(t *testing.T) {
 	adminStep := func(status string) []extensionsBootstrapStep {
-		return []extensionsBootstrapStep{step("rs_initiate", bootstrapStepSucceeded, 1), step(createAdminUserStep, status, 1)}
+		return []extensionsBootstrapStep{step(initiateReplicaSetStep, status, 1)}
 	}
 
 	for _, tc := range []struct {
@@ -284,10 +284,11 @@ func TestAdminPasswordSpent(t *testing.T) {
 	}{
 		{"kept while the step is pending", extensionsBootstrapRun{Status: bootstrapRunRunning, RunSteps: adminStep(bootstrapStepPending)}, false},
 		{"kept while the step can still be retried", extensionsBootstrapRun{Status: bootstrapRunRunning, RunSteps: adminStep(bootstrapStepFailed)}, false},
-		{"spent once the user exists", extensionsBootstrapRun{Status: bootstrapRunRunning, RunSteps: adminStep(bootstrapStepSucceeded)}, true},
+		{"spent once the replica set is formed", extensionsBootstrapRun{Status: bootstrapRunRunning, RunSteps: adminStep(bootstrapStepSucceeded)}, true},
 		{"spent once the run stops", extensionsBootstrapRun{Status: bootstrapRunRolledBack, RunSteps: adminStep(bootstrapStepPending)}, true},
 		{"spent once a cancel turns the run to rollback", extensionsBootstrapRun{Status: bootstrapRunRunning, CancelRequested: true, RunSteps: adminStep(bootstrapStepPending)}, true},
-		{"nothing to clear for a run that never planned the step", extensionsBootstrapRun{Status: bootstrapRunRolledBack}, false},
+		{"kept by a running run that has not planned the step", extensionsBootstrapRun{Status: bootstrapRunRunning}, false},
+		{"spent once a run that never planned the step stops", extensionsBootstrapRun{Status: bootstrapRunRolledBack}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.Equal(t, tc.want, adminPasswordSpent(tc.run))
@@ -355,13 +356,13 @@ func TestExhaustedStepsSummary(t *testing.T) {
 					repo,
 				}},
 			},
-			RunSteps: []extensionsBootstrapStep{step("rs_initiate", bootstrapStepFailed, bootstrapMaxAttempts)},
+			RunSteps: []extensionsBootstrapStep{step("initiate_replica_set", bootstrapStepFailed, bootstrapMaxAttempts)},
 		}
 
 		assert.Equal(t,
 			"pre_check failed on node00 after 2 attempts: pre_check: less than 5368709120 bytes free for the data directory; "+
 				"configure_repository failed on node01 after 2 attempts; "+
-				"rs_initiate failed after 2 attempts",
+				"initiate_replica_set failed after 2 attempts",
 			exhaustedStepsSummary(run))
 	})
 

@@ -4104,7 +4104,8 @@ type TriggerHostBootstrapRequest struct {
 	// named gets the same default, rather than its proto3 zero value; see
 	// BootstrapMemberConfig.priority. A key outside node_ids is rejected.
 	MemberConfigs map[string]*BootstrapMemberConfig `protobuf:"bytes,10,rep,name=member_configs,json=memberConfigs,proto3" json:"member_configs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// MongoDB administrator to create with the root role; empty creates none.
+	// MongoDB administrator to create with the root role and keep; empty uses a
+	// temporary one that the install drops.
 	AdminUsername string `protobuf:"bytes,11,opt,name=admin_username,json=adminUsername,proto3" json:"admin_username,omitempty"`
 	// Administrator's password, valid under SASLprep; requires admin_username.
 	// Empty means PMM generates one and returns it in generated_admin_password.
@@ -4246,10 +4247,8 @@ type BootstrapMemberConfig struct {
 	// Whether this member is hidden from client read preference and
 	// db.hello()'s own output.
 	Hidden bool `protobuf:"varint,3,opt,name=hidden,proto3" json:"hidden,omitempty"`
-	// Seconds this member's data intentionally lags the primary
-	// (secondaryDelaySecs). 0 means no delay. MongoDB requires priority 0 and
-	// votes off whenever this is nonzero -- TriggerHostBootstrap rejects a
-	// request that sets this without also setting those.
+	// Seconds this member's data lags the primary (secondaryDelaySecs), 0 for
+	// none; a nonzero value needs priority 0 and votes off.
 	DelaySecs uint32 `protobuf:"varint,4,opt,name=delay_secs,json=delaySecs,proto3" json:"delay_secs,omitempty"`
 	// The interface(s) this member's mongod listens on, overriding the run-level
 	// bind_ip for this host alone. Unset keeps the run's value.
@@ -4392,9 +4391,7 @@ func (x *TriggerHostBootstrapResponse) GetGeneratedAdminPassword() string {
 // the three contexts needs a field the others don't.
 type BootstrapStep struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The step's name, e.g. "pre_check", "rs_initiate", "stop_service". Not a
-	// fixed enum -- the step list itself is per-strategy (only "packages" exists
-	// yet) and per-spec, so a reader renders whatever names actually came back.
+	// The step's name, such as "pre_check" or "initiate_replica_set".
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// "pending", "running", "succeeded", "failed", or "skipped" -- PMM Extensions' own
 	// StepStatus values, passed through verbatim rather than re-enumerated here,
@@ -4478,16 +4475,8 @@ type BootstrapHost struct {
 	// om_bootstrap's own HostBootstrapState doc comment. Every entry stays
 	// "pending" unless the run actually rolls this host back.
 	RollbackSteps []*BootstrapStep `protobuf:"bytes,3,rep,name=rollback_steps,json=rollbackSteps,proto3" json:"rollback_steps,omitempty"`
-	// This host's post-install steps, dispatched only once every run-level step has
-	// succeeded -- e.g. enabling MongoDB authorization once the run's own
-	// create_pmm_monitoring_user step has created the first user. See
-	// om_bootstrap's own HostBootstrapState doc comment for why these are a
-	// distinct phase from `steps` rather than appended to them.
-	//
-	// The last entry, named "confirm_monitoring", is PMM's own -- PMM Extensions never
-	// dispatches it. It stays "pending" until the run itself has succeeded, then
-	// "running" until PMM's inventory app notices the registered service, then
-	// "succeeded".
+	// Post-install steps, run once every run-level step succeeds; the last, "confirm_monitoring",
+	// is PMM's own wait for the service to reach its inventory.
 	FinalizeSteps []*BootstrapStep `protobuf:"bytes,4,rep,name=finalize_steps,json=finalizeSteps,proto3" json:"finalize_steps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4610,8 +4599,7 @@ type GetBootstrapRunResponse struct {
 	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	// Every host's progress, in the order the run was created with.
 	Hosts []*BootstrapHost `protobuf:"bytes,3,rep,name=hosts,proto3" json:"hosts,omitempty"`
-	// The run-level steps (rs.initiate, creating PMM's monitoring user) -- see
-	// BootstrapStep's own doc comment for why these share its shape.
+	// The run-level steps, such as forming the replica set and creating its users.
 	RunSteps []*BootstrapStep `protobuf:"bytes,4,rep,name=run_steps,json=runSteps,proto3" json:"run_steps,omitempty"`
 	// Set when the run itself failed outside any single step -- e.g. PMM Extensions
 	// rejected the request before planning anything.

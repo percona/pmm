@@ -358,8 +358,8 @@ func (s *Service) TriggerInventoryRefresh(ctx context.Context, req *omv1.Trigger
 	return response, nil
 }
 
-// validateMemberConfigs checks per-member settings against node_ids and the rules rs.initiate() enforces,
-// so a set it would refuse fails here rather than minutes into a run.
+// validateMemberConfigs refuses member_configs that name a host outside node_ids or break the member and
+// election rules an install needs, naming each host by its node ID.
 func validateMemberConfigs(nodeIDs []string, memberConfigs map[string]*omv1.BootstrapMemberConfig) error {
 	nodeIDSet := make(map[string]bool, len(nodeIDs))
 	for _, nodeID := range nodeIDs {
@@ -374,14 +374,14 @@ func validateMemberConfigs(nodeIDs []string, memberConfigs map[string]*omv1.Boot
 			))
 			continue
 		}
-		// rs.initiate() requires a delayed member to have priority 0 and no vote. Unset counts as wrong,
-		// since unset means MongoDB's defaults of priority 1 and a vote.
+		// MongoDB requires a delayed member to have priority 0, and PMM Extensions requires it not to vote. Unset
+		// counts as wrong, since unset means MongoDB's defaults of priority 1 and a vote.
 		if member.GetDelaySecs() > 0 && (member.Priority == nil || *member.Priority != 0 || member.Votes == nil || *member.Votes) {
 			violations = append(violations, fmt.Sprintf(
 				"host %s: a delayed member (delay_secs > 0) must also set priority 0 and votes off", nodeID,
 			))
 		}
-		// rs.initiate() refuses a hidden member that can be elected; unset priority means the default of 1.
+		// MongoDB refuses a hidden member that can be elected; unset priority means the default of 1.
 		if member.GetHidden() && (member.Priority == nil || *member.Priority > 0) {
 			violations = append(violations, fmt.Sprintf(
 				"host %s: a hidden member must also set priority 0, since MongoDB will not elect a member that clients cannot see", nodeID,
@@ -439,7 +439,7 @@ func runIgnoredSettings(planned extensionsTriggerBootstrapRunRequest, accepted *
 			break
 		}
 	}
-	if _, ok := runStep(*accepted, createAdminUserStep); planned.CreateAdminUser && !ok {
+	if planned.CreateAdminUser && !accepted.CreateAdminUser {
 		ignored = append(ignored, "the administrator user")
 	}
 	return strings.Join(ignored, ", ")
@@ -494,7 +494,7 @@ func newAdminSecret(req *omv1.TriggerHostBootstrapRequest) (*models.OmBootstrapS
 			"admin_password has characters MongoDB does not accept in a password: %s", err)
 	}
 
-	secret, err := newBootstrapSecret()
+	secret, err := newBootstrapSecret(false)
 	if err != nil {
 		return nil, "", status.Errorf(codes.Internal, "failed to generate the run's credentials: %s", err)
 	}

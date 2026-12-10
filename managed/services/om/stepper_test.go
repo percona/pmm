@@ -24,6 +24,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/reform.v1"
 
 	"github.com/percona/pmm/managed/models"
 )
@@ -54,9 +55,9 @@ func TestStepBootstrapTick(t *testing.T) {
 	})
 }
 
-func TestAdminUserCredentials(t *testing.T) {
-	t.Run("supplies the administrator's credentials until the step has used them", func(t *testing.T) {
-		db := storeTestDB(t)
+func TestInitiateReplicaSetCredentials(t *testing.T) {
+	storedSecret := func(t *testing.T, db *reform.DB) {
+		t.Helper()
 		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
 			RunID:           "run-abc",
 			MongoDBUsername: bootstrapMongoDBUsername,
@@ -65,17 +66,29 @@ func TestAdminUserCredentials(t *testing.T) {
 			AdminUsername:   "dba",
 			AdminPassword:   "chosen-secret",
 		}))
-		run := `{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu",
+	}
+	runWithStep := func(status string, attempts int) string {
+		return fmt.Sprintf(`{"id": "run-abc", "status": "running", "install_method": "packages", "os": "ubuntu",
 		  "mongodb_version": "7.0.8", "replica_set_name": "rs-test", "started_at": "2026-01-01T00:00:00Z", "hosts": [],
-		  "run_steps": [{"name": "create_admin_user", "status": "succeeded", "attempt_count": 1},
-		                {"name": "create_pmm_monitoring_user", "status": "running", "attempt_count": 1}]}`
-		stub := newSEPStub(t, http.StatusOK, run)
+		  "run_steps": [{"name": "initiate_replica_set", "status": %q, "attempt_count": %d}]}`, status, attempts)
+	}
+
+	t.Run("supplies both users' credentials until the step has used them", func(t *testing.T) {
+		db := storeTestDB(t)
+		storedSecret(t, db)
+		stub := newSEPStub(t, http.StatusOK, runWithStep(bootstrapStepSucceeded, 1))
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
 
-		params, err := svc.paramsForStep(asService(t.Context()), "run-abc", createAdminUserStep)
+		named := &extensionsBootstrapRun{ID: "run-abc", CreateAdminUser: true}
+		params, err := svc.paramsForStep(asService(t.Context()), named, initiateReplicaSetStep)
 		require.NoError(t, err)
-		assert.Equal(t, map[string]string{"username": "dba", "password": "chosen-secret"}, params)
+		assert.Equal(t, map[string]string{
+			"admin_username":      "dba",
+			"admin_password":      "chosen-secret",
+			"monitoring_username": bootstrapMongoDBUsername,
+			"monitoring_password": "monitoring-secret",
+		}, params)
 
 		svc.stepBootstrapRun(asService(t.Context()), "run-abc")
 
@@ -83,8 +96,60 @@ func TestAdminUserCredentials(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, secret.AdminPassword)
 		assert.Equal(t, "monitoring-secret", secret.MongoDBPassword.Reveal(), "the exporter still needs its own password")
-		_, err = svc.paramsForStep(asService(t.Context()), "run-abc", createAdminUserStep)
+		_, err = svc.paramsForStep(asService(t.Context()), named, initiateReplicaSetStep)
 		require.ErrorIs(t, err, errAdminPasswordGone)
+	})
+
+	t.Run("sends the administrator's credentials again to a retry", func(t *testing.T) {
+		db := storeTestDB(t)
+		storedSecret(t, db)
+		stub := newSEPStub(t, http.StatusOK, runWithStep(bootstrapStepFailed, 1))
+		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+
+		svc.stepBootstrapRun(asService(t.Context()), "run-abc")
+
+		secret, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.Equal(t, "chosen-secret", secret.AdminPassword.Reveal())
+		require.Len(t, stub.calls, 2)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc/run-steps/initiate_replica_set:dispatch", stub.calls[1].path)
+		assert.Contains(t, stub.calls[1].body, `"admin_password":"chosen-secret"`)
+	})
+
+	t.Run("generates a temporary administrator for a run that names none", func(t *testing.T) {
+		db := storeTestDB(t)
+		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
+
+		run := &extensionsBootstrapRun{ID: "run-abc"}
+
+		keyFile, err := svc.paramsForStep(asService(t.Context()), run, "distribute_keyfile")
+		require.NoError(t, err)
+		require.NotEmpty(t, keyFile["key_file_content"])
+		params, err := svc.paramsForStep(asService(t.Context()), run, initiateReplicaSetStep)
+		require.NoError(t, err)
+
+		assert.Equal(t, bootstrapAdminUsername, params["admin_username"])
+		assert.Equal(t, bootstrapMongoDBUsername, params["monitoring_username"])
+		assert.NotEmpty(t, params["admin_password"])
+		assert.NotEqual(t, params["admin_password"], params["monitoring_password"])
+	})
+
+	t.Run("generates no administrator for a run that named one but has no stored secret", func(t *testing.T) {
+		db := storeTestDB(t)
+		svc := &Service{db: db, l: logrus.WithField("test", t.Name())}
+		run := &extensionsBootstrapRun{ID: "run-abc", CreateAdminUser: true}
+
+		keyFile, err := svc.paramsForStep(asService(t.Context()), run, "distribute_keyfile")
+		require.NoError(t, err)
+		require.NotEmpty(t, keyFile["key_file_content"])
+		_, err = svc.paramsForStep(asService(t.Context()), run, initiateReplicaSetStep)
+		require.ErrorIs(t, err, errAdminPasswordGone)
+
+		secret, err := models.FindOmBootstrapSecretByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.Empty(t, secret.AdminUsername)
+		assert.Empty(t, secret.AdminPassword)
 	})
 
 	t.Run("cancels a run whose administrator password is not stored", func(t *testing.T) {
@@ -94,7 +159,7 @@ func TestAdminUserCredentials(t *testing.T) {
 		svc := (&Service{db: storeTestDB(t), l: logrus.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
 
-		svc.dispatchRunStep(asService(t.Context()), &extensionsBootstrapRun{ID: "run-abc"}, createAdminUserStep)
+		svc.dispatchRunStep(asService(t.Context()), &extensionsBootstrapRun{ID: "run-abc"}, initiateReplicaSetStep)
 
 		require.Len(t, stub.calls, 1)
 		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:cancel", stub.calls[0].path)
