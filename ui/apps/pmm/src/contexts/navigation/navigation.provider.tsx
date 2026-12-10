@@ -13,6 +13,7 @@ import { useHaInfo } from 'hooks/api/useHA';
 import { useOrderedStarredDashboards } from 'hooks/api/useStarredDashboards';
 import { useAuth } from 'contexts/auth';
 import { ServiceType } from 'types/services.types';
+import { useExtensionsApps } from 'hooks/api/useExtensionsApps';
 import {
   buildNavTree,
   starredDashboard,
@@ -37,6 +38,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
   const { data: haInfo } = useHaInfo({
     enabled: !!user,
   });
+  const { data: extensionsApps } = useExtensionsApps();
   // Anonymous visitors can't star a dashboard.
   const {
     dashboards: starredDashboards,
@@ -71,6 +73,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
         versionInfo,
         colorMode,
         toggleColorMode,
+        extensionsApps,
       }),
     [
       user,
@@ -84,6 +87,7 @@ export const NavigationProvider: FC<PropsWithChildren> = ({ children }) => {
       versionInfo,
       colorMode,
       toggleColorMode,
+      extensionsApps,
     ]
   );
 
