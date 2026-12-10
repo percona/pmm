@@ -58,7 +58,7 @@ describe('exportDatasetSchema', () => {
     expect(result.error?.issues).toEqual([
       expect.objectContaining({
         path: ['startTime'],
-        message: 'Select a valid time range.',
+        message: 'Choose a start time before the end time.',
       }),
     ]);
   });

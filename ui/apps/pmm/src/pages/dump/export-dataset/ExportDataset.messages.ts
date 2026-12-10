@@ -37,8 +37,8 @@ export const Messages = {
   cancel: 'Cancel',
   success: 'Dataset creation started. It runs in the background.',
   validation: {
-    validRange: 'Select a valid time range.',
-    futureDate: 'Dates cannot be in the future.',
+    validRange: 'Choose a start time before the end time.',
+    futureDate: "Choose a time that isn't in the future.",
     servicesRequired: 'Select at least one service.',
     dateRequired: 'Enter a date and time.',
   },

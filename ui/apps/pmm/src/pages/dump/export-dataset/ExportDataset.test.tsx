@@ -141,7 +141,7 @@ describe('ExportDataset', () => {
     });
 
     expect(
-      await screen.findByText('Dates cannot be in the future.')
+      await screen.findByText("Choose a time that isn't in the future.")
     ).toBeVisible();
     expect(createButton()).toBeDisabled();
   });
@@ -154,7 +154,9 @@ describe('ExportDataset', () => {
       target: { value: '01/01/2020 12:00 AM' },
     });
 
-    expect(await screen.findByText('Select a valid time range.')).toBeVisible();
+    expect(
+      await screen.findByText('Choose a start time before the end time.')
+    ).toBeVisible();
     expect(createButton()).toBeDisabled();
   });
 
