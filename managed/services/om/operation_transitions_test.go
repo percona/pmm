@@ -75,7 +75,7 @@ func TestResumeReturnsToRunningAndClearsAttention(t *testing.T) {
 	require.NoError(t, acquireLocks(db.Querier, op.ID, []LockResource{{Kind: "cluster", ID: clusterID, Mode: models.OmLockExclusive}}))
 	raiseAttention(t, db.Querier, clusterID, AttentionOperationFailed, "")
 
-	resumed, err := resumeOperation(t.Context(), db, op, 1)
+	resumed, err := resumeOperation(t.Context(), db, op, 1, OperationKind{Deadline: time.Hour})
 	require.NoError(t, err)
 	assert.True(t, resumed)
 
@@ -89,6 +89,26 @@ func TestResumeReturnsToRunningAndClearsAttention(t *testing.T) {
 	assert.Nil(t, requestedAt, "a resume that keeps its locks runs in place and requests no checking scan")
 }
 
+func TestResumeRestampsDeadlineAfterTimeout(t *testing.T) {
+	db := lockTestDB(t)
+	clusterID := lockCluster(t, db.Querier)
+	op := failedOp(t, db.Querier, clusterID, 1)
+	require.NoError(t, acquireLocks(db.Querier, op.ID, []LockResource{{Kind: "cluster", ID: clusterID, Mode: models.OmLockExclusive}}))
+	past := time.Now().Add(-time.Hour)
+	_, err := db.Exec("UPDATE om_operations SET deadline_at = $1 WHERE id = $2", past, op.ID)
+	require.NoError(t, err)
+
+	resumed, err := resumeOperation(t.Context(), db, op, 1, OperationKind{Deadline: time.Hour})
+	require.NoError(t, err)
+	require.True(t, resumed)
+
+	var deadline *time.Time
+	require.NoError(t, db.QueryRow("SELECT deadline_at FROM om_operations WHERE id = $1", op.ID).Scan(&deadline))
+	require.NotNil(t, deadline)
+	assert.True(t, deadline.After(time.Now()),
+		"resume re-stamps the deadline into the future so the sweep does not immediately re-fail it")
+}
+
 func TestResumePreflightFailureReturnsToChecking(t *testing.T) {
 	db := lockTestDB(t)
 	clusterID := lockCluster(t, db.Querier)
@@ -96,7 +116,7 @@ func TestResumePreflightFailureReturnsToChecking(t *testing.T) {
 	_, err := db.Exec("UPDATE om_operations SET error_code = 'agent_cannot_elevate' WHERE id = $1", op.ID)
 	require.NoError(t, err)
 
-	resumed, err := resumeOperation(t.Context(), db, op, 1)
+	resumed, err := resumeOperation(t.Context(), db, op, 1, OperationKind{Deadline: time.Hour})
 	require.NoError(t, err)
 	assert.True(t, resumed)
 
@@ -122,7 +142,7 @@ func TestResumeWithoutClusterReturnsToChecking(t *testing.T) {
 	}
 	require.NoError(t, db.Querier.Insert(op))
 
-	resumed, err := resumeOperation(t.Context(), db, op, 1)
+	resumed, err := resumeOperation(t.Context(), db, op, 1, OperationKind{Deadline: time.Hour})
 	require.NoError(t, err)
 	assert.True(t, resumed)
 
@@ -139,7 +159,7 @@ func TestResumeKeepsAttentionWhileAnotherFailedOpRemains(t *testing.T) {
 	failedOp(t, db.Querier, clusterID, 1)
 	raiseAttention(t, db.Querier, clusterID, AttentionOperationFailed, "")
 
-	resumed, err := resumeOperation(t.Context(), db, opA, 1)
+	resumed, err := resumeOperation(t.Context(), db, opA, 1, OperationKind{Deadline: time.Hour})
 	require.NoError(t, err)
 	assert.True(t, resumed)
 	assert.False(t, operationFailedResolved(t, db, clusterID),

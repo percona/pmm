@@ -267,7 +267,7 @@ func TestDriveRunningResumeOpensNextAttempt(t *testing.T) {
 
 	op, _, err := getOperation(db.Querier, opID)
 	require.NoError(t, err)
-	resumed, err := resumeOperation(t.Context(), db, op, op.Version)
+	resumed, err := resumeOperation(t.Context(), db, op, op.Version, kind)
 	require.NoError(t, err)
 	require.True(t, resumed)
 
