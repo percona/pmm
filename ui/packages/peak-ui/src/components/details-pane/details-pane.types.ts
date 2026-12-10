@@ -3,7 +3,7 @@ import type { IconButtonProps } from '@mui/material/IconButton';
 import type { PaperProps } from '@mui/material/Paper';
 import type { SlideProps } from '@mui/material/Slide';
 import type { TabProps } from '@mui/material/Tab';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type { UseDetailsPaneNavigationResult } from '../table/useDetailsPaneNavigation';
 
 export interface DetailsPaneTab {
@@ -44,6 +44,20 @@ export type DetailsPaneButtonProps = Omit<
   'data-testid'?: string;
 };
 
+/** An extra icon button in the pane header, such as Refresh. */
+export interface DetailsPaneAction {
+  /** Tooltip and accessible name of the button. */
+  label: string;
+  /** Icon inside the button. */
+  icon: ReactElement;
+  /** Called when the user clicks the button. */
+  onClick: () => void;
+  /** Whether the button is unavailable. */
+  disabled?: boolean;
+  /** Props for the button, such as `data-testid`. */
+  buttonProps?: DetailsPaneButtonProps;
+}
+
 export interface DetailsPaneProps extends Omit<PaperProps, 'children'> {
   /** Whether the pane is up; it slides in from the bottom when this turns true. */
   open: boolean;
@@ -62,6 +76,8 @@ export interface DetailsPaneProps extends Omit<PaperProps, 'children'> {
   onTabChange?: (value: string) => void;
   /** Previous and next actions; the arrow buttons only show when this is set. */
   navigation?: DetailsPaneNavigation;
+  /** Extra buttons in the header, shown in order before the arrows. */
+  actions?: DetailsPaneAction[];
   /**
    * Tooltips and accessible names of the header buttons; name the item, such as "Next query".
    * @default { previous: 'Previous', next: 'Next', close: 'Close details' }

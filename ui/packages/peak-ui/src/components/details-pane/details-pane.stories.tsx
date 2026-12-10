@@ -5,6 +5,7 @@ import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
+import Refresh from '@mui/icons-material/Refresh';
 import { CodeBlock } from '../code';
 import LabeledContent from '../labeled-content';
 import { useDetailsPaneNavigation } from '../table/useDetailsPaneNavigation';
@@ -78,6 +79,7 @@ const extraTabs = (server: Server | undefined): DetailsPaneProps['tabs'] =>
 
 type StoryArgs = Pick<DetailsPaneProps, 'labels' | 'defaultTab'> & {
   withNavigation?: boolean;
+  withRefresh?: boolean;
   manyTabs?: boolean;
 };
 
@@ -85,6 +87,7 @@ const ServerListWithPane = ({
   labels,
   defaultTab,
   withNavigation = true,
+  withRefresh = false,
   manyTabs = false,
 }: StoryArgs) => {
   const [selected, setSelected] = useState<Server | undefined>(SERVERS[0]);
@@ -127,6 +130,17 @@ const ServerListWithPane = ({
         }
         defaultTab={defaultTab}
         navigation={withNavigation ? navigation : undefined}
+        actions={
+          withRefresh
+            ? [
+                {
+                  label: 'Refresh',
+                  icon: <Refresh />,
+                  onClick: () => undefined,
+                },
+              ]
+            : undefined
+        }
         labels={labels}
         sx={{ top: 64 }}
       />
@@ -147,7 +161,7 @@ const meta: Meta<typeof DetailsPane> = {
           '',
           'Each tab brings its own `content`; only the selected one is rendered. The pane keeps its own selected tab and goes back to `defaultTab` (or the first tab) when it closes; pass `tab` and `onTabChange` to control it instead.',
           '',
-          'Pass the result of `useDetailsPaneNavigation` as `navigation` to step through the rows the user sees; the arrows disable themselves at either end. Without `navigation` only the close button shows. Escape closes the pane while it is open, and closing it returns focus to where it was before the pane opened. Tabs that do not fit scroll, with arrows at either end.',
+          'Pass the result of `useDetailsPaneNavigation` as `navigation` to step through the rows the user sees; the arrows disable themselves at either end. Without `navigation` only the close button shows. `actions` adds more header buttons, such as Refresh, before the arrows. Escape closes the pane while it is open, and closing it returns focus to where it was before the pane opened. Tabs that do not fit scroll, with arrows at either end.',
           '',
           'Name what the buttons move between in `labels` ("Next query", "Next alert"). `previousButtonProps`, `nextButtonProps` and `closeButtonProps` reach the buttons, for example for a `data-testid`, and `tabProps` on a tab does the same for its `Tab`.',
         ].join('\n'),
@@ -163,6 +177,7 @@ const meta: Meta<typeof DetailsPane> = {
     open: { control: false },
     tabs: { control: false },
     navigation: { control: false },
+    actions: { control: false },
   },
   render: (args) => (
     <ServerListWithPane labels={args.labels} defaultTab={args.defaultTab} />
@@ -194,6 +209,12 @@ export const WithoutNavigation: Story = {
   name: 'Without navigation',
   parameters: { controls: { disable: true } },
   render: () => <ServerListWithPane withNavigation={false} />,
+};
+
+export const WithActions: Story = {
+  name: 'With extra actions',
+  parameters: { controls: { disable: true } },
+  render: () => <ServerListWithPane withRefresh />,
 };
 
 export const ManyTabs: Story = {
