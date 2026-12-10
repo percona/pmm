@@ -5,6 +5,7 @@ import { TimeWindow, View } from 'types/home.types';
 import { HomePage } from './HomePage';
 
 const drawn: { title: string; window: TimeWindow }[] = [];
+const summaryNows: Date[] = [];
 
 const streamAssistant = vi.fn();
 
@@ -47,6 +48,12 @@ vi.mock('api/home', () => ({
   deleteView: vi.fn(),
   createShare: vi.fn(),
 }));
+vi.mock('./status/StatusSummary', () => ({
+  StatusSummary: ({ now }: { now: Date }) => {
+    summaryNows.push(now);
+    return <div data-testid="status-summary" />;
+  },
+}));
 vi.mock('./view/ViewRenderer', () => ({
   ViewRenderer: ({ view, window }: { view: View; window: TimeWindow }) => {
     drawn.push({ title: view.title, window });
@@ -69,6 +76,7 @@ const renderHome = (url: string) =>
 describe('HomePage', () => {
   beforeEach(() => {
     drawn.length = 0;
+    summaryNows.length = 0;
     streamAssistant.mockReset();
   });
 
@@ -76,16 +84,34 @@ describe('HomePage', () => {
     vi.useRealTimers();
   });
 
-  it('shows the three sections in order', async () => {
+  it('shows the sections in order', async () => {
     renderHome('/home');
 
-    const headings = await screen.findAllByRole('heading', { level: 2 });
-    expect(headings.map((h) => h.textContent)).toEqual([
-      'Needs attention',
-      'Pinned',
-      'Ask PMM',
-    ]);
+    const summary = await screen.findByTestId('status-summary');
+    const ask = await screen.findByRole('heading', { name: 'Ask PMM' });
+    const attention = await screen.findByText('Needs attention · 1');
+    const pinned = await screen.findByText('Pinned · 1');
+    const follows = (a: HTMLElement, b: HTMLElement) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(summary, ask)).toBe(true);
+    expect(follows(ask, attention)).toBe(true);
+    expect(follows(attention, pinned)).toBe(true);
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
+  });
+
+  it('gives the summary the end of the window and moves it on refresh', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
+    renderHome('/home');
+    await screen.findByTestId('status-summary');
+    expect(summaryNows.at(-1)).toEqual(new Date('2026-01-01T12:00:00Z'));
+
+    vi.setSystemTime(new Date('2026-01-01T12:10:00Z'));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() =>
+      expect(summaryNows.at(-1)).toEqual(new Date('2026-01-01T12:10:00Z'))
+    );
   });
 
   it('passes the window of the range in the URL to the blocks', async () => {
@@ -110,7 +136,12 @@ describe('HomePage', () => {
     streamAssistant.mockImplementation(async () => {});
     renderHome('/home?range=6h');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask' }));
+    await screen.findByText('Replication lag');
+    fireEvent.click(
+      screen
+        .getAllByRole('button', { name: 'Ask' })
+        .find((button) => button.getAttribute('type') !== 'submit')!
+    );
 
     await waitFor(() => expect(streamAssistant).toHaveBeenCalledTimes(1));
     const body = streamAssistant.mock.calls[0][0];
