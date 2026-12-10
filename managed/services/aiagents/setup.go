@@ -125,6 +125,10 @@ func guide(p guideParams) *Setup {
 			"the first task the agent `%s` shows data in PMM > AI agents > Agents and in the %s dashboard.",
 			keyVar, p.gatewayURL, p.agent, dashboardName),
 	)
+	if p.gatewayURL == p.pmmURL+"/llm" {
+		lines[len(lines)-1] += " If PMM answers 503 \"The built-in gateway is off\", a PMM admin turns it on in " +
+			"PMM > AI agents > Gateway."
+	}
 	return &Setup{
 		Agent:     p.agent,
 		Harness:   p.harness,

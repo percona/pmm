@@ -711,6 +711,7 @@ func (s *Service) harnesses(w http.ResponseWriter, _ *http.Request, _ []string) 
 func (s *Service) gatewayView(ctx context.Context) map[string]any {
 	s.mu.RLock()
 	gs := s.settings
+	enabled := s.builtinEnabled
 	s.mu.RUnlock()
 	internal, public := s.AgentURLs()
 	view := map[string]any{
@@ -723,6 +724,12 @@ func (s *Service) gatewayView(ctx context.Context) map[string]any {
 	if gs.ChangedAt > 0 {
 		view["changed_at"] = gs.ChangedAt
 	}
+	state := strings.ToLower(s.builtinState(ctx))
+	if state == "" {
+		state = "unknown"
+	}
+	view["builtin_enabled"] = enabled
+	view["builtin_state"] = state
 	if ms, err := s.gw.Models(ctx); err == nil {
 		view["status"] = map[string]any{"reachable": true, "models": ms}
 	} else {
@@ -749,17 +756,27 @@ func (s *Service) getGateway(w http.ResponseWriter, r *http.Request, _ []string)
 	writeJSON(w, http.StatusOK, s.gatewayView(r.Context()))
 }
 
-// setGateway switches the governed gateway. Agents get keys on the new one (their next token exchange hands it over),
-// and the old one keeps none, so only one gateway serves the agents at a time.
+// setGateway switches the governed gateway, or turns the built-in one on or off when the body has only
+// builtin_enabled. Agents get keys on the new gateway (their next token exchange hands it over), and the old one keeps
+// none, so only one gateway serves the agents at a time.
 func (s *Service) setGateway(w http.ResponseWriter, r *http.Request, _ []string) {
 	var body struct {
-		Mode      string `json:"mode"`
-		URL       string `json:"url"`
-		MasterKey string `json:"master_key"`
-		PublicURL string `json:"public_url"`
+		Mode           string `json:"mode"`
+		URL            string `json:"url"`
+		MasterKey      string `json:"master_key"`
+		PublicURL      string `json:"public_url"`
+		BuiltinEnabled *bool  `json:"builtin_enabled"`
 	}
 	if err := readJSON(r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	// Starting the built-in gateway outlives a client that gives up waiting.
+	ctx := context.WithoutCancel(r.Context())
+	s.changeMu.Lock()
+	defer s.changeMu.Unlock()
+	if body.Mode == "" && body.BuiltinEnabled != nil {
+		s.setBuiltinEnabled(ctx, w, r, *body.BuiltinEnabled)
 		return
 	}
 	if body.Mode != modeBuiltin && body.Mode != modeExternal {
@@ -768,9 +785,18 @@ func (s *Service) setGateway(w http.ResponseWriter, r *http.Request, _ []string)
 	}
 	s.mu.RLock()
 	old := s.settings
+	enabledBefore := s.builtinEnabled
 	s.mu.RUnlock()
+	enabled := enabledBefore
+	if body.BuiltinEnabled != nil {
+		enabled = *body.BuiltinEnabled
+	}
+	if body.Mode == modeBuiltin && !enabled {
+		writeError(w, http.StatusConflict, "the built-in gateway is off: turn it on first")
+		return
+	}
 	oldURL, _ := s.activeGateway()
-	url, key := s.builtin.url, s.builtin.key
+	url, key := s.builtin.url, ""
 	if body.Mode == modeExternal {
 		url = strings.TrimRight(body.URL, "/")
 		key = body.MasterKey
@@ -782,65 +808,199 @@ func (s *Service) setGateway(w http.ResponseWriter, r *http.Request, _ []string)
 			return
 		}
 	}
-	probe := NewGateway(url, key)
-	ms, err := probe.Models(r.Context())
-	if err != nil {
-		writeError(w, http.StatusBadGateway, "cannot use that gateway: "+err.Error())
-		return
+	if enabled && !enabledBefore {
+		s.ensureBuiltinPMMToken(ctx, authHeaders(r))
 	}
+
+	leader := s.leader.Load()
 	var mcp map[string]bool
-	if body.Mode == modeExternal {
-		mcp = probe.MCPServers(r.Context())
+	change := &gatewayChange{
+		before: leader && desiredBuiltin(enabledBefore, old.Mode),
+		after:  leader && desiredBuiltin(enabled, body.Mode),
+		start:  func() error { return s.runner.apply(ctx, true) },
+		stop: func() error {
+			err := s.runner.apply(ctx, false)
+			if err != nil {
+				s.l.Warnf("Could not stop the built-in gateway: %v.", err)
+			}
+			return err
+		},
+		probe: func() ([]string, error) {
+			if body.Mode == modeBuiltin {
+				key = s.builtinKey()
+			}
+			probe := NewGateway(url, key)
+			ms, err := probe.Models(ctx)
+			if err == nil && body.Mode == modeExternal {
+				mcp = probe.MCPServers(ctx)
+			}
+			return ms, err
+		},
+		commit: func() error {
+			agents, err := models.ListAIAgents(s.db.Querier)
+			if err != nil {
+				return err
+			}
+			if url != oldURL {
+				for _, a := range agents {
+					err = s.gw.DeleteKey(ctx, a.Name)
+					if err != nil {
+						s.l.Warnf("Could not delete %s's key on the old gateway: %v.", a.Name, err)
+					}
+					err = models.SetAIAgentLLMKey(s.db.Querier, a.Name, "")
+					if err != nil {
+						return err
+					}
+				}
+			}
+			gs := GatewaySettings{Mode: modeBuiltin, ChangedAt: epoch(time.Now())}
+			if body.Mode == modeExternal {
+				enc, err := models.EncryptAIAgentSecret("gateway.master_key", key)
+				if err != nil {
+					return err
+				}
+				gs = GatewaySettings{
+					Mode: modeExternal, URL: url, MasterKey: enc, PublicURL: strings.TrimRight(body.PublicURL, "/"),
+					ChangedAt: gs.ChangedAt,
+				}
+			}
+			err = models.SetAIAgentSetting(s.db.Querier, gatewaySetting, gs)
+			if err != nil {
+				return err
+			}
+			if enabled != enabledBefore {
+				err = models.SetAIAgentSetting(s.db.Querier, builtinEnabledSetting, enabled)
+				if err != nil {
+					return err
+				}
+			}
+			s.mu.Lock()
+			s.settings = gs
+			s.builtinEnabled = enabled
+			s.mu.Unlock()
+			s.gw.Reconfigure(url, key, mcp)
+			return nil
+		},
 	}
-	agents, err := models.ListAIAgents(s.db.Querier)
+	ms, err := change.run()
 	if err != nil {
+		if ce, ok := errors.AsType[*changeError](err); ok {
+			writeError(w, ce.status, ce.msg)
+			return
+		}
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if url != oldURL {
-		for _, a := range agents {
-			if err := s.gw.DeleteKey(r.Context(), a.Name); err != nil {
-				s.l.Warnf("Could not delete %s's key on the old gateway: %v.", a.Name, err)
-			}
-			if err := models.SetAIAgentLLMKey(s.db.Querier, a.Name, ""); err != nil {
-				writeError(w, http.StatusInternalServerError, err.Error())
-				return
-			}
+
+	var moved []string
+	if a, _ := models.FindAIAgent(s.db.Querier, "pmm-assistant"); a != nil {
+		k, err := s.ensureKey(ctx, a.Name)
+		if err == nil {
+			moved, err = repointAssistant(ctx, authHeaders(r), []string{s.builtin.url, oldURL, url}, url, k)
 		}
-	}
-	gs := GatewaySettings{Mode: modeBuiltin, ChangedAt: epoch(time.Now())}
-	if body.Mode == modeExternal {
-		enc, err := models.EncryptAIAgentSecret("gateway.master_key", key)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
+			s.l.Warnf("Could not move the PMM Assistant's models: %v.", err)
 		}
-		gs = GatewaySettings{Mode: modeExternal, URL: url, MasterKey: enc, PublicURL: strings.TrimRight(body.PublicURL, "/"), ChangedAt: gs.ChangedAt}
 	}
-	if err := models.SetAIAgentSetting(s.db.Querier, gatewaySetting, gs); err != nil {
+	go s.ensureAllKeys(ctx)
+	if enabled != enabledBefore {
+		s.audit(s.actor(r), "*", "gateway.builtin", "", "ok", map[string]any{"enabled": enabled, "mode": body.Mode}) //nolint:contextcheck
+	}
+	s.audit(s.actor(r), "*", "gateway.mode", "", "ok", map[string]any{ //nolint:contextcheck
+		"mode": body.Mode, "url": url, "models": ms, "assistant_models": moved,
+	})
+	view := s.gatewayView(ctx)
+	writeJSON(w, http.StatusOK, view)
+}
+
+// setBuiltinEnabled turns the built-in gateway on or off. It runs only while it is on and PMM governs it.
+func (s *Service) setBuiltinEnabled(ctx context.Context, w http.ResponseWriter, r *http.Request, enable bool) {
+	s.mu.RLock()
+	mode := s.settings.Mode
+	s.mu.RUnlock()
+	if enable {
+		s.ensureBuiltinPMMToken(ctx, authHeaders(r))
+	}
+	err := models.SetAIAgentSetting(s.db.Querier, builtinEnabledSetting, enable)
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	s.mu.Lock()
-	s.settings = gs
+	s.builtinEnabled = enable
 	s.mu.Unlock()
-	s.gw.Reconfigure(url, key, mcp)
 
-	var moved []string
-	if a, _ := models.FindAIAgent(s.db.Querier, "pmm-assistant"); a != nil {
-		if k, err := s.ensureKey(r.Context(), a.Name); err == nil {
-			moved, err = repointAssistant(r.Context(), authHeaders(r), []string{s.builtin.url, oldURL, url}, url, k)
-			if err != nil {
-				s.l.Warnf("Could not move the PMM Assistant's models: %v.", err)
-			}
+	if s.leader.Load() {
+		err = s.applyBuiltin(ctx)
+	}
+	detail := map[string]any{"enabled": enable, "mode": mode}
+	result := "ok"
+	if err != nil {
+		result = "error"
+		detail["error"] = truncate(err.Error(), errorDetailMax)
+	}
+	s.audit(s.actor(r), "*", "gateway.builtin", "", result, detail) //nolint:contextcheck
+	switch {
+	case err != nil && enable:
+		writeError(w, http.StatusInternalServerError, "the built-in gateway is on, but did not start: "+err.Error())
+		return
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, "the built-in gateway is off, but did not stop: "+err.Error())
+		return
+	}
+	if desiredBuiltin(enable, mode) {
+		go s.ensureAllKeys(ctx)
+	}
+	writeJSON(w, http.StatusOK, s.gatewayView(ctx))
+}
+
+// changeError is a failed gateway change and the HTTP status that reports it.
+type changeError struct {
+	status int
+	msg    string
+}
+
+func (e *changeError) Error() string { return e.msg }
+
+// gatewayChange orders one change of the governed gateway so that the built-in gateway runs while PMM needs it: it
+// starts before PMM checks it, and stops only after commit moved the agents' keys off it.
+type gatewayChange struct {
+	// before and after say whether the built-in gateway runs before and after the change.
+	before, after bool
+	start         func() error
+	probe         func() ([]string, error)
+	commit        func() error
+	stop          func() error
+}
+
+func (c *gatewayChange) run() ([]string, error) {
+	if c.after {
+		err := c.start()
+		if err != nil {
+			c.undo()
+			return nil, &changeError{status: http.StatusInternalServerError, msg: "the built-in gateway did not start: " + err.Error()}
 		}
 	}
-	go s.ensureAllKeys(context.WithoutCancel(r.Context()))
-	s.audit(s.actor(r), "*", "gateway.mode", "", "ok", map[string]any{
-		"mode": body.Mode, "url": url, "models": ms, "assistant_models": moved,
-	})
-	view := s.gatewayView(r.Context())
-	writeJSON(w, http.StatusOK, view)
+	ms, err := c.probe()
+	if err != nil {
+		c.undo()
+		return nil, &changeError{status: http.StatusBadGateway, msg: "cannot use that gateway: " + err.Error()}
+	}
+	err = c.commit()
+	if err != nil {
+		return nil, err
+	}
+	if !c.after {
+		_ = c.stop()
+	}
+	return ms, nil
+}
+
+// undo stops a built-in gateway that the change started.
+func (c *gatewayChange) undo() {
+	if c.after && !c.before {
+		_ = c.stop()
+	}
 }
 
 // repointAssistant points the PMM Assistant's models that a governed gateway served at the new gateway. It calls

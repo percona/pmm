@@ -170,10 +170,24 @@ func bearer(v string) string {
 // caller is the agent behind a call: the gateway adds its secret and forwards the agent's own key, which maps to one
 // agent, so a key without the secret cannot bypass the gateway's MCP grants.
 func (s *Service) caller(secret string, h http.Header) (*models.AIAgent, error) {
-	if secret == "" || subtle.ConstantTimeCompare([]byte(h.Get(gatewaySecretHeader)), []byte(secret)) != 1 {
+	if !secretMatches(h.Get(gatewaySecretHeader), secret, s.builtinGatewaySecret()) {
 		return nil, nil //nolint:nilnil
 	}
 	return models.FindAIAgentByLLMKey(s.db.Querier, bearer(h.Get(agentKeyHeader)))
+}
+
+// secretMatches reports whether got is one of the non-empty wants: the configured secret or the built-in gateway's.
+func secretMatches(got string, wants ...string) bool {
+	if got == "" {
+		return false
+	}
+	ok := false
+	for _, w := range wants {
+		if w != "" && subtle.ConstantTimeCompare([]byte(got), []byte(w)) == 1 {
+			ok = true
+		}
+	}
+	return ok
 }
 
 func traceparent(req *mcp.CallToolRequest) string {

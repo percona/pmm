@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/sirupsen/logrus"
@@ -68,9 +69,13 @@ type Params struct {
 	// OTel and QAN are ClickHouse pools of the otel and pmm databases.
 	OTel *sql.DB
 	QAN  *sql.DB
-	// BuiltinGatewayURL and BuiltinGatewayKey reach the LiteLLM that ships with PMM.
+	// BuiltinGatewayURL reaches the LiteLLM that ships with PMM; BuiltinGatewayKey, when set, overrides the master key
+	// PMM generates for it.
 	BuiltinGatewayURL string
 	BuiltinGatewayKey string
+	// Supervisor runs the built-in gateway, which keeps its data in a schema of pmm-managed's database.
+	Supervisor Supervisor
+	Postgres   models.SetupDBParams
 }
 
 // GatewaySettings is the stored gateway mode; MasterKey is encrypted.
@@ -92,10 +97,21 @@ type Service struct {
 	builtin struct{ url, key string }
 	l       *logrus.Entry
 
-	mu       sync.RWMutex
-	executor DBExecutor
-	settings GatewaySettings
-	ev       *evalState
+	runner        *builtinRunner
+	pg            models.SetupDBParams
+	builtinDir    string
+	builtinRunDir string
+	// leader is set while Run runs: only the leader runs the built-in gateway.
+	leader atomic.Bool
+	// changeMu serializes gateway changes with the reconciliation of the built-in gateway.
+	changeMu sync.Mutex
+
+	mu             sync.RWMutex
+	executor       DBExecutor
+	settings       GatewaySettings
+	builtinEnabled bool
+	builtinSecrets builtinSecrets
+	ev             *evalState
 }
 
 // New returns the service; Run starts its background work.
@@ -112,6 +128,9 @@ func New(p Params) *Service {
 	s.builtin.url = strings.TrimRight(p.BuiltinGatewayURL, "/")
 	s.builtin.key = p.BuiltinGatewayKey
 	s.settings = GatewaySettings{Mode: modeBuiltin}
+	s.pg = p.Postgres
+	s.builtinDir, s.builtinRunDir = defaultBuiltinDir, defaultBuiltinRunDir
+	s.runner = &builtinRunner{sup: p.Supervisor, prepare: s.prepareBuiltin, ready: s.waitBuiltinReady}
 	return s
 }
 
@@ -128,8 +147,14 @@ func (s *Service) dbExecutor() DBExecutor {
 	return s.executor
 }
 
-// Run loads the gateway mode and keeps every agent's gateway key in place until ctx ends.
+// Run loads the gateway mode, runs the built-in gateway when it is on and keeps every agent's gateway key in place
+// until ctx ends.
 func (s *Service) Run(ctx context.Context) {
+	s.leader.Store(true)
+	defer func() {
+		s.leader.Store(false)
+		s.stopBuiltin(context.WithoutCancel(ctx))
+	}()
 	if err := s.loadGateway(ctx); err != nil {
 		s.l.Warnf("Failed to load the gateway mode: %v.", err)
 	}
@@ -137,19 +162,24 @@ func (s *Service) Run(ctx context.Context) {
 		s.l.Warnf("Failed to load the agent platforms: %v.", err)
 	}
 	s.runEvals(ctx)
-	t := time.NewTimer(0)
-	defer t.Stop()
+	builtin := time.NewTimer(0)
+	defer builtin.Stop()
+	keys := time.NewTimer(0)
+	defer keys.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case <-builtin.C:
+			s.reconcileBuiltin(ctx)
+			builtin.Reset(builtinCheckEvery)
+		case <-keys.C:
+			next := reconcileEvery
+			if !s.ensureAllKeys(ctx) {
+				next = keyRetryInterval
+			}
+			keys.Reset(next)
 		}
-		next := reconcileEvery
-		if !s.ensureAllKeys(ctx) {
-			next = keyRetryInterval
-		}
-		t.Reset(next)
 	}
 }
 
@@ -161,6 +191,10 @@ func (s *Service) loadGateway(ctx context.Context) error {
 	}
 	if !ok || gs.Mode == "" {
 		gs = GatewaySettings{Mode: modeBuiltin}
+	}
+	err = s.loadBuiltin()
+	if err != nil {
+		return err
 	}
 	s.mu.Lock()
 	s.settings = gs
@@ -181,7 +215,7 @@ func (s *Service) activeGateway() (string, string) {
 	if gs.Mode == modeExternal && gs.URL != "" {
 		return gs.URL, models.DecryptAIAgentSecret("gateway.master_key", gs.MasterKey)
 	}
-	return s.builtin.url, s.builtin.key
+	return s.builtin.url, s.builtinKey()
 }
 
 // AgentURLs returns where agents send model and MCP calls: inside PMM's network, and from outside it.

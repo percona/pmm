@@ -928,7 +928,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 	clickHouseDatabaseF := kingpin.Flag("clickhouse-name", "Clickhouse database name").Default("pmm").Envar("PMM_CLICKHOUSE_DATABASE").String()
 	aiAgentsGatewayURLF := kingpin.Flag("ai-agents-gateway-url", "Admin URL of the built-in LLM gateway that governs AI agents").
 		Default("http://127.0.0.1:4000").Envar("PMM_AI_AGENTS_GATEWAY_URL").String()
-	aiAgentsGatewayKeyF := kingpin.Flag("ai-agents-gateway-key", "Admin (master) key of the built-in LLM gateway").
+	aiAgentsGatewayKeyF := kingpin.Flag("ai-agents-gateway-key", "Admin (master) key of the built-in LLM gateway; overrides the one PMM generates").
 		Envar("PMM_AI_AGENTS_GATEWAY_KEY").String()
 	clickhouseAddrF := kingpin.Flag("clickhouse-addr", "Clickhouse database address").Default("127.0.0.1:9000").Envar("PMM_CLICKHOUSE_ADDR").String()
 	clickhouseUsernameF := kingpin.Flag("clickhouse-username", "Clickhouse database user").Default("default").Envar("PMM_CLICKHOUSE_USER").String()
@@ -1224,6 +1224,8 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		QAN:               clickhouseClient,
 		BuiltinGatewayURL: *aiAgentsGatewayURLF,
 		BuiltinGatewayKey: *aiAgentsGatewayKeyF,
+		Supervisor:        supervisord,
+		Postgres:          setupParams,
 	})
 	aiAgentsService.SetDBExecutor(aiagents.NewExecutor(db, actionsService))
 	externalExporterStatusSvc := agents.NewExternalExporterStatusService(db, v1.NewAPI(vmClient))
