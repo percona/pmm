@@ -150,6 +150,21 @@ func TestConfigCommandArgs(t *testing.T) {
 	})
 }
 
+func TestRedactPasswords(t *testing.T) {
+	t.Parallel()
+
+	args := []string{"setup", "--server-password=one", "--agent-password=two", "--any-other-password=three", "--server-username=admin"}
+
+	redacted := redactPasswords(args)
+
+	assert.Equal(t,
+		[]string{"setup", "--server-password=***", "--agent-password=***", "--any-other-password=***", "--server-username=admin"},
+		redacted)
+	assert.Equal(t,
+		[]string{"setup", "--server-password=one", "--agent-password=two", "--any-other-password=three", "--server-username=admin"},
+		args, "pmm-agent still has to be given the passwords")
+}
+
 // TestConfigCommandDebugRedactsPasswords checks that the pmm-agent command line is logged without
 // the passwords passed on it.
 func TestConfigCommandDebugRedactsPasswords(t *testing.T) {

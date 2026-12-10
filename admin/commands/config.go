@@ -161,10 +161,9 @@ func (cmd *ConfigCommand) args(globals *flags.GlobalFlags) ([]string, bool) {
 func redactPasswords(args []string) []string {
 	res := slices.Clone(args)
 	for i, arg := range res {
-		for _, flag := range []string{"--server-password=", "--agent-password="} {
-			if strings.HasPrefix(arg, flag) {
-				res[i] = flag + "***"
-			}
+		flag, _, hasValue := strings.Cut(arg, "=")
+		if hasValue && strings.Contains(flag, "password") {
+			res[i] = flag + "=***"
 		}
 	}
 
