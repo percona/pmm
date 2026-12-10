@@ -22,6 +22,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/percona/pmm/admin/pkg/clienttest"
 	"github.com/percona/pmm/admin/pkg/flags"
 )
 
@@ -147,4 +148,35 @@ func TestConfigCommandArgs(t *testing.T) {
 		assert.False(t, switchedToTLS)
 		assert.NotContains(t, strings.Join(args, " "), "keypass")
 	})
+}
+
+// TestConfigCommandDebugRedactsPasswords checks that the pmm-agent command line is logged without
+// the passwords passed on it.
+func TestConfigCommandDebugRedactsPasswords(t *testing.T) {
+	// Not parallel: the log is captured from the global logger.
+	const (
+		serverPassword = "Dummy-SrvPw-42"
+		agentPassword  = "DummyAgentPw42"
+	)
+
+	// An empty PATH leaves no pmm-agent to run. The command line is logged before the attempt.
+	t.Setenv("PATH", t.TempDir())
+	logged := clienttest.CaptureDebugLog(t)
+
+	u, err := url.Parse("https://admin:" + serverPassword + "@127.0.0.1:8443")
+	require.NoError(t, err)
+	cmd := &ConfigCommand{
+		NodeAddress:   "1.2.3.4",
+		NodeType:      "generic",
+		NodeName:      "node1",
+		AgentPassword: agentPassword,
+	}
+	_, err = cmd.RunCmd(&flags.GlobalFlags{ServerURL: u})
+	require.Error(t, err, "pmm-agent is not expected to be found")
+
+	log := logged()
+	assert.Contains(t, log, "Running: pmm-agent --server-address=127.0.0.1:8443 --server-username=admin --server-password=*** ")
+	assert.Contains(t, log, " --agent-password=*** 1.2.3.4 generic node1")
+	assert.NotContains(t, log, serverPassword)
+	assert.NotContains(t, log, agentPassword)
 }

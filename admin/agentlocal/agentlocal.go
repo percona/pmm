@@ -36,12 +36,11 @@ import (
 func SetTransport(debug bool, port uint32) {
 	// use JSON APIs over HTTP/1.1
 	transport := httptransport.New(fmt.Sprintf("%s:%d", Localhost, port), "/", []string{"http"})
-	transport.SetLogger(logrus.WithField("component", "agentlocal-transport"))
-	transport.SetDebug(debug)
 
 	// disable HTTP/2 on a transport of our own: go-openapi hands out http.DefaultTransport,
 	// and disabling it there would do so for every other HTTP client in the process
 	apitransport.ConfigureLocal(transport)
+	apitransport.SetDebug(transport, logrus.WithField("component", "agentlocal-transport"), debug)
 
 	client.Default.SetTransport(transport)
 }

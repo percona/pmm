@@ -16,16 +16,19 @@ package commands
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	httptransport "github.com/go-openapi/runtime/client"
 	"github.com/sirupsen/logrus"
+	logrustest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -295,4 +298,84 @@ func TestServerNodeOfAgent(t *testing.T) {
 			assert.Equal(t, tc.node, node)
 		})
 	}
+}
+
+// TestDebugLogRedactsServerCredentials checks that the requests and responses logged at debug
+// level do not carry the PMM Server credentials.
+func TestDebugLogRedactsServerCredentials(t *testing.T) {
+	// Not parallel: the subtests configure the package level API clients.
+	const serverPassword = "Dummy-SrvPw-42"
+
+	debugLogger := func() (*logrus.Entry, func() string) {
+		l, hook := logrustest.NewNullLogger()
+		l.SetLevel(logrus.DebugLevel)
+
+		return logrus.NewEntry(l), func() string {
+			var b strings.Builder
+			for _, entry := range hook.AllEntries() {
+				b.WriteString(entry.Message)
+				b.WriteByte('\n')
+			}
+
+			return b.String()
+		}
+	}
+
+	t.Run("PMM Server API", func(t *testing.T) {
+		basicAuth := base64.StdEncoding.EncodeToString([]byte("admin:" + serverPassword))
+
+		server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+			rw.Header().Set("Content-Type", "application/json")
+			if strings.HasPrefix(req.URL.Path, "/v1/inventory/agents/") {
+				_, _ = rw.Write([]byte(`{"pmm_agent": {"agent_id": "agent-1", "runs_on_node_id": "node-1"}}`))
+				return
+			}
+			_, _ = rw.Write([]byte(`{"generic": {"node_id": "node-1", "node_name": "test-node", "address": "10.20.30.40"}}`))
+		}))
+		t.Cleanup(server.Close)
+
+		u, err := url.Parse(server.URL)
+		require.NoError(t, err)
+		u.User = url.UserPassword("admin", serverPassword)
+
+		l, logged := debugLogger()
+		setServerTransport(u, true, l)
+
+		node, err := serverNodeOfAgent(t.Context(), "agent-1")
+		require.NoError(t, err)
+		assert.Equal(t, "test-node", node.Name, "logging must not consume the response")
+
+		log := logged()
+		assert.Contains(t, log, "GET /v1/inventory/agents/agent-1", "the request has to stay in the debug log")
+		assert.Contains(t, log, "Authorization: Basic ***")
+		assert.NotContains(t, log, basicAuth)
+	})
+
+	t.Run("pmm-agent local API", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+			rw.Header().Set("Content-Type", "application/json")
+			_, _ = rw.Write([]byte(`{
+				"config_filepath": "/usr/local/percona/pmm/config/pmm-agent.yaml",
+				"server_info": {"url": "https://admin:` + serverPassword + `@pmm-server:8443/"}
+			}`))
+		}))
+		t.Cleanup(server.Close)
+
+		u, err := url.Parse(server.URL)
+		require.NoError(t, err)
+		port, err := strconv.ParseUint(u.Port(), 10, 16)
+		require.NoError(t, err)
+
+		l, logged := debugLogger()
+		setLocalTransport(u.Hostname(), uint16(port), l)
+
+		status, err := localStatus()
+		require.NoError(t, err)
+		assert.Equal(t, "/usr/local/percona/pmm/config/pmm-agent.yaml", status.ConfigFilepath, "logging must not consume the response")
+
+		log := logged()
+		assert.Contains(t, log, "POST /local/Status", "the request has to stay in the debug log")
+		assert.Contains(t, log, `"url": "https://admin:***@pmm-server:8443/"`)
+		assert.NotContains(t, log, serverPassword)
+	})
 }

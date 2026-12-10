@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/sirupsen/logrus"
@@ -156,6 +157,20 @@ func (cmd *ConfigCommand) args(globals *flags.GlobalFlags) ([]string, bool) {
 	return res, switchedToTLS
 }
 
+// redactPasswords returns a copy of a pmm-agent command line that is safe to log.
+func redactPasswords(args []string) []string {
+	res := slices.Clone(args)
+	for i, arg := range res {
+		for _, flag := range []string{"--server-password=", "--agent-password="} {
+			if strings.HasPrefix(arg, flag) {
+				res[i] = flag + "***"
+			}
+		}
+	}
+
+	return res
+}
+
 // RunCmd runs config command.
 func (cmd *ConfigCommand) RunCmd(globals *flags.GlobalFlags) (Result, error) {
 	args, switchedToTLS := cmd.args(globals)
@@ -164,7 +179,7 @@ func (cmd *ConfigCommand) RunCmd(globals *flags.GlobalFlags) (Result, error) {
 	if cmd.ConfigFileKeyPassword != "" {
 		c.Env = append(os.Environ(), "PMM_AGENT_CONFIG_FILE_KEY_PASSWORD="+cmd.ConfigFileKeyPassword)
 	}
-	logrus.Debugf("Running: %s", strings.Join(c.Args, " "))
+	logrus.Debugf("Running: %s", strings.Join(redactPasswords(c.Args), " "))
 	b, err := c.Output() // hide pmm-agent's stderr logging
 	res := &configResult{
 		Output: strings.TrimSpace(string(b)),
