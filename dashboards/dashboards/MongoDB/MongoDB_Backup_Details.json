@@ -1855,7 +1855,7 @@
                         {
                             "editorMode": "code",
                             "exemplar": false,
-                            "expr": "max by (environment, cluster, host, service_name, node_name) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", role!=\"A\", self=\"1\"})",
+                            "expr": "limitk(1, max by (environment, cluster, host, service_name, node_name) (mongodb_pbm_agent_status{environment=~\"$environment\", cluster=~\"$cluster\", role!=\"A\", self=\"1\"})) by (environment, cluster, host)",
                             "format": "table",
                             "instant": true,
                             "range": false,
