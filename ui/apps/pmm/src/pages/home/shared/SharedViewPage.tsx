@@ -96,6 +96,7 @@ export const SharedViewPage: FC = () => {
         view={spec}
         window={window}
         shared
+        titleComponent="h1"
         meta={meta}
         onEmptyChange={onEmptyChange}
         banner={

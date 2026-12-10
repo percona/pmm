@@ -1,10 +1,11 @@
-import { FC, useState } from 'react';
+import { FC, useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import ChevronRight from '@mui/icons-material/ChevronRight';
 import {
   useAssistantStatus,
   useDeleteView,
@@ -41,10 +42,22 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
   const [open, setOpen] = useState(false);
   const [following, setFollowing] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [followUp, setFollowUp] = useState('');
+  const openButton = useRef<HTMLButtonElement>(null);
+  const title = useRef<HTMLElement>(null);
+  const moveFocus = useRef(false);
   const stream = useAssistantStream(spec);
   const { reset } = stream;
   const update = useUpdatePin();
   const remove = useDeleteView();
+
+  useEffect(() => {
+    if (!moveFocus.current) {
+      return;
+    }
+    moveFocus.current = false;
+    (open ? title : openButton).current?.focus();
+  }, [open]);
 
   const startFollowUp = () => {
     reset(spec);
@@ -53,10 +66,12 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
 
   const closeFollowUp = () => {
     reset();
+    setFollowUp('');
     setFollowing(false);
   };
 
   const close = () => {
+    moveFocus.current = true;
     closeFollowUp();
     setOpen(false);
   };
@@ -80,18 +95,32 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
       <Paper variant="outlined" sx={{ borderRadius: 3, p: 2 }}>
         <Stack spacing={1.5}>
           <Box>
-            <Typography variant="h6">{spec.title}</Typography>
+            <Typography variant="h6" component="h3">
+              {spec.title}
+            </Typography>
             <Typography variant="caption" color="text.secondary">
               {ownRange(spec) ? `Last ${ownRange(spec)}` : 'Home range'}
             </Typography>
           </Box>
           {summary && <Typography variant="body2">{summary}</Typography>}
-          <PinSparkline view={spec} window={window} />
-          <div>
-            <Button size="small" onClick={() => setOpen(true)}>
-              Open
-            </Button>
-          </div>
+          <PinSparkline
+            view={spec}
+            window={window}
+            action={
+              <Button
+                ref={openButton}
+                size="small"
+                endIcon={<ChevronRight />}
+                aria-label={`Open ${spec.title}`}
+                onClick={() => {
+                  moveFocus.current = true;
+                  setOpen(true);
+                }}
+              >
+                Open
+              </Button>
+            }
+          />
         </Stack>
       </Paper>
     );
@@ -110,6 +139,7 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
         view={spec}
         window={window}
         meta={writtenAt}
+        titleRef={title}
         onClearRange={() => update.mutate({ id, spec: { ...spec, range: '' } })}
         actions={
           <Stack direction="row" spacing={1}>
@@ -118,18 +148,27 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
                 Ask a follow-up
               </Button>
             )}
-            <Button size="small" onClick={() => setSharing(true)}>
+            <Button
+              size="small"
+              aria-label={`Share ${spec.title}`}
+              onClick={() => setSharing(true)}
+            >
               Share
             </Button>
             <Button
               size="small"
               color="error"
+              aria-label={`Unpin ${spec.title}`}
               disabled={remove.isPending}
               onClick={() => remove.mutate(id)}
             >
               Unpin
             </Button>
-            <Button size="small" onClick={close}>
+            <Button
+              size="small"
+              aria-label={`Close ${spec.title}`}
+              onClick={close}
+            >
               Close
             </Button>
           </Stack>
@@ -142,15 +181,17 @@ export const PinnedViewCard: FC<PinnedViewCardProps> = ({
                   label="Ask a follow-up"
                   buttonLabel="Send"
                   disabled={running}
-                  onSubmit={(prompt) =>
-                    stream.ask(prompt, pageRange, refreshWindow())
-                  }
+                  onSubmit={(text) => {
+                    setFollowUp(text);
+                    stream.ask(text, pageRange, refreshWindow());
+                  }}
                 />
               )}
               {showStream && (
                 <AnswerCard
                   view={changed ? stream.view : null}
                   window={window}
+                  prompt={followUp}
                   running={running}
                   steps={stream.steps}
                   onStop={stream.stop}

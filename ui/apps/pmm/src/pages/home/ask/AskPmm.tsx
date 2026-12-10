@@ -1,4 +1,12 @@
-import { FC, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  FC,
+  ReactNode,
+  Ref,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
@@ -41,8 +49,12 @@ interface PinnedAnswer {
 export const NO_MODEL_TEXT =
   "Configure a model, or connect your own agent to PMM's MCP endpoint to pin answers to your Home.";
 
-const AskCard: FC<{ children: ReactNode }> = ({ children }) => (
+const AskCard: FC<{ children: ReactNode; cardRef?: Ref<HTMLDivElement> }> = ({
+  children,
+  cardRef,
+}) => (
   <Paper
+    ref={cardRef}
     variant="outlined"
     sx={(theme) => ({
       borderColor: 'primary.main',
@@ -85,6 +97,7 @@ export const AskPmm: FC<AskPmmProps> = ({
   const [prompt, setPrompt] = useState('');
   const [sharing, setSharing] = useState(false);
   const handled = useRef<number | null>(null);
+  const card = useRef<HTMLDivElement>(null);
 
   const { reset: resetPin } = pin;
   const { reset: resetUpdate } = update;
@@ -107,6 +120,7 @@ export const AskPmm: FC<AskPmmProps> = ({
     handled.current = request.id;
     if (hasModel) {
       submit(request.prompt);
+      card.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
     }
   }, [request, isLoading, hasModel, submit]);
 
@@ -118,7 +132,7 @@ export const AskPmm: FC<AskPmmProps> = ({
 
   if (!hasModel) {
     return (
-      <AskCard>
+      <AskCard cardRef={card}>
         <Typography variant="body2" color="text.secondary">
           {NO_MODEL_TEXT}
         </Typography>
@@ -146,7 +160,13 @@ export const AskPmm: FC<AskPmmProps> = ({
   const saveError = pin.error ?? update.error;
 
   const complete = isCompleteView(view) && !running;
-  const hasAnswer = running || !!view || !!message || !!error;
+  const hasAnswer =
+    running ||
+    !!view ||
+    !!message ||
+    !!error ||
+    steps.length > 0 ||
+    status === 'stopped';
 
   const actions = complete && (
     <Stack direction="row" spacing={1}>
@@ -187,12 +207,12 @@ export const AskPmm: FC<AskPmmProps> = ({
   );
 
   return (
-    <AskCard>
+    <AskCard cardRef={card}>
       <PromptBox
         label="Ask PMM"
         buttonLabel="Ask"
         placeholder="Ask about your databases…"
-        suggestions={status === 'idle' && !view ? ASK_SUGGESTIONS : undefined}
+        suggestions={!running && !view ? ASK_SUGGESTIONS : undefined}
         disabled={running}
         onSubmit={submit}
       />

@@ -53,7 +53,7 @@ const renderCard = () =>
   );
 
 const openCard = () =>
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Load' }));
 
 describe('PinnedViewCard', () => {
   beforeEach(() => {
@@ -70,8 +70,18 @@ describe('PinnedViewCard', () => {
     expect(screen.getByText('Load')).toBeInTheDocument();
     expect(screen.getByText('Last 15m')).toBeInTheDocument();
     expect(screen.getByText('conclusion')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Open Load' })
+    ).toBeInTheDocument();
     expect(screen.queryByText('rendered Load')).not.toBeInTheDocument();
+  });
+
+  it('titles the closed card with an h3', () => {
+    renderCard();
+
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Load' })
+    ).toBeInTheDocument();
   });
 
   it('shows only the title, the range and Open without text or chart', () => {
@@ -90,7 +100,9 @@ describe('PinnedViewCard', () => {
 
     expect(screen.getByText('Empty')).toBeInTheDocument();
     expect(screen.getByText('Home range')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Open Empty' })
+    ).toBeInTheDocument();
   });
 
   it('opens into the answer card with its actions and closes', async () => {
@@ -102,13 +114,49 @@ describe('PinnedViewCard', () => {
     expect(
       await screen.findByRole('button', { name: 'Ask a follow-up' })
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Unpin' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Share Load' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Unpin Load' })
+    ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close Load' }));
 
     expect(screen.queryByText('rendered Load')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Open Load' })
+    ).toBeInTheDocument();
+  });
+
+  it('moves focus to the title on Open and back to Open on Close', () => {
+    renderCard();
+    openCard();
+
+    expect(screen.getByRole('heading', { name: 'Load' })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close Load' }));
+
+    expect(screen.getByRole('button', { name: 'Open Load' })).toHaveFocus();
+  });
+
+  it('echoes the follow-up question in the nested answer', async () => {
+    streamAssistant.mockImplementationOnce(async () => {
+      await new Promise(() => {});
+    });
+    renderCard();
+    openCard();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ask a follow-up' })
+    );
+    fireEvent.change(screen.getByLabelText('Ask a follow-up'), {
+      target: { value: 'split by node' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByText('You asked')).toBeVisible();
+    expect(screen.getByText('split by node')).toBeVisible();
   });
 
   it('offers no follow-up without a model', async () => {
@@ -117,7 +165,9 @@ describe('PinnedViewCard', () => {
     openCard();
 
     await waitFor(() => expect(getAssistantStatus).toHaveBeenCalled());
-    expect(screen.getByRole('button', { name: 'Unpin' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Unpin Load' })
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Ask a follow-up' })
     ).not.toBeInTheDocument();
@@ -137,7 +187,7 @@ describe('PinnedViewCard', () => {
     renderCard();
     openCard();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unpin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Unpin Load' }));
 
     await waitFor(() => expect(deleteView).toHaveBeenCalledTimes(1));
     expect(deleteView).toHaveBeenCalledWith('p1');

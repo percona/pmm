@@ -31,6 +31,7 @@ export const NeedsAttention: FC<NeedsAttentionProps> = ({ onAsk }) => {
     <div>
       <Typography
         variant="overline"
+        component="h2"
         color="text.secondary"
         sx={{ display: 'block', mb: 1 }}
       >

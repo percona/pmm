@@ -56,7 +56,9 @@ export const HomePage: FC = () => {
           justifyContent="space-between"
           alignItems="center"
         >
-          <Typography variant="h4">Home</Typography>
+          <Typography variant="h4" component="h1">
+            Home
+          </Typography>
           <Stack direction="row" spacing={1} alignItems="center">
             <TimeRangeSelect value={range} onChange={changeRange} />
             <IconButton aria-label="Refresh" onClick={() => refreshWindow()}>

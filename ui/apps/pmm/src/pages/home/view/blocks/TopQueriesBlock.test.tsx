@@ -55,6 +55,15 @@ describe('TopQueriesBlock', () => {
     expect(cell).toHaveTextContent(fingerprint);
   });
 
+  it('sets the query in the theme code font', async () => {
+    renderBlock();
+
+    const cell = await screen.findByTitle(fingerprint);
+    const family = getComputedStyle(cell).fontFamily;
+    expect(family).toMatch(/mono/i);
+    expect(family).not.toBe('monospace');
+  });
+
   it('links the header to the service in QAN', async () => {
     renderBlock();
 

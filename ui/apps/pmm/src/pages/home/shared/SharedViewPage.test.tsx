@@ -73,6 +73,14 @@ describe('SharedViewPage', () => {
     deleteView.mockReset().mockResolvedValue(undefined);
   });
 
+  it('titles the page with an h1', async () => {
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Load' })
+    ).toBeInTheDocument();
+  });
+
   it('says the link no longer exists on a 404', async () => {
     getShare.mockRejectedValue(notFound());
     renderPage();

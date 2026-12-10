@@ -1,4 +1,4 @@
-import { FC, ReactNode, useState } from 'react';
+import { ElementType, FC, ReactNode, Ref, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -30,6 +30,8 @@ export interface AnswerCardProps {
   banner?: ReactNode;
   footer?: ReactNode;
   shared?: boolean;
+  titleComponent?: ElementType;
+  titleRef?: Ref<HTMLElement>;
   onClearRange?: () => void;
   onEmptyChange?: (blockId: string, empty: boolean) => void;
 }
@@ -48,16 +50,23 @@ export const AnswerCard: FC<AnswerCardProps> = ({
   banner,
   footer,
   shared,
+  titleComponent = 'h3',
+  titleRef,
   onClearRange,
   onEmptyChange,
 }) => {
   const [showSteps, setShowSteps] = useState(false);
+  const [stepsFor, setStepsFor] = useState(prompt);
+  if (stepsFor !== prompt) {
+    setStepsFor(prompt);
+    setShowSteps(false);
+  }
   const range = view && !shared ? ownRange(view) : undefined;
   const hasBlocks = !!view && view.blocks.length > 0;
   const hasSteps = !!steps && steps.length > 0;
 
   let metaText = meta ?? '';
-  if (steps && !running) {
+  if (hasSteps && !running) {
     metaText += `${metaText ? ' · ' : ''}${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`;
   }
 
@@ -80,9 +89,23 @@ export const AnswerCard: FC<AnswerCardProps> = ({
           </Box>
         )}
         {view?.title && (
-          <Stack direction="row" spacing={2} justifyContent="space-between">
+          <Stack
+            direction="row"
+            spacing={2}
+            justifyContent="space-between"
+            flexWrap="wrap"
+            useFlexGap
+          >
             <Box sx={{ minWidth: 0 }}>
-              <Typography variant="h5">{view.title}</Typography>
+              <Typography
+                variant="h5"
+                component={titleComponent}
+                ref={titleRef}
+                tabIndex={-1}
+                sx={{ outline: 'none' }}
+              >
+                {view.title}
+              </Typography>
               <Stack
                 direction="row"
                 spacing={1}
@@ -127,7 +150,7 @@ export const AnswerCard: FC<AnswerCardProps> = ({
             {actions && <Box sx={{ flexShrink: 0 }}>{actions}</Box>}
           </Stack>
         )}
-        {(running || (hasSteps && showSteps)) && (
+        {(running || (hasSteps && (showSteps || !view))) && (
           <StepList
             steps={steps ?? []}
             titles={stepTitles(view?.blocks)}
@@ -180,7 +203,7 @@ export const AnswerCard: FC<AnswerCardProps> = ({
         )}
         {error && <Alert severity="error">{error}</Alert>}
         {footer}
-        {steps && !running && hasSteps && (
+        {hasSteps && !running && !!view && (
           <div>
             <Button size="small" onClick={() => setShowSteps((s) => !s)}>
               {showSteps ? 'Hide steps' : 'Show steps'}

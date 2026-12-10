@@ -74,7 +74,12 @@ export const ProblemList: FC<ProblemListProps> = ({
               })}
             />
             <Chip size="small" label={problem.severity} color={color} />
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>
+            <Typography
+              variant="body2"
+              noWrap
+              title={where}
+              sx={{ fontWeight: 500, minWidth: 0, maxWidth: 220 }}
+            >
               {where}
             </Typography>
             <Typography
@@ -102,7 +107,7 @@ export const ProblemList: FC<ProblemListProps> = ({
                 size="small"
                 component="a"
                 href={problem.url}
-                aria-label="Open in PMM"
+                aria-label={`Open ${problem.what} on ${where} in PMM`}
               >
                 <OpenInNew fontSize="small" />
               </IconButton>
@@ -111,6 +116,7 @@ export const ProblemList: FC<ProblemListProps> = ({
               <Button
                 size="small"
                 startIcon={<AutoAwesome />}
+                aria-label={`Ask about ${problem.what} on ${where}`}
                 onClick={() =>
                   onAsk(`Investigate: ${problem.what} on ${where}`)
                 }

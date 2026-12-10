@@ -55,6 +55,9 @@ export const PromptBox: FC<PromptBoxProps> = ({
             fullWidth
             label={label}
             placeholder={placeholder}
+            slotProps={
+              placeholder ? { inputLabel: { shrink: true } } : undefined
+            }
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
           />

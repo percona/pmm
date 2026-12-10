@@ -45,7 +45,10 @@ export const TopQueriesBlock: FC<BlockProps> = ({
               variant="body2"
               noWrap
               title={row.original.fingerprint}
-              sx={{ maxWidth: 480, fontFamily: 'monospace' }}
+              sx={(theme) => ({
+                maxWidth: { xs: 160, md: 320, lg: 480 },
+                fontFamily: theme.typography.code.fontFamily,
+              })}
             >
               {row.original.fingerprint}
             </Typography>

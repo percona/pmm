@@ -43,6 +43,7 @@ export const BlockFrame: FC<BlockFrameProps> = ({
     body = (
       <EmptyState
         size="small"
+        titleComponent="p"
         title={
           shared
             ? 'No data. You may not have access to this service.'

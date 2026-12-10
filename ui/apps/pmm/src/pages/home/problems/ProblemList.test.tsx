@@ -25,7 +25,9 @@ describe('ProblemList', () => {
     expect(screen.getByText('mysql-1')).toBeInTheDocument();
     expect(screen.getByText('Replication lag')).toBeInTheDocument();
     expect(screen.getByText('critical')).toBeInTheDocument();
-    screen.getByRole('button', { name: 'Ask' }).click();
+    screen
+      .getByRole('button', { name: 'Ask about Replication lag on mysql-1' })
+      .click();
     expect(onAsk).toHaveBeenCalledWith(
       'Investigate: Replication lag on mysql-1'
     );
@@ -35,22 +37,23 @@ describe('ProblemList', () => {
     renderList(<ProblemList problems={[{ ...problem, service: '' }]} />);
 
     expect(screen.getByText('node-1')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ask' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Ask/ })).toBeNull();
   });
 
   it('links to PMM when there is a url', () => {
     renderList(<ProblemList problems={[problem]} />);
 
-    expect(screen.getByRole('link', { name: 'Open in PMM' })).toHaveAttribute(
-      'href',
-      '/graph/alerting'
-    );
+    expect(
+      screen.getByRole('link', {
+        name: 'Open Replication lag on mysql-1 in PMM',
+      })
+    ).toHaveAttribute('href', '/graph/alerting');
   });
 
   it('has no link without a url', () => {
     renderList(<ProblemList problems={[{ ...problem, url: '' }]} />);
 
-    expect(screen.queryByRole('link', { name: 'Open in PMM' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Open/ })).toBeNull();
   });
 
   it('shows the age relative to now with the full date as title', () => {
@@ -73,6 +76,13 @@ describe('ProblemList', () => {
     renderList(<ProblemList problems={[{ ...problem, what }]} />);
 
     expect(screen.getByText(what)).toHaveAttribute('title', what);
+  });
+
+  it('keeps a long service name on one line with its full text in the title', () => {
+    const service = 's'.repeat(200);
+    renderList(<ProblemList problems={[{ ...problem, service }]} />);
+
+    expect(screen.getByText(service)).toHaveAttribute('title', service);
   });
 
   it('collapses rows after the limit and expands them', () => {

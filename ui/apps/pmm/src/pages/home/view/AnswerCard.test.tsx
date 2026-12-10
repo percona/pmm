@@ -94,6 +94,51 @@ describe('AnswerCard', () => {
     expect(screen.queryByRole('button', { name: 'Show steps' })).toBeNull();
   });
 
+  it('shows no step count and no toggle for an empty step list', () => {
+    renderCard({ meta: 'written at 20:27', steps: [] });
+
+    expect(screen.getByText('written at 20:27')).toBeInTheDocument();
+    expect(screen.queryByText(/steps?$/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show steps' })).toBeNull();
+  });
+
+  it('shows the steps open when there is no page', () => {
+    renderCard({ view: null, prompt: 'Why?', steps });
+
+    expect(screen.getByText('Listed the services')).toBeInTheDocument();
+  });
+
+  it('closes the steps when the question changes', () => {
+    const { rerender } = renderCard({ prompt: 'one', steps });
+    fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
+    expect(screen.getByText('Listed the services')).toBeInTheDocument();
+
+    rerender(
+      <TestWrapper>
+        <AnswerCard view={view} window={window_} prompt="two" steps={steps} />
+      </TestWrapper>
+    );
+
+    expect(screen.queryByText('Listed the services')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show steps' })).toBeVisible();
+  });
+
+  it('titles the answer with an h3, or the component it is given', () => {
+    const { rerender } = renderCard();
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Why it is slow' })
+    ).toBeInTheDocument();
+
+    rerender(
+      <TestWrapper>
+        <AnswerCard view={view} window={window_} titleComponent="h1" />
+      </TestWrapper>
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Why it is slow' })
+    ).toBeInTheDocument();
+  });
+
   it('has no range chip when shared', () => {
     renderCard({ shared: true, onClearRange: vi.fn() });
 

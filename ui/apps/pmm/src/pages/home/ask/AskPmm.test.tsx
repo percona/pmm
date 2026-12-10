@@ -204,6 +204,54 @@ describe('AskPmm', () => {
     expect(screen.queryByLabelText('Ask a follow-up')).toBeNull();
   });
 
+  it('keeps the question, the steps and the suggestions after a stop before any page', async () => {
+    getAssistantStatus.mockResolvedValue(true);
+    streamAssistant.mockImplementation(async (_body, onEvent) => {
+      onEvent({
+        type: 'step',
+        step: { tool: 'pmm_inventory', ok: true, summary: 'two services' },
+      });
+      await new Promise(() => {});
+    });
+    renderAsk();
+
+    await askPmm('show load');
+    expect(await screen.findAllByText('Listed the services')).not.toHaveLength(
+      0
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    expect(screen.getByText('You asked')).toBeVisible();
+    expect(screen.getByText('show load')).toBeVisible();
+    expect(screen.getByText('Listed the services')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(screen.getByText(ASK_SUGGESTIONS[0])).toBeVisible();
+  });
+
+  it('scrolls the card into view when a request arrives', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      getAssistantStatus.mockResolvedValue(true);
+      streamAssistant.mockImplementation(async () => {});
+      renderAsk({ id: 1, prompt: 'Investigate: slow on db1' });
+
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        block: 'start',
+        behavior: 'smooth',
+      });
+      expect(scrollIntoView.mock.contexts[0]).toBe(
+        screen
+          .getByRole('heading', { name: 'Ask PMM' })
+          .closest('.MuiPaper-root')
+      );
+    } finally {
+      // @ts-expect-error jsdom has no scrollIntoView
+      delete Element.prototype.scrollIntoView;
+    }
+  });
+
   it('updates its pin after a follow-up instead of pinning again', async () => {
     getAssistantStatus.mockResolvedValue(true);
     const first = answer('Load');

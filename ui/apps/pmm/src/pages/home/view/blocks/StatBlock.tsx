@@ -39,6 +39,7 @@ export const StatBlock: FC<BlockProps> = ({
           valueFormatter: (v) => formatValue(v, block.unit),
         }}
         loading={instant.isLoading}
+        sx={{ border: 0, p: 0, bgcolor: 'transparent' }}
       />
     </BlockFrame>
   );

@@ -62,7 +62,9 @@ vi.mock('./view/ViewRenderer', () => ({
 }));
 
 const openPinned = async () =>
-  fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Open Pinned answer' })
+  );
 
 const renderHome = (url: string) =>
   render(
@@ -97,6 +99,18 @@ describe('HomePage', () => {
     expect(follows(ask, attention)).toBe(true);
     expect(follows(attention, pinned)).toBe(true);
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
+  });
+
+  it('has one h1 and h2s for the sections', async () => {
+    renderHome('/home');
+
+    await screen.findByText('Pinned · 1');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home');
+    const h2s = screen
+      .getAllByRole('heading', { level: 2 })
+      .map((h) => h.textContent);
+    expect(h2s).toEqual(['Ask PMM', 'Needs attention · 1', 'Pinned · 1']);
   });
 
   it('gives the summary the end of the window and moves it on refresh', async () => {
@@ -138,9 +152,9 @@ describe('HomePage', () => {
 
     await screen.findByText('Replication lag');
     fireEvent.click(
-      screen
-        .getAllByRole('button', { name: 'Ask' })
-        .find((button) => button.getAttribute('type') !== 'submit')!
+      screen.getByRole('button', {
+        name: 'Ask about Replication lag on db1',
+      })
     );
 
     await waitFor(() => expect(streamAssistant).toHaveBeenCalledTimes(1));
@@ -171,11 +185,7 @@ describe('HomePage', () => {
     fireEvent.change(await screen.findByLabelText('Ask PMM'), {
       target: { value: 'show load' },
     });
-    fireEvent.click(
-      screen
-        .getAllByRole('button', { name: 'Ask' })
-        .find((button) => button.getAttribute('type') === 'submit')!
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
 
     await waitFor(() =>
       expect(drawn.some((d) => d.title === 'Answer')).toBe(true)

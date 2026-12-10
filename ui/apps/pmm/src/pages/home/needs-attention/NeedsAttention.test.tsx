@@ -32,7 +32,9 @@ describe('NeedsAttention', () => {
     });
     renderCard();
 
-    expect(screen.getByText('Needs attention · 2')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Needs attention · 2' })
+    ).toBeInTheDocument();
   });
 
   it('shows no count while loading', () => {

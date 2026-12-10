@@ -44,6 +44,9 @@ describe('PinnedViews', () => {
     expect(
       await screen.findByText('Answers you pin appear here.')
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Pinned' })
+    ).toBeVisible();
   });
 
   it('shows an answer pinned elsewhere on the next read', async () => {
@@ -61,7 +64,9 @@ describe('PinnedViews', () => {
       </QueryClientProvider>
     );
     expect(await screen.findByText('First')).toBeInTheDocument();
-    expect(screen.getByText('Pinned · 1')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Pinned · 1' })
+    ).toBeInTheDocument();
 
     listPins.mockResolvedValue(pins('First', 'Second'));
     await act(() => client.invalidateQueries({ queryKey: ['home:pins'] }));

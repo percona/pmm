@@ -20,6 +20,19 @@ const renderBox = (props: Partial<Parameters<typeof PromptBox>[0]> = {}) => {
 };
 
 describe('PromptBox', () => {
+  it('shows the placeholder before the box is focused', () => {
+    renderBox({ placeholder: 'Ask about your databases…' });
+
+    expect(screen.getByLabelText('Ask PMM')).toHaveAttribute(
+      'placeholder',
+      'Ask about your databases…'
+    );
+    expect(screen.getByText('Ask PMM', { selector: 'label' })).toHaveAttribute(
+      'data-shrink',
+      'true'
+    );
+  });
+
   it('shows one chip per suggestion while the box is empty', () => {
     renderBox({ suggestions });
 

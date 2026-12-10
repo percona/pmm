@@ -20,35 +20,23 @@ export const PinnedViews: FC<PinnedViewsProps> = ({
   refreshWindow,
 }) => {
   const { data, isLoading, error } = usePins();
-
-  if (isLoading) {
-    return <CircularProgress size={20} />;
-  }
-
-  if (error) {
-    return <Alert severity="error">{error.message}</Alert>;
-  }
-
   const pins = data?.views ?? [];
-  if (pins.length === 0) {
-    return (
+
+  let body;
+  if (isLoading) {
+    body = <CircularProgress size={20} />;
+  } else if (error) {
+    body = <Alert severity="error">{error.message}</Alert>;
+  } else if (pins.length === 0) {
+    body = (
       <Paper variant="dashed" sx={{ p: 2 }}>
         <Typography variant="body2" color="text.secondary">
           Answers you pin appear here.
         </Typography>
       </Paper>
     );
-  }
-
-  return (
-    <div>
-      <Typography
-        variant="overline"
-        color="text.secondary"
-        sx={{ display: 'block', mb: 1 }}
-      >
-        {`Pinned · ${pins.length}`}
-      </Typography>
+  } else {
+    body = (
       <Box
         sx={{
           display: 'grid',
@@ -66,6 +54,22 @@ export const PinnedViews: FC<PinnedViewsProps> = ({
           />
         ))}
       </Box>
+    );
+  }
+
+  return (
+    <div>
+      <Typography
+        variant="overline"
+        component="h2"
+        color="text.secondary"
+        sx={{ display: 'block', mb: 1 }}
+      >
+        {isLoading || error || pins.length === 0
+          ? 'Pinned'
+          : `Pinned · ${pins.length}`}
+      </Typography>
+      {body}
     </div>
   );
 };
