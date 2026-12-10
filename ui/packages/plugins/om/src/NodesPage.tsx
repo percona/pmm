@@ -1067,10 +1067,7 @@ export const NodesPage = () => {
           {canMutate && !row.original.is_pmm_server_node && (
             <RowOverflowMenu label={`More actions for ${row.original.name}`}>
               {(close) => [
-                /* Wrapped in a span because a disabled MUI MenuItem fires no pointer
-                   events, so the Tooltip would never open on the one state it exists
-                   to explain - the reason AdminAction wraps the buttons. An
-                   empty title renders no tooltip, so an idle node is unaffected. */
+                /* A disabled MenuItem fires no pointer events, so the span lets the Tooltip explain why. */
                 <Tooltip
                   key="forget"
                   title={isHostBusy(row.original) ? BUSY_TITLE : ''}
