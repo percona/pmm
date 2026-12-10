@@ -20,10 +20,10 @@ interface ViewRendererProps {
   onEmptyChange?: (blockId: string, empty: boolean) => void;
 }
 
-const renderBlock = (block: Block, props: BlockProps) => {
+const renderBlock = (block: Block, props: BlockProps, lead: boolean) => {
   switch (block.type) {
     case 'text':
-      return <TextBlock text={block.text ?? ''} />;
+      return <TextBlock text={block.text ?? ''} lead={lead} />;
     case 'timeseries':
       return <TimeseriesBlock {...props} />;
     case 'stat':
@@ -50,6 +50,7 @@ export const ViewRenderer: FC<ViewRendererProps> = ({
 }) => {
   const range = shared ? undefined : ownRange(view);
   const effective = shared ? window : viewWindow(view, window);
+  const leadId = view.blocks.find((b) => b.type === 'text')?.id;
 
   return (
     <Box>
@@ -84,12 +85,11 @@ export const ViewRenderer: FC<ViewRendererProps> = ({
               data-columns={columns}
               sx={{ gridColumn: { xs: 'span 12', md: `span ${columns}` } }}
             >
-              {renderBlock(block, {
+              {renderBlock(
                 block,
-                window: effective,
-                shared,
-                onEmptyChange,
-              })}
+                { block, window: effective, shared, onEmptyChange },
+                block.id === leadId
+              )}
             </Box>
           );
         })}

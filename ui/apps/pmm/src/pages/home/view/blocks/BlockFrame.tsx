@@ -1,11 +1,14 @@
 import { FC, ReactNode, useEffect } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
+import { EmptyState } from '@percona/peak-ui';
 
 interface BlockFrameProps {
   id: string;
   title?: string;
+  action?: ReactNode;
   loading?: boolean;
   error?: Error | null;
   empty?: boolean;
@@ -17,6 +20,7 @@ interface BlockFrameProps {
 export const BlockFrame: FC<BlockFrameProps> = ({
   id,
   title,
+  action,
   loading,
   error,
   empty,
@@ -37,22 +41,34 @@ export const BlockFrame: FC<BlockFrameProps> = ({
     body = <Alert severity="error">{`Query failed: ${error.message}`}</Alert>;
   } else if (isEmpty) {
     body = (
-      <Typography variant="body2" color="text.secondary">
-        {shared
-          ? 'No data. You may not have access to this service.'
-          : 'No data in this range'}
-      </Typography>
+      <EmptyState
+        size="small"
+        title={
+          shared
+            ? 'No data. You may not have access to this service.'
+            : 'No data in this range'
+        }
+      />
     );
   }
 
   return (
-    <Box>
-      {title && (
-        <Typography variant="subtitle1" sx={{ mb: 1 }}>
-          {title}
-        </Typography>
+    <Paper variant="outlined" sx={{ borderRadius: 2, p: 2 }}>
+      {(title || action) && (
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1,
+            mb: 1,
+          }}
+        >
+          <Typography variant="subtitle2">{title}</Typography>
+          {action}
+        </Box>
       )}
       {body}
-    </Box>
+    </Paper>
   );
 };

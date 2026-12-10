@@ -106,6 +106,11 @@ export function formatValue(value: number, unit?: string): string {
 
 const QAN_PATH = '/graph/d/pmm-qan/pmm-query-analytics';
 
+function qanUrl(params: [string, string][]): string {
+  params.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `${QAN_PATH}?${new URLSearchParams(params).toString()}`;
+}
+
 // Mirrors qanQueryURL in managed/services/mcp/links.go: parameters sorted by name.
 export function qanQueryUrl(
   serviceName: string,
@@ -123,7 +128,20 @@ export function qanQueryUrl(
   if (detailsTab) {
     params.push(['details_tab', detailsTab]);
   }
-  params.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const query = new URLSearchParams(params).toString();
-  return `${QAN_PATH}?${query}`;
+  return qanUrl(params);
+}
+
+// QAN for a whole service over the window, with no query selected.
+export function qanServiceUrl(serviceName: string, w: TimeWindow): string {
+  return qanUrl([
+    ['from', String(w.from.getTime())],
+    ['to', String(w.to.getTime())],
+    ['var-service_name', serviceName],
+  ]);
+}
+
+// The first paragraph of a markdown text, and what follows it.
+export function splitLead(markdown: string): { lead: string; rest: string } {
+  const [lead, ...rest] = markdown.split(/\n\s*\n/);
+  return { lead, rest: rest.join('\n\n') };
 }

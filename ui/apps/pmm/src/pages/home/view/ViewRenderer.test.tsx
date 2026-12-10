@@ -258,6 +258,20 @@ describe('ViewRenderer', () => {
     await waitFor(() => expect(onEmptyChange).toHaveBeenCalledWith('p', true));
   });
 
+  it('gives only the first text block a lead', () => {
+    renderView({
+      title: 'T',
+      blocks: [
+        { id: 't1', type: 'text', text: 'First.\n\nMore.' },
+        { id: 't2', type: 'text', text: 'Second.\n\nMore.' },
+      ],
+    });
+
+    const leads = screen.getAllByTestId('text-lead');
+    expect(leads).toHaveLength(1);
+    expect(leads[0]).toHaveTextContent('First.');
+  });
+
   it('gives a half block six columns and a full block twelve', () => {
     renderView({
       title: 'T',

@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { TextBlock } from './TextBlock';
 
 describe('TextBlock', () => {
@@ -24,5 +24,20 @@ describe('TextBlock', () => {
     const { container } = render(<TextBlock text="**bold**" />);
 
     expect(container.querySelector('strong')).toHaveTextContent('bold');
+  });
+
+  it('draws the first paragraph as a lead when asked', () => {
+    render(<TextBlock lead text={'**Likely cause:** x.\n\nMore.'} />);
+
+    const lead = screen.getByTestId('text-lead');
+    expect(lead).toHaveTextContent('Likely cause: x.');
+    expect(lead).not.toHaveTextContent('More.');
+    expect(screen.getByText('More.')).toBeInTheDocument();
+  });
+
+  it('has no lead by default', () => {
+    render(<TextBlock text={'One.\n\nTwo.'} />);
+
+    expect(screen.queryByTestId('text-lead')).toBeNull();
   });
 });

@@ -35,7 +35,7 @@ export const TimeseriesBlock: FC<BlockProps> = ({
 
   const series = results.flatMap((result, i) =>
     (result.data ?? []).map((s) => ({
-      label: seriesName(s.labels, queries[i].legend) || queries[i].expr,
+      label: seriesName(s.labels, queries[i].legend) || block.title || 'Value',
       data: s.points.map((p) => ({ timestamp: p.time, value: p.value })),
     }))
   );

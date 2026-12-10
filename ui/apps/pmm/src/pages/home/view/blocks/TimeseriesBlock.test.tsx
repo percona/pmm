@@ -1,11 +1,12 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { TimeseriesBlock } from './TimeseriesBlock';
 
 const chart = vi.fn();
 const rangeQueries = vi.fn();
 const instantQuery = vi.fn();
 
-vi.mock('@percona/peak-ui', () => ({
+vi.mock('@percona/peak-ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@percona/peak-ui')>()),
   TimeSeriesChart: (props: unknown) => {
     chart(props);
     return null;
@@ -56,7 +57,7 @@ describe('TimeseriesBlock', () => {
     ]);
   });
 
-  it('joins the labels without a legend and falls back to the expr', () => {
+  it('joins the labels without a legend and falls back to the title', () => {
     rangeQueries.mockReturnValue([
       result({ instance: 'db1', job: 'mysql' }),
       result({}),
@@ -67,6 +68,7 @@ describe('TimeseriesBlock', () => {
         block={{
           id: 'b',
           type: 'timeseries',
+          title: 'Rate',
           queries: [{ expr: 'up' }, { expr: 'rate(x[1m])' }],
         }}
         window={w}
@@ -75,8 +77,9 @@ describe('TimeseriesBlock', () => {
 
     expect(lastProps().series.map((s) => s.label)).toEqual([
       'db1, mysql',
-      'rate(x[1m])',
+      'Rate',
     ]);
+    expect(screen.queryByText('rate(x[1m])')).toBeNull();
   });
 
   it('passes a fixed threshold value', () => {

@@ -6,7 +6,9 @@ import {
   ownRange,
   parseRange,
   qanQueryUrl,
+  qanServiceUrl,
   resolveWindow,
+  splitLead,
   stepFor,
   viewWindow,
 } from './home.utils';
@@ -100,5 +102,37 @@ describe('qanQueryUrl', () => {
     expect(qanQueryUrl('shop-mysql', 'QID-AAA', w, 'explain')).toBe(
       '/graph/d/pmm-qan/pmm-query-analytics?details_tab=explain&filter_by=QID-AAA&from=1700000000000&query_selected=true&to=1700003600000&var-service_name=shop-mysql'
     );
+  });
+});
+
+describe('qanServiceUrl', () => {
+  it('links the service over the window without a selected query', () => {
+    const w = {
+      from: new Date(1700000000000),
+      to: new Date(1700003600000),
+    };
+    const url = qanServiceUrl('pg-orders-02', w);
+
+    expect(url).toContain('var-service_name=pg-orders-02');
+    expect(url).toContain('from=1700000000000');
+    expect(url).toContain('to=1700003600000');
+    expect(url).not.toContain('filter_by');
+    expect(url).not.toContain('query_selected');
+  });
+});
+
+describe('splitLead', () => {
+  it('splits the first paragraph from the rest', () => {
+    expect(splitLead('**Likely cause:** x.\n\nMore.\n\nEnd.')).toEqual({
+      lead: '**Likely cause:** x.',
+      rest: 'More.\n\nEnd.',
+    });
+  });
+
+  it('leaves the rest empty for a single paragraph', () => {
+    expect(splitLead('One paragraph.')).toEqual({
+      lead: 'One paragraph.',
+      rest: '',
+    });
   });
 });
