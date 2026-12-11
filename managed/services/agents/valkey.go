@@ -79,7 +79,12 @@ func valkeyExporterConfig(node *models.Node, service *models.Service, exporter *
 		TemplateLeftDelim:  tdp.Left,
 		TemplateRightDelim: tdp.Right,
 		Args:               args,
-		TextFiles:          textFiles,
+		// Env rather than --basic-auth-password keeps the password out of the process list.
+		Env: []string{
+			"REDIS_EXPORTER_BASIC_AUTH_USERNAME=pmm",
+			"REDIS_EXPORTER_BASIC_AUTH_PASSWORD=" + exporter.GetAgentPassword(),
+		},
+		TextFiles: textFiles,
 	}
 	if redactMode != exposeSecrets {
 		res.RedactWords = redactWords(exporter)
