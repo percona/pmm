@@ -125,17 +125,7 @@ func (s *Service) Observed(ctx context.Context, days int) ([]ObservedAgent, erro
 // observedAgents merges the rows of each source by agent name, leaving out governed agents and the stack itself.
 func observedAgents(rows []chRow, governed map[string]bool) []ObservedAgent {
 	skip := func(name, source string) bool {
-		if name == "" || governed[name] || slices.Contains(notAgents, name) || slices.Contains(legacyAgents, name) {
-			return true
-		}
-		if source == "qan" {
-			for _, p := range pmmComponents {
-				if strings.HasPrefix(name, p) {
-					return true
-				}
-			}
-		}
-		return false
+		return governed[name] || skipAgent(name, source)
 	}
 	var order []string
 	byName := map[string]*ObservedAgent{}

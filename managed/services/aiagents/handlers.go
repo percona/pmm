@@ -615,6 +615,7 @@ func approvalView(a *models.AIAgentApproval) map[string]any {
 	return map[string]any{
 		"id": a.ID, "agent": a.Agent, "tool": a.Tool, "args": a.Args, "status": a.Status,
 		"created_at": epoch(a.CreatedAt), "decided_at": epochPtr(a.DecidedAt), "result": result,
+		"acting_for": a.ActingFor, "decided_by": a.DecidedBy,
 	}
 }
 

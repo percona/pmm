@@ -171,9 +171,9 @@ var rules = map[string]role{
 	// actions, so all of it is admin-only.
 	"/ai-governance": admin,
 
-	// AI agent governance in pmm-managed. Agents call the token endpoint, their own config and the app_db MCP server
-	// with their own credentials, which the handlers check.
-	"/v1/ai-agents":       admin,
+	// AI agent governance in pmm-managed: viewers read, admins change (see methodRules). Agents call the token
+	// endpoint, their own config and the app_db MCP server with their own credentials, which the handlers check.
+	"/v1/ai-agents":       viewer,
 	"/v1/ai-agents/oauth": none,
 	"/v1/ai-agents/self":  none,
 	"/v1/ai-agents/mcp":   none,
@@ -198,6 +198,12 @@ var methodRules = map[string]role{
 	http.MethodPost + " /v1/advisors/checks":    admin,
 	http.MethodPut + " /v1/advisors/checks/":    admin,
 	http.MethodDelete + " /v1/advisors/checks/": admin,
+
+	// AI agent governance writes; the paths agents call with their own credentials match a longer rule in rules first.
+	http.MethodPost + " /v1/ai-agents":   admin,
+	http.MethodPut + " /v1/ai-agents":    admin,
+	http.MethodDelete + " /v1/ai-agents": admin,
+	http.MethodPatch + " /v1/ai-agents":  admin,
 
 	// ADRE settings writes are admin-only (they set integration URLs/secrets);
 	// the GET on the same path stays viewer (see rules).

@@ -302,6 +302,16 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/ai-governance/api/agents/sql-analyst/block", admin},
 		{http.MethodPost, "/ai-governance/api/approvals/1/approve", admin},
 		{http.MethodGet, "/ai-governance-x/api/agents", grafanaAdmin},
+		// AI agents in pmm-managed: viewers read, admins change; agents' own endpoints check their credentials.
+		{http.MethodGet, "/v1/ai-agents/inventory", viewer},
+		{http.MethodGet, "/v1/ai-agents/settings", viewer},
+		{http.MethodPut, "/v1/ai-agents/settings", admin},
+		{http.MethodPost, "/v1/ai-agents/alerts/3/ack", admin},
+		{http.MethodPost, "/v1/ai-agents/db-roles/dba-agent/apply", admin},
+		{http.MethodDelete, "/v1/ai-agents/agents/bot", admin},
+		{http.MethodPost, "/v1/ai-agents/oauth/token", none},
+		{http.MethodPost, "/v1/ai-agents/mcp", none},
+		{http.MethodGet, "/v1/ai-agents/self", none},
 		// No matching rule falls back to grafanaAdmin.
 		{http.MethodGet, "/v1/unknown", grafanaAdmin},
 	} {

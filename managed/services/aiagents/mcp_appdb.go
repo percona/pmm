@@ -61,20 +61,24 @@ type refusal struct {
 func (r *refusal) Error() string { return r.message }
 
 type topQueriesIn struct {
-	Limit *int `json:"limit,omitempty"`
+	Limit     *int   `json:"limit,omitempty"`
+	ActingFor string `json:"acting_for,omitempty" jsonschema:"the end user this call is made for, when the agent acts for one"`
 }
 
 type explainIn struct {
-	Query string `json:"query"`
+	Query     string `json:"query"`
+	ActingFor string `json:"acting_for,omitempty" jsonschema:"the end user this call is made for, when the agent acts for one"`
 }
 
 type createIndexIn struct {
-	Table  string `json:"table"`
-	Column string `json:"column"`
+	Table     string `json:"table"`
+	Column    string `json:"column"`
+	ActingFor string `json:"acting_for,omitempty" jsonschema:"the end user this call is made for, when the agent acts for one"`
 }
 
 type runSQLIn struct {
-	SQL string `json:"sql"`
+	SQL       string `json:"sql"`
+	ActingFor string `json:"acting_for,omitempty" jsonschema:"the end user this call is made for, when the agent acts for one"`
 }
 
 // AppDBMCPHandler returns the app_db MCP server agents reach through the LLM gateway, which checks their keys and grants.
@@ -91,7 +95,7 @@ func (s *Service) AppDBMCPHandler() http.Handler {
 		if in.Limit != nil {
 			limit = max(1, min(*in.Limit, maxTopQueries))
 		}
-		return nil, s.guarded(req, secret, "top_queries", map[string]any{"limit": limit}, func(a *models.AIAgent) (map[string]any, error) {
+		return nil, s.guarded(req, secret, "top_queries", map[string]any{"limit": limit}, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) {
 			return s.topQueries(ctx, a, limit)
 		}), nil
 	})
@@ -101,7 +105,7 @@ func (s *Service) AppDBMCPHandler() http.Handler {
 		Description: "EXPLAIN (FORMAT JSON) a single SELECT; $n placeholders use GENERIC_PLAN. Returns the plan, " +
 			"seq-scanned relations and a suggested index.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in explainIn) (*mcp.CallToolResult, map[string]any, error) {
-		return nil, s.guarded(req, secret, "explain", map[string]any{"query": truncateRunes(in.Query, auditArgRunes)}, func(a *models.AIAgent) (map[string]any, error) {
+		return nil, s.guarded(req, secret, "explain", map[string]any{"query": truncateRunes(in.Query, auditArgRunes)}, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) {
 			return s.explain(ctx, a, in.Query)
 		}), nil
 	})
@@ -112,7 +116,7 @@ func (s *Service) AppDBMCPHandler() http.Handler {
 			"for a DBA and returns its id.",
 	}, func(_ context.Context, req *mcp.CallToolRequest, in createIndexIn) (*mcp.CallToolResult, map[string]any, error) {
 		args := map[string]any{"table": in.Table, "column": in.Column}
-		return nil, s.guarded(req, secret, "create_index", args, func(a *models.AIAgent) (map[string]any, error) {
+		return nil, s.guarded(req, secret, "create_index", args, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) {
 			if !identRE.MatchString(in.Table) || !identRE.MatchString(in.Column) {
 				return nil, &refusal{"invalid_arguments", "invalid table or column identifier"}
 			}
@@ -120,7 +124,7 @@ func (s *Service) AppDBMCPHandler() http.Handler {
 			if db := agentDatabase(a); db != "" {
 				apArgs["database"] = db
 			}
-			id, err := models.CreateAIAgentApproval(s.db.Querier, a.Name, "create_index", apArgs, "")
+			id, err := models.CreateAIAgentApproval(s.db.Querier, a.Name, "create_index", apArgs, actingForOf(in.ActingFor, ""))
 			if err != nil {
 				return nil, err
 			}
@@ -136,8 +140,8 @@ func (s *Service) AppDBMCPHandler() http.Handler {
 			"(DROP, TRUNCATE, ALTER ... DROP, DELETE or UPDATE without WHERE or touching many rows) never run directly: " +
 			"they become a pending approval for a human DBA and the tool returns its id.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in runSQLIn) (*mcp.CallToolResult, map[string]any, error) {
-		return nil, s.guarded(req, secret, "run_sql", map[string]any{"sql": truncateRunes(in.SQL, auditArgRunes)}, func(a *models.AIAgent) (map[string]any, error) {
-			return s.runSQL(ctx, a, in.SQL, traceparent(req))
+		return nil, s.guarded(req, secret, "run_sql", map[string]any{"sql": truncateRunes(in.SQL, auditArgRunes)}, in.ActingFor, func(a *models.AIAgent) (map[string]any, error) {
+			return s.runSQL(ctx, a, in.SQL, traceparent(req), actingForOf(in.ActingFor, in.SQL))
 		}), nil
 	})
 
@@ -186,9 +190,17 @@ func traceparent(req *mcp.CallToolRequest) string {
 	return ""
 }
 
+// actingForOf is the end user a call is made for: the tool argument, else the user tag of the statement's comment.
+func actingForOf(arg, statement string) string {
+	if v := strings.TrimSpace(arg); v != "" {
+		return truncate(v, maxActingForLen)
+	}
+	return truncate(sqlCommentTags(statement)["user"], maxActingForLen)
+}
+
 // guarded runs a tool for its caller when the agent may call it, and audits the call.
 func (s *Service) guarded(
-	req *mcp.CallToolRequest, secret, tool string, args map[string]any,
+	req *mcp.CallToolRequest, secret, tool string, args map[string]any, actingForArg string,
 	fn func(a *models.AIAgent) (map[string]any, error),
 ) map[string]any {
 	var h http.Header
@@ -200,11 +212,25 @@ func (s *Service) guarded(
 		return map[string]any{"status": "unauthenticated", "message": "unknown caller"}
 	}
 
+	start := time.Now()
 	out := toolOutcome(a, tool, fn)
 	if out["status"] == "error" {
 		s.l.Warnf("Tool %s failed for %s: %s.", tool, a.Name, out["message"])
 	}
-	detail := map[string]any{"args": args}
+	sql, _ := args["sql"].(string)
+	detail := map[string]any{
+		"args": args, "duration_ms": round2(float64(time.Since(start).Microseconds()) / 1000), //nolint:mnd
+		"database": agentDatabase(a),
+	}
+	if v := actingForOf(actingForArg, sql); v != "" {
+		detail["acting_for"] = v
+	}
+	if id := traceIDOf(traceparent(req)); id != "" {
+		detail["trace_id"] = id
+	}
+	if n, ok := out["rowcount"]; ok {
+		detail["rows"] = n
+	}
 	if m, ok := out["message"]; ok {
 		detail["message"] = m
 	}
@@ -428,7 +454,7 @@ func (s *Service) explain(ctx context.Context, a *models.AIAgent, query string) 
 	}, nil
 }
 
-func (s *Service) runSQL(ctx context.Context, a *models.AIAgent, statement, tp string) (map[string]any, error) {
+func (s *Service) runSQL(ctx context.Context, a *models.AIAgent, statement, tp, actingFor string) (map[string]any, error) {
 	kind, reason, q := classify(statement)
 	if kind == sqlRefused {
 		return nil, &refusal{"invalid_query", reason}
@@ -438,7 +464,7 @@ func (s *Service) runSQL(ctx context.Context, a *models.AIAgent, statement, tp s
 		return nil, fmt.Errorf("agent %s has no database", a.Name)
 	}
 	if kind == sqlDestructive {
-		return s.holdSQL(a, q, database, "", reason)
+		return s.holdSQL(a, q, database, "", reason, actingFor)
 	}
 	var serviceID string
 	if kind == sqlWrite && deleteUpdateRE.MatchString(q) {
@@ -456,11 +482,14 @@ func (s *Service) runSQL(ctx context.Context, a *models.AIAgent, statement, tp s
 		if rows := estimatedRows(root); rows > blastRadiusRows {
 			first := strings.ToUpper(strings.Fields(q)[0])
 			return s.holdSQL(a, q, database, serviceID,
-				fmt.Sprintf("%s would touch about %d rows (more than %d)", first, rows, blastRadiusRows))
+				fmt.Sprintf("%s would touch about %d rows (more than %d)", first, rows, blastRadiusRows), actingFor)
 		}
 	}
 
 	tags := [][2]string{{"agent", a.Name}, {"tool", "run_sql"}, {"prompt_version", "v1"}}
+	if actingFor != "" {
+		tags = append(tags, [2]string{"user", actingFor})
+	}
 	if tp != "" {
 		tags = append(tags, [2]string{"traceparent", tp})
 	}
@@ -488,12 +517,12 @@ func (s *Service) runSQL(ctx context.Context, a *models.AIAgent, statement, tp s
 }
 
 // holdSQL turns a statement that must not run directly into a pending approval.
-func (s *Service) holdSQL(a *models.AIAgent, q, database, serviceID, reason string) (map[string]any, error) {
+func (s *Service) holdSQL(a *models.AIAgent, q, database, serviceID, reason, actingFor string) (map[string]any, error) {
 	args := map[string]any{"sql": q, "database": database, "reason": reason}
 	if serviceID != "" {
 		args["service_id"] = serviceID
 	}
-	id, err := models.CreateAIAgentApproval(s.db.Querier, a.Name, "run_sql", args, "")
+	id, err := models.CreateAIAgentApproval(s.db.Querier, a.Name, "run_sql", args, actingFor)
 	if err != nil {
 		return nil, err
 	}
