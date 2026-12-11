@@ -210,6 +210,8 @@ func TestReviewRules(t *testing.T) {
 	assert.NotContains(t, InvestigationFormatPrompt, ReviewRules)
 	assert.Contains(t, ReviewRules, "in the last hour even if it recovered")
 	assert.Contains(t, ReviewRules, "mysqld-auto.cnf")
+	assert.Contains(t, ReviewRules, "stayed the same across a restart", "a value that survived a restart is persisted")
+	assert.Contains(t, ReviewRules, "FROM performance_schema.variables_info", "the user gets the query that shows where a value comes from")
 	assert.Contains(t, ReviewRules, `match="^[a-z0-9_.-]+ *(=|$)"`, "the match that returns every option line of the MySQL config files")
 	assert.Contains(t, ReviewRules, "SLAVESIDE_DISABLED")
 
