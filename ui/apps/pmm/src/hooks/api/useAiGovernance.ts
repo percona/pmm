@@ -63,15 +63,24 @@ export const useAuditRows = (limit: number) =>
     refetchInterval: AI_GOVERNANCE_REFETCH_INTERVAL,
   });
 
-// Every change is audited, so the audit log is refreshed with the list it changed.
+/** The control plane views of the same agents: the inventory, the overview and the data actions. */
+export const AGENT_VIEW_KEYS = {
+  inventory: ['aiControlPlane:inventory'] as const,
+  overview: ['aiControlPlane:overview'] as const,
+  dataActions: ['aiControlPlane:dataActions'] as const,
+};
+
+// Every change is audited, and the agent views show its effect (status, spend), so they refresh with the list it changed.
 const useInvalidate = () => {
   const queryClient = useQueryClient();
 
   return (...keys: (readonly unknown[])[]) =>
     Promise.all(
-      [...keys, AI_GOVERNANCE_KEYS.allAudit].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey })
-      )
+      [
+        ...keys,
+        AI_GOVERNANCE_KEYS.allAudit,
+        ...Object.values(AGENT_VIEW_KEYS),
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey }))
     );
 };
 

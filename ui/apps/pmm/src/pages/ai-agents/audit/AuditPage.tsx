@@ -17,6 +17,7 @@ import { useSearchParams } from 'react-router-dom';
 import type { AuditRow } from 'types/aiGovernance.types';
 import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
 import { isRange, PageIntro, RANGES, RangeToggle } from '../shared/components';
+import { useUrlText } from '../shared/useUrlText';
 import { Messages } from './audit.messages';
 import {
   actionLabel,
@@ -144,7 +145,7 @@ export const AuditPage: FC = () => {
   const agent = params.get('agent') ?? '';
   const action = params.get('action') ?? '';
   const actor = params.get('actor') ?? '';
-  const query = params.get('q') ?? '';
+  const [query, setQuery] = useUrlText('q');
   const { data, isLoading, error } = useAuditRows(AUDIT_LIMIT);
   const rows = useMemo(() => data ?? [], [data]);
   const since = Math.floor(Date.now() / 60_000) * 60 - hours * 3600;
@@ -235,7 +236,7 @@ export const AuditPage: FC = () => {
             size="small"
             placeholder={Messages.filters.search}
             value={query}
-            onChange={(e) => set('q', e.target.value)}
+            onChange={(e) => setQuery(e.target.value)}
             sx={{ width: 200 }}
             slotProps={{
               input: {

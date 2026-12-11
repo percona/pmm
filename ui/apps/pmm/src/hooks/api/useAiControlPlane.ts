@@ -26,14 +26,15 @@ import type {
   ControlPlaneSettingsUpdate,
   DbAccessUpdate,
 } from 'types/aiControlPlane.types';
-import { AI_GOVERNANCE_KEYS } from './useAiGovernance';
+import { AGENT_VIEW_KEYS, AI_GOVERNANCE_KEYS } from './useAiGovernance';
 
 const REFRESH = 30_000;
 
 export const CONTROL_PLANE_KEYS = {
-  overview: (hours: number) => ['aiControlPlane:overview', { hours }] as const,
-  inventory: ['aiControlPlane:inventory'] as const,
-  dataActions: ['aiControlPlane:dataActions'] as const,
+  overview: (hours: number) =>
+    [...AGENT_VIEW_KEYS.overview, { hours }] as const,
+  inventory: AGENT_VIEW_KEYS.inventory,
+  dataActions: AGENT_VIEW_KEYS.dataActions,
   dbRoles: ['aiControlPlane:dbRoles'] as const,
   alerts: ['aiControlPlane:alerts'] as const,
   settings: ['aiControlPlane:settings'] as const,

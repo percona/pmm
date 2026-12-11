@@ -696,6 +696,31 @@ describe('Agents', () => {
     expect(screen.getByTestId('ai-agent-kind-claude-code')).toBeInTheDocument();
   });
 
+  it('keeps every key typed one at a time into the search', async () => {
+    renderAt('/ai-agents/agents');
+
+    const search = (await screen.findByTestId(
+      'ai-agents-search'
+    )) as HTMLInputElement;
+    for (const key of 'cursor') {
+      fireEvent.change(search, { target: { value: search.value + key } });
+    }
+
+    expect(search).toHaveValue('cursor');
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('ai-agent-kind-sql-analyst')
+      ).not.toBeInTheDocument()
+    );
+    expect(screen.getByTestId('ai-agent-kind-cursor')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getAllByTestId('location')[0]).toHaveTextContent(
+        '/ai-agents/agents?q=cursor'
+      )
+    );
+    expect(search).toHaveValue('cursor');
+  });
+
   it('claims an observed agent, and offers no claim for a governed one', async () => {
     renderAt('/ai-agents/agents');
 
@@ -758,6 +783,28 @@ describe('Agent detail', () => {
         'maria@example.com'
       )
     ).toBeInTheDocument();
+  });
+
+  it('updates the header status at once when the agent is blocked', async () => {
+    cp.listInventory
+      .mockResolvedValueOnce(INVENTORY)
+      .mockResolvedValue(
+        INVENTORY.map((a) =>
+          a.name === 'sql-analyst' ? { ...a, status: 'blocked' } : a
+        )
+      );
+    renderAt('/ai-agents/agents/sql-analyst?tab=controls');
+
+    expect(
+      await screen.findByTestId('ai-agent-header-status')
+    ).toHaveTextContent('Active');
+    fireEvent.click(await screen.findByTestId('ai-controls-block'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('ai-agent-header-status')).toHaveTextContent(
+        'Blocked'
+      )
+    );
   });
 
   it('blocks a governed agent and sets its budget from Controls', async () => {

@@ -340,7 +340,7 @@ const Header: FC<{ agent: InventoryAgent }> = ({ agent }) => (
             {agent.name}
           </Typography>
           <KindChip kind={agent.kind} testId="ai-agent-kind" />
-          <StatusChip status={agent.status} />
+          <StatusChip status={agent.status} testId="ai-agent-header-status" />
           {agent.verified ? (
             <Tooltip title={Messages.verifiedHelp}>
               <Chip

@@ -44,6 +44,7 @@ import {
   formatPercent,
   formatUsd,
 } from '../shared/format';
+import { useUrlText } from '../shared/useUrlText';
 import { Messages } from './agents.messages';
 import { ClaimDialog } from './ClaimDialog';
 
@@ -80,7 +81,7 @@ export const AgentsPage: FC = () => {
   const statusParam = params.get('status') as InventoryStatus | null;
   const status =
     statusParam && STATUSES.includes(statusParam) ? statusParam : '';
-  const query = params.get('q') ?? '';
+  const [query, setQuery] = useUrlText('q');
   const [adding, setAdding] = useState(false);
   const [claiming, setClaiming] = useState<InventoryAgent | null>(null);
   const { data, isLoading, error } = useInventory();
@@ -377,7 +378,7 @@ export const AgentsPage: FC = () => {
             size="small"
             placeholder={Messages.filters.search}
             value={query}
-            onChange={(e) => set('q', e.target.value)}
+            onChange={(e) => setQuery(e.target.value)}
             sx={{ width: 220 }}
             slotProps={{
               input: {
