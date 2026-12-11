@@ -16,6 +16,7 @@
 package agents
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -51,6 +52,13 @@ var defaultPostgresExporterCollectors = []string{
 	"stat_user_tables",
 	"statio_user_tables",
 	"wal",
+}
+
+// pmmDisabledPostgresExporterCollectors are the collectors that postgres_exporter runs by default, but PMM doesn't.
+var pmmDisabledPostgresExporterCollectors = []string{
+	// Sizes each database on every high-resolution scrape; the low-resolution custom query
+	// pg_custom_database_size_custom collects the size instead.
+	"database",
 }
 
 const defaultAutoDiscoveryDatabaseLimit = 50
@@ -128,7 +136,7 @@ func postgresExporterConfig(node, serviceNode *models.Node, service *models.Serv
 		disableCollectorArgs := collectors.DisableDefaultEnabledCollectors(
 			"--no-collector.",
 			defaultPostgresExporterCollectors,
-			exporter.ExporterOptions.DisabledCollectors,
+			slices.Concat(pmmDisabledPostgresExporterCollectors, exporter.ExporterOptions.DisabledCollectors),
 		)
 		args = append(args, disableCollectorArgs...)
 	}
