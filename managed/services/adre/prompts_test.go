@@ -164,10 +164,10 @@ func TestChangeCheckQuery(t *testing.T) {
 	t.Parallel()
 
 	for _, mode := range []string{"fast", "investigation"} {
-		assert.Contains(t, ResolveChatSystemPrompt(&models.Settings{}, mode), "GROUP BY service_name, fingerprint", "%s: the change query is missing", mode)
+		assert.Contains(t, ResolveChatSystemPrompt(&models.Settings{}, mode), "GROUP BY period_start, service_name, fingerprint", "%s: the change query is missing", mode)
 	}
 
-	query := regexp.MustCompile(`(?s)SELECT service_name, fingerprint.*?ORDER BY first_seen`).FindString(AccuracyRules)
+	query := regexp.MustCompile(`(?s)SELECT period_start, service_name, fingerprint.*?ORDER BY period_start`).FindString(AccuracyRules)
 	require.NotEmpty(t, query)
 	_, err := validateClickHouseQuery("pmm", query, 200)
 	require.NoError(t, err, "the Assistant's ClickHouse tool must accept the change query")
