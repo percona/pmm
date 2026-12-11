@@ -218,6 +218,7 @@ export const runSummary = (
   agent: 'claude-code-runners',
   kind: 'claude-code',
   person: 'dev@example.com',
+  actingFor: '',
   repo: 'percona/pmm-qa',
   team: 'pmm',
   tools: [

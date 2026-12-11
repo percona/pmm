@@ -22,7 +22,7 @@ export const Section: FC<{
   title?: ReactNode;
   subtitle?: ReactNode;
   action?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   /** No inner padding, for tables and lists that run to the edges. */
   flush?: boolean;
   testId?: string;
@@ -44,7 +44,7 @@ export const Section: FC<{
         sx={{
           px: 2,
           pt: 1.75,
-          pb: flush ? 1.25 : 0,
+          pb: flush || !children ? 1.75 : 0,
           gap: 2,
           alignItems: 'flex-start',
           justifyContent: 'space-between',
@@ -65,7 +65,7 @@ export const Section: FC<{
         {action && <Box sx={{ flexShrink: 0 }}>{action}</Box>}
       </Stack>
     )}
-    <Box sx={flush ? undefined : { p: 2 }}>{children}</Box>
+    {children != null && <Box sx={flush ? undefined : { p: 2 }}>{children}</Box>}
   </Box>
 );
 
@@ -75,9 +75,10 @@ export const PageIntro: FC<{ children: ReactNode }> = ({ children }) => (
   </Typography>
 );
 
-export const KindChip: FC<{ kind: AgentKind; testId?: string }> = ({
+export const KindChip: FC<{ kind: AgentKind; testId?: string; dense?: boolean }> = ({
   kind,
   testId,
+  dense,
 }) => (
   <Tooltip title={Shared.kindHelp[kind]}>
     <Chip
@@ -86,6 +87,7 @@ export const KindChip: FC<{ kind: AgentKind; testId?: string }> = ({
       variant={kind === 'governed' ? 'filled' : 'outlined'}
       label={Shared.kind[kind]}
       data-testid={testId}
+      sx={dense ? { height: 20, fontSize: 11, flexShrink: 0, '& .MuiChip-label': { px: 0.75 } } : undefined}
     />
   </Tooltip>
 );
@@ -94,14 +96,19 @@ export const DoorChip: FC<{
   door: keyof AgentDoors;
   on: boolean;
   testId?: string;
-}> = ({ door, on, testId }) => (
+  /** Smaller, for table rows. */
+  dense?: boolean;
+}> = ({ door, on, testId, dense }) => (
   <Tooltip title={Shared.doorHelp[door](on)}>
     <Chip
       size="small"
       variant="outlined"
       color={on ? 'success' : 'default'}
       label={`${Shared.door[door]}: ${on ? Shared.yes : Shared.no}`}
-      sx={on ? undefined : { color: 'text.secondary', borderStyle: 'dashed' }}
+      sx={{
+        ...(on ? {} : { color: 'text.secondary', borderStyle: 'dashed' }),
+        ...(dense && { height: 20, fontSize: 11, '& .MuiChip-label': { px: 0.75 } }),
+      }}
       data-testid={testId}
     />
   </Tooltip>
@@ -218,10 +225,10 @@ export const numberColumn = <T extends MRT_RowData>(
   column: MRT_ColumnDef<T>
 ): MRT_ColumnDef<T> => ({
   enableGlobalFilter: false,
-  muiTableHeadCellProps: { align: 'right' },
+  muiTableHeadCellProps: { align: 'right', sx: { px: 1 } },
   muiTableBodyCellProps: {
     align: 'right',
-    sx: { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
+    sx: { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', px: 1 },
   },
   grow: false,
   ...column,

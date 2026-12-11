@@ -6,8 +6,10 @@ export const Messages = {
     range: 'Time range',
     agent: 'Agent',
     person: 'Person',
+    actingFor: 'Acting for',
     allAgents: 'All agents',
     allPeople: 'Everyone',
+    allUsers: 'Any user',
     onlyProblems: 'Only runs that need attention',
     runs: (n: number) => `${n} ${n === 1 ? 'run' : 'runs'}`,
     empty: 'No agent runs in this time range.',
@@ -22,6 +24,7 @@ export const Messages = {
       when: 'When',
       agent: 'Agent',
       person: 'Person and repo',
+      actingFor: 'Acting for',
       activity: 'What it did',
       model: 'Model use',
       duration: 'Duration',
@@ -59,6 +62,7 @@ export const Messages = {
   },
   run: {
     back: 'Agent runs',
+    actingFor: 'acting for',
     title: 'Agent run',
     notFound: 'This run is not in PMM.',
     notFoundHint:
@@ -68,7 +72,6 @@ export const Messages = {
     started: 'Started',
     traceId: 'Trace',
     copy: 'Copy trace ID',
-    rawTrace: 'Raw trace in Grafana',
     noRoot:
       'The run has not finished, or its root span has not arrived yet: these are the steps PMM has so far.',
     kpis: {

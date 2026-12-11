@@ -3,6 +3,7 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Chip, Table, type MRT_ColumnDef } from '@percona/peak-ui';
+import { useUser } from 'contexts/user';
 import { useApprovals, useDecideApproval } from 'hooks/api/useAiGovernance';
 import { useTableUrlState } from 'hooks/utils/useTableUrlState';
 import { enqueueSnackbar } from 'notistack';
@@ -15,10 +16,14 @@ import {
   formatToolCall,
   governanceErrorMessage,
 } from '../aiAgents.utils';
+import { AdminOnly } from '../shared/components';
 import { GovernanceErrorAlert } from './GovernanceErrorAlert';
 
-export const ApprovalsTab: FC = () => {
+export const ApprovalsTab: FC<{ agent?: string }> = ({ agent }) => {
   const { data, isLoading, error } = useApprovals();
+  const { user } = useUser();
+  const isAdmin = !!user?.isPMMAdmin;
+  const approvals = (data ?? []).filter((a) => !agent || a.agent === agent);
   const { mutate, isPending } = useDecideApproval();
   const { tableProps } = useTableUrlState({ paramPrefix: 'approvals' });
 
@@ -48,6 +53,22 @@ export const ApprovalsTab: FC = () => {
         header: Messages.approvals.columns.agent,
         size: 150,
         grow: false,
+      },
+      {
+        accessorKey: 'actingFor',
+        header: Messages.approvals.columns.actingFor,
+        size: 170,
+        grow: false,
+        Cell: ({ row: { original } }) => (
+          <Typography
+            variant="body2"
+            color={original.actingFor ? undefined : 'text.secondary'}
+            sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}
+            title={original.actingFor}
+          >
+            {original.actingFor || '—'}
+          </Typography>
+        ),
       },
       {
         id: 'request',
@@ -100,7 +121,7 @@ export const ApprovalsTab: FC = () => {
           </Typography>
         ),
       },
-      {
+      ...(isAdmin ? [{
         id: 'actions',
         header: Messages.approvals.columns.actions,
         size: 200,
@@ -132,19 +153,20 @@ export const ApprovalsTab: FC = () => {
               </Button>
             </Stack>
           ),
-      },
+      } as MRT_ColumnDef<Approval>] : []),
     ];
-  }, [mutate, isPending]);
+  }, [mutate, isPending, isAdmin]);
 
   return (
     <Stack sx={{ gap: 2 }}>
       {error && <GovernanceErrorAlert error={error} />}
+      {!isAdmin && <AdminOnly>{Messages.approvals.viewer}</AdminOnly>}
       <Table
         {...tableProps}
         state={{ ...tableProps.state, isLoading }}
         tableName="ai-agents-approvals"
         columns={columns}
-        data={data ?? []}
+        data={approvals}
         getRowId={({ id }) => String(id)}
         noDataMessage={Messages.approvals.empty}
         enableColumnActions={false}

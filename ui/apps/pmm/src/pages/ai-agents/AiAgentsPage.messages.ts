@@ -1,17 +1,8 @@
 export const Messages = {
-  title: 'AI Agents',
-  tabs: {
-    agents: 'Agents',
-    approvals: 'Approvals',
-    evals: 'Evals',
-    audit: 'Audit',
-    rca: 'Root cause',
-    gateway: 'Gateway',
-  },
   errors: {
     unreachable:
-      'The AI governance service is unreachable. Check that the governance container runs next to PMM Server.',
-    generic: 'The AI governance service returned an error.',
+      'PMM could not reach its AI agent service. Try again in a moment.',
+    generic: 'The AI agent service of PMM returned an error.',
   },
   agents: {
     empty: 'No agents are registered with the governance service',
@@ -126,6 +117,7 @@ export const Messages = {
     columns: {
       id: '#',
       agent: 'Agent',
+      actingFor: 'Acting for',
       request: 'Request',
       status: 'Status',
       createdAt: 'Created',
@@ -134,6 +126,7 @@ export const Messages = {
     },
     approve: 'Approve',
     reject: 'Reject',
+    viewer: 'Only admins can approve or reject a request.',
     decided: (id: number, status: string) => `Approval ${id} ${status}`,
   },
   evals: {
@@ -163,18 +156,6 @@ export const Messages = {
     ) =>
       `ef_search ${efSearch ?? 'default'}, HNSW index ${indexPresent ? 'present' : 'absent'}, ${questions} questions, at ${at}`,
   },
-  audit: {
-    empty: 'No audit records yet',
-    columns: {
-      ts: 'Time',
-      actor: 'Actor',
-      agent: 'Agent',
-      action: 'Action',
-      tool: 'Tool',
-      result: 'Result',
-      detail: 'Detail',
-    },
-  },
   rca: {
     description:
       'PMM watches the agents, the LLM gateway, the models, MCP tools and the database, finds when a signal leaves its normal range, groups what went wrong together into an incident and points at the most likely cause.',
@@ -203,59 +184,5 @@ export const Messages = {
     evidence: 'Evidence',
     timeline: 'Timeline',
     event: { change: 'Change', anomaly: 'Anomaly', recovered: 'Recovered' },
-  },
-  gateway: {
-    intro:
-      'PMM governs one LLM gateway at a time: it holds every agent key, and all model and MCP calls go through it. Use the gateway built into PMM, or your own LiteLLM. The gateway that is not active gets no agent keys.',
-    active: (mode: string) =>
-      mode === 'external'
-        ? 'Active: your LiteLLM gateway'
-        : 'Active: the gateway built into PMM',
-    reachable: 'Reachable',
-    unreachable: 'Unreachable',
-    agentUrl: 'Agents send model and MCP calls to',
-    models: (models: string[]) =>
-      `Models it serves: ${models.join(', ') || 'none'}`,
-    missingModels: (models: string[]) =>
-      `This gateway does not serve ${models.join(', ')}, which agents use. Add these model names to it, or the agents that use them fail.`,
-    changedAt: (time: string) => `Changed ${time}`,
-    builtin: (url: string) => `Built into PMM (${url})`,
-    external: 'Your own LiteLLM gateway',
-    url: 'Gateway URL',
-    urlHelp:
-      'The URL PMM uses to manage keys, for example http://litellm:4000. PMM calls its admin API.',
-    masterKey: 'Admin (master) key',
-    masterKeyHelp:
-      'PMM uses it to create, limit and block agent keys. It is stored in PMM and never shown again.',
-    masterKeySaved: 'A key is saved. Leave empty to keep it.',
-    publicUrl: 'URL for agents (optional)',
-    publicUrlHelp:
-      'The URL agents outside PMM use, if it differs from the gateway URL.',
-    mcpNote:
-      'Agents get only the MCP servers that this gateway has. To give them the database tools of PMM, register the app_db server of PMM on your gateway.',
-    switchWarning:
-      'Saving moves every agent: PMM deletes their keys on the current gateway and creates new keys on the other one. Agents pick up the new gateway on their next token exchange. The PMM Assistant moves too.',
-    save: 'Save',
-    saved: (mode: string) =>
-      mode === 'external'
-        ? 'PMM now governs your LiteLLM gateway.'
-        : 'PMM now governs its built-in gateway.',
-    builtinSwitch: 'Built-in gateway',
-    builtinNote:
-      'Runs LiteLLM inside PMM Server, which uses about 0.9 GB of RAM while it is on. Choosing your own gateway stops it.',
-    builtinState: (state: string) =>
-      ({
-        running: 'Running',
-        starting: 'Starting',
-        stopped: 'Stopped',
-        backoff: 'Restarting',
-        fatal: 'Failed',
-      })[state] ?? 'Unknown',
-    builtinPending: (enabling: boolean) =>
-      enabling ? 'Starting, this can take a minute' : 'Stopping',
-    builtinSaved: (enabled: boolean) =>
-      enabled ? 'The built-in gateway is on.' : 'The built-in gateway is off.',
-    builtinOff:
-      'The built-in gateway is off. Turn it on above to let PMM govern it.',
   },
 };

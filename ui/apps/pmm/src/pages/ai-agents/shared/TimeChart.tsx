@@ -25,7 +25,7 @@ export interface ChartRow {
 const LEFT = 52;
 const RIGHT = 12;
 const ROW_HEIGHT = 92;
-const ROW_GAP = 30;
+const ROW_GAP = 36;
 const AXIS = 22;
 
 const niceMax = (v: number) => {
@@ -93,7 +93,7 @@ export const TimeChart: FC<{
         style={{ display: 'block' }}
       >
         {rows.map((row, r) => {
-          const top = r * (ROW_HEIGHT + ROW_GAP) + 20;
+          const top = r * (ROW_HEIGHT + ROW_GAP) + 26;
           const max = niceMax(Math.max(0, ...row.values));
           const y = (v: number) => top + ROW_HEIGHT - (v / max) * ROW_HEIGHT;
           const barW = Math.min(18, Math.max(2, band * 0.66));
@@ -101,7 +101,7 @@ export const TimeChart: FC<{
 
           return (
             <g key={row.key}>
-              <text x={0} y={top - 8} fontSize={12} fontWeight={600} fill={theme.palette.text.primary}>
+              <text x={0} y={top - 14} fontSize={12} fontWeight={600} fill={theme.palette.text.primary}>
                 {row.label}
               </text>
               {row.part && (
@@ -110,7 +110,7 @@ export const TimeChart: FC<{
                     { label: row.label, color: row.color },
                     { label: row.part.label, color: row.part.color },
                   ].map((l, k) => (
-                    <g key={l.label} transform={`translate(${width - RIGHT - (k === 0 ? 170 : 90)}, ${top - 17})`}>
+                    <g key={l.label} transform={`translate(${width - RIGHT - (k === 0 ? 150 : 80)}, ${top - 23})`}>
                       <rect width={10} height={10} rx={2} fill={l.color} />
                       <text x={14} y={9} fontSize={11} fill={axisText}>
                         {l.label}

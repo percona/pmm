@@ -6,9 +6,6 @@ import type {
   ApprovalStatus,
   AuditRow,
   EvalState,
-  GatewayMode,
-  GatewayState,
-  GatewayUpdate,
   GovernedAgent,
   PromptVersion,
   AgentSetup,
@@ -373,60 +370,4 @@ export const removeAgent = async (name: string): Promise<AgentRemoveResult> => {
     gateway: res.data.gateway ?? 'ok',
     telemetryToken: res.data.telemetry_token,
   };
-};
-
-interface RawGatewayState {
-  mode: GatewayMode;
-  external_url?: string;
-  external_public_url?: string;
-  has_master_key?: boolean;
-  builtin_url?: string;
-  agent_urls?: { public?: string };
-  status?: { reachable?: boolean; error?: string; models?: string[] };
-  needed_models?: string[];
-  changed_at?: number | null;
-  builtin_enabled?: boolean;
-  builtin_state?: string;
-}
-
-const toGatewayState = (g: RawGatewayState): GatewayState => ({
-  mode: g.mode,
-  externalUrl: g.external_url ?? '',
-  externalPublicUrl: g.external_public_url ?? '',
-  hasMasterKey: !!g.has_master_key,
-  builtinUrl: g.builtin_url ?? '',
-  agentUrl: g.agent_urls?.public ?? '',
-  reachable: !!g.status?.reachable,
-  error: g.status?.error,
-  models: g.status?.models ?? [],
-  neededModels: g.needed_models ?? [],
-  changedAt: g.changed_at ?? null,
-  builtinEnabled: !!g.builtin_enabled,
-  builtinState: g.builtin_state ?? 'unknown',
-});
-
-export const getGateway = async (): Promise<GatewayState> => {
-  const res = await aiGovernanceApi.get<RawGatewayState>('/gateway');
-  return toGatewayState(res.data);
-};
-
-export const setGateway = async (
-  update: GatewayUpdate
-): Promise<GatewayState> => {
-  const res = await aiGovernanceApi.put<RawGatewayState>('/gateway', {
-    mode: update.mode,
-    url: update.url,
-    master_key: update.masterKey,
-    public_url: update.publicUrl,
-  });
-  return toGatewayState(res.data);
-};
-
-export const setBuiltinGateway = async (
-  enabled: boolean
-): Promise<GatewayState> => {
-  const res = await aiGovernanceApi.put<RawGatewayState>('/gateway', {
-    builtin_enabled: enabled,
-  });
-  return toGatewayState(res.data);
 };

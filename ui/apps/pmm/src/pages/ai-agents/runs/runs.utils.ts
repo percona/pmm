@@ -736,6 +736,8 @@ export const buildRun = (
       resource('user.email') ||
       spans.map((s) => s.attrs['user.email'] || '').find(Boolean) ||
       '',
+    actingFor:
+      spans.map((s) => s.attrs['enduser.id'] || '').find(Boolean) ?? '',
     repo: resource('repo'),
     team: resource('team'),
     startUs,

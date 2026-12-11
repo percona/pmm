@@ -9,7 +9,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Chip, Table, type MRT_ColumnDef } from '@percona/peak-ui';
 import { useGovernedAgents } from 'hooks/api/useAiGovernance';
-import { aiAgentDashboardUrl, PMM_AI_AGENTS_PATH } from 'lib/constants';
+import { aiAgentUrl, PMM_AI_INVENTORY_PATH } from 'lib/constants';
 import { Messages as AiMessages } from 'pages/ai-agents/AiAgentsPage.messages';
 import { AddAgentDialog } from 'pages/ai-agents/components/AddAgentDialog';
 import { GovernanceErrorAlert } from 'pages/ai-agents/components/GovernanceErrorAlert';
@@ -34,10 +34,7 @@ export const AiAgentsInventory: FC = () => {
         Cell: ({ row: { original } }) => (
           <Link
             component={RouterLink}
-            to={aiAgentDashboardUrl(
-              original.name,
-              original.harness === 'claude-code'
-            )}
+            to={aiAgentUrl(original.name)}
             variant="body2"
             sx={{ fontWeight: 600 }}
           >
@@ -85,7 +82,7 @@ export const AiAgentsInventory: FC = () => {
       >
         <Typography variant="body2" color="text.secondary">
           {Messages.aiAgents.help}{' '}
-          <Link component={RouterLink} to={PMM_AI_AGENTS_PATH}>
+          <Link component={RouterLink} to={PMM_AI_INVENTORY_PATH}>
             {Messages.aiAgents.manage}
           </Link>
         </Typography>

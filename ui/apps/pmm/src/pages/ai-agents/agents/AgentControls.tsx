@@ -1,0 +1,257 @@
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
+import DeleteOutline from '@mui/icons-material/DeleteOutline';
+import LockOpenOutlined from '@mui/icons-material/LockOpenOutlined';
+import PaidOutlined from '@mui/icons-material/PaidOutlined';
+import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
+import Alert from '@mui/material/Alert';
+import AlertTitle from '@mui/material/AlertTitle';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import LinearProgress from '@mui/material/LinearProgress';
+import Link from '@mui/material/Link';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { useUser } from 'contexts/user';
+import { useSetAgentPermissions } from 'hooks/api/useAiControlPlane';
+import {
+  type AgentAction,
+  useAgentAction,
+  useGovernedAgents,
+} from 'hooks/api/useAiGovernance';
+import { aiAgentUrl, PMM_AI_DATA_PATH } from 'lib/constants';
+import { enqueueSnackbar } from 'notistack';
+import { type FC, type ReactNode, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import type { InventoryAgent } from 'types/aiControlPlane.types';
+import { Messages as AiMessages } from '../AiAgentsPage.messages';
+import { governanceErrorMessage } from '../aiAgents.utils';
+import { BudgetDialog } from '../components/BudgetDialog';
+import { RemoveAgentDialog } from '../components/RemoveAgentDialog';
+import { AdminOnly, DoorChip, Section } from '../shared/components';
+import { formatUsd } from '../shared/format';
+import { Messages } from './agent.messages';
+
+export const MCP_TOOLS = ['top_queries', 'explain', 'create_index', 'run_sql'];
+
+const M = Messages.controls;
+
+const DoorCard: FC<{
+  door: 'gateway' | 'database';
+  on: boolean;
+  title: string;
+  text: string;
+  children?: ReactNode;
+}> = ({ door, on, title, text, children }) => (
+  <Section
+    testId={`ai-controls-${door}`}
+    title={title}
+    action={<DoorChip door={door} on={on} />}
+  >
+    <Typography variant="body2" sx={{ color: on ? 'text.primary' : 'text.secondary', mb: on && children ? 2 : 0 }}>
+      {text}
+    </Typography>
+    {on && children}
+  </Section>
+);
+
+const DatabaseLinks: FC<{ name: string }> = ({ name }) => (
+  <Stack direction="row" sx={{ gap: 2 }}>
+    <Link component={RouterLink} to={`${PMM_AI_DATA_PATH}/approvals`} variant="body2">
+      {M.approvals}
+    </Link>
+    <Link component={RouterLink} to={`${aiAgentUrl(name)}?tab=data`} variant="body2">
+      {M.role}
+    </Link>
+  </Stack>
+);
+
+const ToolGrants: FC<{ name: string; granted: string[]; isAdmin: boolean }> = ({
+  name,
+  granted,
+  isAdmin,
+}) => {
+  const [picked, setPicked] = useState(granted);
+  const { mutate, isPending } = useSetAgentPermissions();
+  const dirty = [...picked].sort().join() !== [...granted].sort().join();
+
+  return (
+    <Stack sx={{ gap: 1 }}>
+      <Typography variant="subtitle2">{M.tools}</Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
+        {MCP_TOOLS.map((tool) => (
+          <FormControlLabel
+            key={tool}
+            disabled={!isAdmin}
+            control={
+              <Checkbox
+                size="small"
+                checked={picked.includes(tool)}
+                onChange={(e) => setPicked(e.target.checked ? [...picked, tool] : picked.filter((t) => t !== tool))}
+                slotProps={{ input: { 'data-testid': `ai-tool-${tool}` } as object }}
+              />
+            }
+            label={<Typography variant="body2">{M.toolNames[tool] ?? tool}</Typography>}
+          />
+        ))}
+      </Box>
+      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+        {M.toolsHelp}
+      </Typography>
+      {isAdmin && (
+        <Box>
+          <Button
+            size="small"
+            variant="outlined"
+            disabled={!dirty || isPending}
+            data-testid="ai-tools-save"
+            onClick={() =>
+              mutate(
+                { name, permissions: picked },
+                {
+                  onSuccess: () => enqueueSnackbar(M.toolsSaved(name), { variant: 'success' }),
+                  onError: (e) => enqueueSnackbar(governanceErrorMessage(e), { variant: 'error' }),
+                }
+              )
+            }
+          >
+            {M.saveTools}
+          </Button>
+        </Box>
+      )}
+    </Stack>
+  );
+};
+
+const doneMessage = (action: AgentAction): string => {
+  switch (action.type) {
+    case 'block':
+      return AiMessages.agents.blockedDone(action.name);
+    case 'unblock':
+      return AiMessages.agents.unblockedDone(action.name);
+    case 'budget':
+      return AiMessages.agents.budgetDone(action.name, action.maxBudget);
+    default:
+      return '';
+  }
+};
+
+export const ObservedCard: FC<{ agent: InventoryAgent }> = ({ agent }) => (
+  <Stack sx={{ gap: 2.5 }}>
+    <Alert severity="info" icon={<VisibilityOutlined />} data-testid="ai-observed-only">
+      <AlertTitle>{M.observedTitle}</AlertTitle>
+      <Typography variant="body2" sx={{ mb: 1 }}>
+        {agent.doors.database ? M.observedDoor : M.observedWhy}
+      </Typography>
+      {!agent.doors.database && <Typography variant="body2">{M.observedHow}</Typography>}
+    </Alert>
+    {agent.doors.database && (
+      <DoorCard door="database" on title={M.databaseTitle} text={M.databaseOn}>
+        <DatabaseLinks name={agent.name} />
+      </DoorCard>
+    )}
+  </Stack>
+);
+
+export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
+  const { user } = useUser();
+  const isAdmin = !!user?.isPMMAdmin;
+  const governed = useGovernedAgents();
+  const record = governed.data?.find((a) => a.name === agent.name);
+  const { mutate, isPending } = useAgentAction();
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+
+  if (agent.kind === 'observed') {
+    return <ObservedCard agent={agent} />;
+  }
+
+  const run = (action: AgentAction) =>
+    mutate(action, {
+      onSuccess: ({ gateway }) =>
+        gateway === 'ok'
+          ? enqueueSnackbar(doneMessage(action), { variant: 'success' })
+          : enqueueSnackbar(AiMessages.agents.gatewayFailed(gateway), { variant: 'warning' }),
+      onError: (e) => enqueueSnackbar(governanceErrorMessage(e), { variant: 'error' }),
+    });
+
+  const budget = record?.maxBudget ?? agent.budgetUsd;
+  const spend = record ? record.spend : agent.spendUsd;
+  const blocked = record ? record.blocked : agent.status === 'blocked';
+  const used = budget && spend != null ? Math.min(1, spend / budget) : null;
+
+  return (
+    <Stack sx={{ gap: 2.5 }} data-testid="ai-controls">
+      {!isAdmin && <AdminOnly />}
+      {!governed.isLoading && !record && <Alert severity="warning">{M.notInGovernance}</Alert>}
+      <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, alignItems: 'start' }}>
+        <DoorCard door="gateway" on={agent.doors.gateway} title={M.gatewayTitle} text={agent.doors.gateway ? M.gatewayOn : M.gatewayOff}>
+          <Stack sx={{ gap: 2 }}>
+            <Box>
+              <Stack direction="row" sx={{ justifyContent: 'space-between', mb: 0.75 }}>
+                <Typography variant="body2">{M.spend}</Typography>
+                <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }} data-testid="ai-controls-spend">
+                  {budget != null && spend != null ? M.spendOf(formatUsd(spend), formatUsd(budget)) : formatUsd(spend)}
+                </Typography>
+              </Stack>
+              {used !== null ? (
+                <LinearProgress
+                  variant="determinate"
+                  value={used * 100}
+                  color={used >= 1 ? 'error' : used >= 0.8 ? 'warning' : 'primary'}
+                  sx={{ height: 6, borderRadius: 3 }}
+                />
+              ) : (
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>{M.spendUnknown}</Typography>
+              )}
+            </Box>
+            {blocked && <Alert severity="error" sx={{ py: 0 }}>{M.blocked}</Alert>}
+            {isAdmin && record && (
+              <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}>
+                <Button size="small" variant="outlined" startIcon={<PaidOutlined />} onClick={() => setBudgetOpen(true)} data-testid="ai-controls-budget">
+                  {M.setBudget}
+                </Button>
+                {blocked ? (
+                  <Button size="small" variant="outlined" startIcon={<LockOpenOutlined />} disabled={isPending} onClick={() => run({ type: 'unblock', name: agent.name })} data-testid="ai-controls-unblock">
+                    {M.unblock}
+                  </Button>
+                ) : (
+                  <Button size="small" variant="outlined" color="error" startIcon={<BlockOutlined />} disabled={isPending} onClick={() => run({ type: 'block', name: agent.name })} data-testid="ai-controls-block">
+                    {M.block}
+                  </Button>
+                )}
+              </Stack>
+            )}
+          </Stack>
+        </DoorCard>
+        <DoorCard door="database" on={agent.doors.database} title={M.databaseTitle} text={agent.doors.database ? M.databaseOn : M.databaseOff}>
+          <Stack sx={{ gap: 2 }}>
+            {record && (
+              <ToolGrants key={record.permissions.join()} name={agent.name} granted={record.permissions} isAdmin={isAdmin} />
+            )}
+            <DatabaseLinks name={agent.name} />
+          </Stack>
+        </DoorCard>
+      </Box>
+      {isAdmin && record && (
+        <Section title={M.removeTitle} subtitle={M.removeHelp} action={
+          <Button size="small" variant="outlined" color="error" startIcon={<DeleteOutline />} onClick={() => setRemoveOpen(true)} data-testid="ai-controls-remove">
+            {M.remove}
+          </Button>
+        } />
+      )}
+      {budgetOpen && record && (
+        <BudgetDialog
+          agent={record}
+          onClose={() => setBudgetOpen(false)}
+          onSubmit={(maxBudget) => {
+            setBudgetOpen(false);
+            run({ type: 'budget', name: agent.name, maxBudget });
+          }}
+        />
+      )}
+      {removeOpen && <RemoveAgentDialog name={agent.name} onClose={() => setRemoveOpen(false)} />}
+    </Stack>
+  );
+};

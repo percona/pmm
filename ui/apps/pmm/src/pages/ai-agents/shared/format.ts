@@ -48,6 +48,24 @@ export const formatDateTime = (ms: number | null | undefined): string =>
 export const formatAgo = (ms: number | null | undefined): string =>
   ms ? formatDistanceToNowStrict(new Date(ms), { addSuffix: true }) : '—';
 
+/** For narrow cells: 45 min ago, 3 h ago, 2 d ago. */
+export const formatAgoShort = (ms: number | null | undefined): string => {
+  if (!ms) {
+    return '—';
+  }
+  const minutes = Math.max(0, (Date.now() - ms) / 60_000);
+  if (minutes < 1) {
+    return 'just now';
+  }
+  if (minutes < 60) {
+    return `${Math.floor(minutes)} min ago`;
+  }
+  if (minutes < 48 * 60) {
+    return `${Math.floor(minutes / 60)} h ago`;
+  }
+  return `${Math.floor(minutes / 1440)} d ago`;
+};
+
 export const formatMinutes = (minutes: number): string => {
   if (minutes < 60) {
     return `${Math.round(minutes)} min`;

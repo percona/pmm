@@ -38,7 +38,7 @@ const needsAttention = (run: AgentRunSummary) =>
   run.status !== 'ok' && run.status !== 'running';
 
 const COLUMNS =
-  '108px minmax(176px, 1.3fr) minmax(110px, 1fr) minmax(170px, 1.8fr) 112px 92px 140px';
+  '104px minmax(150px, 1.3fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(130px, 1.6fr) 104px 84px 128px';
 
 export const AgentRunsPage: FC = () => {
   const [params, setParams] = useSearchParams();
@@ -46,6 +46,7 @@ export const AgentRunsPage: FC = () => {
   const range = RUN_RANGES[requested] ? requested : '24h';
   const agent = params.get('agent') ?? '';
   const person = params.get('person') ?? '';
+  const actingFor = params.get('for') ?? '';
   const onlyProblems = params.get('problems') === '1';
   const [shown, setShown] = useState(PAGE_SIZE);
   const { data: runs = [], isLoading, isFetching, error } = useAgentRuns(range);
@@ -71,15 +72,20 @@ export const AgentRunsPage: FC = () => {
     () => [...new Set(runs.map((r) => r.person).filter(Boolean))].sort(),
     [runs]
   );
+  const users = useMemo(
+    () => [...new Set(runs.map((r) => r.actingFor).filter(Boolean))].sort(),
+    [runs]
+  );
   const filtered = useMemo(
     () =>
       runs.filter(
         (r) =>
           (!agent || r.agent === agent) &&
           (!person || r.person === person) &&
+          (!actingFor || r.actingFor === actingFor) &&
           (!onlyProblems || needsAttention(r))
       ),
-    [runs, agent, person, onlyProblems]
+    [runs, agent, person, actingFor, onlyProblems]
   );
   const maxDuration = Math.max(1, ...filtered.map((r) => r.durationMs));
   const priced = filtered.filter((r) => r.cost !== null);
@@ -150,6 +156,26 @@ export const AgentRunsPage: FC = () => {
             {people.map((p) => (
               <MenuItem key={p} value={p}>
                 {p}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
+            label={Messages.list.actingFor}
+            value={users.includes(actingFor) ? actingFor : ''}
+            onChange={(e) => setParam('for', e.target.value)}
+            sx={{ width: 220 }}
+            data-testid="runs-acting-for"
+            slotProps={{
+              select: { displayEmpty: true },
+              inputLabel: { shrink: true },
+            }}
+          >
+            <MenuItem value="">{Messages.list.allUsers}</MenuItem>
+            {users.map((u) => (
+              <MenuItem key={u} value={u}>
+                {u}
               </MenuItem>
             ))}
           </TextField>
@@ -267,6 +293,7 @@ export const AgentRunsPage: FC = () => {
             <span>{Messages.list.columns.when}</span>
             <span>{Messages.list.columns.agent}</span>
             <span>{Messages.list.columns.person}</span>
+            <span>{Messages.list.columns.actingFor}</span>
             <span>{Messages.list.columns.activity}</span>
             <span>{Messages.list.columns.model}</span>
             <span>{Messages.list.columns.duration}</span>
@@ -425,6 +452,19 @@ const RunRow: FC<{ run: AgentRunSummary; maxDuration: number }> = ({
             .join(' · ')}
         </Typography>
       </Box>
+
+      <Typography
+        variant="body2"
+        sx={{
+          ...ellipsis,
+          minWidth: 0,
+          color: run.actingFor ? undefined : 'text.secondary',
+        }}
+        title={run.actingFor}
+        data-testid={`run-acting-for-${run.traceId}`}
+      >
+        {run.actingFor || '—'}
+      </Typography>
 
       <Stack
         direction="row"

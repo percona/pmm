@@ -70,7 +70,7 @@ export const KpiTile: FC<{
       </Typography>
       <Typography
         variant="caption"
-        sx={{ color: 'text.secondary', display: 'block', minHeight: 18, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+        sx={{ color: 'text.secondary', display: 'block', minHeight: 18, lineHeight: 1.4 }}
       >
         {loading ? '' : sub}
       </Typography>

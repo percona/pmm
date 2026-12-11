@@ -52,7 +52,15 @@ import { RUN_FILTER_PARAMS } from 'pages/advisors/runs/AdvisorRuns.filters';
 import { AdvisorScheduler } from 'pages/advisors/scheduler';
 import { AlertsPage } from 'pages/alerting/status';
 import { LogsPage } from 'pages/logs/LogsPage';
-import { AiAgentsPage } from 'pages/ai-agents/AiAgentsPage';
+import { AiAgentsRedirect } from 'pages/ai-agents/AiAgentsRedirect';
+import { AgentPage } from 'pages/ai-agents/agents/AgentPage';
+import { AgentsPage } from 'pages/ai-agents/agents/AgentsPage';
+import { AlertsPage as AiAlertsPage } from 'pages/ai-agents/alerts/AlertsPage';
+import { AuditPage as AiAuditPage } from 'pages/ai-agents/audit/AuditPage';
+import { DataAccessPage } from 'pages/ai-agents/data/DataAccessPage';
+import { OverviewPage as AiOverviewPage } from 'pages/ai-agents/overview/OverviewPage';
+import { AiSettingsPage } from 'pages/ai-agents/settings/AiSettingsPage';
+import { CodingAgentsPage } from 'pages/ai-agents/usage/CodingAgentsPage';
 import { AgentRunPage } from 'pages/ai-agents/runs/AgentRunPage';
 import { AgentRunsPage } from 'pages/ai-agents/runs/AgentRunsPage';
 import { AtwApp } from '@pmm-extensions/plugins-atw';
@@ -173,8 +181,40 @@ const router = createBrowserRouter(
               element: <AgentRunPage />,
             },
             {
+              path: 'ai-agents/overview',
+              element: <AiOverviewPage />,
+            },
+            {
+              path: 'ai-agents/agents',
+              element: <AgentsPage />,
+            },
+            {
+              path: 'ai-agents/agents/:name',
+              element: <AgentPage />,
+            },
+            {
+              path: 'ai-agents/data/:tab?',
+              element: <DataAccessPage />,
+            },
+            {
+              path: 'ai-agents/alerts',
+              element: <AiAlertsPage />,
+            },
+            {
+              path: 'ai-agents/usage',
+              element: <CodingAgentsPage />,
+            },
+            {
+              path: 'ai-agents/audit',
+              element: <AiAuditPage />,
+            },
+            {
+              path: 'ai-agents/settings/:tab?',
+              element: <AiSettingsPage />,
+            },
+            {
               path: 'ai-agents/:tab?',
-              element: <AiAgentsPage />,
+              element: <AiAgentsRedirect />,
             },
             {
               path: 'qan/ai-insights',

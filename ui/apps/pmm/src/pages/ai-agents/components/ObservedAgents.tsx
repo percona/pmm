@@ -4,7 +4,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Chip, Table, type MRT_ColumnDef } from '@percona/peak-ui';
 import { useObservedAgents } from 'hooks/api/useAiGovernance';
-import { aiAgentDashboardUrl } from 'lib/constants';
+import { aiAgentUrl } from 'lib/constants';
 import { type FC, useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import type { AgentHarness, ObservedAgent } from 'types/aiGovernance.types';
@@ -28,10 +28,7 @@ export const ObservedAgents: FC = () => {
         Cell: ({ row: { original } }) => (
           <Link
             component={RouterLink}
-            to={aiAgentDashboardUrl(
-              original.name,
-              original.kinds.includes('Claude Code')
-            )}
+            to={aiAgentUrl(original.name)}
             variant="body2"
             sx={{ fontWeight: 600 }}
           >

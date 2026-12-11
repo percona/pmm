@@ -1,0 +1,339 @@
+import AddIcon from '@mui/icons-material/Add';
+import SearchIcon from '@mui/icons-material/Search';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import InputAdornment from '@mui/material/InputAdornment';
+import Link from '@mui/material/Link';
+import MenuItem from '@mui/material/MenuItem';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Typography from '@mui/material/Typography';
+import { EmptyState, Table, type MRT_ColumnDef } from '@percona/peak-ui';
+import { Page } from 'components/page';
+import { useUser } from 'contexts/user';
+import { useInventory } from 'hooks/api/useAiControlPlane';
+import { useIdentities } from 'hooks/api/useAiGovernance';
+import { aiAgentUrl, PMM_AI_SETTINGS_PATH } from 'lib/constants';
+import { type FC, useMemo, useState } from 'react';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
+import type {
+  AgentKind,
+  InventoryAgent,
+  InventoryStatus,
+} from 'types/aiControlPlane.types';
+import { AddAgentDialog } from '../components/AddAgentDialog';
+import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
+import {
+  DoorChip,
+  KindChip,
+  numberColumn,
+  PageIntro,
+  Section,
+  StatusChip,
+} from '../shared/components';
+import {
+  formatAgoShort,
+  formatCount,
+  formatPercent,
+  formatUsd,
+} from '../shared/format';
+import { Messages } from './agents.messages';
+import { ClaimDialog } from './ClaimDialog';
+
+const STATUSES: InventoryStatus[] = ['active', 'blocked', 'idle'];
+
+const ellipsis = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+} as const;
+
+const matches = (a: InventoryAgent, q: string) =>
+  !q ||
+  [a.name, a.owner, a.team, a.framework, a.description, ...a.models]
+    .join(' ')
+    .toLowerCase()
+    .includes(q.toLowerCase());
+
+export const AgentsPage: FC = () => {
+  const { user } = useUser();
+  const isAdmin = !!user?.isPMMAdmin;
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const kindParam = params.get('kind');
+  const kind: AgentKind | '' = kindParam === 'governed' || kindParam === 'observed' ? kindParam : '';
+  const statusParam = params.get('status') as InventoryStatus | null;
+  const status = statusParam && STATUSES.includes(statusParam) ? statusParam : '';
+  const query = params.get('q') ?? '';
+  const [adding, setAdding] = useState(false);
+  const [claiming, setClaiming] = useState<InventoryAgent | null>(null);
+  const { data, isLoading, error } = useInventory();
+  const identities = useIdentities();
+  const discovered = (identities.data?.identities ?? []).filter((i) => i.status === 'discovered').length;
+  const agents = useMemo(() => data ?? [], [data]);
+  const filtered = useMemo(
+    () =>
+      agents
+        .filter((a) => (!kind || a.kind === kind) && (!status || a.status === status) && matches(a, query))
+        .sort((a, b) => b.runs - a.runs || a.name.localeCompare(b.name)),
+    [agents, kind, status, query]
+  );
+  const governed = agents.filter((a) => a.kind === 'governed').length;
+
+  const set = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) {
+      next.set(key, value);
+    } else {
+      next.delete(key);
+    }
+    setParams(next, { replace: true });
+  };
+
+  const columns = useMemo<MRT_ColumnDef<InventoryAgent>[]>(
+    () => [
+      {
+        accessorKey: 'name',
+        header: Messages.columns.name,
+        size: 200,
+        grow: true,
+        Cell: ({ row: { original } }) => (
+          <Box sx={{ minWidth: 0 }} title={original.description || undefined}>
+            <Stack direction="row" sx={{ gap: 1, alignItems: 'center', minWidth: 0 }}>
+              <Link
+                component={RouterLink}
+                to={aiAgentUrl(original.name)}
+                onClick={(e) => e.stopPropagation()}
+                sx={{ fontWeight: 600, minWidth: 0, ...ellipsis }}
+                data-testid={`ai-agent-link-${original.name}`}
+              >
+                {original.name}
+              </Link>
+              <KindChip dense kind={original.kind} testId={`ai-agent-kind-${original.name}`} />
+            </Stack>
+            <Typography
+              variant="caption"
+              sx={{ color: 'text.secondary', display: 'block', mt: 0.25, ...ellipsis }}
+              data-testid={`ai-agent-owner-${original.name}`}
+            >
+              {[original.owner || Messages.noOwner, original.team].filter(Boolean).join(' · ')}
+            </Typography>
+          </Box>
+        ),
+      },
+      {
+        id: 'doors',
+        accessorFn: (a) => Number(a.doors.gateway) + Number(a.doors.database),
+        header: Messages.columns.doors,
+        size: 162,
+        grow: false,
+        Cell: ({ row: { original } }) => (
+          <Stack sx={{ gap: 0.5, alignItems: 'flex-start' }}>
+            <DoorChip dense door="gateway" on={original.doors.gateway} testId={`ai-door-gateway-${original.name}`} />
+            <DoorChip dense door="database" on={original.doors.database} testId={`ai-door-database-${original.name}`} />
+          </Stack>
+        ),
+      },
+      {
+        id: 'framework',
+        accessorFn: (a) => a.framework,
+        header: Messages.columns.framework,
+        size: 124,
+        grow: false,
+        Cell: ({ row: { original } }) => (
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" sx={ellipsis}>
+              {original.framework || Messages.noFramework}
+            </Typography>
+            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', ...ellipsis }} title={original.models.join(', ')}>
+              {original.models.slice(0, 1).join('')}
+              {original.models.length > 1 ? ` ${Messages.moreModels(original.models.length - 1)}` : ''}
+              {!original.models.length && ' '}
+            </Typography>
+          </Box>
+        ),
+      },
+      numberColumn<InventoryAgent>({
+        accessorKey: 'runs',
+        header: Messages.columns.runs,
+        size: 76,
+        Cell: ({ row: { original } }) => formatCount(original.runs),
+      }),
+      numberColumn<InventoryAgent>({
+        accessorKey: 'errorRate',
+        header: Messages.columns.errorRate,
+        size: 76,
+        Cell: ({ row: { original } }) => (
+          <Box component="span" sx={{ color: original.errorRate >= 0.1 ? 'error.main' : undefined }}>
+            {formatPercent(original.errorRate)}
+          </Box>
+        ),
+      }),
+      numberColumn<InventoryAgent>({
+        accessorKey: 'costUsd',
+        header: Messages.columns.cost,
+        size: 84,
+        Cell: ({ row: { original } }) => formatUsd(original.costUsd),
+      }),
+      {
+        accessorKey: 'status',
+        header: Messages.columns.status,
+        size: 96,
+        grow: false,
+        Cell: ({ row: { original } }) => (
+          <Stack sx={{ gap: 0.25, alignItems: 'flex-start' }}>
+            <StatusChip status={original.status} testId={`ai-agent-status-${original.name}`} />
+            <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
+              {original.lastSeen ? formatAgoShort(original.lastSeen) : Messages.neverSeen}
+            </Typography>
+          </Stack>
+        ),
+      },
+    ],
+    []
+  );
+
+  return (
+    <Page title={Messages.title} maxWidth="full" surface="canvas">
+      <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-agents-inventory">
+        <Stack direction="row" sx={{ gap: 2, alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <PageIntro>{Messages.intro}</PageIntro>
+          {isAdmin && (
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)} sx={{ flexShrink: 0 }} data-testid="ai-add-agent">
+              {Messages.add}
+            </Button>
+          )}
+        </Stack>
+
+        {isAdmin && discovered > 0 && (
+          <Alert
+            severity="info"
+            action={
+              <Button component={RouterLink} to={`${PMM_AI_SETTINGS_PATH}/identity`} size="small" color="inherit">
+                {Messages.reviewIdentities}
+              </Button>
+            }
+            data-testid="ai-agents-identities"
+          >
+            {Messages.identities(discovered)}
+          </Alert>
+        )}
+
+        <Stack direction="row" sx={{ gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={kind}
+            onChange={(_, v: AgentKind | '' | null) => v !== null && set('kind', v)}
+            aria-label={Messages.filters.kind}
+            data-testid="ai-agents-kind"
+          >
+            <ToggleButton value="" sx={{ px: 1.75 }}>{Messages.filters.all}</ToggleButton>
+            <ToggleButton value="governed" sx={{ px: 1.75 }} data-testid="ai-agents-kind-governed">{Messages.kind.governed}</ToggleButton>
+            <ToggleButton value="observed" sx={{ px: 1.75 }} data-testid="ai-agents-kind-observed">{Messages.kind.observed}</ToggleButton>
+          </ToggleButtonGroup>
+          <TextField
+            select
+            size="small"
+            label={Messages.filters.status}
+            value={status}
+            onChange={(e) => set('status', e.target.value)}
+            sx={{ width: 160 }}
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+            data-testid="ai-agents-status"
+          >
+            <MenuItem value="">{Messages.filters.anyStatus}</MenuItem>
+            {STATUSES.map((s) => (
+              <MenuItem key={s} value={s}>{Messages.status[s]}</MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            size="small"
+            placeholder={Messages.filters.search}
+            value={query}
+            onChange={(e) => set('q', e.target.value)}
+            sx={{ width: 220 }}
+            slotProps={{
+              input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> },
+              htmlInput: { 'aria-label': Messages.filters.search, 'data-testid': 'ai-agents-search' },
+            }}
+          />
+          <Typography variant="body2" sx={{ color: 'text.secondary', ml: { md: 1 } }} data-testid="ai-agents-counts">
+            {data && Messages.counts(agents.length, governed, agents.length - governed)}
+          </Typography>
+        </Stack>
+
+        {error && <GovernanceErrorAlert error={error} />}
+
+        {!isLoading && !error && !agents.length ? (
+          <Section>
+            <EmptyState
+              illustration="radar"
+              title={Messages.empty.title}
+              description={Messages.empty.description}
+              data-testid="ai-agents-empty"
+              actions={
+                isAdmin ? (
+                  <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
+                    {Messages.add}
+                  </Button>
+                ) : undefined
+              }
+            />
+          </Section>
+        ) : (
+          <Table
+            tableName="ai-agents-inventory"
+            columns={columns}
+            data={filtered}
+            getRowId={(a) => a.name}
+            state={{ isLoading }}
+            layoutMode="grid"
+            enableTopToolbar={false}
+            enableColumnActions={false}
+            enableColumnFilters={false}
+            enableGlobalFilter={false}
+            enableSorting={false}
+            initialState={{ pagination: { pageIndex: 0, pageSize: 25 } }}
+            enableRowHoverAction
+            rowHoverAction={(row) => navigate(aiAgentUrl(row.original.name))}
+            enableRowActions={isAdmin}
+            renderRowActions={({ row }) =>
+              row.original.kind === 'observed' ? (
+                <Button
+                  size="small"
+                  variant="text"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setClaiming(row.original);
+                  }}
+                  data-testid={`ai-agent-claim-${row.original.name}`}
+                >
+                  {Messages.claim}
+                </Button>
+              ) : null
+            }
+            displayColumnDefOptions={{ 'mrt-row-actions': { size: 68 } }}
+            emptyState={
+              <EmptyState
+                size="small"
+                illustration="nothing-found"
+                title={Messages.noMatch}
+                actions={
+                  <Button variant="outlined" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+                    {Messages.clearFilters}
+                  </Button>
+                }
+              />
+            }
+          />
+        )}
+      </Stack>
+      {adding && <AddAgentDialog open onClose={() => setAdding(false)} />}
+      {claiming && <ClaimDialog agent={claiming} onClose={() => setClaiming(null)} />}
+    </Page>
+  );
+};

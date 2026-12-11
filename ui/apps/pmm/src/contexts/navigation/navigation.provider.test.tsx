@@ -412,57 +412,83 @@ describe('NavigationProvider AI entries', () => {
     expect(ids).toContain('logs');
   });
 
-  it('groups the Assistant and Investigations under one AI item, right after Logs', () => {
+  const AI_CHILDREN = [
+    'ai-overview',
+    'ai-agents',
+    'ai-agent-runs',
+    'ai-data-access',
+    'ai-alerts',
+    'ai-coding-agents',
+    'ai-audit',
+    'assistant',
+    'investigations',
+    'ai-settings',
+    'ai-dashboards',
+  ];
+
+  it('puts every AI page in one AI group, right after Logs', () => {
     const navTree = renderNavTree(TEST_USER_ADMIN);
     const ids = navTree.map((item) => item.id);
 
     expect(ids.indexOf('ai')).toBe(ids.indexOf('logs') + 1);
     expect(ids).not.toContain('assistant');
     expect(ids).not.toContain('investigations');
-    expect(childIds(navTree, 'ai')).toEqual(['assistant', 'investigations']);
+    expect(childIds(navTree, 'ai')).toEqual(AI_CHILDREN);
   });
 
-  it('puts the AI agents section right above Operating system', () => {
-    const ids = renderNavTree(TEST_USER_ADMIN).map((item) => item.id);
-
-    expect(ids.indexOf('ai-agents-section')).toBe(ids.indexOf(NAV_OS.id) - 1);
-    expect(ids).not.toContain('ai-agents');
+  it('shows the AI pages to viewers too', () => {
+    expect(childIds(renderNavTree(TEST_USER_VIEWER), 'ai')).toEqual(
+      AI_CHILDREN
+    );
   });
 
-  it('shows the control page to admins, after the dashboards', () => {
+  it('keeps AI out of the database sections and the Configuration menu', () => {
+    const navTree = renderNavTree(TEST_USER_ADMIN);
+
+    expect(findById(navTree, 'ai-agents-section')).toBeUndefined();
+    expect(childIds(navTree, 'configuration')).not.toContain(
+      'assistant-config'
+    );
+  });
+
+  const aiSettings = (navTree: NavItem[]) =>
+    findById(navTree, 'ai')?.children?.find((c) => c.id === 'ai-settings');
+
+  it('lists the Assistant configuration under AI settings for admins', () => {
     expect(
-      childIds(renderNavTree(TEST_USER_ADMIN), 'ai-agents-section')
+      aiSettings(renderNavTree(TEST_USER_ADMIN))?.children?.map((c) => c.id)
     ).toEqual([
-      'ai-agents-overview',
-      'ai-agent-runs',
-      'ai-agent-details',
-      'ai-agent-sql',
-      'ai-agent-llm',
-      'coding-agents',
-      'ai-agents',
+      'ai-agents-settings',
+      'assistant-configuration',
+      'assistant-deployment',
+      'assistant-usage',
     ]);
+    expect(aiSettings(renderNavTree(TEST_USER_VIEWER))?.children).toBeUndefined();
   });
 
-  it.each([TEST_USER_EDITOR, TEST_USER_VIEWER])(
-    'leaves the control page out for $orgRole',
-    (user) => {
-      const ids = childIds(renderNavTree(user), 'ai-agents-section');
+  it.each([
+    ['ai-agents-settings', `${PMM_AI_AGENTS_PATH}/settings/content`],
+    ['assistant-deployment', '/configuration/assistant/deployment'],
+  ])('marks %s active inside AI settings', (childId, path) => {
+    const navTree = renderNavTree(TEST_USER_ADMIN, { initialEntries: [path] });
+    const active = findActiveNavItem(navTree, path);
 
-      expect(ids).not.toContain('ai-agents');
-      expect(ids).toContain('ai-agent-runs');
-    }
-  );
+    expect(active?.id).toBe(childId);
+    expect(aiSettings(navTree)?.children).toContain(active);
+  });
 
   it.each([
     ['assistant', 'ai', PMM_ASSISTANT_PATH],
     ['investigations', 'ai', `${PMM_NEW_NAV_PATH}/investigations/abc`],
-    ['ai-agents', 'ai-agents-section', `${PMM_AI_AGENTS_PATH}/approvals`],
-    ['ai-agent-runs', 'ai-agents-section', `${PMM_AI_AGENTS_PATH}/runs`],
+    ['ai-overview', 'ai', `${PMM_AI_AGENTS_PATH}/overview`],
+    ['ai-agents', 'ai', `${PMM_AI_AGENTS_PATH}/agents/sql-analyst`],
+    ['ai-agent-runs', 'ai', `${PMM_AI_AGENTS_PATH}/runs`],
     [
       'ai-agent-runs',
-      'ai-agents-section',
+      'ai',
       `${PMM_AI_AGENTS_PATH}/runs/0af7651916cd43dd8448eb211c80319c`,
     ],
+    ['ai-data-access', 'ai', `${PMM_AI_AGENTS_PATH}/data/roles`],
   ])('marks %s active inside %s for %s', (childId, sectionId, path) => {
     const navTree = renderNavTree(TEST_USER_ADMIN, {
       initialEntries: [path],
