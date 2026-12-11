@@ -186,12 +186,15 @@ The **Details** tab of a blocked session shows its blocker:
 
 ![Details tab of a blocked session, showing the blocker's last query, its state and user, how long the session has waited, and the transaction queued ahead of it with its state, transaction age and statement](../../images/RTA_PostgreSQL_blocked_by.png)
 
-To find the root blocker:
+To find the session to resolve:
 {.power-number}
 
 1. Click the row of a session with a **Blocked by** label to open its **Details** tab.
 2. Check **Blocked by**. It shows the blocker's process ID and, on PostgreSQL 14 and later, how long this session has waited.
-3. Check the sessions listed under **more transactions ahead**. They're further along the chain: queued for the same lock, they clear on their own once the root blocker releases it. If the named blocker is waiting itself, open its row to see what it waits for.
+3. Check the sessions listed under **more transactions ahead**. They're further along the chain:
+
+    - If the named blocker isn't waiting, they're queued for the same lock. They clear on their own once the named blocker releases it.
+    - If the named blocker is waiting too, they include the sessions that it waits for, and the one marked **Root** heads the chain. To see what the named blocker waits for, open its row.
 
 If the label shows a number of transactions instead of a process ID, several sessions hold the lock independently. The pane shows one of them and lists the others under **more transactions holding it independently**, each marked **Root**. The waiting session stays blocked until you resolve all of them.
 
@@ -209,7 +212,7 @@ Before you end a blocking session, check what it's doing, so you know whether it
 
 ### Get the waiting sessions running again
 
-Waiting sessions continue as soon as the root blocker releases its lock. How to release it depends on **Blocker state**:
+A waiting session continues as soon as the blocker that its **Blocked by** label names releases the lock. If that blocker is waiting too, it can't finish until its own wait ends, so resolve the session that it waits for first. How to release a lock depends on **Blocker state**:
 
 | Blocker state | To release the lock |
 | ------------- | ------------------- |
@@ -222,7 +225,7 @@ An `active` or `idle in transaction` blocker can also hold a session-level lock.
 
 ![Blocker panel for a session waiting on an advisory lock held by an idle session](../../images/RTA_PostgreSQL_advisory_lock.png)
 
-If you can't release the lock from the application, [stop the root blocker](#stop-a-problematic-query) instead.
+If you can't release the lock from the application, [stop the blocker](#stop-a-problematic-query) instead.
 
 ## Stop a problematic query
 
