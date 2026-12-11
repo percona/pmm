@@ -314,11 +314,11 @@ describe('usePerconaTableUrlState', () => {
     const CPU_MIN_23 = 'f.cpu=%5B%2223%22%2C%22%22%5D';
 
     function DelayedRouterHarness() {
-      // Like React Router: a navigation that leaves the search string unchanged keeps the same object.
+      // Like the PMM and OM wrappers: a new object for every navigation, even one that keeps the URL.
       const [location, setLocation] = useState({ search: '' });
       const searchParams = useMemo(
         () => new URLSearchParams(location.search),
-        [location.search]
+        [location]
       );
       const navigate = (next: URLSearchParams) =>
         setLocation({ search: next.toString() });
@@ -500,6 +500,22 @@ describe('usePerconaTableUrlState', () => {
 
       await click('sync-min-23-from-url');
       expect(screen.getByTestId('filters').textContent).toBe('cpu=23,');
+    });
+
+    it('keeps the newest value when a cleared value is typed again and every write renders in order', async () => {
+      render(<DelayedRouterHarness />);
+
+      await click('set-min-2');
+      await click('clear-min');
+      await click('set-min-2');
+      await click('set-min-23');
+      expect(screen.getByTestId('queued').textContent).toBe('3');
+
+      while (screen.getByTestId('queued').textContent !== '0') {
+        await click('deliver-next');
+        expect(screen.getByTestId('filters').textContent).toBe('cpu=23,');
+      }
+      expect(screen.getByTestId('search').textContent).toBe(CPU_MIN_23);
     });
 
     it('follows an external URL that repeats a skipped write', async () => {
