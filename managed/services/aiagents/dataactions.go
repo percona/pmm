@@ -69,21 +69,22 @@ var (
 
 // DataAction is one thing an agent did in a database: a call of PMM's database tools, or a query QAN saw.
 type DataAction struct {
-	Time       string  `json:"time"`
-	Agent      string  `json:"agent"`
-	ActingFor  string  `json:"acting_for"`
-	Tool       string  `json:"tool"`
-	Database   string  `json:"database"`
-	Kind       string  `json:"kind"`
-	Statement  string  `json:"statement"`
-	Rows       int64   `json:"rows"`
-	DurationMS float64 `json:"duration_ms"`
-	Decision   string  `json:"decision"`
-	DecidedBy  string  `json:"decided_by"`
-	ApprovalID *int64  `json:"approval_id"`
-	TraceID    string  `json:"trace_id"`
-	QueryID    string  `json:"queryid"`
-	Source     string  `json:"source"`
+	Time      string `json:"time"`
+	Agent     string `json:"agent"`
+	ActingFor string `json:"acting_for"`
+	Tool      string `json:"tool"`
+	Database  string `json:"database"`
+	Kind      string `json:"kind"`
+	Statement string `json:"statement"`
+	// Rows and DurationMS are nil when the source does not say.
+	Rows       *int64   `json:"rows"`
+	DurationMS *float64 `json:"duration_ms"`
+	Decision   string   `json:"decision"`
+	DecidedBy  string   `json:"decided_by"`
+	ApprovalID *int64   `json:"approval_id"`
+	TraceID    string   `json:"trace_id"`
+	QueryID    string   `json:"queryid"`
+	Source     string   `json:"source"`
 
 	at time.Time
 }
@@ -140,7 +141,7 @@ type auditDetail struct {
 	ActingFor  string         `json:"acting_for"`
 	Database   string         `json:"database"`
 	Rows       *float64       `json:"rows"`
-	DurationMS float64        `json:"duration_ms"`
+	DurationMS *float64       `json:"duration_ms"`
 	TraceID    string         `json:"trace_id"`
 }
 
@@ -177,7 +178,7 @@ func dataActionFromAudit(e *models.AIAgentAudit, approvals map[int64]*models.AIA
 		a.ActingFor = sqlCommentTags(a.Statement)["user"]
 	}
 	if d.Rows != nil {
-		a.Rows = int64(*d.Rows)
+		a.Rows = new(int64(*d.Rows))
 	}
 	switch e.Result {
 	case "ok", "error":
@@ -220,11 +221,14 @@ func dataActionFromQAN(r chRow) (DataAction, bool) {
 	at := unixTime(r.f("last"))
 	a := DataAction{
 		Time: rfc3339(at), at: at, Agent: agent, ActingFor: unquoteValue(r.str("acting_for")), Tool: tool, Database: r.str("database"),
-		Statement: r.str("statement"), Rows: int64(r.f("rows")), Decision: decisionAuto, QueryID: r.str("queryid"),
+		Statement: r.str("statement"), Decision: decisionAuto, QueryID: r.str("queryid"),
 		TraceID: traceIDOf(r.str("traceparent")), Source: sourceQAN,
 	}
+	if rows, ok := r.num("rows"); ok {
+		a.Rows = new(int64(rows))
+	}
 	if calls := r.f("calls"); calls > 0 {
-		a.DurationMS = round2(r.f("time_s") / calls * 1000) //nolint:mnd
+		a.DurationMS = new(round2(r.f("time_s") / calls * 1000)) //nolint:mnd
 	}
 	a.Kind = actionKind(a.Statement)
 	return a, true

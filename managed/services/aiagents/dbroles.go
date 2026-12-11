@@ -93,11 +93,25 @@ var riskyMemberships = map[string]string{
 	"pg_signal_backend":         severityWarning,
 }
 
+// systemCatalog tells PostgreSQL's catalogs and views from the tables an agent is granted.
+func systemCatalog(table string) bool {
+	t := strings.ToLower(table)
+	schema, name, ok := strings.Cut(t, ".")
+	if !ok {
+		name = t
+	}
+	return schema == "information_schema" || schema == "pg_catalog" || strings.HasPrefix(schema, "pg_") ||
+		strings.HasPrefix(name, "pg_")
+}
+
 // usedObjects reads which tables statements touched and how, for comparing with the role's grants.
 func usedObjects(statements []string) []RoleUse {
 	byObject := map[string][]string{}
 	for _, st := range statements {
 		for _, u := range sqlTables(st) {
+			if systemCatalog(u.Table) {
+				continue
+			}
 			byObject[u.Table] = addUnique(byObject[u.Table], u.Command)
 		}
 	}
@@ -319,9 +333,10 @@ func (s *Service) DBRoles(ctx context.Context) ([]DBRole, error) {
 		if a.Info.DBRole == "" {
 			continue
 		}
+		used := usedObjects(statements[a.Name])
 		v := DBRole{
 			Agent: a.Name, Role: a.Info.DBRole, Database: agentDatabase(a), Grants: []RoleGrant{},
-			Used: usedObjects(statements[a.Name]), Findings: []RoleFinding{}, CheckedAt: rfc3339(time.Now()),
+			Used: qualifyUses(used, nil), Findings: []RoleFinding{}, CheckedAt: rfc3339(time.Now()),
 		}
 		var f *RoleFacts
 		err := riErr
@@ -338,6 +353,7 @@ func (s *Service) DBRoles(ctx context.Context) ([]DBRole, error) {
 			v.ServiceName = f.ServiceName
 		default:
 			v.ServiceName, v.CanLogin, v.Superuser, v.BypassRLS = f.ServiceName, f.CanLogin, f.Superuser, f.BypassRLS
+			v.Used = qualifyUses(used, f)
 			if f.Grants != nil {
 				v.Grants = f.Grants
 			}
@@ -449,13 +465,23 @@ func (e *Executor) InspectRole(ctx context.Context, role, database string) (*Rol
 	if err != nil {
 		return nil, err
 	}
+	access, err := GetDBAccess(e.db.Querier)
+	if err != nil {
+		return nil, err
+	}
+	_, admin := access.Admin[svc.ServiceID]
+	if !admin {
+		_, admin = access.Admin[adminCredentialsAnyDB]
+	}
 	f := &RoleFacts{ServiceName: svc.ServiceName}
 	run := func(stmt string) (*ExecResult, error) {
-		return e.Exec(ctx, ExecRequest{ServiceID: svc.ServiceID, Database: database, Statement: stmt, Args: []string{role}, ReadOnly: true})
+		return e.Exec(ctx, ExecRequest{
+			ServiceID: svc.ServiceID, Database: database, Statement: stmt, Args: []string{role}, ReadOnly: true, Admin: admin,
+		})
 	}
 	res, err := run(roleFactsSQL)
 	if err != nil {
-		return nil, err
+		return nil, inspectError(err, admin, svc.ServiceName, svc.ServiceID, database)
 	}
 	if len(res.Rows) == 0 {
 		return f, nil
@@ -478,6 +504,53 @@ func (e *Executor) InspectRole(ctx context.Context, role, database string) (*Rol
 		f.Owned = append(f.Owned, cellStr(row, 0))
 	}
 	return f, nil
+}
+
+// inspectError says which connection to add when the monitoring user may not read the agent's database.
+func inspectError(err error, admin bool, serviceName, serviceID, database string) error {
+	if admin || !strings.Contains(err.Error(), "permission denied") {
+		return err
+	}
+	return fmt.Errorf("PMM's monitoring user of %s may not connect to database %s, and no admin connection is set for "+
+		"that service: add one for service %s (or *) in AI > Settings > Database access: %w", serviceName, database, serviceID, err)
+}
+
+// qualifyUses names each table the agent used with its schema: the one of the role's grants or owned tables with that
+// name, else public, PostgreSQL's default.
+func qualifyUses(used []RoleUse, f *RoleFacts) []RoleUse {
+	known := map[string][]string{}
+	add := func(object string) {
+		if schema, table, ok := strings.Cut(object, "."); ok && !strings.Contains(object, " ") {
+			known[strings.ToLower(table)] = addUnique(known[strings.ToLower(table)], schema+"."+table)
+		}
+	}
+	if f != nil {
+		for _, g := range f.Grants {
+			add(g.Object)
+		}
+		for _, o := range f.Owned {
+			add(o)
+		}
+	}
+	byObject := map[string][]string{}
+	for _, u := range used {
+		obj := u.Object
+		if !strings.Contains(obj, ".") {
+			if k := known[strings.ToLower(obj)]; len(k) == 1 {
+				obj = k[0]
+			} else {
+				obj = "public." + obj
+			}
+		}
+		byObject[obj] = addUnique(byObject[obj], u.Commands...)
+	}
+	res := make([]RoleUse, 0, len(byObject))
+	for obj, cmds := range byObject {
+		sort.Strings(cmds)
+		res = append(res, RoleUse{Object: obj, Commands: cmds})
+	}
+	sort.Slice(res, func(i, j int) bool { return res[i].Object < res[j].Object })
+	return res
 }
 
 // ApplyRoleStatements implements roleInspector: it runs the statements as the governance admin, stopping at the first

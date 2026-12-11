@@ -86,7 +86,7 @@ func alertCandidates(cfg AlertSettings, agents []alertAgent) []alertCandidate {
 			if rate >= cfg.ErrorRatePercent {
 				res = append(res, alertCandidate{
 					ruleErrorRate, severityWarning, a.Name,
-					fmt.Sprintf("%s fails %.0f%% of its runs", a.Name, rate),
+					fmt.Sprintf("%s: %.0f%% of runs failed in the last %d minutes", a.Name, rate, cfg.WindowMinutes),
 					fmt.Sprintf("%d of %d runs failed in the last %d minutes; the threshold is %.0f%%.", a.Errors, a.Runs,
 						cfg.WindowMinutes, cfg.ErrorRatePercent),
 				})

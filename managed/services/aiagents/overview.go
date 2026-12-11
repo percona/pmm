@@ -120,34 +120,42 @@ type TopAgent struct {
 	ErrorRate float64 `json:"error_rate"`
 }
 
-// overviewTotals sums the inventory: agent counts, runs, errors, cost and the busiest agents.
-func overviewTotals(inv []InventoryAgent) (map[string]int, int64, int64, float64, []TopAgent) {
-	counts := map[string]int{kindGoverned: 0, kindObserved: 0, statusBlocked: 0}
-	var runs, errs int64
-	var cost float64
-	top := []TopAgent{}
+// overviewTotals is the inventory summed up.
+type overviewTotals struct {
+	counts                  map[string]int
+	runs, errors            int64
+	cost, gateway, reported float64
+	top                     []TopAgent
+}
+
+// sumInventory sums the inventory: agent counts, runs, errors, cost by source and the busiest agents.
+func sumInventory(inv []InventoryAgent) overviewTotals {
+	t := overviewTotals{counts: map[string]int{kindGoverned: 0, kindObserved: 0, statusBlocked: 0}, top: []TopAgent{}}
 	for _, a := range inv {
-		counts[a.Kind]++
+		t.counts[a.Kind]++
 		if a.Status == statusBlocked {
-			counts[statusBlocked]++
+			t.counts[statusBlocked]++
 		}
-		runs += a.Runs
-		errs += a.Errors
-		cost += a.CostUSD
+		t.runs += a.Runs
+		t.errors += a.Errors
+		t.cost += a.CostUSD
+		t.gateway += a.CostGatewayUSD
+		t.reported += a.CostReportedUSD
 		if a.Runs > 0 || a.CostUSD > 0 {
-			top = append(top, TopAgent{Name: a.Name, Kind: a.Kind, Runs: a.Runs, CostUSD: a.CostUSD, ErrorRate: a.ErrorRate})
+			t.top = append(t.top, TopAgent{Name: a.Name, Kind: a.Kind, Runs: a.Runs, CostUSD: a.CostUSD, ErrorRate: a.ErrorRate})
 		}
 	}
-	sort.SliceStable(top, func(i, j int) bool {
-		if top[i].Runs != top[j].Runs {
-			return top[i].Runs > top[j].Runs
+	sort.SliceStable(t.top, func(i, j int) bool {
+		if t.top[i].Runs != t.top[j].Runs {
+			return t.top[i].Runs > t.top[j].Runs
 		}
-		return top[i].CostUSD > top[j].CostUSD
+		return t.top[i].CostUSD > t.top[j].CostUSD
 	})
-	if len(top) > topAgents {
-		top = top[:topAgents]
+	if len(t.top) > topAgents {
+		t.top = t.top[:topAgents]
 	}
-	return counts, runs, errs, round4(cost), top
+	t.cost, t.gateway, t.reported = round4(t.cost), round4(t.gateway), round4(t.reported)
+	return t
 }
 
 func (s *Service) overview(w http.ResponseWriter, r *http.Request, _ []string) {
@@ -164,7 +172,7 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, _ []string) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	counts, runs, errs, cost, top := overviewTotals(inv)
+	tot := sumInventory(inv)
 	firing, err := models.ListAIAgentAlerts(s.db.Querier, true, maxAlerts)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -187,12 +195,13 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request, _ []string) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"window_hours": hours,
 		"agents": map[string]int{
-			"governed": counts[kindGoverned], "observed": counts[kindObserved], "blocked": counts[statusBlocked],
+			"governed": tot.counts[kindGoverned], "observed": tot.counts[kindObserved], "blocked": tot.counts[statusBlocked],
 		},
-		"runs": runs, "errors": errs, "cost_usd": cost,
+		"runs": tot.runs, "errors": tot.errors, "cost_usd": tot.cost,
+		"cost_gateway_usd": tot.gateway, "cost_reported_usd": tot.reported,
 		"firing_alerts": len(firing), "pending_approvals": pendingTotal,
 		"data_actions": map[string]int{"reads": totals.Reads, "writes": totals.Writes + totals.DDL},
 		"series":       s.series(ctx, from, to, bucketStep(hours)),
-		"top_agents":   top,
+		"top_agents":   tot.top,
 	})
 }

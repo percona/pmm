@@ -18,6 +18,7 @@ package aiagents
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -173,6 +174,9 @@ func TestBuildInventory(t *testing.T) {
 	assert.True(t, dba.Verified)
 	assert.Equal(t, "1970-01-01T00:16:40Z", *dba.LastSeen)
 
+	assert.True(t, dba.Registered)
+	assert.True(t, byName["doorless"].Registered, "registered without a door: observed, but still removable")
+	assert.False(t, byName["claude-dev"].Registered)
 	assert.Equal(t, statusBlocked, byName["blocked-bot"].Status)
 	assert.Equal(t, kindObserved, byName["doorless"].Kind, "registered but using no door")
 	assert.Equal(t, statusIdle, byName["doorless"].Status)
@@ -209,7 +213,7 @@ func TestDataActions(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, DataAction{
 		Time: "2026-12-01T10:00:00Z", Agent: "data-assistant", ActingFor: "alice", Tool: "run_sql", Database: "shop", Kind: actionRead,
-		Statement: "/* user='alice' */ SELECT 1", Rows: 3, DurationMS: 1.5, Decision: decisionAuto, TraceID: "abc", Source: sourcePMMTools, at: ts,
+		Statement: "/* user='alice' */ SELECT 1", Rows: new(int64(3)), DurationMS: new(1.5), Decision: decisionAuto, TraceID: "abc", Source: sourcePMMTools, at: ts,
 	}, a)
 
 	a, ok = dataActionFromAudit(&models.AIAgentAudit{
@@ -228,6 +232,11 @@ func TestDataActions(t *testing.T) {
 		Detail: detail(map[string]any{"args": map[string]any{"table": "t", "column": "c"}}),
 	}, nil)
 	assert.Equal(t, decisionBlocked, a.Decision)
+	assert.Nil(t, a.Rows, "unknown, not zero")
+	assert.Nil(t, a.DurationMS)
+	b, err := json.Marshal(a)
+	require.NoError(t, err)
+	assert.Contains(t, string(b), `"rows":null,"duration_ms":null`)
 	assert.Equal(t, "CREATE INDEX ON t (c)", a.Statement)
 
 	_, ok = dataActionFromAudit(&models.AIAgentAudit{Action: "block"}, nil)
@@ -241,7 +250,9 @@ func TestDataActions(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, actionWrite, q.Kind)
 	assert.Equal(t, "0123456789abcdef0123456789abcdef", q.TraceID)
-	assert.InDelta(t, 5.0, q.DurationMS, 1e-9)
+	require.NotNil(t, q.DurationMS)
+	assert.InDelta(t, 5.0, *q.DurationMS, 1e-9)
+	assert.Equal(t, new(int64(4)), q.Rows)
 	assert.Equal(t, sourceQAN, q.Source)
 	_, ok = dataActionFromQAN(chRow{"agent": "dba-agent", "tool": "run_sql"})
 	assert.False(t, ok, "PMM's own tools come from the audit log")
@@ -384,6 +395,7 @@ func TestAlertCandidates(t *testing.T) {
 	}, keys)
 	assert.Equal(t, "near used 90% of its budget", got[0].Title)
 	assert.Equal(t, "1 of 5 runs failed in the last 15 minutes; the threshold is 20%.", got[2].Detail)
+	assert.Equal(t, "flaky: 20% of runs failed in the last 15 minutes", got[2].Title)
 
 	cfg.NewAgents, cfg.BlockedCalls = false, false
 	assert.Empty(t, alertCandidates(cfg, []alertAgent{{Name: "refused", BlockedCalls: 1}, {Name: "newcomer", Seen: true}}))
@@ -605,4 +617,135 @@ func TestApplyMCPGrants(t *testing.T) {
 	assert.Nil(t, info.MCPGrants)
 	assert.Equal(t, []string{"model:mac-agent", "db:shop"}, info.Depends)
 	assert.Equal(t, []string{"nope"}, invalidTools([]string{"run_sql", "nope"}))
+}
+
+func TestQualifyUses(t *testing.T) {
+	t.Parallel()
+	facts := &RoleFacts{
+		Grants: []RoleGrant{
+			{Object: "public.customers", Privileges: []string{"SELECT"}},
+			{Object: "sales.orders", Privileges: []string{"SELECT"}},
+			{Object: "archive.orders", Privileges: []string{"SELECT"}},
+			{Object: "schema public", Privileges: []string{"USAGE"}},
+		},
+		Owned: []string{"crm.leads"},
+	}
+	got := qualifyUses([]RoleUse{
+		{Object: "customers", Commands: []string{"SELECT"}},
+		{Object: "public.customers", Commands: []string{"UPDATE"}},
+		{Object: "orders", Commands: []string{"SELECT"}},
+		{Object: "LEADS", Commands: []string{"INSERT"}},
+		{Object: "sales.orders", Commands: []string{"DELETE"}},
+	}, facts)
+	assert.Equal(t, []RoleUse{
+		{Object: "crm.leads", Commands: []string{"INSERT"}},
+		{Object: "public.customers", Commands: []string{"SELECT", "UPDATE"}},
+		{Object: "public.orders", Commands: []string{"SELECT"}},
+		{Object: "sales.orders", Commands: []string{"DELETE"}},
+	}, got, "orders is ambiguous between two schemas, so it reads as public's")
+
+	findings := roleFindings("r", &RoleFacts{Exists: true, Grants: []RoleGrant{
+		{Object: "public.customers", Privileges: []string{"SELECT"}},
+		{Object: "public.products", Privileges: []string{"SELECT"}},
+	}}, qualifyUses([]RoleUse{{Object: "customers", Commands: []string{"SELECT"}}}, facts), false)
+	require.Len(t, findings, 1)
+	assert.Equal(t, "SELECT on public.products is granted but was not used in the last 7 days.", findings[0].Text)
+
+	assert.Equal(t, []RoleUse{{Object: "public.t", Commands: []string{"SELECT"}}},
+		qualifyUses([]RoleUse{{Object: "t", Commands: []string{"SELECT"}}}, nil))
+}
+
+func TestInspectError(t *testing.T) {
+	t.Parallel()
+	denied := errors.New(`pq: permission denied for database shop_dev`)
+	err := inspectError(denied, false, "shop-pg", "svc-1", "shop_dev")
+	require.ErrorIs(t, err, denied)
+	assert.Contains(t, err.Error(), "no admin connection is set for that service: add one for service svc-1 (or *)")
+	assert.Equal(t, denied, inspectError(denied, true, "shop-pg", "svc-1", "shop_dev"), "the admin connection itself failed")
+	other := errors.New("timeout")
+	assert.Equal(t, other, inspectError(other, false, "shop-pg", "svc-1", "shop_dev"))
+}
+
+func TestNormalizeTools(t *testing.T) {
+	t.Parallel()
+	tools, servers := normalizeTools(
+		[]string{"create_index", "app_db-create_index", "pmm-pmm_create_index", "mcp__pmm__list_services", "search_docs", "web-search", "pmm_status"},
+		[]string{"github"},
+	)
+	assert.Equal(t, []string{"create_index", "list_services", "pmm_status", "search_docs", "web-search"}, tools)
+	assert.Equal(t, []string{"app_db", "github", "pmm"}, servers)
+
+	tools, servers = normalizeTools(nil, nil)
+	assert.Equal(t, []string{}, tools)
+	assert.Equal(t, []string{}, servers)
+}
+
+func TestUsageTotals(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, map[string]any{"cost_usd": 12.3457, "sessions": int64(9), "people": int64(3), "unknown_people": true},
+		usageTotals([]chRow{{"cost_usd": 12.345678, "sessions": uint64(9), "people": uint64(3), "unknown_people": uint8(1)}}))
+	assert.Equal(t, map[string]any{"cost_usd": 0.0, "sessions": int64(0), "people": int64(0), "unknown_people": false}, usageTotals(nil))
+}
+
+func TestGatewayDoorAndCostSource(t *testing.T) {
+	t.Parallel()
+	zero, spent := 0.0, 12.5
+	inv := buildInventory(inventoryInput{
+		governed: []*models.AIAgent{
+			{Name: "claude-code-runners", LLMKey: "sk-unused", MaxBudget: 5000, Info: models.AIAgentInfo{Harness: "claude-code"}},
+			{Name: "spender", LLMKey: "sk-2", MaxBudget: 50},
+			{Name: "both", LLMKey: "sk-3", MaxBudget: 50},
+		},
+		telemetry: map[string]*agentTelemetry{
+			"claude-code-runners": {Name: "claude-code-runners", Runs: 3, ClaudeCode: true, ReportedCostUSD: 2, CostUSD: 2},
+			"both":                {Name: "both", Runs: 1, GatewayCalls: 1, GatewayCostUSD: 1, ReportedCostUSD: 0.5, CostUSD: 1.5},
+		},
+		spends: map[string]*float64{"claude-code-runners": &zero, "spender": &spent},
+	})
+	byName := map[string]InventoryAgent{}
+	for _, a := range inv {
+		byName[a.Name] = a
+	}
+	cc := byName["claude-code-runners"]
+	assert.Equal(t, Doors{}, cc.Doors, "a key that is never used is no gateway door")
+	assert.Equal(t, kindObserved, cc.Kind)
+	assert.True(t, cc.Registered)
+	assert.Equal(t, "reported", cc.CostSource)
+	assert.True(t, byName["spender"].Doors.Gateway, "lifetime spend at the gateway counts")
+	assert.Equal(t, kindGoverned, byName["spender"].Kind)
+	assert.Empty(t, byName["spender"].CostSource)
+	b := byName["both"]
+	assert.Equal(t, "mixed", b.CostSource)
+	assert.InDelta(t, 1.0, b.CostGatewayUSD, 1e-9)
+	assert.InDelta(t, 0.5, b.CostReportedUSD, 1e-9)
+
+	tot := sumInventory(inv)
+	assert.InDelta(t, 3.5, tot.cost, 1e-9)
+	assert.InDelta(t, 1.0, tot.gateway, 1e-9)
+	assert.InDelta(t, 2.5, tot.reported, 1e-9)
+	assert.Equal(t, map[string]int{kindGoverned: 2, kindObserved: 1, statusBlocked: 0}, tot.counts)
+}
+
+func TestTelemetryCostAndDevelopers(t *testing.T) {
+	t.Parallel()
+	res := mergeTelemetry(
+		[]chRow{{"name": "bot", "runs": uint64(1), "cost": 0.25, "users": []string{"alice"}}},
+		[]chRow{{"name": "bot", "calls": uint64(2), "cost": 1.0}},
+		[]chRow{{"name": "claude-dev", "cost": 3.0, "sessions": uint64(2), "users": []string{"dev@pinecrest.example"}}},
+	)
+	assert.InDelta(t, 1.25, res["bot"].CostUSD, 1e-9)
+	assert.InDelta(t, 1.0, res["bot"].GatewayCostUSD, 1e-9)
+	assert.InDelta(t, 0.25, res["bot"].ReportedCostUSD, 1e-9)
+	assert.Equal(t, "mixed", res["bot"].costSource())
+	assert.Equal(t, []string{"dev@pinecrest.example"}, res["claude-dev"].Users, "Claude Code acts for its developer")
+	assert.Equal(t, "reported", res["claude-dev"].costSource())
+}
+
+func TestUsedObjectsSkipsCatalogs(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, []RoleUse{{Object: "orders", Commands: []string{"SELECT"}}}, usedObjects([]string{
+		"SELECT * FROM information_schema.tables t JOIN pg_catalog.pg_class c ON true",
+		"SELECT relname FROM pg_stat_user_tables",
+		"SELECT id FROM orders",
+	}))
 }

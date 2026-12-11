@@ -71,26 +71,32 @@ type Doors struct {
 
 // InventoryAgent is one row of the agent inventory, governed or observed.
 type InventoryAgent struct {
-	Name           string   `json:"name"`
-	Kind           string   `json:"kind"`
-	Status         string   `json:"status"`
-	Owner          string   `json:"owner"`
-	Team           string   `json:"team"`
-	Description    string   `json:"description"`
-	Framework      string   `json:"framework"`
-	Models         []string `json:"models"`
-	Tools          []string `json:"tools"`
-	MCPServers     []string `json:"mcp_servers"`
-	Doors          Doors    `json:"doors"`
-	Runs           int64    `json:"runs"`
-	Errors         int64    `json:"errors"`
-	ErrorRate      float64  `json:"error_rate"`
-	CostUSD        float64  `json:"cost_usd"`
-	BudgetUSD      *float64 `json:"budget_usd"`
-	SpendUSD       *float64 `json:"spend_usd"`
-	ActingForUsers []string `json:"acting_for_users"`
-	LastSeen       *string  `json:"last_seen"`
-	Verified       bool     `json:"verified"`
+	Name        string   `json:"name"`
+	Kind        string   `json:"kind"`
+	Status      string   `json:"status"`
+	Owner       string   `json:"owner"`
+	Team        string   `json:"team"`
+	Description string   `json:"description"`
+	Framework   string   `json:"framework"`
+	Models      []string `json:"models"`
+	Tools       []string `json:"tools"`
+	MCPServers  []string `json:"mcp_servers"`
+	Doors       Doors    `json:"doors"`
+	Runs        int64    `json:"runs"`
+	Errors      int64    `json:"errors"`
+	ErrorRate   float64  `json:"error_rate"`
+	CostUSD     float64  `json:"cost_usd"`
+	// CostSource is "gateway", "reported" (the agent's own telemetry), "mixed", or "" without cost.
+	CostSource      string   `json:"cost_source"`
+	CostGatewayUSD  float64  `json:"cost_gateway_usd"`
+	CostReportedUSD float64  `json:"cost_reported_usd"`
+	BudgetUSD       *float64 `json:"budget_usd"`
+	SpendUSD        *float64 `json:"spend_usd"`
+	ActingForUsers  []string `json:"acting_for_users"`
+	LastSeen        *string  `json:"last_seen"`
+	Verified        bool     `json:"verified"`
+	// Registered is true for agents in PMM's agent table, whatever doors they use: they can be removed.
+	Registered bool `json:"registered"`
 }
 
 // inventoryInput is everything the inventory is built from.
@@ -132,7 +138,7 @@ func governedRow(a *models.AIAgent, in inventoryInput) InventoryAgent {
 		Models:    addUnique(slices.Clone(nonNilList(t.Models)), AgentModels(a.Info)...),
 		Tools:     addUnique(nonNilList(t.Tools), a.Permissions...), MCPServers: nonNilList(t.MCPServers),
 		Doors: Doors{
-			Gateway:  a.LLMKey != "" || t.GatewayCalls > 0,
+			Gateway:  t.GatewayCalls > 0 || (in.spends[a.Name] != nil && *in.spends[a.Name] > 0),
 			Database: a.Info.DBRole != "" || in.dbTools[a.Name] > 0 || usesPMMDatabaseTools(t),
 		},
 		BudgetUSD: &budget, SpendUSD: in.spends[a.Name],
@@ -141,6 +147,7 @@ func governedRow(a *models.AIAgent, in inventoryInput) InventoryAgent {
 	for server := range a.Info.MCPGrants {
 		v.MCPServers = addUnique(v.MCPServers, server)
 	}
+	v.Registered = true
 	fill(&v, t, in.claims[a.Name])
 	switch {
 	case a.Blocked:
@@ -213,9 +220,43 @@ func usesPMMDatabaseTools(t *agentTelemetry) bool {
 	return false
 }
 
+// normalizeTools names each tool once, without the MCP server prefixes gateways and harnesses add
+// ("app_db-create_index", "pmm-pmm_create_index", "mcp__pmm__create_index"), and adds those servers to servers.
+func normalizeTools(tools, servers []string) ([]string, []string) {
+	known := addUnique(slices.Clone(servers), pmmDatabaseMCPServers...)
+	out := []string{}
+	for _, tool := range tools {
+		name := tool
+		if rest, ok := strings.CutPrefix(name, "mcp__"); ok {
+			if server, t, ok := strings.Cut(rest, "__"); ok {
+				servers = addUnique(servers, server)
+				known = addUnique(known, server)
+				name = t
+			}
+		}
+		for _, server := range known {
+			if t, ok := strings.CutPrefix(name, server+"-"); ok && t != "" {
+				servers = addUnique(servers, server)
+				// PMM's own MCP server names its tools pmm_<tool>, so the gateway shows pmm-pmm_<tool>.
+				if u, ok := strings.CutPrefix(t, server+"_"); ok && u != "" {
+					t = u
+				}
+				name = t
+				break
+			}
+		}
+		out = addUnique(out, name)
+	}
+	sort.Strings(out)
+	sort.Strings(servers)
+	return out, nonNilList(servers)
+}
+
 func fill(v *InventoryAgent, t *agentTelemetry, c Claim) {
+	v.Tools, v.MCPServers = normalizeTools(v.Tools, v.MCPServers)
 	v.Runs, v.Errors, v.ErrorRate = t.Runs, t.Errors, errorRate(t.Runs, t.Errors)
 	v.CostUSD = round4(t.CostUSD)
+	v.CostGatewayUSD, v.CostReportedUSD, v.CostSource = round4(t.GatewayCostUSD), round4(t.ReportedCostUSD), t.costSource()
 	v.ActingForUsers = nonNilList(t.Users)
 	if !t.LastSeen.IsZero() {
 		ls := rfc3339(t.LastSeen)

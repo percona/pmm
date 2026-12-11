@@ -29,6 +29,7 @@ import (
 const genAISpans = `(SpanName LIKE 'invoke_agent%' OR SpanName LIKE 'execute_tool%' OR SpanAttributes['gen_ai.operation.name'] != ''
   OR startsWith(SpanName, 'claude_code.'))`
 
+// Agents' own spans carry the end user as enduser.id; Claude Code works for the developer in user.email.
 const agentSpansSQL = `
 SELECT ServiceName AS name,
        uniqExact(TraceId) AS runs,
@@ -39,7 +40,10 @@ SELECT ServiceName AS name,
        groupUniqArrayIf(50)(SpanAttributes['gen_ai.tool.name'], SpanAttributes['gen_ai.tool.name'] != '') AS tools,
        groupUniqArrayIf(20)(if(SpanAttributes['anthropic.mcp.server.name'] != '', SpanAttributes['anthropic.mcp.server.name'], SpanAttributes['mcp.server.name']),
          SpanAttributes['anthropic.mcp.server.name'] != '' OR SpanAttributes['mcp.server.name'] != '') AS mcp_servers,
-       groupUniqArrayIf(100)(SpanAttributes['enduser.id'], SpanAttributes['enduser.id'] != '') AS users,
+       groupUniqArrayIf(100)(multiIf(SpanAttributes['enduser.id'] != '', SpanAttributes['enduser.id'],
+         SpanAttributes['user.email'] != '', SpanAttributes['user.email'], ResourceAttributes['user.email']),
+         SpanAttributes['enduser.id'] != '' OR (startsWith(SpanName, 'claude_code.')
+           AND (SpanAttributes['user.email'] != '' OR ResourceAttributes['user.email'] != ''))) AS users,
        toUnixTimestamp(min(Timestamp)) AS first_seen, toUnixTimestamp(max(Timestamp)) AS last_seen,
        anyIf(ResourceAttributes['telemetry.sdk.name'], ResourceAttributes['telemetry.sdk.name'] != '') AS sdk_name,
        anyIf(ResourceAttributes['telemetry.sdk.language'], ResourceAttributes['telemetry.sdk.language'] != '') AS sdk_language,
@@ -75,6 +79,8 @@ SELECT ServiceName AS name,
        sumIf(Value, MetricName = 'claude_code.cost.usage') AS cost,
        uniqExactIf(Attributes['session.id'], Attributes['session.id'] != '') AS sessions,
        groupUniqArrayIf(20)(Attributes['model'], Attributes['model'] != '') AS models,
+       groupUniqArrayIf(100)(if(Attributes['user.email'] != '', Attributes['user.email'], ResourceAttributes['user.email']),
+         Attributes['user.email'] != '' OR ResourceAttributes['user.email'] != '') AS users,
        toUnixTimestamp(min(TimeUnix)) AS first_seen, toUnixTimestamp(max(TimeUnix)) AS last_seen,
        anyIf(ResourceAttributes['team'], ResourceAttributes['team'] != '') AS team
 FROM otel.otel_metrics_sum
@@ -84,22 +90,25 @@ GROUP BY name`
 
 // agentTelemetry is what traces, the gateway's spans and Claude Code's metrics say about one agent in a window.
 type agentTelemetry struct {
-	Name           string
-	Runs, Errors   int64
-	CostUSD        float64
-	Models         []string
-	Tools          []string
-	MCPServers     []string
-	Users          []string
-	Scopes         []string
-	SDKName        string
-	SDKLanguage    string
-	Team           string
-	ClaudeCode     bool
-	GatewayCalls   int64
-	GatewayBlocked int64
-	FirstSeen      time.Time
-	LastSeen       time.Time
+	Name         string
+	Runs, Errors int64
+	// CostUSD is GatewayCostUSD, what the gateway charged, plus ReportedCostUSD, what the agent's own telemetry says.
+	CostUSD         float64
+	GatewayCostUSD  float64
+	ReportedCostUSD float64
+	Models          []string
+	Tools           []string
+	MCPServers      []string
+	Users           []string
+	Scopes          []string
+	SDKName         string
+	SDKLanguage     string
+	Team            string
+	ClaudeCode      bool
+	GatewayCalls    int64
+	GatewayBlocked  int64
+	FirstSeen       time.Time
+	LastSeen        time.Time
 }
 
 func excludeList() string {
@@ -146,7 +155,7 @@ func (t *agentTelemetry) seen(first, last time.Time) {
 func (t *agentTelemetry) addSpans(r chRow) {
 	t.Runs += int64(r.f("runs"))
 	t.Errors += int64(r.f("errors"))
-	t.CostUSD += r.f("cost")
+	t.reported(r.f("cost"))
 	t.Models = addUnique(t.Models, r.list("models")...)
 	t.Tools = addUnique(t.Tools, r.list("tools")...)
 	t.MCPServers = addUnique(t.MCPServers, r.list("mcp_servers")...)
@@ -164,9 +173,29 @@ func (t *agentTelemetry) addSpans(r chRow) {
 	t.seen(unixTime(r.f("first_seen")), unixTime(r.f("last_seen")))
 }
 
+func (t *agentTelemetry) reported(cost float64) {
+	t.ReportedCostUSD += cost
+	t.CostUSD += cost
+}
+
+// costSource says where an agent's cost comes from: "gateway", "reported", "mixed", or "" without cost.
+func (t *agentTelemetry) costSource() string {
+	switch {
+	case t.GatewayCostUSD > 0 && t.ReportedCostUSD > 0:
+		return "mixed"
+	case t.GatewayCostUSD > 0:
+		return "gateway"
+	case t.ReportedCostUSD > 0:
+		return "reported"
+	default:
+		return ""
+	}
+}
+
 func (t *agentTelemetry) addGateway(r chRow) {
 	t.GatewayCalls += int64(r.f("calls"))
 	t.GatewayBlocked += int64(r.f("blocked"))
+	t.GatewayCostUSD += r.f("cost")
 	t.CostUSD += r.f("cost")
 	t.Models = addUnique(t.Models, r.list("models")...)
 	t.MCPServers = addUnique(t.MCPServers, r.list("mcp_servers")...)
@@ -181,8 +210,9 @@ func (t *agentTelemetry) addGateway(r chRow) {
 
 func (t *agentTelemetry) addClaudeCode(r chRow) {
 	t.ClaudeCode = true
-	t.CostUSD += r.f("cost")
+	t.reported(r.f("cost"))
 	t.Models = addUnique(t.Models, r.list("models")...)
+	t.Users = addUnique(t.Users, r.list("users")...)
 	if t.Runs == 0 {
 		t.Runs = int64(r.f("sessions"))
 	}

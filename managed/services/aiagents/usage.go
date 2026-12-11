@@ -26,12 +26,11 @@ import (
 const maxUsageDays = 90
 
 // Claude Code sends user.email only for a Claude account login; with an API key the setup adds it as a resource
-// attribute. The same expressions are in the Coding agents dashboard.
+// attribute. Without either, the person is unknown: "" here, left out of people but counted in the totals.
 const (
-	ccUser = `multiIf(Attributes['user.email'] != '', Attributes['user.email'], ResourceAttributes['user.email'] != '',
-  ResourceAttributes['user.email'], concat('unknown (', substring(Attributes['user.id'], 1, 8), ')'))`
-	ccTeam = `if(ResourceAttributes['team'] = '', '(none)', ResourceAttributes['team'])`
-	ccRepo = `if(ResourceAttributes['repo'] = '', '(none)', ResourceAttributes['repo'])`
+	ccUser = `if(Attributes['user.email'] != '', Attributes['user.email'], ResourceAttributes['user.email'])`
+	ccTeam = `ResourceAttributes['team']`
+	ccRepo = `ResourceAttributes['repo']`
 	ccFrom = `FROM otel.otel_metrics_sum WHERE MetricName LIKE 'claude_code.%' AND {mrange}`
 	ccLogs = `FROM otel.logs WHERE Timestamp >= fromUnixTimestamp({from}) AND Timestamp < fromUnixTimestamp({to})`
 	ccEv   = `LogAttributes['event.name']`
@@ -50,10 +49,13 @@ var usageQueries = map[string]string{
   ` + ccSum("cost.usage", "") + ` AS cost_usd, ` + ccSum("token.usage", "") + ` AS tokens,
   ` + ccSum("lines_of_code.count", "Attributes['type'] = 'added'") + ` AS lines_added,
   ` + ccSum("commit.count", "") + ` AS commits, ` + ccSum("active_time.total", "") + ` / 60 AS active_minutes
-  ` + ccFrom + ` GROUP BY user ORDER BY cost_usd DESC LIMIT 500`,
-	"teams": `SELECT ` + ccTeam + ` AS team, uniqExact(` + ccUser + `) AS people, ` + ccSum("cost.usage", "") + ` AS cost_usd
+  ` + ccFrom + ` GROUP BY user HAVING user != '' ORDER BY cost_usd DESC LIMIT 500`,
+	"totals": `SELECT ` + ccSum("cost.usage", "") + ` AS cost_usd, uniqExactIf(Attributes['session.id'], Attributes['session.id'] != '') AS sessions,
+  uniqExactIf(` + ccUser + `, ` + ccUser + ` != '') AS people, countIf(` + ccUser + ` = '' AND MetricName = 'claude_code.cost.usage') > 0 AS unknown_people
+  ` + ccFrom,
+	"teams": `SELECT ` + ccTeam + ` AS team, uniqExactIf(` + ccUser + `, ` + ccUser + ` != '') AS people, ` + ccSum("cost.usage", "") + ` AS cost_usd
   ` + ccFrom + ` GROUP BY team ORDER BY cost_usd DESC LIMIT 200`,
-	"repos": `SELECT ` + ccRepo + ` AS repo, uniqExact(` + ccUser + `) AS people, ` + ccSum("cost.usage", "") + ` AS cost_usd
+	"repos": `SELECT ` + ccRepo + ` AS repo, uniqExactIf(` + ccUser + `, ` + ccUser + ` != '') AS people, ` + ccSum("cost.usage", "") + ` AS cost_usd
   ` + ccFrom + ` GROUP BY repo ORDER BY cost_usd DESC LIMIT 200`,
 	"series": `SELECT toUnixTimestamp(toStartOfInterval(TimeUnix, INTERVAL {step} SECOND)) AS t,
   ` + ccSum("cost.usage", "") + ` AS cost_usd, uniqExactIf(Attributes['session.id'], Attributes['session.id'] != '') AS sessions
@@ -69,6 +71,18 @@ var usageQueries = map[string]string{
     splitByString('__', LogAttributes['tool_name'])[2]) AS name, count() AS calls ` + ccLogs + `
   AND ` + ccEv + ` = 'tool_result' AND (startsWith(LogAttributes['tool_name'], 'mcp__') OR LogAttributes['mcp_server_name'] != '')
   GROUP BY name ORDER BY calls DESC LIMIT 50`,
+}
+
+// usageTotals is the cost, sessions and known people of every coding agent session, people without an e-mail too.
+func usageTotals(rows []chRow) map[string]any {
+	var r chRow
+	if len(rows) > 0 {
+		r = rows[0]
+	}
+	return map[string]any{
+		"cost_usd": round4(r.f("cost_usd")), "sessions": int64(r.f("sessions")), "people": int64(r.f("people")),
+		"unknown_people": r.f("unknown_people") > 0,
+	}
 }
 
 // usageRows turns query rows into JSON objects with the given numeric and text columns.
@@ -117,6 +131,7 @@ func (s *Service) Usage(ctx context.Context, days int) map[string]any {
 	}
 	return map[string]any{
 		"days":   days,
+		"totals": usageTotals(rows["totals"]),
 		"people": usageRows(rows["people"], []string{"user", "team"}, []string{"sessions", "tokens", "lines_added", "commits"}, []string{"cost_usd", "active_minutes"}),
 		"teams":  usageRows(rows["teams"], []string{"team"}, []string{"people"}, []string{"cost_usd"}),
 		"repos":  usageRows(rows["repos"], []string{"repo"}, []string{"people"}, []string{"cost_usd"}),
