@@ -70,6 +70,7 @@ func (s *Service) TriggerUninstall(ctx context.Context, req *omv1.TriggerUninsta
 			KindVersion:    1,
 			ClusterID:      &clusterID,
 			Status:         models.OmOperationChecking,
+			DeadlineAt:     deadlineFromNow(uninstallDeadline),
 			Version:        1,
 			ParamsRevision: 1,
 			Trigger:        models.OmTriggerUser,

@@ -134,7 +134,7 @@ func (s *Service) ResumeOperation(ctx context.Context, req *omv1.ResumeOperation
 	if !kind.Resumable {
 		return nil, status.Errorf(codes.FailedPrecondition, "operation kind '%s' cannot be resumed", op.Kind)
 	}
-	moved, err := resumeOperation(ctx, s.db, op, req.GetVersion())
+	moved, err := resumeOperation(ctx, s.db, op, req.GetVersion(), kind)
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}

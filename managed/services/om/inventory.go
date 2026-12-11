@@ -740,6 +740,7 @@ func (s *Service) TriggerHostBootstrap(ctx context.Context, req *omv1.TriggerHos
 		Kind:           installKind,
 		KindVersion:    1,
 		Status:         models.OmOperationChecking,
+		DeadlineAt:     deadlineFromNow(installDeadline),
 		Version:        1,
 		ParamsRevision: 1,
 		Trigger:        models.OmTriggerUser,
