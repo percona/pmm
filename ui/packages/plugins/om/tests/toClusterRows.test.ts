@@ -583,3 +583,45 @@ describe('compareVersions', () => {
     ]);
   });
 });
+
+describe('toClusterRows om_cluster_id', () => {
+  it('carries a managed cluster om_cluster_id onto the row, leaving a monitored one unset', () => {
+    const [managed, monitored] = toClusterRows(
+      topology([
+        {
+          env_name: 'sandbox',
+          clusters: [
+            cluster({
+              managed: true,
+              om_cluster_id: 'uuid-managed',
+              services: [service({})],
+            }),
+            cluster({ managed: false, services: [service({})] }),
+          ],
+        },
+      ])
+    );
+
+    expect(managed.om_cluster_id).toBe('uuid-managed');
+    expect(monitored.om_cluster_id).toBeUndefined();
+  });
+
+  it('maps a null om_cluster_id to undefined', () => {
+    const [row] = toClusterRows(
+      topology([
+        {
+          env_name: 'sandbox',
+          clusters: [
+            cluster({
+              managed: false,
+              om_cluster_id: null,
+              services: [service({})],
+            }),
+          ],
+        },
+      ])
+    );
+
+    expect(row.om_cluster_id).toBeUndefined();
+  });
+});

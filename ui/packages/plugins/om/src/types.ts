@@ -74,10 +74,13 @@ export type OmUnavailableReason =
   | 'metric_not_collected'
   | 'no_version_catalog'
   | 'not_applicable'
+  | 'not_managed'
   | 'not_in_inventory'
   | 'probe_never_succeeded'
   | 'inventory_unavailable'
-  | 'inventory_pending';
+  | 'inventory_pending'
+  | 'backup_unavailable'
+  | 'backup_pending';
 
 /**
  * One monitored MongoDB service.
@@ -164,6 +167,8 @@ export interface OmCluster {
   type: OmClusterType;
   /** Whether Operations manages this cluster (an installed or adopted cluster), vs monitored only. */
   managed: boolean;
+  /** The managed cluster's id (`om_clusters.id`), set only when `managed`; keys a managed-cluster read like the backup summary, never the observational `id`. */
+  om_cluster_id?: string | null;
 }
 
 /** One monitoring environment. `env_name` is null when unset. */
@@ -256,6 +261,8 @@ export interface OmClusterRow {
   type: OmClusterType;
   /** Whether Operations manages this cluster (installed or adopted), vs monitored only. */
   managed: boolean;
+  /** The managed cluster's id (`om_clusters.id`), set only when `managed`; keys managed-cluster reads like the backup summary, never the topology-snapshot `id`. */
+  om_cluster_id?: string;
   /** Distinct running versions, oldest first. */
   versions: string[];
   /** Each replica set's distinct versions among its data-bearing members. */
@@ -1101,4 +1108,76 @@ export interface OmImportReport {
   /** Whether the replica set is ready and the import can be confirmed. */
   ready: boolean;
   members: OmImportReportMember[];
+}
+
+/**
+ * A managed cluster's Percona Backup for MongoDB posture, as `ListClusterPbmSummaries`
+ * returns it: public state only, never the storage location or a credential.
+ */
+export type OmPbmState =
+  | 'read'
+  | 'not_configured'
+  | 'unreadable'
+  | 'not_installed'
+  | 'unknown';
+
+export interface OmPbmAgent {
+  host: string;
+  version: string;
+  role: string;
+  ok: boolean;
+  storage_error: boolean;
+}
+
+export interface OmPbmRunningOp {
+  type: string;
+  status: string;
+}
+
+export interface OmPbmPitr {
+  configured: boolean;
+  running: boolean;
+}
+
+export interface OmPbmBackup {
+  name: string;
+  type: string;
+  status: string;
+}
+
+export interface OmPbmMemberHost {
+  member_id: string;
+  host: string;
+  installed: boolean;
+  package_version?: string | null;
+  cli_version?: string | null;
+  unit_active?: string | null;
+  unit_restarts?: number | null;
+  read_reason?: string | null;
+  uri_on_command_line: boolean;
+  uri_names_database?: boolean | null;
+  /** Whether the member's backup host facts have been read at all. */
+  seen: boolean;
+}
+
+export interface OmPbmSummary {
+  /** The managed cluster's id (`om_clusters.id`), joining to OmClusterRow.om_cluster_id. */
+  cluster_id: string;
+  state: OmPbmState;
+  reason: string;
+  storage_type: string;
+  agents?: OmPbmAgent[] | null;
+  running?: OmPbmRunningOp | null;
+  pitr?: OmPbmPitr | null;
+  last_backup?: OmPbmBackup | null;
+  backup_count: number;
+  read_at?: string | null;
+  attempted_at?: string | null;
+  /** Whether the read is older than three read intervals. */
+  stale: boolean;
+  members?: OmPbmMemberHost[] | null;
+}
+
+export interface OmListClusterPbmSummariesResponse {
+  summaries?: OmPbmSummary[] | null;
 }
