@@ -79,6 +79,7 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed the **Queued Operations** and **Reads & Writes** panels on the [MongoDB Router Summary](../reference/dashboards/dashboard-mongodb-router-summary.md) dashboard showing no data for mongos routers on MongoDB 8.1 and later. On these versions, the panels now show the operations queued and running at the router's normal-priority ingress admission queue.
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed MongoDB Advisors that failed or skipped their checks on 8.3, on 8.0 sharded clusters and on nodes with several MongoDB services. [**MongoDB Configuration Write ticket Check**](../advisors/checks/mongodb-non-default-runtime-write-tickets.md) no longer warns on default 8.3 settings, and **MongoDB Replication Lag** now shows the lag in seconds.
 - [PMM-15641](https://perconadev.atlassian.net/browse/PMM-15641): Fixed an issue where PMM never collected the WAL file metrics of PostgreSQL, `pg_wal_segments` and `pg_wal_size_bytes`, although it treated the `wal` collector as on by default. The collector stays off by default. To collect these metrics, add `wal` to [`--enable-collectors`](../use/commands/pmm-admin/add.md#collector-options).
+- [PMM-16157](https://perconadev.atlassian.net/browse/PMM-16157): Fixed an issue where first load of **MongoDB > Operations** caused page re-render.
 
 ## 🔶 Known issues
 
