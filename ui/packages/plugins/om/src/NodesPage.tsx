@@ -103,20 +103,11 @@ const HIDDEN_BY_DEFAULT = {
   executor_host: false,
 };
 
-/**
- * The Hosts page's own filter, on top of what the estate returns.
- *
- * `all` is the default: a filter that hides rows by default reads as data loss the
- * first time it hides something a reader expected to see, which is exactly what
- * happened here in review — a host that already had a database on it vanished
- * under the old `available`-by-default and looked like a sync bug. `unmonitored`
- * and `monitored` are still one click away, for the two narrower questions
- * ("where could I install something" / "what is PMM already watching") — they
- * just no longer answer themselves on page load.
- */
-type HostFilter = 'unmonitored' | 'monitored' | 'failing' | 'all';
+/** The Hosts page's own filter on top of the estate, `all` by default so that no host is hidden unasked. */
+type HostFilter = 'ready' | 'unmonitored' | 'monitored' | 'failing' | 'all';
 
 const HOST_FILTERS: { id: HostFilter; label: string }[] = [
+  { id: 'ready', label: 'Ready to install' },
   { id: 'unmonitored', label: 'Not monitored' },
   { id: 'monitored', label: 'Monitored' },
   { id: 'all', label: 'All' },
@@ -127,7 +118,10 @@ const HOST_FILTERS: { id: HostFilter; label: string }[] = [
  * `failing` is not a chip but is a filter all the same, so it is accepted too.
  */
 function parseHostFilter(value: string | null): HostFilter {
-  return value === 'unmonitored' || value === 'monitored' || value === 'failing'
+  return value === 'ready' ||
+    value === 'unmonitored' ||
+    value === 'monitored' ||
+    value === 'failing'
     ? value
     : 'all';
 }
@@ -145,12 +139,19 @@ const countsAsFailing = (row: OmHostRow) =>
  * is not a place a fresh install can safely target, but it is also not one PMM is
  * monitoring — grouping it with `has_service` would hide it from both filters.
  */
-function matchesHostFilter(row: OmHostRow, filter: HostFilter): boolean {
+function matchesHostFilter(
+  row: OmHostRow,
+  filter: HostFilter,
+  busy: boolean
+): boolean {
   if (filter === 'all') {
     return true;
   }
   if (filter === 'failing') {
     return countsAsFailing(row);
+  }
+  if (filter === 'ready') {
+    return row.automation_eligible && !busy;
   }
   const monitored = row.database_state === 'has_service';
   return filter === 'monitored' ? monitored : !monitored;
@@ -840,7 +841,7 @@ export const NodesPage = () => {
   const [forgetting, setForgetting] = useState<OmHostRow[]>([]);
   const { enqueueSnackbar } = useSnackbar();
   // In the URL rather than in state, so another page can link straight to a filtered
-  // view (Automations' Install MongoDB opens this page on `unmonitored`).
+  // view (Automations' Install MongoDB opens this page on `ready`).
   const [searchParams, setSearchParams] = useSearchParams();
   const hostFilter = parseHostFilter(searchParams.get('filter'));
   const setHostFilter = (next: HostFilter) => {
@@ -888,8 +889,15 @@ export const NodesPage = () => {
   // Filtered for the table only — the counts below stay whole-estate so switching
   // filters does not make the headline numbers look like they changed too.
   const filteredRows = useMemo(
-    () => rows.filter((row) => matchesHostFilter(row, hostFilter)),
-    [rows, hostFilter]
+    () =>
+      rows.filter((row) =>
+        matchesHostFilter(
+          row,
+          hostFilter,
+          Boolean(row.executor_host && busyExecutorHosts.has(row.executor_host))
+        )
+      ),
+    [rows, hostFilter, busyExecutorHosts]
   );
   // Only the selected rows that are currently visible: a selection made under one
   // filter should not let a bulk action reach into rows the reader cannot see.
