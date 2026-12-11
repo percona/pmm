@@ -18,18 +18,7 @@
 import { Alert, AlertTitle } from '@mui/material';
 
 /**
- * The security posture of a developer-preview install, stated where it is read.
- *
- * This used to be a "Security" tab holding three permanently disabled text fields -
- * "inputs that are not inputs", which was the complaint. A tab that can never be
- * edited is worse than the same facts stated where the user is already looking, so the
- * tab is gone and this renders on the Configure step, again at Review, and once more
- * on a finished install's completion card - one wording in all three, so what the
- * user agreed to is what they are told they got.
- *
- * It must keep naming the mechanism and what is unavailable: the tab was the only place
- * that said keyFile, LDAP and KMIP/KMS at all, and dropping that would make the
- * posture read as better than it is.
+ * The install's developer-preview security posture, naming what it lacks, as Configure, Review and the completion card show it.
  */
 export const SecurityPosture = ({
   title = 'Security in this developer preview',
