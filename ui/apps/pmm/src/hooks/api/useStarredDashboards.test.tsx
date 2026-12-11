@@ -49,11 +49,13 @@ const serve = (starred: string[], saved: string[]) => {
   getUserInfo.mockResolvedValue(userInfo(saved));
 };
 
-const renderOrdered = () => {
-  const client = new QueryClient({
+const renderOrdered = ({
+  enabled = true,
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
-  const hook = renderHook(() => useOrderedStarredDashboards(true), {
+  }),
+} = {}) => {
+  const hook = renderHook(() => useOrderedStarredDashboards(enabled), {
     wrapper: ({ children }) => wrapWithQueryProvider(children, client),
   });
 
@@ -142,6 +144,23 @@ describe('useOrderedStarredDashboards', () => {
       expect(client.getQueryState(['user:me'])?.status).toBe('error')
     );
     expect(result.current.dashboards).toBeUndefined();
+    expect(updateUserInfo).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing while disabled, even from data cached before', async () => {
+    const client = new QueryClient();
+    client.setQueryData(
+      STARRED_DASHBOARDS_QUERY_KEY,
+      ['a', 'b'].map(dashboard)
+    );
+    client.setQueryData(USER_INFO_QUERY_KEY, userInfo(['b']));
+    const { result } = renderOrdered({ enabled: false, client });
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+
+    expect(uidsOf(result.current.dashboards)).toEqual(['b', 'a']);
     expect(updateUserInfo).not.toHaveBeenCalled();
   });
 

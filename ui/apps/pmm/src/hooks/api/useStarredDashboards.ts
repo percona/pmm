@@ -97,7 +97,9 @@ export const useOrderedStarredDashboards = (enabled: boolean) => {
     [mutate]
   );
 
+  // Cached data stays a success after the user signs out.
   const settled =
+    enabled &&
     starredQuery.isSuccess &&
     !starredQuery.isFetching &&
     userInfoQuery.isSuccess &&
