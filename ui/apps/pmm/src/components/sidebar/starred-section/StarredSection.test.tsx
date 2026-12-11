@@ -364,6 +364,18 @@ describe('StarredSection', () => {
     );
   });
 
+  it('moves the focus to the empty note once the last entry is removed', () => {
+    const { rerender } = render(section(ITEMS.slice(0, 1)));
+    startEditing();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove First from Starred' })
+    );
+    rerender(section([]));
+
+    expect(screen.getByTestId('starred-empty-note')).toHaveFocus();
+  });
+
   it('stops editing once the last entry is gone', () => {
     const { rerender } = render(section(ITEMS.slice(0, 1)));
     startEditing();

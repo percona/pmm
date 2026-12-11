@@ -83,6 +83,7 @@ const StarredSection: FC<Props> = ({
   } | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const focusEmptyNote = useRef(false);
   const empty = !items.length;
   const canReorder = items.length > 1;
   const transition = drawerTransition(theme, drawerOpen);
@@ -165,6 +166,7 @@ const StarredSection: FC<Props> = ({
   const remove = (index: number) => {
     const item = ordered[index];
     // The focus moves on to the next button, as this one goes with its row.
+    // After the last one, the toggle goes too, so the empty note takes it.
     const next = ordered[index + 1] ?? ordered[index - 1];
 
     onRemove(item.id);
@@ -174,6 +176,8 @@ const StarredSection: FC<Props> = ({
       requestAnimationFrame(() =>
         document.getElementById(removeId(next))?.focus()
       );
+    } else {
+      focusEmptyNote.current = true;
     }
   };
 
@@ -229,7 +233,18 @@ const StarredSection: FC<Props> = ({
           />
           {empty && (
             <Box component="li" sx={styles.empty} data-testid="starred-empty">
-              <Paper variant="dashed" sx={styles.emptyNote}>
+              <Paper
+                ref={(note: HTMLDivElement | null) => {
+                  if (note && focusEmptyNote.current) {
+                    focusEmptyNote.current = false;
+                    note.focus();
+                  }
+                }}
+                variant="dashed"
+                tabIndex={-1}
+                sx={styles.emptyNote}
+                data-testid="starred-empty-note"
+              >
                 <StarIcon sx={styles.emptyStar} />
                 <Typography
                   variant="caption"
