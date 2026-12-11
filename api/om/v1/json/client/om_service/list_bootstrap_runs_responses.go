@@ -538,7 +538,7 @@ type ListBootstrapRunsOKBodyRunsItems0 struct {
 	// Every host's progress, in the order the run was created with.
 	Hosts []*ListBootstrapRunsOKBodyRunsItems0HostsItems0 `json:"hosts"`
 
-	// The run-level steps, such as rs.initiate and creating PMM's monitoring user.
+	// The run-level steps, such as forming the replica set and creating its users.
 	RunSteps []*ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 `json:"run_steps"`
 
 	// Why PMM ended the run, e.g. the step that exhausted its retries or a cancellation; unset while
@@ -785,7 +785,8 @@ type ListBootstrapRunsOKBodyRunsItems0HostsItems0 struct {
 	// back.
 	RollbackSteps []*ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 `json:"rollback_steps"`
 
-	// This host's post-install steps, ending with PMM's own confirm_monitoring.
+	// Post-install steps, run once every run-level step succeeds; the last, "confirm_monitoring",
+	// is PMM's own wait for the service to reach its inventory.
 	FinalizeSteps []*ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 `json:"finalize_steps"`
 }
 
@@ -1025,7 +1026,7 @@ ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 BootstrapStep is
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0FinalizeStepsItems0 struct {
-	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+	// The step's name, such as "pre_check" or "initiate_replica_set".
 	Name string `json:"name,omitempty"`
 
 	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
@@ -1073,7 +1074,7 @@ ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 BootstrapStep is
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0RollbackStepsItems0 struct {
-	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+	// The step's name, such as "pre_check" or "initiate_replica_set".
 	Name string `json:"name,omitempty"`
 
 	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
@@ -1121,7 +1122,7 @@ ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0 BootstrapStep is one ste
 swagger:model ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0HostsItems0StepsItems0 struct {
-	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+	// The step's name, such as "pre_check" or "initiate_replica_set".
 	Name string `json:"name,omitempty"`
 
 	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".
@@ -1169,7 +1170,7 @@ ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 BootstrapStep is one step's prog
 swagger:model ListBootstrapRunsOKBodyRunsItems0RunStepsItems0
 */
 type ListBootstrapRunsOKBodyRunsItems0RunStepsItems0 struct {
-	// The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+	// The step's name, such as "pre_check" or "initiate_replica_set".
 	Name string `json:"name,omitempty"`
 
 	// The step's status: "pending", "running", "succeeded", "failed" or "skipped".

@@ -65,6 +65,7 @@ type extensionsBootstrapRun struct {
 	RunSteps        []extensionsBootstrapStep         `json:"run_steps"`
 	Error           *string                           `json:"error"`
 	CancelRequested bool                              `json:"cancel_requested"`
+	CreateAdminUser bool                              `json:"create_admin_user"`
 }
 
 type extensionsTriggerBootstrapRunRequest struct {

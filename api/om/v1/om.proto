@@ -758,7 +758,8 @@ message TriggerHostBootstrapRequest {
   // Per-host member settings keyed by node_ids entries, any other key rejected; a host left out
   // gets priority 1, votes on and the run's bind_ip.
   map<string, BootstrapMemberConfig> member_configs = 10;
-  // MongoDB administrator to create with the root role; empty creates none.
+  // MongoDB administrator to create with the root role and keep; empty uses a
+  // temporary one that the install drops.
   string admin_username = 11 [(validate.rules).string = {
     max_len: 64
     pattern: "^[A-Za-z0-9._@-]*$"
@@ -786,8 +787,8 @@ message BootstrapMemberConfig {
   // Whether this member is hidden from client read preference and
   // db.hello()'s own output.
   bool hidden = 3;
-  // Seconds this member's data lags the primary (secondaryDelaySecs), 0 for none; nonzero requires
-  // priority 0 and votes off.
+  // Seconds this member's data lags the primary (secondaryDelaySecs), 0 for
+  // none; a nonzero value needs priority 0 and votes off.
   uint32 delay_secs = 4;
   // The interface(s) this member's mongod listens on, overriding the run-level bind_ip for this
   // host; unset keeps the run's value.
@@ -826,7 +827,7 @@ message CheckReplicaSetNameResponse {
 // BootstrapStep is one step's progress, for a host's install, rollback or finalize steps or the
 // run-level steps.
 message BootstrapStep {
-  // The step's name from an open set, e.g. "pre_check", "rs_initiate" or "stop_service".
+  // The step's name, such as "pre_check" or "initiate_replica_set".
   string name = 1;
   // The step's status: "pending", "running", "succeeded", "failed" or "skipped".
   string status = 2;
@@ -846,7 +847,8 @@ message BootstrapHost {
   // This host's teardown steps, planned up front and left "pending" unless the run rolls this host
   // back.
   repeated BootstrapStep rollback_steps = 3;
-  // This host's post-install steps, ending with PMM's own confirm_monitoring.
+  // Post-install steps, run once every run-level step succeeds; the last, "confirm_monitoring",
+  // is PMM's own wait for the service to reach its inventory.
   repeated BootstrapStep finalize_steps = 4;
 }
 
@@ -864,7 +866,7 @@ message GetBootstrapRunResponse {
   string status = 2;
   // Every host's progress, in the order the run was created with.
   repeated BootstrapHost hosts = 3;
-  // The run-level steps, such as rs.initiate and creating PMM's monitoring user.
+  // The run-level steps, such as forming the replica set and creating its users.
   repeated BootstrapStep run_steps = 4;
   // Why PMM ended the run, e.g. the step that exhausted its retries or a cancellation; unset while
   // it is running or after it succeeded.
