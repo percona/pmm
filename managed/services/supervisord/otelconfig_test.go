@@ -16,12 +16,20 @@
 package supervisord
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"net"
+	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
@@ -368,35 +376,45 @@ func TestBuildOtelCollectorConfigYAML_GenAIContent(t *testing.T) {
 		cc := `attributes["event.name"] == "user_prompt" or event_name == "claude_code.user_prompt"`
 		email := `"[a-z]+@[a-z.]+", "<email>")`
 		quotes := `"it's \"\\d+\"$$", "[$$1]")`
-		require.NotNil(t, cfg.Processors.TransformLogs)
-		assert.Equal(t, []statementGroup{{Context: "log", Statements: []string{
+		toJSON := func(target, cond string) string {
+			if cond != "" {
+				cond = " and (" + cond + ")"
+			}
+			return "set(" + target + ", String(" + target + ")) where (IsMap(" + target + ") or IsList(" + target + "))" + cond
+		}
+		structured := func(cond string) []string {
+			res := make([]string, 0, len(genAIStructuredKeys))
+			for _, k := range []string{
+				"gen_ai.input.messages", "gen_ai.output.messages", "gen_ai.system_instructions", "gen_ai.tool.call.arguments",
+				"gen_ai.tool.call.result", "gen_ai.prompt", "gen_ai.completion", "input.value", "output.value",
+			} {
+				res = append(res, toJSON(`attributes["`+k+`"]`, cond))
+			}
+			return res
+		}
+		cached := append(structured(""),
 			`merge_maps(cache, attributes, "upsert")`,
-			"keep_matching_keys(cache, " + keys + ")",
-			`replace_all_patterns(cache, "value", ` + email,
-			`replace_all_patterns(cache, "value", ` + quotes,
+			"keep_matching_keys(cache, "+keys+")",
+			`replace_all_patterns(cache, "value", `+email,
+			`replace_all_patterns(cache, "value", `+quotes,
 			`merge_maps(attributes, cache, "upsert")`,
-			`replace_pattern(attributes["prompt"], ` + email + ` where ` + cc,
-			`replace_pattern(body, ` + email + ` where ` + event,
-			`replace_all_patterns(body, "value", ` + email + ` where ` + event,
-			`replace_pattern(body["message"]["content"], ` + email + ` where ` + event,
-			`replace_pattern(attributes["prompt"], ` + quotes + ` where ` + cc,
-			`replace_pattern(body, ` + quotes + ` where ` + event,
-			`replace_all_patterns(body, "value", ` + quotes + ` where ` + event,
-			`replace_pattern(body["message"]["content"], ` + quotes + ` where ` + event,
-		}}}, cfg.Processors.TransformLogs.LogStatements)
+		)
+		require.NotNil(t, cfg.Processors.TransformLogs)
+		assert.Equal(t, []statementGroup{{Context: "log", Statements: append(slices.Clone(cached),
+			toJSON("body", event),
+			`replace_pattern(attributes["prompt"], `+email+` where `+cc,
+			`replace_pattern(body, `+email+` where `+event,
+			`replace_pattern(attributes["prompt"], `+quotes+` where `+cc,
+			`replace_pattern(body, `+quotes+` where `+event,
+		)}}, cfg.Processors.TransformLogs.LogStatements, "a structured body becomes JSON text, then the rules mask it")
 		require.NotNil(t, cfg.Processors.Transform)
+		spanEvent := `IsMatch(name, "^gen_ai\\.")`
 		assert.Equal(t, []statementGroup{
-			{Context: "span", Statements: []string{
-				`merge_maps(cache, attributes, "upsert")`,
-				"keep_matching_keys(cache, " + keys + ")",
-				`replace_all_patterns(cache, "value", "[a-z]+@[a-z.]+", "<email>")`,
-				`replace_all_patterns(cache, "value", "it's \"\\d+\"$$", "[$$1]")`,
-				`merge_maps(attributes, cache, "upsert")`,
-			}},
-			{Context: "spanevent", Statements: []string{
-				`replace_all_patterns(attributes, "value", "[a-z]+@[a-z.]+", "<email>") where IsMatch(name, "^gen_ai\\.")`,
-				`replace_all_patterns(attributes, "value", "it's \"\\d+\"$$", "[$$1]") where IsMatch(name, "^gen_ai\\.")`,
-			}},
+			{Context: "span", Statements: cached},
+			{Context: "spanevent", Statements: append(structured(spanEvent),
+				`replace_all_patterns(attributes, "value", `+email+` where `+spanEvent,
+				`replace_all_patterns(attributes, "value", `+quotes+` where `+spanEvent,
+			)},
 		}, cfg.Processors.Transform.TraceStatements)
 		assert.NotContains(t, raw, "secret")
 	})
@@ -410,4 +428,139 @@ func TestBuildOtelCollectorConfigYAML_GenAIContent(t *testing.T) {
 		assert.Nil(t, cfg.Processors.Transform)
 		assert.Nil(t, cfg.Processors.TransformLogs)
 	})
+}
+
+// collectorBinary is otelcol-contrib for the tests that run it, such as /usr/local/percona/pmm/tools/otelcol-contrib
+// inside PMM Server; they are skipped without one.
+func collectorBinary(t *testing.T) string {
+	t.Helper()
+	bin := os.Getenv("PMM_TEST_OTELCOL_CONTRIB")
+	if bin == "" {
+		t.Skip("PMM_TEST_OTELCOL_CONTRIB is not set to an otelcol-contrib binary")
+	}
+	return bin
+}
+
+func TestGenAIContentConfigValidates(t *testing.T) {
+	t.Parallel()
+	bin := collectorBinary(t)
+	for name, p := range map[string]models.AIContentPolicy{
+		"off": {MaskingRules: models.DefaultAIMaskingRules()},
+		"on":  {StoreContent: true, MaskingRules: models.DefaultAIMaskingRules()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			raw := buildOtelCollectorConfigYAML("127.0.0.1:9000", "default", "clickhouse", 7, 7, 90, otel.ServerLogs{}, p)
+			require.NoError(t, os.WriteFile(path, []byte(raw), 0o600))
+			require.NoError(t, validateOtelCollectorConfigWith(bin, path))
+		})
+	}
+}
+
+// TestGenAIContentMasking runs the collector with the content processors and checks what it exports.
+func TestGenAIContentMasking(t *testing.T) {
+	t.Parallel()
+	bin := collectorBinary(t)
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out.json")
+	gc := genAIContentProcessors(models.AIContentPolicy{StoreContent: true, MaskingRules: models.DefaultAIMaskingRules()})
+	port := freePort(t)
+	cfg := `receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:` + port + `
+processors:
+` + gc.yaml + `exporters:
+  file:
+    path: ` + out + `
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [` + strings.Join(gc.logs, ", ") + `]
+      exporters: [file]
+    traces:
+      receivers: [otlp]
+      processors: [` + strings.Join(gc.traces, ", ") + `]
+      exporters: [file]
+`
+	cfgPath := filepath.Join(dir, "config.yaml")
+	require.NoError(t, os.WriteFile(cfgPath, []byte(cfg), 0o600))
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	cmd := exec.CommandContext(ctx, bin, "--config="+cfgPath)
+	require.NoError(t, cmd.Start())
+	t.Cleanup(func() { _ = cmd.Wait() })
+
+	str := func(v string) string { return `{"stringValue":` + strconv.Quote(v) + `}` }
+	kv := func(k, v string) string { return `{"key":"` + k + `","value":` + v + `}` }
+	kvlist := func(kvs ...string) string { return `{"kvlistValue":{"values":[` + strings.Join(kvs, ",") + `]}}` }
+	array := func(vs ...string) string { return `{"arrayValue":{"values":[` + strings.Join(vs, ",") + `]}}` }
+	nested := kvlist(
+		kv("index", `{"intValue":"0"}`),
+		kv("message", kvlist(
+			kv("content", str("Refund sent to bruno.ferreira16161@example.com")),
+			kv("tool_calls", array(kvlist(kv("arguments", str(`{"to":"27d3b64dd23645ca@mail.pinecrest.example"}`))))),
+		)),
+	)
+	logs := `{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{"name":"opentelemetry.instrumentation.openai_v2"},"logRecords":[` +
+		`{"timeUnixNano":"1","attributes":[` + kv("event.name", str("gen_ai.choice")) + `],"body":` + nested + `},` +
+		`{"timeUnixNano":"2","eventName":"gen_ai.user.message","body":` + kvlist(kv("content", str("I am ana@shop.example"))) + `},` +
+		`{"timeUnixNano":"3","attributes":[` + kv("event.name", str("app.log")) + `],"body":` + str("kept: ops@shop.example") + `}` +
+		`]}]}]}`
+	traces := `{"resourceSpans":[{"resource":{},"scopeSpans":[{"scope":{"name":"x"},"spans":[{"traceId":"0123456789abcdef0123456789abcdef",` +
+		`"spanId":"0123456789abcdef","name":"execute_tool send_refund","kind":1,"startTimeUnixNano":"1","endTimeUnixNano":"2","attributes":[` +
+		kv("gen_ai.tool.call.arguments", kvlist(kv("to", str("carl@shop.example")), kv("cc", array(str("dina@shop.example"))))) + `,` +
+		kv("server.address", str("10.0.0.1")) + `,` + kv("user.email", str("kept@shop.example")) + `],"events":[{"timeUnixNano":"1",` +
+		`"name":"gen_ai.user.message","attributes":[` + kv("content", str("from eve@shop.example")) + `]}]}]}]}]}`
+
+	post := func(path, body string) error {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://127.0.0.1:"+port+path, strings.NewReader(body))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return err
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return fmt.Errorf("HTTP %d", resp.StatusCode)
+		}
+		return nil
+	}
+	require.Eventually(t, func() bool { return post("/v1/logs", logs) == nil }, 30*time.Second, 200*time.Millisecond)
+	require.NoError(t, post("/v1/traces", traces))
+
+	var exported string
+	require.Eventually(t, func() bool {
+		b, _ := os.ReadFile(out)
+		exported = string(b)
+		return strings.Contains(exported, "resourceLogs") && strings.Contains(exported, "resourceSpans")
+	}, 30*time.Second, 200*time.Millisecond)
+	for _, raw := range []string{
+		"bruno.ferreira16161@example.com", "27d3b64dd23645ca@mail.pinecrest.example", "ana@shop.example",
+		"carl@shop.example", "dina@shop.example", "eve@shop.example",
+	} {
+		assert.NotContains(t, exported, raw, "content is masked, nested or not")
+	}
+	assert.Contains(t, exported, "<email>")
+	assert.Contains(t, exported, "kept: ops@shop.example", "a log that is not a GenAI event is left alone")
+	assert.Contains(t, exported, "kept@shop.example", "an attribute that is not content is left alone")
+	assert.Contains(t, exported, "10.0.0.1")
+}
+
+func freePort(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	port := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
+	require.NoError(t, l.Close())
+	return port
 }

@@ -32,6 +32,12 @@ const genAIContentKeys = `^((gen_ai\.prompt|gen_ai\.completion|llm\.input_messag
 	`|gen_ai\.input\.messages|gen_ai\.output\.messages|gen_ai\.system_instructions` +
 	`|gen_ai\.tool\.call\.arguments|gen_ai\.tool\.call\.result|input\.value|output\.value)$`
 
+// genAIStructuredKeys are the content attributes that may hold a map or a list rather than text.
+var genAIStructuredKeys = []string{
+	"gen_ai.input.messages", "gen_ai.output.messages", "gen_ai.system_instructions", "gen_ai.tool.call.arguments",
+	"gen_ai.tool.call.result", "gen_ai.prompt", "gen_ai.completion", "input.value", "output.value",
+}
+
 // genAIEventNames matches the span events that carry GenAI content.
 const genAIEventNames = `^gen_ai\.`
 
@@ -114,11 +120,23 @@ func genAIContentProcessors(policy models.AIContentPolicy) genAIContent {
 		return `          - '` + rule + `(` + target + `, ` + ottlString(r.Pattern) + `, ` + ottlString(r.Replacement) + `)`
 	}
 	var b strings.Builder
+	// Structured content (messages, tool arguments and results) becomes its JSON text first, which the clickhouse
+	// exporter stores anyway, so that the rules reach the strings nested in it.
+	asJSON := func(target, cond string) string {
+		if cond != "" {
+			cond = " and (" + cond + ")"
+		}
+		return `          - 'set(` + target + `, String(` + target + `)) where (IsMap(` + target + `) or IsList(` + target + `))` + cond + "'\n"
+	}
 	// The cache holds a copy of only the content attributes, so the rules never touch the other attributes.
 	cached := func(context string) {
 		b.WriteString(`      - context: ` + context + `
         statements:
-          - 'merge_maps(cache, attributes, "upsert")'
+`)
+		for _, k := range genAIStructuredKeys {
+			b.WriteString(asJSON(`attributes[`+ottlString(k)+`]`, ""))
+		}
+		b.WriteString(`          - 'merge_maps(cache, attributes, "upsert")'
           - 'keep_matching_keys(cache, ` + keys + `)'
 `)
 		for _, r := range rules {
@@ -135,22 +153,23 @@ func genAIContentProcessors(policy models.AIContentPolicy) genAIContent {
 	b.WriteString(`      - context: spanevent
         statements:
 `)
-	for _, r := range rules {
-		b.WriteString(mask(`attributes, "value"`, "replace_all_patterns", r) + ` where IsMatch(name, ` + events + `)'` + "\n")
+	spanEvent := `IsMatch(name, ` + events + `)`
+	for _, k := range genAIStructuredKeys {
+		b.WriteString(asJSON(`attributes[`+ottlString(k)+`]`, spanEvent))
 	}
-	// A GenAI event's body is the message as text or as a map, with a choice's text one level down; a statement whose
-	// target has the other shape fails and is skipped.
+	for _, r := range rules {
+		b.WriteString(mask(`attributes, "value"`, "replace_all_patterns", r) + ` where ` + spanEvent + `'` + "\n")
+	}
 	b.WriteString(`  transform/genai_logs:
     error_mode: ignore
     log_statements:
 `)
 	cached("log")
 	event := genAILogEvent(genAIEventNames)
+	b.WriteString(asJSON("body", event))
 	for _, r := range rules {
 		b.WriteString(mask(`attributes["prompt"]`, "replace_pattern", r) + ` where ` + claudeCodePrompt + `'` + "\n")
 		b.WriteString(mask(`body`, "replace_pattern", r) + ` where ` + event + `'` + "\n")
-		b.WriteString(mask(`body, "value"`, "replace_all_patterns", r) + ` where ` + event + `'` + "\n")
-		b.WriteString(mask(`body["message"]["content"]`, "replace_pattern", r) + ` where ` + event + `'` + "\n")
 	}
 	return genAIContent{yaml: b.String(), traces: []string{"transform/genai_content"}, logs: []string{"transform/genai_logs"}}
 }

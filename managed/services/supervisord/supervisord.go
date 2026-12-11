@@ -375,10 +375,15 @@ func writeOtelCollectorConfig(path string, data []byte, validate func(path strin
 
 // validateOtelCollectorConfig runs the collector's own config validation on the file at path.
 func validateOtelCollectorConfig(path string) error {
+	return validateOtelCollectorConfigWith(otelCollectorBinary, path)
+}
+
+// validateOtelCollectorConfigWith runs the validation with the given collector binary.
+func validateOtelCollectorConfigWith(binary, path string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), otelCollectorValidateTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, otelCollectorBinary, "validate", "--config="+path) //nolint:gosec
+	cmd := exec.CommandContext(ctx, binary, "validate", "--config="+path) //nolint:gosec
 	pdeathsig.Set(cmd, unix.SIGKILL)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
