@@ -25,12 +25,16 @@ const {
   useOmOperation,
   useConfirmOperation,
   useCancelOperation,
+  useResumeOperation,
+  useAbandonOperation,
   useRefreshAfterOperation,
 } = vi.hoisted(() => ({
   useTriggerRelease: vi.fn(),
   useOmOperation: vi.fn(),
   useConfirmOperation: vi.fn(),
   useCancelOperation: vi.fn(),
+  useResumeOperation: vi.fn(),
+  useAbandonOperation: vi.fn(),
   useRefreshAfterOperation: vi.fn(),
 }));
 
@@ -42,12 +46,16 @@ vi.mock('../src/operationHooks', async () => ({
   useOmOperation,
   useConfirmOperation,
   useCancelOperation,
+  useResumeOperation,
+  useAbandonOperation,
   useRefreshAfterOperation,
 }));
 
 const triggerMutate = vi.fn();
 const confirmMutate = vi.fn();
 const cancelMutate = vi.fn();
+const resumeMutate = vi.fn();
+const abandonMutate = vi.fn();
 
 const operation = (
   overrides: Partial<OmGetOperationResponse['operation']> = {}
@@ -87,6 +95,18 @@ beforeEach(() => {
   useCancelOperation.mockReturnValue({
     mutate: cancelMutate,
     isPending: false,
+  });
+  useResumeOperation.mockReturnValue({
+    mutate: resumeMutate,
+    isPending: false,
+    isError: false,
+    error: null,
+  });
+  useAbandonOperation.mockReturnValue({
+    mutate: abandonMutate,
+    isPending: false,
+    isError: false,
+    error: null,
   });
 });
 
@@ -150,8 +170,30 @@ describe('ReleaseDialog', () => {
     useOmOperation.mockReturnValue({ data: operation({ status: 'failed' }) });
     open();
     expect(
-      screen.getByText(/did not finish[\s\S]*retry the release/i)
+      screen.getByText(/did not finish[\s\S]*Resume to retry it/i)
     ).toBeInTheDocument();
+  });
+
+  it('resumes a failed release with the current version', () => {
+    useOmOperation.mockReturnValue({ data: operation({ status: 'failed' }) });
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /^Resume$/i }));
+    expect(resumeMutate).toHaveBeenCalledWith({
+      operationId: 'op-1',
+      version: 4,
+    });
+  });
+
+  it('abandons a failed release only after a confirmation click', () => {
+    useOmOperation.mockReturnValue({ data: operation({ status: 'failed' }) });
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /^Abandon$/i }));
+    expect(abandonMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Confirm abandon/i }));
+    expect(abandonMutate).toHaveBeenCalledWith({
+      operationId: 'op-1',
+      version: 4,
+    });
   });
 
   it('cancels an operation still awaiting confirmation when dismissed', () => {
