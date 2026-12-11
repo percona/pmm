@@ -27,7 +27,7 @@ import (
 
 // GetImportReport returns an import operation's review report: the replica set PMM discovered and will
 // adopt, its members and whether PMM already monitors each, redacted of the operation's params and credentials.
-func (s *Service) GetImportReport(_ context.Context, req *omv1.GetImportReportRequest) (*omv1.GetImportReportResponse, error) {
+func (s *Service) GetImportReport(ctx context.Context, req *omv1.GetImportReportRequest) (*omv1.GetImportReportResponse, error) {
 	op, _, err := getOperation(s.db.Querier, req.GetOperationId())
 	if err != nil {
 		return nil, operationReadError(err)
@@ -48,11 +48,37 @@ func (s *Service) GetImportReport(_ context.Context, req *omv1.GetImportReportRe
 		clusterID := params.ClusterID
 		report.ClusterId = &clusterID
 	}
+	factsByHost := s.importPbmFacts(ctx, params.Members)
 	report.Members = make([]*omv1.ImportReportMember, 0, len(params.Members))
 	for _, member := range params.Members {
-		report.Members = append(report.Members, importReportMember(member))
+		protoMember := importReportMember(member)
+		if facts := factsByHost[member.Host]; len(facts) > 0 {
+			applyPbmImportFacts(protoMember, facts)
+		}
+		report.Members = append(report.Members, protoMember)
 	}
+	report.PbmAdvisories = pbmImportAdvisories(params.Members, factsByHost)
 	return &omv1.GetImportReportResponse{Report: report}, nil
+}
+
+// importPbmFacts reads each candidate member's import-check observation, keyed by host, so the report
+// can fold in the members' backup-agent host facts; a member with none is simply absent from the map.
+func (s *Service) importPbmFacts(ctx context.Context, members []importMember) map[string]map[string]any {
+	factsByHost := make(map[string]map[string]any, len(members))
+	if s.pbmFactReader == nil {
+		return factsByHost
+	}
+	for _, member := range members {
+		facts, _, err := s.pbmFactReader.Observation(ctx, subjectKindImportCandidate, member.Host, scanProfileImportCheck)
+		if err != nil {
+			s.l.WithField("host", member.Host).WithError(err).Warn("failed to read a member's backup host facts for the import report")
+			continue
+		}
+		if len(facts) > 0 {
+			factsByHost[member.Host] = facts
+		}
+	}
+	return factsByHost
 }
 
 // importReportMember maps a sealed member plan to the report's wire form: the discovered topology and

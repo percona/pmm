@@ -179,12 +179,16 @@ func (r *inventoryScanRequester) importSubjects(operationID string) ([]scanSubje
 	return subjects, nil
 }
 
-// RequestClusterScan asks om_inventory for a scan of one cluster's members, as the scheduler does on
-// the settings cadence; the key folds repeat requests in the same window into one fulfilment.
-func (r *inventoryScanRequester) RequestClusterScan(ctx context.Context, clusterID, profile, idempotencyKey string) error {
+// RequestClusterScan asks om_inventory for a scan of one cluster's members, keyed so repeats in a
+// window fold into one; a non-empty pbmReader adds a cluster subject read through that member.
+func (r *inventoryScanRequester) RequestClusterScan(ctx context.Context, clusterID, profile, idempotencyKey, pbmReader string) error {
 	subjects, err := r.memberSubjects(clusterID)
 	if err != nil {
 		return err
+	}
+	if pbmReader != "" {
+		cluster := scanSubject{SubjectKind: subjectKindCluster, SubjectKey: clusterID, Host: pbmReader}
+		subjects = append([]scanSubject{cluster}, subjects...)
 	}
 	return r.post(ctx, scanRequest{
 		Profile: profile, IdempotencyKey: idempotencyKey, ClusterID: clusterID, Subjects: subjects,

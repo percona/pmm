@@ -14,6 +14,7 @@ import (
 	"github.com/go-openapi/runtime"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/swag"
+	"github.com/go-openapi/validate"
 )
 
 // GetImportReportReader is a Reader for the GetImportReport structure.
@@ -546,6 +547,10 @@ type GetImportReportOKBodyReport struct {
 
 	// Each member PMM discovered in the replica set.
 	Members []*GetImportReportOKBodyReportMembersItems0 `json:"members"`
+
+	// Advisory lines about the replica set's backup readiness from the members' backup-agent host
+	// facts, advisory only and never blocking the import.
+	PbmAdvisories []string `json:"pbm_advisories"`
 }
 
 // Validate validates this get import report OK body report
@@ -676,10 +681,105 @@ type GetImportReportOKBodyReportMembersItems0 struct {
 
 	// PMM's service id for the member, when the scan resolved one.
 	ServiceID *string `json:"service_id,omitempty"`
+
+	// AgentElevation is how a host's pmm-agent can become root to manage MongoDB, as the
+	// capability probe measured it. Only ROOT and SUDO_ALL can; the rest cannot, and
+	// UNSPECIFIED is a node whose elevation has not been measured yet.
+	//
+	//  - AGENT_ELEVATION_ROOT: The agent already runs as root.
+	//  - AGENT_ELEVATION_SUDO_ALL: The agent may sudo any command without a password.
+	//  - AGENT_ELEVATION_SUDO_LIMITED: The agent may sudo only specific commands, which is not the access Operations needs.
+	//  - AGENT_ELEVATION_NO_NEW_PRIVILEGES: The agent runs under NoNewPrivileges, so nothing it runs can gain root.
+	//  - AGENT_ELEVATION_NONE: No elevation path exists.
+	// Enum: ["AGENT_ELEVATION_UNSPECIFIED","AGENT_ELEVATION_ROOT","AGENT_ELEVATION_SUDO_ALL","AGENT_ELEVATION_SUDO_LIMITED","AGENT_ELEVATION_NO_NEW_PRIVILEGES","AGENT_ELEVATION_NONE"]
+	AgentElevation *string `json:"agent_elevation,omitempty"`
+
+	// The OS user the member host's pmm-agent runs as, when measured -- the user a sudoers grant names.
+	AgentUser *string `json:"agent_user,omitempty"`
+
+	// Whether a backup agent (Percona Backup for MongoDB) is installed on this member's host.
+	PbmInstalled bool `json:"pbm_installed,omitempty"`
+
+	// The backup-agent package version on this member's host, when the scan saw one.
+	PbmPackageVersion *string `json:"pbm_package_version,omitempty"`
+
+	// The backup-agent unit's active state on this member's host (e.g. "active"), when the scan saw it.
+	PbmUnitActive *string `json:"pbm_unit_active,omitempty"`
+
+	// Whether the member's backup-agent connection string is on the agent's command line, where any
+	// failure that prints the command could expose it.
+	PbmURIOnCommandLine bool `json:"pbm_uri_on_command_line,omitempty"`
+
+	// Whether the member's backup-agent connection string names a database in its path, which narrows
+	// what a restore can reach.
+	PbmURINamesDatabase *bool `json:"pbm_uri_names_database,omitempty"`
 }
 
 // Validate validates this get import report OK body report members items0
 func (o *GetImportReportOKBodyReportMembersItems0) Validate(formats strfmt.Registry) error {
+	var res []error
+
+	if err := o.validateAgentElevation(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if len(res) > 0 {
+		return errors.CompositeValidationError(res...)
+	}
+	return nil
+}
+
+var getImportReportOkBodyReportMembersItems0TypeAgentElevationPropEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["AGENT_ELEVATION_UNSPECIFIED","AGENT_ELEVATION_ROOT","AGENT_ELEVATION_SUDO_ALL","AGENT_ELEVATION_SUDO_LIMITED","AGENT_ELEVATION_NO_NEW_PRIVILEGES","AGENT_ELEVATION_NONE"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		getImportReportOkBodyReportMembersItems0TypeAgentElevationPropEnum = append(getImportReportOkBodyReportMembersItems0TypeAgentElevationPropEnum, v)
+	}
+}
+
+const (
+
+	// GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONUNSPECIFIED captures enum value "AGENT_ELEVATION_UNSPECIFIED"
+	GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONUNSPECIFIED string = "AGENT_ELEVATION_UNSPECIFIED"
+
+	// GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONROOT captures enum value "AGENT_ELEVATION_ROOT"
+	GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONROOT string = "AGENT_ELEVATION_ROOT"
+
+	// GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONSUDOALL captures enum value "AGENT_ELEVATION_SUDO_ALL"
+	GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONSUDOALL string = "AGENT_ELEVATION_SUDO_ALL"
+
+	// GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONSUDOLIMITED captures enum value "AGENT_ELEVATION_SUDO_LIMITED"
+	GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONSUDOLIMITED string = "AGENT_ELEVATION_SUDO_LIMITED"
+
+	// GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONNONEWPRIVILEGES captures enum value "AGENT_ELEVATION_NO_NEW_PRIVILEGES"
+	GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONNONEWPRIVILEGES string = "AGENT_ELEVATION_NO_NEW_PRIVILEGES"
+
+	// GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONNONE captures enum value "AGENT_ELEVATION_NONE"
+	GetImportReportOKBodyReportMembersItems0AgentElevationAGENTELEVATIONNONE string = "AGENT_ELEVATION_NONE"
+)
+
+// prop value enum
+func (o *GetImportReportOKBodyReportMembersItems0) validateAgentElevationEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, getImportReportOkBodyReportMembersItems0TypeAgentElevationPropEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *GetImportReportOKBodyReportMembersItems0) validateAgentElevation(formats strfmt.Registry) error {
+	if swag.IsZero(o.AgentElevation) { // not required
+		return nil
+	}
+
+	// value enum
+	if err := o.validateAgentElevationEnum("agent_elevation", "body", *o.AgentElevation); err != nil {
+		return err
+	}
+
 	return nil
 }
 

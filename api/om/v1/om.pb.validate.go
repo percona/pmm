@@ -124,7 +124,6 @@ func (m *TopologyService) validate(all bool) error {
 	}
 
 	if m.ObservedAt != nil {
-
 		if all {
 			switch v := interface{}(m.GetObservedAt()).(type) {
 			case interface{ ValidateAll() error }:
@@ -153,11 +152,9 @@ func (m *TopologyService) validate(all bool) error {
 				}
 			}
 		}
-
 	}
 
 	if m.LastUpAt != nil {
-
 		if all {
 			switch v := interface{}(m.GetLastUpAt()).(type) {
 			case interface{ ValidateAll() error }:
@@ -186,7 +183,6 @@ func (m *TopologyService) validate(all bool) error {
 				}
 			}
 		}
-
 	}
 
 	if len(errors) > 0 {
@@ -332,6 +328,10 @@ func (m *Cluster) validate(all bool) error {
 
 	if m.Name != nil {
 		// no validation rules for Name
+	}
+
+	if m.OmClusterId != nil {
+		// no validation rules for OmClusterId
 	}
 
 	if len(errors) > 0 {
@@ -6798,7 +6798,6 @@ func (m *TriggerHostBootstrapRequest) validate(all bool) error {
 	}
 
 	if m.GetAdminPassword() != "" {
-
 		if l := utf8.RuneCountInString(m.GetAdminPassword()); l < 8 || l > 128 {
 			err := TriggerHostBootstrapRequestValidationError{
 				field:  "AdminPassword",
@@ -6809,7 +6808,6 @@ func (m *TriggerHostBootstrapRequest) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
-
 	}
 
 	// no validation rules for ProjectId
@@ -6934,7 +6932,6 @@ func (m *BootstrapMemberConfig) validate(all bool) error {
 	// no validation rules for DelaySecs
 
 	if m.Priority != nil {
-
 		if m.GetPriority() > 1000 {
 			err := BootstrapMemberConfigValidationError{
 				field:  "Priority",
@@ -6945,7 +6942,6 @@ func (m *BootstrapMemberConfig) validate(all bool) error {
 			}
 			errors = append(errors, err)
 		}
-
 	}
 
 	if m.Votes != nil {
@@ -9024,6 +9020,10 @@ func (m *ImportReportMember) validate(all bool) error {
 
 	// no validation rules for AgentElevation
 
+	// no validation rules for PbmInstalled
+
+	// no validation rules for PbmUriOnCommandLine
+
 	if m.NodeId != nil {
 		// no validation rules for NodeId
 	}
@@ -9034,6 +9034,18 @@ func (m *ImportReportMember) validate(all bool) error {
 
 	if m.AgentUser != nil {
 		// no validation rules for AgentUser
+	}
+
+	if m.PbmPackageVersion != nil {
+		// no validation rules for PbmPackageVersion
+	}
+
+	if m.PbmUnitActive != nil {
+		// no validation rules for PbmUnitActive
+	}
+
+	if m.PbmUriNamesDatabase != nil {
+		// no validation rules for PbmUriNamesDatabase
 	}
 
 	if len(errors) > 0 {
@@ -9115,6 +9127,1131 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = ImportReportMemberValidationError{}
+
+// Validate checks the field values on PbmSummary with the rules defined in the
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *PbmSummary) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on PbmSummary with the rules defined in
+// the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in PbmSummaryMultiError, or
+// nil if none found.
+func (m *PbmSummary) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *PbmSummary) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for ClusterId
+
+	// no validation rules for State
+
+	// no validation rules for Reason
+
+	// no validation rules for StorageType
+
+	for idx, item := range m.GetAgents() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  fmt.Sprintf("Agents[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  fmt.Sprintf("Agents[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PbmSummaryValidationError{
+					field:  fmt.Sprintf("Agents[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if all {
+		switch v := interface{}(m.GetRunning()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PbmSummaryValidationError{
+					field:  "Running",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PbmSummaryValidationError{
+					field:  "Running",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetRunning()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PbmSummaryValidationError{
+				field:  "Running",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetPitr()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PbmSummaryValidationError{
+					field:  "Pitr",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PbmSummaryValidationError{
+					field:  "Pitr",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetPitr()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PbmSummaryValidationError{
+				field:  "Pitr",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetLastBackup()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PbmSummaryValidationError{
+					field:  "LastBackup",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PbmSummaryValidationError{
+					field:  "LastBackup",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetLastBackup()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PbmSummaryValidationError{
+				field:  "LastBackup",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for BackupCount
+
+	// no validation rules for Stale
+
+	for idx, item := range m.GetMembers() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  fmt.Sprintf("Members[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  fmt.Sprintf("Members[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PbmSummaryValidationError{
+					field:  fmt.Sprintf("Members[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if m.ReadAt != nil {
+		if all {
+			switch v := interface{}(m.GetReadAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "ReadAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "ReadAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetReadAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PbmSummaryValidationError{
+					field:  "ReadAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if m.AttemptedAt != nil {
+		if all {
+			switch v := interface{}(m.GetAttemptedAt()).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "AttemptedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PbmSummaryValidationError{
+						field:  "AttemptedAt",
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(m.GetAttemptedAt()).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PbmSummaryValidationError{
+					field:  "AttemptedAt",
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return PbmSummaryMultiError(errors)
+	}
+
+	return nil
+}
+
+// PbmSummaryMultiError is an error wrapping multiple validation errors
+// returned by PbmSummary.ValidateAll() if the designated constraints aren't met.
+type PbmSummaryMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m PbmSummaryMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m PbmSummaryMultiError) AllErrors() []error { return m }
+
+// PbmSummaryValidationError is the validation error returned by
+// PbmSummary.Validate if the designated constraints aren't met.
+type PbmSummaryValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e PbmSummaryValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e PbmSummaryValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e PbmSummaryValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e PbmSummaryValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e PbmSummaryValidationError) ErrorName() string { return "PbmSummaryValidationError" }
+
+// Error satisfies the builtin error interface
+func (e PbmSummaryValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sPbmSummary.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = PbmSummaryValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = PbmSummaryValidationError{}
+
+// Validate checks the field values on PbmAgent with the rules defined in the
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *PbmAgent) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on PbmAgent with the rules defined in
+// the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in PbmAgentMultiError, or nil
+// if none found.
+func (m *PbmAgent) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *PbmAgent) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Host
+
+	// no validation rules for Version
+
+	// no validation rules for Role
+
+	// no validation rules for Ok
+
+	// no validation rules for StorageError
+
+	if len(errors) > 0 {
+		return PbmAgentMultiError(errors)
+	}
+
+	return nil
+}
+
+// PbmAgentMultiError is an error wrapping multiple validation errors returned
+// by PbmAgent.ValidateAll() if the designated constraints aren't met.
+type PbmAgentMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m PbmAgentMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m PbmAgentMultiError) AllErrors() []error { return m }
+
+// PbmAgentValidationError is the validation error returned by
+// PbmAgent.Validate if the designated constraints aren't met.
+type PbmAgentValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e PbmAgentValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e PbmAgentValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e PbmAgentValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e PbmAgentValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e PbmAgentValidationError) ErrorName() string { return "PbmAgentValidationError" }
+
+// Error satisfies the builtin error interface
+func (e PbmAgentValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sPbmAgent.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = PbmAgentValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = PbmAgentValidationError{}
+
+// Validate checks the field values on PbmRunningOp with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *PbmRunningOp) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on PbmRunningOp with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in PbmRunningOpMultiError, or
+// nil if none found.
+func (m *PbmRunningOp) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *PbmRunningOp) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Type
+
+	// no validation rules for Status
+
+	if len(errors) > 0 {
+		return PbmRunningOpMultiError(errors)
+	}
+
+	return nil
+}
+
+// PbmRunningOpMultiError is an error wrapping multiple validation errors
+// returned by PbmRunningOp.ValidateAll() if the designated constraints aren't met.
+type PbmRunningOpMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m PbmRunningOpMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m PbmRunningOpMultiError) AllErrors() []error { return m }
+
+// PbmRunningOpValidationError is the validation error returned by
+// PbmRunningOp.Validate if the designated constraints aren't met.
+type PbmRunningOpValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e PbmRunningOpValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e PbmRunningOpValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e PbmRunningOpValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e PbmRunningOpValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e PbmRunningOpValidationError) ErrorName() string { return "PbmRunningOpValidationError" }
+
+// Error satisfies the builtin error interface
+func (e PbmRunningOpValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sPbmRunningOp.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = PbmRunningOpValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = PbmRunningOpValidationError{}
+
+// Validate checks the field values on PbmPitr with the rules defined in the
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *PbmPitr) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on PbmPitr with the rules defined in the
+// proto definition for this message. If any rules are violated, the result is
+// a list of violation errors wrapped in PbmPitrMultiError, or nil if none found.
+func (m *PbmPitr) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *PbmPitr) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Configured
+
+	// no validation rules for Running
+
+	if len(errors) > 0 {
+		return PbmPitrMultiError(errors)
+	}
+
+	return nil
+}
+
+// PbmPitrMultiError is an error wrapping multiple validation errors returned
+// by PbmPitr.ValidateAll() if the designated constraints aren't met.
+type PbmPitrMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m PbmPitrMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m PbmPitrMultiError) AllErrors() []error { return m }
+
+// PbmPitrValidationError is the validation error returned by PbmPitr.Validate
+// if the designated constraints aren't met.
+type PbmPitrValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e PbmPitrValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e PbmPitrValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e PbmPitrValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e PbmPitrValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e PbmPitrValidationError) ErrorName() string { return "PbmPitrValidationError" }
+
+// Error satisfies the builtin error interface
+func (e PbmPitrValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sPbmPitr.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = PbmPitrValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = PbmPitrValidationError{}
+
+// Validate checks the field values on PbmBackup with the rules defined in the
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *PbmBackup) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on PbmBackup with the rules defined in
+// the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in PbmBackupMultiError, or nil
+// if none found.
+func (m *PbmBackup) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *PbmBackup) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Name
+
+	// no validation rules for Type
+
+	// no validation rules for Status
+
+	if len(errors) > 0 {
+		return PbmBackupMultiError(errors)
+	}
+
+	return nil
+}
+
+// PbmBackupMultiError is an error wrapping multiple validation errors returned
+// by PbmBackup.ValidateAll() if the designated constraints aren't met.
+type PbmBackupMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m PbmBackupMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m PbmBackupMultiError) AllErrors() []error { return m }
+
+// PbmBackupValidationError is the validation error returned by
+// PbmBackup.Validate if the designated constraints aren't met.
+type PbmBackupValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e PbmBackupValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e PbmBackupValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e PbmBackupValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e PbmBackupValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e PbmBackupValidationError) ErrorName() string { return "PbmBackupValidationError" }
+
+// Error satisfies the builtin error interface
+func (e PbmBackupValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sPbmBackup.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = PbmBackupValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = PbmBackupValidationError{}
+
+// Validate checks the field values on PbmMemberHost with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *PbmMemberHost) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on PbmMemberHost with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in PbmMemberHostMultiError, or
+// nil if none found.
+func (m *PbmMemberHost) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *PbmMemberHost) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for MemberId
+
+	// no validation rules for Host
+
+	// no validation rules for Installed
+
+	// no validation rules for UriOnCommandLine
+
+	// no validation rules for Seen
+
+	if m.PackageVersion != nil {
+		// no validation rules for PackageVersion
+	}
+
+	if m.CliVersion != nil {
+		// no validation rules for CliVersion
+	}
+
+	if m.UnitActive != nil {
+		// no validation rules for UnitActive
+	}
+
+	if m.UnitRestarts != nil {
+		// no validation rules for UnitRestarts
+	}
+
+	if m.ReadReason != nil {
+		// no validation rules for ReadReason
+	}
+
+	if m.UriNamesDatabase != nil {
+		// no validation rules for UriNamesDatabase
+	}
+
+	if len(errors) > 0 {
+		return PbmMemberHostMultiError(errors)
+	}
+
+	return nil
+}
+
+// PbmMemberHostMultiError is an error wrapping multiple validation errors
+// returned by PbmMemberHost.ValidateAll() if the designated constraints
+// aren't met.
+type PbmMemberHostMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m PbmMemberHostMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m PbmMemberHostMultiError) AllErrors() []error { return m }
+
+// PbmMemberHostValidationError is the validation error returned by
+// PbmMemberHost.Validate if the designated constraints aren't met.
+type PbmMemberHostValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e PbmMemberHostValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e PbmMemberHostValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e PbmMemberHostValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e PbmMemberHostValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e PbmMemberHostValidationError) ErrorName() string { return "PbmMemberHostValidationError" }
+
+// Error satisfies the builtin error interface
+func (e PbmMemberHostValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sPbmMemberHost.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = PbmMemberHostValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = PbmMemberHostValidationError{}
+
+// Validate checks the field values on ListClusterPbmSummariesRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ListClusterPbmSummariesRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListClusterPbmSummariesRequest with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// ListClusterPbmSummariesRequestMultiError, or nil if none found.
+func (m *ListClusterPbmSummariesRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListClusterPbmSummariesRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if m.ClusterId != nil {
+		// no validation rules for ClusterId
+	}
+
+	if len(errors) > 0 {
+		return ListClusterPbmSummariesRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListClusterPbmSummariesRequestMultiError is an error wrapping multiple
+// validation errors returned by ListClusterPbmSummariesRequest.ValidateAll()
+// if the designated constraints aren't met.
+type ListClusterPbmSummariesRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListClusterPbmSummariesRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListClusterPbmSummariesRequestMultiError) AllErrors() []error { return m }
+
+// ListClusterPbmSummariesRequestValidationError is the validation error
+// returned by ListClusterPbmSummariesRequest.Validate if the designated
+// constraints aren't met.
+type ListClusterPbmSummariesRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListClusterPbmSummariesRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListClusterPbmSummariesRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListClusterPbmSummariesRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListClusterPbmSummariesRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListClusterPbmSummariesRequestValidationError) ErrorName() string {
+	return "ListClusterPbmSummariesRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListClusterPbmSummariesRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListClusterPbmSummariesRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListClusterPbmSummariesRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListClusterPbmSummariesRequestValidationError{}
+
+// Validate checks the field values on ListClusterPbmSummariesResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ListClusterPbmSummariesResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListClusterPbmSummariesResponse with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// ListClusterPbmSummariesResponseMultiError, or nil if none found.
+func (m *ListClusterPbmSummariesResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListClusterPbmSummariesResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetSummaries() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListClusterPbmSummariesResponseValidationError{
+						field:  fmt.Sprintf("Summaries[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListClusterPbmSummariesResponseValidationError{
+						field:  fmt.Sprintf("Summaries[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ListClusterPbmSummariesResponseValidationError{
+					field:  fmt.Sprintf("Summaries[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return ListClusterPbmSummariesResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListClusterPbmSummariesResponseMultiError is an error wrapping multiple
+// validation errors returned by ListClusterPbmSummariesResponse.ValidateAll()
+// if the designated constraints aren't met.
+type ListClusterPbmSummariesResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListClusterPbmSummariesResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListClusterPbmSummariesResponseMultiError) AllErrors() []error { return m }
+
+// ListClusterPbmSummariesResponseValidationError is the validation error
+// returned by ListClusterPbmSummariesResponse.Validate if the designated
+// constraints aren't met.
+type ListClusterPbmSummariesResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListClusterPbmSummariesResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListClusterPbmSummariesResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListClusterPbmSummariesResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListClusterPbmSummariesResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListClusterPbmSummariesResponseValidationError) ErrorName() string {
+	return "ListClusterPbmSummariesResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListClusterPbmSummariesResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListClusterPbmSummariesResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListClusterPbmSummariesResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListClusterPbmSummariesResponseValidationError{}
 
 // Validate checks the field values on BootstrapStep with the rules defined in
 // the proto definition for this message. If any rules are violated, the first
@@ -9677,7 +10814,6 @@ func (m *GetBootstrapRunResponse) validate(all bool) error {
 	}
 
 	if m.FinishedAt != nil {
-
 		if all {
 			switch v := interface{}(m.GetFinishedAt()).(type) {
 			case interface{ ValidateAll() error }:
@@ -9706,7 +10842,6 @@ func (m *GetBootstrapRunResponse) validate(all bool) error {
 				}
 			}
 		}
-
 	}
 
 	if m.Environment != nil {

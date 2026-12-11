@@ -18,6 +18,7 @@ package om
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/sirupsen/logrus"
@@ -31,7 +32,7 @@ const defaultScanInterval = 30 * time.Second
 
 // clusterScanRequester requests a scan of one managed cluster; inventoryScanRequester implements it.
 type clusterScanRequester interface {
-	RequestClusterScan(ctx context.Context, clusterID, profile, idempotencyKey string) error
+	RequestClusterScan(ctx context.Context, clusterID, profile, idempotencyKey, pbmReader string) error
 }
 
 // metricsFactReader reads the current exporter-metric facts for services, keyed by service id, so the
@@ -50,11 +51,16 @@ type ScanScheduler struct {
 	interval time.Duration
 	reader   factObservationReader
 	metrics  metricsFactReader
+
+	// pbmReserved throttles cluster backup reads per cluster, so a failed read is retried no sooner
+	// than the next pbmReadInterval; guarded by pbmReservedMu.
+	pbmReserved   map[string]time.Time
+	pbmReservedMu sync.Mutex
 }
 
 // NewScanScheduler builds a scheduler that requests managed scans on a default thirty-second cadence.
 func NewScanScheduler(db *reform.DB, l *logrus.Entry, scans clusterScanRequester) *ScanScheduler {
-	return &ScanScheduler{db: db, l: l, scans: scans, interval: defaultScanInterval}
+	return &ScanScheduler{db: db, l: l, scans: scans, interval: defaultScanInterval, pbmReserved: map[string]time.Time{}}
 }
 
 // WithLeader gates ticks on an HA leadership check; without one the scheduler treats itself as leader.
@@ -114,13 +120,110 @@ func (s *ScanScheduler) Tick(ctx context.Context) {
 			return
 		}
 		key := fmt.Sprintf("%s:%s:%d", clusterID, scanProfileManaged, window)
-		err := s.scans.RequestClusterScan(ctx, clusterID, scanProfileManaged, key)
+		pbmReader := s.pbmReaderFor(ctx, clusterID)
+		err := s.scans.RequestClusterScan(ctx, clusterID, scanProfileManaged, key, pbmReader)
 		if err != nil {
+			if pbmReader != "" {
+				s.releaseReservation(clusterID)
+			}
 			s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to request managed scan")
 		}
 	}
+	s.pruneReservations(clusterIDs)
 	s.reconcileAcceptedStates(ctx)
 	s.reconcileMemberArbiters(ctx)
+}
+
+// pbmReaderFor picks a member to read a cluster's backup state through, or "" when no read is due or no
+// member is eligible; a chosen reader reserves the cluster for the next pbmReadInterval.
+func (s *ScanScheduler) pbmReaderFor(ctx context.Context, clusterID string) string {
+	if s.reader == nil {
+		return ""
+	}
+	s.pbmReservedMu.Lock()
+	last, reserved := s.pbmReserved[clusterID]
+	due := !reserved || time.Since(last) >= pbmReadInterval
+	s.pbmReservedMu.Unlock()
+	if !due {
+		return ""
+	}
+	reader := s.choosePbmReader(ctx, clusterID)
+	if reader == "" {
+		return ""
+	}
+	s.pbmReservedMu.Lock()
+	s.pbmReserved[clusterID] = time.Now()
+	s.pbmReservedMu.Unlock()
+	return reader
+}
+
+// releaseReservation drops a cluster's backup-read reservation, so a failed scan request retries the
+// read on the next tick instead of waiting out the interval.
+func (s *ScanScheduler) releaseReservation(clusterID string) {
+	s.pbmReservedMu.Lock()
+	delete(s.pbmReserved, clusterID)
+	s.pbmReservedMu.Unlock()
+}
+
+// pruneReservations drops backup-read reservations for unmanaged clusters, so a long-lived
+// leader does not accumulate entries for clusters dropped from the managed set.
+func (s *ScanScheduler) pruneReservations(clusterIDs []string) {
+	managed := make(map[string]struct{}, len(clusterIDs))
+	for _, clusterID := range clusterIDs {
+		managed[clusterID] = struct{}{}
+	}
+	s.pbmReservedMu.Lock()
+	defer s.pbmReservedMu.Unlock()
+	for clusterID := range s.pbmReserved {
+		if _, ok := managed[clusterID]; !ok {
+			delete(s.pbmReserved, clusterID)
+		}
+	}
+}
+
+// choosePbmReader returns an eligible member's host to read the cluster's backup state through: a
+// data-bearing member whose last facts show the agent installed and a connection string resolvable.
+func (s *ScanScheduler) choosePbmReader(ctx context.Context, clusterID string) string {
+	rows, err := s.db.SelectAllFrom(models.OmClusterMemberTable, "WHERE cluster_id = $1 AND removed_at IS NULL ORDER BY id", clusterID)
+	if err != nil {
+		s.l.WithField("cluster_id", clusterID).WithError(err).Warn("failed to read members to choose a backup reader")
+		return ""
+	}
+	eligible := make([]string, 0, len(rows))
+	for _, row := range rows {
+		member := row.(*models.OmClusterMember) //nolint:forcetypeassert
+		if member.IsArbiter || member.ServiceID == nil {
+			continue
+		}
+		facts, _, obsErr := s.reader.Observation(ctx, subjectKindMember, member.ID, scanProfileManaged)
+		if obsErr != nil || len(facts) == 0 {
+			continue
+		}
+		if !factBool(facts, factPbmHostInstalled) || factString(facts, factPbmHostReadReason) != "" {
+			continue
+		}
+		eligible = append(eligible, member.Host)
+	}
+	if len(eligible) == 0 {
+		return ""
+	}
+	return s.rotatePbmReader(ctx, clusterID, eligible)
+}
+
+// rotatePbmReader returns the first eligible member, or the one after the last reader when the last
+// read failed, so a repeatedly failing member yields to the next.
+func (s *ScanScheduler) rotatePbmReader(ctx context.Context, clusterID string, eligible []string) string {
+	clusterFacts, _, err := s.reader.Observation(ctx, subjectKindCluster, clusterID, scanProfileManaged)
+	if err != nil || factString(clusterFacts, factPbmClusterState) != pbmStateUnreadable {
+		return eligible[0]
+	}
+	lastReader := factString(clusterFacts, factPbmClusterReader)
+	for i, host := range eligible {
+		if host == lastReader {
+			return eligible[(i+1)%len(eligible)]
+		}
+	}
+	return eligible[0]
 }
 
 // reconcileMemberArbiters records each managed member's arbiter role from its managed-scan facts, so an
