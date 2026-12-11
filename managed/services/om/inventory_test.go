@@ -2470,6 +2470,7 @@ func TestInventoryConfig(t *testing.T) {
 		assert.Nil(t, timeout.Pattern)
 		stale := response.GetSettings()[1].GetConstraints()
 		assert.Nil(t, stale.GetGe())
+		require.NotNil(t, stale.GetGt())
 		assert.InDelta(t, 0.0, stale.GetGt().GetNumberValue(), 0.001)
 		assert.InDelta(t, 86400.0, stale.GetLe().GetNumberValue(), 0.001)
 		assert.Equal(t, int32(1), stale.GetMinLength())

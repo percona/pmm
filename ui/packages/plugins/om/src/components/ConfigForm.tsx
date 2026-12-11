@@ -125,7 +125,7 @@ const tightest = (
 function intRange(setting: OmInventorySetting): {
   min: number;
   max?: number;
-  appMin: boolean;
+  statesMin: boolean;
 } {
   const constraints = setting.constraints;
   const ge = asNumber(constraints?.ge);
@@ -142,20 +142,20 @@ function intRange(setting: OmInventorySetting): {
   return {
     min: lower ?? 1,
     max: upper,
-    appMin: ge !== undefined || (gt !== undefined && gt !== 0),
+    // A gt of 0 reads better as "greater than zero" than as "from 1".
+    statesMin: ge !== undefined || (gt !== undefined && gt !== 0),
   };
 }
 
 /** The rule an integer field states under its box. */
 function intHint(setting: OmInventorySetting): string {
-  const { min, max, appMin } = intRange(setting);
+  const { min, max, statesMin } = intRange(setting);
   if (max === undefined) {
     return min === 1
       ? 'A whole number greater than zero.'
       : `A whole number of at least ${min}.`;
   }
-  // With no lower bound from the app, or gt 0, "greater than zero" states the floor of 1.
-  return appMin
+  return statesMin
     ? `A whole number from ${min} to ${max}.`
     : `A whole number greater than zero, at most ${max}.`;
 }
