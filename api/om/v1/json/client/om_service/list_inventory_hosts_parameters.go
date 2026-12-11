@@ -60,17 +60,13 @@ ListInventoryHostsParams contains all the parameters to send to the API endpoint
 type ListInventoryHostsParams struct {
 	/* AutomationEligible.
 
-	     When set, return only hosts that are (or are not) automation_eligible. Applied
-	in pmm-managed, after executor's own filter: om_inventory has no notion of
-	pmm_agent_connected to filter on itself.
+	   When set, return only hosts that are (or are not) automation_eligible.
 	*/
 	AutomationEligible *bool
 
 	/* Executor.
 
-	     When set, return only hosts that do (or do not) have an executor to run a probe
-	on. Not a client name: the app filters on whether one is matched at all, and
-	"which machines can nothing be dispatched to" is the question worth asking.
+	   When set, return only hosts that do (or do not) have an executor to run a probe on.
 	*/
 	Executor *bool
 
@@ -82,8 +78,7 @@ type ListInventoryHostsParams struct {
 
 	/* HasService.
 
-	     When set, return only hosts that do (or do not) carry a registered service.
-	Unset returns both, which is the ordinary listing.
+	   When set, return only hosts that do (or do not) carry a registered service; unset returns both.
 	*/
 	HasService *bool
 

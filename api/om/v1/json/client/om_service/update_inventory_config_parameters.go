@@ -59,21 +59,8 @@ UpdateInventoryConfigParams contains all the parameters to send to the API endpo
 type UpdateInventoryConfigParams struct {
 	/* Values.
 
-	     The fields to change, as `{key: value}`.
-
-	A map of arbitrary JSON rather than named fields, because the app owns which
-	fields exist and what they are typed as; mirroring them here would mean a proto
-	change and a `make gen` every time it grows a setting. The app validates and
-	rejects the batch as a whole.
-
-	Bound to the HTTP body directly (`body: "values"`, not `body: "*"`), so the request
-	this endpoint takes is the same object it forwards. The alternative wraps it as
-	`{"values": {...}}`, which would make the proxy's shape differ from the shape of the
-	thing being proxied for no gain to anyone reading either.
-
-	A `Struct` carries no field rules, so "name at least one field" is enforced in the
-	handler rather than declared here -- the only precondition on this surface that a
-	generated validator does not express.
+	     The fields to change as `{key: value}`, the whole request body: 1 to 100 fields nested at most
+	10 levels, ENABLED excluded; one invalid field rejects the batch.
 	*/
 	Values any
 

@@ -418,11 +418,7 @@ GetInventoryRunOKBody GetInventoryRunResponse returns one refresh, with the rows
 swagger:model GetInventoryRunOKBody
 */
 type GetInventoryRunOKBody struct {
-	// What it attempted, one entry per entity.
-	//
-	// Only on the detail response, never on the list: a refresh of a real estate has a
-	// row per service, and a history of twenty-five would carry the lot to render a
-	// page that shows one at a time.
+	// What it attempted, one entry per host, returned only by GetInventoryRun.
 	Entities []*GetInventoryRunOKBodyEntitiesItems0 `json:"entities"`
 
 	// run
@@ -587,20 +583,8 @@ func (o *GetInventoryRunOKBody) UnmarshalBinary(b []byte) error {
 }
 
 /*
-GetInventoryRunOKBodyEntitiesItems0 InventoryRunEntity is one host a refresh attempted, and what came of it.
-//
-// Host-oriented, because a refresh attempts hosts. A flat list of services - which
-// this was - cannot show a machine carrying a PMM client and no database, however
-// many times it is probed, and that machine is the case OM most exists to describe:
-// it is where a database can be installed.
-//
-// One dispatch covers every service on a host, so the host owns the timing and the
-// failure and its services carry only what is theirs. Previously the duration was
-// copied onto each service, which read as several measurements when it was one.
-//
-// Deliberately outcomes and not observations. What the probe *found* lives on the
-// estate, where it is upserted and stays current; a receipt that also carried the
-// attributes would be a second copy that goes stale the moment the next refresh runs.
+GetInventoryRunOKBodyEntitiesItems0 InventoryRunEntity is one host a refresh attempted and what came of it, without the attributes
+// the probe found.
 swagger:model GetInventoryRunOKBodyEntitiesItems0
 */
 type GetInventoryRunOKBodyEntitiesItems0 struct {
@@ -610,14 +594,10 @@ type GetInventoryRunOKBodyEntitiesItems0 struct {
 	// The node's registered name.
 	HostName *string `json:"host_name,omitempty"`
 
-	// The client its probe ran on. Unset when none matched.
+	// The client its probe ran on, unset when none matched.
 	ExecutorHost *string `json:"executor_host,omitempty"`
 
-	// ExecutorResolution is how a host was matched to the client its probe ran on.
-	//
-	// ORPHANED is why nothing ran, and it is not an error: a host with no executor is a fact
-	// about onboarding. NAME and ADDRESS record *which* of the two joins matched, because a
-	// host reachable only by address is a different estate problem from one matched by name.
+	// ExecutorResolution is how a host was matched to the client its probe ran on, or that it was not.
 	//
 	//  - EXECUTOR_RESOLUTION_NAME: Matched on the node's registered name.
 	//  - EXECUTOR_RESOLUTION_ADDRESS: Matched on the node's address.
@@ -625,8 +605,7 @@ type GetInventoryRunOKBodyEntitiesItems0 struct {
 	// Enum: ["EXECUTOR_RESOLUTION_UNSPECIFIED","EXECUTOR_RESOLUTION_NAME","EXECUTOR_RESOLUTION_ADDRESS","EXECUTOR_RESOLUTION_ORPHANED"]
 	Resolution *string `json:"resolution,omitempty"`
 
-	// Whether the *host* answered. A different question from whether its services did:
-	// a host with no database answers perfectly well and has no services at all.
+	// Whether the host itself answered, regardless of its services.
 	Answered bool `json:"answered,omitempty"`
 
 	// The host's wall clock, dispatch to collected output.
@@ -635,11 +614,10 @@ type GetInventoryRunOKBodyEntitiesItems0 struct {
 	// The host-level failure, when its probe failed.
 	Error *string `json:"error,omitempty"`
 
-	// The services on it. Empty is a meaningful answer, not a gap.
+	// The services PMM had registered on this host, as this refresh saw them; empty means none.
 	Services []*GetInventoryRunOKBodyEntitiesItems0ServicesItems0 `json:"services"`
 
-	// The task history id of the dispatch, so a reader can open the probe's own log.
-	// Unset when the dispatch never got one.
+	// The dispatch's task history ID, for opening the probe's log; unset when the dispatch got none.
 	TaskHistoryID *string `json:"task_history_id,omitempty"`
 }
 
@@ -805,7 +783,7 @@ type GetInventoryRunOKBodyEntitiesItems0ServicesItems0 struct {
 	// PMM's service ID, when OM could key one.
 	ServiceID *string `json:"service_id,omitempty"`
 
-	// Its name, so a reader is not left joining UUIDs by hand.
+	// The service's name.
 	ServiceName *string `json:"service_name,omitempty"`
 
 	// Whether the host returned a usable record for it.
@@ -851,26 +829,14 @@ type GetInventoryRunOKBodyRun struct {
 	// The run's ID.
 	RunID string `json:"run_id,omitempty"`
 
-	// RunStatus is how a run ended, for both kinds of run.
+	// RunStatus is how a topology collection run or an inventory refresh ended.
 	//
-	// Shared by the topology collection pass and the inventory refresh deliberately: the two
-	// runs differ in what they do, not in how they finish, and two identical enums would
-	// invite them to drift apart for no reason.
-	//
-	//  - RUN_STATUS_RUNNING: Still going. Not a terminal status.
+	//  - RUN_STATUS_RUNNING: Still going, which is not a terminal status.
 	//  - RUN_STATUS_SUCCESS: Everything it attempted answered.
-	//  - RUN_STATUS_PARTIAL: Some of it did. The counts say which. For an inventory refresh this is the common
-	// steady state rather than an alarm: a row routinely outlives the executor that served
-	// it.
-	//  - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.
-	//  - RUN_STATUS_SKIPPED: Refused before doing any work, because another refresh already held the hosts it
-	// would have covered. Neither a failure nor a success: it did nothing, deliberately,
-	// and it is recorded so a schedule cannot look like it fired and found nothing.
-	//
-	// Only an inventory refresh reaches this. The collection pass has a single-flight
-	// guard too, but a refusal there never reaches a run row at all -- the RPC answers
-	// Aborted (already running) or FailedPrecondition (not the HA leader) and nothing is
-	// recorded, so this status never applies to it.
+	//  - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
+	//  - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.
+	//  - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was
+	// switched off; only an inventory refresh reports it.
 	// Enum: ["RUN_STATUS_UNSPECIFIED","RUN_STATUS_RUNNING","RUN_STATUS_SUCCESS","RUN_STATUS_PARTIAL","RUN_STATUS_FAILED","RUN_STATUS_SKIPPED"]
 	Status *string `json:"status,omitempty"`
 
@@ -878,20 +844,17 @@ type GetInventoryRunOKBodyRun struct {
 	// Format: date-time
 	StartTime strfmt.DateTime `json:"start_time,omitempty"`
 
-	// When it stopped. Unset while it is still going.
+	// When it stopped, unset while it is still going.
 	// Format: date-time
 	EndTime strfmt.DateTime `json:"end_time,omitempty"`
 
-	// The hosts it was limited to. Empty means it refreshed the whole estate, which is
-	// what the scheduled sweep does.
+	// The hosts it was limited to, empty when it refreshed the whole estate.
 	Scope []string `json:"scope"`
 
 	// What went wrong, when something did.
 	Error *string `json:"error,omitempty"`
 
-	// The nodes this run failed to scan, sorted by name: the node's own scan failed, or
-	// a service on it did. What tells one run from the next, so the history can group
-	// runs that failed the same way and link each failure to its node.
+	// The nodes whose own scan or a service's scan failed in this run, sorted by name.
 	FailingNodes []*GetInventoryRunOKBodyRunFailingNodesItems0 `json:"failing_nodes"`
 
 	// counts
@@ -1156,29 +1119,22 @@ type GetInventoryRunOKBodyRunCounts struct {
 	// ...of which matched a host something could be run on.
 	ResolvedServices int32 `json:"resolved_services,omitempty"`
 
-	// ...of which did not. Not an error.
+	// ...of which did not, which is not an error.
 	OrphanedServices int32 `json:"orphaned_services,omitempty"`
 
 	// Services that answered a probe.
 	AnsweredServices int32 `json:"answered_services,omitempty"`
 
-	// Hosts in scope this run, service or no service.
-	//
-	// A refresh attempts hosts as well as the services on them, so counting only
-	// services makes a refresh of a host with no database read as "0 of 0" - which is
-	// exactly what a run that did nothing looks like, on the one kind of host OM most
-	// exists to describe.
+	// Hosts in scope this run, with or without services.
 	TotalHosts int32 `json:"total_hosts,omitempty"`
 
-	// ...of which had somewhere to run a probe. The gap is the estate nothing can be
-	// dispatched to, which is a fact about onboarding rather than a failed run.
+	// ...of which had an executor to run a probe on.
 	ProbeableHosts int32 `json:"probeable_hosts,omitempty"`
 
 	// Hosts that answered.
 	AnsweredHosts int32 `json:"answered_hosts,omitempty"`
 
-	// Hosts whose scan has come back, answered or not. Counted up while the run is
-	// still going, so a page can say how far it has got.
+	// Hosts whose scan has come back, answered or not, counted while the run is still going.
 	FinishedHosts int32 `json:"finished_hosts,omitempty"`
 }
 
@@ -1218,8 +1174,7 @@ type GetInventoryRunOKBodyRunFailingNodesItems0 struct {
 	// PMM's node ID.
 	NodeID string `json:"node_id,omitempty"`
 
-	// The node name, which is what the Nodes page is addressed by. Empty when the run
-	// recorded none.
+	// The node name, or the node ID when the run recorded no name.
 	Name string `json:"name,omitempty"`
 }
 

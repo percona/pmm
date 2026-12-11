@@ -523,26 +523,14 @@ type GetTopologyRunOKBodyRun struct {
 	// The run's ID, also the snapshot key.
 	RunID string `json:"run_id,omitempty"`
 
-	// RunStatus is how a run ended, for both kinds of run.
+	// RunStatus is how a topology collection run or an inventory refresh ended.
 	//
-	// Shared by the topology collection pass and the inventory refresh deliberately: the two
-	// runs differ in what they do, not in how they finish, and two identical enums would
-	// invite them to drift apart for no reason.
-	//
-	//  - RUN_STATUS_RUNNING: Still going. Not a terminal status.
+	//  - RUN_STATUS_RUNNING: Still going, which is not a terminal status.
 	//  - RUN_STATUS_SUCCESS: Everything it attempted answered.
-	//  - RUN_STATUS_PARTIAL: Some of it did. The counts say which. For an inventory refresh this is the common
-	// steady state rather than an alarm: a row routinely outlives the executor that served
-	// it.
-	//  - RUN_STATUS_FAILED: The run itself failed, as opposed to the things it was probing.
-	//  - RUN_STATUS_SKIPPED: Refused before doing any work, because another refresh already held the hosts it
-	// would have covered. Neither a failure nor a success: it did nothing, deliberately,
-	// and it is recorded so a schedule cannot look like it fired and found nothing.
-	//
-	// Only an inventory refresh reaches this. The collection pass has a single-flight
-	// guard too, but a refusal there never reaches a run row at all -- the RPC answers
-	// Aborted (already running) or FailedPrecondition (not the HA leader) and nothing is
-	// recorded, so this status never applies to it.
+	//  - RUN_STATUS_PARTIAL: Only some of what it attempted answered, as the counts show; usual for an inventory refresh.
+	//  - RUN_STATUS_FAILED: Nothing it attempted answered, or the run itself failed.
+	//  - RUN_STATUS_SKIPPED: Refused without doing any work, because another refresh held its hosts or scanning was
+	// switched off; only an inventory refresh reports it.
 	// Enum: ["RUN_STATUS_UNSPECIFIED","RUN_STATUS_RUNNING","RUN_STATUS_SUCCESS","RUN_STATUS_PARTIAL","RUN_STATUS_FAILED","RUN_STATUS_SKIPPED"]
 	Status *string `json:"status,omitempty"`
 
@@ -886,7 +874,7 @@ type GetTopologyRunOKBodyRunCounts struct {
 	// ...of which carried a service ID to join metrics on.
 	ResolvedServices int32 `json:"resolved_services,omitempty"`
 
-	// ...of which did not. Not an error.
+	// ...of which did not, which is not an error.
 	OrphanedServices int32 `json:"orphaned_services,omitempty"`
 
 	// Services metrics actually observed as reachable.
@@ -972,22 +960,13 @@ func (o *GetTopologyRunOKBodyRunErrorsItems0) UnmarshalBinary(b []byte) error {
 
 /*
 GetTopologyRunOKBodyRunSourcesItems0 SourceReport says how completely one collection source answered, and what it saw.
-//
-// Recorded per source so a thin document is legible rather than merely thin: a snapshot
-// assembled with metrics=ok and probe=failed is still correct about every version and
-// honest about reachability.
 swagger:model GetTopologyRunOKBodyRunSourcesItems0
 */
 type GetTopologyRunOKBodyRunSourcesItems0 struct {
-	// The source key, e.g. "inventory", "metrics" or "probe". An open set on purpose: a
-	// source is named by whatever produced it, so this stays a string where the statuses
-	// beside it are enums.
+	// The source key from an open set, e.g. "inventory", "metrics" or "probe".
 	Source string `json:"source,omitempty"`
 
 	// SourceStatus is how completely one collection source answered.
-	//
-	// Separate from RunStatus because it carries DISABLED, which a run cannot be: a source
-	// switched off in configuration is a deliberate state, not a degraded one.
 	//
 	//  - SOURCE_STATUS_OK: Answered everything asked of it.
 	//  - SOURCE_STATUS_PARTIAL: Answered some of it.
@@ -999,8 +978,7 @@ type GetTopologyRunOKBodyRunSourcesItems0 struct {
 	// How many facts it produced.
 	Facts int32 `json:"facts,omitempty"`
 
-	// Source-specific counters, rendered as strings so a source can report whatever it has
-	// without this contract naming every counter.
+	// Source-specific counters as strings; the keys vary by source.
 	Detail map[string]string `json:"detail,omitempty"`
 }
 

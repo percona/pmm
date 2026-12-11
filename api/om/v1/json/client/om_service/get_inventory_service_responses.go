@@ -516,18 +516,12 @@ func (o *GetInventoryServiceOKBody) UnmarshalBinary(b []byte) error {
 }
 
 /*
-GetInventoryServiceOKBodyService InventoryService is one MongoDB service OM has probed, or tried to.
-//
-// The typed fields are the ones a table sorts by; `observed` carries the whole
-// document besides. That split is deliberate: the app stores observations as JSON so
-// that collecting a new attribute is a payload change rather than a schema change, and
-// enumerating every attribute here would put that coupling straight back. A new
-// attribute appears in `observed` the day it is collected and is promoted to a field
-// of its own only when something wants to sort by it.
+GetInventoryServiceOKBodyService InventoryService is one MongoDB service PMM registered, as OM last observed it, kept until
+// forgotten, with the full observation in `observed`.
 swagger:model GetInventoryServiceOKBodyService
 */
 type GetInventoryServiceOKBodyService struct {
-	// PMM's service ID. The join key against the topology document.
+	// PMM's service ID, the join key against the topology document.
 	ServiceID string `json:"service_id,omitempty"`
 
 	// The node it runs on, as PMM's node ID.
@@ -542,9 +536,8 @@ type GetInventoryServiceOKBodyService struct {
 	// PRIMARY, SECONDARY, ARBITER, or unset.
 	Role *string `json:"role,omitempty"`
 
-	// The MongoDB binary installed on the node, which is not necessarily the one
-	// running. Divergence from running_version is the upgraded-but-not-restarted case,
-	// and no metric anywhere carries it.
+	// The installed MongoDB version, which differs from running_version after an upgrade without a
+	// restart.
 	InstalledVersion *string `json:"installed_version,omitempty"`
 
 	// The version the running server reports.
@@ -559,7 +552,7 @@ type GetInventoryServiceOKBodyService struct {
 	// What the last probe of this service concluded, in the payload's own words.
 	ProbeStatus *string `json:"probe_status,omitempty"`
 
-	// Whether a server was found running. Unset where no probe has looked.
+	// Whether a server was found running, unset where no probe has looked.
 	ServerRunning *bool `json:"server_running,omitempty"`
 
 	// How long it has been up, seconds.
@@ -669,13 +662,7 @@ func (o *GetInventoryServiceOKBodyService) UnmarshalBinary(b []byte) error {
 }
 
 /*
-GetInventoryServiceOKBodyServiceFreshness InventoryFreshness says how current the rest of a row is, and how it is failing.
-//
-// Carried on hosts and services alike because the estate is upserted rather than
-// rebuilt: a row keeps what it last reported, so every attribute is only meaningful
-// beside the time it was collected. `failing_since` is the *first* failure after the
-// last success, which is what makes "failing for three days" expressible rather than
-// only "failed a minute ago".
+GetInventoryServiceOKBodyServiceFreshness InventoryFreshness says how current a host or service row is, and since when it has been failing.
 swagger:model GetInventoryServiceOKBodyServiceFreshness
 */
 type GetInventoryServiceOKBodyServiceFreshness struct {
@@ -687,12 +674,11 @@ type GetInventoryServiceOKBodyServiceFreshness struct {
 	// Format: date-time
 	LastAttemptAt strfmt.DateTime `json:"last_attempt_at,omitempty"`
 
-	// When it last answered. Unset means it never has, which is different from having
-	// answered nothing.
+	// When it last answered, unset if it never has.
 	// Format: date-time
 	LastSuccessAt strfmt.DateTime `json:"last_success_at,omitempty"`
 
-	// The first failure after the last success. Unset means it is not failing.
+	// The first failure after the last success, unset when it is not failing.
 	// Format: date-time
 	FailingSince strfmt.DateTime `json:"failing_since,omitempty"`
 
@@ -702,17 +688,13 @@ type GetInventoryServiceOKBodyServiceFreshness struct {
 	// The most recent failure detail.
 	LastError *string `json:"last_error,omitempty"`
 
-	// What kind of failure last_error is, so a reader can be told what to do about it
-	// without parsing the message. Unset while healthy, and for a failure recorded
-	// before the code existed. One of: dispatch_rejected, not_started, timed_out,
-	// blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
-	// database_unreachable, database_auth_failed, database_error, unknown. A string
-	// rather than an enum so PMM Extensions can add a kind without a proto change;
-	// treat an unrecognised value as unknown.
+	// The kind of failure last_error is, unset while healthy: dispatch_rejected, not_started,
+	// timed_out, blocked, environment_setup_failed, scan_crashed, scan_lost, no_output,
+	// database_unreachable, database_auth_failed, database_error or unknown; treat any other value as
+	// unknown.
 	LastErrorCode *string `json:"last_error_code,omitempty"`
 
-	// The PMM Extensions scan run that last attempted this entity, so a page stating
-	// its failure can link to the run that produced it. Unset until a run has.
+	// The PMM Extensions scan run that last attempted this entity, unset until one has.
 	LastRunID *string `json:"last_run_id,omitempty"`
 }
 
