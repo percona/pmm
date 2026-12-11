@@ -16,12 +16,35 @@
 package models
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"gopkg.in/reform.v1"
 )
+
+// CreateOmCluster inserts a cluster under a project (default Default), locking the project row so a
+// concurrent delete cannot tombstone it between the liveness check and the insert.
+func CreateOmCluster(q *reform.Querier, cluster *OmCluster, projectID string) error {
+	if projectID == "" {
+		projectID = DefaultOmProjectID
+	}
+	var removedAt *time.Time
+	err := q.QueryRow("SELECT removed_at FROM om_projects WHERE id = $1 FOR KEY SHARE", projectID).Scan(&removedAt)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return NewInvalidArgumentError("project '%s' does not exist", projectID)
+		}
+		return err
+	}
+	if removedAt != nil {
+		return NewInvalidArgumentError("project '%s' is not a live project", projectID)
+	}
+	cluster.ProjectID = projectID
+	return q.Insert(cluster)
+}
 
 // ServiceCluster is the managed cluster a service belongs to, for an inventory read.
 type ServiceCluster struct {
