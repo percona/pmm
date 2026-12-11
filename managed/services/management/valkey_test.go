@@ -19,6 +19,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gopkg.in/reform.v1"
 	"gopkg.in/reform.v1/dialects/postgresql"
 
@@ -27,6 +29,15 @@ import (
 	"github.com/percona/pmm/managed/utils/testdb"
 	"github.com/percona/pmm/utils/logger"
 )
+
+func TestAddValkeySocketTLS(t *testing.T) {
+	s := &ManagementService{}
+	_, err := s.addValkey(t.Context(), &managementv1.AddValkeyServiceParams{
+		Socket: "/tmp/valkey.sock",
+		Tls:    true,
+	})
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+}
 
 func TestAddValkeyAgentPassword(t *testing.T) {
 	ctx := logger.Set(t.Context(), t.Name())

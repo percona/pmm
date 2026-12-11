@@ -18,6 +18,8 @@ package agents
 import (
 	"sort"
 
+	"github.com/AlekSi/pointer"
+
 	agentv1 "github.com/percona/pmm/api/agent/v1"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
 	"github.com/percona/pmm/managed/models"
@@ -67,7 +69,22 @@ func valkeyExporterConfig(node *models.Node, service *models.Service, exporter *
 	dsnParams := models.DSNParams{}
 	connectionTimeout := exporter.EffectiveDialTimeout()
 
-	args = append(args, "--redis.addr="+exporter.DSN(service, dsnParams, tdp, pmmAgentVersion))
+	addr := exporter.DSN(service, dsnParams, tdp, pmmAgentVersion)
+	// Env rather than --basic-auth-password keeps the password out of the process list.
+	env := []string{
+		"REDIS_EXPORTER_BASIC_AUTH_USERNAME=pmm",
+		"REDIS_EXPORTER_BASIC_AUTH_PASSWORD=" + exporter.GetAgentPassword(),
+	}
+	if socket := pointer.GetString(service.Socket); socket != "" {
+		// valkey_exporter dials a unix:// address as a bare path, so credentials go through its environment.
+		addr = "unix://" + socket
+		env = append(env,
+			"REDIS_USER="+exporter.Username.Reveal(),
+			"REDIS_PASSWORD="+exporter.Password.Reveal(),
+		)
+	}
+
+	args = append(args, "--redis.addr="+addr)
 	args = append(args, "--connection-timeout="+connectionTimeout.String())
 	// valkey_exporter parses flags with the stdlib flag package, which rejects --log.level
 	// and has no fatal level.
@@ -79,12 +96,8 @@ func valkeyExporterConfig(node *models.Node, service *models.Service, exporter *
 		TemplateLeftDelim:  tdp.Left,
 		TemplateRightDelim: tdp.Right,
 		Args:               args,
-		// Env rather than --basic-auth-password keeps the password out of the process list.
-		Env: []string{
-			"REDIS_EXPORTER_BASIC_AUTH_USERNAME=pmm",
-			"REDIS_EXPORTER_BASIC_AUTH_PASSWORD=" + exporter.GetAgentPassword(),
-		},
-		TextFiles: textFiles,
+		Env:                env,
+		TextFiles:          textFiles,
 	}
 	if redactMode != exposeSecrets {
 		res.RedactWords = redactWords(exporter)
