@@ -73,6 +73,8 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed the **Queued Operations** and **Reads & Writes** panels on the [MongoDB Router Summary](../reference/dashboards/dashboard-mongodb-router-summary.md) dashboard showing no data for mongos routers on MongoDB 8.1 and later. On these versions, the panels now show the operations queued and running at the router's normal-priority ingress admission queue.
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed MongoDB Advisors that failed or skipped their checks on 8.3, on 8.0 sharded clusters and on nodes with several MongoDB services. [**MongoDB Configuration Write ticket Check**](../advisors/checks/mongodb-non-default-runtime-write-tickets.md) no longer warns on default 8.3 settings, and **MongoDB Replication Lag** now shows the lag in seconds.
 
+- [PMM-15816](https://perconadev.atlassian.net/browse/PMM-15816): Fixed an issue where PMM Server failed to start when `PMM_DATA_RETENTION` was set in days, such as `30d`. You can now [set data retention](../install-pmm/install-pmm-server/deployment-options/docker/env_var.md) in days or hours, such as `30d` or `720h`.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
