@@ -1,14 +1,4 @@
 export const Messages = {
-  title: 'Data access',
-  intro:
-    'What agents read and changed in your databases, who they did it for, and whether a person approved it.',
-  tabs: {
-    actions: 'Actions',
-    approvals: 'Approvals',
-    roles: 'Database roles',
-    quality: 'SQL quality',
-    rca: 'Root cause',
-  },
   kind: { read: 'Read', write: 'Write', ddl: 'Schema change' },
   decision: {
     auto: 'Allowed',
@@ -18,17 +8,11 @@ export const Messages = {
     blocked: 'Blocked',
   },
   source: { 'pmm-tools': 'PMM tools', qan: 'seen in QAN' },
-  filters: {
-    agent: 'Agent',
-    allAgents: 'All agents',
-    kind: 'Kind',
-    allKinds: 'All kinds',
-  },
   totals: {
     reads: 'Reads',
     writes: 'Writes',
     ddl: 'Schema changes',
-    pending: 'Waiting for approval',
+    pending: 'To approve',
     rejected: 'Rejected',
   },
   actions: {
@@ -54,11 +38,9 @@ export const Messages = {
     noMatch: 'No action matches these filters',
   },
   roles: {
-    intro:
-      'Each agent’s database role: what it may do, what it actually did recently, and what to take away.',
     empty: 'No agent database roles to review',
     emptyHint:
-      'Roles appear here once an agent has a database role PMM can read. Add the role in Settings, Database access.',
+      'Roles appear here once an agent has a database role PMM can read. Add the role in Settings, AI agents, Database access for agents.',
     login: 'Can log in',
     noLogin: 'Cannot log in',
     superuser: 'Superuser',
@@ -80,7 +62,7 @@ export const Messages = {
       `PMM could not inspect this role: ${error}`,
     fixTitle: (role: string) => `Fix for ${role}`,
     fixIntro:
-      'PMM runs these statements as the admin user set in Settings, Database access. Only REVOKE and ALTER ROLE … NOLOGIN, NOSUPERUSER or NOBYPASSRLS are allowed.',
+      'PMM runs these statements as the admin user set in Settings, AI agents, Database access for agents. Only REVOKE and ALTER ROLE … NOLOGIN, NOSUPERUSER or NOBYPASSRLS are allowed.',
     apply: 'Apply',
     cancel: 'Cancel',
     applied: (n: number, role: string) =>

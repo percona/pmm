@@ -25,20 +25,28 @@ const SEVERITY_RANK = { critical: 0, warning: 1, info: 2 };
 
 export const AlertsPage: FC = () => {
   const [params, setParams] = useSearchParams();
-  const state = params.get('state') === 'all' ? 'all' : 'firing';
+  // "all" is the earlier name of the resolved view.
+  const view: 'firing' | 'resolved' = ['resolved', 'all'].includes(
+    params.get('state') ?? ''
+  )
+    ? 'resolved'
+    : 'firing';
   const { user } = useUser();
   const isAdmin = !!user?.isPMMAdmin;
-  const { data, isLoading, error } = useAlerts(state);
+  const { data, isLoading, error } = useAlerts(
+    view === 'firing' ? 'firing' : 'all'
+  );
   const { mutate, isPending } = useAckAlert();
-  // Firing first, then the newest.
-  const sorted = useMemo(
+  const rows = useMemo(
     () =>
-      [...(data ?? [])].sort(
-        (a, b) =>
-          Number(b.state === 'firing') - Number(a.state === 'firing') ||
-          b.startedAt - a.startedAt
-      ),
-    [data]
+      (data ?? [])
+        .filter((a) => a.state === view)
+        .sort((a, b) =>
+          view === 'firing'
+            ? b.startedAt - a.startedAt
+            : (b.resolvedAt ?? 0) - (a.resolvedAt ?? 0)
+        ),
+    [data, view]
   );
 
   const columns = useMemo<MRT_ColumnDef<AgentAlert>[]>(
@@ -206,29 +214,33 @@ export const AlertsPage: FC = () => {
           <ToggleButtonGroup
             size="small"
             exclusive
-            value={state}
+            value={view}
             onChange={(_, v: string | null) =>
               v &&
               setParams(v === 'firing' ? {} : { state: v }, { replace: true })
             }
             data-testid="ai-alerts-state"
           >
-            <ToggleButton value="firing" sx={{ px: 1.75 }}>
+            <ToggleButton
+              value="firing"
+              sx={{ px: 1.75 }}
+              data-testid="ai-alerts-firing"
+            >
               {Messages.firing}
             </ToggleButton>
             <ToggleButton
-              value="all"
+              value="resolved"
               sx={{ px: 1.75 }}
-              data-testid="ai-alerts-all"
+              data-testid="ai-alerts-resolved"
             >
-              {Messages.all}
+              {Messages.resolved}
             </ToggleButton>
           </ToggleButtonGroup>
           <Box sx={{ flex: 1 }} />
           {isAdmin ? (
             <Link
               component={RouterLink}
-              to={`${PMM_AI_SETTINGS_PATH}/alerts`}
+              to={`${PMM_AI_SETTINGS_PATH}#alerts`}
               variant="body2"
             >
               {Messages.thresholds}
@@ -241,7 +253,7 @@ export const AlertsPage: FC = () => {
         <Table
           tableName="ai-alerts"
           columns={columns}
-          data={sorted}
+          data={rows}
           getRowId={(a) => a.id}
           state={{ isLoading }}
           layoutMode="grid"
@@ -255,7 +267,11 @@ export const AlertsPage: FC = () => {
             <EmptyState
               size="small"
               illustration="nothing-found"
-              title={state === 'firing' ? Messages.emptyFiring : Messages.empty}
+              title={
+                view === 'firing'
+                  ? Messages.emptyFiring
+                  : Messages.emptyResolved
+              }
               description={Messages.emptyHint}
               data-testid="ai-alerts-empty"
             />

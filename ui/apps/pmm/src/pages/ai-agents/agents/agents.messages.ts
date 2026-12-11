@@ -1,7 +1,6 @@
 import { Shared } from '../shared/shared.messages';
 
 export const Messages = {
-  title: 'Agents',
   intro:
     'Every AI agent PMM sees. Governed agents use at least one door PMM controls: your LLM gateway or database access through PMM. Observed agents only send telemetry.',
   add: 'Add agent',
@@ -46,6 +45,7 @@ export const Messages = {
   neverSeen: 'not seen yet',
   sevenDays: 'Last 7 days',
   claim: 'Claim',
+  remove: 'Remove',
   claimFor: (name: string) => `Claim ${name}`,
   empty: {
     title: 'No AI agents yet',

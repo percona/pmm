@@ -20,7 +20,7 @@ import {
   useAgentAction,
   useGovernedAgents,
 } from 'hooks/api/useAiGovernance';
-import { aiAgentUrl, PMM_AI_DATA_PATH } from 'lib/constants';
+import { aiAgentUrl, PMM_AI_APPROVALS_PATH } from 'lib/constants';
 import { enqueueSnackbar } from 'notistack';
 import { type FC, type ReactNode, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
@@ -99,11 +99,7 @@ const DoorCard: FC<{
 
 const DatabaseLinks: FC<{ name: string }> = ({ name }) => (
   <Stack direction="row" sx={{ gap: 2 }}>
-    <Link
-      component={RouterLink}
-      to={`${PMM_AI_DATA_PATH}/approvals`}
-      variant="body2"
-    >
+    <Link component={RouterLink} to={PMM_AI_APPROVALS_PATH} variant="body2">
       {M.approvals}
     </Link>
     <Link

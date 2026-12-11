@@ -86,36 +86,6 @@ export interface AuditRow {
   detail: string;
 }
 
-export interface SqlScore {
-  ts: number;
-  agent: string;
-  tool: string;
-  promptVersion: string;
-  queryid: string;
-  /** 0 to 100. */
-  score: number;
-  reasons: string[];
-  meanMs: number;
-  calls: number;
-  query: string;
-}
-
-export interface RecallSample {
-  recallAt10: number;
-  efSearch: number | null;
-  indexPresent: boolean;
-  questions: number;
-  ts: number;
-}
-
-export interface EvalState {
-  sql: SqlScore[];
-  /** Null until the first recall sample. */
-  recall: RecallSample | null;
-  sqlEvalStatus: string;
-  recallEvalStatus: string;
-}
-
 export type IncidentStatus = 'ongoing' | 'resolved';
 export type RcaConfidence = 'high' | 'medium' | 'low';
 
@@ -169,18 +139,6 @@ export interface AgentRemoveResult extends AgentChangeResult {
 }
 
 export type AgentHarness = 'claude-code' | 'openai-sdk' | 'other';
-
-/** An agent PMM sees in its telemetry (traces, OTLP metrics, QAN tags) but does not govern. */
-export interface ObservedAgent {
-  name: string;
-  /** traces, metrics or qan */
-  sources: string[];
-  /** What the telemetry says it is: "Claude Code", "OpenTelemetry GenAI agent", ... */
-  kinds: string[];
-  events: number;
-  firstSeen: number;
-  lastSeen: number;
-}
 
 export interface NewAgent {
   name: string;

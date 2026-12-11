@@ -140,9 +140,18 @@ const IncidentDetails: FC<{ incident: Incident }> = ({ incident }) => {
   );
 };
 
-export const RcaTab: FC = () => {
+const involves = (incident: Incident, agent: string) =>
+  incident.affectedAgents.includes(agent) ||
+  incident.rootCause.entity === agent;
+
+/** Incidents and their likely root cause; on an agent's page, only the ones that involve it. */
+export const RcaTab: FC<{ agent?: string }> = ({ agent }) => {
   const [hours, setHours] = useState(DEFAULT_LOOKBACK_HOURS);
   const { data, error, isLoading, isFetching, refetch } = useIncidents(hours);
+  const incidents = useMemo(
+    () => (data?.incidents ?? []).filter((i) => !agent || involves(i, agent)),
+    [data, agent]
+  );
 
   const columns = useMemo<MRT_ColumnDef<Incident>[]>(
     () => [
@@ -218,15 +227,20 @@ export const RcaTab: FC = () => {
           />
         ),
       },
-      {
-        id: 'agents',
-        accessorFn: ({ affectedAgents }) => affectedAgents.join(', '),
-        header: Messages.rca.columns.agents,
-        size: 220,
-        grow: false,
-      },
+      ...(agent
+        ? []
+        : [
+            {
+              id: 'agents',
+              accessorFn: ({ affectedAgents }: Incident) =>
+                affectedAgents.join(', '),
+              header: Messages.rca.columns.agents,
+              size: 220,
+              grow: false,
+            },
+          ]),
     ],
-    []
+    [agent]
   );
 
   return (
@@ -269,7 +283,7 @@ export const RcaTab: FC = () => {
         state={{ isLoading, showProgressBars: isFetching && !isLoading }}
         tableName="ai-agents-incidents"
         columns={columns}
-        data={data?.incidents ?? []}
+        data={incidents}
         getRowId={({ id }) => id}
         noDataMessage={Messages.rca.empty(Messages.rca.hours(hours))}
         enableColumnActions={false}

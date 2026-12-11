@@ -4,13 +4,11 @@ import {
   adoptIdentity,
   blockAgent,
   decideApproval,
-  getEvalState,
   listApprovals,
   listAuditRows,
   listGovernedAgents,
   getHarnessOptions,
   getIncidents,
-  listObservedAgents,
   removeAgent,
   listIdentities,
   rejectIdentity,
@@ -29,7 +27,6 @@ export const AI_GOVERNANCE_REFETCH_INTERVAL = 10_000;
 export const AI_GOVERNANCE_KEYS = {
   agents: ['aiGovernance:listAgents'] as const,
   approvals: ['aiGovernance:listApprovals'] as const,
-  evals: ['aiGovernance:getEvals'] as const,
   allAudit: ['aiGovernance:listAudit'] as const,
   audit: (limit: number) => ['aiGovernance:listAudit', { limit }] as const,
   identities: ['aiGovernance:listIdentities'] as const,
@@ -46,13 +43,6 @@ export const useApprovals = () =>
   useQuery({
     queryKey: AI_GOVERNANCE_KEYS.approvals,
     queryFn: listApprovals,
-    refetchInterval: AI_GOVERNANCE_REFETCH_INTERVAL,
-  });
-
-export const useEvalState = () =>
-  useQuery({
-    queryKey: AI_GOVERNANCE_KEYS.evals,
-    queryFn: getEvalState,
     refetchInterval: AI_GOVERNANCE_REFETCH_INTERVAL,
   });
 
@@ -153,14 +143,6 @@ export const useIdentityDecision = () => {
       invalidate(AI_GOVERNANCE_KEYS.identities, AI_GOVERNANCE_KEYS.agents),
   });
 };
-
-// Discovery reads days of telemetry, so it refreshes less often than the tables.
-export const useObservedAgents = () =>
-  useQuery({
-    queryKey: ['aiGovernance:observed'],
-    queryFn: () => listObservedAgents(),
-    refetchInterval: 60_000,
-  });
 
 export const useHarnessOptions = () =>
   useQuery({

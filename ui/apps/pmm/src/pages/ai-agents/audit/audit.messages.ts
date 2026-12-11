@@ -1,9 +1,9 @@
 import { Shared } from '../shared/shared.messages';
 
 export const Messages = {
-  title: 'Audit',
+  title: 'Audit trail',
   intro:
-    'Every change to agents and every decision PMM made for them: who did it, when, and what happened.',
+    'What agents did with your data, and every change to agents and their settings: who, for whom, when, and what PMM decided.',
   ranges: Shared.ranges,
   filters: {
     agent: 'Agent',
@@ -17,7 +17,17 @@ export const Messages = {
   allAgents: 'All agents',
   export: { csv: 'Export CSV', json: 'Export JSON' },
   exportHelp: (range: string) =>
-    `Exports cover the ${range.toLowerCase()} and ignore the other filters.`,
+    `Exports hold the audit log of the ${range.toLowerCase()}: every change, and every call agents made to PMM’s database tools. SQL that only Query Analytics saw is not in the export, and the other filters do not apply.`,
+  trail: {
+    type: 'Show',
+    all: 'All',
+    data: 'Data',
+    changes: 'Changes',
+    person: 'Acting for / done by',
+    actingFor: (user: string) => `for ${user}`,
+    changesKpi: 'Changes',
+    statement: 'Statement',
+  },
   actions: {
     'mcp.call': 'Database tool call',
     approve: 'Request approved',
@@ -67,14 +77,15 @@ export const Messages = {
   },
   columns: {
     ts: 'Time',
-    who: 'Agent · done by',
+    who: 'Agent · for / by',
     action: 'Action',
-    result: 'Result',
+    result: 'Outcome',
     detail: 'Detail',
+    open: 'Open',
   },
   doneBy: (actor: string) => `by ${actor}`,
-  empty: 'No audit records yet',
+  empty: 'Nothing in the audit trail yet',
   emptyHint:
-    'Records appear when someone changes an agent or an agent asks PMM for access.',
+    'Records appear when agents read or change data through PMM or under a tag Query Analytics sees, and when someone changes an agent.',
   noMatch: 'No record matches these filters',
 };

@@ -30,11 +30,13 @@ export const PMM_AI_AGENT_RUNS_PATH = `${PMM_AI_AGENTS_PATH}/runs`;
 export const PMM_AI_INVENTORY_PATH = `${PMM_AI_AGENTS_PATH}/agents`;
 export const aiAgentUrl = (name: string) =>
   `${PMM_AI_INVENTORY_PATH}/${encodeURIComponent(name)}`;
-export const PMM_AI_DATA_PATH = `${PMM_AI_AGENTS_PATH}/data`;
+export const PMM_AI_APPROVALS_PATH = `${PMM_AI_AGENTS_PATH}/approvals`;
+export const PMM_AI_ROLES_PATH = `${PMM_AI_AGENTS_PATH}/roles`;
 export const PMM_AI_ALERTS_PATH = `${PMM_AI_AGENTS_PATH}/alerts`;
 export const PMM_AI_AUDIT_PATH = `${PMM_AI_AGENTS_PATH}/audit`;
-export const PMM_AI_SETTINGS_PATH = `${PMM_NEW_NAV_PATH}/configuration/ai-agents`;
-export const PMM_AI_LEGACY_SETTINGS_PATH = `${PMM_AI_AGENTS_PATH}/settings`;
+// AI agent settings are a tab of Settings; the content switch sits with the OTEL collector that strips content.
+export const PMM_AI_SETTINGS_PATH = `${PMM_NEW_NAV_PATH}/settings/ai-agents`;
+export const PMM_AI_CONTENT_SETTINGS_PATH = `${PMM_NEW_NAV_PATH}/settings/otel`;
 // Everything people read about agents lives in these Grafana dashboards, tagged ai-agents.
 export const AI_DASHBOARD_UIDS = {
   overview: 'ai-agents-overview',

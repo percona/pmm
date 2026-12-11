@@ -1,7 +1,7 @@
 import { Shared } from '../shared/shared.messages';
 
 export const Messages = {
-  back: 'Agents',
+  back: 'AI agents',
   notFound: (name: string) => `PMM does not know an agent named “${name}”.`,
   notFoundHint:
     'It may have been removed, or it has not sent telemetry in the last 7 days.',
@@ -32,6 +32,7 @@ export const Messages = {
     activity: 'Activity',
     controls: 'Controls',
     data: 'Data access',
+    rca: 'Root cause',
     identity: 'Identity',
   },
   activity: {

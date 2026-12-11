@@ -1,7 +1,6 @@
 import {
   blockAgent,
   decideApproval,
-  getEvalState,
   listGovernedAgents,
   getIncidents,
   removeAgent,
@@ -138,67 +137,6 @@ describe('aiGovernance API', () => {
       decidedAt: 200,
     });
     expect(post).toHaveBeenCalledWith('/approvals/3/approve');
-  });
-
-  it('has no recall sample until the service reports one', async () => {
-    get.mockResolvedValue({
-      data: {
-        sql: [],
-        recall: {},
-        status: { sql_eval: 'not run yet', recall_eval: 'not run yet' },
-      },
-    });
-
-    expect(await getEvalState()).toEqual({
-      sql: [],
-      recall: null,
-      sqlEvalStatus: 'not run yet',
-      recallEvalStatus: 'not run yet',
-    });
-  });
-
-  it('maps the SQL scores and the recall sample', async () => {
-    get.mockResolvedValue({
-      data: {
-        sql: [
-          {
-            ts: 10,
-            agent: 'sql-analyst',
-            tool: 'search_orders',
-            prompt_version: 'v1',
-            queryid: '42',
-            score: 85,
-            reasons: [],
-            mean_ms: 3.5,
-            calls: 4,
-            query: 'SELECT 1',
-          },
-        ],
-        recall: {
-          recall_at_10: 0.95,
-          ef_search: 40,
-          index_present: true,
-          questions: 20,
-          ts: 11,
-        },
-        status: { sql_eval: 'ok', recall_eval: 'ok' },
-      },
-    });
-
-    const state = await getEvalState();
-
-    expect(state.sql[0]).toMatchObject({
-      promptVersion: 'v1',
-      meanMs: 3.5,
-      score: 85,
-    });
-    expect(state.recall).toEqual({
-      recallAt10: 0.95,
-      efSearch: 40,
-      indexPresent: true,
-      questions: 20,
-      ts: 11,
-    });
   });
 
   it('reads the incidents of the given look-back in camelCase', async () => {
