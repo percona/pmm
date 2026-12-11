@@ -1,13 +1,12 @@
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
-import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import { alpha, useTheme } from '@mui/material/styles';
+import { useTheme } from '@mui/material/styles';
 import type { FC, ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 
@@ -103,78 +102,6 @@ export const KpiGrid: FC<{ children: ReactNode; min?: number }> = ({
     {children}
   </Box>
 );
-
-/** Names with a proportional bar and the value right-aligned. */
-export const BarList: FC<{
-  items: { name: ReactNode; key: string; value: number; label: string }[];
-  color?: string;
-  empty: string;
-  testId?: string;
-}> = ({ items, color, empty, testId }) => {
-  const theme = useTheme();
-  const max = Math.max(1, ...items.map((i) => i.value));
-  const fill = color ?? theme.palette.primary.main;
-
-  if (!items.length) {
-    return (
-      <Typography variant="body2" sx={{ color: 'text.secondary', py: 1 }}>
-        {empty}
-      </Typography>
-    );
-  }
-
-  return (
-    <Stack sx={{ gap: 1 }} data-testid={testId}>
-      {items.map((item) => (
-        <Box key={item.key}>
-          <Stack
-            direction="row"
-            sx={{ justifyContent: 'space-between', gap: 2 }}
-          >
-            <Typography
-              variant="body2"
-              sx={{
-                minWidth: 0,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {item.name}
-            </Typography>
-            <Typography
-              variant="body2"
-              sx={{
-                fontVariantNumeric: 'tabular-nums',
-                fontWeight: 600,
-                flexShrink: 0,
-              }}
-            >
-              {item.label}
-            </Typography>
-          </Stack>
-          <Box
-            sx={{
-              mt: 0.5,
-              height: 4,
-              borderRadius: 2,
-              bgcolor: alpha(theme.palette.text.primary, 0.08),
-            }}
-          >
-            <Box
-              sx={{
-                height: 4,
-                borderRadius: 2,
-                width: `${Math.max(2, (item.value / max) * 100)}%`,
-                bgcolor: alpha(fill, 0.75),
-              }}
-            />
-          </Box>
-        </Box>
-      ))}
-    </Stack>
-  );
-};
 
 export interface SimpleColumn<T> {
   key: string;

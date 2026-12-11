@@ -63,10 +63,9 @@ export const useAuditRows = (limit: number) =>
     refetchInterval: AI_GOVERNANCE_REFETCH_INTERVAL,
   });
 
-/** The control plane views of the same agents: the inventory, the overview and the data actions. */
+/** The control plane views of the same agents: the inventory and the data actions. */
 export const AGENT_VIEW_KEYS = {
   inventory: ['aiControlPlane:inventory'] as const,
-  overview: ['aiControlPlane:overview'] as const,
   dataActions: ['aiControlPlane:dataActions'] as const,
 };
 

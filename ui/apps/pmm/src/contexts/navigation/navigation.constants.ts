@@ -2,12 +2,11 @@ import {
   PMM_AI_ALERTS_PATH,
   PMM_AI_AUDIT_PATH,
   PMM_AI_AGENT_RUNS_PATH,
-  PMM_AI_DASHBOARDS_URL,
   PMM_AI_DATA_PATH,
   PMM_AI_INVENTORY_PATH,
-  PMM_AI_OVERVIEW_PATH,
   PMM_AI_SETTINGS_PATH,
-  PMM_AI_USAGE_PATH,
+  AI_DASHBOARD_UIDS,
+  aiDashboardUrl,
   PMM_ASSISTANT_CONFIG_PATH,
   PMM_ASSISTANT_PATH,
   PMM_LOGS_PATH,
@@ -28,6 +27,9 @@ import AccountCircleOutlined from '@mui/icons-material/AccountCircleOutlined';
 import AppsRounded from '@mui/icons-material/AppsRounded';
 import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
 import CodeOutlined from '@mui/icons-material/CodeOutlined';
+import DataObjectOutlined from '@mui/icons-material/DataObjectOutlined';
+import ForumOutlined from '@mui/icons-material/ForumOutlined';
+import ManageSearchOutlined from '@mui/icons-material/ManageSearchOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 import StorageOutlined from '@mui/icons-material/StorageOutlined';
@@ -553,12 +555,57 @@ const aiPage = (
   matches: [url, `${url}/*`],
 });
 
-export const NAV_AI_OVERVIEW = aiPage(
-  'ai-overview',
-  'Overview',
-  PMM_AI_OVERVIEW_PATH,
-  InsightsOutlined
+const aiDashboard = (
+  id: string,
+  text: string,
+  uid: (typeof AI_DASHBOARD_UIDS)[keyof typeof AI_DASHBOARD_UIDS],
+  icon: NavItem['icon']
+): NavItem => aiPage(id, text, aiDashboardUrl(uid), icon);
+
+export const NAV_AI_DASHBOARDS_HEADER: NavItem = {
+  id: 'ai-dashboards-header',
+  type: 'menu-text',
+  text: 'Dashboards',
+};
+export const NAV_AI_OVERVIEW: NavItem = {
+  ...aiDashboard(
+    'ai-overview',
+    'AI overview',
+    AI_DASHBOARD_UIDS.overview,
+    InsightsOutlined
+  ),
+  isDefault: true,
+};
+export const NAV_AI_DETAILS = aiDashboard(
+  'ai-agent-details',
+  'Agent details',
+  AI_DASHBOARD_UIDS.details,
+  ManageSearchOutlined
 );
+export const NAV_AI_CODING = aiDashboard(
+  'ai-coding-agents',
+  'Coding agents',
+  AI_DASHBOARD_UIDS.coding,
+  CodeOutlined
+);
+export const NAV_AI_MODEL_CALLS = aiDashboard(
+  'ai-model-calls',
+  'Model calls',
+  AI_DASHBOARD_UIDS.llm,
+  ForumOutlined
+);
+export const NAV_AI_SQL = aiDashboard(
+  'ai-agent-sql',
+  'Agent SQL',
+  AI_DASHBOARD_UIDS.sql,
+  DataObjectOutlined
+);
+
+export const NAV_AI_MANAGE_HEADER: NavItem = {
+  id: 'ai-manage-header',
+  type: 'menu-text',
+  text: 'Manage',
+};
 export const NAV_AI_AGENTS = aiPage(
   'ai-agents',
   'Agents',
@@ -583,12 +630,6 @@ export const NAV_AI_ALERTS = aiPage(
   PMM_AI_ALERTS_PATH,
   NotificationsOutlined
 );
-export const NAV_AI_USAGE = aiPage(
-  'ai-coding-agents',
-  'Coding agents',
-  PMM_AI_USAGE_PATH,
-  CodeOutlined
-);
 export const NAV_AI_AUDIT = aiPage(
   'ai-audit',
   'Audit',
@@ -596,52 +637,7 @@ export const NAV_AI_AUDIT = aiPage(
   FactCheckOutlined
 );
 
-export const NAV_AI_SETTINGS_AGENTS = aiPage(
-  'ai-agents-settings',
-  'Agents settings',
-  PMM_AI_SETTINGS_PATH
-);
-
-// The Assistant's own configuration pages, listed under AI settings so every AI setting sits in the AI menu.
-export const NAV_AI_SETTINGS_ASSISTANT: NavItem[] = [
-  {
-    id: 'assistant-configuration',
-    text: 'Assistant configuration',
-    url: `${PMM_ASSISTANT_CONFIG_PATH}/configuration`,
-  },
-  {
-    id: 'assistant-deployment',
-    text: 'Assistant deployment',
-    url: `${PMM_ASSISTANT_CONFIG_PATH}/deployment`,
-  },
-  {
-    id: 'assistant-usage',
-    text: 'AI usage',
-    url: `${PMM_ASSISTANT_CONFIG_PATH}/usage`,
-  },
-];
-
-export const NAV_AI_SETTINGS: NavItem = {
-  id: 'ai-settings',
-  icon: SettingsOutlined,
-  text: 'Settings',
-  url: PMM_AI_SETTINGS_PATH,
-  matches: [
-    PMM_AI_SETTINGS_PATH,
-    `${PMM_AI_SETTINGS_PATH}/*`,
-    `${PMM_ASSISTANT_CONFIG_PATH}/*`,
-  ],
-};
-
-// The only link from the AI menu to Grafana: every AI dashboard carries the ai-agents tag.
-export const NAV_AI_DASHBOARDS: NavItem = {
-  id: 'ai-dashboards',
-  icon: DashboardOutlined,
-  text: 'Dashboards',
-  url: PMM_AI_DASHBOARDS_URL,
-};
-
-// Groups the AI pages. Like Apps it has no page of its own: the header opens its first child.
+// Groups the AI pages. Like Apps it has no page of its own: the header opens AI overview.
 export const NAV_AI: NavItem = {
   id: 'ai',
   icon: AutoAwesomeOutlined,
@@ -899,6 +895,8 @@ export const NAV_CONFIGURATION: NavItem = {
     `${PMM_NEW_NAV_GRAFANA_PATH}/admin/plugins`,
     `${PMM_NEW_NAV_GRAFANA_PATH}/datasources/correlations`,
     `${PMM_NEW_NAV_GRAFANA_PATH}/admin/extensions`,
+    `${PMM_ASSISTANT_CONFIG_PATH}/*`,
+    `${PMM_AI_SETTINGS_PATH}/*`,
   ],
   children: [
     {
@@ -911,9 +909,37 @@ export const NAV_CONFIGURATION: NavItem = {
       ],
     },
     {
+      id: 'ai-agents-settings',
+      text: 'AI agents',
+      url: PMM_AI_SETTINGS_PATH,
+      matches: [PMM_AI_SETTINGS_PATH, `${PMM_AI_SETTINGS_PATH}/*`],
+    },
+    {
       id: 'updates',
       text: 'Updates',
       url: `${PMM_NEW_NAV_PATH}/updates`,
+    },
+    {
+      id: 'assistant-config',
+      text: 'Assistant',
+      url: `${PMM_ASSISTANT_CONFIG_PATH}/configuration`,
+      children: [
+        {
+          id: 'assistant-configuration',
+          text: 'Configuration',
+          url: `${PMM_ASSISTANT_CONFIG_PATH}/configuration`,
+        },
+        {
+          id: 'assistant-deployment',
+          text: 'Deployment',
+          url: `${PMM_ASSISTANT_CONFIG_PATH}/deployment`,
+        },
+        {
+          id: 'assistant-usage',
+          text: 'AI usage',
+          url: `${PMM_ASSISTANT_CONFIG_PATH}/usage`,
+        },
+      ],
     },
     {
       id: 'org-management',

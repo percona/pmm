@@ -9,6 +9,7 @@ import {
   EXTENSIONS_PATH,
   OM_PATH,
   PMM_AI_AGENTS_PATH,
+  PMM_AI_SETTINGS_PATH,
   PMM_ASSISTANT_PATH,
   PMM_NEW_NAV_PATH,
 } from 'lib/constants';
@@ -413,17 +414,20 @@ describe('NavigationProvider AI entries', () => {
   });
 
   const AI_CHILDREN = [
+    'assistant',
+    'investigations',
+    'ai-dashboards-header',
     'ai-overview',
+    'ai-agent-details',
+    'ai-coding-agents',
+    'ai-model-calls',
+    'ai-agent-sql',
+    'ai-manage-header',
     'ai-agents',
     'ai-agent-runs',
     'ai-data-access',
     'ai-alerts',
-    'ai-coding-agents',
     'ai-audit',
-    'assistant',
-    'investigations',
-    'ai-settings',
-    'ai-dashboards',
   ];
 
   it('puts every AI page in one AI group, right after Logs', () => {
@@ -442,47 +446,50 @@ describe('NavigationProvider AI entries', () => {
     );
   });
 
-  it('keeps AI out of the database sections and the Configuration menu', () => {
+  it('lists the AI agents and Assistant settings under Configuration', () => {
     const navTree = renderNavTree(TEST_USER_ADMIN);
+    const configuration = findById(navTree, 'configuration')?.children ?? [];
 
     expect(findById(navTree, 'ai-agents-section')).toBeUndefined();
-    expect(childIds(navTree, 'configuration')).not.toContain(
-      'assistant-config'
-    );
-  });
-
-  const aiSettings = (navTree: NavItem[]) =>
-    findById(navTree, 'ai')?.children?.find((c) => c.id === 'ai-settings');
-
-  it('lists the Assistant configuration under AI settings for admins', () => {
-    expect(
-      aiSettings(renderNavTree(TEST_USER_ADMIN))?.children?.map((c) => c.id)
-    ).toEqual([
+    expect(childIds(navTree, 'configuration')).toEqual([
+      'configuration-settings',
       'ai-agents-settings',
+      'updates',
+      'assistant-config',
+      'org-management',
+    ]);
+    expect(childIds(configuration, 'assistant-config')).toEqual([
       'assistant-configuration',
       'assistant-deployment',
       'assistant-usage',
     ]);
-    expect(
-      aiSettings(renderNavTree(TEST_USER_VIEWER))?.children
-    ).toBeUndefined();
   });
 
   it.each([
-    ['ai-agents-settings', `${PMM_AI_AGENTS_PATH}/settings/content`],
-    ['assistant-deployment', '/configuration/assistant/deployment'],
-  ])('marks %s active inside AI settings', (childId, path) => {
+    ['ai-agents-settings', 'configuration', `${PMM_AI_SETTINGS_PATH}/content`],
+    [
+      'assistant-deployment',
+      'assistant-config',
+      '/configuration/assistant/deployment',
+    ],
+  ])('marks %s active inside %s', (childId, sectionId, path) => {
     const navTree = renderNavTree(TEST_USER_ADMIN, { initialEntries: [path] });
     const active = findActiveNavItem(navTree, path);
+    const configuration = findById(navTree, 'configuration');
+    const section =
+      sectionId === 'configuration'
+        ? configuration
+        : findById(configuration?.children ?? [], sectionId);
 
     expect(active?.id).toBe(childId);
-    expect(aiSettings(navTree)?.children).toContain(active);
+    expect(section?.children).toContain(active);
   });
 
   it.each([
     ['assistant', 'ai', PMM_ASSISTANT_PATH],
     ['investigations', 'ai', `${PMM_NEW_NAV_PATH}/investigations/abc`],
-    ['ai-overview', 'ai', `${PMM_AI_AGENTS_PATH}/overview`],
+    ['ai-overview', 'ai', '/graph/d/ai-agents-overview'],
+    ['ai-coding-agents', 'ai', '/graph/d/claude-code-usage/coding-agents'],
     ['ai-agents', 'ai', `${PMM_AI_AGENTS_PATH}/agents/sql-analyst`],
     ['ai-agent-runs', 'ai', `${PMM_AI_AGENTS_PATH}/runs`],
     [

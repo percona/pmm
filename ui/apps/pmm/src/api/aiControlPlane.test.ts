@@ -1,5 +1,4 @@
 import {
-  getOverview,
   listInventory,
   toRawSettingsUpdate,
   toSettings,
@@ -55,31 +54,6 @@ describe('aiControlPlane API', () => {
     });
 
     expect((await listInventory())[0].errorRate).toBe(0.25);
-  });
-
-  it('maps the overview series and drops points without a time', async () => {
-    get.mockResolvedValue({
-      data: {
-        runs: 3,
-        series: [
-          { t: '2026-12-11T10:00:00Z', cost_usd: 1.5, runs: 3 },
-          { t: 'not a time', runs: 1 },
-        ],
-      },
-    });
-
-    const overview = await getOverview(24);
-
-    expect(get).toHaveBeenCalledWith('overview', { params: { hours: 24 } });
-    expect(overview.windowHours).toBe(24);
-    expect(overview.series).toEqual([
-      {
-        t: Date.parse('2026-12-11T10:00:00Z'),
-        costUsd: 1.5,
-        runs: 3,
-        errors: 0,
-      },
-    ]);
   });
 
   it('keeps content off by default', () => {

@@ -15,7 +15,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import { Page } from 'components/page';
 import { format, isToday } from 'date-fns';
 import { RUN_RANGES, RUNS_LIMIT, useAgentRuns } from 'hooks/api/useAgentRuns';
-import { agentRunUrl } from 'lib/constants';
+import { AI_DASHBOARD_UIDS, agentRunUrl, aiDashboardUrl } from 'lib/constants';
 import { type FC, type KeyboardEvent, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { AgentRunSummary } from 'types/agentRuns.types';
@@ -29,7 +29,8 @@ import {
   parseMcpToolName,
   toolChipName,
 } from './runs.utils';
-import { breakableEmail } from '../shared/components';
+import { breakableEmail, DashboardLink, PageIntro } from '../shared/components';
+import { Shared } from '../shared/shared.messages';
 import { formatAgoShort } from '../shared/format';
 import { AgentAvatar, hue, Pill } from './runs.styles';
 
@@ -95,9 +96,18 @@ export const AgentRunsPage: FC = () => {
   return (
     <Page title={Messages.list.title} maxWidth="full" surface="canvas">
       <Stack sx={{ gap: 2.5, minWidth: 0 }}>
-        <Typography sx={{ color: 'text.secondary', maxWidth: 900 }}>
+        <PageIntro
+          links={
+            <DashboardLink
+              to={aiDashboardUrl(AI_DASHBOARD_UIDS.overview)}
+              testId="runs-dashboard-link"
+            >
+              {Shared.dashboards.overview}
+            </DashboardLink>
+          }
+        >
           {Messages.list.subtitle}
-        </Typography>
+        </PageIntro>
 
         <Stack
           direction="row"

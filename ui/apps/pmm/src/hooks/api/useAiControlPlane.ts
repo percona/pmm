@@ -9,9 +9,7 @@ import {
   applyDbRoleFix,
   claimAgent,
   getDbAccess,
-  getOverview,
   getSettings,
-  getUsage,
   listAlerts,
   listDataActions,
   listDbRoles,
@@ -31,15 +29,12 @@ import { AGENT_VIEW_KEYS, AI_GOVERNANCE_KEYS } from './useAiGovernance';
 const REFRESH = 30_000;
 
 export const CONTROL_PLANE_KEYS = {
-  overview: (hours: number) =>
-    [...AGENT_VIEW_KEYS.overview, { hours }] as const,
   inventory: AGENT_VIEW_KEYS.inventory,
   dataActions: AGENT_VIEW_KEYS.dataActions,
   dbRoles: ['aiControlPlane:dbRoles'] as const,
   alerts: ['aiControlPlane:alerts'] as const,
   settings: ['aiControlPlane:settings'] as const,
   dbAccess: ['aiControlPlane:dbAccess'] as const,
-  usage: (days: number) => ['aiControlPlane:usage', { days }] as const,
 };
 
 const useInvalidate = () => {
@@ -51,14 +46,6 @@ const useInvalidate = () => {
       )
     );
 };
-
-export const useOverview = (hours: number) =>
-  useQuery({
-    queryKey: CONTROL_PLANE_KEYS.overview(hours),
-    queryFn: () => getOverview(hours),
-    refetchInterval: REFRESH,
-    placeholderData: keepPreviousData,
-  });
 
 export const useInventory = () =>
   useQuery({
@@ -100,14 +87,6 @@ export const useDbAccess = () =>
   useQuery({
     queryKey: CONTROL_PLANE_KEYS.dbAccess,
     queryFn: getDbAccess,
-  });
-
-export const useCodingUsage = (days: number) =>
-  useQuery({
-    queryKey: CONTROL_PLANE_KEYS.usage(days),
-    queryFn: () => getUsage(days),
-    refetchInterval: 5 * 60_000,
-    placeholderData: keepPreviousData,
   });
 
 export const useClaimAgent = () => {

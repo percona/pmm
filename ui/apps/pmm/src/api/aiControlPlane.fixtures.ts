@@ -5,21 +5,6 @@ import { isAxiosError } from 'axios';
 const HOUR = 3_600_000;
 const iso = (agoMs: number) => new Date(Date.now() - agoMs).toISOString();
 
-const series = (hours: number) => {
-  const step = hours <= 48 ? HOUR : 24 * HOUR;
-  const n = Math.round((hours * HOUR) / step);
-  return Array.from({ length: n }, (_, i) => {
-    const wave = 0.6 + 0.4 * Math.sin(i / 3) + (i % 7 === 3 ? 0.5 : 0);
-    const runs = Math.round((step === HOUR ? 18 : 420) * wave);
-    return {
-      t: iso((n - i) * step),
-      cost_usd: +(runs * 0.021).toFixed(3),
-      runs,
-      errors: Math.round(runs * (i % 9 === 4 ? 0.18 : 0.03)),
-    };
-  });
-};
-
 const INVENTORY = [
   {
     name: 'data-assistant',
@@ -558,102 +543,6 @@ const SETTINGS = {
   },
 };
 
-const PEOPLE = [
-  ['dev.kim@example.com', 'Platform', 84, 212.4, 48_200_000, 18_420, 96, 2_940],
-  [
-    'maria.lopez@example.com',
-    'Data platform',
-    61,
-    148.9,
-    31_900_000,
-    9_310,
-    54,
-    2_115,
-  ],
-  [
-    'tom.becker@example.com',
-    'Database operations',
-    37,
-    92.15,
-    20_400_000,
-    4_870,
-    31,
-    1_280,
-  ],
-  ['jo.martin@example.com', 'Platform', 22, 41.6, 9_800_000, 2_105, 12, 610],
-  ['li.wei@example.com', 'Developer tools', 9, 12.3, 2_600_000, 640, 3, 190],
-];
-
-const USAGE = (days: number) => ({
-  people: PEOPLE.map(
-    ([
-      user,
-      team,
-      sessions,
-      cost_usd,
-      tokens,
-      lines_added,
-      commits,
-      active_minutes,
-    ]) => ({
-      user,
-      team,
-      sessions,
-      cost_usd,
-      tokens,
-      lines_added,
-      commits,
-      active_minutes,
-    })
-  ),
-  teams: [
-    { team: 'Platform', people: 2, cost_usd: 254 },
-    { team: 'Data platform', people: 1, cost_usd: 148.9 },
-    { team: 'Database operations', people: 1, cost_usd: 92.15 },
-    { team: 'Developer tools', people: 1, cost_usd: 12.3 },
-  ],
-  repos: [
-    { repo: 'percona/pmm', people: 4, cost_usd: 301.2 },
-    { repo: 'shop/backend', people: 2, cost_usd: 118.4 },
-    { repo: 'shop/infra', people: 1, cost_usd: 37.75 },
-  ],
-  series: Array.from({ length: days }, (_, i) => ({
-    t: iso((days - i) * 24 * HOUR),
-    cost_usd: +(
-      8 +
-      9 * Math.abs(Math.sin(i / 2.5)) +
-      (i % 7 < 2 ? -5 : 0)
-    ).toFixed(2),
-    sessions: Math.max(1, Math.round(6 + 4 * Math.sin(i / 2.5))),
-  })),
-  models: [
-    { model: 'claude-sonnet-4-5', cost_usd: 401.3 },
-    { model: 'claude-haiku-4-5', cost_usd: 55.05 },
-  ],
-  tools: [
-    { name: 'Bash', calls: 9_412 },
-    { name: 'Read', calls: 7_980 },
-    { name: 'Edit', calls: 4_112 },
-    { name: 'Grep', calls: 2_870 },
-    { name: 'Write', calls: 640 },
-  ],
-  skills: [
-    { name: 'pmm-fix', calls: 41 },
-    { name: 'pmm-pr', calls: 38 },
-    { name: 'test-cases', calls: 12 },
-  ],
-  mcp: [
-    { name: 'github', calls: 1_204 },
-    { name: 'pmm', calls: 388 },
-    { name: 'atlassian', calls: 97 },
-  ],
-});
-
-const num = (params: unknown, key: string, fallback: number) => {
-  const v = Number((params as Record<string, unknown> | undefined)?.[key]);
-  return Number.isFinite(v) && v > 0 ? v : fallback;
-};
-
 const totals = (actions: typeof ACTIONS) => ({
   reads: actions.filter((a) => a.kind === 'read').length,
   writes: actions.filter((a) => a.kind === 'write').length,
@@ -679,43 +568,6 @@ const fixture = (path: string, params: unknown, empty: boolean): unknown => {
     return {};
   }
   switch (path) {
-    case 'overview': {
-      const hours = num(params, 'hours', 24);
-      if (empty) {
-        return {
-          window_hours: hours,
-          agents: { governed: 0, observed: 0, blocked: 0 },
-          series: [],
-          top_agents: [],
-        };
-      }
-      const s = series(hours);
-      const scale = hours / 24;
-      return {
-        window_hours: hours,
-        agents: { governed: 4, observed: 3, blocked: 1 },
-        runs: s.reduce((n, x) => n + x.runs, 0),
-        errors: s.reduce((n, x) => n + x.errors, 0),
-        cost_usd: +s.reduce((n, x) => n + x.cost_usd, 0).toFixed(2),
-        firing_alerts: 3,
-        pending_approvals: 1,
-        data_actions: {
-          reads: Math.round(1840 * scale),
-          writes: Math.round(23 * scale),
-        },
-        series: s,
-        top_agents: INVENTORY.slice()
-          .sort((a, b) => b.runs - a.runs)
-          .slice(0, 5)
-          .map((a) => ({
-            name: a.name,
-            kind: a.kind,
-            runs: Math.round((a.runs * scale) / 7),
-            cost_usd: +((a.cost_usd * scale) / 7).toFixed(2),
-            error_rate: a.error_rate,
-          })),
-      };
-    }
     case 'inventory':
       return { agents: empty ? [] : INVENTORY };
     case 'data-actions': {
@@ -745,19 +597,6 @@ const fixture = (path: string, params: unknown, empty: boolean): unknown => {
             admin: { '*': 'pmm_agent_admin' },
             agent_roles: ['agent_data_assistant', 'agent_dba'],
           };
-    case 'usage':
-      return empty
-        ? {
-            people: [],
-            teams: [],
-            repos: [],
-            series: [],
-            models: [],
-            tools: [],
-            skills: [],
-            mcp: [],
-          }
-        : USAGE(num(params, 'days', 30));
     default:
       return undefined;
   }

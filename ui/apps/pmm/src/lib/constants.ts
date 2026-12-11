@@ -27,16 +27,27 @@ export const PMM_ASSISTANT_CONFIG_PATH = `${PMM_NEW_NAV_PATH}/configuration/assi
 export const PMM_ASSISTANT_CONFIG_URL = `/pmm-ui${PMM_ASSISTANT_CONFIG_PATH}/configuration`;
 export const PMM_AI_AGENTS_PATH = `${PMM_NEW_NAV_PATH}/ai-agents`;
 export const PMM_AI_AGENT_RUNS_PATH = `${PMM_AI_AGENTS_PATH}/runs`;
-export const PMM_AI_OVERVIEW_PATH = `${PMM_AI_AGENTS_PATH}/overview`;
 export const PMM_AI_INVENTORY_PATH = `${PMM_AI_AGENTS_PATH}/agents`;
 export const aiAgentUrl = (name: string) =>
   `${PMM_AI_INVENTORY_PATH}/${encodeURIComponent(name)}`;
 export const PMM_AI_DATA_PATH = `${PMM_AI_AGENTS_PATH}/data`;
 export const PMM_AI_ALERTS_PATH = `${PMM_AI_AGENTS_PATH}/alerts`;
-export const PMM_AI_USAGE_PATH = `${PMM_AI_AGENTS_PATH}/usage`;
 export const PMM_AI_AUDIT_PATH = `${PMM_AI_AGENTS_PATH}/audit`;
-export const PMM_AI_SETTINGS_PATH = `${PMM_AI_AGENTS_PATH}/settings`;
-export const PMM_AI_DASHBOARDS_URL = `${PMM_NEW_NAV_GRAFANA_PATH}/dashboards?tag=ai-agents`;
+export const PMM_AI_SETTINGS_PATH = `${PMM_NEW_NAV_PATH}/configuration/ai-agents`;
+export const PMM_AI_LEGACY_SETTINGS_PATH = `${PMM_AI_AGENTS_PATH}/settings`;
+// Everything people read about agents lives in these Grafana dashboards, tagged ai-agents.
+export const AI_DASHBOARD_UIDS = {
+  overview: 'ai-agents-overview',
+  details: 'ai-agent-details',
+  coding: 'claude-code-usage',
+  llm: 'ai-agent-llm',
+  sql: 'ai-agent-sql',
+} as const;
+export const aiDashboardUrl = (
+  uid: (typeof AI_DASHBOARD_UIDS)[keyof typeof AI_DASHBOARD_UIDS],
+  vars?: Record<string, string>
+) =>
+  `${PMM_NEW_NAV_GRAFANA_PATH}/d/${uid}${vars ? `?${new URLSearchParams(Object.entries(vars).map(([k, v]) => [`var-${k}`, v]))}` : ''}`;
 export const agentRunUrl = (traceId: string) =>
   `${PMM_AI_AGENT_RUNS_PATH}/${encodeURIComponent(traceId)}`;
 // The AI agent API of pmm-managed.

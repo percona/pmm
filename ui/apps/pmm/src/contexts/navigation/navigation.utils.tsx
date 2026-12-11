@@ -13,14 +13,15 @@ import {
   NAV_AI_AGENTS,
   NAV_AI_ALERTS,
   NAV_AI_AUDIT,
-  NAV_AI_DASHBOARDS,
+  NAV_AI_CODING,
+  NAV_AI_DASHBOARDS_HEADER,
   NAV_AI_DATA,
+  NAV_AI_DETAILS,
+  NAV_AI_MANAGE_HEADER,
+  NAV_AI_MODEL_CALLS,
   NAV_AI_OVERVIEW,
   NAV_AI_RUNS,
-  NAV_AI_SETTINGS,
-  NAV_AI_SETTINGS_AGENTS,
-  NAV_AI_SETTINGS_ASSISTANT,
-  NAV_AI_USAGE,
+  NAV_AI_SQL,
   NAV_ASSISTANT,
   NAV_INVESTIGATIONS,
   NAV_ADVISORS_CHECKS,
@@ -336,26 +337,24 @@ export const addHomePage = (preferences?: UserPreferences): NavItem => {
   return NAV_HOME_PAGE;
 };
 
-// Every AI page, its settings included, lives in this one group; viewers see the pages read-only.
-export const addAi = (user?: User): NavItem => ({
+// Dashboards hold what people read, the native pages what they act on; AI settings live under Configuration.
+export const addAi = (): NavItem => ({
   ...NAV_AI,
   children: [
+    NAV_ASSISTANT,
+    NAV_INVESTIGATIONS,
+    NAV_AI_DASHBOARDS_HEADER,
     NAV_AI_OVERVIEW,
+    NAV_AI_DETAILS,
+    NAV_AI_CODING,
+    NAV_AI_MODEL_CALLS,
+    NAV_AI_SQL,
+    NAV_AI_MANAGE_HEADER,
     NAV_AI_AGENTS,
     NAV_AI_RUNS,
     NAV_AI_DATA,
     NAV_AI_ALERTS,
-    NAV_AI_USAGE,
     NAV_AI_AUDIT,
-    NAV_ASSISTANT,
-    NAV_INVESTIGATIONS,
-    user?.isPMMAdmin
-      ? {
-          ...NAV_AI_SETTINGS,
-          children: [NAV_AI_SETTINGS_AGENTS, ...NAV_AI_SETTINGS_ASSISTANT],
-        }
-      : NAV_AI_SETTINGS,
-    NAV_AI_DASHBOARDS,
   ],
 });
 

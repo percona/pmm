@@ -8,7 +8,6 @@ import {
 import {
   PMM_AI_AUDIT_PATH,
   PMM_AI_DATA_PATH,
-  PMM_AI_OVERVIEW_PATH,
   PMM_AI_SETTINGS_PATH,
 } from 'lib/constants';
 import { Route, Routes, useLocation } from 'react-router-dom';
@@ -19,7 +18,6 @@ import type {
   DataActions,
   DbRole,
   InventoryAgent,
-  Overview,
 } from 'types/aiControlPlane.types';
 import type {
   Approval,
@@ -33,18 +31,20 @@ import { wrapWithQueryProvider } from 'utils/testUtils';
 import { TEST_USER_ADMIN, TEST_USER_VIEWER } from 'utils/testStubs';
 import { TestWrapper } from 'utils/testWrapper';
 import { Messages as AiMessages } from './AiAgentsPage.messages';
-import { AiAgentsRedirect, aiAgentsRedirectTarget } from './AiAgentsRedirect';
+import {
+  AiAgentsRedirect,
+  aiAgentsRedirectTarget,
+  AiSettingsRedirect,
+} from './AiAgentsRedirect';
 import { AgentPage } from './agents/AgentPage';
 import { AgentsPage } from './agents/AgentsPage';
 import { Messages as AgentMessages } from './agents/agent.messages';
 import { AlertsPage } from './alerts/AlertsPage';
 import { AuditPage } from './audit/AuditPage';
 import { DataAccessPage } from './data/DataAccessPage';
-import { OverviewPage } from './overview/OverviewPage';
 import { AiSettingsPage } from './settings/AiSettingsPage';
 import { Messages as SettingsMessages } from './settings/settings.messages';
 import { Shared } from './shared/shared.messages';
-import { CodingAgentsPage } from './usage/CodingAgentsPage';
 
 const api = vi.hoisted(() => ({
   listGovernedAgents: vi.fn(),
@@ -67,7 +67,6 @@ const api = vi.hoisted(() => ({
 }));
 
 const cp = vi.hoisted(() => ({
-  getOverview: vi.fn(),
   listInventory: vi.fn(),
   claimAgent: vi.fn(),
   listDataActions: vi.fn(),
@@ -80,7 +79,6 @@ const cp = vi.hoisted(() => ({
   testExport: vi.fn(),
   getDbAccess: vi.fn(),
   setDbAccess: vi.fn(),
-  getUsage: vi.fn(),
   setAgentPermissions: vi.fn(),
   auditExportUrl: (format: string, hours: number) =>
     `/v1/ai-agents/audit/export?format=${format}&hours=${hours}`,
@@ -317,32 +315,6 @@ const INVENTORY: InventoryAgent[] = [
   }),
 ];
 
-const OVERVIEW: Overview = {
-  windowHours: 24,
-  agents: { governed: 2, observed: 2, blocked: 1 },
-  runs: 1520,
-  errors: 61,
-  costUsd: 31.5,
-  costGatewayUsd: 20,
-  costReportedUsd: 11.5,
-  firingAlerts: 1,
-  pendingApprovals: 1,
-  dataActions: { reads: 1200, writes: 4 },
-  series: [
-    { t: NOW - 2 * 3_600_000, costUsd: 1.2, runs: 40, errors: 2 },
-    { t: NOW - 3_600_000, costUsd: 2.4, runs: 60, errors: 1 },
-  ],
-  topAgents: [
-    {
-      name: 'sql-analyst',
-      kind: 'governed',
-      runs: 1284,
-      costUsd: 18.42,
-      errorRate: 0.024,
-    },
-  ],
-};
-
 const ALERTS: AgentAlert[] = [
   {
     id: '17',
@@ -480,14 +452,19 @@ const renderAt = (path: string, user = TEST_USER_ADMIN) =>
         userContext={{ isLoading: false, user }}
       >
         <Routes>
-          <Route path="ai-agents/overview" element={<OverviewPage />} />
           <Route path="ai-agents/agents" element={<AgentsPage />} />
           <Route path="ai-agents/agents/:name" element={<AgentPage />} />
           <Route path="ai-agents/data/:tab?" element={<DataAccessPage />} />
           <Route path="ai-agents/alerts" element={<AlertsPage />} />
-          <Route path="ai-agents/usage" element={<CodingAgentsPage />} />
           <Route path="ai-agents/audit" element={<AuditPage />} />
-          <Route path="ai-agents/settings/:tab?" element={<AiSettingsPage />} />
+          <Route
+            path="ai-agents/settings/:tab?"
+            element={<AiSettingsRedirect />}
+          />
+          <Route
+            path="configuration/ai-agents/:tab?"
+            element={<AiSettingsPage />}
+          />
           <Route path="ai-agents/:tab?" element={<AiAgentsRedirect />} />
         </Routes>
         <Where />
@@ -517,7 +494,6 @@ beforeEach(() => {
     harnesses: [{ id: 'openai-sdk', name: 'OpenAI-compatible SDK' }],
     models: [],
   });
-  cp.getOverview.mockResolvedValue(OVERVIEW);
   cp.listInventory.mockResolvedValue(INVENTORY);
   cp.claimAgent.mockResolvedValue(undefined);
   cp.listDataActions.mockResolvedValue(DATA_ACTIONS);
@@ -535,35 +511,16 @@ beforeEach(() => {
     agentRoles: ['agent_sql_analyst'],
   });
   cp.setDbAccess.mockResolvedValue(undefined);
-  cp.getUsage.mockResolvedValue({
-    people: [
-      {
-        user: 'dev@example.com',
-        team: 'Platform',
-        sessions: 4,
-        costUsd: 12.5,
-        tokens: 1_000_000,
-        linesAdded: 120,
-        commits: 3,
-        activeMinutes: 90,
-      },
-    ],
-    teams: [{ team: 'Platform', people: 1, costUsd: 12.5 }],
-    repos: [{ repo: 'percona/pmm', people: 1, costUsd: 12.5 }],
-    series: [{ t: NOW - 86_400_000, costUsd: 12.5, sessions: 4 }],
-    models: [{ model: 'claude-sonnet-4-5', costUsd: 12.5 }],
-    tools: [{ name: 'Bash', calls: 40 }],
-    skills: [],
-    mcp: [{ name: 'github', calls: 7 }],
-  });
   cp.setAgentPermissions.mockResolvedValue(undefined);
   runs.listAgentRuns.mockResolvedValue([RUN]);
 });
 
 describe('old AI agents URLs', () => {
   it.each([
-    [undefined, PMM_AI_OVERVIEW_PATH],
-    ['agents', PMM_AI_OVERVIEW_PATH],
+    [undefined, '/graph/d/ai-agents-overview'],
+    ['overview', '/graph/d/ai-agents-overview'],
+    ['usage', '/graph/d/claude-code-usage'],
+    ['agents', '/graph/d/ai-agents-overview'],
     ['approvals', `${PMM_AI_DATA_PATH}/approvals`],
     ['evals', `${PMM_AI_DATA_PATH}/quality`],
     ['rca', `${PMM_AI_DATA_PATH}/rca`],
@@ -577,73 +534,25 @@ describe('old AI agents URLs', () => {
     renderAt('/ai-agents/approvals');
     expect(await screen.findByTestId('ai-data-access')).toBeInTheDocument();
   });
-});
 
-describe('Overview', () => {
-  it('shows the KPIs, the busiest agents, firing alerts and pending approvals', async () => {
-    renderAt('/ai-agents/overview');
-
+  it.each([
+    ['/ai-agents', '/graph/d/ai-agents-overview'],
+    ['/ai-agents/overview?range=7d', '/graph/d/ai-agents-overview'],
+    ['/ai-agents/usage?days=30', '/graph/d/claude-code-usage'],
+  ])('sends %s to the %s dashboard', async (from, to) => {
+    renderAt(from);
     await waitFor(() =>
-      expect(screen.getByTestId('ai-kpi-agents')).toHaveTextContent('4')
+      expect(screen.getByTestId('location')).toHaveTextContent(to)
     );
-    expect(screen.getByTestId('ai-kpi-agents')).toHaveTextContent(
-      '2 governed · 2 observed'
-    );
-    expect(screen.getByTestId('ai-kpi-cost')).toHaveTextContent('$31.50');
-    expect(screen.getByTestId('ai-kpi-cost')).toHaveTextContent(
-      'via your gateway $20.00 · reported by agents $11.50'
-    );
-    expect(
-      within(screen.getByTestId('ai-overview-top-agents')).getByText(
-        'sql-analyst'
-      )
-    ).toBeInTheDocument();
-    expect(
-      await within(screen.getByTestId('ai-overview-alerts')).findByText(
-        'Error rate is 18%'
-      )
-    ).toBeInTheDocument();
-    expect(
-      await within(screen.getByTestId('ai-overview-approvals')).findByText(
-        'CREATE INDEX ON orders (customer_id)'
-      )
-    ).toBeInTheDocument();
-    expect(cp.getOverview).toHaveBeenCalledWith(24);
+    expect(screen.getByTestId('location').textContent).toBe(to);
   });
 
-  it('switches the time range', async () => {
-    renderAt('/ai-agents/overview');
-    fireEvent.click(await screen.findByTestId('ai-range-7d'));
-    await waitFor(() => expect(cp.getOverview).toHaveBeenCalledWith(168));
-  });
-
-  it('offers to add an agent when there is nothing yet, to admins only', async () => {
-    cp.getOverview.mockResolvedValue({
-      ...OVERVIEW,
-      agents: { governed: 0, observed: 0, blocked: 0 },
-      runs: 0,
-    });
-    const { unmount } = renderAt('/ai-agents/overview');
-    expect(await screen.findByTestId('ai-overview-empty')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Add agent' })
-    ).toBeInTheDocument();
-    unmount();
-
-    renderAt('/ai-agents/overview', TEST_USER_VIEWER);
-    expect(await screen.findByTestId('ai-overview-empty')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Add agent' })
-    ).not.toBeInTheDocument();
-  });
-
-  it('says so when the API is unreachable', async () => {
-    cp.getOverview.mockRejectedValue({
-      isAxiosError: true,
-      response: { status: 502, data: '' },
-    });
-    renderAt('/ai-agents/overview');
-    expect(await screen.findAllByTestId('ai-agents-error')).not.toHaveLength(0);
+  it('moves AI settings under Configuration, keeping the tab', async () => {
+    renderAt('/configuration/ai-agents/content');
+    expect(await screen.findByTestId('ai-settings')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      `${PMM_AI_SETTINGS_PATH}/content`
+    );
   });
 });
 
@@ -1064,24 +973,6 @@ describe('Alerts', () => {
   });
 });
 
-describe('Coding agents', () => {
-  it('shows usage per person, team and repository', async () => {
-    renderAt('/ai-agents/usage');
-
-    expect(await screen.findByText('dev@example.com')).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('ai-usage-teams')).getByText('Platform')
-    ).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('ai-usage-repos')).getByText('percona/pmm')
-    ).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('ai-usage-mcp')).getByText('github')
-    ).toBeInTheDocument();
-    expect(cp.getUsage).toHaveBeenCalledWith(30);
-  });
-});
-
 describe('Audit', () => {
   it('shows the audit log and exports it as CSV and JSON', async () => {
     api.listAuditRows.mockResolvedValue([
@@ -1105,7 +996,7 @@ describe('Audit', () => {
 
 describe('Settings', () => {
   it('saves the gateway URL and admin key, and offers no built-in gateway', async () => {
-    renderAt('/ai-agents/settings/gateway');
+    renderAt('/configuration/ai-agents/gateway');
 
     const url = await screen.findByTestId('ai-gateway-url');
     expect(screen.queryByText(/built-in/i)).not.toBeInTheDocument();
@@ -1129,7 +1020,7 @@ describe('Settings', () => {
         data: { detail: 'gateway unreachable: dial tcp' },
       },
     });
-    renderAt('/ai-agents/settings/gateway');
+    renderAt('/configuration/ai-agents/gateway');
 
     expect(await screen.findByTestId('ai-gateway-missing')).toHaveTextContent(
       'qwen-3-32b'
@@ -1144,7 +1035,7 @@ describe('Settings', () => {
   });
 
   it('tests the saved gateway connection', async () => {
-    renderAt('/ai-agents/settings/gateway');
+    renderAt('/configuration/ai-agents/gateway');
 
     fireEvent.click(await screen.findByTestId('ai-gateway-test'));
     expect(
@@ -1153,7 +1044,7 @@ describe('Settings', () => {
   });
 
   it('keeps content off by default and enables masking rules only when storing content', async () => {
-    renderAt('/ai-agents/settings/content');
+    renderAt('/configuration/ai-agents/content');
 
     expect(await screen.findByTestId('ai-content-help')).toHaveTextContent(
       SettingsMessages.content.offHelp
@@ -1175,7 +1066,7 @@ describe('Settings', () => {
   });
 
   it('sends a test event to the saved webhook', async () => {
-    renderAt('/ai-agents/settings/alerts');
+    renderAt('/configuration/ai-agents/alerts');
 
     fireEvent.click(await screen.findByTestId('ai-export-test'));
     expect(
@@ -1184,7 +1075,7 @@ describe('Settings', () => {
   });
 
   it('adopts an identity an agent platform vouched for', async () => {
-    renderAt('/ai-agents/settings/identity');
+    renderAt('/configuration/ai-agents/identity');
 
     const adopt = await screen.findByTestId('ai-identity-adopt-4');
     expect(screen.getByTestId('ai-identity-agent-4')).toHaveValue(
@@ -1197,7 +1088,7 @@ describe('Settings', () => {
   });
 
   it('saves the admin user for database access', async () => {
-    renderAt('/ai-agents/settings/database');
+    renderAt('/configuration/ai-agents/database');
 
     expect(await screen.findByTestId('ai-db-admin')).toHaveTextContent(
       'pmm_admin'
@@ -1217,7 +1108,7 @@ describe('Settings', () => {
   });
 
   it('shows a viewer the settings read-only', async () => {
-    renderAt('/ai-agents/settings/gateway', TEST_USER_VIEWER);
+    renderAt('/configuration/ai-agents/gateway', TEST_USER_VIEWER);
 
     expect(await screen.findByTestId('ai-gateway-url')).toBeDisabled();
     expect(screen.queryByTestId('ai-gateway-save')).not.toBeInTheDocument();

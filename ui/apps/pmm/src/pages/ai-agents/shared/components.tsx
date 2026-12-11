@@ -1,5 +1,7 @@
+import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import Box from '@mui/material/Box';
+import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
@@ -9,6 +11,7 @@ import Typography from '@mui/material/Typography';
 import { Chip, Tooltip } from '@percona/peak-ui';
 import type { MRT_ColumnDef, MRT_RowData } from 'material-react-table';
 import type { FC, ReactNode } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import type {
   AgentDoors,
   AgentKind,
@@ -75,10 +78,58 @@ export const Section: FC<{
   </Box>
 );
 
-export const PageIntro: FC<{ children: ReactNode }> = ({ children }) => (
-  <Typography sx={{ color: 'text.secondary', maxWidth: 900 }}>
+export const PageIntro: FC<{ children: ReactNode; links?: ReactNode }> = ({
+  children,
+  links,
+}) => {
+  const intro = (
+    <Typography sx={{ color: 'text.secondary', maxWidth: 900 }}>
+      {children}
+    </Typography>
+  );
+  return links ? (
+    <Stack
+      direction="row"
+      sx={{
+        gap: 2,
+        alignItems: 'baseline',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+      }}
+    >
+      {intro}
+      <Stack direction="row" sx={{ gap: 2, flexShrink: 0 }}>
+        {links}
+      </Stack>
+    </Stack>
+  ) : (
+    intro
+  );
+};
+
+/** A small link to the Grafana dashboard that analyses what this page acts on. */
+export const DashboardLink: FC<{
+  to: string;
+  children: ReactNode;
+  testId?: string;
+}> = ({ to, children, testId }) => (
+  <Link
+    component={RouterLink}
+    to={to}
+    variant="body2"
+    underline="hover"
+    data-testid={testId}
+    sx={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 0.5,
+      fontWeight: 500,
+      whiteSpace: 'nowrap',
+    }}
+  >
+    <InsightsOutlined sx={{ fontSize: 18 }} />
     {children}
-  </Typography>
+  </Link>
 );
 
 export const KindChip: FC<{

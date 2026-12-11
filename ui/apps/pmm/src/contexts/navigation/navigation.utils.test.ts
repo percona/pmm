@@ -229,39 +229,49 @@ describe('addExtensionsApps', () => {
 });
 
 describe('addAi', () => {
-  it('lists the AI pages in the order of the design', () => {
-    const ai = addAi(TEST_USER_ADMIN);
+  it('separates the dashboards from the pages people act on', () => {
+    const ai = addAi();
 
     expect(ai.text).toBe('AI');
     expect(childIds(ai)).toEqual([
+      'assistant',
+      'investigations',
+      'ai-dashboards-header',
       'ai-overview',
+      'ai-agent-details',
+      'ai-coding-agents',
+      'ai-model-calls',
+      'ai-agent-sql',
+      'ai-manage-header',
       'ai-agents',
       'ai-agent-runs',
       'ai-data-access',
       'ai-alerts',
-      'ai-coding-agents',
       'ai-audit',
-      'assistant',
-      'investigations',
-      'ai-settings',
-      'ai-dashboards',
     ]);
+    expect(
+      ai.children?.filter((c) => c.type === 'menu-text').map((c) => c.text)
+    ).toEqual(['Dashboards', 'Manage']);
   });
 
-  it('links Dashboards to the AI dashboards in Grafana', () => {
-    const dashboards = addAi(TEST_USER_VIEWER).children?.at(-1);
-
-    expect(dashboards?.url).toContain('/dashboards?tag=ai-agents');
+  it.each([
+    ['ai-overview', '/graph/d/ai-agents-overview'],
+    ['ai-agent-details', '/graph/d/ai-agent-details'],
+    ['ai-coding-agents', '/graph/d/claude-code-usage'],
+    ['ai-model-calls', '/graph/d/ai-agent-llm'],
+    ['ai-agent-sql', '/graph/d/ai-agent-sql'],
+  ])('links %s to its Grafana dashboard', (id, url) => {
+    expect(addAi().children?.find((c) => c.id === id)?.url).toBe(url);
   });
 
-  it('gives only admins the Assistant configuration pages', () => {
-    const settings = (user: typeof TEST_USER_ADMIN) =>
-      addAi(user).children?.find((c) => c.id === 'ai-settings');
+  it('opens AI overview from the AI header', () => {
+    const defaults = addAi().children?.filter((c) => c.isDefault);
 
-    expect(settings(TEST_USER_ADMIN)?.children?.map((c) => c.id)).toContain(
-      'assistant-configuration'
-    );
-    expect(settings(TEST_USER_VIEWER)?.children).toBeUndefined();
+    expect(defaults?.map((c) => c.id)).toEqual(['ai-overview']);
+  });
+
+  it('keeps settings out of the AI menu', () => {
+    expect(childIds(addAi())).not.toContain('ai-settings');
   });
 });
 

@@ -24,6 +24,10 @@ export const Shared = {
   range: 'Time range',
   ranges: { '24h': '24 hours', '7d': '7 days', '30d': '30 days' },
   adminOnly: 'Only admins can change this.',
+  dashboards: {
+    agentDetails: 'Agent details dashboard',
+    overview: 'AI overview dashboard',
+  },
   observedOnly:
     'It does not use your gateway or PMM’s database tools, so PMM can see and audit it but not control it.',
 };

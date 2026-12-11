@@ -2,7 +2,6 @@ import type {
   AgentAlert,
   AgentClaim,
   AuditExportFormat,
-  CodingUsage,
   ControlPlaneSettings,
   ControlPlaneSettingsUpdate,
   DataActions,
@@ -11,7 +10,6 @@ import type {
   DbRole,
   ExportTestResult,
   InventoryAgent,
-  Overview,
 } from 'types/aiControlPlane.types';
 import { aiGovernanceApi } from './api';
 
@@ -39,27 +37,6 @@ interface RawInventoryAgent {
   acting_for_users?: string[] | number | null;
   last_seen?: string | null;
   verified?: boolean;
-}
-
-interface RawOverview {
-  window_hours?: number;
-  agents?: { governed?: number; observed?: number; blocked?: number };
-  runs?: number;
-  errors?: number;
-  cost_usd?: number;
-  cost_gateway_usd?: number | null;
-  cost_reported_usd?: number | null;
-  firing_alerts?: number;
-  pending_approvals?: number;
-  data_actions?: { reads?: number; writes?: number };
-  series?: { t: string; cost_usd?: number; runs?: number; errors?: number }[];
-  top_agents?: {
-    name: string;
-    kind: InventoryAgent['kind'];
-    runs?: number;
-    cost_usd?: number;
-    error_rate?: number;
-  }[];
 }
 
 interface RawDataAction {
@@ -159,26 +136,6 @@ interface RawSettings {
   };
 }
 
-interface RawUsage {
-  people?: {
-    user: string;
-    team?: string;
-    sessions?: number;
-    cost_usd?: number;
-    tokens?: number;
-    lines_added?: number;
-    commits?: number;
-    active_minutes?: number;
-  }[];
-  teams?: { team: string; people?: number; cost_usd?: number }[];
-  repos?: { repo: string; people?: number; cost_usd?: number }[];
-  series?: { t: string; cost_usd?: number; sessions?: number }[];
-  models?: { model: string; cost_usd?: number }[];
-  tools?: { name: string; calls?: number }[];
-  skills?: { name: string; calls?: number }[];
-  mcp?: { name: string; calls?: number }[];
-}
-
 const ms = (time?: string | null): number | null => {
   const t = time ? Date.parse(time) : NaN;
   return Number.isFinite(t) ? t : null;
@@ -217,46 +174,6 @@ export const toInventoryAgent = (a: RawInventoryAgent): InventoryAgent => ({
     : (a.acting_for_users ?? 0),
   lastSeen: ms(a.last_seen),
   verified: !!a.verified,
-});
-
-export const toOverview = (o: RawOverview, hours: number): Overview => ({
-  windowHours: o.window_hours ?? hours,
-  agents: {
-    governed: o.agents?.governed ?? 0,
-    observed: o.agents?.observed ?? 0,
-    blocked: o.agents?.blocked ?? 0,
-  },
-  runs: o.runs ?? 0,
-  errors: o.errors ?? 0,
-  costUsd: o.cost_usd ?? 0,
-  costGatewayUsd: o.cost_gateway_usd ?? null,
-  costReportedUsd: o.cost_reported_usd ?? null,
-  firingAlerts: o.firing_alerts ?? 0,
-  pendingApprovals: o.pending_approvals ?? 0,
-  dataActions: {
-    reads: o.data_actions?.reads ?? 0,
-    writes: o.data_actions?.writes ?? 0,
-  },
-  series: (o.series ?? []).flatMap((p) => {
-    const t = ms(p.t);
-    return t === null
-      ? []
-      : [
-          {
-            t,
-            costUsd: p.cost_usd ?? 0,
-            runs: p.runs ?? 0,
-            errors: p.errors ?? 0,
-          },
-        ];
-  }),
-  topAgents: (o.top_agents ?? []).map((a) => ({
-    name: a.name,
-    kind: a.kind,
-    runs: a.runs ?? 0,
-    costUsd: a.cost_usd ?? 0,
-    errorRate: rate(a.error_rate),
-  })),
 });
 
 export const toDataActions = (d: RawDataActions): DataActions => ({
@@ -408,42 +325,6 @@ export const toRawSettingsUpdate = (u: ControlPlaneSettingsUpdate) =>
       : undefined,
   });
 
-export const toUsage = (u: RawUsage): CodingUsage => ({
-  people: (u.people ?? []).map((p) => ({
-    user: p.user,
-    team: p.team ?? '',
-    sessions: p.sessions ?? 0,
-    costUsd: p.cost_usd ?? 0,
-    tokens: p.tokens ?? 0,
-    linesAdded: p.lines_added ?? 0,
-    commits: p.commits ?? 0,
-    activeMinutes: p.active_minutes ?? 0,
-  })),
-  teams: (u.teams ?? []).map((t) => ({
-    team: t.team,
-    people: t.people ?? 0,
-    costUsd: t.cost_usd ?? 0,
-  })),
-  repos: (u.repos ?? []).map((r) => ({
-    repo: r.repo,
-    people: r.people ?? 0,
-    costUsd: r.cost_usd ?? 0,
-  })),
-  series: (u.series ?? []).flatMap((p) => {
-    const t = ms(p.t);
-    return t === null
-      ? []
-      : [{ t, costUsd: p.cost_usd ?? 0, sessions: p.sessions ?? 0 }];
-  }),
-  models: (u.models ?? []).map((m) => ({
-    model: m.model,
-    costUsd: m.cost_usd ?? 0,
-  })),
-  tools: (u.tools ?? []).map((t) => ({ name: t.name, calls: t.calls ?? 0 })),
-  skills: (u.skills ?? []).map((t) => ({ name: t.name, calls: t.calls ?? 0 })),
-  mcp: (u.mcp ?? []).map((t) => ({ name: t.name, calls: t.calls ?? 0 })),
-});
-
 // Only the dev server can serve fixtures, so a production build never ships them.
 const fixtureMode = (): string => {
   if (!import.meta.env.DEV) {
@@ -491,9 +372,6 @@ const put = async <T>(path: string, body: object): Promise<T> => {
   }
   return (await aiGovernanceApi.put<T>(path, body)).data;
 };
-
-export const getOverview = async (hours: number): Promise<Overview> =>
-  toOverview(await get<RawOverview>('overview', { hours }), hours);
 
 export const listInventory = async (days = 7): Promise<InventoryAgent[]> =>
   (
@@ -571,9 +449,6 @@ export const setDbAccess = async (update: DbAccessUpdate) => {
     agent_passwords: update.agentPasswords,
   });
 };
-
-export const getUsage = async (days: number): Promise<CodingUsage> =>
-  toUsage(await get<RawUsage>('usage', { days }));
 
 export const setAgentPermissions = async (
   name: string,

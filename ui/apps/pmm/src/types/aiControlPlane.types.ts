@@ -46,37 +46,6 @@ export interface AgentClaim {
   description: string;
 }
 
-export interface OverviewPoint {
-  t: number;
-  costUsd: number;
-  runs: number;
-  errors: number;
-}
-
-export interface TopAgent {
-  name: string;
-  kind: AgentKind;
-  runs: number;
-  costUsd: number;
-  errorRate: number;
-}
-
-export interface Overview {
-  windowHours: number;
-  agents: { governed: number; observed: number; blocked: number };
-  runs: number;
-  errors: number;
-  costUsd: number;
-  /** The two parts of costUsd; null from servers that do not split it. */
-  costGatewayUsd: number | null;
-  costReportedUsd: number | null;
-  firingAlerts: number;
-  pendingApprovals: number;
-  dataActions: { reads: number; writes: number };
-  series: OverviewPoint[];
-  topAgents: TopAgent[];
-}
-
 export type DataActionKind = 'read' | 'write' | 'ddl';
 
 export type DataActionDecision =
@@ -227,33 +196,6 @@ export interface DbAccessState {
 export interface DbAccessUpdate {
   admin?: Record<string, { username: string; password: string }>;
   agentPasswords?: Record<string, string>;
-}
-
-export interface UsagePerson {
-  user: string;
-  team: string;
-  sessions: number;
-  costUsd: number;
-  tokens: number;
-  linesAdded: number;
-  commits: number;
-  activeMinutes: number;
-}
-
-export interface NamedCount {
-  name: string;
-  calls: number;
-}
-
-export interface CodingUsage {
-  people: UsagePerson[];
-  teams: { team: string; people: number; costUsd: number }[];
-  repos: { repo: string; people: number; costUsd: number }[];
-  series: { t: number; costUsd: number; sessions: number }[];
-  models: { model: string; costUsd: number }[];
-  tools: NamedCount[];
-  skills: NamedCount[];
-  mcp: NamedCount[];
 }
 
 export type AuditExportFormat = 'csv' | 'json';

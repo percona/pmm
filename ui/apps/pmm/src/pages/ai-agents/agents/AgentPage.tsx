@@ -16,7 +16,9 @@ import {
 import { useAgentRuns } from 'hooks/api/useAgentRuns';
 import { useGovernedAgents, useIdentities } from 'hooks/api/useAiGovernance';
 import {
+  AI_DASHBOARD_UIDS,
   agentRunUrl,
+  aiDashboardUrl,
   PMM_AI_AGENT_RUNS_PATH,
   PMM_AI_INVENTORY_PATH,
 } from 'lib/constants';
@@ -35,6 +37,7 @@ import { RunStatusPill } from '../runs/components/RunStatusPill';
 import { formatDuration } from '../runs/runs.utils';
 import { AgentAvatar } from '../runs/runs.styles';
 import {
+  DashboardLink,
   DoorChips,
   KindChip,
   PageTabs,
@@ -49,6 +52,7 @@ import {
   formatPercent,
   formatUsd,
 } from '../shared/format';
+import { Shared } from '../shared/shared.messages';
 import { KpiGrid, KpiTile, SimpleTable } from '../shared/Tiles';
 import { Messages } from './agent.messages';
 import { AgentControls } from './AgentControls';
@@ -411,7 +415,10 @@ export const AgentPage: FC = () => {
       surface="canvas"
     >
       <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-agent-page">
-        <Box>
+        <Stack
+          direction="row"
+          sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2 }}
+        >
           <Button
             component={RouterLink}
             to={PMM_AI_INVENTORY_PATH}
@@ -421,7 +428,13 @@ export const AgentPage: FC = () => {
           >
             {Messages.back}
           </Button>
-        </Box>
+          <DashboardLink
+            to={aiDashboardUrl(AI_DASHBOARD_UIDS.details, { agent: name })}
+            testId="ai-agent-dashboard-link"
+          >
+            {Shared.dashboards.agentDetails}
+          </DashboardLink>
+        </Stack>
         {error && <GovernanceErrorAlert error={error} />}
         {isLoading && <Skeleton variant="rounded" height={120} />}
         {!isLoading && !error && !agent && (
