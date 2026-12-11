@@ -919,7 +919,7 @@ func (s *Service) GetBootstrapRun(ctx context.Context, req *omv1.GetBootstrapRun
 	}
 
 	environment, cluster := s.bootstrapRunConfigLabels(run.ID)
-	return bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), environment, cluster), nil
+	return s.bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), environment, cluster), nil
 }
 
 // CancelBootstrapRun asks PMM Extensions to flag a run for cancellation and, best-effort, stop its
@@ -937,7 +937,7 @@ func (s *Service) CancelBootstrapRun(ctx context.Context, req *omv1.CancelBootst
 
 	environment, cluster := s.bootstrapRunConfigLabels(run.ID)
 	return &omv1.CancelBootstrapRunResponse{
-		Run: bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), environment, cluster),
+		Run: s.bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), environment, cluster),
 	}, nil
 }
 
@@ -970,7 +970,7 @@ func (s *Service) ListBootstrapRuns(ctx context.Context, req *omv1.ListBootstrap
 	proto := make([]*omv1.GetBootstrapRunResponse, 0, len(runs))
 	for i := range runs {
 		environment, cluster := s.bootstrapRunConfigLabels(runs[i].ID)
-		proto = append(proto, bootstrapRunToProto(&runs[i], hostsByExecutor, environment, cluster))
+		proto = append(proto, s.bootstrapRunToProto(&runs[i], hostsByExecutor, environment, cluster))
 	}
 	return &omv1.ListBootstrapRunsResponse{Runs: proto}, nil
 }
@@ -1008,23 +1008,23 @@ func (s *Service) confirmMonitoringLookup(ctx context.Context, statuses ...strin
 // has noticed the registered service. It is appended to finalize_steps so it renders wherever steps do.
 const confirmMonitoringStepName = "confirm_monitoring"
 
-func confirmMonitoringStep(runStatus, executorHost string, hostsByExecutor map[string]extensionsHost) *omv1.BootstrapStep {
+func (s *Service) confirmMonitoringStep(runStatus, executorHost string, port uint32, hostsByExecutor map[string]extensionsHost) *omv1.BootstrapStep {
 	stepStatus := bootstrapStepPending
 	if runStatus == bootstrapRunSucceeded {
 		stepStatus = bootstrapStepRunning
-		if host, ok := hostsByExecutor[executorHost]; ok && len(host.Services) > 0 {
+		if hasBootstrapService(s.db.Querier, hostsByExecutor[executorHost], executorHost, port) {
 			stepStatus = bootstrapStepSucceeded
 		}
 	}
 	return &omv1.BootstrapStep{Name: confirmMonitoringStepName, Status: stepStatus}
 }
 
-func bootstrapRunToProto(run *extensionsBootstrapRun, hostsByExecutor map[string]extensionsHost, environment, cluster string) *omv1.GetBootstrapRunResponse {
+func (s *Service) bootstrapRunToProto(run *extensionsBootstrapRun, hostsByExecutor map[string]extensionsHost, environment, cluster string) *omv1.GetBootstrapRunResponse {
 	hosts := make([]*omv1.BootstrapHost, 0, len(run.Hosts))
 	for _, host := range run.Hosts {
 		finalizeSteps := bootstrapStepsToProto(host.FinalizeSteps)
 		finalizeSteps = append(finalizeSteps,
-			confirmMonitoringStep(run.Status, host.Host, hostsByExecutor))
+			s.confirmMonitoringStep(run.Status, host.Host, run.Port, hostsByExecutor))
 		hosts = append(hosts, &omv1.BootstrapHost{
 			Host:          host.Host,
 			Steps:         bootstrapStepsToProto(host.Steps),
