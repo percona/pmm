@@ -34,7 +34,7 @@ import {
 } from './tableUrlState.utils';
 
 export interface UsePerconaTableUrlStateOptions extends TableUrlStateOptions {
-  /** Current URL query parameters, for example from React Router's `useSearchParams`. */
+  /** Current URL query parameters, as a new object for every navigation, even one to the same URL, for example memoized on React Router's `useLocation()`. */
   searchParams: URLSearchParams;
   /** Writes updated query parameters back to the URL. */
   setSearchParams: (
@@ -206,25 +206,67 @@ export function usePerconaTableUrlState({
   const columnFilterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
-  const lastWrittenParamsKeyRef = useRef<string | null>(null);
+  // Keys written to the URL that the router has not rendered yet, oldest first, never repeated.
+  const pendingWrittenKeysRef = useRef<string[]>([]);
+  // A write whose key is already pending, held until the queue drains.
+  const deferredWriteRef = useRef<URLSearchParams | null>(null);
+  // The URL as it will be once pending writes land; the base for the next write.
   const latestSearchParamsRef = useRef(searchParams);
   const latestTableStateRef = useRef(state);
+
+  const sendUrlWrite = useCallback(
+    (nextParams: URLSearchParams) => {
+      pendingWrittenKeysRef.current.push(normalizeSearchParamsKey(nextParams));
+      setSearchParams(nextParams, { replace });
+    },
+    [replace, setSearchParams]
+  );
+  const sendUrlWriteRef = useRef(sendUrlWrite);
+
+  useEffect(() => {
+    sendUrlWriteRef.current = sendUrlWrite;
+  }, [sendUrlWrite]);
 
   useEffect(() => {
     latestTableStateRef.current = state;
   }, [state]);
 
   useEffect(() => {
-    latestSearchParamsRef.current = searchParams;
-  }, [searchParams, searchParamsKey]);
+    // Back and Forward land on another history entry, so no pending write will render as sent.
+    const forgetPendingWrites = () => {
+      pendingWrittenKeysRef.current = [];
+      deferredWriteRef.current = null;
+    };
+    window.addEventListener('popstate', forgetPendingWrites);
+    return () => window.removeEventListener('popstate', forgetPendingWrites);
+  }, []);
 
   useEffect(() => {
     const incomingKey = normalizeSearchParamsKey(searchParams);
-    if (lastWrittenParamsKeyRef.current === incomingKey) {
-      lastWrittenParamsKeyRef.current = null;
+    const pendingKeys = pendingWrittenKeysRef.current;
+    const pendingIndex = pendingKeys.indexOf(incomingKey);
+    if (pendingIndex !== -1) {
+      // The router may skip superseded writes, so drop every older pending key too.
+      pendingKeys.splice(0, pendingIndex + 1);
+      if (pendingKeys.length > 0) {
+        return;
+      }
+      const deferredWrite = deferredWriteRef.current;
+      deferredWriteRef.current = null;
+      if (
+        deferredWrite &&
+        normalizeSearchParamsKey(deferredWrite) !== incomingKey
+      ) {
+        sendUrlWriteRef.current(deferredWrite);
+        return;
+      }
+      latestSearchParamsRef.current = searchParams;
       return;
     }
 
+    pendingWrittenKeysRef.current = [];
+    deferredWriteRef.current = null;
+    latestSearchParamsRef.current = searchParams;
     clearDebouncedUrlWriteTimers(columnFilterTimerRef, globalFilterTimerRef);
 
     setState((prev) => {
@@ -247,10 +289,16 @@ export function usePerconaTableUrlState({
       if (nextKey === currentKey) {
         return;
       }
-      lastWrittenParamsKeyRef.current = nextKey;
-      setSearchParams(nextParams, { replace });
+      latestSearchParamsRef.current = nextParams;
+      // A repeated pending key would make its two renders indistinguishable.
+      if (pendingWrittenKeysRef.current.includes(nextKey)) {
+        deferredWriteRef.current = nextParams;
+        return;
+      }
+      deferredWriteRef.current = null;
+      sendUrlWrite(nextParams);
     },
-    [replace, setSearchParams, urlOptions]
+    [sendUrlWrite, urlOptions]
   );
 
   const scheduleDebouncedUrlWrite = useCallback(

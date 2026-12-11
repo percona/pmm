@@ -14,6 +14,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✅ Fixed issues
 
+- [PMM-15708](https://perconadev.atlassian.net/browse/PMM-15708): Fixed an issue where, on a busy [Real-time Query Analytics](../use/qan/QAN-realtime-analytics.md) overview, clearing the **Min** or **Max** elapsed time filter could leave it in the page address while the table showed no filter, and a fast second keystroke in **Min** or **Max** could be lost. The filters, the table and the page address now stay in sync.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
