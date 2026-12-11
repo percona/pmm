@@ -1277,6 +1277,7 @@ enum OmSettingSource {
   OM_SETTING_SOURCE_CLUSTER = 1;
   OM_SETTING_SOURCE_GLOBAL = 2;
   OM_SETTING_SOURCE_DEFAULT = 3;
+  OM_SETTING_SOURCE_PROJECT = 4;
 }
 
 // OmSetting is one Operations policy setting's effective value for a scope.
@@ -1301,6 +1302,8 @@ message OmSetting {
 message GetSettingsRequest {
   // Unset selects the global scope; set selects a cluster's effective settings.
   optional string cluster_id = 1;
+  // Set to resolve a project's effective settings; at most one of cluster_id and project_id.
+  optional string project_id = 2;
 }
 
 // GetSettingsResponse returns the settings resolved for a scope.
@@ -1314,6 +1317,8 @@ message UpdateSettingsRequest {
   optional string cluster_id = 1;
   // The keys to change, as `{key: value}`; the batch is validated and applied atomically.
   google.protobuf.Struct values = 2;
+  // Set to write a project's settings; at most one of cluster_id and project_id.
+  optional string project_id = 3;
 }
 
 // UpdateSettingsResponse returns the settings as they now stand for the scope.
@@ -1327,6 +1332,8 @@ message DeleteSettingOverrideRequest {
   optional string cluster_id = 1;
   // The setting whose override to remove for the scope.
   string key = 2 [(validate.rules).string.min_len = 1];
+  // Set to remove a project's override; at most one of cluster_id and project_id.
+  optional string project_id = 3;
 }
 
 // DeleteSettingOverrideResponse acknowledges the revert.
@@ -1334,6 +1341,67 @@ message DeleteSettingOverrideResponse {
   // Whether an override was removed; false when none was in effect.
   bool removed = 1;
 }
+
+// OmProject is a configuration-grouping project for managed clusters.
+message OmProject {
+  // The project's ID.
+  string id = 1;
+  // The project's display name.
+  string name = 2;
+  // Whether this is the always-present Default project, which cannot be deleted.
+  bool is_default = 3;
+  // The number of live (not-removed) clusters in the project.
+  int32 cluster_count = 4;
+}
+
+// ListProjectsRequest is the request for ListProjects.
+message ListProjectsRequest {}
+
+// ListProjectsResponse returns the live projects.
+message ListProjectsResponse {
+  repeated OmProject projects = 1;
+}
+
+// GetProjectRequest is the request for GetProject.
+message GetProjectRequest {
+  string project_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// GetProjectResponse returns one project.
+message GetProjectResponse {
+  OmProject project = 1;
+}
+
+// CreateProjectRequest is the request for CreateProject.
+message CreateProjectRequest {
+  // The new project's name; must not be blank.
+  string name = 1 [(validate.rules).string.min_len = 1];
+}
+
+// CreateProjectResponse returns the created project.
+message CreateProjectResponse {
+  OmProject project = 1;
+}
+
+// UpdateProjectRequest is the request for UpdateProject.
+message UpdateProjectRequest {
+  string project_id = 1 [(validate.rules).string.min_len = 1];
+  // The new name; must not be blank.
+  string name = 2 [(validate.rules).string.min_len = 1];
+}
+
+// UpdateProjectResponse returns the updated project.
+message UpdateProjectResponse {
+  OmProject project = 1;
+}
+
+// DeleteProjectRequest is the request for DeleteProject.
+message DeleteProjectRequest {
+  string project_id = 1 [(validate.rules).string.min_len = 1];
+}
+
+// DeleteProjectResponse acknowledges the deletion.
+message DeleteProjectResponse {}
 
 // Operation is one managed-cluster operation's history row: its lifecycle status and the
 // provenance around it.
@@ -1794,6 +1862,57 @@ service OmService {
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Revert an Operations setting"
       description: "Removes a scope's override for one setting. Idempotent: removing an absent override changes nothing."
+    };
+  }
+
+  // ListProjects returns the projects clusters can be grouped under.
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
+    option (google.api.http) = {get: "/v1/om/projects"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "List projects"
+      description: "Returns every live project with its live cluster count."
+    };
+  }
+
+  // GetProject returns one project by id.
+  rpc GetProject(GetProjectRequest) returns (GetProjectResponse) {
+    option (google.api.http) = {get: "/v1/om/projects/{project_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Get a project"
+      description: "Returns one project with its live cluster count."
+    };
+  }
+
+  // CreateProject creates a project with the given name and default settings.
+  rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse) {
+    option (google.api.http) = {
+      post: "/v1/om/projects"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Create a project"
+      description: "Creates a project. The name must be non-blank and unique among live projects."
+    };
+  }
+
+  // UpdateProject renames a project.
+  rpc UpdateProject(UpdateProjectRequest) returns (UpdateProjectResponse) {
+    option (google.api.http) = {
+      put: "/v1/om/projects/{project_id}"
+      body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Rename a project"
+      description: "Changes a live project's name."
+    };
+  }
+
+  // DeleteProject deletes an empty project.
+  rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse) {
+    option (google.api.http) = {delete: "/v1/om/projects/{project_id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      summary: "Delete a project"
+      description: "Deletes a project that has no live clusters. The Default project cannot be deleted; a released cluster keeps its project but does not block deletion."
     };
   }
 

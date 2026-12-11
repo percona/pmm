@@ -34,7 +34,7 @@ func FindOmProject(q *reform.Querier, id string) (*OmProject, error) {
 	err := q.SelectOneTo(project, "WHERE id = $1", id)
 	if err != nil {
 		if errors.Is(err, reform.ErrNoRows) {
-			return nil, fmt.Errorf("project '%s' not found", id)
+			return nil, fmt.Errorf("project '%s': %w", id, ErrNotFound)
 		}
 		return nil, err
 	}
@@ -78,6 +78,26 @@ func CountLiveClustersInProject(q *reform.Querier, projectID string) (int, error
 	return n, nil
 }
 
+// CountLiveClustersByProject returns the live (not-removed) cluster count per project id.
+func CountLiveClustersByProject(q *reform.Querier) (map[string]int, error) {
+	rows, err := q.Query("SELECT project_id, count(*) FROM om_clusters WHERE removed_at IS NULL GROUP BY project_id")
+	if err != nil {
+		return nil, fmt.Errorf("failed to count clusters by project: %w", err)
+	}
+	defer rows.Close() //nolint:errcheck
+	out := map[string]int{}
+	for rows.Next() {
+		var projectID string
+		var n int
+		err = rows.Scan(&projectID, &n)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan cluster count: %w", err)
+		}
+		out[projectID] = n
+	}
+	return out, rows.Err()
+}
+
 // CreateOmProject inserts a new project with the given name.
 func CreateOmProject(q *reform.Querier, name string, createdBy *string) (*OmProject, error) {
 	if strings.TrimSpace(name) == "" {
@@ -106,7 +126,7 @@ func RenameOmProject(q *reform.Querier, id, name string) (*OmProject, error) {
 		return nil, err
 	}
 	if n == 0 {
-		return nil, fmt.Errorf("project '%s' not found or removed", id)
+		return nil, fmt.Errorf("project '%s': %w", id, ErrNotFound)
 	}
 	return FindOmProject(q, id)
 }
@@ -119,7 +139,7 @@ func DeleteOmProject(q *reform.Querier, id string) error {
 	err := q.QueryRow("SELECT is_default, removed_at FROM om_projects WHERE id = $1 FOR UPDATE", id).Scan(&isDefault, &removedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("project '%s' not found", id)
+			return fmt.Errorf("project '%s': %w", id, ErrNotFound)
 		}
 		return err
 	}
