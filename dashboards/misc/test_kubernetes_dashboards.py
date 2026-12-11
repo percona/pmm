@@ -162,6 +162,18 @@ class KubernetesDashboardsTest(unittest.TestCase):
         self.assertEqual((rows.count(' unless ' + shared), rows.count(' and ' + shared)), (1, 1))
         self.assertIn('"detail", "local-path: shares the disk of $1", "node", "(.+)"', rows)
 
+    def test_node_scatter_maps_raw_fields(self):
+        # The XY chart migrates options of panels older than 11.1, and partitioning by cluster keeps only the raw field names.
+        d = load('Kubernetes_Clusters.json')
+        p = next(p for p in d['panels'] if p['type'] == 'xychart')
+        self.assertGreaterEqual(float(p['pluginVersion'].rsplit('.', 1)[0]), 11.1)
+        s = p['options']['series'][0]
+        self.assertEqual([s[k]['matcher']['options'] for k in ('x', 'y', 'size')], ['Value #A', 'Value #B', 'Value #C'])
+        self.assertEqual(p['transformations'][-1], {'id': 'partitionByValues', 'options': {'fields': ['k8s_cluster_id'], 'keepFields': True}})
+        self.assertTrue(all(t['expr'].endswith('$nodes)') or t['expr'].endswith(' $nodes') for t in p['targets']))
+        self.assertIn('nodes', [v['name'] for v in d['templating']['list']])
+        self.assertIn('var-node=${__data.fields.node}&', json.dumps(p['fieldConfig']['overrides']))
+
     def test_overview_explains_an_empty_pmm(self):
         # An empty table shows only its header, so the docs pointer is in the description.
         panels = {p['title']: p for p in load('Kubernetes_Clusters.json')['panels']}
