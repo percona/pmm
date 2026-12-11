@@ -36,6 +36,7 @@ import (
 	"github.com/percona/pmm/agent/agents"
 	"github.com/percona/pmm/agent/agents/cache"
 	"github.com/percona/pmm/agent/queryparser"
+	"github.com/percona/pmm/agent/utils/redact"
 	"github.com/percona/pmm/agent/utils/truncate"
 	agentv1 "github.com/percona/pmm/api/agent/v1"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
@@ -277,6 +278,8 @@ func (m *PGStatStatementsQAN) getStatStatementsExtended(
 			break
 		}
 		totalN++
+		// pg_stat_statements keeps a statement such as ALTER ROLE ... PASSWORD as it was sent.
+		row.Query = redact.Passwords(row.Query)
 		c := &pgStatStatementsExtended{
 			pgStatStatements: *row,
 			Database:         databases[row.DBID],
@@ -345,6 +348,12 @@ func (m *PGStatStatementsQAN) makeBuckets(current, prev statementsMap) []*agentv
 	l := m.l
 
 	for queryID, currentPSS := range current {
+		// Real-Time Analytics polls this server every few seconds. That is PMM's own load, not
+		// the workload Query Analytics describes.
+		if agents.IsRTAQuery(currentPSS.RealQuery) {
+			continue
+		}
+
 		prevPSS := prev[queryID]
 		if prevPSS == nil {
 			prevPSS = &pgStatStatementsExtended{}

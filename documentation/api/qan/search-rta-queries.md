@@ -34,7 +34,7 @@ At least one `service_id` must be specified. The `limit` parameter is optional.
 
 ### Response
 
-The response lists the queries running in your active sessions. Each query has the same general fields, plus one payload for its database type: `mongo_db_payload` for MongoDB, or `my_sql_payload` for MySQL, Percona Server for MySQL and MariaDB.
+The response lists the queries running in your active sessions. Each query has the same general fields, plus one payload for its database type: `mongo_db_payload` for MongoDB, `my_sql_payload` for MySQL, Percona Server for MySQL and MariaDB, or `postgresql_payload` for PostgreSQL.
 
 Select your database type to see an example. The MySQL example shows a statement waiting for an InnoDB row lock:
 
@@ -151,6 +151,61 @@ A DDL statement that waits for an open transaction, such as an `ALTER TABLE`, re
 }
 ```
 
+#### PostgreSQL response
+
+Queries from a PostgreSQL service carry `postgresql_payload`, read from `pg_stat_activity`. `query_id` is the session's process ID. This example shows an `UPDATE` waiting for a row held by a session that is idle in an open transaction:
+
+```json
+{
+  "queries": [
+    {
+      "service_id": "39c8e124-284a-4871-b9c0-32d6708dee4a",
+      "service_name": "postgresql-production-01",
+      "query_id": "7750",
+      "query_text": "UPDATE accounts SET balance = 999 WHERE id = 1",
+      "query_raw_json": "{...}",
+      "query_execution_duration": "40.685233s",
+      "query_collect_time": "2026-10-10T06:47:12.101928Z",
+      "client_address": "10.0.1.45:51234",
+      "postgresql_payload": {
+        "database_name": "shop",
+        "username": "app_user",
+        "application_name": "psql",
+        "state": "active",
+        "wait_event_type": "Lock",
+        "wait_event": "transactionid",
+        "pid": 7750,
+        "query_id": "-3248750928237446514",
+        "transaction_start_time": "2026-10-10T06:46:31.416695Z",
+        "query_start_time": "2026-10-10T06:46:31.416695Z",
+        "query_text_truncated": false,
+        "blocked_status": "BLOCKED_STATUS_BLOCKED",
+        "blocked_by": [
+          {
+            "blocking_conn_id": "7739",
+            "blocking_query": "UPDATE accounts SET balance = 0 WHERE id = 1",
+            "blocking_command": "idle in transaction",
+            "blocking_username": "batch_user",
+            "wait_duration": "40.685233s",
+            "blocker_transaction_duration": "52.508552s",
+            "root": true
+          }
+        ],
+        "db_instance_address": "pg-01.example.com:5432"
+      }
+    }
+  ]
+}
+```
+
+> 📘 Info
+>
+> `blocked_by` lists every session this one waits for, directly or through another waiting session, as `pg_blocking_pids()` reports them. `root: true` marks a session that isn't waiting itself, where the chain starts. `blocking_conn_id` is the blocker's process ID, or `0` for a prepared transaction. `blocking_command` is the blocker's state, or its backend type for a background process such as an autovacuum worker.
+>
+> PostgreSQL doesn't report lock details, so `lock_type`, `locked_table` and the lock modes are MySQL-only. `BLOCKED_STATUS_UNATTRIBUTED` is never reported for PostgreSQL.
+
+RTA lists at most 1000 PostgreSQL sessions per collection, longest-running first, and at most 5000 `blocked_by` entries. Past that limit, a blocked session lists only its roots, or only the first one, so it still shows as blocked. A session in a lock cycle has no root, so it can end up with `BLOCKED_STATUS_UNSPECIFIED`. A parallel query's session also shows the lock waits of its parallel workers.
+
 ### Response schema
 
 | Field | Type | Description |
@@ -200,6 +255,22 @@ A DDL statement that waits for an open transaction, such as an `ALTER TABLE`, re
 | `queries[].my_sql_payload.blocked_by[].wait_duration` | string | How long the statement has been waiting for this transaction. `null` for metadata locks |
 | `queries[].my_sql_payload.blocked_by[].blocker_transaction_duration` | string | How long the blocking transaction has been open |
 | `queries[].my_sql_payload.blocked_by[].root` | boolean | Whether the blocking transaction isn't waiting for a lock itself, which puts it at the head of the chain |
+| `queries[].postgresql_payload` | object | PostgreSQL-specific query information, read from `pg_stat_activity` |
+| `queries[].postgresql_payload.db_instance_address` | string | PostgreSQL instance PMM connects to: host:port, or the socket directory |
+| `queries[].postgresql_payload.database_name` | string | Database the session is connected to |
+| `queries[].postgresql_payload.username` | string | PostgreSQL user of the session |
+| `queries[].postgresql_payload.application_name` | string | Client `application_name` |
+| `queries[].postgresql_payload.state` | string | Session state: `active`, `idle in transaction`, `idle in transaction (aborted)` or `fastpath function call` |
+| `queries[].postgresql_payload.wait_event_type` | string | What the session is waiting for, for example `Lock`, `IO` or `Client`. Empty when not waiting |
+| `queries[].postgresql_payload.wait_event` | string | The wait event within `wait_event_type` |
+| `queries[].postgresql_payload.pid` | integer | Process ID of the session's backend |
+| `queries[].postgresql_payload.query_id` | string | `pg_stat_activity.query_id`. Empty before PostgreSQL 14, or when the server does not compute query IDs (`compute_query_id`) |
+| `queries[].postgresql_payload.transaction_start_time` | string (date-time) | When the current transaction started |
+| `queries[].postgresql_payload.query_start_time` | string (date-time) | When the current or last statement started. For a session idle in transaction, `query_execution_duration` is the transaction's age |
+| `queries[].postgresql_payload.query_text_truncated` | boolean | `query_text` is cut at `track_activity_query_size` bytes (1024 by default) |
+| `queries[].postgresql_payload.blocked_status` | string | `BLOCKED_STATUS_BLOCKED` while the session, or one of its parallel workers, waits for a heavyweight lock, otherwise `BLOCKED_STATUS_NOT_BLOCKED`. `BLOCKED_STATUS_UNSPECIFIED` when a session in a lock cycle did not fit the limit |
+| `queries[].postgresql_payload.blocked_by` | array | Sessions holding up this one, ordered by process ID. Same fields as `my_sql_payload.blocked_by[]` except `blocking_lock_mode` |
+| `queries[].postgresql_payload.blocked_by[].awaited` | boolean | Whether this session waits for the blocking session's transaction to end, which makes that session, not the head of the chain, the one holding it up |
 
 #### Read `my_sql_payload` fields
 
