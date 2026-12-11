@@ -117,6 +117,20 @@ class KubernetesDashboardsTest(unittest.TestCase):
             for uid in static | generated:
                 self.assertIn(uid, uids, f'{name} links to {uid}')
 
+    def test_empty_view_panel_stays_empty_in_links(self):
+        # ${__data.fields.x} interpolates the shown text, so a noValue placeholder in an empty cell becomes viewPanel=<placeholder>.
+        for name in EXPECTED:
+            for p in walk(load(name)):
+                if p.get('type') != 'table':
+                    continue
+                for field in set(re.findall(r'viewPanel=\$\{__data\.fields\.(\w+)\}', json.dumps(p['fieldConfig']))):
+                    no_value = p['fieldConfig']['defaults'].get('noValue')
+                    for o in p['fieldConfig']['overrides']:
+                        m = o['matcher']
+                        if (m['id'] == 'byName' and m['options'] == field) or (m['id'] == 'byRegexp' and re.search(m['options'], field)):
+                            no_value = next((pr['value'] for pr in o['properties'] if pr['id'] == 'noValue'), no_value)
+                    self.assertEqual(no_value, '', f"{name}: {p['title']} {field}")
+
     def test_overview_explains_an_empty_pmm(self):
         # An empty table shows only its header, so the docs pointer is in the description.
         panels = {p['title']: p for p in load('Kubernetes_Clusters.json')['panels']}

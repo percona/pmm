@@ -1715,6 +1715,10 @@
                             {
                                 "id": "custom.hidden",
                                 "value": true
+                            },
+                            {
+                                "id": "noValue",
+                                "value": ""
                             }
                         ]
                     }
