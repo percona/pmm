@@ -20,7 +20,7 @@ import {
 import { type FC, type ReactNode, useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import type { TopAgent } from 'types/aiControlPlane.types';
-import { formatTime, formatToolCall } from '../aiAgents.utils';
+import { formatToolCall } from '../aiAgents.utils';
 import { AddAgentDialog } from '../components/AddAgentDialog';
 import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
 import { hue } from '../runs/runs.styles';
@@ -36,6 +36,7 @@ import {
 import {
   formatAgo,
   formatCount,
+  formatDateTime,
   formatPercent,
   formatUsd,
   formatUsdShort,
@@ -58,7 +59,9 @@ export const OverviewPage: FC = () => {
   const { data, isLoading, error } = useOverview(hours);
   const alerts = useAlerts('firing');
   const approvals = useApprovals();
-  const pending = (approvals.data ?? []).filter((a) => a.status === 'pending');
+  const pending = (approvals.data ?? [])
+    .filter((a) => a.status === 'pending')
+    .sort((a, b) => b.createdAt - a.createdAt);
   const firing = alerts.data ?? [];
   const noAgents =
     !!data && !data.agents.governed && !data.agents.observed && !data.runs;
@@ -69,7 +72,12 @@ export const OverviewPage: FC = () => {
       <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-overview">
         <Stack
           direction="row"
-          sx={{ gap: 2, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}
+          sx={{
+            gap: 2,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+          }}
         >
           <PageIntro>{Messages.intro}</PageIntro>
           <RangeToggle
@@ -88,7 +96,7 @@ export const OverviewPage: FC = () => {
 
         {error && <GovernanceErrorAlert error={error} />}
 
-        {noAgents ? (
+        {error && !data ? null : noAgents ? (
           <Section>
             <EmptyState
               illustration="radar"
@@ -97,7 +105,11 @@ export const OverviewPage: FC = () => {
               data-testid="ai-overview-empty"
               actions={
                 isAdmin ? (
-                  <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
+                  <Button
+                    variant="contained"
+                    startIcon={<AddIcon />}
+                    onClick={() => setAdding(true)}
+                  >
                     {Messages.empty.add}
                   </Button>
                 ) : undefined
@@ -109,8 +121,18 @@ export const OverviewPage: FC = () => {
             <KpiGrid>
               <KpiTile
                 label={Messages.kpis.agents}
-                value={data ? formatCount(data.agents.governed + data.agents.observed) : '—'}
-                sub={data && Messages.kpis.agentsSub(data.agents.governed, data.agents.observed)}
+                value={
+                  data
+                    ? formatCount(data.agents.governed + data.agents.observed)
+                    : '—'
+                }
+                sub={
+                  data &&
+                  Messages.kpis.agentsSub(
+                    data.agents.governed,
+                    data.agents.observed
+                  )
+                }
                 to={PMM_AI_INVENTORY_PATH}
                 loading={isLoading}
                 testId="ai-kpi-agents"
@@ -118,7 +140,13 @@ export const OverviewPage: FC = () => {
               <KpiTile
                 label={Messages.kpis.runs}
                 value={data ? formatCount(data.runs) : '—'}
-                sub={data && Messages.kpis.dataActions(data.dataActions.reads, data.dataActions.writes)}
+                sub={
+                  data &&
+                  Messages.kpis.dataActions(
+                    data.dataActions.reads,
+                    data.dataActions.writes
+                  )
+                }
                 to={PMM_AI_AGENT_RUNS_PATH}
                 loading={isLoading}
                 testId="ai-kpi-runs"
@@ -126,8 +154,17 @@ export const OverviewPage: FC = () => {
               <KpiTile
                 label={Messages.kpis.errors}
                 value={data ? formatCount(data.errors) : '—'}
-                sub={data && Messages.kpis.errorRate(formatPercent(data.runs ? data.errors / data.runs : 0))}
-                tone={data && data.runs && data.errors / data.runs >= 0.1 ? 'error' : undefined}
+                sub={
+                  data &&
+                  Messages.kpis.errorRate(
+                    formatPercent(data.runs ? data.errors / data.runs : 0)
+                  )
+                }
+                tone={
+                  data && data.runs && data.errors / data.runs >= 0.1
+                    ? 'error'
+                    : undefined
+                }
                 loading={isLoading}
                 testId="ai-kpi-errors"
               />
@@ -158,7 +195,11 @@ export const OverviewPage: FC = () => {
               />
             </KpiGrid>
 
-            <Section title={Messages.chart.title} subtitle={Messages.chart.subtitle(Messages.ranges[range])} testId="ai-overview-chart">
+            <Section
+              title={Messages.chart.title}
+              subtitle={Messages.chart.subtitle(Messages.ranges[range])}
+              testId="ai-overview-chart"
+            >
               {data && data.series.length ? (
                 <TimeChart
                   testId="ai-overview-timechart"
@@ -189,7 +230,10 @@ export const OverviewPage: FC = () => {
                   ]}
                 />
               ) : (
-                <Typography variant="body2" sx={{ color: 'text.secondary', py: 4, textAlign: 'center' }}>
+                <Typography
+                  variant="body2"
+                  sx={{ color: 'text.secondary', py: 4, textAlign: 'center' }}
+                >
                   {isLoading ? Messages.loading : Messages.chart.empty}
                 </Typography>
               )}
@@ -199,7 +243,10 @@ export const OverviewPage: FC = () => {
               sx={{
                 display: 'grid',
                 gap: 2.5,
-                gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 3fr) minmax(0, 2fr)' },
+                gridTemplateColumns: {
+                  xs: '1fr',
+                  lg: 'minmax(0, 3fr) minmax(0, 2fr)',
+                },
                 alignItems: 'start',
               }}
             >
@@ -207,7 +254,11 @@ export const OverviewPage: FC = () => {
                 title={Messages.top.title}
                 flush
                 action={
-                  <Link component={RouterLink} to={PMM_AI_INVENTORY_PATH} variant="body2">
+                  <Link
+                    component={RouterLink}
+                    to={PMM_AI_INVENTORY_PATH}
+                    variant="body2"
+                  >
                     {Messages.top.all}
                   </Link>
                 }
@@ -216,31 +267,65 @@ export const OverviewPage: FC = () => {
                   testId="ai-overview-top-agents"
                   rows={data?.topAgents ?? []}
                   rowKey={(a) => a.name}
-                  empty={<Typography variant="body2" sx={{ color: 'text.secondary' }}>{Messages.top.empty}</Typography>}
+                  empty={
+                    <Typography
+                      variant="body2"
+                      sx={{ color: 'text.secondary' }}
+                    >
+                      {Messages.top.empty}
+                    </Typography>
+                  }
                   columns={[
                     {
                       key: 'name',
                       header: Messages.top.agent,
                       render: (a) => (
-                        <Link component={RouterLink} to={aiAgentUrl(a.name)} sx={{ fontWeight: 600 }}>
+                        <Link
+                          component={RouterLink}
+                          to={aiAgentUrl(a.name)}
+                          sx={{ fontWeight: 600 }}
+                        >
                           {a.name}
                         </Link>
                       ),
                     },
-                    { key: 'kind', header: Messages.top.kind, width: 110, render: (a) => <KindChip kind={a.kind} /> },
-                    { key: 'runs', header: Messages.top.runs, numeric: true, width: 90, render: (a) => formatCount(a.runs) },
+                    {
+                      key: 'kind',
+                      header: Messages.top.kind,
+                      width: 110,
+                      render: (a) => <KindChip kind={a.kind} />,
+                    },
+                    {
+                      key: 'runs',
+                      header: Messages.top.runs,
+                      numeric: true,
+                      width: 90,
+                      render: (a) => formatCount(a.runs),
+                    },
                     {
                       key: 'errors',
                       header: Messages.top.errorRate,
                       numeric: true,
                       width: 90,
                       render: (a) => (
-                        <Box component="span" sx={{ color: a.errorRate >= 0.1 ? 'error.main' : undefined }}>
+                        <Box
+                          component="span"
+                          sx={{
+                            color:
+                              a.errorRate >= 0.1 ? 'error.main' : undefined,
+                          }}
+                        >
                           {formatPercent(a.errorRate)}
                         </Box>
                       ),
                     },
-                    { key: 'cost', header: Messages.top.cost, numeric: true, width: 100, render: (a) => formatUsd(a.costUsd) },
+                    {
+                      key: 'cost',
+                      header: Messages.top.cost,
+                      numeric: true,
+                      width: 100,
+                      render: (a) => formatUsd(a.costUsd),
+                    },
                   ]}
                 />
               </Section>
@@ -251,25 +336,44 @@ export const OverviewPage: FC = () => {
                   flush
                   testId="ai-overview-alerts"
                   action={
-                    <Link component={RouterLink} to={PMM_AI_ALERTS_PATH} variant="body2">
+                    <Link
+                      component={RouterLink}
+                      to={PMM_AI_ALERTS_PATH}
+                      variant="body2"
+                    >
                       {Messages.alerts.all}
                     </Link>
                   }
                 >
                   {alerts.error ? (
-                    <Box sx={{ px: 2, pb: 2 }}><GovernanceErrorAlert error={alerts.error} /></Box>
+                    <Box sx={{ px: 2, pb: 2 }}>
+                      <GovernanceErrorAlert error={alerts.error} />
+                    </Box>
                   ) : firing.length ? (
-                    firing.slice(0, MAX_LIST).map((a) => (
-                      <ListRow
-                        key={a.id}
-                        left={<SeverityChip severity={a.severity} />}
-                        title={a.title}
-                        meta={[a.agent, Messages.alerts.since(formatAgo(a.startedAt))].filter(Boolean).join(' · ')}
-                        to={a.agent ? aiAgentUrl(a.agent) : PMM_AI_ALERTS_PATH}
-                      />
-                    ))
+                    firing
+                      .slice(0, MAX_LIST)
+                      .map((a) => (
+                        <ListRow
+                          key={a.id}
+                          left={<SeverityChip severity={a.severity} />}
+                          title={a.title}
+                          meta={[
+                            a.agent,
+                            Messages.alerts.since(formatAgo(a.startedAt)),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                          to={
+                            a.agent ? aiAgentUrl(a.agent) : PMM_AI_ALERTS_PATH
+                          }
+                        />
+                      ))
                   ) : (
-                    <EmptyLine>{alerts.isLoading ? Messages.loading : Messages.alerts.empty}</EmptyLine>
+                    <EmptyLine>
+                      {alerts.isLoading
+                        ? Messages.loading
+                        : Messages.alerts.empty}
+                    </EmptyLine>
                   )}
                 </Section>
 
@@ -278,25 +382,46 @@ export const OverviewPage: FC = () => {
                   flush
                   testId="ai-overview-approvals"
                   action={
-                    <Link component={RouterLink} to={`${PMM_AI_DATA_PATH}/approvals`} variant="body2">
-                      {isAdmin ? Messages.approvals.review : Messages.approvals.all}
+                    <Link
+                      component={RouterLink}
+                      to={`${PMM_AI_DATA_PATH}/approvals`}
+                      variant="body2"
+                    >
+                      {isAdmin
+                        ? Messages.approvals.review
+                        : Messages.approvals.all}
                     </Link>
                   }
                 >
                   {approvals.error ? (
-                    <Box sx={{ px: 2, pb: 2 }}><GovernanceErrorAlert error={approvals.error} /></Box>
+                    <Box sx={{ px: 2, pb: 2 }}>
+                      <GovernanceErrorAlert error={approvals.error} />
+                    </Box>
                   ) : pending.length ? (
-                    pending.slice(0, MAX_LIST).map((a) => (
-                      <ListRow
-                        key={a.id}
-                        title={formatToolCall(a.tool, a.args)}
-                        mono
-                        meta={[a.agent, a.actingFor && Messages.approvals.actingFor(a.actingFor), formatTime(a.createdAt)].filter(Boolean).join(' · ')}
-                        to={`${PMM_AI_DATA_PATH}/approvals`}
-                      />
-                    ))
+                    pending
+                      .slice(0, MAX_LIST)
+                      .map((a) => (
+                        <ListRow
+                          key={a.id}
+                          title={formatToolCall(a.tool, a.args)}
+                          mono
+                          meta={[
+                            a.agent,
+                            a.actingFor &&
+                              Messages.approvals.actingFor(a.actingFor),
+                            formatDateTime(a.createdAt * 1000),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                          to={`${PMM_AI_DATA_PATH}/approvals`}
+                        />
+                      ))
                   ) : (
-                    <EmptyLine>{approvals.isLoading ? Messages.loading : Messages.approvals.empty}</EmptyLine>
+                    <EmptyLine>
+                      {approvals.isLoading
+                        ? Messages.loading
+                        : Messages.approvals.empty}
+                    </EmptyLine>
                   )}
                 </Section>
               </Stack>
@@ -347,13 +472,26 @@ const ListRow: FC<{
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
-          ...(mono && { fontFamily: 'Roboto Mono, monospace', fontSize: 12.5, fontWeight: 500 }),
+          ...(mono && {
+            fontFamily: 'Roboto Mono, monospace',
+            fontSize: 12.5,
+            fontWeight: 500,
+          }),
         }}
         title={title}
       >
         {title}
       </Typography>
-      <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <Typography
+        variant="caption"
+        sx={{
+          color: 'text.secondary',
+          display: 'block',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
         {meta}
       </Typography>
     </Box>

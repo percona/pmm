@@ -38,7 +38,7 @@ const needsAttention = (run: AgentRunSummary) =>
   run.status !== 'ok' && run.status !== 'running';
 
 const COLUMNS =
-  '104px minmax(150px, 1.3fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(130px, 1.6fr) 104px 84px 128px';
+  '84px minmax(140px, 1.3fr) minmax(96px, 1fr) minmax(96px, 1fr) minmax(120px, 1.5fr) 96px 76px 112px';
 
 export const AgentRunsPage: FC = () => {
   const [params, setParams] = useSearchParams();
@@ -110,7 +110,7 @@ export const AgentRunsPage: FC = () => {
             onChange={(e) =>
               setParam('range', e.target.value === '24h' ? '' : e.target.value)
             }
-            sx={{ width: 170 }}
+            sx={{ width: 150 }}
             data-testid="runs-range"
           >
             {Object.keys(RUN_RANGES).map((key) => (
@@ -125,7 +125,7 @@ export const AgentRunsPage: FC = () => {
             label={Messages.list.agent}
             value={agents.includes(agent) ? agent : ''}
             onChange={(e) => setParam('agent', e.target.value)}
-            sx={{ width: 220 }}
+            sx={{ width: 190 }}
             data-testid="runs-agent"
             slotProps={{
               select: { displayEmpty: true },
@@ -145,7 +145,7 @@ export const AgentRunsPage: FC = () => {
             label={Messages.list.person}
             value={people.includes(person) ? person : ''}
             onChange={(e) => setParam('person', e.target.value)}
-            sx={{ width: 260 }}
+            sx={{ width: 220 }}
             data-testid="runs-person"
             slotProps={{
               select: { displayEmpty: true },
@@ -165,7 +165,7 @@ export const AgentRunsPage: FC = () => {
             label={Messages.list.actingFor}
             value={users.includes(actingFor) ? actingFor : ''}
             onChange={(e) => setParam('for', e.target.value)}
-            sx={{ width: 220 }}
+            sx={{ width: 200 }}
             data-testid="runs-acting-for"
             slotProps={{
               select: { displayEmpty: true },
@@ -193,7 +193,7 @@ export const AgentRunsPage: FC = () => {
           />
         </Stack>
 
-        <KpiRow>
+        <KpiRow min={128}>
           <Kpi
             label={Messages.list.kpis.runs}
             value={
@@ -278,8 +278,8 @@ export const AgentRunsPage: FC = () => {
             sx={{
               display: 'grid',
               gridTemplateColumns: COLUMNS,
-              gap: 1.5,
-              px: 2,
+              gap: 0.75,
+              px: 1.5,
               py: 1.25,
               borderBottom: 1,
               borderColor: 'divider',
@@ -383,9 +383,9 @@ const RunRow: FC<{ run: AgentRunSummary; maxDuration: number }> = ({
       sx={{
         display: 'grid',
         gridTemplateColumns: COLUMNS,
-        gap: 1.5,
+        gap: 0.75,
         alignItems: 'center',
-        px: 2,
+        px: 1.5,
         py: 1.5,
         cursor: 'pointer',
         borderBottom: 1,

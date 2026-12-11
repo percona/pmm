@@ -15,10 +15,13 @@ export const formatUsd = (usd: number | null | undefined): string => {
 
 /** Short form for axes and KPIs: $1.2k. */
 export const formatUsdShort = (usd: number): string => {
+  if (usd === 0) {
+    return '$0';
+  }
   if (Math.abs(usd) >= 1000) {
     return `$${(usd / 1000).toFixed(usd >= 10_000 ? 0 : 1)}k`;
   }
-  if (Math.abs(usd) >= 100) {
+  if (Math.abs(usd) >= 10) {
     return `$${Math.round(usd)}`;
   }
   return formatUsd(usd);

@@ -121,39 +121,43 @@ export const ApprovalsTab: FC<{ agent?: string }> = ({ agent }) => {
           </Typography>
         ),
       },
-      ...(isAdmin ? [{
-        id: 'actions',
-        header: Messages.approvals.columns.actions,
-        size: 200,
-        grow: false,
-        enableSorting: false,
-        enableColumnFilter: false,
-        enableGlobalFilter: false,
-        Cell: ({ row: { original } }) =>
-          original.status === 'pending' && (
-            <Stack direction="row" sx={{ gap: 1 }}>
-              <Button
-                size="small"
-                variant="contained"
-                disabled={isPending}
-                onClick={() => decide(original.id, 'approve')}
-                data-testid={`ai-approval-approve-${original.id}`}
-              >
-                {Messages.approvals.approve}
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                color="error"
-                disabled={isPending}
-                onClick={() => decide(original.id, 'reject')}
-                data-testid={`ai-approval-reject-${original.id}`}
-              >
-                {Messages.approvals.reject}
-              </Button>
-            </Stack>
-          ),
-      } as MRT_ColumnDef<Approval>] : []),
+      ...(isAdmin
+        ? [
+            {
+              id: 'actions',
+              header: Messages.approvals.columns.actions,
+              size: 200,
+              grow: false,
+              enableSorting: false,
+              enableColumnFilter: false,
+              enableGlobalFilter: false,
+              Cell: ({ row: { original } }) =>
+                original.status === 'pending' && (
+                  <Stack direction="row" sx={{ gap: 1 }}>
+                    <Button
+                      size="small"
+                      variant="contained"
+                      disabled={isPending}
+                      onClick={() => decide(original.id, 'approve')}
+                      data-testid={`ai-approval-approve-${original.id}`}
+                    >
+                      {Messages.approvals.approve}
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="error"
+                      disabled={isPending}
+                      onClick={() => decide(original.id, 'reject')}
+                      data-testid={`ai-approval-reject-${original.id}`}
+                    >
+                      {Messages.approvals.reject}
+                    </Button>
+                  </Stack>
+                ),
+            } as MRT_ColumnDef<Approval>,
+          ]
+        : []),
     ];
   }, [mutate, isPending, isAdmin]);
 

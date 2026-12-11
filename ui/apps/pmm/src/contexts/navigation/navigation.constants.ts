@@ -540,7 +540,12 @@ export const NAV_INVESTIGATIONS: NavItem = {
   ],
 };
 
-const aiPage = (id: string, text: string, url: string, icon?: NavItem['icon']): NavItem => ({
+const aiPage = (
+  id: string,
+  text: string,
+  url: string,
+  icon?: NavItem['icon']
+): NavItem => ({
   id,
   icon,
   text,
@@ -548,15 +553,54 @@ const aiPage = (id: string, text: string, url: string, icon?: NavItem['icon']): 
   matches: [url, `${url}/*`],
 });
 
-export const NAV_AI_OVERVIEW = aiPage('ai-overview', 'Overview', PMM_AI_OVERVIEW_PATH, InsightsOutlined);
-export const NAV_AI_AGENTS = aiPage('ai-agents', 'Agents', PMM_AI_INVENTORY_PATH, SmartToyOutlined);
-export const NAV_AI_RUNS = aiPage('ai-agent-runs', 'Runs', PMM_AI_AGENT_RUNS_PATH, TimelineOutlined);
-export const NAV_AI_DATA = aiPage('ai-data-access', 'Data access', PMM_AI_DATA_PATH, StorageOutlined);
-export const NAV_AI_ALERTS = aiPage('ai-alerts', 'Alerts', PMM_AI_ALERTS_PATH, NotificationsOutlined);
-export const NAV_AI_USAGE = aiPage('ai-coding-agents', 'Coding agents', PMM_AI_USAGE_PATH, CodeOutlined);
-export const NAV_AI_AUDIT = aiPage('ai-audit', 'Audit', PMM_AI_AUDIT_PATH, FactCheckOutlined);
+export const NAV_AI_OVERVIEW = aiPage(
+  'ai-overview',
+  'Overview',
+  PMM_AI_OVERVIEW_PATH,
+  InsightsOutlined
+);
+export const NAV_AI_AGENTS = aiPage(
+  'ai-agents',
+  'Agents',
+  PMM_AI_INVENTORY_PATH,
+  SmartToyOutlined
+);
+export const NAV_AI_RUNS = aiPage(
+  'ai-agent-runs',
+  'Runs',
+  PMM_AI_AGENT_RUNS_PATH,
+  TimelineOutlined
+);
+export const NAV_AI_DATA = aiPage(
+  'ai-data-access',
+  'Data access',
+  PMM_AI_DATA_PATH,
+  StorageOutlined
+);
+export const NAV_AI_ALERTS = aiPage(
+  'ai-alerts',
+  'Alerts',
+  PMM_AI_ALERTS_PATH,
+  NotificationsOutlined
+);
+export const NAV_AI_USAGE = aiPage(
+  'ai-coding-agents',
+  'Coding agents',
+  PMM_AI_USAGE_PATH,
+  CodeOutlined
+);
+export const NAV_AI_AUDIT = aiPage(
+  'ai-audit',
+  'Audit',
+  PMM_AI_AUDIT_PATH,
+  FactCheckOutlined
+);
 
-export const NAV_AI_SETTINGS_AGENTS = aiPage('ai-agents-settings', 'Agents settings', PMM_AI_SETTINGS_PATH);
+export const NAV_AI_SETTINGS_AGENTS = aiPage(
+  'ai-agents-settings',
+  'Agents settings',
+  PMM_AI_SETTINGS_PATH
+);
 
 // The Assistant's own configuration pages, listed under AI settings so every AI setting sits in the AI menu.
 export const NAV_AI_SETTINGS_ASSISTANT: NavItem[] = [

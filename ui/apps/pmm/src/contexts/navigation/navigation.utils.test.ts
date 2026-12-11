@@ -258,9 +258,9 @@ describe('addAi', () => {
     const settings = (user: typeof TEST_USER_ADMIN) =>
       addAi(user).children?.find((c) => c.id === 'ai-settings');
 
-    expect(
-      settings(TEST_USER_ADMIN)?.children?.map((c) => c.id)
-    ).toContain('assistant-configuration');
+    expect(settings(TEST_USER_ADMIN)?.children?.map((c) => c.id)).toContain(
+      'assistant-configuration'
+    );
     expect(settings(TEST_USER_VIEWER)?.children).toBeUndefined();
   });
 });

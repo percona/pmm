@@ -28,7 +28,8 @@ export const AiSettingsPage: FC = () => {
   const { user } = useUser();
   const isAdmin = !!user?.isPMMAdmin;
   const { data, isLoading, error } = useControlPlaneSettings();
-  const needsSettings = active === 'gateway' || active === 'content' || active === 'alerts';
+  const needsSettings =
+    active === 'gateway' || active === 'content' || active === 'alerts';
 
   return (
     <Page title={Messages.title} maxWidth="full" surface="canvas">
@@ -42,10 +43,18 @@ export const AiSettingsPage: FC = () => {
         />
         {!isAdmin && <AdminOnly>{Messages.viewer}</AdminOnly>}
         {needsSettings && error && <GovernanceErrorAlert error={error} />}
-        {needsSettings && isLoading && <Skeleton variant="rounded" height={240} />}
-        {active === 'gateway' && data && <GatewaySettings settings={data} isAdmin={isAdmin} />}
-        {active === 'content' && data && <ContentSettings settings={data} isAdmin={isAdmin} />}
-        {active === 'alerts' && data && <AlertsExportSettings settings={data} isAdmin={isAdmin} />}
+        {needsSettings && isLoading && (
+          <Skeleton variant="rounded" height={240} />
+        )}
+        {active === 'gateway' && data && (
+          <GatewaySettings settings={data} isAdmin={isAdmin} />
+        )}
+        {active === 'content' && data && (
+          <ContentSettings settings={data} isAdmin={isAdmin} />
+        )}
+        {active === 'alerts' && data && (
+          <AlertsExportSettings settings={data} isAdmin={isAdmin} />
+        )}
         {active === 'identity' && <IdentitySettings isAdmin={isAdmin} />}
         {active === 'database' && <DbAccessSettings isAdmin={isAdmin} />}
       </Stack>

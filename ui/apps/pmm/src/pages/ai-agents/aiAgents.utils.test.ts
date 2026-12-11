@@ -21,10 +21,15 @@ describe('governanceErrorMessage', () => {
     }
   );
 
-  it("prefers FastAPI's detail, then nginx's message", () => {
+  it("prefers pmm-managed's detail, then nginx's message", () => {
     expect(
       governanceErrorMessage(axiosError(409, { detail: 'already approved' }))
     ).toBe('already approved');
+    expect(
+      governanceErrorMessage(
+        axiosError(502, { detail: 'gateway unreachable: dial tcp' })
+      )
+    ).toBe('gateway unreachable: dial tcp');
     expect(
       governanceErrorMessage(
         axiosError(403, { code: 7, error: 'Access denied', message: 'Denied' })

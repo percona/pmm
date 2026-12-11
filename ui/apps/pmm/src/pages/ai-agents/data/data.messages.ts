@@ -34,7 +34,7 @@ export const Messages = {
   actions: {
     columns: {
       time: 'Time',
-      agent: 'Agent',
+      agent: 'Agent · acting for',
       actingFor: 'Acting for',
       statement: 'Statement',
       rows: 'Rows',
@@ -43,6 +43,8 @@ export const Messages = {
       links: 'Open',
     },
     via: (tool: string) => `via ${tool}`,
+    forPrefix: 'for ',
+    noUser: 'no user given',
     by: (who: string) => `by ${who}`,
     openRun: 'Open the run',
     openQan: 'Open this query in Query Analytics',
@@ -53,7 +55,7 @@ export const Messages = {
   },
   roles: {
     intro:
-      'Each agent’s database role: what it may do, what it actually did in the last 30 days, and what to take away.',
+      'Each agent’s database role: what it may do, what it actually did recently, and what to take away.',
     empty: 'No agent database roles to review',
     emptyHint:
       'Roles appear here once an agent has a database role PMM can read. Add the role in Settings, Database access.',
@@ -67,8 +69,15 @@ export const Messages = {
     neverUsed: 'Not used',
     object: 'Object',
     noFindings: 'No findings: the role has only what it uses.',
+    findingsUnknown: 'Findings unknown',
+    findingsNeedAccess:
+      'PMM needs to read the role’s grants before it can compare them with what the agent did.',
+    allRows: (n: number) => `Show all ${n} objects`,
+    fewerRows: 'Show fewer',
     findings: (n: number) => (n === 1 ? '1 finding' : `${n} findings`),
     reviewFix: 'Review fix',
+    cannotInspect: (error: string) =>
+      `PMM could not inspect this role: ${error}`,
     fixTitle: (role: string) => `Fix for ${role}`,
     fixIntro:
       'PMM runs these statements as the admin user set in Settings, Database access. Only REVOKE and ALTER ROLE … NOLOGIN, NOSUPERUSER or NOBYPASSRLS are allowed.',

@@ -14,6 +14,7 @@ export const Messages = {
     anyone: 'Anyone',
     search: 'Search details',
   },
+  allAgents: 'All agents',
   export: { csv: 'Export CSV', json: 'Export JSON' },
   exportHelp: (range: string) =>
     `Exports cover the ${range.toLowerCase()} and ignore the other filters.`,
@@ -27,6 +28,7 @@ export const Messages = {
     detail: 'Detail',
   },
   empty: 'No audit records yet',
-  emptyHint: 'Records appear when someone changes an agent or an agent asks PMM for access.',
+  emptyHint:
+    'Records appear when someone changes an agent or an agent asks PMM for access.',
   noMatch: 'No record matches these filters',
 };

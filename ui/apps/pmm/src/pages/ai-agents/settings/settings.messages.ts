@@ -19,10 +19,20 @@ export const Messages = {
     kind: 'Gateway type',
     litellm: 'LiteLLM',
     url: 'Gateway URL',
-    urlHelp: 'The admin API PMM calls, for example http://litellm.internal:4000',
+    urlHelp:
+      'The admin API PMM calls, for example http://litellm.internal:4000',
     key: 'Admin key',
     keyHelp: 'Stored encrypted in PMM and never shown again.',
     keySaved: 'A key is saved. Leave empty to keep it.',
+    publicUrl: 'URL for agents (optional)',
+    publicUrlHelp:
+      'The URL agents outside PMM use, if it differs from the gateway URL.',
+    fromEnvironment:
+      'This gateway is set by environment variables on PMM Server. Saving a URL here takes over from them.',
+    agentUrl: 'Agents send model and MCP calls to',
+    missingModels: (models: string[]) =>
+      `The gateway does not serve ${models.join(', ')}, which your agents use. Add these models to it, or those agents fail.`,
+    changed: (ago: string) => `changed ${ago}`,
     test: 'Test connection',
     testDirty: 'Save first: the test uses the saved URL and key.',
     status: 'Status',
@@ -31,8 +41,10 @@ export const Messages = {
     notSet: 'Not set up',
     models: 'Models it serves',
     noModels: 'None reported',
-    testOk: (n: number) => `PMM reached the gateway. It serves ${n} model${n === 1 ? '' : 's'}.`,
-    testFailed: (error: string) => `PMM could not reach the gateway: ${error || 'no answer'}`,
+    testOk: (n: number) =>
+      `PMM reached the gateway. It serves ${n} model${n === 1 ? '' : 's'}.`,
+    testFailed: (error: string) =>
+      `PMM could not reach the gateway: ${error || 'no answer'}`,
   },
   content: {
     title: 'Prompt and response content',
@@ -45,7 +57,12 @@ export const Messages = {
     rulesHelp:
       'Each rule replaces text that matches its pattern before anything is stored. They apply only while content is stored.',
     rulesDisabled: 'Turn on storing content to edit the masking rules.',
-    columns: { on: 'On', name: 'Name', pattern: 'Pattern (regular expression)', replacement: 'Replace with' },
+    columns: {
+      on: 'On',
+      name: 'Name',
+      pattern: 'Pattern (regular expression)',
+      replacement: 'Replace with',
+    },
     add: 'Add rule',
     reset: 'Restore defaults',
     remove: (name: string) => `Remove ${name || 'rule'}`,
@@ -78,14 +95,16 @@ export const Messages = {
     format: 'Format',
     formats: { json: 'JSON', splunk_hec: 'Splunk HTTP Event Collector' },
     token: 'Token',
-    tokenHelp: 'Sent as the Authorization header. Stored encrypted and never shown again.',
+    tokenHelp:
+      'Sent as the Authorization header. Stored encrypted and never shown again.',
     tokenSaved: 'A token is saved. Leave empty to keep it.',
     events: 'Send',
     audit: 'Audit events',
     alertEvents: 'Alerts',
     test: 'Send a test event',
     testDirty: 'Save first: the test uses the saved webhook.',
-    testOk: (status: number | null) => `The webhook accepted the test event${status ? ` (HTTP ${status})` : ''}.`,
+    testOk: (status: number | null) =>
+      `The webhook accepted the test event${status ? ` (HTTP ${status})` : ''}.`,
     testFailed: (error: string, status: number | null) =>
       `The webhook did not accept the test event${status ? ` (HTTP ${status})` : ''}: ${error || 'no answer'}`,
   },
@@ -97,8 +116,18 @@ export const Messages = {
     noPlatforms: 'No agent platform is trusted yet.',
     identities: 'Identities seen',
     empty: 'No agent platform has vouched for an agent yet.',
-    columns: { sub: 'Identity', platform: 'Platform', agent: 'Agent', status: 'Status', lastSeen: 'Last seen' },
-    status: { discovered: 'Waiting for review', adopted: 'Adopted', rejected: 'Rejected' },
+    columns: {
+      sub: 'Identity',
+      platform: 'Platform',
+      agent: 'Agent',
+      status: 'Status',
+      lastSeen: 'Last seen',
+    },
+    status: {
+      discovered: 'Waiting for review',
+      adopted: 'Adopted',
+      rejected: 'Rejected',
+    },
   },
   database: {
     title: 'Database access through PMM',
@@ -114,7 +143,8 @@ export const Messages = {
     passwordHelp: 'Stored encrypted and never shown again.',
     saveAdmin: 'Save admin user',
     roles: 'Agent roles',
-    rolesHelp: 'PMM runs an agent’s SQL as its own role, never as a more privileged one.',
+    rolesHelp:
+      'PMM runs an agent’s SQL as its own role, never as a more privileged one.',
     noRoles: 'No agent role is saved.',
     role: 'Role',
     addRole: 'Save role',

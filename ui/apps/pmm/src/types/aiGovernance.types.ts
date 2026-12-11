@@ -69,6 +69,8 @@ export interface Approval {
   result: string | null;
   /** The end user the agent worked for (OTel enduser.id); empty when it did not say. */
   actingFor: string;
+  /** Who approved or rejected it; empty while it waits. */
+  decidedBy: string;
 }
 
 export type ApprovalDecision = 'approve' | 'reject';

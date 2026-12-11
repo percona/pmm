@@ -42,7 +42,10 @@ const ActionsView: FC = () => {
   const { data, isLoading, error } = useDataActions(RANGES[range], agent, kind);
   const inventory = useInventory();
   const agents = [
-    ...new Set([...(inventory.data ?? []).map((a) => a.name), ...(data?.actions ?? []).map((a) => a.agent)]),
+    ...new Set([
+      ...(inventory.data ?? []).map((a) => a.name),
+      ...(data?.actions ?? []).map((a) => a.agent),
+    ]),
   ].sort();
   const set = (key: string, value: string, fallback = '') => {
     const next = new URLSearchParams(params);
@@ -57,7 +60,10 @@ const ActionsView: FC = () => {
 
   return (
     <Stack sx={{ gap: 2 }}>
-      <Stack direction="row" sx={{ gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+      <Stack
+        direction="row"
+        sx={{ gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}
+      >
         <RangeToggle value={range} onChange={(v) => set('range', v, '24h')} />
         <TextField
           select
@@ -66,12 +72,17 @@ const ActionsView: FC = () => {
           value={agents.includes(agent) ? agent : ''}
           onChange={(e) => set('agent', e.target.value)}
           sx={{ width: 220 }}
-          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+          slotProps={{
+            select: { displayEmpty: true },
+            inputLabel: { shrink: true },
+          }}
           data-testid="ai-actions-agent"
         >
           <MenuItem value="">{Messages.filters.allAgents}</MenuItem>
           {agents.map((a) => (
-            <MenuItem key={a} value={a}>{a}</MenuItem>
+            <MenuItem key={a} value={a}>
+              {a}
+            </MenuItem>
           ))}
         </TextField>
         <TextField
@@ -81,20 +92,39 @@ const ActionsView: FC = () => {
           value={kind}
           onChange={(e) => set('kind', e.target.value)}
           sx={{ width: 180 }}
-          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+          slotProps={{
+            select: { displayEmpty: true },
+            inputLabel: { shrink: true },
+          }}
           data-testid="ai-actions-kind"
         >
           <MenuItem value="">{Messages.filters.allKinds}</MenuItem>
           {KINDS.map((k) => (
-            <MenuItem key={k} value={k}>{Messages.kind[k]}</MenuItem>
+            <MenuItem key={k} value={k}>
+              {Messages.kind[k]}
+            </MenuItem>
           ))}
         </TextField>
       </Stack>
       {error && <GovernanceErrorAlert error={error} />}
       <KpiGrid min={140}>
-        <KpiTile label={Messages.totals.reads} value={formatCount(t?.reads)} loading={isLoading} testId="ai-actions-reads" />
-        <KpiTile label={Messages.totals.writes} value={formatCount(t?.writes)} loading={isLoading} testId="ai-actions-writes" />
-        <KpiTile label={Messages.totals.ddl} value={formatCount(t?.ddl)} loading={isLoading} />
+        <KpiTile
+          label={Messages.totals.reads}
+          value={formatCount(t?.reads)}
+          loading={isLoading}
+          testId="ai-actions-reads"
+        />
+        <KpiTile
+          label={Messages.totals.writes}
+          value={formatCount(t?.writes)}
+          loading={isLoading}
+          testId="ai-actions-writes"
+        />
+        <KpiTile
+          label={Messages.totals.ddl}
+          value={formatCount(t?.ddl)}
+          loading={isLoading}
+        />
         <KpiTile
           label={Messages.totals.pending}
           value={formatCount(t?.pending)}
@@ -102,7 +132,12 @@ const ActionsView: FC = () => {
           to={`${PMM_AI_DATA_PATH}/approvals`}
           loading={isLoading}
         />
-        <KpiTile label={Messages.totals.rejected} value={formatCount(t?.rejected)} tone={t?.rejected ? 'error' : undefined} loading={isLoading} />
+        <KpiTile
+          label={Messages.totals.rejected}
+          value={formatCount(t?.rejected)}
+          tone={t?.rejected ? 'error' : undefined}
+          loading={isLoading}
+        />
       </KpiGrid>
       <ActionsTable
         tableName="ai-data-actions"

@@ -9,7 +9,12 @@ import {
 const { get, put } = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
 
 vi.mock('./api', () => ({
-  aiGovernanceApi: { get, post: vi.fn(), put, defaults: { baseURL: '/v1/ai-agents/' } },
+  aiGovernanceApi: {
+    get,
+    post: vi.fn(),
+    put,
+    defaults: { baseURL: '/v1/ai-agents/' },
+  },
 }));
 
 describe('aiControlPlane API', () => {
@@ -68,7 +73,12 @@ describe('aiControlPlane API', () => {
     expect(get).toHaveBeenCalledWith('overview', { params: { hours: 24 } });
     expect(overview.windowHours).toBe(24);
     expect(overview.series).toEqual([
-      { t: Date.parse('2026-12-11T10:00:00Z'), costUsd: 1.5, runs: 3, errors: 0 },
+      {
+        t: Date.parse('2026-12-11T10:00:00Z'),
+        costUsd: 1.5,
+        runs: 3,
+        errors: 0,
+      },
     ]);
   });
 
@@ -81,7 +91,9 @@ describe('aiControlPlane API', () => {
 
     await updateSettings({ gateway: { url: 'http://gw:4000', adminKey: '' } });
 
-    expect(put).toHaveBeenCalledWith('settings', { gateway: { url: 'http://gw:4000' } });
+    expect(put).toHaveBeenCalledWith('settings', {
+      gateway: { url: 'http://gw:4000' },
+    });
     expect(
       toRawSettingsUpdate({ export: { token: 'secret', format: 'splunk_hec' } })
     ).toEqual({ export: { token: 'secret', format: 'splunk_hec' } });

@@ -35,7 +35,7 @@ interface RawInventoryAgent {
   cost_usd?: number;
   budget_usd?: number | null;
   spend_usd?: number | null;
-  acting_for_users?: number;
+  acting_for_users?: string[] | number | null;
   last_seen?: string | null;
   verified?: boolean;
 }
@@ -92,8 +92,13 @@ interface RawDbRole {
   bypass_rls?: boolean;
   grants?: { object: string; privileges?: string[] }[];
   used?: { object: string; commands?: string[] }[];
-  findings?: { severity: DbRole['findings'][number]['severity']; text: string; fix_sql?: string }[];
+  findings?: {
+    severity: DbRole['findings'][number]['severity'];
+    text: string;
+    fix_sql?: string;
+  }[];
   checked_at?: string | null;
+  error?: string | null;
 }
 
 interface RawAlert {
@@ -107,18 +112,33 @@ interface RawAlert {
   started_at: string;
   resolved_at?: string | null;
   acknowledged_by?: string | null;
+  acknowledged_at?: string | null;
 }
 
 interface RawSettings {
   gateway?: {
     kind?: string;
     url?: string;
+    public_url?: string;
     admin_key_set?: boolean;
-    status?: { reachable?: boolean; models?: string[]; error?: string };
+    source?: ControlPlaneSettings['gateway']['source'];
+    agent_urls?: { internal?: string; public?: string };
+    needed_models?: string[];
+    changed_at?: string | null;
+    status?: {
+      reachable?: boolean;
+      models?: string[] | null;
+      error?: string | null;
+    };
   };
   content?: {
     store_content?: boolean;
-    masking_rules?: { name: string; pattern: string; replacement: string; enabled?: boolean }[];
+    masking_rules?: {
+      name: string;
+      pattern: string;
+      replacement: string;
+      enabled?: boolean;
+    }[];
   };
   alerts?: {
     budget_percent?: number;
@@ -187,7 +207,10 @@ export const toInventoryAgent = (a: RawInventoryAgent): InventoryAgent => ({
   costUsd: a.cost_usd ?? 0,
   budgetUsd: a.budget_usd ?? null,
   spendUsd: a.spend_usd ?? null,
-  actingForUsers: a.acting_for_users ?? 0,
+  actingFor: Array.isArray(a.acting_for_users) ? a.acting_for_users : [],
+  actingForUsers: Array.isArray(a.acting_for_users)
+    ? a.acting_for_users.length
+    : (a.acting_for_users ?? 0),
   lastSeen: ms(a.last_seen),
   verified: !!a.verified,
 });
@@ -212,7 +235,14 @@ export const toOverview = (o: RawOverview, hours: number): Overview => ({
     const t = ms(p.t);
     return t === null
       ? []
-      : [{ t, costUsd: p.cost_usd ?? 0, runs: p.runs ?? 0, errors: p.errors ?? 0 }];
+      : [
+          {
+            t,
+            costUsd: p.cost_usd ?? 0,
+            runs: p.runs ?? 0,
+            errors: p.errors ?? 0,
+          },
+        ];
   }),
   topAgents: (o.top_agents ?? []).map((a) => ({
     name: a.name,
@@ -272,6 +302,7 @@ export const toDbRole = (r: RawDbRole): DbRole => ({
     fixSql: f.fix_sql ?? '',
   })),
   checkedAt: ms(r.checked_at),
+  error: r.error ?? '',
 });
 
 export const toAlert = (a: RawAlert): AgentAlert => ({
@@ -285,13 +316,20 @@ export const toAlert = (a: RawAlert): AgentAlert => ({
   startedAt: ms(a.started_at) ?? 0,
   resolvedAt: ms(a.resolved_at),
   acknowledgedBy: a.acknowledged_by ?? '',
+  acknowledgedAt: ms(a.acknowledged_at),
 });
 
 export const toSettings = (s: RawSettings): ControlPlaneSettings => ({
   gateway: {
     kind: s.gateway?.kind ?? 'litellm',
     url: s.gateway?.url ?? '',
+    publicUrl: s.gateway?.public_url ?? '',
     adminKeySet: !!s.gateway?.admin_key_set,
+    source: s.gateway?.source ?? (s.gateway?.url ? 'settings' : 'none'),
+    agentUrl:
+      s.gateway?.agent_urls?.public || s.gateway?.agent_urls?.internal || '',
+    neededModels: s.gateway?.needed_models ?? [],
+    changedAt: ms(s.gateway?.changed_at),
     reachable: !!s.gateway?.status?.reachable,
     models: s.gateway?.status?.models ?? [],
     error: s.gateway?.status?.error ?? '',
@@ -332,7 +370,11 @@ const defined = <T extends object>(o: T) =>
 export const toRawSettingsUpdate = (u: ControlPlaneSettingsUpdate) =>
   defined({
     gateway: u.gateway
-      ? defined({ url: u.gateway.url, admin_key: u.gateway.adminKey || undefined })
+      ? defined({
+          url: u.gateway.url,
+          admin_key: u.gateway.adminKey || undefined,
+          public_url: u.gateway.publicUrl,
+        })
       : undefined,
     content: u.content
       ? defined({
@@ -383,7 +425,9 @@ export const toUsage = (u: RawUsage): CodingUsage => ({
   })),
   series: (u.series ?? []).flatMap((p) => {
     const t = ms(p.t);
-    return t === null ? [] : [{ t, costUsd: p.cost_usd ?? 0, sessions: p.sessions ?? 0 }];
+    return t === null
+      ? []
+      : [{ t, costUsd: p.cost_usd ?? 0, sessions: p.sessions ?? 0 }];
   }),
   models: (u.models ?? []).map((m) => ({
     model: m.model,
@@ -406,8 +450,11 @@ const fixtureMode = (): string => {
 const get = async <T>(path: string, params?: object): Promise<T> => {
   if (import.meta.env.DEV && fixtureMode()) {
     const { withFixture } = await import('./aiControlPlane.fixtures');
-    return withFixture<T>(fixtureMode(), path, params, async () =>
-      (await aiGovernanceApi.get<T>(path, { params })).data
+    return withFixture<T>(
+      fixtureMode(),
+      path,
+      params,
+      async () => (await aiGovernanceApi.get<T>(path, { params })).data
     );
   }
   return (await aiGovernanceApi.get<T>(path, { params })).data;
@@ -416,8 +463,11 @@ const get = async <T>(path: string, params?: object): Promise<T> => {
 const post = async <T>(path: string, body?: object): Promise<T> => {
   if (import.meta.env.DEV && fixtureMode()) {
     const { withFixture } = await import('./aiControlPlane.fixtures');
-    return withFixture<T>(fixtureMode(), `POST ${path}`, body, async () =>
-      (await aiGovernanceApi.post<T>(path, body)).data
+    return withFixture<T>(
+      fixtureMode(),
+      `POST ${path}`,
+      body,
+      async () => (await aiGovernanceApi.post<T>(path, body)).data
     );
   }
   return (await aiGovernanceApi.post<T>(path, body)).data;
@@ -426,8 +476,11 @@ const post = async <T>(path: string, body?: object): Promise<T> => {
 const put = async <T>(path: string, body: object): Promise<T> => {
   if (import.meta.env.DEV && fixtureMode()) {
     const { withFixture } = await import('./aiControlPlane.fixtures');
-    return withFixture<T>(fixtureMode(), `PUT ${path}`, body, async () =>
-      (await aiGovernanceApi.put<T>(path, body)).data
+    return withFixture<T>(
+      fixtureMode(),
+      `PUT ${path}`,
+      body,
+      async () => (await aiGovernanceApi.put<T>(path, body)).data
     );
   }
   return (await aiGovernanceApi.put<T>(path, body)).data;
@@ -437,9 +490,10 @@ export const getOverview = async (hours: number): Promise<Overview> =>
   toOverview(await get<RawOverview>('overview', { hours }), hours);
 
 export const listInventory = async (days = 7): Promise<InventoryAgent[]> =>
-  ((await get<{ agents?: RawInventoryAgent[] }>('inventory', { days })).agents ?? []).map(
-    toInventoryAgent
-  );
+  (
+    (await get<{ agents?: RawInventoryAgent[] }>('inventory', { days }))
+      .agents ?? []
+  ).map(toInventoryAgent);
 
 export const claimAgent = async (name: string, claim: AgentClaim) => {
   await post(`inventory/${encodeURIComponent(name)}/claim`, claim);
@@ -451,7 +505,10 @@ export const listDataActions = async (
   kind = ''
 ): Promise<DataActions> =>
   toDataActions(
-    await get<RawDataActions>('data-actions', defined({ hours, agent: agent || undefined, kind: kind || undefined }))
+    await get<RawDataActions>(
+      'data-actions',
+      defined({ hours, agent: agent || undefined, kind: kind || undefined })
+    )
   );
 
 export const listDbRoles = async (): Promise<DbRole[]> =>
@@ -471,7 +528,9 @@ export const applyDbRoleFix = async (
 export const listAlerts = async (
   state: 'firing' | 'all'
 ): Promise<AgentAlert[]> =>
-  ((await get<{ alerts?: RawAlert[] }>('alerts', { state })).alerts ?? []).map(toAlert);
+  ((await get<{ alerts?: RawAlert[] }>('alerts', { state })).alerts ?? []).map(
+    toAlert
+  );
 
 export const ackAlert = async (id: string) => {
   await post(`alerts/${encodeURIComponent(id)}/ack`);
@@ -493,9 +552,10 @@ export const testExport = async (): Promise<ExportTestResult> => {
 };
 
 export const getDbAccess = async (): Promise<DbAccessState> => {
-  const r = await get<{ admin?: Record<string, string>; agent_roles?: string[] }>(
-    'db-access'
-  );
+  const r = await get<{
+    admin?: Record<string, string>;
+    agent_roles?: string[];
+  }>('db-access');
   return { admin: r.admin ?? {}, agentRoles: r.agent_roles ?? [] };
 };
 

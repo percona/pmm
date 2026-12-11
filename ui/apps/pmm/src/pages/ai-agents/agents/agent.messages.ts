@@ -7,18 +7,23 @@ export const Messages = {
     'It may have been removed, or it has not sent telemetry in the last 7 days.',
   verified: 'Verified identity',
   notVerified: 'No verified identity',
-  verifiedHelp: 'An agent platform vouched for this agent when it got gateway access.',
+  verifiedHelp:
+    'An agent platform vouched for this agent when it got gateway access.',
   owner: 'Owner',
+  noOwner: 'No owner yet',
   team: 'Team',
   framework: 'Framework',
   none: '—',
   kpis: {
     runs: 'Runs, 7 days',
     failed: 'Failed',
+    failedRuns: (n: number) =>
+      `${n.toLocaleString('en-US')} run${n === 1 ? '' : 's'}`,
     cost: 'Cost, 7 days',
     budget: 'Budget used',
     budgetSub: (spend: string, budget: string) => `${spend} of ${budget}`,
-    noBudget: 'No budget',
+    noBudget: 'No budget set',
+    noGateway: 'Not through your gateway',
     people: 'Acting for',
     peopleSub: 'different people',
     lastSeen: 'Last seen',
@@ -53,7 +58,7 @@ export const Messages = {
     observedHow:
       'To control it, route its model calls through your LLM gateway or give it database access through PMM, then add it as an agent.',
     observedDoor:
-      'It does use database access through PMM, so that door is controlled: risky writes wait for approval and its database role is reviewed.',
+      'It does not use your LLM gateway, so PMM cannot limit or block its model calls. It does reach databases through PMM, so that one door is controlled: risky writes wait for approval and its database role is reviewed.',
     gatewayTitle: 'Gateway',
     gatewayOn:
       'Its model calls go through your LLM gateway, so PMM can limit its spend and block it.',
@@ -72,7 +77,8 @@ export const Messages = {
     databaseOff:
       'It does not reach databases through PMM, so PMM cannot hold its writes for approval.',
     tools: 'Database tools it may use',
-    toolsHelp: 'Writes and schema changes always wait for a person to approve them.',
+    toolsHelp:
+      'Writes and schema changes always wait for a person to approve them.',
     toolNames: {
       top_queries: 'See the slowest queries',
       explain: 'Explain a query plan',

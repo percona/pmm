@@ -18,7 +18,11 @@ import { useInventory } from 'hooks/api/useAiControlPlane';
 import { useIdentities } from 'hooks/api/useAiGovernance';
 import { aiAgentUrl, PMM_AI_SETTINGS_PATH } from 'lib/constants';
 import { type FC, useMemo, useState } from 'react';
-import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Link as RouterLink,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import type {
   AgentKind,
   InventoryAgent,
@@ -64,20 +68,29 @@ export const AgentsPage: FC = () => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const kindParam = params.get('kind');
-  const kind: AgentKind | '' = kindParam === 'governed' || kindParam === 'observed' ? kindParam : '';
+  const kind: AgentKind | '' =
+    kindParam === 'governed' || kindParam === 'observed' ? kindParam : '';
   const statusParam = params.get('status') as InventoryStatus | null;
-  const status = statusParam && STATUSES.includes(statusParam) ? statusParam : '';
+  const status =
+    statusParam && STATUSES.includes(statusParam) ? statusParam : '';
   const query = params.get('q') ?? '';
   const [adding, setAdding] = useState(false);
   const [claiming, setClaiming] = useState<InventoryAgent | null>(null);
   const { data, isLoading, error } = useInventory();
   const identities = useIdentities();
-  const discovered = (identities.data?.identities ?? []).filter((i) => i.status === 'discovered').length;
+  const discovered = (identities.data?.identities ?? []).filter(
+    (i) => i.status === 'discovered'
+  ).length;
   const agents = useMemo(() => data ?? [], [data]);
   const filtered = useMemo(
     () =>
       agents
-        .filter((a) => (!kind || a.kind === kind) && (!status || a.status === status) && matches(a, query))
+        .filter(
+          (a) =>
+            (!kind || a.kind === kind) &&
+            (!status || a.status === status) &&
+            matches(a, query)
+        )
         .sort((a, b) => b.runs - a.runs || a.name.localeCompare(b.name)),
     [agents, kind, status, query]
   );
@@ -102,25 +115,35 @@ export const AgentsPage: FC = () => {
         grow: true,
         Cell: ({ row: { original } }) => (
           <Box sx={{ minWidth: 0 }} title={original.description || undefined}>
-            <Stack direction="row" sx={{ gap: 1, alignItems: 'center', minWidth: 0 }}>
-              <Link
-                component={RouterLink}
-                to={aiAgentUrl(original.name)}
-                onClick={(e) => e.stopPropagation()}
-                sx={{ fontWeight: 600, minWidth: 0, ...ellipsis }}
-                data-testid={`ai-agent-link-${original.name}`}
-              >
-                {original.name}
-              </Link>
-              <KindChip dense kind={original.kind} testId={`ai-agent-kind-${original.name}`} />
-            </Stack>
-            <Typography
-              variant="caption"
-              sx={{ color: 'text.secondary', display: 'block', mt: 0.25, ...ellipsis }}
-              data-testid={`ai-agent-owner-${original.name}`}
+            <Link
+              component={RouterLink}
+              to={aiAgentUrl(original.name)}
+              onClick={(e) => e.stopPropagation()}
+              sx={{ fontWeight: 600, display: 'block', ...ellipsis }}
+              title={original.name}
+              data-testid={`ai-agent-link-${original.name}`}
             >
-              {[original.owner || Messages.noOwner, original.team].filter(Boolean).join(' · ')}
-            </Typography>
+              {original.name}
+            </Link>
+            <Stack
+              direction="row"
+              sx={{ gap: 0.75, alignItems: 'center', minWidth: 0, mt: 0.25 }}
+            >
+              <KindChip
+                dense
+                kind={original.kind}
+                testId={`ai-agent-kind-${original.name}`}
+              />
+              <Typography
+                variant="caption"
+                sx={{ color: 'text.secondary', minWidth: 0, ...ellipsis }}
+                data-testid={`ai-agent-owner-${original.name}`}
+              >
+                {[original.owner || Messages.noOwner, original.team]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Typography>
+            </Stack>
           </Box>
         ),
       },
@@ -132,8 +155,18 @@ export const AgentsPage: FC = () => {
         grow: false,
         Cell: ({ row: { original } }) => (
           <Stack sx={{ gap: 0.5, alignItems: 'flex-start' }}>
-            <DoorChip dense door="gateway" on={original.doors.gateway} testId={`ai-door-gateway-${original.name}`} />
-            <DoorChip dense door="database" on={original.doors.database} testId={`ai-door-database-${original.name}`} />
+            <DoorChip
+              dense
+              door="gateway"
+              on={original.doors.gateway}
+              testId={`ai-door-gateway-${original.name}`}
+            />
+            <DoorChip
+              dense
+              door="database"
+              on={original.doors.database}
+              testId={`ai-door-database-${original.name}`}
+            />
           </Stack>
         ),
       },
@@ -145,12 +178,22 @@ export const AgentsPage: FC = () => {
         grow: false,
         Cell: ({ row: { original } }) => (
           <Box sx={{ minWidth: 0 }}>
-            <Typography variant="body2" sx={ellipsis}>
+            <Typography
+              variant="body2"
+              sx={ellipsis}
+              title={original.framework}
+            >
               {original.framework || Messages.noFramework}
             </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', ...ellipsis }} title={original.models.join(', ')}>
+            <Typography
+              variant="caption"
+              sx={{ color: 'text.secondary', display: 'block', ...ellipsis }}
+              title={original.models.join(', ')}
+            >
               {original.models.slice(0, 1).join('')}
-              {original.models.length > 1 ? ` ${Messages.moreModels(original.models.length - 1)}` : ''}
+              {original.models.length > 1
+                ? ` ${Messages.moreModels(original.models.length - 1)}`
+                : ''}
               {!original.models.length && ' '}
             </Typography>
           </Box>
@@ -167,7 +210,10 @@ export const AgentsPage: FC = () => {
         header: Messages.columns.errorRate,
         size: 76,
         Cell: ({ row: { original } }) => (
-          <Box component="span" sx={{ color: original.errorRate >= 0.1 ? 'error.main' : undefined }}>
+          <Box
+            component="span"
+            sx={{ color: original.errorRate >= 0.1 ? 'error.main' : undefined }}
+          >
             {formatPercent(original.errorRate)}
           </Box>
         ),
@@ -185,9 +231,17 @@ export const AgentsPage: FC = () => {
         grow: false,
         Cell: ({ row: { original } }) => (
           <Stack sx={{ gap: 0.25, alignItems: 'flex-start' }}>
-            <StatusChip status={original.status} testId={`ai-agent-status-${original.name}`} />
-            <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
-              {original.lastSeen ? formatAgoShort(original.lastSeen) : Messages.neverSeen}
+            <StatusChip
+              status={original.status}
+              testId={`ai-agent-status-${original.name}`}
+            />
+            <Typography
+              variant="caption"
+              sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}
+            >
+              {original.lastSeen
+                ? formatAgoShort(original.lastSeen)
+                : Messages.neverSeen}
             </Typography>
           </Stack>
         ),
@@ -199,10 +253,23 @@ export const AgentsPage: FC = () => {
   return (
     <Page title={Messages.title} maxWidth="full" surface="canvas">
       <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-agents-inventory">
-        <Stack direction="row" sx={{ gap: 2, alignItems: 'flex-start', justifyContent: 'space-between' }}>
+        <Stack
+          direction="row"
+          sx={{
+            gap: 2,
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+          }}
+        >
           <PageIntro>{Messages.intro}</PageIntro>
           {isAdmin && (
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)} sx={{ flexShrink: 0 }} data-testid="ai-add-agent">
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => setAdding(true)}
+              sx={{ flexShrink: 0 }}
+              data-testid="ai-add-agent"
+            >
               {Messages.add}
             </Button>
           )}
@@ -212,7 +279,12 @@ export const AgentsPage: FC = () => {
           <Alert
             severity="info"
             action={
-              <Button component={RouterLink} to={`${PMM_AI_SETTINGS_PATH}/identity`} size="small" color="inherit">
+              <Button
+                component={RouterLink}
+                to={`${PMM_AI_SETTINGS_PATH}/identity`}
+                size="small"
+                color="inherit"
+              >
                 {Messages.reviewIdentities}
               </Button>
             }
@@ -222,18 +294,37 @@ export const AgentsPage: FC = () => {
           </Alert>
         )}
 
-        <Stack direction="row" sx={{ gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Stack
+          direction="row"
+          sx={{ gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}
+        >
           <ToggleButtonGroup
             size="small"
             exclusive
             value={kind}
-            onChange={(_, v: AgentKind | '' | null) => v !== null && set('kind', v)}
+            onChange={(_, v: AgentKind | '' | null) =>
+              v !== null && set('kind', v)
+            }
             aria-label={Messages.filters.kind}
             data-testid="ai-agents-kind"
           >
-            <ToggleButton value="" sx={{ px: 1.75 }}>{Messages.filters.all}</ToggleButton>
-            <ToggleButton value="governed" sx={{ px: 1.75 }} data-testid="ai-agents-kind-governed">{Messages.kind.governed}</ToggleButton>
-            <ToggleButton value="observed" sx={{ px: 1.75 }} data-testid="ai-agents-kind-observed">{Messages.kind.observed}</ToggleButton>
+            <ToggleButton value="" sx={{ px: 1.75 }}>
+              {Messages.filters.all}
+            </ToggleButton>
+            <ToggleButton
+              value="governed"
+              sx={{ px: 1.75 }}
+              data-testid="ai-agents-kind-governed"
+            >
+              {Messages.kind.governed}
+            </ToggleButton>
+            <ToggleButton
+              value="observed"
+              sx={{ px: 1.75 }}
+              data-testid="ai-agents-kind-observed"
+            >
+              {Messages.kind.observed}
+            </ToggleButton>
           </ToggleButtonGroup>
           <TextField
             select
@@ -242,12 +333,17 @@ export const AgentsPage: FC = () => {
             value={status}
             onChange={(e) => set('status', e.target.value)}
             sx={{ width: 160 }}
-            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+            slotProps={{
+              select: { displayEmpty: true },
+              inputLabel: { shrink: true },
+            }}
             data-testid="ai-agents-status"
           >
             <MenuItem value="">{Messages.filters.anyStatus}</MenuItem>
             {STATUSES.map((s) => (
-              <MenuItem key={s} value={s}>{Messages.status[s]}</MenuItem>
+              <MenuItem key={s} value={s}>
+                {Messages.status[s]}
+              </MenuItem>
             ))}
           </TextField>
           <TextField
@@ -257,12 +353,30 @@ export const AgentsPage: FC = () => {
             onChange={(e) => set('q', e.target.value)}
             sx={{ width: 220 }}
             slotProps={{
-              input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> },
-              htmlInput: { 'aria-label': Messages.filters.search, 'data-testid': 'ai-agents-search' },
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+              },
+              htmlInput: {
+                'aria-label': Messages.filters.search,
+                'data-testid': 'ai-agents-search',
+              },
             }}
           />
-          <Typography variant="body2" sx={{ color: 'text.secondary', ml: { md: 1 } }} data-testid="ai-agents-counts">
-            {data && Messages.counts(agents.length, governed, agents.length - governed)}
+          <Typography
+            variant="body2"
+            sx={{ color: 'text.secondary', ml: { md: 1 } }}
+            data-testid="ai-agents-counts"
+          >
+            {data &&
+              Messages.counts(
+                agents.length,
+                governed,
+                agents.length - governed
+              )}
           </Typography>
         </Stack>
 
@@ -277,7 +391,11 @@ export const AgentsPage: FC = () => {
               data-testid="ai-agents-empty"
               actions={
                 isAdmin ? (
-                  <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAdding(true)}>
+                  <Button
+                    variant="contained"
+                    startIcon={<AddIcon />}
+                    onClick={() => setAdding(true)}
+                  >
                     {Messages.add}
                   </Button>
                 ) : undefined
@@ -323,7 +441,12 @@ export const AgentsPage: FC = () => {
                 illustration="nothing-found"
                 title={Messages.noMatch}
                 actions={
-                  <Button variant="outlined" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+                  <Button
+                    variant="outlined"
+                    onClick={() =>
+                      setParams(new URLSearchParams(), { replace: true })
+                    }
+                  >
                     {Messages.clearFilters}
                   </Button>
                 }
@@ -333,7 +456,9 @@ export const AgentsPage: FC = () => {
         )}
       </Stack>
       {adding && <AddAgentDialog open onClose={() => setAdding(false)} />}
-      {claiming && <ClaimDialog agent={claiming} onClose={() => setClaiming(null)} />}
+      {claiming && (
+        <ClaimDialog agent={claiming} onClose={() => setClaiming(null)} />
+      )}
     </Page>
   );
 };

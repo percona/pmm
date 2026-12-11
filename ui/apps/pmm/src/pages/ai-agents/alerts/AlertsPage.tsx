@@ -30,6 +30,16 @@ export const AlertsPage: FC = () => {
   const isAdmin = !!user?.isPMMAdmin;
   const { data, isLoading, error } = useAlerts(state);
   const { mutate, isPending } = useAckAlert();
+  // Firing first, then the newest.
+  const sorted = useMemo(
+    () =>
+      [...(data ?? [])].sort(
+        (a, b) =>
+          Number(b.state === 'firing') - Number(a.state === 'firing') ||
+          b.startedAt - a.startedAt
+      ),
+    [data]
+  );
 
   const columns = useMemo<MRT_ColumnDef<AgentAlert>[]>(
     () => [
@@ -37,22 +47,29 @@ export const AlertsPage: FC = () => {
         id: 'severity',
         accessorFn: (a) => SEVERITY_RANK[a.severity],
         header: Messages.columns.severity,
-        size: 104,
+        size: 96,
         grow: false,
-        Cell: ({ row: { original } }) => <SeverityChip severity={original.severity} />,
+        Cell: ({ row: { original } }) => (
+          <SeverityChip severity={original.severity} />
+        ),
       },
       {
         accessorKey: 'title',
         header: Messages.columns.alert,
-        size: 320,
+        size: 250,
         grow: true,
         Cell: ({ row: { original } }) => (
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
               {original.title}
             </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
-              {[Messages.rules[original.rule], original.detail].filter(Boolean).join(' · ')}
+            <Typography
+              variant="caption"
+              sx={{ color: 'text.secondary', display: 'block' }}
+            >
+              {[Messages.rules[original.rule], original.detail]
+                .filter(Boolean)
+                .join(' · ')}
             </Typography>
           </Box>
         ),
@@ -60,11 +77,16 @@ export const AlertsPage: FC = () => {
       {
         accessorKey: 'agent',
         header: Messages.columns.agent,
-        size: 160,
+        size: 140,
         grow: false,
         Cell: ({ row: { original } }) =>
           original.agent ? (
-            <Link component={RouterLink} to={aiAgentUrl(original.agent)} variant="body2" sx={{ fontWeight: 600 }}>
+            <Link
+              component={RouterLink}
+              to={aiAgentUrl(original.agent)}
+              variant="body2"
+              sx={{ fontWeight: 600 }}
+            >
               {original.agent}
             </Link>
           ) : (
@@ -74,11 +96,14 @@ export const AlertsPage: FC = () => {
       {
         accessorKey: 'startedAt',
         header: Messages.columns.started,
-        size: 130,
+        size: 120,
         grow: false,
         Cell: ({ row: { original } }) => (
           <Box>
-            <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+            <Typography
+              variant="body2"
+              sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
+            >
               {formatDateTime(original.startedAt)}
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
@@ -90,7 +115,7 @@ export const AlertsPage: FC = () => {
       {
         accessorKey: 'state',
         header: Messages.columns.state,
-        size: 130,
+        size: 110,
         grow: false,
         Cell: ({ row: { original } }) => (
           <Box>
@@ -101,7 +126,10 @@ export const AlertsPage: FC = () => {
               label={Messages.state[original.state]}
             />
             {original.resolvedAt && (
-              <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+              <Typography
+                variant="caption"
+                sx={{ color: 'text.secondary', display: 'block' }}
+              >
                 {formatDateTime(original.resolvedAt)}
               </Typography>
             )}
@@ -112,13 +140,18 @@ export const AlertsPage: FC = () => {
         id: 'ack',
         accessorFn: (a) => a.acknowledgedBy,
         header: Messages.columns.acknowledged,
-        size: 150,
+        size: 136,
         grow: false,
         Cell: ({ row: { original } }) =>
           original.acknowledgedBy ? (
-            <Stack direction="row" sx={{ gap: 0.5, alignItems: 'center', color: 'text.secondary' }}>
+            <Stack
+              direction="row"
+              sx={{ gap: 0.5, alignItems: 'center', color: 'text.secondary' }}
+            >
               <CheckOutlined sx={{ fontSize: 16 }} />
-              <Typography variant="body2">{Messages.ackedBy(original.acknowledgedBy)}</Typography>
+              <Typography variant="body2">
+                {Messages.ackedBy(original.acknowledgedBy)}
+              </Typography>
             </Stack>
           ) : isAdmin && original.state === 'firing' ? (
             <Button
@@ -128,15 +161,23 @@ export const AlertsPage: FC = () => {
               data-testid={`ai-alert-ack-${original.id}`}
               onClick={() =>
                 mutate(original.id, {
-                  onSuccess: () => enqueueSnackbar(Messages.acked(original.title), { variant: 'success' }),
-                  onError: (e) => enqueueSnackbar(governanceErrorMessage(e), { variant: 'error' }),
+                  onSuccess: () =>
+                    enqueueSnackbar(Messages.acked(original.title), {
+                      variant: 'success',
+                    }),
+                  onError: (e) =>
+                    enqueueSnackbar(governanceErrorMessage(e), {
+                      variant: 'error',
+                    }),
                 })
               }
             >
               {Messages.ack}
             </Button>
           ) : (
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>—</Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              —
+            </Typography>
           ),
       },
     ],
@@ -147,20 +188,38 @@ export const AlertsPage: FC = () => {
     <Page title={Messages.title} maxWidth="full" surface="canvas">
       <Stack sx={{ gap: 2.5, minWidth: 0 }} data-testid="ai-alerts">
         <PageIntro>{Messages.intro}</PageIntro>
-        <Stack direction="row" sx={{ gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Stack
+          direction="row"
+          sx={{ gap: 2, alignItems: 'center', flexWrap: 'wrap' }}
+        >
           <ToggleButtonGroup
             size="small"
             exclusive
             value={state}
-            onChange={(_, v: string | null) => v && setParams(v === 'firing' ? {} : { state: v }, { replace: true })}
+            onChange={(_, v: string | null) =>
+              v &&
+              setParams(v === 'firing' ? {} : { state: v }, { replace: true })
+            }
             data-testid="ai-alerts-state"
           >
-            <ToggleButton value="firing" sx={{ px: 1.75 }}>{Messages.firing}</ToggleButton>
-            <ToggleButton value="all" sx={{ px: 1.75 }} data-testid="ai-alerts-all">{Messages.all}</ToggleButton>
+            <ToggleButton value="firing" sx={{ px: 1.75 }}>
+              {Messages.firing}
+            </ToggleButton>
+            <ToggleButton
+              value="all"
+              sx={{ px: 1.75 }}
+              data-testid="ai-alerts-all"
+            >
+              {Messages.all}
+            </ToggleButton>
           </ToggleButtonGroup>
           <Box sx={{ flex: 1 }} />
           {isAdmin ? (
-            <Link component={RouterLink} to={`${PMM_AI_SETTINGS_PATH}/alerts`} variant="body2">
+            <Link
+              component={RouterLink}
+              to={`${PMM_AI_SETTINGS_PATH}/alerts`}
+              variant="body2"
+            >
               {Messages.thresholds}
             </Link>
           ) : (
@@ -171,7 +230,7 @@ export const AlertsPage: FC = () => {
         <Table
           tableName="ai-alerts"
           columns={columns}
-          data={data ?? []}
+          data={sorted}
           getRowId={(a) => a.id}
           state={{ isLoading }}
           layoutMode="grid"
@@ -179,7 +238,8 @@ export const AlertsPage: FC = () => {
           enableColumnActions={false}
           enableColumnFilters={false}
           enableGlobalFilter={false}
-          initialState={{ sorting: [{ id: 'startedAt', desc: true }], pagination: { pageIndex: 0, pageSize: 25 } }}
+          enableSorting={false}
+          initialState={{ pagination: { pageIndex: 0, pageSize: 25 } }}
           emptyState={
             <EmptyState
               size="small"

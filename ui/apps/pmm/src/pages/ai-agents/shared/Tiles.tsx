@@ -50,13 +50,19 @@ export const KpiTile: FC<{
     >
       <Typography
         variant="caption"
-        sx={{ color: 'text.secondary', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+        sx={{
+          color: 'text.secondary',
+          display: 'block',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
       >
         {label}
       </Typography>
       <Typography
         sx={{
-          fontSize: 22,
+          fontSize: 20,
           fontWeight: 600,
           lineHeight: 1.3,
           fontVariantNumeric: 'tabular-nums',
@@ -70,7 +76,12 @@ export const KpiTile: FC<{
       </Typography>
       <Typography
         variant="caption"
-        sx={{ color: 'text.secondary', display: 'block', minHeight: 18, lineHeight: 1.4 }}
+        sx={{
+          color: 'text.secondary',
+          display: 'block',
+          minHeight: 18,
+          lineHeight: 1.4,
+        }}
       >
         {loading ? '' : sub}
       </Typography>
@@ -80,7 +91,7 @@ export const KpiTile: FC<{
 
 export const KpiGrid: FC<{ children: ReactNode; min?: number }> = ({
   children,
-  min = 150,
+  min = 128,
 }) => (
   <Box
     sx={{
@@ -116,16 +127,48 @@ export const BarList: FC<{
     <Stack sx={{ gap: 1 }} data-testid={testId}>
       {items.map((item) => (
         <Box key={item.key}>
-          <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 2 }}>
-            <Typography variant="body2" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <Stack
+            direction="row"
+            sx={{ justifyContent: 'space-between', gap: 2 }}
+          >
+            <Typography
+              variant="body2"
+              sx={{
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {item.name}
             </Typography>
-            <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, flexShrink: 0 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                fontVariantNumeric: 'tabular-nums',
+                fontWeight: 600,
+                flexShrink: 0,
+              }}
+            >
               {item.label}
             </Typography>
           </Stack>
-          <Box sx={{ mt: 0.5, height: 4, borderRadius: 2, bgcolor: alpha(theme.palette.text.primary, 0.08) }}>
-            <Box sx={{ height: 4, borderRadius: 2, width: `${Math.max(2, (item.value / max) * 100)}%`, bgcolor: alpha(fill, 0.75) }} />
+          <Box
+            sx={{
+              mt: 0.5,
+              height: 4,
+              borderRadius: 2,
+              bgcolor: alpha(theme.palette.text.primary, 0.08),
+            }}
+          >
+            <Box
+              sx={{
+                height: 4,
+                borderRadius: 2,
+                width: `${Math.max(2, (item.value / max) * 100)}%`,
+                bgcolor: alpha(fill, 0.75),
+              }}
+            />
           </Box>
         </Box>
       ))}
@@ -163,7 +206,13 @@ export const SimpleTable = <T,>({
             <TableCell
               key={c.key}
               align={c.numeric ? 'right' : 'left'}
-              sx={{ width: c.width, color: 'text.secondary', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap' }}
+              sx={{
+                width: c.width,
+                color: 'text.secondary',
+                fontWeight: 600,
+                fontSize: 12,
+                whiteSpace: 'nowrap',
+              }}
             >
               {c.header}
             </TableCell>
@@ -172,7 +221,10 @@ export const SimpleTable = <T,>({
       </TableHead>
       <TableBody>
         {rows.map((row) => (
-          <TableRow key={rowKey(row)} sx={{ '&:last-of-type td': { borderBottom: 0 } }}>
+          <TableRow
+            key={rowKey(row)}
+            sx={{ '&:last-of-type td': { borderBottom: 0 } }}
+          >
             {columns.map((c) => (
               <TableCell
                 key={c.key}

@@ -26,7 +26,7 @@ export const Messages = {
     costSub: 'Through your gateway',
     alerts: 'Firing alerts',
     alertsSub: 'Open the alert list',
-    approvals: 'Pending approvals',
+    approvals: 'To approve',
     approvalsSub: 'Writes waiting for a person',
   },
   chart: {

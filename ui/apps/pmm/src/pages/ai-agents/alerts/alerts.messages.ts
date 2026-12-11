@@ -12,7 +12,7 @@ export const Messages = {
     agent: 'Agent',
     started: 'Started',
     state: 'State',
-    acknowledged: 'Acknowledged',
+    acknowledged: 'Seen by',
   },
   rules: {
     budget: 'Budget',

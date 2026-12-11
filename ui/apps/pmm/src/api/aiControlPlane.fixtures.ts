@@ -22,7 +22,7 @@ const series = (hours: number) => {
 
 const INVENTORY = [
   {
-    name: 'sql-analyst',
+    name: 'data-assistant',
     kind: 'governed',
     status: 'active',
     owner: 'maria.lopez@example.com',
@@ -39,7 +39,7 @@ const INVENTORY = [
     cost_usd: 18.42,
     budget_usd: 25,
     spend_usd: 18.42,
-    acting_for_users: 46,
+    acting_for_users: ['maria.lopez@example.com', 'jo.martin@example.com'],
     last_seen: iso(4 * 60_000),
     verified: true,
   },
@@ -61,7 +61,7 @@ const INVENTORY = [
     cost_usd: 7.9,
     budget_usd: 10,
     spend_usd: 7.9,
-    acting_for_users: 3,
+    acting_for_users: ['tom.becker@example.com'],
     last_seen: iso(22 * 60_000),
     verified: true,
   },
@@ -83,12 +83,12 @@ const INVENTORY = [
     cost_usd: 41.07,
     budget_usd: 50,
     spend_usd: 41.07,
-    acting_for_users: 388,
+    acting_for_users: ['c-1042', 'c-2077', 'c-3310'],
     last_seen: iso(60_000),
     verified: false,
   },
   {
-    name: 'rag-assistant',
+    name: 'refund-assistant',
     kind: 'governed',
     status: 'blocked',
     owner: 'li.wei@example.com',
@@ -105,7 +105,7 @@ const INVENTORY = [
     cost_usd: 5,
     budget_usd: 5,
     spend_usd: 5,
-    acting_for_users: 12,
+    acting_for_users: ['c-1042'],
     last_seen: iso(30 * HOUR),
     verified: false,
   },
@@ -127,7 +127,7 @@ const INVENTORY = [
     cost_usd: 96.3,
     budget_usd: null,
     spend_usd: null,
-    acting_for_users: 14,
+    acting_for_users: ['dev.kim@example.com', 'maria.lopez@example.com'],
     last_seen: iso(9 * 60_000),
     verified: false,
   },
@@ -149,7 +149,7 @@ const INVENTORY = [
     cost_usd: 0,
     budget_usd: null,
     spend_usd: null,
-    acting_for_users: 4,
+    acting_for_users: ['li.wei@example.com'],
     last_seen: iso(3 * 24 * HOUR),
     verified: false,
   },
@@ -171,23 +171,167 @@ const INVENTORY = [
     cost_usd: 0,
     budget_usd: null,
     spend_usd: null,
-    acting_for_users: 0,
+    acting_for_users: [],
     last_seen: iso(45 * 60_000),
     verified: false,
   },
 ];
 
 const ACTIONS = [
-  ['sql-analyst', 'maria.lopez@example.com', 'run_sql', 'shop', 'read', 'SELECT status, count(*) FROM orders WHERE created_at > now() - interval $1 GROUP BY status', 6, 41, 'auto', '', null, 'b3c1f0a8e2d94c7f9a1b2c3d4e5f6a7b', '5872318245511906000', 'pmm-tools', 3],
-  ['dba-agent', 'tom.becker@example.com', 'create_index', 'shop', 'ddl', 'CREATE INDEX CONCURRENTLY orders_customer_id_idx ON orders (customer_id)', null, 18_320, 'approved', 'admin', 41, 'a1f0c2b3d4e5f60718293a4b5c6d7e8f', '', 'pmm-tools', 14],
-  ['dba-agent', 'tom.becker@example.com', 'run_sql', 'shop', 'write', 'DELETE FROM sessions WHERE expires_at < now()', null, null, 'pending', '', 44, 'c4d5e6f708192a3b4c5d6e7f8091a2b3', '', 'pmm-tools', 7],
-  ['claude-code', 'dev.kim@example.com', 'explain', 'shop', 'read', 'EXPLAIN SELECT * FROM order_items WHERE sku = $1', 1, 12, 'auto', '', null, 'd1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6', '3301456987220019000', 'pmm-tools', 25],
-  ['sql-analyst', 'jo.martin@example.com', 'run_sql', 'shop', 'write', 'UPDATE customers SET email = $1 WHERE id = $2', null, null, 'rejected', 'admin', 39, 'e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0', '', 'pmm-tools', 52],
-  ['support-bot', '', '', 'kb', 'read', 'SELECT id, title FROM articles ORDER BY embedding <=> $1 LIMIT $2', 10, 7, 'auto', '', null, '', '1189034477112093000', 'qan', 61],
-  ['crm-vendor-agent', '', '', 'crm', 'write', 'UPDATE accounts SET tier = $1 WHERE id = $2', 1, 3, 'auto', '', null, '', '7740019283746501000', 'qan', 75],
-  ['dba-agent', 'tom.becker@example.com', 'run_sql', 'shop', 'ddl', 'DROP TABLE tmp_orders_backup', null, null, 'blocked', 'policy', null, 'f0e1d2c3b4a59687f0e1d2c3b4a59687', '', 'pmm-tools', 130],
+  [
+    'data-assistant',
+    'maria.lopez@example.com',
+    'run_sql',
+    'shop',
+    'read',
+    'SELECT status, count(*) FROM orders WHERE created_at > now() - interval $1 GROUP BY status',
+    6,
+    41,
+    'auto',
+    '',
+    null,
+    'b3c1f0a8e2d94c7f9a1b2c3d4e5f6a7b',
+    '5872318245511906000',
+    'pmm-tools',
+    3,
+  ],
+  [
+    'dba-agent',
+    'tom.becker@example.com',
+    'create_index',
+    'shop',
+    'ddl',
+    'CREATE INDEX CONCURRENTLY orders_customer_id_idx ON orders (customer_id)',
+    null,
+    18_320,
+    'approved',
+    'admin',
+    41,
+    'a1f0c2b3d4e5f60718293a4b5c6d7e8f',
+    '',
+    'pmm-tools',
+    14,
+  ],
+  [
+    'dba-agent',
+    'tom.becker@example.com',
+    'run_sql',
+    'shop',
+    'write',
+    'DELETE FROM sessions WHERE expires_at < now()',
+    null,
+    null,
+    'pending',
+    '',
+    44,
+    'c4d5e6f708192a3b4c5d6e7f8091a2b3',
+    '',
+    'pmm-tools',
+    7,
+  ],
+  [
+    'claude-code',
+    'dev.kim@example.com',
+    'explain',
+    'shop',
+    'read',
+    'EXPLAIN SELECT * FROM order_items WHERE sku = $1',
+    1,
+    12,
+    'auto',
+    '',
+    null,
+    'd1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6',
+    '3301456987220019000',
+    'pmm-tools',
+    25,
+  ],
+  [
+    'data-assistant',
+    'jo.martin@example.com',
+    'run_sql',
+    'shop',
+    'write',
+    'UPDATE customers SET email = $1 WHERE id = $2',
+    null,
+    null,
+    'rejected',
+    'admin',
+    39,
+    'e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0',
+    '',
+    'pmm-tools',
+    52,
+  ],
+  [
+    'support-bot',
+    '',
+    '',
+    'kb',
+    'read',
+    'SELECT id, title FROM articles ORDER BY embedding <=> $1 LIMIT $2',
+    10,
+    7,
+    'auto',
+    '',
+    null,
+    '',
+    '1189034477112093000',
+    'qan',
+    61,
+  ],
+  [
+    'crm-vendor-agent',
+    '',
+    '',
+    'crm',
+    'write',
+    'UPDATE accounts SET tier = $1 WHERE id = $2',
+    1,
+    3,
+    'auto',
+    '',
+    null,
+    '',
+    '7740019283746501000',
+    'qan',
+    75,
+  ],
+  [
+    'dba-agent',
+    'tom.becker@example.com',
+    'run_sql',
+    'shop',
+    'ddl',
+    'DROP TABLE tmp_orders_backup',
+    null,
+    null,
+    'blocked',
+    'policy',
+    null,
+    'f0e1d2c3b4a59687f0e1d2c3b4a59687',
+    '',
+    'pmm-tools',
+    130,
+  ],
 ].map(
-  ([agent, acting_for, tool, database, kind, statement, rows, duration_ms, decision, decided_by, approval_id, trace_id, queryid, source, minutes]) => ({
+  ([
+    agent,
+    acting_for,
+    tool,
+    database,
+    kind,
+    statement,
+    rows,
+    duration_ms,
+    decision,
+    decided_by,
+    approval_id,
+    trace_id,
+    queryid,
+    source,
+    minutes,
+  ]) => ({
     time: iso((minutes as number) * 60_000),
     agent,
     acting_for,
@@ -208,8 +352,8 @@ const ACTIONS = [
 
 const DB_ROLES = [
   {
-    agent: 'sql-analyst',
-    role: 'agent_sql_analyst',
+    agent: 'data-assistant',
+    role: 'agent_data_assistant',
     database: 'shop',
     service_name: 'shop-postgres',
     can_login: true,
@@ -228,12 +372,13 @@ const DB_ROLES = [
       {
         severity: 'warning',
         text: 'Can update and delete orders but has only read them in 30 days.',
-        fix_sql: 'REVOKE UPDATE, DELETE ON public.orders FROM agent_sql_analyst;',
+        fix_sql:
+          'REVOKE UPDATE, DELETE ON public.orders FROM agent_data_assistant;',
       },
       {
         severity: 'warning',
         text: 'Can update customers but has never used it.',
-        fix_sql: 'REVOKE UPDATE ON public.customers FROM agent_sql_analyst;',
+        fix_sql: 'REVOKE UPDATE ON public.customers FROM agent_data_assistant;',
       },
     ],
     checked_at: iso(10 * 60_000),
@@ -281,49 +426,186 @@ const DB_ROLES = [
 ];
 
 const ALERTS = [
-  { id: 17, rule: 'error_rate', severity: 'critical', agent: 'support-bot', title: 'Error rate is 18%', detail: '74 of 412 runs failed in the last 15 minutes; the threshold is 20% of at least 5 runs.', state: 'firing', started_at: iso(38 * 60_000), resolved_at: null, acknowledged_by: '' },
-  { id: 16, rule: 'budget', severity: 'warning', agent: 'sql-analyst', title: 'Spent 74% of its budget', detail: '$18.42 of $25.00.', state: 'firing', started_at: iso(2 * HOUR), resolved_at: null, acknowledged_by: 'admin' },
-  { id: 15, rule: 'new_agent', severity: 'info', agent: 'crm-vendor-agent', title: 'New agent seen', detail: 'First telemetry from crm-vendor-agent. It is observed only.', state: 'firing', started_at: iso(5 * HOUR), resolved_at: null, acknowledged_by: '' },
-  { id: 12, rule: 'blocked_call', severity: 'warning', agent: 'dba-agent', title: 'Blocked a DROP TABLE', detail: 'The statement was refused by the approval policy.', state: 'resolved', started_at: iso(26 * HOUR), resolved_at: iso(25 * HOUR), acknowledged_by: 'admin' },
-  { id: 9, rule: 'budget', severity: 'critical', agent: 'rag-assistant', title: 'Budget used up', detail: '$5.00 of $5.00. The gateway refuses its calls.', state: 'resolved', started_at: iso(3 * 24 * HOUR), resolved_at: iso(30 * HOUR), acknowledged_by: '' },
+  {
+    id: 17,
+    rule: 'error_rate',
+    severity: 'critical',
+    agent: 'support-bot',
+    title: 'Error rate is 18%',
+    detail:
+      '74 of 412 runs failed in the last 15 minutes; the threshold is 20% of at least 5 runs.',
+    state: 'firing',
+    started_at: iso(38 * 60_000),
+    resolved_at: null,
+    acknowledged_by: '',
+  },
+  {
+    id: 16,
+    rule: 'budget',
+    severity: 'warning',
+    agent: 'data-assistant',
+    title: 'Spent 74% of its budget',
+    detail: '$18.42 of $25.00.',
+    state: 'firing',
+    started_at: iso(2 * HOUR),
+    resolved_at: null,
+    acknowledged_by: 'admin',
+  },
+  {
+    id: 15,
+    rule: 'new_agent',
+    severity: 'info',
+    agent: 'crm-vendor-agent',
+    title: 'New agent seen',
+    detail: 'First telemetry from crm-vendor-agent. It is observed only.',
+    state: 'firing',
+    started_at: iso(5 * HOUR),
+    resolved_at: null,
+    acknowledged_by: '',
+  },
+  {
+    id: 12,
+    rule: 'blocked_call',
+    severity: 'warning',
+    agent: 'dba-agent',
+    title: 'Blocked a DROP TABLE',
+    detail: 'The statement was refused by the approval policy.',
+    state: 'resolved',
+    started_at: iso(26 * HOUR),
+    resolved_at: iso(25 * HOUR),
+    acknowledged_by: 'admin',
+  },
+  {
+    id: 9,
+    rule: 'budget',
+    severity: 'critical',
+    agent: 'refund-assistant',
+    title: 'Budget used up',
+    detail: '$5.00 of $5.00. The gateway refuses its calls.',
+    state: 'resolved',
+    started_at: iso(3 * 24 * HOUR),
+    resolved_at: iso(30 * HOUR),
+    acknowledged_by: '',
+  },
 ];
 
 const SETTINGS = {
   gateway: {
     kind: 'litellm',
     url: 'http://litellm.internal:4000',
+    public_url: '',
     admin_key_set: true,
+    source: 'settings',
+    agent_urls: {
+      internal: 'http://litellm.internal:4000',
+      public: 'https://llm.example.com',
+    },
+    needed_models: ['gpt-4.1-mini', 'claude-sonnet-4-5', 'qwen-3-32b'],
+    changed_at: iso(3 * 24 * HOUR),
     status: {
       reachable: true,
-      models: ['gpt-4.1-mini', 'gpt-4o', 'claude-sonnet-4-5', 'text-embedding-3-small'],
+      models: [
+        'gpt-4.1-mini',
+        'gpt-4o',
+        'claude-sonnet-4-5',
+        'text-embedding-3-small',
+      ],
       error: '',
     },
   },
   content: {
     store_content: false,
     masking_rules: [
-      { name: 'Email address', pattern: '[\\w.+-]+@[\\w-]+\\.[\\w.]+', replacement: '<email>', enabled: true },
-      { name: 'Card number', pattern: '\\b(?:\\d[ -]?){13,19}\\b', replacement: '<card>', enabled: true },
-      { name: 'IBAN', pattern: '\\b[A-Z]{2}\\d{2}[A-Z0-9]{11,30}\\b', replacement: '<iban>', enabled: true },
-      { name: 'Phone number', pattern: '\\+?\\d[\\d ()-]{7,}\\d', replacement: '<phone>', enabled: true },
+      {
+        name: 'email',
+        pattern: '[\\w.+-]+@[\\w-]+\\.[\\w.]+',
+        replacement: '<email>',
+        enabled: true,
+      },
+      {
+        name: 'card number',
+        pattern: '\\b(?:\\d[ -]?){13,19}\\b',
+        replacement: '<card>',
+        enabled: true,
+      },
+      {
+        name: 'IBAN',
+        pattern: '\\b[A-Z]{2}\\d{2}[A-Z0-9]{11,30}\\b',
+        replacement: '<iban>',
+        enabled: true,
+      },
+      {
+        name: 'phone',
+        pattern: '\\+?\\d[\\d ()-]{7,}\\d',
+        replacement: '<phone>',
+        enabled: true,
+      },
     ],
   },
-  alerts: { budget_percent: 80, error_rate_percent: 20, min_runs: 5, window_minutes: 15, new_agents: true, blocked_calls: true },
-  export: { webhook_url: '', format: 'json', token_set: false, events: { audit: true, alerts: true } },
+  alerts: {
+    budget_percent: 80,
+    error_rate_percent: 20,
+    min_runs: 5,
+    window_minutes: 15,
+    new_agents: true,
+    blocked_calls: true,
+  },
+  export: {
+    webhook_url: '',
+    format: 'json',
+    token_set: false,
+    events: { audit: true, alerts: true },
+  },
 };
 
 const PEOPLE = [
   ['dev.kim@example.com', 'Platform', 84, 212.4, 48_200_000, 18_420, 96, 2_940],
-  ['maria.lopez@example.com', 'Data platform', 61, 148.9, 31_900_000, 9_310, 54, 2_115],
-  ['tom.becker@example.com', 'Database operations', 37, 92.15, 20_400_000, 4_870, 31, 1_280],
+  [
+    'maria.lopez@example.com',
+    'Data platform',
+    61,
+    148.9,
+    31_900_000,
+    9_310,
+    54,
+    2_115,
+  ],
+  [
+    'tom.becker@example.com',
+    'Database operations',
+    37,
+    92.15,
+    20_400_000,
+    4_870,
+    31,
+    1_280,
+  ],
   ['jo.martin@example.com', 'Platform', 22, 41.6, 9_800_000, 2_105, 12, 610],
   ['li.wei@example.com', 'Developer tools', 9, 12.3, 2_600_000, 640, 3, 190],
 ];
 
 const USAGE = (days: number) => ({
-  people: PEOPLE.map(([user, team, sessions, cost_usd, tokens, lines_added, commits, active_minutes]) => ({
-    user, team, sessions, cost_usd, tokens, lines_added, commits, active_minutes,
-  })),
+  people: PEOPLE.map(
+    ([
+      user,
+      team,
+      sessions,
+      cost_usd,
+      tokens,
+      lines_added,
+      commits,
+      active_minutes,
+    ]) => ({
+      user,
+      team,
+      sessions,
+      cost_usd,
+      tokens,
+      lines_added,
+      commits,
+      active_minutes,
+    })
+  ),
   teams: [
     { team: 'Platform', people: 2, cost_usd: 254 },
     { team: 'Data platform', people: 1, cost_usd: 148.9 },
@@ -337,7 +619,11 @@ const USAGE = (days: number) => ({
   ],
   series: Array.from({ length: days }, (_, i) => ({
     t: iso((days - i) * 24 * HOUR),
-    cost_usd: +(8 + 9 * Math.abs(Math.sin(i / 2.5)) + (i % 7 < 2 ? -5 : 0)).toFixed(2),
+    cost_usd: +(
+      8 +
+      9 * Math.abs(Math.sin(i / 2.5)) +
+      (i % 7 < 2 ? -5 : 0)
+    ).toFixed(2),
     sessions: Math.max(1, Math.round(6 + 4 * Math.sin(i / 2.5))),
   })),
   models: [
@@ -383,7 +669,9 @@ const fixture = (path: string, params: unknown, empty: boolean): unknown => {
       return { ok: true, status: 200, error: '' };
     }
     if (path.startsWith('POST db-roles/')) {
-      return { applied: (params as { statements?: string[] })?.statements ?? [] };
+      return {
+        applied: (params as { statements?: string[] })?.statements ?? [],
+      };
     }
     if (path === 'PUT settings') {
       return SETTINGS;
@@ -394,7 +682,12 @@ const fixture = (path: string, params: unknown, empty: boolean): unknown => {
     case 'overview': {
       const hours = num(params, 'hours', 24);
       if (empty) {
-        return { window_hours: hours, agents: { governed: 0, observed: 0, blocked: 0 }, series: [], top_agents: [] };
+        return {
+          window_hours: hours,
+          agents: { governed: 0, observed: 0, blocked: 0 },
+          series: [],
+          top_agents: [],
+        };
       }
       const s = series(hours);
       const scale = hours / 24;
@@ -406,12 +699,21 @@ const fixture = (path: string, params: unknown, empty: boolean): unknown => {
         cost_usd: +s.reduce((n, x) => n + x.cost_usd, 0).toFixed(2),
         firing_alerts: 3,
         pending_approvals: 1,
-        data_actions: { reads: Math.round(1840 * scale), writes: Math.round(23 * scale) },
+        data_actions: {
+          reads: Math.round(1840 * scale),
+          writes: Math.round(23 * scale),
+        },
         series: s,
         top_agents: INVENTORY.slice()
           .sort((a, b) => b.runs - a.runs)
           .slice(0, 5)
-          .map((a) => ({ name: a.name, kind: a.kind, runs: Math.round(a.runs * scale / 7), cost_usd: +(a.cost_usd * scale / 7).toFixed(2), error_rate: a.error_rate })),
+          .map((a) => ({
+            name: a.name,
+            kind: a.kind,
+            runs: Math.round((a.runs * scale) / 7),
+            cost_usd: +((a.cost_usd * scale) / 7).toFixed(2),
+            error_rate: a.error_rate,
+          })),
       };
     }
     case 'inventory':
@@ -420,19 +722,42 @@ const fixture = (path: string, params: unknown, empty: boolean): unknown => {
       if (empty) {
         return { actions: [], totals: totals([]) };
       }
-      const actions = ACTIONS.filter((a) => (!p.agent || a.agent === p.agent) && (!p.kind || a.kind === p.kind));
+      const actions = ACTIONS.filter(
+        (a) =>
+          (!p.agent || a.agent === p.agent) && (!p.kind || a.kind === p.kind)
+      );
       return { actions, totals: totals(actions) };
     }
     case 'db-roles':
       return { roles: empty ? [] : DB_ROLES };
     case 'alerts':
-      return { alerts: empty ? [] : ALERTS.filter((a) => p.state !== 'firing' || a.state === 'firing') };
+      return {
+        alerts: empty
+          ? []
+          : ALERTS.filter((a) => p.state !== 'firing' || a.state === 'firing'),
+      };
     case 'settings':
       return SETTINGS;
     case 'db-access':
-      return empty ? { admin: {}, agent_roles: [] } : { admin: { '*': 'pmm_agent_admin' }, agent_roles: ['agent_sql_analyst', 'agent_dba'] };
+      return empty
+        ? { admin: {}, agent_roles: [] }
+        : {
+            admin: { '*': 'pmm_agent_admin' },
+            agent_roles: ['agent_data_assistant', 'agent_dba'],
+          };
     case 'usage':
-      return empty ? { people: [], teams: [], repos: [], series: [], models: [], tools: [], skills: [], mcp: [] } : USAGE(num(params, 'days', 30));
+      return empty
+        ? {
+            people: [],
+            teams: [],
+            repos: [],
+            series: [],
+            models: [],
+            tools: [],
+            skills: [],
+            mcp: [],
+          }
+        : USAGE(num(params, 'days', 30));
     default:
       return undefined;
   }

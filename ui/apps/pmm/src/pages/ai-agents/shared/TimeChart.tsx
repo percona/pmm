@@ -3,13 +3,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { alpha, useTheme } from '@mui/material/styles';
 import { format } from 'date-fns';
-import {
-  type FC,
-  type MouseEvent,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type FC, type MouseEvent, useEffect, useRef, useState } from 'react';
 
 export interface ChartRow {
   key: string;
@@ -73,7 +67,10 @@ export const TimeChart: FC<{
   const x = (i: number) => LEFT + band * (i + 0.5);
   const height = rows.length * (ROW_HEIGHT + ROW_GAP) + AXIS;
   const daily = bucketMs >= 24 * 3_600_000;
-  const tickEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 90))));
+  const tickEvery = Math.max(
+    1,
+    Math.ceil(n / Math.max(2, Math.floor(plotW / 90)))
+  );
   const grid = alpha(theme.palette.text.primary, 0.1);
   const axisText = theme.palette.text.secondary;
 
@@ -84,7 +81,11 @@ export const TimeChart: FC<{
   };
 
   return (
-    <Box ref={ref} sx={{ position: 'relative', width: '100%' }} data-testid={testId}>
+    <Box
+      ref={ref}
+      sx={{ position: 'relative', width: '100%' }}
+      data-testid={testId}
+    >
       <svg
         width={width}
         height={height}
@@ -101,7 +102,13 @@ export const TimeChart: FC<{
 
           return (
             <g key={row.key}>
-              <text x={0} y={top - 14} fontSize={12} fontWeight={600} fill={theme.palette.text.primary}>
+              <text
+                x={0}
+                y={top - 14}
+                fontSize={12}
+                fontWeight={600}
+                fill={theme.palette.text.primary}
+              >
                 {row.label}
               </text>
               {row.part && (
@@ -110,7 +117,10 @@ export const TimeChart: FC<{
                     { label: row.label, color: row.color },
                     { label: row.part.label, color: row.part.color },
                   ].map((l, k) => (
-                    <g key={l.label} transform={`translate(${width - RIGHT - (k === 0 ? 150 : 80)}, ${top - 23})`}>
+                    <g
+                      key={l.label}
+                      transform={`translate(${width - RIGHT - (k === 0 ? 150 : 80)}, ${top - 23})`}
+                    >
                       <rect width={10} height={10} rx={2} fill={l.color} />
                       <text x={14} y={9} fontSize={11} fill={axisText}>
                         {l.label}
@@ -121,8 +131,22 @@ export const TimeChart: FC<{
               )}
               {[0, 0.5, 1].map((f) => (
                 <g key={f}>
-                  <line x1={LEFT} x2={width - RIGHT} y1={y(max * f)} y2={y(max * f)} stroke={grid} strokeDasharray={f ? '2 3' : undefined} />
-                  <text x={LEFT - 8} y={y(max * f) + 4} fontSize={11} textAnchor="end" fill={axisText} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  <line
+                    x1={LEFT}
+                    x2={width - RIGHT}
+                    y1={y(max * f)}
+                    y2={y(max * f)}
+                    stroke={grid}
+                    strokeDasharray={f ? '2 3' : undefined}
+                  />
+                  <text
+                    x={LEFT - 8}
+                    y={y(max * f) + 4}
+                    fontSize={11}
+                    textAnchor="end"
+                    fill={axisText}
+                    style={{ fontVariantNumeric: 'tabular-nums' }}
+                  >
                     {row.format(max * f)}
                   </text>
                 </g>
@@ -133,7 +157,13 @@ export const TimeChart: FC<{
                     points={`${x(0)},${y(0)} ${line} ${x(n - 1)},${y(0)}`}
                     fill={alpha(row.color, 0.14)}
                   />
-                  <polyline points={line} fill="none" stroke={row.color} strokeWidth={2} strokeLinejoin="round" />
+                  <polyline
+                    points={line}
+                    fill="none"
+                    stroke={row.color}
+                    strokeWidth={2}
+                    strokeLinejoin="round"
+                  />
                 </>
               )}
               {row.kind === 'bar' &&
@@ -142,31 +172,68 @@ export const TimeChart: FC<{
                   const part = row.part?.values[i] ?? 0;
                   const ph = ROW_HEIGHT - (y(part) - top);
                   return (
-                    <g key={i} opacity={hover === null || hover === i ? 1 : 0.55}>
+                    <g
+                      key={i}
+                      opacity={hover === null || hover === i ? 1 : 0.55}
+                    >
                       {h > 0 && (
-                        <rect x={x(i) - barW / 2} y={y(v)} width={barW} height={h} rx={Math.min(2, barW / 2)} fill={row.color} />
+                        <rect
+                          x={x(i) - barW / 2}
+                          y={y(v)}
+                          width={barW}
+                          height={h}
+                          rx={Math.min(2, barW / 2)}
+                          fill={row.color}
+                        />
                       )}
                       {row.part && ph > 0 && (
-                        <rect x={x(i) - barW / 2} y={y(part)} width={barW} height={ph} rx={Math.min(2, barW / 2)} fill={row.part.color} />
+                        <rect
+                          x={x(i) - barW / 2}
+                          y={y(part)}
+                          width={barW}
+                          height={ph}
+                          rx={Math.min(2, barW / 2)}
+                          fill={row.part.color}
+                        />
                       )}
                     </g>
                   );
                 })}
               {row.kind === 'area' && hover !== null && (
-                <circle cx={x(hover)} cy={y(row.values[hover] ?? 0)} r={4} fill={row.color} stroke={theme.palette.background.paper} strokeWidth={2} />
+                <circle
+                  cx={x(hover)}
+                  cy={y(row.values[hover] ?? 0)}
+                  r={4}
+                  fill={row.color}
+                  stroke={theme.palette.background.paper}
+                  strokeWidth={2}
+                />
               )}
             </g>
           );
         })}
         {times.map((t, i) =>
           i % tickEvery === 0 ? (
-            <text key={t} x={x(i)} y={height - 6} fontSize={11} textAnchor="middle" fill={axisText}>
+            <text
+              key={t}
+              x={x(i)}
+              y={height - 6}
+              fontSize={11}
+              textAnchor="middle"
+              fill={axisText}
+            >
               {format(new Date(t), daily ? 'MMM d' : 'HH:mm')}
             </text>
           ) : null
         )}
         {hover !== null && (
-          <line x1={x(hover)} x2={x(hover)} y1={12} y2={height - AXIS} stroke={alpha(theme.palette.text.primary, 0.35)} />
+          <line
+            x1={x(hover)}
+            x2={x(hover)}
+            y1={12}
+            y2={height - AXIS}
+            stroke={alpha(theme.palette.text.primary, 0.35)}
+          />
         )}
         <rect
           x={LEFT}
@@ -196,25 +263,61 @@ export const TimeChart: FC<{
           }}
           data-testid={testId ? `${testId}-tooltip` : undefined}
         >
-          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
-            {format(new Date(times[hover]), daily ? 'EEE, MMM d' : 'MMM d, HH:mm')}
+          <Typography
+            variant="caption"
+            sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}
+          >
+            {format(
+              new Date(times[hover]),
+              daily ? 'EEE, MMM d' : 'MMM d, HH:mm'
+            )}
           </Typography>
-          {rows.flatMap((row) => [
-            { label: row.label, color: row.color, value: row.format(row.values[hover] ?? 0) },
-            ...(row.part
-              ? [{ label: row.part.label, color: row.part.color, value: row.format(row.part.values[hover] ?? 0) }]
-              : []),
-          ]).map((item) => (
-            <Stack key={item.label} direction="row" sx={{ gap: 1, alignItems: 'center', justifyContent: 'space-between' }}>
-              <Stack direction="row" sx={{ gap: 0.75, alignItems: 'center' }}>
-                <Box sx={{ width: 8, height: 8, borderRadius: 0.5, bgcolor: item.color }} />
-                <Typography variant="body2">{item.label}</Typography>
+          {rows
+            .flatMap((row) => [
+              {
+                label: row.label,
+                color: row.color,
+                value: row.format(row.values[hover] ?? 0),
+              },
+              ...(row.part
+                ? [
+                    {
+                      label: row.part.label,
+                      color: row.part.color,
+                      value: row.format(row.part.values[hover] ?? 0),
+                    },
+                  ]
+                : []),
+            ])
+            .map((item) => (
+              <Stack
+                key={item.label}
+                direction="row"
+                sx={{
+                  gap: 1,
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <Stack direction="row" sx={{ gap: 0.75, alignItems: 'center' }}>
+                  <Box
+                    sx={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 0.5,
+                      bgcolor: item.color,
+                    }}
+                  />
+                  <Typography variant="body2">{item.label}</Typography>
+                </Stack>
+                <Typography
+                  variant="body2"
+                  sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
+                >
+                  {item.value}
+                </Typography>
               </Stack>
-              <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-                {item.value}
-              </Typography>
-            </Stack>
-          ))}
+            ))}
         </Box>
       )}
     </Box>

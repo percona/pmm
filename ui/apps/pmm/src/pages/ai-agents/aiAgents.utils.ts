@@ -6,19 +6,14 @@ import { Messages } from './AiAgentsPage.messages';
 
 export type StatusColor = 'success' | 'warning' | 'error' | 'default';
 
-// nginx answers 502 or 504 while the governance container is absent or down.
+// nginx answers 502 or 504 with an HTML page while pmm-managed is down; pmm-managed's own 502 carries a detail.
 const UNREACHABLE_STATUSES = [502, 503, 504];
 
-/** FastAPI explains its errors in `detail`; nginx's role denial uses `message`. */
+/** pmm-managed explains its errors in `detail`; nginx's role denial uses `message`. */
 export const governanceErrorMessage = (error: unknown): string => {
   if (isAxiosError(error)) {
     const { response } = error;
-
-    if (!response || UNREACHABLE_STATUSES.includes(response.status)) {
-      return Messages.errors.unreachable;
-    }
-
-    const data: unknown = response.data;
+    const data: unknown = response?.data;
 
     if (data && typeof data === 'object') {
       const { detail, message, error: text } = data as Record<string, unknown>;
@@ -28,6 +23,10 @@ export const governanceErrorMessage = (error: unknown): string => {
           return candidate;
         }
       }
+    }
+
+    if (!response || UNREACHABLE_STATUSES.includes(response.status)) {
+      return Messages.errors.unreachable;
     }
   }
 

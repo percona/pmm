@@ -47,27 +47,44 @@ const NumberField: FC<{
     value={Number.isFinite(value) ? value : ''}
     disabled={disabled}
     error={!(value >= min && value <= max)}
-    onChange={(e) => onChange(e.target.value === '' ? NaN : Number(e.target.value))}
+    onChange={(e) =>
+      onChange(e.target.value === '' ? NaN : Number(e.target.value))
+    }
     slotProps={{
-      input: { endAdornment: <InputAdornment position="end">{unit}</InputAdornment> },
-      htmlInput: { min, max, 'data-testid': testId, style: { textAlign: 'right' } },
+      input: {
+        endAdornment: <InputAdornment position="end">{unit}</InputAdornment>,
+      },
+      htmlInput: {
+        min,
+        max,
+        'data-testid': testId,
+        style: { textAlign: 'right' },
+      },
     }}
   />
 );
 
 const notify = {
   onSuccess: () => enqueueSnackbar(Messages.saved, { variant: 'success' }),
-  onError: (err: unknown) => enqueueSnackbar(governanceErrorMessage(err), { variant: 'error' }),
+  onError: (err: unknown) =>
+    enqueueSnackbar(governanceErrorMessage(err), { variant: 'error' }),
 };
 
-const Thresholds: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ settings, isAdmin }) => {
+const Thresholds: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
+  settings,
+  isAdmin,
+}) => {
   const [a, setA] = useState(settings.alerts);
   const { mutate, isPending } = useUpdateControlPlaneSettings();
   const valid =
-    a.budgetPercent >= 1 && a.budgetPercent <= 100 &&
-    a.errorRatePercent >= 1 && a.errorRatePercent <= 100 &&
-    a.minRuns >= 1 && a.minRuns <= 10_000 &&
-    a.windowMinutes >= 1 && a.windowMinutes <= 1440;
+    a.budgetPercent >= 1 &&
+    a.budgetPercent <= 100 &&
+    a.errorRatePercent >= 1 &&
+    a.errorRatePercent <= 100 &&
+    a.minRuns >= 1 &&
+    a.minRuns <= 10_000 &&
+    a.windowMinutes >= 1 &&
+    a.windowMinutes <= 1440;
   const dirty = JSON.stringify(a) !== JSON.stringify(settings.alerts);
 
   return (
@@ -79,19 +96,90 @@ const Thresholds: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ 
         }}
       >
         <Stack sx={{ gap: 2.5 }}>
-          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
-            <NumberField label={A.budget} help={A.budgetHelp} unit={A.percent} value={a.budgetPercent} min={1} max={100} disabled={!isAdmin} onChange={(v) => setA({ ...a, budgetPercent: v })} testId="ai-alerts-budget" />
-            <NumberField label={A.errorRate} help={A.errorRateHelp} unit={A.percent} value={a.errorRatePercent} min={1} max={100} disabled={!isAdmin} onChange={(v) => setA({ ...a, errorRatePercent: v })} testId="ai-alerts-error-rate" />
-            <NumberField label={A.minRuns} help={A.minRunsHelp} unit={A.runs} value={a.minRuns} min={1} max={10_000} disabled={!isAdmin} onChange={(v) => setA({ ...a, minRuns: v })} testId="ai-alerts-min-runs" />
-            <NumberField label={A.window} help={A.windowHelp} unit={A.minutes} value={a.windowMinutes} min={1} max={1440} disabled={!isAdmin} onChange={(v) => setA({ ...a, windowMinutes: v })} testId="ai-alerts-window" />
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+            }}
+          >
+            <NumberField
+              label={A.budget}
+              help={A.budgetHelp}
+              unit={A.percent}
+              value={a.budgetPercent}
+              min={1}
+              max={100}
+              disabled={!isAdmin}
+              onChange={(v) => setA({ ...a, budgetPercent: v })}
+              testId="ai-alerts-budget"
+            />
+            <NumberField
+              label={A.errorRate}
+              help={A.errorRateHelp}
+              unit={A.percent}
+              value={a.errorRatePercent}
+              min={1}
+              max={100}
+              disabled={!isAdmin}
+              onChange={(v) => setA({ ...a, errorRatePercent: v })}
+              testId="ai-alerts-error-rate"
+            />
+            <NumberField
+              label={A.minRuns}
+              help={A.minRunsHelp}
+              unit={A.runs}
+              value={a.minRuns}
+              min={1}
+              max={10_000}
+              disabled={!isAdmin}
+              onChange={(v) => setA({ ...a, minRuns: v })}
+              testId="ai-alerts-min-runs"
+            />
+            <NumberField
+              label={A.window}
+              help={A.windowHelp}
+              unit={A.minutes}
+              value={a.windowMinutes}
+              min={1}
+              max={1440}
+              disabled={!isAdmin}
+              onChange={(v) => setA({ ...a, windowMinutes: v })}
+              testId="ai-alerts-window"
+            />
           </Box>
           <Stack>
-            <FormControlLabel control={<Switch checked={a.newAgents} disabled={!isAdmin} onChange={(e) => setA({ ...a, newAgents: e.target.checked })} />} label={A.newAgents} />
-            <FormControlLabel control={<Switch checked={a.blockedCalls} disabled={!isAdmin} onChange={(e) => setA({ ...a, blockedCalls: e.target.checked })} />} label={A.blockedCalls} />
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={a.newAgents}
+                  disabled={!isAdmin}
+                  onChange={(e) => setA({ ...a, newAgents: e.target.checked })}
+                />
+              }
+              label={A.newAgents}
+            />
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={a.blockedCalls}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    setA({ ...a, blockedCalls: e.target.checked })
+                  }
+                />
+              }
+              label={A.blockedCalls}
+            />
           </Stack>
           {isAdmin && (
             <Box>
-              <Button type="submit" variant="contained" disabled={!dirty || !valid || isPending} data-testid="ai-alerts-save">
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={!dirty || !valid || isPending}
+                data-testid="ai-alerts-save"
+              >
                 {Messages.save}
               </Button>
             </Box>
@@ -102,7 +190,10 @@ const Thresholds: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ 
   );
 };
 
-const Export: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ settings, isAdmin }) => {
+const Export: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({
+  settings,
+  isAdmin,
+}) => {
   const s = settings.export;
   const [url, setUrl] = useState(s.webhookUrl);
   const [format, setFormat] = useState<ExportFormat>(s.format);
@@ -112,7 +203,10 @@ const Export: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ sett
   const { mutate, isPending } = useUpdateControlPlaneSettings();
   const test = useTestExport();
   const dirty =
-    url !== s.webhookUrl || format !== s.format || !!token || JSON.stringify(events) !== JSON.stringify(s.events);
+    url !== s.webhookUrl ||
+    format !== s.format ||
+    !!token ||
+    JSON.stringify(events) !== JSON.stringify(s.events);
 
   return (
     <Section title={E.title} subtitle={E.intro} testId="ai-settings-export">
@@ -120,7 +214,14 @@ const Export: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ sett
         onSubmit={(e) => {
           e.preventDefault();
           mutate(
-            { export: { webhookUrl: url.trim(), format, token: token || undefined, events } },
+            {
+              export: {
+                webhookUrl: url.trim(),
+                format,
+                token: token || undefined,
+                events,
+              },
+            },
             {
               ...notify,
               onSuccess: () => {
@@ -133,11 +234,33 @@ const Export: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ sett
         }}
       >
         <Stack sx={{ gap: 2.5, maxWidth: 640 }}>
-          <TextField label={E.url} helperText={E.urlHelp} value={url} disabled={!isAdmin} onChange={(e) => setUrl(e.target.value)} slotProps={{ htmlInput: { 'data-testid': 'ai-export-url' } }} />
-          <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '240px 1fr' } }}>
-            <TextField select label={E.format} value={format} disabled={!isAdmin} onChange={(e) => setFormat(e.target.value as ExportFormat)} data-testid="ai-export-format">
+          <TextField
+            label={E.url}
+            helperText={E.urlHelp}
+            value={url}
+            disabled={!isAdmin}
+            onChange={(e) => setUrl(e.target.value)}
+            slotProps={{ htmlInput: { 'data-testid': 'ai-export-url' } }}
+          />
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              gridTemplateColumns: { xs: '1fr', sm: '240px 1fr' },
+            }}
+          >
+            <TextField
+              select
+              label={E.format}
+              value={format}
+              disabled={!isAdmin}
+              onChange={(e) => setFormat(e.target.value as ExportFormat)}
+              data-testid="ai-export-format"
+            >
               {(Object.keys(E.formats) as ExportFormat[]).map((f) => (
-                <MenuItem key={f} value={f}>{E.formats[f]}</MenuItem>
+                <MenuItem key={f} value={f}>
+                  {E.formats[f]}
+                </MenuItem>
               ))}
             </TextField>
             <TextField
@@ -154,13 +277,40 @@ const Export: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ sett
           <Box>
             <FormLabel sx={{ fontSize: 14 }}>{E.events}</FormLabel>
             <FormGroup row>
-              <FormControlLabel control={<Checkbox checked={events.alerts} disabled={!isAdmin} onChange={(e) => setEvents({ ...events, alerts: e.target.checked })} />} label={E.alertEvents} />
-              <FormControlLabel control={<Checkbox checked={events.audit} disabled={!isAdmin} onChange={(e) => setEvents({ ...events, audit: e.target.checked })} />} label={E.audit} />
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={events.alerts}
+                    disabled={!isAdmin}
+                    onChange={(e) =>
+                      setEvents({ ...events, alerts: e.target.checked })
+                    }
+                  />
+                }
+                label={E.alertEvents}
+              />
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={events.audit}
+                    disabled={!isAdmin}
+                    onChange={(e) =>
+                      setEvents({ ...events, audit: e.target.checked })
+                    }
+                  />
+                }
+                label={E.audit}
+              />
             </FormGroup>
           </Box>
           {isAdmin && (
             <Stack direction="row" sx={{ gap: 1 }}>
-              <Button type="submit" variant="contained" disabled={!dirty || isPending} data-testid="ai-export-save">
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={!dirty || isPending}
+                data-testid="ai-export-save"
+              >
                 {Messages.save}
               </Button>
               <Tooltip title={dirty ? E.testDirty : ''}>
@@ -172,7 +322,12 @@ const Export: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ sett
                     onClick={() =>
                       test.mutate(undefined, {
                         onSuccess: setResult,
-                        onError: (err) => setResult({ ok: false, status: null, error: governanceErrorMessage(err) }),
+                        onError: (err) =>
+                          setResult({
+                            ok: false,
+                            status: null,
+                            error: governanceErrorMessage(err),
+                          }),
                       })
                     }
                   >
@@ -183,8 +338,13 @@ const Export: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ sett
             </Stack>
           )}
           {result && (
-            <Alert severity={result.ok ? 'success' : 'error'} data-testid="ai-export-test-result">
-              {result.ok ? E.testOk(result.status) : E.testFailed(result.error, result.status)}
+            <Alert
+              severity={result.ok ? 'success' : 'error'}
+              data-testid="ai-export-test-result"
+            >
+              {result.ok
+                ? E.testOk(result.status)
+                : E.testFailed(result.error, result.status)}
             </Alert>
           )}
         </Stack>
@@ -193,9 +353,20 @@ const Export: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ sett
   );
 };
 
-export const AlertsExportSettings: FC<{ settings: ControlPlaneSettings; isAdmin: boolean }> = ({ settings, isAdmin }) => (
+export const AlertsExportSettings: FC<{
+  settings: ControlPlaneSettings;
+  isAdmin: boolean;
+}> = ({ settings, isAdmin }) => (
   <Stack sx={{ gap: 2.5 }}>
-    <Thresholds key={JSON.stringify(settings.alerts)} settings={settings} isAdmin={isAdmin} />
-    <Export key={JSON.stringify(settings.export)} settings={settings} isAdmin={isAdmin} />
+    <Thresholds
+      key={JSON.stringify(settings.alerts)}
+      settings={settings}
+      isAdmin={isAdmin}
+    />
+    <Export
+      key={JSON.stringify(settings.export)}
+      settings={settings}
+      isAdmin={isAdmin}
+    />
   </Stack>
 );

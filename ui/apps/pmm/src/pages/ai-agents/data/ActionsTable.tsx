@@ -5,16 +5,28 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import QueryStatsOutlined from '@mui/icons-material/QueryStatsOutlined';
 import TimelineOutlined from '@mui/icons-material/TimelineOutlined';
-import { Chip, EmptyState, Table, Tooltip, type MRT_ColumnDef } from '@percona/peak-ui';
+import {
+  Chip,
+  EmptyState,
+  Table,
+  Tooltip,
+  type MRT_ColumnDef,
+} from '@percona/peak-ui';
 import { agentRunUrl, aiAgentUrl, PMM_QAN_URL } from 'lib/constants';
 import { type FC, useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import type { DataAction, DataActionDecision } from 'types/aiControlPlane.types';
-import { Mono, Muted, numberColumn } from '../shared/components';
+import type {
+  DataAction,
+  DataActionDecision,
+} from 'types/aiControlPlane.types';
+import { Mono, numberColumn } from '../shared/components';
 import { formatCount, formatDateTime, formatMs } from '../shared/format';
 import { Messages } from './data.messages';
 
-export const DECISION_COLOR: Record<DataActionDecision, 'success' | 'warning' | 'error' | 'default' | 'info'> = {
+export const DECISION_COLOR: Record<
+  DataActionDecision,
+  'success' | 'warning' | 'error' | 'default' | 'info'
+> = {
   auto: 'default',
   approved: 'success',
   pending: 'warning',
@@ -23,6 +35,10 @@ export const DECISION_COLOR: Record<DataActionDecision, 'success' | 'warning' | 
 };
 
 const KIND_COLOR = { read: 'default', write: 'warning', ddl: 'error' } as const;
+
+/** The statement without the leading tag comment agents put on their SQL, which the agent column already shows. */
+export const statementBody = (sql: string) =>
+  sql.replace(/^\s*(\/\*[\s\S]*?\*\/\s*)+/, '').trim() || sql;
 
 export const qanQueryUrl = (queryId: string, fromMs: number) =>
   `${PMM_QAN_URL}?${new URLSearchParams({
@@ -46,61 +62,105 @@ export const ActionsTable: FC<{
       {
         accessorKey: 'time',
         header: Messages.actions.columns.time,
-        size: 120,
+        size: 110,
         grow: false,
         Cell: ({ row: { original } }) => (
-          <Typography variant="body2" sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+          <Typography
+            variant="body2"
+            sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
+          >
             {formatDateTime(original.time)}
           </Typography>
         ),
       },
-      ...(hideAgent
-        ? []
-        : [
-            {
-              accessorKey: 'agent',
-              header: Messages.actions.columns.agent,
-              size: 140,
-              grow: false,
-              Cell: ({ row: { original } }) => (
-                <Link component={RouterLink} to={aiAgentUrl(original.agent)} sx={{ fontWeight: 600 }} variant="body2">
-                  {original.agent}
-                </Link>
-              ),
-            } as MRT_ColumnDef<DataAction>,
-          ]),
       {
-        accessorKey: 'actingFor',
-        header: Messages.actions.columns.actingFor,
-        size: 170,
+        id: 'who',
+        accessorFn: (a) => `${a.agent} ${a.actingFor}`,
+        header: hideAgent
+          ? Messages.actions.columns.actingFor
+          : Messages.actions.columns.agent,
+        size: hideAgent ? 170 : 180,
         grow: false,
-        Cell: ({ row: { original } }) =>
-          original.actingFor ? (
-            <Typography variant="body2" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }} title={original.actingFor}>
-              {original.actingFor}
+        Cell: ({ row: { original } }) => (
+          <Box sx={{ minWidth: 0 }}>
+            {!hideAgent && (
+              <Link
+                component={RouterLink}
+                to={aiAgentUrl(original.agent)}
+                sx={{
+                  fontWeight: 600,
+                  display: 'block',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+                variant="body2"
+              >
+                {original.agent}
+              </Link>
+            )}
+            <Typography
+              variant={hideAgent ? 'body2' : 'caption'}
+              sx={{
+                color: hideAgent ? undefined : 'text.secondary',
+                display: 'block',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={original.actingFor}
+              data-testid="ai-action-acting-for"
+            >
+              {original.actingFor
+                ? `${hideAgent ? '' : Messages.actions.forPrefix}${original.actingFor}`
+                : hideAgent
+                  ? '—'
+                  : Messages.actions.noUser}
             </Typography>
-          ) : (
-            <Muted>—</Muted>
-          ),
+          </Box>
+        ),
       },
       {
         accessorKey: 'statement',
         header: Messages.actions.columns.statement,
-        size: 320,
+        size: 220,
         grow: true,
         Cell: ({ row: { original } }) => (
           <Stack sx={{ minWidth: 0, gap: 0.25 }}>
-            <Stack direction="row" sx={{ gap: 0.75, alignItems: 'center' }}>
-              <Chip size="small" variant="outlined" color={KIND_COLOR[original.kind]} label={Messages.kind[original.kind]} />
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                {[original.database, original.tool ? Messages.actions.via(original.tool) : Messages.source[original.source]]
+            <Stack
+              direction="row"
+              sx={{ gap: 0.75, alignItems: 'center', minWidth: 0 }}
+            >
+              <Chip
+                size="small"
+                variant="outlined"
+                color={KIND_COLOR[original.kind]}
+                label={Messages.kind[original.kind]}
+                sx={{ flexShrink: 0 }}
+              />
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                  minWidth: 0,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {[
+                  original.database,
+                  original.tool
+                    ? Messages.actions.via(original.tool)
+                    : Messages.source[original.source],
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </Typography>
             </Stack>
             <Tooltip title={<Mono wrap>{original.statement}</Mono>}>
               <Box sx={{ minWidth: 0 }}>
-                <Mono>{original.statement}</Mono>
+                <Mono>{statementBody(original.statement)}</Mono>
               </Box>
             </Tooltip>
           </Stack>
@@ -110,20 +170,20 @@ export const ActionsTable: FC<{
         id: 'rows',
         accessorFn: (a) => a.rows ?? -1,
         header: Messages.actions.columns.rows,
-        size: 70,
+        size: 60,
         Cell: ({ row: { original } }) => formatCount(original.rows),
       }),
       numberColumn<DataAction>({
         id: 'duration',
         accessorFn: (a) => a.durationMs ?? -1,
         header: Messages.actions.columns.duration,
-        size: 90,
+        size: 72,
         Cell: ({ row: { original } }) => formatMs(original.durationMs),
       }),
       {
         accessorKey: 'decision',
         header: Messages.actions.columns.decision,
-        size: 130,
+        size: 112,
         grow: false,
         Cell: ({ row: { original } }) => (
           <Stack sx={{ gap: 0.25, alignItems: 'flex-start' }}>
@@ -144,14 +204,20 @@ export const ActionsTable: FC<{
       {
         id: 'links',
         header: Messages.actions.columns.links,
-        size: 84,
+        size: 88,
         grow: false,
-        enableSorting: false,
+        muiTableHeadCellProps: { sx: { px: 1 } },
+        muiTableBodyCellProps: { sx: { px: 1 } },
         Cell: ({ row: { original } }) => (
           <Stack direction="row" sx={{ gap: 0.25 }}>
             {original.traceId && (
               <Tooltip title={Messages.actions.openRun}>
-                <IconButton size="small" component={RouterLink} to={agentRunUrl(original.traceId)} aria-label={Messages.actions.openRun}>
+                <IconButton
+                  size="small"
+                  component={RouterLink}
+                  to={agentRunUrl(original.traceId)}
+                  aria-label={Messages.actions.openRun}
+                >
                   <TimelineOutlined fontSize="small" />
                 </IconButton>
               </Tooltip>
@@ -175,13 +241,19 @@ export const ActionsTable: FC<{
     [hideAgent]
   );
 
+  const sorted = useMemo(
+    () => [...actions].sort((a, b) => b.time - a.time),
+    [actions]
+  );
+
   return (
     <Table
       tableName={tableName}
       columns={columns}
-      data={actions}
+      data={sorted}
       state={{ isLoading }}
-      initialState={{ sorting: [{ id: 'time', desc: true }], pagination: { pageIndex: 0, pageSize: 25 } }}
+      enableSorting={false}
+      initialState={{ pagination: { pageIndex: 0, pageSize: 25 } }}
       enableTopToolbar={false}
       enableColumnActions={false}
       enableColumnFilters={false}

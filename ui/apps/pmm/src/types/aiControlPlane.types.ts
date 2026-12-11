@@ -31,6 +31,8 @@ export interface InventoryAgent {
   costUsd: number;
   budgetUsd: number | null;
   spendUsd: number | null;
+  /** The end users (OTel enduser.id) it worked for in the window. */
+  actingFor: string[];
   actingForUsers: number;
   lastSeen: number | null;
   verified: boolean;
@@ -128,6 +130,8 @@ export interface DbRole {
   used: { object: string; commands: string[] }[];
   findings: RoleFinding[];
   checkedAt: number | null;
+  /** Why PMM could not inspect the role; empty when it could. */
+  error: string;
 }
 
 export type AlertRule = 'budget' | 'error_rate' | 'new_agent' | 'blocked_call';
@@ -143,6 +147,7 @@ export interface AgentAlert {
   startedAt: number;
   resolvedAt: number | null;
   acknowledgedBy: string;
+  acknowledgedAt: number | null;
 }
 
 export interface MaskingRule {
@@ -158,7 +163,16 @@ export interface ControlPlaneSettings {
   gateway: {
     kind: string;
     url: string;
+    /** The URL agents outside PMM use, when it differs from url. */
+    publicUrl: string;
     adminKeySet: boolean;
+    /** Where the URL comes from: these settings, PMM Server's environment, or nowhere yet. */
+    source: 'settings' | 'environment' | 'none';
+    /** Where agents send model and MCP calls. */
+    agentUrl: string;
+    /** Models the agents PMM knows use. */
+    neededModels: string[];
+    changedAt: number | null;
     reachable: boolean;
     models: string[];
     error: string;
@@ -185,7 +199,7 @@ export interface ControlPlaneSettings {
 
 /** A partial update; a secret is sent only when it is set, and never read back. */
 export interface ControlPlaneSettingsUpdate {
-  gateway?: { url?: string; adminKey?: string };
+  gateway?: { url?: string; adminKey?: string; publicUrl?: string };
   content?: Partial<ControlPlaneSettings['content']>;
   alerts?: Partial<ControlPlaneSettings['alerts']>;
   export?: Partial<Omit<ControlPlaneSettings['export'], 'tokenSet'>> & {

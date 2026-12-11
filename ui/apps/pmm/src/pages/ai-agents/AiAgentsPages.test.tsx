@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import {
   PMM_AI_AUDIT_PATH,
   PMM_AI_DATA_PATH,
@@ -155,6 +161,7 @@ const APPROVALS: Approval[] = [
     decidedAt: null,
     result: null,
     actingFor: '',
+    decidedBy: '',
   },
   {
     id: 6,
@@ -166,6 +173,7 @@ const APPROVALS: Approval[] = [
     decidedAt: 1_764_990_100,
     result: 'index items_sku_idx created',
     actingFor: '',
+    decidedBy: '',
   },
 ];
 
@@ -245,7 +253,9 @@ const INCIDENTS: Incident[] = [
 
 const NOW = Date.now();
 
-const inventoryAgent = (a: Partial<InventoryAgent> & Pick<InventoryAgent, 'name' | 'kind'>): InventoryAgent => ({
+const inventoryAgent = (
+  a: Partial<InventoryAgent> & Pick<InventoryAgent, 'name' | 'kind'>
+): InventoryAgent => ({
   status: 'active',
   owner: '',
   team: '',
@@ -261,6 +271,7 @@ const inventoryAgent = (a: Partial<InventoryAgent> & Pick<InventoryAgent, 'name'
   costUsd: 0,
   budgetUsd: null,
   spendUsd: null,
+  actingFor: [],
   actingForUsers: 0,
   lastSeen: NOW - 60_000,
   verified: false,
@@ -297,7 +308,12 @@ const INVENTORY: InventoryAgent[] = [
     framework: 'Claude Code',
     doors: { gateway: false, database: true },
   }),
-  inventoryAgent({ name: 'cursor', kind: 'observed', framework: 'Cursor', status: 'idle' }),
+  inventoryAgent({
+    name: 'cursor',
+    kind: 'observed',
+    framework: 'Cursor',
+    status: 'idle',
+  }),
 ];
 
 const OVERVIEW: Overview = {
@@ -313,7 +329,15 @@ const OVERVIEW: Overview = {
     { t: NOW - 2 * 3_600_000, costUsd: 1.2, runs: 40, errors: 2 },
     { t: NOW - 3_600_000, costUsd: 2.4, runs: 60, errors: 1 },
   ],
-  topAgents: [{ name: 'sql-analyst', kind: 'governed', runs: 1284, costUsd: 18.42, errorRate: 0.024 }],
+  topAgents: [
+    {
+      name: 'sql-analyst',
+      kind: 'governed',
+      runs: 1284,
+      costUsd: 18.42,
+      errorRate: 0.024,
+    },
+  ],
 };
 
 const ALERTS: AgentAlert[] = [
@@ -328,6 +352,7 @@ const ALERTS: AgentAlert[] = [
     startedAt: NOW - 600_000,
     resolvedAt: null,
     acknowledgedBy: '',
+    acknowledgedAt: null,
   },
 ];
 
@@ -373,14 +398,39 @@ const ROLES: DbRole[] = [
       },
     ],
     checkedAt: NOW - 60_000,
+    error: '',
   },
 ];
 
 const SETTINGS: ControlPlaneSettings = {
-  gateway: { kind: 'litellm', url: 'http://litellm:4000', adminKeySet: true, reachable: true, models: ['gpt-4.1-mini'], error: '' },
+  gateway: {
+    kind: 'litellm',
+    url: 'http://litellm:4000',
+    publicUrl: '',
+    adminKeySet: true,
+    source: 'settings',
+    agentUrl: 'https://llm.example.com',
+    neededModels: ['gpt-4.1-mini', 'qwen-3-32b'],
+    changedAt: null,
+    reachable: true,
+    models: ['gpt-4.1-mini'],
+    error: '',
+  },
   content: { storeContent: false, maskingRules: [] },
-  alerts: { budgetPercent: 80, errorRatePercent: 20, minRuns: 5, windowMinutes: 15, newAgents: true, blockedCalls: true },
-  export: { webhookUrl: 'https://siem.example/hook', format: 'json', tokenSet: false, events: { audit: true, alerts: true } },
+  alerts: {
+    budgetPercent: 80,
+    errorRatePercent: 20,
+    minRuns: 5,
+    windowMinutes: 15,
+    newAgents: true,
+    blockedCalls: true,
+  },
+  export: {
+    webhookUrl: 'https://siem.example/hook',
+    format: 'json',
+    tokenSet: false,
+    events: { audit: true, alerts: true },
+  },
 };
 
 const RUN: AgentRunSummary = {
@@ -414,13 +464,18 @@ const RUN: AgentRunSummary = {
 
 const Where = () => {
   const location = useLocation();
-  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+  return (
+    <div data-testid="location">{`${location.pathname}${location.search}`}</div>
+  );
 };
 
 const renderAt = (path: string, user = TEST_USER_ADMIN) =>
   render(
     wrapWithQueryProvider(
-      <TestWrapper routerProps={{ initialEntries: [path] }} userContext={{ isLoading: false, user }}>
+      <TestWrapper
+        routerProps={{ initialEntries: [path] }}
+        userContext={{ isLoading: false, user }}
+      >
         <Routes>
           <Route path="ai-agents/overview" element={<OverviewPage />} />
           <Route path="ai-agents/agents" element={<AgentsPage />} />
@@ -450,23 +505,46 @@ beforeEach(() => {
   api.getEvalState.mockResolvedValue(EVALS);
   api.getIncidents.mockResolvedValue({ incidents: INCIDENTS, notes: [] });
   api.listIdentities.mockResolvedValue(IDENTITIES);
-  api.adoptIdentity.mockResolvedValue({ ...IDENTITIES.identities[0], status: 'adopted', agent: 'rag-assistant' });
-  api.getHarnessOptions.mockResolvedValue({ harnesses: [{ id: 'openai-sdk', name: 'OpenAI-compatible SDK' }], models: [] });
+  api.adoptIdentity.mockResolvedValue({
+    ...IDENTITIES.identities[0],
+    status: 'adopted',
+    agent: 'rag-assistant',
+  });
+  api.getHarnessOptions.mockResolvedValue({
+    harnesses: [{ id: 'openai-sdk', name: 'OpenAI-compatible SDK' }],
+    models: [],
+  });
   cp.getOverview.mockResolvedValue(OVERVIEW);
   cp.listInventory.mockResolvedValue(INVENTORY);
   cp.claimAgent.mockResolvedValue(undefined);
   cp.listDataActions.mockResolvedValue(DATA_ACTIONS);
   cp.listDbRoles.mockResolvedValue(ROLES);
-  cp.applyDbRoleFix.mockImplementation(async (_: string, statements: string[]) => statements);
+  cp.applyDbRoleFix.mockImplementation(
+    async (_: string, statements: string[]) => statements
+  );
   cp.listAlerts.mockResolvedValue(ALERTS);
   cp.ackAlert.mockResolvedValue(undefined);
   cp.getSettings.mockResolvedValue(SETTINGS);
   cp.updateSettings.mockResolvedValue(SETTINGS);
   cp.testExport.mockResolvedValue({ ok: true, status: 200, error: '' });
-  cp.getDbAccess.mockResolvedValue({ admin: { '*': 'pmm_admin' }, agentRoles: ['agent_sql_analyst'] });
+  cp.getDbAccess.mockResolvedValue({
+    admin: { '*': 'pmm_admin' },
+    agentRoles: ['agent_sql_analyst'],
+  });
   cp.setDbAccess.mockResolvedValue(undefined);
   cp.getUsage.mockResolvedValue({
-    people: [{ user: 'dev@example.com', team: 'Platform', sessions: 4, costUsd: 12.5, tokens: 1_000_000, linesAdded: 120, commits: 3, activeMinutes: 90 }],
+    people: [
+      {
+        user: 'dev@example.com',
+        team: 'Platform',
+        sessions: 4,
+        costUsd: 12.5,
+        tokens: 1_000_000,
+        linesAdded: 120,
+        commits: 3,
+        activeMinutes: 90,
+      },
+    ],
     teams: [{ team: 'Platform', people: 1, costUsd: 12.5 }],
     repos: [{ repo: 'percona/pmm', people: 1, costUsd: 12.5 }],
     series: [{ t: NOW - 86_400_000, costUsd: 12.5, sessions: 4 }],
@@ -502,12 +580,28 @@ describe('Overview', () => {
   it('shows the KPIs, the busiest agents, firing alerts and pending approvals', async () => {
     renderAt('/ai-agents/overview');
 
-    await waitFor(() => expect(screen.getByTestId('ai-kpi-agents')).toHaveTextContent('4'));
-    expect(screen.getByTestId('ai-kpi-agents')).toHaveTextContent('2 governed · 2 observed');
+    await waitFor(() =>
+      expect(screen.getByTestId('ai-kpi-agents')).toHaveTextContent('4')
+    );
+    expect(screen.getByTestId('ai-kpi-agents')).toHaveTextContent(
+      '2 governed · 2 observed'
+    );
     expect(screen.getByTestId('ai-kpi-cost')).toHaveTextContent('$31.50');
-    expect(within(screen.getByTestId('ai-overview-top-agents')).getByText('sql-analyst')).toBeInTheDocument();
-    expect(await within(screen.getByTestId('ai-overview-alerts')).findByText('Error rate is 18%')).toBeInTheDocument();
-    expect(await within(screen.getByTestId('ai-overview-approvals')).findByText('create_index(table=orders, column=customer_id)')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('ai-overview-top-agents')).getByText(
+        'sql-analyst'
+      )
+    ).toBeInTheDocument();
+    expect(
+      await within(screen.getByTestId('ai-overview-alerts')).findByText(
+        'Error rate is 18%'
+      )
+    ).toBeInTheDocument();
+    expect(
+      await within(screen.getByTestId('ai-overview-approvals')).findByText(
+        'create_index(table=orders, column=customer_id)'
+      )
+    ).toBeInTheDocument();
     expect(cp.getOverview).toHaveBeenCalledWith(24);
   });
 
@@ -518,19 +612,30 @@ describe('Overview', () => {
   });
 
   it('offers to add an agent when there is nothing yet, to admins only', async () => {
-    cp.getOverview.mockResolvedValue({ ...OVERVIEW, agents: { governed: 0, observed: 0, blocked: 0 }, runs: 0 });
+    cp.getOverview.mockResolvedValue({
+      ...OVERVIEW,
+      agents: { governed: 0, observed: 0, blocked: 0 },
+      runs: 0,
+    });
     const { unmount } = renderAt('/ai-agents/overview');
     expect(await screen.findByTestId('ai-overview-empty')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add agent' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add agent' })
+    ).toBeInTheDocument();
     unmount();
 
     renderAt('/ai-agents/overview', TEST_USER_VIEWER);
     expect(await screen.findByTestId('ai-overview-empty')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add agent' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Add agent' })
+    ).not.toBeInTheDocument();
   });
 
   it('says so when the API is unreachable', async () => {
-    cp.getOverview.mockRejectedValue({ isAxiosError: true, response: { status: 502, data: '' } });
+    cp.getOverview.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 502, data: '' },
+    });
     renderAt('/ai-agents/overview');
     expect(await screen.findAllByTestId('ai-agents-error')).not.toHaveLength(0);
   });
@@ -540,24 +645,48 @@ describe('Agents', () => {
   it('lists governed and observed agents with their kind and doors', async () => {
     renderAt('/ai-agents/agents');
 
-    expect(await screen.findByTestId('ai-agent-kind-sql-analyst')).toHaveTextContent(Shared.kind.governed);
-    expect(screen.getByTestId('ai-agent-kind-cursor')).toHaveTextContent(Shared.kind.observed);
-    expect(screen.getByTestId('ai-door-gateway-sql-analyst')).toHaveTextContent('Gateway: yes');
-    expect(screen.getByTestId('ai-door-database-sql-analyst')).toHaveTextContent('Database via PMM: yes');
-    expect(screen.getByTestId('ai-door-gateway-cursor')).toHaveTextContent('Gateway: no');
-    expect(screen.getByTestId('ai-agent-status-rag-assistant')).toHaveTextContent('Blocked');
-    expect(screen.getByTestId('ai-agents-counts')).toHaveTextContent('4 agents · 2 governed · 2 observed');
+    expect(
+      await screen.findByTestId('ai-agent-kind-sql-analyst')
+    ).toHaveTextContent(Shared.kind.governed);
+    expect(screen.getByTestId('ai-agent-kind-cursor')).toHaveTextContent(
+      Shared.kind.observed
+    );
+    expect(screen.getByTestId('ai-door-gateway-sql-analyst')).toHaveTextContent(
+      'Gateway: yes'
+    );
+    expect(
+      screen.getByTestId('ai-door-database-sql-analyst')
+    ).toHaveTextContent('Database via PMM: yes');
+    expect(screen.getByTestId('ai-door-gateway-cursor')).toHaveTextContent(
+      'Gateway: no'
+    );
+    expect(
+      screen.getByTestId('ai-agent-status-rag-assistant')
+    ).toHaveTextContent('Blocked');
+    expect(screen.getByTestId('ai-agents-counts')).toHaveTextContent(
+      '4 agents · 2 governed · 2 observed'
+    );
   });
 
   it('filters by kind and by search', async () => {
     renderAt('/ai-agents/agents');
 
     fireEvent.click(await screen.findByTestId('ai-agents-kind-observed'));
-    await waitFor(() => expect(screen.queryByTestId('ai-agent-kind-sql-analyst')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('ai-agent-kind-sql-analyst')
+      ).not.toBeInTheDocument()
+    );
     expect(screen.getByTestId('ai-agent-kind-cursor')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByTestId('ai-agents-search'), { target: { value: 'claude' } });
-    await waitFor(() => expect(screen.queryByTestId('ai-agent-kind-cursor')).not.toBeInTheDocument());
+    fireEvent.change(screen.getByTestId('ai-agents-search'), {
+      target: { value: 'claude' },
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('ai-agent-kind-cursor')
+      ).not.toBeInTheDocument()
+    );
     expect(screen.getByTestId('ai-agent-kind-claude-code')).toBeInTheDocument();
   });
 
@@ -565,22 +694,36 @@ describe('Agents', () => {
     renderAt('/ai-agents/agents');
 
     fireEvent.click(await screen.findByTestId('ai-agent-claim-cursor'));
-    expect(screen.queryByTestId('ai-agent-claim-sql-analyst')).not.toBeInTheDocument();
-    fireEvent.change(screen.getByTestId('ai-claim-owner'), { target: { value: 'dev@example.com' } });
-    fireEvent.change(screen.getByTestId('ai-claim-team'), { target: { value: 'Platform' } });
+    expect(
+      screen.queryByTestId('ai-agent-claim-sql-analyst')
+    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('ai-claim-owner'), {
+      target: { value: 'dev@example.com' },
+    });
+    fireEvent.change(screen.getByTestId('ai-claim-team'), {
+      target: { value: 'Platform' },
+    });
     fireEvent.click(screen.getByTestId('ai-claim-submit'));
 
     await waitFor(() =>
-      expect(cp.claimAgent).toHaveBeenCalledWith('cursor', { owner: 'dev@example.com', team: 'Platform', description: '' })
+      expect(cp.claimAgent).toHaveBeenCalledWith('cursor', {
+        owner: 'dev@example.com',
+        team: 'Platform',
+        description: '',
+      })
     );
   });
 
   it('gives a viewer no add or claim action', async () => {
     renderAt('/ai-agents/agents', TEST_USER_VIEWER);
 
-    expect(await screen.findByTestId('ai-agent-kind-cursor')).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('ai-agent-kind-cursor')
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('ai-add-agent')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('ai-agent-claim-cursor')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('ai-agent-claim-cursor')
+    ).not.toBeInTheDocument();
   });
 
   it('shows an empty state when PMM sees no agent', async () => {
@@ -594,24 +737,44 @@ describe('Agent detail', () => {
   it('shows the header with kind, doors and identity, and its recent runs', async () => {
     renderAt('/ai-agents/agents/sql-analyst');
 
-    expect(await screen.findByTestId('ai-agent-name')).toHaveTextContent('sql-analyst');
-    expect(screen.getByTestId('ai-agent-kind')).toHaveTextContent(Shared.kind.governed);
+    expect(await screen.findByTestId('ai-agent-name')).toHaveTextContent(
+      'sql-analyst'
+    );
+    expect(screen.getByTestId('ai-agent-kind')).toHaveTextContent(
+      Shared.kind.governed
+    );
     expect(screen.getByTestId('ai-agent-verified')).toBeInTheDocument();
-    expect(screen.getByTestId('ai-agent-meta')).toHaveTextContent('Owner: maria@example.com');
-    expect(await within(screen.getByTestId('ai-agent-runs')).findByText('maria@example.com')).toBeInTheDocument();
+    expect(screen.getByTestId('ai-agent-meta')).toHaveTextContent(
+      'Owner: maria@example.com'
+    );
+    expect(
+      await within(screen.getByTestId('ai-agent-runs')).findByText(
+        'maria@example.com'
+      )
+    ).toBeInTheDocument();
   });
 
   it('blocks a governed agent and sets its budget from Controls', async () => {
     renderAt('/ai-agents/agents/sql-analyst?tab=controls');
 
     fireEvent.click(await screen.findByTestId('ai-controls-block'));
-    await waitFor(() => expect(api.blockAgent).toHaveBeenCalledWith('sql-analyst'));
-    expect(enqueueSnackbar).toHaveBeenCalledWith(AiMessages.agents.blockedDone('sql-analyst'), { variant: 'success' });
+    await waitFor(() =>
+      expect(api.blockAgent).toHaveBeenCalledWith('sql-analyst')
+    );
+    expect(enqueueSnackbar).toHaveBeenCalledWith(
+      AiMessages.agents.blockedDone('sql-analyst'),
+      { variant: 'success' }
+    );
 
     fireEvent.click(screen.getByTestId('ai-controls-budget'));
-    fireEvent.change(await screen.findByTestId('ai-agent-budget-input-sql-analyst'), { target: { value: '30' } });
+    fireEvent.change(
+      await screen.findByTestId('ai-agent-budget-input-sql-analyst'),
+      { target: { value: '30' } }
+    );
     fireEvent.click(screen.getByTestId('ai-agent-budget-submit-sql-analyst'));
-    await waitFor(() => expect(api.setAgentBudget).toHaveBeenCalledWith('sql-analyst', 30));
+    await waitFor(() =>
+      expect(api.setAgentBudget).toHaveBeenCalledWith('sql-analyst', 30)
+    );
   });
 
   it('grants database tools to a governed agent', async () => {
@@ -620,7 +783,11 @@ describe('Agent detail', () => {
     fireEvent.click(await screen.findByTestId('ai-tool-run_sql'));
     fireEvent.click(screen.getByTestId('ai-tools-save'));
     await waitFor(() =>
-      expect(cp.setAgentPermissions).toHaveBeenCalledWith('sql-analyst', ['top_queries', 'explain', 'run_sql'])
+      expect(cp.setAgentPermissions).toHaveBeenCalledWith('sql-analyst', [
+        'top_queries',
+        'explain',
+        'run_sql',
+      ])
     );
   });
 
@@ -629,22 +796,34 @@ describe('Agent detail', () => {
 
     fireEvent.click(await screen.findByTestId('ai-controls-remove'));
     fireEvent.click(await screen.findByTestId('ai-agent-remove-confirm'));
-    await waitFor(() => expect(api.removeAgent).toHaveBeenCalledWith('sql-analyst'));
+    await waitFor(() =>
+      expect(api.removeAgent).toHaveBeenCalledWith('sql-analyst')
+    );
   });
 
   it('never offers a control for an observed agent and says why', async () => {
     renderAt('/ai-agents/agents/cursor?tab=controls');
 
-    expect(await screen.findByTestId('ai-observed-only')).toHaveTextContent(Shared.observedOnly);
-    expect(screen.queryByRole('button', { name: AgentMessages.controls.block })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: AgentMessages.controls.setBudget })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: AgentMessages.controls.remove })).not.toBeInTheDocument();
+    expect(await screen.findByTestId('ai-observed-only')).toHaveTextContent(
+      Shared.observedOnly
+    );
+    expect(
+      screen.queryByRole('button', { name: AgentMessages.controls.block })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: AgentMessages.controls.setBudget })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: AgentMessages.controls.remove })
+    ).not.toBeInTheDocument();
   });
 
   it('shows the database door as controlled for an observed agent that uses it', async () => {
     renderAt('/ai-agents/agents/claude-code?tab=controls');
 
-    expect(await screen.findByTestId('ai-observed-only')).toHaveTextContent(AgentMessages.controls.observedDoor);
+    expect(await screen.findByTestId('ai-observed-only')).toHaveTextContent(
+      AgentMessages.controls.observedDoor
+    );
     expect(screen.getByTestId('ai-controls-database')).toBeInTheDocument();
     expect(screen.queryByTestId('ai-controls-gateway')).not.toBeInTheDocument();
     expect(screen.queryByTestId('ai-controls-block')).not.toBeInTheDocument();
@@ -653,7 +832,11 @@ describe('Agent detail', () => {
   it('shows a viewer the controls without buttons', async () => {
     renderAt('/ai-agents/agents/sql-analyst?tab=controls', TEST_USER_VIEWER);
 
-    await waitFor(() => expect(screen.getByTestId('ai-controls-spend')).toHaveTextContent('$0.01 of $1.00'));
+    await waitFor(() =>
+      expect(screen.getByTestId('ai-controls-spend')).toHaveTextContent(
+        '$0.01 of $1.00'
+      )
+    );
     expect(screen.getByTestId('ai-admin-only')).toBeInTheDocument();
     expect(screen.queryByTestId('ai-controls-block')).not.toBeInTheDocument();
     expect(screen.queryByTestId('ai-controls-remove')).not.toBeInTheDocument();
@@ -669,10 +852,17 @@ describe('Data access', () => {
   it('lists data actions with the decision, who they were for and links to the run and QAN', async () => {
     renderAt('/ai-agents/data');
 
-    expect(await screen.findByText('jo@example.com')).toBeInTheDocument();
-    expect(screen.getByTestId('ai-action-decision-rejected')).toHaveTextContent('Rejected');
-    expect(screen.getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', expect.stringContaining('/ai-agents/runs/e5f6a7b8'));
-    expect(screen.getByRole('link', { name: 'Open this query in Query Analytics' })).toHaveAttribute(
+    expect(await screen.findByText('for jo@example.com')).toBeInTheDocument();
+    expect(screen.getByTestId('ai-action-decision-rejected')).toHaveTextContent(
+      'Rejected'
+    );
+    expect(screen.getByRole('link', { name: 'Open the run' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/ai-agents/runs/e5f6a7b8')
+    );
+    expect(
+      screen.getByRole('link', { name: 'Open this query in Query Analytics' })
+    ).toHaveAttribute(
       'href',
       expect.stringContaining('filter_by=5872318245511906000')
     );
@@ -680,32 +870,62 @@ describe('Data access', () => {
   });
 
   it('approves a pending request and shows who it was for', async () => {
-    api.listApprovals.mockResolvedValue([{ ...APPROVALS[0], actingFor: 'tom@example.com' }, APPROVALS[1]]);
+    api.listApprovals.mockResolvedValue([
+      { ...APPROVALS[0], actingFor: 'tom@example.com' },
+      APPROVALS[1],
+    ]);
     renderAt('/ai-agents/data/approvals');
 
     expect(await screen.findByText('tom@example.com')).toBeInTheDocument();
-    expect(screen.queryByTestId('ai-approval-approve-6')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('ai-approval-approve-6')
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('ai-approval-approve-7'));
-    await waitFor(() => expect(api.decideApproval).toHaveBeenCalledWith(7, 'approve'));
+    await waitFor(() =>
+      expect(api.decideApproval).toHaveBeenCalledWith(7, 'approve')
+    );
   });
 
   it('gives a viewer no decision on approvals', async () => {
     renderAt('/ai-agents/data/approvals', TEST_USER_VIEWER);
 
-    expect(await screen.findByText('create_index(table=orders, column=customer_id)')).toBeInTheDocument();
-    expect(screen.queryByTestId('ai-approval-approve-7')).not.toBeInTheDocument();
+    expect(
+      await screen.findByText('create_index(table=orders, column=customer_id)')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('ai-approval-approve-7')
+    ).not.toBeInTheDocument();
   });
 
   it('reviews and applies the fix of a database role', async () => {
     renderAt('/ai-agents/data/roles');
 
-    expect(await screen.findByText('Can delete orders but has never used it.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Can delete orders but has never used it.')
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('ai-role-review-sql-analyst'));
-    expect(await screen.findByText('REVOKE DELETE ON public.orders FROM agent_sql_analyst;')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'REVOKE DELETE ON public.orders FROM agent_sql_analyst;'
+      )
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('ai-role-fix-apply'));
     await waitFor(() =>
-      expect(cp.applyDbRoleFix).toHaveBeenCalledWith('sql-analyst', ['REVOKE DELETE ON public.orders FROM agent_sql_analyst;'])
+      expect(cp.applyDbRoleFix).toHaveBeenCalledWith('sql-analyst', [
+        'REVOKE DELETE ON public.orders FROM agent_sql_analyst;',
+      ])
     );
+  });
+
+  it('says when PMM could not inspect a role', async () => {
+    cp.listDbRoles.mockResolvedValue([
+      { ...ROLES[0], error: 'password authentication failed' },
+    ]);
+    renderAt('/ai-agents/data/roles');
+
+    expect(
+      await screen.findByTestId('ai-role-error-sql-analyst')
+    ).toHaveTextContent('password authentication failed');
   });
 
   it('shows a viewer the fix without an apply button', async () => {
@@ -719,15 +939,23 @@ describe('Data access', () => {
   it('shows the SQL quality scores and vector recall', async () => {
     renderAt('/ai-agents/data/quality');
 
-    expect(await screen.findByTestId('ai-eval-score-sql-analyst-123456')).toHaveTextContent('40');
-    expect(screen.getByTestId('ai-eval-recall')).toHaveTextContent('recall@10 = 0.72');
+    expect(
+      await screen.findByTestId('ai-eval-score-sql-analyst-123456')
+    ).toHaveTextContent('40');
+    expect(screen.getByTestId('ai-eval-recall')).toHaveTextContent(
+      'recall@10 = 0.72'
+    );
   });
 
   it('lists incidents with their likely root cause', async () => {
     renderAt('/ai-agents/data/rca');
 
-    expect(await screen.findByText('Hand-offs to a human of support-bot')).toBeInTheDocument();
-    expect(screen.getByText('vector store / docs (pgvector)')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Hand-offs to a human of support-bot')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('vector store / docs (pgvector)')
+    ).toBeInTheDocument();
   });
 });
 
@@ -754,21 +982,35 @@ describe('Coding agents', () => {
     renderAt('/ai-agents/usage');
 
     expect(await screen.findByText('dev@example.com')).toBeInTheDocument();
-    expect(within(screen.getByTestId('ai-usage-teams')).getByText('Platform')).toBeInTheDocument();
-    expect(within(screen.getByTestId('ai-usage-repos')).getByText('percona/pmm')).toBeInTheDocument();
-    expect(within(screen.getByTestId('ai-usage-mcp')).getByText('github')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('ai-usage-teams')).getByText('Platform')
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('ai-usage-repos')).getByText('percona/pmm')
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('ai-usage-mcp')).getByText('github')
+    ).toBeInTheDocument();
     expect(cp.getUsage).toHaveBeenCalledWith(30);
   });
 });
 
 describe('Audit', () => {
   it('shows the audit log and exports it as CSV and JSON', async () => {
-    api.listAuditRows.mockResolvedValue([{ ...AUDIT[0], ts: Math.floor(NOW / 1000) - 60 }]);
+    api.listAuditRows.mockResolvedValue([
+      { ...AUDIT[0], ts: Math.floor(NOW / 1000) - 60 },
+    ]);
     renderAt('/ai-agents/audit');
 
     expect(await screen.findByText('pmm-ui')).toBeInTheDocument();
-    expect(screen.getByTestId('ai-audit-export-csv')).toHaveAttribute('href', '/v1/ai-agents/audit/export?format=csv&hours=168');
-    expect(screen.getByTestId('ai-audit-export-json')).toHaveAttribute('href', '/v1/ai-agents/audit/export?format=json&hours=168');
+    expect(screen.getByTestId('ai-audit-export-csv')).toHaveAttribute(
+      'href',
+      '/v1/ai-agents/audit/export?format=csv&hours=168'
+    );
+    expect(screen.getByTestId('ai-audit-export-json')).toHaveAttribute(
+      'href',
+      '/v1/ai-agents/audit/export?format=json&hours=168'
+    );
   });
 });
 
@@ -779,31 +1021,66 @@ describe('Settings', () => {
     const url = await screen.findByTestId('ai-gateway-url');
     expect(screen.queryByText(/built-in/i)).not.toBeInTheDocument();
     fireEvent.change(url, { target: { value: 'http://gw:4000' } });
-    fireEvent.change(screen.getByTestId('ai-gateway-key'), { target: { value: 'sk-admin' } });
+    fireEvent.change(screen.getByTestId('ai-gateway-key'), {
+      target: { value: 'sk-admin' },
+    });
     fireEvent.click(screen.getByTestId('ai-gateway-save'));
     await waitFor(() =>
-      expect(cp.updateSettings).toHaveBeenCalledWith({ gateway: { url: 'http://gw:4000', adminKey: 'sk-admin' } })
+      expect(cp.updateSettings).toHaveBeenCalledWith({
+        gateway: { url: 'http://gw:4000', adminKey: 'sk-admin', publicUrl: '' },
+      })
     );
+  });
+
+  it('warns about models agents use that the gateway lacks, and shows a refused save next to the fields', async () => {
+    cp.updateSettings.mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 502,
+        data: { detail: 'gateway unreachable: dial tcp' },
+      },
+    });
+    renderAt('/ai-agents/settings/gateway');
+
+    expect(await screen.findByTestId('ai-gateway-missing')).toHaveTextContent(
+      'qwen-3-32b'
+    );
+    fireEvent.change(screen.getByTestId('ai-gateway-url'), {
+      target: { value: 'http://nowhere:4000' },
+    });
+    fireEvent.click(screen.getByTestId('ai-gateway-save'));
+    expect(
+      await screen.findByTestId('ai-gateway-save-error')
+    ).toHaveTextContent('gateway unreachable: dial tcp');
   });
 
   it('tests the saved gateway connection', async () => {
     renderAt('/ai-agents/settings/gateway');
 
     fireEvent.click(await screen.findByTestId('ai-gateway-test'));
-    expect(await screen.findByTestId('ai-gateway-test-result')).toHaveTextContent(SettingsMessages.gateway.testOk(1));
+    expect(
+      await screen.findByTestId('ai-gateway-test-result')
+    ).toHaveTextContent(SettingsMessages.gateway.testOk(1));
   });
 
   it('keeps content off by default and enables masking rules only when storing content', async () => {
     renderAt('/ai-agents/settings/content');
 
-    expect(await screen.findByTestId('ai-content-help')).toHaveTextContent(SettingsMessages.content.offHelp);
+    expect(await screen.findByTestId('ai-content-help')).toHaveTextContent(
+      SettingsMessages.content.offHelp
+    );
     expect(screen.queryByTestId('ai-masking-add')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('ai-content-store'));
     expect(await screen.findByTestId('ai-masking-add')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('ai-content-save'));
     await waitFor(() =>
       expect(cp.updateSettings).toHaveBeenCalledWith({
-        content: expect.objectContaining({ storeContent: true, maskingRules: expect.arrayContaining([expect.objectContaining({ name: 'Email address' })]) }),
+        content: expect.objectContaining({
+          storeContent: true,
+          maskingRules: expect.arrayContaining([
+            expect.objectContaining({ name: 'email' }),
+          ]),
+        }),
       })
     );
   });
@@ -812,27 +1089,41 @@ describe('Settings', () => {
     renderAt('/ai-agents/settings/alerts');
 
     fireEvent.click(await screen.findByTestId('ai-export-test'));
-    expect(await screen.findByTestId('ai-export-test-result')).toHaveTextContent(SettingsMessages.export.testOk(200));
+    expect(
+      await screen.findByTestId('ai-export-test-result')
+    ).toHaveTextContent(SettingsMessages.export.testOk(200));
   });
 
   it('adopts an identity an agent platform vouched for', async () => {
     renderAt('/ai-agents/settings/identity');
 
     const adopt = await screen.findByTestId('ai-identity-adopt-4');
-    expect(screen.getByTestId('ai-identity-agent-4')).toHaveValue('rag-assistant');
+    expect(screen.getByTestId('ai-identity-agent-4')).toHaveValue(
+      'rag-assistant'
+    );
     fireEvent.click(adopt);
-    await waitFor(() => expect(api.adoptIdentity).toHaveBeenCalledWith(4, 'rag-assistant'));
+    await waitFor(() =>
+      expect(api.adoptIdentity).toHaveBeenCalledWith(4, 'rag-assistant')
+    );
   });
 
   it('saves the admin user for database access', async () => {
     renderAt('/ai-agents/settings/database');
 
-    expect(await screen.findByTestId('ai-db-admin')).toHaveTextContent('pmm_admin');
-    fireEvent.change(screen.getByTestId('ai-db-admin-user'), { target: { value: 'pmm_agent_admin' } });
-    fireEvent.change(screen.getByTestId('ai-db-admin-password'), { target: { value: 'secret' } });
+    expect(await screen.findByTestId('ai-db-admin')).toHaveTextContent(
+      'pmm_admin'
+    );
+    fireEvent.change(screen.getByTestId('ai-db-admin-user'), {
+      target: { value: 'pmm_agent_admin' },
+    });
+    fireEvent.change(screen.getByTestId('ai-db-admin-password'), {
+      target: { value: 'secret' },
+    });
     fireEvent.click(screen.getByTestId('ai-db-admin-save'));
     await waitFor(() =>
-      expect(cp.setDbAccess).toHaveBeenCalledWith({ admin: { '*': { username: 'pmm_agent_admin', password: 'secret' } } })
+      expect(cp.setDbAccess).toHaveBeenCalledWith({
+        admin: { '*': { username: 'pmm_agent_admin', password: 'secret' } },
+      })
     );
   });
 

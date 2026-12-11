@@ -32,7 +32,10 @@ import { Messages } from './data.messages';
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, info: 2 };
 
-const FixDialog: FC<{ role: DbRole; onClose: () => void }> = ({ role, onClose }) => {
+const FixDialog: FC<{ role: DbRole; onClose: () => void }> = ({
+  role,
+  onClose,
+}) => {
   const { user } = useUser();
   const isAdmin = !!user?.isPMMAdmin;
   const statements = role.findings.map((f) => f.fixSql).filter(Boolean);
@@ -41,7 +44,14 @@ const FixDialog: FC<{ role: DbRole; onClose: () => void }> = ({ role, onClose })
   const titleId = `ai-role-fix-${role.agent}`;
 
   return (
-    <Dialog open onClose={onClose} maxWidth="md" fullWidth aria-labelledby={titleId} data-testid="ai-role-fix-dialog">
+    <Dialog
+      open
+      onClose={onClose}
+      maxWidth="md"
+      fullWidth
+      aria-labelledby={titleId}
+      data-testid="ai-role-fix-dialog"
+    >
       <DialogTitle id={titleId} onClose={onClose}>
         {Messages.roles.fixTitle(role.role)}
       </DialogTitle>
@@ -59,11 +69,25 @@ const FixDialog: FC<{ role: DbRole; onClose: () => void }> = ({ role, onClose })
                     <Checkbox
                       checked={picked.includes(sql)}
                       onChange={(e) =>
-                        setPicked(e.target.checked ? [...picked, sql] : picked.filter((s) => s !== sql))
+                        setPicked(
+                          e.target.checked
+                            ? [...picked, sql]
+                            : picked.filter((s) => s !== sql)
+                        )
                       }
                     />
                   }
-                  label={<Box component="code" sx={{ fontFamily: 'Roboto Mono, monospace', fontSize: 13 }}>{sql}</Box>}
+                  label={
+                    <Box
+                      component="code"
+                      sx={{
+                        fontFamily: 'Roboto Mono, monospace',
+                        fontSize: 13,
+                      }}
+                    >
+                      {sql}
+                    </Box>
+                  }
                 />
               ))}
             </Stack>
@@ -90,10 +114,16 @@ const FixDialog: FC<{ role: DbRole; onClose: () => void }> = ({ role, onClose })
                 { agent: role.agent, statements: picked },
                 {
                   onSuccess: (applied) => {
-                    enqueueSnackbar(Messages.roles.applied(applied.length, role.role), { variant: 'success' });
+                    enqueueSnackbar(
+                      Messages.roles.applied(applied.length, role.role),
+                      { variant: 'success' }
+                    );
                     onClose();
                   },
-                  onError: (e) => enqueueSnackbar(governanceErrorMessage(e), { variant: 'error' }),
+                  onError: (e) =>
+                    enqueueSnackbar(governanceErrorMessage(e), {
+                      variant: 'error',
+                    }),
                 }
               )
             }
@@ -112,68 +142,147 @@ interface GrantRow {
   commands: string[];
 }
 
+const ROWS_SHOWN = 10;
+
 export const RoleCard: FC<{ role: DbRole }> = ({ role }) => {
   const [fixing, setFixing] = useState(false);
+  const [allRows, setAllRows] = useState(false);
   const usedBy = new Map(role.used.map((u) => [u.object, u.commands]));
   const rows: GrantRow[] = [
-    ...role.grants.map((g) => ({ object: g.object, privileges: g.privileges, commands: usedBy.get(g.object) ?? [] })),
+    ...role.grants.map((g) => ({
+      object: g.object,
+      privileges: g.privileges,
+      commands: usedBy.get(g.object) ?? [],
+    })),
     ...role.used
       .filter((u) => !role.grants.some((g) => g.object === u.object))
       .map((u) => ({ object: u.object, privileges: [], commands: u.commands })),
   ];
-  const findings = [...role.findings].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+  const findings = [...role.findings].sort(
+    (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]
+  );
   const fixable = findings.some((f) => f.fixSql);
 
   return (
     <Section
       testId={`ai-role-${role.agent}`}
       title={
-        <Stack direction="row" sx={{ gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Stack
+          direction="row"
+          sx={{ gap: 1, alignItems: 'center', flexWrap: 'wrap' }}
+        >
           <Box component="span" sx={{ fontFamily: 'Roboto Mono, monospace' }}>
             {role.role}
           </Box>
-          <Typography component="span" variant="body2" sx={{ color: 'text.secondary' }}>
-            <Link component={RouterLink} to={aiAgentUrl(role.agent)}>{role.agent}</Link>
+          <Typography
+            component="span"
+            variant="body2"
+            sx={{ color: 'text.secondary' }}
+          >
+            <Link component={RouterLink} to={aiAgentUrl(role.agent)}>
+              {role.agent}
+            </Link>
             {' · '}
             {[role.database, role.serviceName].filter(Boolean).join(' on ')}
           </Typography>
         </Stack>
       }
-      subtitle={role.checkedAt ? Messages.roles.checked(formatAgo(role.checkedAt)) : undefined}
+      subtitle={
+        role.checkedAt
+          ? Messages.roles.checked(formatAgo(role.checkedAt))
+          : undefined
+      }
       action={
         fixable && (
-          <Button variant="outlined" size="small" onClick={() => setFixing(true)} data-testid={`ai-role-review-${role.agent}`}>
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => setFixing(true)}
+            data-testid={`ai-role-review-${role.agent}`}
+          >
             {Messages.roles.reviewFix}
           </Button>
         )
       }
     >
+      {role.error && (
+        <Alert
+          severity="warning"
+          sx={{ mb: 2 }}
+          data-testid={`ai-role-error-${role.agent}`}
+        >
+          {Messages.roles.cannotInspect(role.error)}
+        </Alert>
+      )}
       <Stack direction="row" sx={{ gap: 0.75, flexWrap: 'wrap', mb: 2 }}>
-        <Chip size="small" variant="outlined" label={role.canLogin ? Messages.roles.login : Messages.roles.noLogin} />
-        {role.superuser && <Chip size="small" color="error" label={Messages.roles.superuser} />}
-        {role.bypassRls && <Chip size="small" color="error" label={Messages.roles.bypassRls} />}
+        <Chip
+          size="small"
+          variant="outlined"
+          label={role.canLogin ? Messages.roles.login : Messages.roles.noLogin}
+        />
+        {role.superuser && (
+          <Chip size="small" color="error" label={Messages.roles.superuser} />
+        )}
+        {role.bypassRls && (
+          <Chip size="small" color="error" label={Messages.roles.bypassRls} />
+        )}
       </Stack>
       <Box
         sx={{
           display: 'grid',
           gap: 2.5,
-          gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 3fr) minmax(0, 2fr)' },
+          gridTemplateColumns: {
+            xs: '1fr',
+            lg: 'minmax(0, 3fr) minmax(0, 2fr)',
+          },
         }}
       >
-        <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden' }}>
+        <Box
+          sx={{
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: 1.5,
+            overflow: 'hidden',
+          }}
+        >
           <SimpleTable<GrantRow>
-            rows={rows}
+            rows={allRows ? rows : rows.slice(0, ROWS_SHOWN)}
             rowKey={(r) => r.object}
             empty={null}
             columns={[
-              { key: 'object', header: Messages.roles.object, render: (r) => <Box component="code" sx={{ fontFamily: 'Roboto Mono, monospace', fontSize: 12.5 }}>{r.object}</Box> },
+              {
+                key: 'object',
+                header: Messages.roles.object,
+                width: '34%',
+                render: (r) => (
+                  <Box
+                    component="span"
+                    title={r.object}
+                    sx={{
+                      fontFamily: 'Roboto Mono, monospace',
+                      fontSize: 12.5,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {r.object}
+                  </Box>
+                ),
+              },
               {
                 key: 'grants',
                 header: Messages.roles.grants,
                 render: (r) => (
-                  <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
+                  <Stack
+                    direction="row"
+                    sx={{ gap: 0.5, flexWrap: 'wrap', py: 0.25 }}
+                  >
                     {r.privileges.map((p) => {
-                      const used = p === 'ALL' ? r.commands.length > 0 : r.commands.some((c) => c === p || c.startsWith(`${p} `));
+                      const used =
+                        p === 'ALL'
+                          ? r.commands.length > 0
+                          : r.commands.some(
+                              (c) => c === p || c.startsWith(`${p} `)
+                            );
                       return (
                         <Chip
                           key={p}
@@ -194,20 +303,54 @@ export const RoleCard: FC<{ role: DbRole }> = ({ role }) => {
                 render: (r) =>
                   r.commands.length ? (
                     <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
-                      {r.commands.map((c) => <Chip key={c} size="small" color="success" variant="outlined" label={c} />)}
+                      {r.commands.map((c) => (
+                        <Chip
+                          key={c}
+                          size="small"
+                          color="success"
+                          variant="outlined"
+                          label={c}
+                        />
+                      ))}
                     </Stack>
                   ) : (
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>{Messages.roles.neverUsed}</Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: 'text.secondary' }}
+                    >
+                      {Messages.roles.neverUsed}
+                    </Typography>
                   ),
               },
             ]}
           />
+          {rows.length > ROWS_SHOWN && (
+            <Box sx={{ borderTop: 1, borderColor: 'divider', px: 1, py: 0.5 }}>
+              <Button
+                size="small"
+                onClick={() => setAllRows(!allRows)}
+                data-testid={`ai-role-rows-${role.agent}`}
+              >
+                {allRows
+                  ? Messages.roles.fewerRows
+                  : Messages.roles.allRows(rows.length)}
+              </Button>
+            </Box>
+          )}
         </Box>
         <Stack sx={{ gap: 1.25 }}>
-          <Typography variant="subtitle2">{Messages.roles.findings(findings.length)}</Typography>
+          <Typography variant="subtitle2">
+            {role.error && !findings.length
+              ? Messages.roles.findingsUnknown
+              : Messages.roles.findings(findings.length)}
+          </Typography>
           {findings.length ? (
             findings.map((f) => (
-              <Stack key={f.text} direction="row" sx={{ gap: 1, alignItems: 'flex-start' }}>
+              <Stack
+                key={f.text}
+                direction="row"
+                sx={{ gap: 1, alignItems: 'flex-start' }}
+              >
                 <Box sx={{ width: 76, flexShrink: 0 }}>
                   <SeverityChip severity={f.severity} />
                 </Box>
@@ -215,7 +358,11 @@ export const RoleCard: FC<{ role: DbRole }> = ({ role }) => {
               </Stack>
             ))
           ) : (
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>{Messages.roles.noFindings}</Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              {role.error
+                ? Messages.roles.findingsNeedAccess
+                : Messages.roles.noFindings}
+            </Typography>
           )}
         </Stack>
       </Box>
@@ -239,7 +386,12 @@ export const DbRolesTab: FC<{ agent?: string }> = ({ agent }) => {
       {isLoading && <Skeleton variant="rounded" height={180} />}
       {!isLoading && !error && !roles.length && (
         <Section>
-          <EmptyState size="small" illustration="nothing-found" title={Messages.roles.empty} description={Messages.roles.emptyHint} />
+          <EmptyState
+            size="small"
+            illustration="nothing-found"
+            title={Messages.roles.empty}
+            description={Messages.roles.emptyHint}
+          />
         </Section>
       )}
       {roles.map((r) => (

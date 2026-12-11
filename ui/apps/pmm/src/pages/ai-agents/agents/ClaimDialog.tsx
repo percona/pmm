@@ -12,10 +12,10 @@ import type { InventoryAgent } from 'types/aiControlPlane.types';
 import { governanceErrorMessage } from '../aiAgents.utils';
 import { Messages } from './agents.messages';
 
-export const ClaimDialog: FC<{ agent: InventoryAgent; onClose: () => void }> = ({
-  agent,
-  onClose,
-}) => {
+export const ClaimDialog: FC<{
+  agent: InventoryAgent;
+  onClose: () => void;
+}> = ({ agent, onClose }) => {
   const [owner, setOwner] = useState(agent.owner);
   const [team, setTeam] = useState(agent.team);
   const [description, setDescription] = useState(agent.description);
@@ -24,7 +24,14 @@ export const ClaimDialog: FC<{ agent: InventoryAgent; onClose: () => void }> = (
   const M = Messages.claimDialog;
 
   return (
-    <Dialog open onClose={onClose} maxWidth="sm" fullWidth aria-labelledby={titleId} data-testid="ai-claim-dialog">
+    <Dialog
+      open
+      onClose={onClose}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby={titleId}
+      data-testid="ai-claim-dialog"
+    >
       <DialogTitle id={titleId} onClose={onClose}>
         {Messages.claimFor(agent.name)}
       </DialogTitle>
@@ -32,13 +39,23 @@ export const ClaimDialog: FC<{ agent: InventoryAgent; onClose: () => void }> = (
         onSubmit={(e) => {
           e.preventDefault();
           mutate(
-            { name: agent.name, claim: { owner: owner.trim(), team: team.trim(), description: description.trim() } },
+            {
+              name: agent.name,
+              claim: {
+                owner: owner.trim(),
+                team: team.trim(),
+                description: description.trim(),
+              },
+            },
             {
               onSuccess: () => {
                 enqueueSnackbar(M.done(agent.name), { variant: 'success' });
                 onClose();
               },
-              onError: (err) => enqueueSnackbar(governanceErrorMessage(err), { variant: 'error' }),
+              onError: (err) =>
+                enqueueSnackbar(governanceErrorMessage(err), {
+                  variant: 'error',
+                }),
             }
           );
         }}
@@ -69,7 +86,9 @@ export const ClaimDialog: FC<{ agent: InventoryAgent; onClose: () => void }> = (
               multiline
               minRows={2}
               onChange={(e) => setDescription(e.target.value)}
-              slotProps={{ htmlInput: { 'data-testid': 'ai-claim-description' } }}
+              slotProps={{
+                htmlInput: { 'data-testid': 'ai-claim-description' },
+              }}
             />
           </Stack>
         </DialogContent>
@@ -77,7 +96,12 @@ export const ClaimDialog: FC<{ agent: InventoryAgent; onClose: () => void }> = (
           <Button variant="text" onClick={onClose}>
             {M.cancel}
           </Button>
-          <Button type="submit" variant="contained" disabled={!owner.trim() || isPending} data-testid="ai-claim-submit">
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={!owner.trim() || isPending}
+            data-testid="ai-claim-submit"
+          >
             {M.save}
           </Button>
         </DialogActions>

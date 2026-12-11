@@ -123,8 +123,13 @@ export const useApplyDbRoleFix = () => {
   const invalidate = useInvalidate();
   return useMutation({
     mutationKey: ['aiControlPlane:applyDbRoleFix'],
-    mutationFn: ({ agent, statements }: { agent: string; statements: string[] }) =>
-      applyDbRoleFix(agent, statements),
+    mutationFn: ({
+      agent,
+      statements,
+    }: {
+      agent: string;
+      statements: string[];
+    }) => applyDbRoleFix(agent, statements),
     onSettled: () => invalidate(CONTROL_PLANE_KEYS.dbRoles),
   });
 };
@@ -170,8 +175,13 @@ export const useSetAgentPermissions = () => {
   const invalidate = useInvalidate();
   return useMutation({
     mutationKey: ['aiControlPlane:setPermissions'],
-    mutationFn: ({ name, permissions }: { name: string; permissions: string[] }) =>
-      setAgentPermissions(name, permissions),
+    mutationFn: ({
+      name,
+      permissions,
+    }: {
+      name: string;
+      permissions: string[];
+    }) => setAgentPermissions(name, permissions),
     onSettled: () =>
       invalidate(AI_GOVERNANCE_KEYS.agents, CONTROL_PLANE_KEYS.inventory),
   });

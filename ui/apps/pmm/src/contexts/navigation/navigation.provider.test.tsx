@@ -463,7 +463,9 @@ describe('NavigationProvider AI entries', () => {
       'assistant-deployment',
       'assistant-usage',
     ]);
-    expect(aiSettings(renderNavTree(TEST_USER_VIEWER))?.children).toBeUndefined();
+    expect(
+      aiSettings(renderNavTree(TEST_USER_VIEWER))?.children
+    ).toBeUndefined();
   });
 
   it.each([

@@ -29,30 +29,47 @@ export const DbAccessSettings: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
       after();
       enqueueSnackbar(Messages.saved, { variant: 'success' });
     },
-    onError: (err: unknown) => enqueueSnackbar(governanceErrorMessage(err), { variant: 'error' }),
+    onError: (err: unknown) =>
+      enqueueSnackbar(governanceErrorMessage(err), { variant: 'error' }),
   });
   const admins = Object.entries(data?.admin ?? {});
 
   return (
     <Stack sx={{ gap: 2.5 }} data-testid="ai-settings-database">
-      <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: 900 }}>
+      <Typography
+        variant="body2"
+        sx={{ color: 'text.secondary', maxWidth: 900 }}
+      >
         {D.intro}
       </Typography>
       {error && <GovernanceErrorAlert error={error} />}
       {isLoading && <Skeleton variant="rounded" height={160} />}
       {data && (
-        <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, alignItems: 'start' }}>
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 2.5,
+            gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
+            alignItems: 'start',
+          }}
+        >
           <Section title={D.admin} subtitle={D.adminHelp}>
             <Stack sx={{ gap: 2 }}>
               <Stack sx={{ gap: 0.5 }}>
                 {admins.length ? (
                   admins.map(([svc, user]) => (
-                    <Typography key={svc} variant="body2" data-testid="ai-db-admin">
+                    <Typography
+                      key={svc}
+                      variant="body2"
+                      data-testid="ai-db-admin"
+                    >
                       {D.perService(svc)}: <b>{user}</b>
                     </Typography>
                   ))
                 ) : (
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>{D.adminNone}</Typography>
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    {D.adminNone}
+                  </Typography>
                 )}
               </Stack>
               {isAdmin && (
@@ -60,7 +77,14 @@ export const DbAccessSettings: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                   onSubmit={(e) => {
                     e.preventDefault();
                     mutate(
-                      { admin: { [ALL_SERVICES]: { username: username.trim(), password } } },
+                      {
+                        admin: {
+                          [ALL_SERVICES]: {
+                            username: username.trim(),
+                            password,
+                          },
+                        },
+                      },
                       notify(() => {
                         setUsername('');
                         setPassword('');
@@ -69,12 +93,43 @@ export const DbAccessSettings: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                   }}
                 >
                   <Stack sx={{ gap: 2 }}>
-                    <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
-                      <TextField size="small" label={D.username} value={username} onChange={(e) => setUsername(e.target.value)} slotProps={{ htmlInput: { 'data-testid': 'ai-db-admin-user' } }} />
-                      <TextField size="small" type="password" autoComplete="new-password" label={D.password} value={password} onChange={(e) => setPassword(e.target.value)} helperText={D.passwordHelp} slotProps={{ htmlInput: { 'data-testid': 'ai-db-admin-password' } }} />
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gap: 2,
+                        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                      }}
+                    >
+                      <TextField
+                        size="small"
+                        label={D.username}
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        slotProps={{
+                          htmlInput: { 'data-testid': 'ai-db-admin-user' },
+                        }}
+                      />
+                      <TextField
+                        size="small"
+                        type="password"
+                        autoComplete="new-password"
+                        label={D.password}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        helperText={D.passwordHelp}
+                        slotProps={{
+                          htmlInput: { 'data-testid': 'ai-db-admin-password' },
+                        }}
+                      />
                     </Box>
                     <Box>
-                      <Button type="submit" variant="contained" size="small" disabled={!username.trim() || !password || isPending} data-testid="ai-db-admin-save">
+                      <Button
+                        type="submit"
+                        variant="contained"
+                        size="small"
+                        disabled={!username.trim() || !password || isPending}
+                        data-testid="ai-db-admin-save"
+                      >
                         {D.saveAdmin}
                       </Button>
                     </Box>
@@ -88,17 +143,47 @@ export const DbAccessSettings: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
               <Stack>
                 {data.agentRoles.length ? (
                   data.agentRoles.map((r) => (
-                    <Stack key={r} direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', py: 0.5, borderBottom: 1, borderColor: 'divider' }}>
-                      <Box component="code" sx={{ fontFamily: 'Roboto Mono, monospace', fontSize: 13 }}>{r}</Box>
+                    <Stack
+                      key={r}
+                      direction="row"
+                      sx={{
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        py: 0.5,
+                        borderBottom: 1,
+                        borderColor: 'divider',
+                      }}
+                    >
+                      <Box
+                        component="code"
+                        sx={{
+                          fontFamily: 'Roboto Mono, monospace',
+                          fontSize: 13,
+                        }}
+                      >
+                        {r}
+                      </Box>
                       {isAdmin && (
-                        <IconButton size="small" aria-label={D.removeRole(r)} disabled={isPending} onClick={() => mutate({ agentPasswords: { [r]: '' } }, notify(() => undefined))}>
+                        <IconButton
+                          size="small"
+                          aria-label={D.removeRole(r)}
+                          disabled={isPending}
+                          onClick={() =>
+                            mutate(
+                              { agentPasswords: { [r]: '' } },
+                              notify(() => undefined)
+                            )
+                          }
+                        >
                           <DeleteOutline fontSize="small" />
                         </IconButton>
                       )}
                     </Stack>
                   ))
                 ) : (
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>{D.noRoles}</Typography>
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    {D.noRoles}
+                  </Typography>
                 )}
               </Stack>
               {isAdmin && (
@@ -115,12 +200,39 @@ export const DbAccessSettings: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                   }}
                 >
                   <Stack sx={{ gap: 2 }}>
-                    <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
-                      <TextField size="small" label={D.role} value={role} onChange={(e) => setRole(e.target.value)} slotProps={{ htmlInput: { 'data-testid': 'ai-db-role' } }} />
-                      <TextField size="small" type="password" autoComplete="new-password" label={D.password} value={rolePassword} onChange={(e) => setRolePassword(e.target.value)} helperText={D.passwordHelp} />
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gap: 2,
+                        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                      }}
+                    >
+                      <TextField
+                        size="small"
+                        label={D.role}
+                        value={role}
+                        onChange={(e) => setRole(e.target.value)}
+                        slotProps={{
+                          htmlInput: { 'data-testid': 'ai-db-role' },
+                        }}
+                      />
+                      <TextField
+                        size="small"
+                        type="password"
+                        autoComplete="new-password"
+                        label={D.password}
+                        value={rolePassword}
+                        onChange={(e) => setRolePassword(e.target.value)}
+                        helperText={D.passwordHelp}
+                      />
                     </Box>
                     <Box>
-                      <Button type="submit" variant="outlined" size="small" disabled={!role.trim() || !rolePassword || isPending}>
+                      <Button
+                        type="submit"
+                        variant="outlined"
+                        size="small"
+                        disabled={!role.trim() || !rolePassword || isPending}
+                      >
                         {D.addRole}
                       </Button>
                     </Box>

@@ -52,7 +52,11 @@ export const Section: FC<{
       >
         <Box sx={{ minWidth: 0 }}>
           {title && (
-            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>
+            <Typography
+              variant="subtitle1"
+              component="h2"
+              sx={{ fontWeight: 600 }}
+            >
               {title}
             </Typography>
           )}
@@ -65,7 +69,9 @@ export const Section: FC<{
         {action && <Box sx={{ flexShrink: 0 }}>{action}</Box>}
       </Stack>
     )}
-    {children != null && <Box sx={flush ? undefined : { p: 2 }}>{children}</Box>}
+    {children != null && (
+      <Box sx={flush ? undefined : { p: 2 }}>{children}</Box>
+    )}
   </Box>
 );
 
@@ -75,11 +81,11 @@ export const PageIntro: FC<{ children: ReactNode }> = ({ children }) => (
   </Typography>
 );
 
-export const KindChip: FC<{ kind: AgentKind; testId?: string; dense?: boolean }> = ({
-  kind,
-  testId,
-  dense,
-}) => (
+export const KindChip: FC<{
+  kind: AgentKind;
+  testId?: string;
+  dense?: boolean;
+}> = ({ kind, testId, dense }) => (
   <Tooltip title={Shared.kindHelp[kind]}>
     <Chip
       size="small"
@@ -87,7 +93,16 @@ export const KindChip: FC<{ kind: AgentKind; testId?: string; dense?: boolean }>
       variant={kind === 'governed' ? 'filled' : 'outlined'}
       label={Shared.kind[kind]}
       data-testid={testId}
-      sx={dense ? { height: 20, fontSize: 11, flexShrink: 0, '& .MuiChip-label': { px: 0.75 } } : undefined}
+      sx={
+        dense
+          ? {
+              height: 20,
+              fontSize: 11,
+              flexShrink: 0,
+              '& .MuiChip-label': { px: 0.75 },
+            }
+          : undefined
+      }
     />
   </Tooltip>
 );
@@ -107,7 +122,11 @@ export const DoorChip: FC<{
       label={`${Shared.door[door]}: ${on ? Shared.yes : Shared.no}`}
       sx={{
         ...(on ? {} : { color: 'text.secondary', borderStyle: 'dashed' }),
-        ...(dense && { height: 20, fontSize: 11, '& .MuiChip-label': { px: 0.75 } }),
+        ...(dense && {
+          height: 20,
+          fontSize: 11,
+          '& .MuiChip-label': { px: 0.75 },
+        }),
       }}
       data-testid={testId}
     />
@@ -119,8 +138,16 @@ export const DoorChips: FC<{ doors: AgentDoors; name: string }> = ({
   name,
 }) => (
   <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
-    <DoorChip door="gateway" on={doors.gateway} testId={`ai-door-gateway-${name}`} />
-    <DoorChip door="database" on={doors.database} testId={`ai-door-database-${name}`} />
+    <DoorChip
+      door="gateway"
+      on={doors.gateway}
+      testId={`ai-door-gateway-${name}`}
+    />
+    <DoorChip
+      door="database"
+      on={doors.database}
+      testId={`ai-door-database-${name}`}
+    />
   </Stack>
 );
 
@@ -148,16 +175,21 @@ export const SEVERITY_COLOR = {
   info: 'info',
 } as const;
 
-export const SeverityChip: FC<{ severity: FindingSeverity }> = ({ severity }) => (
-  <Chip size="small" color={SEVERITY_COLOR[severity]} label={Shared.severity[severity]} />
+export const SeverityChip: FC<{ severity: FindingSeverity }> = ({
+  severity,
+}) => (
+  <Chip
+    size="small"
+    color={SEVERITY_COLOR[severity]}
+    label={Shared.severity[severity]}
+  />
 );
 
 export const RANGES = { '24h': 24, '7d': 168, '30d': 720 } as const;
 
 export type RangeKey = keyof typeof RANGES;
 
-export const isRange = (v: string | null): v is RangeKey =>
-  !!v && v in RANGES;
+export const isRange = (v: string | null): v is RangeKey => !!v && v in RANGES;
 
 export const RangeToggle: FC<{
   value: RangeKey;
@@ -172,7 +204,12 @@ export const RangeToggle: FC<{
     data-testid="ai-range"
   >
     {(Object.keys(RANGES) as RangeKey[]).map((key) => (
-      <ToggleButton key={key} value={key} sx={{ px: 1.75 }} data-testid={`ai-range-${key}`}>
+      <ToggleButton
+        key={key}
+        value={key}
+        sx={{ px: 1.75 }}
+        data-testid={`ai-range-${key}`}
+      >
         {Shared.ranges[key]}
       </ToggleButton>
     ))}
@@ -215,7 +252,12 @@ export const PageTabs = <K extends string>({
     data-testid={testId}
   >
     {tabs.map((t) => (
-      <Tab key={t.value} value={t.value} label={t.label} data-testid={`${testId}-${t.value}`} />
+      <Tab
+        key={t.value}
+        value={t.value}
+        label={t.label}
+        data-testid={`${testId}-${t.value}`}
+      />
     ))}
   </Tabs>
 );
@@ -251,7 +293,12 @@ export const Mono: FC<{ children: ReactNode; wrap?: boolean }> = ({
       fontSize: 12.5,
       ...(wrap
         ? { wordBreak: 'break-word', whiteSpace: 'pre-wrap' }
-        : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }),
+        : {
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            display: 'block',
+          }),
     }}
   >
     {children}
