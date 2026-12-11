@@ -3,6 +3,7 @@ templates:
   - name: pmm_qan_slow_queries
     version: 1
     summary: QAN slow queries
+    category: qan
     queries:
       - ref_id: A
         datasource: clickhouse

@@ -1,6 +1,86 @@
-# List of available alert templates
+# Alert templates
 
 Use these templates to get alerted about common problems, such as high CPU load or a database going down, without writing the alert rules yourself. You [create an alert rule from a template](alert_rules.md#create-an-alert-rule) and adjust the values if you need to. Some templates, such as the ones for PMM itself, are [already turned on for you](built_in_alerts.md).
+
+This page explains how to find, add and manage templates on the **Alerts > Templates** page, and lists the built-in templates in the [template catalog](#template-catalog).
+
+## Browse templates
+
+The **Alerts > Templates** page lists the built-in templates and the custom templates that you added. The **Source** column shows which is which: **Built-in** or **Custom**.
+
+To narrow the list, use the controls above the table:
+
+- **Category**: the technology a template applies to, such as **MySQL**, **Node** or **Query Analytics**. Each option shows how many templates it contains.
+- **Source** and **Severity**: built-in or custom templates, and the default severity of the alerts.
+- **Dynamic only**: templates with a threshold that you can [override for individual nodes](alert-thresholds.md). These templates carry a **Dynamic** badge.
+- The search field: matches the template summary and name.
+
+To reset the list, click :material-filter-off-outline: **Clear filters**. The filters are part of the page URL, so they stay in place when you reload the page or share the link.
+
+![Alert templates page](../images/alert-templates-list.png)
+
+Each row has a :material-dots-vertical: **More actions** menu with **View details**, **Copy YAML** and **Download .yaml**. With the **Editor** or **Admin** role, each row also has a **Create alert rule** button, and the menu also has **Duplicate**, **Edit** and **Delete**. To download several templates at once, select their rows and click **Download .yaml**.
+
+## View a template
+
+Click a row to open the template details at the bottom of the page. The **Details** tab shows the template summary, category, severity, pending period and source, its parameters with their ranges and defaults, and its expression. The **Raw data** tab shows the template YAML.
+
+From the details, you can:
+
+- Click **Create alert rule** to [create an alert rule from the template](alert_rules.md#create-an-alert-rule). This button is available with the **Editor** or **Admin** role.
+- Click **Duplicate** to [make an editable copy](#duplicate-a-template). This button is available with the **Editor** or **Admin** role.
+- Click **Download .yaml** to save the template as a file.
+- Use the arrow buttons to move to the previous or next template in the list.
+- Click :material-share-variant-outline: **Copy link** to copy a link that opens the page with this template's details.
+
+![Alert template details](../images/alert-template-details.png)
+
+## Add a template
+
+To add a template, you need the **Editor** or **Admin** role. You can also store template files in the `/srv/alerting/templates` directory, where PMM loads them at startup. For the fields that a template contains, see [Define a custom template](alert_rules.md#define-a-custom-template).
+
+To add a template on the **Alerts > Templates** page:
+{.power-number}
+
+1. Click **New template**. The **New alert template** page opens.
+2. Write or paste the template YAML, click **Upload file** to load a `.yaml` file, or click **Insert example** to start from an example.
+3. Check the **Preview** panel. PMM checks the YAML as you type and validates the template on the server without saving it. When the template is ready, the panel shows **Valid template** and what PMM will store: the name, summary, category, severity, pending period and parameters. Otherwise, the editor marks the line with the problem.
+4. Click **Add template**.
+
+The template appears in the list with the **Custom** source.
+
+## Duplicate a template
+
+Built-in templates are read-only. To change one, duplicate it and edit the copy. To duplicate a template, you need the **Editor** or **Admin** role.
+
+To duplicate a template:
+{.power-number}
+
+1. Open the template details, or open the :material-dots-vertical: **More actions** menu on the row, and click **Duplicate**. The **Duplicate template** page opens with a copy of the template.
+2. Change the template YAML. PMM changes the name and summary of the copy so that they don't clash with the original.
+3. Click **Add copy**.
+
+## Edit a template
+
+With the **Editor** or **Admin** role, you can edit custom templates that were added on the **Alerts > Templates** page or through the API. Templates loaded from `/srv/alerting/templates` are read-only, like the built-in ones.
+
+To edit a template:
+{.power-number}
+
+1. On the template row, open the :material-dots-vertical: **More actions** menu and click **Edit**. The **Edit template** page opens.
+2. Change the template YAML. The name line is locked, because PMM identifies templates by name. To rename a template, duplicate it and delete the original.
+3. Check the **Changes** panel. It lists each change with its old and new value, such as a new default threshold.
+4. Click **Save changes**. PMM returns to the list.
+
+![Editing an alert template](../images/alert-template-editor.png)
+
+Saving changes only the template. Alert rules already created from it keep their settings.
+
+If you leave the page with unsaved changes, for example by clicking **Cancel**, PMM asks before discarding them.
+
+## Delete a template
+
+To delete a custom template, open the :material-dots-vertical: **More actions** menu on its row, click **Delete**, and confirm with **Delete template**. Alert rules already created from the template keep working, because they don't depend on it.
 
 ## Template catalog
 

@@ -5,11 +5,7 @@ import NotificationsOffOutlinedIcon from '@mui/icons-material/NotificationsOffOu
 import { STATUS_COLOR_MAP, STATUS_LABEL_MAP } from '../AlertsPage.constants';
 import { Messages } from './AlertStatusTable.messages';
 import TriggeredAtCell from './TriggeredAtCell';
-import {
-  AlertSeverity,
-  SEVERITY_BAND_CONFIG,
-  SEVERITY_BAND_ORDER,
-} from '../alert-severity';
+import { AlertSeverity, SEVERITY_BAND_OPTIONS } from '../alert-severity';
 import {
   sortByState,
   sortByNode,
@@ -20,10 +16,7 @@ import {
 } from './AlertStatusTable.utils';
 
 const ALERT_SEVERITY_OPTIONS = [
-  ...SEVERITY_BAND_ORDER.map((band) => ({
-    value: band,
-    label: SEVERITY_BAND_CONFIG[band].label,
-  })),
+  ...SEVERITY_BAND_OPTIONS,
   { value: UNKNOWN_SEVERITY, label: 'Unknown' },
 ];
 

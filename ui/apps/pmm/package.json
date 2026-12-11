@@ -54,6 +54,7 @@
     "rehype-raw": "^7.0.0",
     "remark-gfm": "^4.0.0",
     "vite-plugin-svgr": "^5.2.0",
+    "yaml": "2.9.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {

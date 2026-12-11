@@ -68,6 +68,23 @@ enum TemplateSource {
   TEMPLATE_SOURCE_USER_API = 4;
 }
 
+// TemplateCategory defines the technology an alert template applies to.
+enum TemplateCategory {
+  // Invalid, unknown or absent.
+  TEMPLATE_CATEGORY_UNSPECIFIED = 0;
+  // PMM's own components, such as agents and backups.
+  TEMPLATE_CATEGORY_PMM = 1;
+  TEMPLATE_CATEGORY_MONGODB = 2;
+  TEMPLATE_CATEGORY_MYSQL = 3;
+  TEMPLATE_CATEGORY_NODE = 4;
+  TEMPLATE_CATEGORY_POSTGRESQL = 5;
+  TEMPLATE_CATEGORY_PROXYSQL = 6;
+  TEMPLATE_CATEGORY_VALKEY = 7;
+  TEMPLATE_CATEGORY_HAPROXY = 8;
+  // Query Analytics data, queried in ClickHouse.
+  TEMPLATE_CATEGORY_QAN = 9;
+}
+
 // DatasourceType is the built-in Grafana datasource a template query runs against.
 enum DatasourceType {
   DATASOURCE_TYPE_UNSPECIFIED = 0;
@@ -121,7 +138,7 @@ message Template {
   TemplateSource source = 9;
   // Template creation time. Empty for built-in and SaaS templates.
   google.protobuf.Timestamp created_at = 10;
-  // YAML template file content. Empty for built-in and SaaS templates.
+  // The template as YAML.
   string yaml = 11;
   // Query steps for multi-query templates. Empty for single-expression templates.
   repeated TemplateQuery queries = 12;
@@ -129,6 +146,8 @@ message Template {
   repeated TemplateExpression expressions = 13;
   // Reference ID of the step used as the alert condition (e.g. "C"). Empty for single-expression templates.
   string condition = 14;
+  // Technology the template applies to. TEMPLATE_CATEGORY_UNSPECIFIED when the template declares no category.
+  TemplateCategory category = 15;
 }
 
 message ListTemplatesRequest {
@@ -152,18 +171,28 @@ message ListTemplatesResponse {
 message CreateTemplateRequest {
   // YAML template file content.
   string yaml = 1 [(validate.rules).string.min_len = 1];
+  // Validate the templates and return them without storing them.
+  bool dry_run = 2;
 }
 
-message CreateTemplateResponse {}
+message CreateTemplateResponse {
+  // Templates as created, or as they would be with dry_run.
+  repeated Template templates = 1;
+}
 
 message UpdateTemplateRequest {
   // Machine-readable name (ID).
   string name = 1 [(validate.rules).string.min_len = 1];
   // YAML template file content.
   string yaml = 2 [(validate.rules).string.min_len = 1];
+  // Validate the template and return it without storing it.
+  bool dry_run = 3;
 }
 
-message UpdateTemplateResponse {}
+message UpdateTemplateResponse {
+  // Template as updated, or as it would be with dry_run.
+  Template template = 1;
+}
 
 message DeleteTemplateRequest {
   string name = 1 [(validate.rules).string.min_len = 1];

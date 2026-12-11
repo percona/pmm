@@ -23,6 +23,7 @@ import {
   Redirect,
   SettingsRedirect,
   advisorsRedirects,
+  alertingTemplatesRedirects,
 } from 'components/redirect';
 import {
   Agents,
@@ -33,6 +34,9 @@ import {
 } from 'pages/inventory';
 import RealtimeOverviewPage from 'pages/rta/overview/RealtimeOverview';
 import RealtimeTab from 'pages/rta/tab/RealtimeTab';
+import { AlertTemplates } from 'pages/alerting/templates';
+import { TemplateEditorPage } from 'pages/alerting/templates/template-editor';
+import { CreateAlertFromTemplate } from 'pages/alerting/create-rule';
 import { PersistedFilters } from 'components/persisted-filters';
 import { AdvisorsList } from 'pages/advisors';
 import { CHECK_FILTER_PARAMS } from 'pages/advisors/AdvisorsList.constants';
@@ -97,6 +101,27 @@ const router = createBrowserRouter(
             {
               path: 'settings/:tab?',
               element: <Settings />,
+            },
+            {
+              path: 'alerting',
+              children: [
+                {
+                  path: 'alert-rule-templates',
+                  element: <AlertTemplates />,
+                },
+                {
+                  path: 'alert-rule-templates/new',
+                  element: <TemplateEditorPage />,
+                },
+                {
+                  path: 'alert-rule-templates/:name/edit',
+                  element: <TemplateEditorPage />,
+                },
+                {
+                  path: 'new-from-template',
+                  element: <CreateAlertFromTemplate />,
+                },
+              ],
             },
             {
               path: 'inventory',
@@ -293,6 +318,7 @@ const router = createBrowserRouter(
               element: <EditServiceRedirect />,
             },
             ...advisorsRedirects,
+            ...alertingTemplatesRedirects,
             // Grafana routes are handled at the Main component level
             {
               path: 'graph/*',

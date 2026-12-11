@@ -96,6 +96,7 @@ type Template struct {
 	Name        string               `yaml:"name"`                  // required
 	Version     uint32               `yaml:"version"`               // required
 	Summary     string               `yaml:"summary"`               // required
+	Category    Category             `yaml:"category,omitempty"`    // optional, defaults to CategoryUnknown
 	Expr        string               `yaml:"expr,omitempty"`        // required for single-expression templates
 	Queries     []TemplateQuery      `yaml:"queries,omitempty"`     // optional query steps
 	Expressions []TemplateExpression `yaml:"expressions,omitempty"` // optional Grafana expression steps
@@ -147,6 +148,13 @@ func (r *Template) Validate() error {
 	}
 
 	err = r.validateOverridableParams()
+	if err != nil {
+		return err
+	}
+
+	// Not defaulted here: Validate's pointer receiver would leak the change into the stored YAML.
+	// Category.OrDefault applies the default at the models boundary.
+	err = r.Category.Validate()
 	if err != nil {
 		return err
 	}

@@ -4,7 +4,7 @@ Starting with PMM 3.10.0, you can change an alert rule's threshold for individua
 
 ## How dynamic thresholds work
 
-A template can mark a threshold parameter as overridable. On the **Alerts &gt; Templates** page, these templates carry a **Dynamic** badge. Among the built-in templates, `pmm_node_high_cpu_load` and `pmm_qan_slow_queries` carry this badge. You can also [make a parameter overridable in a custom template](#make-a-parameter-overridable-in-a-custom-template).
+A template can mark a threshold parameter as overridable. On the **Alerts &gt; Templates** page, these templates carry a **Dynamic** badge, and the **Dynamic only** filter lists just them. Among the built-in templates, `pmm_node_high_cpu_load` and `pmm_qan_slow_queries` carry this badge. You can also [make a parameter overridable in a custom template](#make-a-parameter-overridable-in-a-custom-template).
 
 When you create an alert rule from such a template:
 

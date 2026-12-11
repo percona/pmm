@@ -3,6 +3,7 @@ templates:
   - name: pmm_mongodb_cluster_no_active_mongos
     version: 1
     summary: MongoDB sharded cluster has no active mongos
+    category: mongodb
     # A down mongos loses its cluster_role and a lost host reports nothing, so a cluster's mongos
     # are the enabled inventory services that had the mongos role in the last 7d.
     # The inventory is read per pmm-managed instance, each scraped at its own time, and 15s in the

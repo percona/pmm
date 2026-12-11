@@ -30,7 +30,7 @@ For more information on working with silences, see [About alerting silences](htt
 
 ### Template compatibility with PMM 2
 
-After upgrading from the latest PMM 2 version to PMM 3, you will find all your alert templates under **Alerting > Alert rule templates**.
+After upgrading from the latest PMM 2 version to PMM 3, you will find all your alert templates on the **Alerts > Templates** page.
 
 If you have any templates available in the `/srv/ia/templates` folder, make sure to transfer them to `/srv/alerting/templates` as PMM 3 will look for custom templates in this location.
 
@@ -39,8 +39,10 @@ If you have any templates available in the `/srv/ia/templates` folder, make sure
 If you have existing YAML alert templates that you want to leverage in Percona Alerting:
 {.power-number}
 
-1. Go to **Alerts > Alert templates** tab and click **Add template** at the top right-hand side of the table.
-2. Upload a local .yaml file that contains the definition of one or more alert templates then click **Add**. Alert templates added in bulk will be displayed individually on **Alert rule templates** page.
+1. Go to **Alerts > Templates** and click **New template**.
+2. Click **Upload file** and select a local `.yaml` file that contains one or more alert templates, then click **Add template**. Each template in the file appears as a separate row on the **Alerts > Templates** page.
+
+For details, see [Add a template](templates_list.md#add-a-template).
 
 #### Script commands
 
