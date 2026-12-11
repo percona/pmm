@@ -79,6 +79,30 @@ const methods = useForm<Values>({ defaultValues: { host: '' } });
 - Props for the wrapped MUI input go through its slot prop (`textFieldProps`, `selectFieldProps`, `slotProps`, ...), never spread onto the Peak UI component.
 - Inputs are generic over your form values; type them (`<TextInput<Values> name="host" />`) so `name` is checked.
 
+## Table URL state
+
+`usePerconaTableUrlState` keeps a table's filters, search, sorting and pagination in the URL. It tells its own writes apart from other navigations by watching `searchParams`, so pass a new `searchParams` object for every navigation, including one that leaves the URL unchanged. With React Router, memoize it on the location from `useLocation()` and take the setter from `useSearchParams`:
+
+```tsx
+import { useMemo } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { usePerconaTableUrlState } from '@percona/peak-ui';
+
+const [, setSearchParams] = useSearchParams();
+const location = useLocation();
+const searchParams = useMemo(
+  () => new URLSearchParams(location.search),
+  [location]
+);
+const { tableProps } = usePerconaTableUrlState({
+  searchParams,
+  setSearchParams,
+});
+```
+
+- **Do not pass the `searchParams` from `useSearchParams`.** React Router keeps that object while the search string is unchanged, so the hook can miss a write that landed and hold back a value typed again until the URL changes.
+- Give each table on a page its own `paramPrefix`, and spread `tableProps` into `Table`.
+
 ## Naming and layout conventions
 
 - **Polymorphic prop is `component`, not `as`:** `<Typography component="h1">`, `<Button component={RouterLink} to="/x">`.
