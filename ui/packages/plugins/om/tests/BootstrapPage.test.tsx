@@ -99,6 +99,16 @@ vi.mock('../src/inventoryHooks', () => ({
 vi.mock('../src/topologyHooks', () => ({
   useOmTopology: () => ({ data: undefined }),
 }));
+vi.mock('../src/projectHooks', () => ({
+  useOmProjects: () => ({
+    data: [
+      { id: 'default-id', name: 'Default', is_default: true, cluster_count: 1 },
+      { id: 'prod-id', name: 'prod-east', is_default: false, cluster_count: 0 },
+    ],
+    isPending: false,
+    isError: false,
+  }),
+}));
 
 /** Land on Configure for all three nodes, with the replica set named. */
 function openConfigure() {
@@ -611,6 +621,35 @@ describe('BootstrapPage configure guidance', () => {
   afterEach(() => {
     triggerCalls.length = 0;
     hostsState.data = HOSTS;
+  });
+
+  it('defaults the project to Default and sends none when untouched', async () => {
+    openConfigureStep();
+
+    expect(screen.getByRole('combobox', { name: /Project/ })).toHaveTextContent(
+      'Default'
+    );
+
+    typeInto(/Replica set name/, 'rs0');
+    fireEvent.click(review());
+    fireEvent.click(screen.getByRole('button', { name: 'Install MongoDB' }));
+
+    await vi.waitFor(() => expect(triggerCalls).toHaveLength(1));
+    expect(triggerCalls[0].projectId).toBeUndefined();
+  });
+
+  it('sends the chosen project id', async () => {
+    openConfigureStep();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Project/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'prod-east' }));
+
+    typeInto(/Replica set name/, 'rs0');
+    fireEvent.click(review());
+    fireEvent.click(screen.getByRole('button', { name: 'Install MongoDB' }));
+
+    await vi.waitFor(() => expect(triggerCalls).toHaveLength(1));
+    expect(triggerCalls[0].projectId).toBe('prod-id');
   });
 
   it('offers only the supported versions, with 7.0 selected', () => {
