@@ -1,4 +1,4 @@
-import { NodeCapacity } from 'api/kubernetes';
+import type { NodeCapacity } from 'api/kubernetes';
 import { PMM_NEW_NAV_GRAFANA_PATH } from 'lib/constants';
 
 export const HOT = 0.8;

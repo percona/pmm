@@ -1,6 +1,6 @@
-import { FC } from 'react';
+import type { FC } from 'react';
 import { Box, Tooltip, useTheme } from '@mui/material';
-import { NodeCapacity } from 'api/kubernetes';
+import type { NodeCapacity } from 'api/kubernetes';
 import { Messages } from './NodeCapacity.messages';
 import { DISK_FULL, HOT, percent, pointRadius } from './NodeCapacity.utils';
 

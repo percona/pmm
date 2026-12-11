@@ -1,4 +1,4 @@
-import { NodeCapacity } from 'api/kubernetes';
+import type { NodeCapacity } from 'api/kubernetes';
 import {
   clustersOf,
   nodeDashboardUrl,

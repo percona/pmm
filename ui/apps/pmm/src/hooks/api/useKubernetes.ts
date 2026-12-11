@@ -1,8 +1,8 @@
-import { useQuery, UseQueryOptions } from '@tanstack/react-query';
+import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import {
   getNodeCapacity,
   hasKubernetesData,
-  NodeCapacity,
+  type NodeCapacity,
 } from 'api/kubernetes';
 
 export const useHasKubernetesData = (

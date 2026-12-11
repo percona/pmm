@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { NodeCapacity as Node } from 'api/kubernetes';
+import type { NodeCapacity as Node } from 'api/kubernetes';
 import { TestWrapper } from 'utils/testWrapper';
 import NodeCapacity from './NodeCapacity';
 
@@ -13,7 +13,7 @@ vi.mock('hooks/api/useKubernetes', () => ({
 }));
 
 vi.mock('react-router-dom', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router-dom')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   useNavigate: () => mocks.navigate,
 }));
 
