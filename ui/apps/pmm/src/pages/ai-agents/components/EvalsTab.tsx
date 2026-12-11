@@ -15,13 +15,13 @@ const SQL_COLUMNS: MRT_ColumnDef<SqlScore>[] = [
   {
     accessorKey: 'promptVersion',
     header: Messages.evals.columns.promptVersion,
-    size: 110,
+    size: 112,
   },
-  { accessorKey: 'tool', header: Messages.evals.columns.tool, size: 150 },
+  { accessorKey: 'tool', header: Messages.evals.columns.tool, size: 170 },
   {
     accessorKey: 'queryid',
     header: Messages.evals.columns.queryid,
-    size: 180,
+    size: 196,
     Cell: ({ row: { original } }) => (
       <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
         {original.queryid}
@@ -31,7 +31,7 @@ const SQL_COLUMNS: MRT_ColumnDef<SqlScore>[] = [
   {
     accessorKey: 'score',
     header: Messages.evals.columns.score,
-    size: 90,
+    size: 100,
     enableGlobalFilter: false,
     Cell: ({ row: { original } }) => (
       <Chip
@@ -45,7 +45,7 @@ const SQL_COLUMNS: MRT_ColumnDef<SqlScore>[] = [
   {
     accessorKey: 'meanMs',
     header: Messages.evals.columns.meanMs,
-    size: 110,
+    size: 128,
     enableGlobalFilter: false,
   },
   {
@@ -58,7 +58,7 @@ const SQL_COLUMNS: MRT_ColumnDef<SqlScore>[] = [
     id: 'reasons',
     accessorFn: ({ reasons }) => reasons.join('; '),
     header: Messages.evals.columns.reasons,
-    size: 180,
+    size: 120,
     grow: true,
     Cell: ({ cell }) => (
       <Typography variant="body2" color="text.secondary">
