@@ -241,7 +241,10 @@ export const ServiceDetailDrawer = ({
                 <Percent value={row.connections_free_percent} />
               </Field>
               <Field label="Replication lag">
-                <Duration value={row.replication_lag_seconds} />
+                <Duration
+                  value={row.replication_lag_seconds}
+                  reason="no_replication_lag"
+                />
               </Field>
               <Field label="Oplog window">
                 <Duration value={row.oplog_window_seconds} />

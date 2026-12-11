@@ -18,6 +18,8 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 - [PMM-15921](https://perconadev.atlassian.net/browse/PMM-15921): Fixed an issue where installing a MongoDB replica set from **MongoDB > Operations** could show as running forever, with nodes stuck on **Installing**. Installs that are already stuck recover after you upgrade. If something goes wrong, the install now shows which node failed and why, so you know [what to fix](../use/mongodb-operations.md#an-install-fails-or-has-to-stop).
 
+- [PMM-15922](https://perconadev.atlassian.net/browse/PMM-15922): Fixed an issue where [Operations for MongoDB](../use/mongodb-operations.md) showed incorrect replication lag, free connections, and CPU usage for replica set members, especially after a primary and a secondary switched roles.
+
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?

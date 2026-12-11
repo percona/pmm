@@ -375,7 +375,10 @@ function useColumns(
         size: 134,
         header: 'Repl. lag',
         Cell: ({ row: { original } }) => (
-          <Duration value={original.replication_lag_seconds} />
+          <Duration
+            value={original.replication_lag_seconds}
+            reason="no_replication_lag"
+          />
         ),
       },
       {
