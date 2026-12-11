@@ -57,8 +57,8 @@ func TestValkeyExporterConfig(t *testing.T) {
 		exporter := &models.Agent{
 			AgentID:   "agent-id",
 			AgentType: models.ValkeyExporterType,
-			Username:  new("username"),
-			Password:  new("secret"),
+			Username:  new(models.AgentUsername("username")),
+			Password:  new(models.AgentPassword("secret")),
 		}
 		actual := valkeyExporterConfig(node, service, exporter, redactSecrets, pmmAgentVersion)
 		expected := &agentv1.SetStateRequest_AgentProcess{
@@ -72,6 +72,10 @@ func TestValkeyExporterConfig(t *testing.T) {
 				"--redis.addr=redis://username:secret@1.2.3.4:6379",
 				"--web.listen-address=0.0.0.0:{{ .listen_port }}",
 			},
+			Env: []string{
+				"REDIS_EXPORTER_BASIC_AUTH_USERNAME=pmm",
+				"REDIS_EXPORTER_BASIC_AUTH_PASSWORD=agent-id",
+			},
 			RedactWords: []string{"secret"},
 		}
 		require.Equal(t, expected, actual)
@@ -82,14 +86,68 @@ func TestValkeyExporterConfig(t *testing.T) {
 		exporter := &models.Agent{
 			AgentID:   "agent-id",
 			AgentType: models.ValkeyExporterType,
-			Username:  new("username"),
-			Password:  new("secret"),
+			Username:  new(models.AgentUsername("username")),
+			Password:  new(models.AgentPassword("secret")),
 		}
 		exporter.ExporterOptions.ConnectionTimeout = new(1500 * time.Millisecond)
 
 		actual := valkeyExporterConfig(node, service, exporter, redactSecrets, pmmAgentVersion)
 		require.Contains(t, actual.Args, "--connection-timeout=1.5s")
 		require.Contains(t, actual.Args, "--redis.addr=redis://username:secret@1.2.3.4:6379")
+	})
+
+	// valkey_exporter checks basic auth only when both variables are set and serves every
+	// request otherwise.
+	t.Run("BasicAuth", func(t *testing.T) {
+		t.Parallel()
+
+		for name, tc := range map[string]struct {
+			agentPassword *models.AgentAgentPassword
+			expected      string
+			redacted      bool
+		}{
+			"DefaultIsAgentID": {nil, "agent-id", false},
+			"CustomPassword":   {new(models.AgentAgentPassword("agent-secret")), "agent-secret", true},
+		} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+
+				exporter := &models.Agent{
+					AgentID:       "agent-id",
+					AgentType:     models.ValkeyExporterType,
+					AgentPassword: tc.agentPassword,
+				}
+
+				actual := valkeyExporterConfig(node, service, exporter, redactSecrets, pmmAgentVersion)
+				require.Equal(t, []string{
+					"REDIS_EXPORTER_BASIC_AUTH_USERNAME=pmm",
+					"REDIS_EXPORTER_BASIC_AUTH_PASSWORD=" + tc.expected,
+				}, actual.Env)
+				require.NotContains(t, strings.Join(actual.Args, " "), tc.expected)
+				if tc.redacted {
+					require.Contains(t, actual.RedactWords, tc.expected)
+				} else {
+					require.NotContains(t, actual.RedactWords, tc.expected)
+				}
+			})
+		}
+
+		// pmm-agent renders Env as a template, so the delimiters have to avoid the password.
+		t.Run("DelimitersAvoidPassword", func(t *testing.T) {
+			t.Parallel()
+
+			exporter := &models.Agent{
+				AgentID:       "agent-id",
+				AgentType:     models.ValkeyExporterType,
+				AgentPassword: new(models.AgentAgentPassword("agent {{ secret")),
+			}
+
+			actual := valkeyExporterConfig(node, service, exporter, redactSecrets, pmmAgentVersion)
+			require.Equal(t, "[[", actual.TemplateLeftDelim)
+			require.Equal(t, "]]", actual.TemplateRightDelim)
+			require.Contains(t, actual.Env, "REDIS_EXPORTER_BASIC_AUTH_PASSWORD=agent {{ secret")
+			require.Contains(t, actual.Args, "--web.listen-address=0.0.0.0:[[ .listen_port ]]")
+		})
 	})
 
 	// valkey_exporter only knows --log-level. Passing --log.level made it print
@@ -136,8 +194,8 @@ func TestValkeyExporterConfig(t *testing.T) {
 			return &models.Agent{
 				AgentID:       "agent-id",
 				AgentType:     models.ValkeyExporterType,
-				Username:      new("username"),
-				Password:      new("secret"),
+				Username:      new(models.AgentUsername("username")),
+				Password:      new(models.AgentPassword("secret")),
 				TLS:           f.tls,
 				TLSSkipVerify: f.skipVerify,
 				ValkeyOptions: f.valkey,
@@ -163,6 +221,10 @@ func TestValkeyExporterConfig(t *testing.T) {
 					"--tls-client-cert-file={{ .TextFiles.tlsCert }}",
 					"--tls-client-key-file={{ .TextFiles.tlsKey }}",
 					"--web.listen-address=0.0.0.0:{{ .listen_port }}",
+				},
+				Env: []string{
+					"REDIS_EXPORTER_BASIC_AUTH_USERNAME=pmm",
+					"REDIS_EXPORTER_BASIC_AUTH_PASSWORD=agent-id",
 				},
 				TextFiles: map[string]string{
 					"tlsCa":   "ca-pem",
@@ -286,7 +348,7 @@ func TestValkeyExporterConfig(t *testing.T) {
 			require.Contains(t, actual.Args, "--tls-client-cert-file={{ .TextFiles.tlsCert }}")
 			require.Contains(t, actual.Args, "--tls-client-key-file={{ .TextFiles.tlsKey }}")
 			require.Contains(t, actual.Args, "--redis.addr=unix:///tmp/valkey.sock")
-			require.Equal(t, []string{"REDIS_USER=username", "REDIS_PASSWORD=secret"}, actual.Env)
+			require.Subset(t, actual.Env, []string{"REDIS_USER=username", "REDIS_PASSWORD=secret"})
 		})
 
 		// No feature gate applies: every flag exists in the exporter shipped since Valkey support landed.

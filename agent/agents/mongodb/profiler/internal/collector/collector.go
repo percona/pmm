@@ -32,6 +32,9 @@ import (
 
 const (
 	collectorChanCapacity = 100
+	minRetryWait          = time.Second
+	maxRetryWait          = 30 * time.Second
+	retryWaitGrowth       = 2
 )
 
 var cursorTimeout = 3 * time.Second
@@ -135,11 +138,12 @@ func start(ctx context.Context, wg *sync.WaitGroup, client *mongo.Client, dbName
 	defer wg.Done()
 	collection := client.Database(dbName).Collection("system.profile")
 
-	lastCollectTime := time.Now()
+	startTime := time.Now()
+	nextRetryWait := minRetryWait
 	firstTry := true
 	for {
 		// make a connection and collect data
-		connectAndCollect(
+		nextStartTime := connectAndCollect(
 			ctx,
 			collection,
 			dbName,
@@ -147,9 +151,17 @@ func start(ctx context.Context, wg *sync.WaitGroup, client *mongo.Client, dbName
 			doneChan,
 			ready,
 			logger,
-			lastCollectTime,
+			startTime,
 		)
-		lastCollectTime = time.Now()
+		retryWait := minRetryWait
+		// Only a cursor closed with nothing collected keeps startTime: back off while system.profile stays missing or empty.
+		if nextStartTime.Equal(startTime) {
+			retryWait = nextRetryWait
+			nextRetryWait = min(retryWaitGrowth*nextRetryWait, maxRetryWait)
+		} else {
+			nextRetryWait = minRetryWait
+		}
+		startTime = nextStartTime
 
 		// After first failure in connection we signal that we are ready anyway
 		// this way service starts, and will automatically connect when db is available.
@@ -167,12 +179,14 @@ func start(ctx context.Context, wg *sync.WaitGroup, client *mongo.Client, dbName
 		case <-doneChan:
 			return
 		// wait some time before reconnecting
-		case <-time.After(1 * time.Second):
+		case <-time.After(retryWait):
 		}
 	}
 }
 
-func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName string, docsChan chan<- proto.SystemProfile, doneChan <-chan struct{}, ready *sync.Cond, logger *logrus.Entry, startTime time.Time) { //nolint: lll
+// connectAndCollect sends system.profile entries newer than startTime to docsChan until the cursor is closed or fails,
+// and returns the start time for the next attempt.
+func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName string, docsChan chan<- proto.SystemProfile, doneChan <-chan struct{}, ready *sync.Cond, logger *logrus.Entry, startTime time.Time) time.Time { //nolint: lll
 	logger.Traceln("connect and collect is called")
 	query := createQuery(dbName, startTime)
 
@@ -181,7 +195,7 @@ func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName
 	cursor, err := createIterator(timeoutCtx, collection, query)
 	if err != nil {
 		logger.Errorf("couldn't create system.profile iterator, reason: %v", err)
-		return
+		return time.Now()
 	}
 	// Ensure cursor is closed even if parent context is canceled to prevent resource leaks.
 	defer cursor.Close(context.Background()) //nolint:errcheck,contextcheck
@@ -192,9 +206,9 @@ func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName
 	// check if we should shutdown
 	select {
 	case <-ctx.Done():
-		return
+		return time.Now()
 	case <-doneChan:
-		return
+		return time.Now()
 	default:
 		// just continue if not
 	}
@@ -217,9 +231,9 @@ func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName
 			// check if we should shutdown
 			select {
 			case <-ctx.Done():
-				return
+				return time.Now()
 			case <-doneChan:
-				return
+				return time.Now()
 			default:
 				// just continue if not
 			}
@@ -231,23 +245,31 @@ func connectAndCollect(ctx context.Context, collection *mongo.Collection, dbName
 			// note that if we can push the doc then exiting is not guaranteed
 			// that's why we have separate `select <-doneChan` above
 			case <-doneChan:
-				return
+				return time.Now()
 			case <-ctx.Done():
-				return
+				return time.Now()
 			}
 		}
 		err := cursor.Err()
 		if err != nil {
 			logger.Warnln("couldn't retrieve data from cursor", err)
-			return
+			return time.Now()
+		}
+
+		// The server closes a tailable cursor on a missing or empty collection; nothing was sent, so keep startTime.
+		if cursor.ID() == 0 {
+			if count == 0 {
+				return startTime
+			}
+			return time.Now()
 		}
 
 		select {
 		// check if we should shutdown
 		case <-ctx.Done():
-			return
+			return time.Now()
 		case <-doneChan:
-			return
+			return time.Now()
 		// wait some time before reconnecting
 		case <-time.After(1 * time.Second):
 		}

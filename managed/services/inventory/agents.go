@@ -18,6 +18,7 @@ package inventory
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -45,6 +46,10 @@ type AgentsService struct {
 	db    *reform.DB
 	cc    connectionChecker
 	sib   serviceInfoBroker
+
+	// protectedNodePrefixes holds the Node name prefixes of the Nodes this PMM deployment
+	// provisioned for itself, whose pmm-agents users cannot remove, see services.CheckPMMAgentRemovable.
+	protectedNodePrefixes []string
 }
 
 // NewAgentsService creates new AgentsService.
@@ -56,15 +61,17 @@ func NewAgentsService(
 	cc connectionChecker,
 	sib serviceInfoBroker,
 	a agentService,
+	protectedNodePrefixes []string,
 ) *AgentsService {
 	return &AgentsService{
-		r:     r,
-		a:     a,
-		state: state,
-		vmdb:  vmdb,
-		db:    db,
-		cc:    cc,
-		sib:   sib,
+		r:                     r,
+		a:                     a,
+		state:                 state,
+		vmdb:                  vmdb,
+		db:                    db,
+		cc:                    cc,
+		sib:                   sib,
+		protectedNodePrefixes: protectedNodePrefixes,
 	}
 }
 
@@ -1823,6 +1830,11 @@ func (as *AgentsService) AddRTAMongoDBAgent(ctx context.Context, p *inventoryv1.
 		params.RTAOptions = *models.RTAOptionsFromRequest(p.RtaOptions)
 	}
 
+	err := as.checkRTASupported(ctx, p.PmmAgentId, p.ServiceId, models.MongoDBServiceType)
+	if err != nil {
+		return nil, err
+	}
+
 	agent, err := as.executeAgentAdd(ctx, models.RTAMongoDBAgentType, params, true)
 	if err != nil {
 		return nil, err
@@ -1841,6 +1853,27 @@ func (as *AgentsService) AddRTAMongoDBAgent(ctx context.Context, p *inventoryv1.
 	}
 
 	return res, nil
+}
+
+// checkRTASupported refuses an RTA agent whose pmm-agent version has no collector for the service
+// type; a pmm-agent that has not reported its version yet is accepted.
+func (as *AgentsService) checkRTASupported(ctx context.Context, pmmAgentID, serviceID string, serviceType models.ServiceType) error {
+	pmmAgent, err := models.FindAgentByID(as.db.WithContext(ctx), pmmAgentID)
+	if err != nil {
+		return err
+	}
+
+	pmmAgentVersion := pointer.GetString(pmmAgent.Version)
+	if pmmAgentVersion == "" || models.IsRTASupported(pmmAgentVersion, serviceType) {
+		return nil
+	}
+
+	service, err := models.FindServiceByID(as.db.WithContext(ctx), serviceID)
+	if err != nil {
+		return err
+	}
+
+	return models.RTANotSupportedError(service.ServiceName, serviceID, pmmAgentVersion, serviceType)
 }
 
 // ChangeRTAMongoDBAgent updates MongoDB Real-Time Analytics Agent with given parameters.
@@ -1890,11 +1923,112 @@ func (as *AgentsService) ChangeRTAMongoDBAgent(
 	return res, nil
 }
 
+// AddRTAMySQLAgent adds MySQL Real-Time Analytics Agent.
+func (as *AgentsService) AddRTAMySQLAgent(ctx context.Context, p *inventoryv1.AddRTAMySQLAgentParams) (*inventoryv1.AddAgentResponse, error) {
+	params := &models.CreateAgentParams{
+		PMMAgentID:    p.PmmAgentId,
+		ServiceID:     p.ServiceId,
+		Username:      p.Username,
+		Password:      p.Password,
+		CustomLabels:  p.CustomLabels,
+		TLS:           p.Tls,
+		TLSSkipVerify: p.TlsSkipVerify,
+		MySQLOptions: models.MySQLOptions{
+			TLSCa:   p.GetTlsCa(),
+			TLSCert: p.GetTlsCert(),
+			TLSKey:  p.GetTlsKey(),
+		},
+		LogLevel:            services.SpecifyLogLevel(p.LogLevel, inventoryv1.LogLevel_LOG_LEVEL_FATAL),
+		SkipConnectionCheck: p.SkipConnectionCheck,
+	}
+
+	if p.RtaOptions != nil {
+		params.RTAOptions = *models.RTAOptionsFromRequest(p.RtaOptions)
+	}
+
+	err := as.checkRTASupported(ctx, p.PmmAgentId, p.ServiceId, models.MySQLServiceType)
+	if err != nil {
+		return nil, err
+	}
+
+	agent, err := as.executeAgentAdd(ctx, models.RTAMySQLAgentType, params, true)
+	if err != nil {
+		return nil, err
+	}
+
+	rtaMySQLAgent, ok := agent.(*inventoryv1.RTAMySQLAgent)
+	if !ok {
+		return nil, unexpectedAgentTypeError(agent)
+	}
+	as.state.RequestStateUpdate(ctx, p.PmmAgentId)
+
+	res := &inventoryv1.AddAgentResponse{
+		Agent: &inventoryv1.AddAgentResponse_RtaMysqlAgent{
+			RtaMysqlAgent: rtaMySQLAgent,
+		},
+	}
+
+	return res, nil
+}
+
+// ChangeRTAMySQLAgent updates MySQL Real-Time Analytics Agent with given parameters.
+func (as *AgentsService) ChangeRTAMySQLAgent(
+	ctx context.Context, agentID string,
+	p *inventoryv1.ChangeRTAMySQLAgentParams,
+) (*inventoryv1.ChangeAgentResponse, error) {
+	changeParams := &models.ChangeAgentParams{
+		Enabled:       p.Enable,
+		Username:      p.Username,
+		Password:      p.Password,
+		TLS:           p.Tls,
+		TLSSkipVerify: p.TlsSkipVerify,
+		LogLevel:      convertLogLevel(p.LogLevel),
+		CustomLabels:  convertCustomLabels(p.CustomLabels),
+		MySQLOptions: &models.ChangeMySQLOptions{
+			TLSCa:   p.TlsCa,
+			TLSCert: p.TlsCert,
+			TLSKey:  p.TlsKey,
+		},
+		SkipConnectionCheck: p.GetSkipConnectionCheck(),
+	}
+
+	if p.RtaOptions != nil {
+		changeParams.RTAOptions = models.RTAOptionsFromRequest(p.RtaOptions)
+	}
+
+	ag, err := as.executeAgentChange(ctx, agentID, models.RTAMySQLAgentType, changeParams)
+	if err != nil {
+		return nil, err
+	}
+
+	agent, ok := ag.(*inventoryv1.RTAMySQLAgent)
+	if !ok {
+		return nil, unexpectedAgentTypeError(ag)
+	}
+	as.state.RequestStateUpdate(ctx, agent.PmmAgentId)
+
+	res := &inventoryv1.ChangeAgentResponse{
+		Agent: &inventoryv1.ChangeAgentResponse_RtaMysqlAgent{
+			RtaMysqlAgent: agent,
+		},
+	}
+
+	return res, nil
+}
+
 // Remove removes Agent, and sends state update to pmm-agent, or kicks it.
 func (as *AgentsService) Remove(ctx context.Context, id string, force bool) error {
 	var removedAgent *models.Agent
 	e := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		var err error
+		agent, err := models.FindAgentByID(tx.Querier, id)
+		if err != nil {
+			return err
+		}
+		err = services.CheckPMMAgentRemovable(tx.Querier, as.r, agent, as.protectedNodePrefixes)
+		if err != nil {
+			return err
+		}
+
 		mode := models.RemoveRestrict
 		if force {
 			mode = models.RemoveCascade
@@ -2040,6 +2174,61 @@ func (as *AgentsService) executeAgentChange(ctx context.Context, agentID string,
 	return as.executeAgentChangeChecked(ctx, agentID, expectedType, params, nil)
 }
 
+// lockForCredentialsChange takes the locks that a change of the agent's credentials needs before its row: a credentials
+// change can reach the RTA agents of its Service, so their lock comes first, then the Service row, in the order that
+// starting a session, and updating and removing the Service take them.
+func lockForCredentialsChange(q *reform.Querier, agentID string, params *models.ChangeAgentParams) error {
+	if params.Username == nil && params.Password == nil {
+		return nil
+	}
+
+	agent, err := models.FindAgentByID(q, agentID)
+	if err != nil {
+		return err
+	}
+
+	if agent.ServiceID == nil {
+		return nil
+	}
+
+	err = models.LockRTASessions(q, *agent.ServiceID)
+	if err != nil {
+		return err
+	}
+
+	_, err = models.FindServiceByIDForUpdate(q, *agent.ServiceID)
+	return err
+}
+
+// changeRTACredentials gives the new username and password of the agent to the RTA agents of its service that use its
+// old ones, which starting a session copied; an RTA agent added with credentials of its own keeps them.
+func changeRTACredentials(q *reform.Querier, agent *models.Agent, oldUsername, oldPassword string, params *models.ChangeAgentParams) error {
+	// An external exporter's credentials are for its HTTP endpoint, not for the database.
+	if (params.Username == nil && params.Password == nil) || agent.ServiceID == nil ||
+		agent.AgentType == models.ExternalExporterType || slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) {
+		return nil
+	}
+
+	agents, err := models.FindAgents(q, models.AgentFilters{ServiceID: *agent.ServiceID})
+	if err != nil {
+		return err
+	}
+
+	for _, rtaAgent := range agents {
+		if !slices.Contains(models.GetRTAAgentTypes(), rtaAgent.AgentType) ||
+			rtaAgent.Username.Reveal() != oldUsername || rtaAgent.Password.Reveal() != oldPassword {
+			continue
+		}
+
+		_, err = models.ApplyAgentChange(q, rtaAgent, &models.ChangeAgentParams{Username: params.Username, Password: params.Password})
+		if err != nil {
+			return fmt.Errorf("failed to change the credentials of Real-Time Analytics agent %s: %w", rtaAgent.AgentID, err)
+		}
+	}
+
+	return nil
+}
+
 // executeAgentChangeChecked behaves like executeAgentChange, but if check is non-nil, it is called
 // with the agent's current row, locked (SELECT ... FOR UPDATE) for the rest of the transaction,
 // before the change is applied. Use this when a check's outcome depends on the row's current state
@@ -2056,6 +2245,11 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 	var agent inventoryv1.Agent
 
 	err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		err := lockForCredentialsChange(tx.Querier, agentID, params)
+		if err != nil {
+			return err
+		}
+
 		findAgent := models.FindAgentByID
 		if check != nil {
 			findAgent = models.FindAgentByIDForUpdate
@@ -2083,7 +2277,14 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 			}
 		}
 
+		oldUsername, oldPassword := currentAgent.Username.Reveal(), currentAgent.Password.Reveal()
+
 		updatedAgent, err := models.ApplyAgentChange(tx.Querier, currentAgent, params)
+		if err != nil {
+			return err
+		}
+
+		err = changeRTACredentials(tx.Querier, updatedAgent, oldUsername, oldPassword, params)
 		if err != nil {
 			return err
 		}

@@ -10,7 +10,7 @@ Before you start, ensure you have:
 - [PMM Client installed](../../install-pmm-client/index.md) and the nodes are registered with PMM Server.
 - admin privileges to install and configure PMM Client on the host.
 - preconfigured MongoDB user with appropriate monitoring privileges, or sufficient privileges to create the required roles and users.
-- MongoDB server version 6.0 or higher. PMM may work with MongoDB versions as old as 4.4, but we recommend using MongoDB 6.0+ for complete feature support.
+- MongoDB 6.0 or later, including 8.3. PMM may work with MongoDB 4.4 and 5.0, but we recommend MongoDB 6.0 or later for full feature support.
 
 ## Step 1: Set up MongoDB monitoring permissions
 
@@ -323,10 +323,9 @@ PMM offers two methods for collecting MongoDB queries. Choose based on your envi
       
 ## Step 3: Add MongoDB service to PMM
 
-After configuring your database server, add a MongoDB service using either the user interface or the command line.
+If the database is part of a replica set or sharded cluster, [add every member with the same cluster name](#add-replica-sets-and-sharded-clusters).
 
-!!! caution alert alert-warning "Important"
-    To monitor MongoDB sharded clusters, PMM requires access to all cluster components. Make sure to add all config servers, all shards, and at least one or two mongos routers. Otherwise, PMM will not be able to correctly collect metrics and populate dashboards.
+After configuring your database server, add a MongoDB service with one of these methods:
 
 === "Via CLI"
 
@@ -358,6 +357,18 @@ After configuring your database server, add a MongoDB service using either the u
         --host=127.0.0.1 \
         --port=27017 \
         --cluster=my_cluster_or_rs_name
+        ```
+
+    === "Arbiter"
+        An arbiter stores no data, so it has no users and serves no queries. Add it without `--username` and `--password`, because with credentials the connection check fails. Use the same `--cluster` and `--environment` values as the other members of its replica set. Turn off Query Analytics with `--query-source=none`:
+
+        ```sh
+        pmm-admin add mongodb \
+        --host=127.0.0.1 \
+        --port=27017 \
+        --cluster=my_cluster_or_rs_name \
+        --environment=my_environment_name \
+        --query-source=none
         ```
 
     === "Ignoring insecure server certificate"
@@ -403,12 +414,10 @@ After configuring your database server, add a MongoDB service using either the u
     
     When successful, PMM Client will print `MongoDB Service added` with the service's ID and name. Use the `--environment` and `--custom-labels` options to set tags for the service to help identify them.
 
-    !!! hint alert alert-success "Tips"
-        - When adding members of a replica set or sharded cluster, add each node using the same `--cluster my_cluster_or_rs_name`. This allows the [MongoDB Cluster Summary](../../../reference/dashboards/dashboard-mongodb-cluster-summary.md) and [MongoDB ReplSetSummary](../../../reference/dashboards/dashboard-mongodb-replset-summary.md) dashboards to populate correctly. 
+    !!! hint alert alert-success "Choose which metrics to collect"
         - Some dashboard panels, such as **Total data size** on the [MongoDB ReplSet Summary](../../../reference/dashboards/dashboard-mongodb-replset-summary.md) and [MongoDB Sharded Cluster Summary](../../../reference/dashboards/dashboard-mongodb-cluster-summary.md) dashboards, require the `dbstats` collector. Pass [`--enable-all-collectors`](../../../use/commands/pmm-admin/add.md#collector-options) when adding the service to enable it.
         - To collect histogram metrics from MongoDB's diagnostic data, pass [`--enable-diagnostic-data-histograms`](../../../use/commands/pmm-admin/add.md#collector-options). `--enable-all-collectors` doesn't include this option, so pass it explicitly, even when you use `--enable-all-collectors`. It can significantly increase `mongodb_exporter` memory usage.
-        - PMM does not gather collection and index metrics if it detects you have more than 200 collections, in order to limit the resource consumption. Check the [advanced options](../../../use/commands/pmm-admin/add.md#collector-options) section if you want to modify this behaviour. 
-        - When running mongos routers in containers, specify the `diagnosticDataCollectionDirectoryPath` to ensure that pmm-agent can properly capture mongos metrics. For example: `mongos --setParameter diagnosticDataCollectionDirectoryPath=/var/log/mongo/mongos.diagnostic.data/`
+        - PMM does not gather collection and index metrics if it detects you have more than 200 collections, in order to limit the resource consumption. Check the [advanced options](../../../use/commands/pmm-admin/add.md#collector-options) section if you want to modify this behavior. 
         
 
 === "Via web UI"
@@ -438,6 +447,22 @@ After configuring your database server, add a MongoDB service using either the u
     
     PMM passes only variables that are already set in the `pmm-agent` environment to the exporter. To change the list later without re-adding the service, see [Pass environment variables to the exporter](../../../use/commands/pmm-admin/inventory.md#pass-environment-variables-to-the-exporter).
 
+### Add replica sets and sharded clusters
+
+Add every member of a replica set or sharded cluster with the same cluster name: `--cluster` on the command line, or **Cluster** in the web UI. PMM uses it to show the members together on the [MongoDB ReplSet Summary](../../../reference/dashboards/dashboard-mongodb-replset-summary.md) and [MongoDB Sharded Cluster Summary](../../../reference/dashboards/dashboard-mongodb-cluster-summary.md) dashboards.
+
+For a sharded cluster, add all config servers and all shards, or PMM can't collect correct metrics. Add all mongos routers too. The dashboards need only one mongos, but the [**MongoDB sharded cluster has no active mongos**](../../../alert/templates_list.md#mongodb_alerts) alert knows only the mongos routers you add. If some are missing, it fires when the added ones are down, even if others are up.
+
+Also give all mongos routers the same environment, or leave it empty on all of them: `--environment` on the command line, or **Environment** in the web UI. The [**MongoDB sharded cluster has no active mongos**](../../../alert/templates_list.md#mongodb_alerts) alert template groups mongos routers by cluster and environment, so it treats mongos with different environments as separate clusters.
+
+You can also set the cluster or environment with a custom label named `cluster` or `environment`. On the service or the agent, the label overrides the option. On the node, it applies when the option isn't set.
+
+If you run mongos routers in containers, set `diagnosticDataCollectionDirectoryPath` so that PMM can collect mongos metrics:
+
+```sh
+mongos --setParameter diagnosticDataCollectionDirectoryPath=/var/log/mongo/mongos.diagnostic.data/
+```
+
 ## Step 4: Verify MongoDB service configuration
 
 After adding MongoDB service to PMM, verify that it's properly configured and collecting data. This ensures your monitoring setup is working correctly.
@@ -463,9 +488,14 @@ After adding MongoDB service to PMM, verify that it's properly configured and co
         {.power-number}
 
         1. Select **Inventory > Services**. 
-        2. Find your MongoDB service in the list and verify it shows **Active** status.
-        3. Verify the **Service name**, **Addresses**, and other connection details are correct.
-        4. In the **Options** column, expand the **Details** section to check that agents are properly connected.
+        2. Find your MongoDB service in the list and verify that its **Status** shows **Up**.
+        3. Verify the **Service Name**, **Address**, and other connection details are correct.
+        4. Check that the **Monitoring** column shows **OK**.
+        5. To check each agent, click **OK**. The agents show these statuses:
+
+            - **MongoDB exporter**: **Running**
+            - your Query Analytics agent, **QAN MongoDB Profiler agent** or **QAN MongoDB Mongo Log agent**: **Running**
+            - **Real-Time Analytics MongoDB agent**: **Running** during a Real-Time Analytics session, and **Done** otherwise
 
 2. Verify data collection:
 
@@ -495,8 +525,9 @@ If you need to remove MongoDB service from PMM, follow these steps:
     {.power-number}
 
     1. Go to **Inventory > Services**.
-    2. In the **Status** column, check the box for the service you want to remove and click **Delete**.
-    3. On the confirmation pop-up, click **Delete service** and select **Force mode** if you want to also delete associated Clients.
+    2. Select the checkbox of the service that you want to remove, then click **Delete**.
+    3. Select **Force mode**. PMM can't remove a service that still has agents, and Force mode removes them with the service. Force mode also removes the scheduled backups and restore history of the service, but keeps its backup artifacts.
+    4. Click **Yes, delete service**.
 
 ## Related topics
 

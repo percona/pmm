@@ -52,6 +52,3 @@ overrides:
   dompurify: ^3.2.7
   serialize-javascript: ^7.0.3
   picomatch: ^4.0.4
-
-minimumReleaseAgeExclude:
-  - '@percona/peak-ui@1.0.25'

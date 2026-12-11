@@ -42,9 +42,11 @@ digraph packages {
 	"/services/management.test" -> "/services/management";
 	"/services/management/grpc" -> "/models";
 	"/services/management/grpc" -> "/services/agents";
+	"/services/management/grpc.test" -> "/services/management/grpc";
 	"/services/qan" -> "/models";
 	"/services/qan.test" -> "/services/qan";
 	"/services/server" -> "/models";
+	"/services/server" -> "/pi/common";
 	"/services/server" -> "/services";
 	"/services/server.test" -> "/services/server";
 	"/services/supervisord" -> "/models";

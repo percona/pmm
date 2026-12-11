@@ -17,6 +17,7 @@ package agents
 
 import (
 	"context"
+	"strings"
 
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -25,11 +26,23 @@ import (
 	rtav1 "github.com/percona/pmm/api/realtimeanalytics/v1"
 )
 
+// RTAQueryTag leads every MySQL and PostgreSQL Real-Time Analytics polling query (MySQL's first column, PostgreSQL's
+// CTE name), an identifier because perfschema digests strip comments and servers cut long query text.
+const RTAQueryTag = "pmm_agent_rta"
+
+// IsRTAQuery reports whether a query or digest text is a MySQL or PostgreSQL Real-Time Analytics polling query.
+func IsRTAQuery(query string) bool {
+	return strings.Contains(query, RTAQueryTag)
+}
+
 // Change represents built-in Agent status change and/or QAN collect request.
 type Change struct {
 	Status           inventoryv1.AgentStatus
 	MetricsBucket    []*agentv1.MetricsBucket
 	RTAQueriesBucket []*rtav1.QueryData
+
+	// StatusMessage optionally explains Status to the user, e.g. why initialization failed.
+	StatusMessage string
 }
 
 // BuiltinAgent is a common interface for all built-in Agents.

@@ -105,7 +105,7 @@ fi
 unset PLUGINS_SRC PLUGINS_DST PLUGINS_MARKER BUNDLED_VERSION SYNCED_VERSION
 
 echo "Creating nginx temp directories..."
-mkdir -p /srv/nginx/tmp/{client,proxy,fastcgi,uwsgi,scgi}
+mkdir -p /srv/tmp/{client,proxy,fastcgi,uwsgi,scgi}
 
 if [ ! -d "/srv/pmm-agent/tmp" ]; then
     echo "Creating pmm-agent temp directory..."
@@ -158,6 +158,28 @@ if is_enabled "$PMM_ENABLE_EXTENSIONS" && [ -z "$PMM_EXTENSIONS_POSTGRES_PASSWOR
     unset EXTENSIONS_PG_PASSWORD_FILE EXTENSIONS_PG_MODE
 fi
 
+# Resolves every credential to a file under /run/pmm/secrets, the only place PMM's programs read them from.
+# It fails on a contradictory or unreadable configuration, listing every problem.
+pmm-managed-init secrets
+
+# The values now live in files (see managed/utils/secrets), so no child may inherit them.
+unset PMM_POSTGRES_DBPASSWORD GF_DATABASE_PASSWORD PMM_CLICKHOUSE_PASSWORD PMM_CLICKHOUSE_DATASOURCE_PASSWORD \
+    PMM_ADMIN_PASSWORD GF_SECURITY_ADMIN_PASSWORD
+# A secret key with leading or trailing whitespace gets no link and stays here for Grafana, which encrypted with it as
+# written; a file would lose the whitespace.
+if [ -L /run/pmm/secrets/grafana-secret-key ]; then
+    unset GF_SECURITY_SECRET_KEY
+fi
+# The VictoriaMetrics password lives in its file, or was dropped for having no username, so PMM's programs get the URL
+# without it. A URL without a password passes unchanged.
+if [ -n "${PMM_VM_URL:-}" ]; then
+    PMM_VM_URL=$(pmm-managed-init vm-url)
+    export PMM_VM_URL
+fi
+# The pmm-ha chart also passes the database and VictoriaMetrics passwords under its Secret's key names, which PMM
+# doesn't read.
+unset PG_PASSWORD GF_PASSWORD PMM_HA_VM_PASSWORD
+
 # The script owns the embedded cluster: it upgrades a PostgreSQL 14 data directory,
 # creates the cluster on a fresh installation, and repairs older ones.
 if is_enabled "$PMM_HA_ENABLE"; then
@@ -166,6 +188,9 @@ elif is_enabled "$PMM_DISABLE_BUILTIN_POSTGRES"; then
     echo "Skipping embedded PostgreSQL setup (builtin PostgreSQL is disabled)."
 else
     mkdir -p /run/postgresql
+    # PostgreSQL is not running yet, so these locks are left over from an unclean stop, and it
+    # refuses to start while the PID they record belongs to another live process.
+    rm -f "$POSTGRES_DATA_DIR/postmaster.pid" /run/postgresql/.s.PGSQL.5432.lock /tmp/.s.PGSQL.5432.lock
     # Kubernetes applies fsGroup by recursively adding group permissions to the volume, which
     # turns an initdb-created 0700 data directory into 2770 — a mode PostgreSQL refuses. Repair
     # the current cluster and a PostgreSQL 14 directory awaiting migration, which
@@ -181,6 +206,8 @@ else
     # the environment that supervisord and its children are started with.
     (
         export POSTGRES_DATA_DIR POSTGRES_OLD_DATA_DIR POSTGRES_PASSWORD_FILE POSTGRES_BIN_DIR
+        # pg_ctl stops waiting after 60 s by default, which a checkpoint or crash recovery on slow storage can exceed.
+        export PGCTLTIMEOUT=600
         bash /opt/ansible/roles/postgres/files/postgres-migration
         bash /opt/ansible/roles/postgres/files/postgres-extensions
     )

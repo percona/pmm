@@ -557,6 +557,9 @@ type ListAgentsOKBodyAgentsItems0 struct {
 	// List of disabled collector names.
 	DisabledCollectors []string `json:"disabled_collectors"`
 
+	// List of collector names to enable, as configured, which can include collectors that the exporter runs by default.
+	EnabledCollectors []string `json:"enabled_collectors"`
+
 	// Listen port for scraping metrics.
 	ListenPort int64 `json:"listen_port,omitempty"`
 
@@ -652,6 +655,9 @@ type ListAgentsOKBodyAgentsItems0 struct {
 
 	// AWS IAM role ARN assumed using the pmm-agent's ambient credentials.
 	AWSRoleArn string `json:"aws_role_arn,omitempty"`
+
+	// Names of the environment variables passed to the exporter from pmm-agent's environment.
+	EnvironmentVariableNames []string `json:"environment_variable_names"`
 
 	// azure options
 	AzureOptions *ListAgentsOKBodyAgentsItems0AzureOptions `json:"azure_options,omitempty"`

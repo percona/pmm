@@ -9,7 +9,6 @@ This is the simplest and most efficient way to install PMM with Docker.
 
     - [Deploy on Podman](../install-pmm/install-pmm-server/deployment-options/podman/index.md)
     - [Deploy based on a Docker image](../install-pmm/install-pmm-server/deployment-options/docker/index.md)
-    - [Deploy on Virtual Appliance](../install-pmm/install-pmm-server/deployment-options/virtual/index.md)
     - [Deploy on Kubernetes/OpenShift via Helm](../install-pmm/install-pmm-server/deployment-options/helm/index.md)
     - [Run a PMM instance hosted at AWS Marketplace](../install-pmm/install-pmm-server/deployment-options/aws/deploy_aws.md)
 
@@ -356,7 +355,7 @@ Once PMM is set up, choose the database or the application that you want it to m
    
     For detailed instructions, see [Adding a MongoDB database for monitoring](../install-pmm/install-pmm-client/connect-database/mongodb.md).
 
-=== ":simple-redis: Valkey/Redis"
+=== ":material-database: Valkey/Redis"
     To connect a Valkey or Redis database:
     { .power-number}
     

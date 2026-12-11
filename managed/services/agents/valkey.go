@@ -70,14 +70,18 @@ func valkeyExporterConfig(node *models.Node, service *models.Service, exporter *
 	connectionTimeout := exporter.EffectiveDialTimeout()
 
 	addr := exporter.DSN(service, dsnParams, tdp, pmmAgentVersion)
-	var env []string
+	// Env rather than --basic-auth-password keeps the password out of the process list.
+	env := []string{
+		"REDIS_EXPORTER_BASIC_AUTH_USERNAME=pmm",
+		"REDIS_EXPORTER_BASIC_AUTH_PASSWORD=" + exporter.GetAgentPassword(),
+	}
 	if socket := pointer.GetString(service.Socket); socket != "" {
 		// valkey_exporter dials a unix:// address as a bare path, so credentials go through its environment.
 		addr = "unix://" + socket
-		env = []string{
-			"REDIS_USER=" + pointer.GetString(exporter.Username),
-			"REDIS_PASSWORD=" + pointer.GetString(exporter.Password),
-		}
+		env = append(env,
+			"REDIS_USER="+exporter.Username.Reveal(),
+			"REDIS_PASSWORD="+exporter.Password.Reveal(),
+		)
 	}
 
 	args = append(args, "--redis.addr="+addr)

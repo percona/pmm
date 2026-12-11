@@ -31,12 +31,14 @@ import (
 	"strings"
 	"sync"
 	"text/template"
+	"unicode"
 
 	"github.com/sirupsen/logrus"
 	"golang.org/x/sys/unix"
 
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/envvars"
+	"github.com/percona/pmm/managed/utils/secrets"
 	"github.com/percona/pmm/utils/pdeathsig"
 )
 
@@ -72,6 +74,9 @@ type Service struct {
 	vmParams *models.VictoriaMetricsParams
 	pgParams *models.PGParams
 	haParams *models.HAParams
+
+	// secretExists reports whether a credential was resolved; tests replace it.
+	secretExists func(secrets.Name) bool
 }
 
 // values from supervisord configuration.
@@ -89,6 +94,7 @@ func New(configDir string, params *models.Params) *Service {
 		vmParams:          params.VMParams,
 		pgParams:          params.PGParams,
 		haParams:          params.HAParams,
+		secretExists:      secrets.Exists,
 	}
 }
 
@@ -258,6 +264,16 @@ command =
 		--datasource.url={{ .VMURL }}
 		--remoteRead.url={{ .VMURL }}
 		--remoteWrite.url={{ .VMURL }}
+{{- if .VMPasswordFile }}
+{{- if .VMUsername }}
+		--datasource.basicAuth.username={{ .VMUsername }}
+		--remoteRead.basicAuth.username={{ .VMUsername }}
+		--remoteWrite.basicAuth.username={{ .VMUsername }}
+{{- end }}
+		--datasource.basicAuth.passwordFile={{ .VMPasswordFile }}
+		--remoteRead.basicAuth.passwordFile={{ .VMPasswordFile }}
+		--remoteWrite.basicAuth.passwordFile={{ .VMPasswordFile }}
+{{- end }}
 		--rule=/srv/prometheus/rules/*.yml
 		--httpListenAddr={{ .InterfaceToBind }}:8880
 {{- range $index, $param := .VMAlertFlags }}
@@ -281,6 +297,12 @@ priority = 9
 command =
     /usr/sbin/vmproxy
       --target-url={{ .VMURL }}
+{{- if .VMPasswordFile }}
+{{- if .VMUsername }}
+      --target-username={{ .VMUsername }}
+{{- end }}
+      --target-password-file={{ .VMPasswordFile }}
+{{- end }}
       --listen-port=8430
       --listen-address={{ .InterfaceToBind }}
       --header-name=X-Proxy-Filter
@@ -306,7 +328,11 @@ environment =
 	PMM_CLICKHOUSE_ADDR="{{ .ClickhouseAddr }}",
 	PMM_CLICKHOUSE_DATABASE="{{ .ClickhouseDatabase }}",
 	PMM_CLICKHOUSE_USER="{{ .ClickhouseUser }}",
+{{- if .ClickhousePasswordFile }}
+	PMM_CLICKHOUSE_PASSWORD_FILE="{{ .ClickhousePasswordFile }}",
+{{- else }}
 	PMM_CLICKHOUSE_PASSWORD="{{ .ClickhousePassword }}",
+{{- end }}
 
 
 autorestart = true
@@ -328,11 +354,13 @@ command =
     /usr/sbin/grafana server
         --homepath=/usr/share/grafana
         --config=/etc/grafana/grafana.ini
+        {{- if .GrafanaSecretKeyFile }}
+        cfg:security.secret_key=$__file{{ "{" }}{{ .GrafanaSecretKeyFile }}{{ "}" }}
+        {{- end }}
 environment =
     PMM_POSTGRES_ADDR="{{ .PostgresAddr }}",
     PMM_POSTGRES_DBNAME="{{ .PostgresDBName }}",
     PMM_POSTGRES_USERNAME="{{ .PostgresDBUsername }}",
-    PMM_POSTGRES_DBPASSWORD="{{ .PostgresDBPassword }}",
     PMM_POSTGRES_SSL_MODE="{{ .PostgresSSLMode }}",
     PMM_POSTGRES_SSL_CA_PATH="{{ .PostgresSSLCAPath }}",
     PMM_POSTGRES_SSL_KEY_PATH="{{ .PostgresSSLKeyPath }}",
@@ -340,7 +368,12 @@ environment =
     PMM_CLICKHOUSE_HOST="{{ .ClickhouseHost }}",
     PMM_CLICKHOUSE_PORT="{{ .ClickhousePort }}",
     PMM_CLICKHOUSE_DATASOURCE_USER="{{ .ClickhouseDatasourceUser }}",
+    {{- if not .DatasourcePasswordFile }}
     PMM_CLICKHOUSE_DATASOURCE_PASSWORD="{{ .ClickhouseDatasourcePassword }}",
+    {{- end }}
+    {{- if .AdminPasswordFile }}
+    GF_SECURITY_ADMIN_PASSWORD="$__file{{ "{" }}{{ .AdminPasswordFile }}{{ "}" }}",
+    {{- end }}
     {{- if .PMMServerHost}}
     GF_SERVER_DOMAIN="{{ .PMMServerHost }}",
     {{- end}}
@@ -433,6 +466,14 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 	vmPromscrapeStreamParse := envvars.GetEnv("VM_promscrape_streamParse", defaultVMPromscrapeStreamParse)
 	vmMaxIngestionRate := envvars.GetEnv("VM_maxIngestionRate", defaultVMMaxIngestionRate)
 
+	// With the password in its file, the programs get the URL without credentials, the username and the file.
+	vmURLWithoutCredentials, vmUsername := s.vmParams.URLWithoutCredentials()
+	vmPasswordFile := s.credentialFile(secrets.VMPassword)
+	vmURL := s.vmParams.URL()
+	if vmPasswordFile != "" {
+		vmURL = vmURLWithoutCredentials
+	}
+
 	templateParams := map[string]any{
 		"DataRetentionDays":            settings.DataRetentionDays(),
 		"VMAlertFlags":                 s.vmParams.VMAlertFlags,
@@ -446,7 +487,9 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 		"VMSearchLogSlowQueryDuration": vmSearchLogSlowQueryDuration,
 		"VMPromscrapeStreamParse":      vmPromscrapeStreamParse,
 		"VMMaxIngestionRate":           vmMaxIngestionRate,
-		"VMURL":                        s.vmParams.URL(),
+		"VMURL":                        supervisordArg(vmURL),
+		"VMUsername":                   supervisordArg(vmUsername),
+		"VMPasswordFile":               vmPasswordFile,
 		"ExternalVM":                   s.vmParams.ExternalVM(),
 		"NomadEnabled":                 settings.IsNomadEnabled(),
 		"InterfaceToBind":              envvars.GetInterfaceToBind(),
@@ -456,8 +499,12 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 		"ClickhousePort":               clickhouseAddrPair[1],
 		"ClickhouseUser":               clickhouseUser,
 		"ClickhousePassword":           clickhousePassword,
+		"ClickhousePasswordFile":       s.credentialFile(secrets.ClickHousePassword),
 		"ClickhouseDatasourceUser":     clickhouseDatasourceUser,
 		"ClickhouseDatasourcePassword": clickhouseDatasourcePassword,
+		"DatasourcePasswordFile":       s.credentialFile(secrets.ClickHouseDatasourcePassword),
+		"AdminPasswordFile":            s.credentialFile(secrets.AdminPassword),
+		"GrafanaSecretKeyFile":         s.credentialFile(secrets.GrafanaSecretKey),
 		"PMMServerHost":                "",
 	}
 
@@ -485,6 +532,40 @@ func (s *Service) marshalConfig(tmpl *template.Template, settings *models.Settin
 	return b, nil
 }
 
+// supervisordArg returns s escaped as part of one argument in a supervisord command: quoted where the INI parser or
+// the shell-like split would cut it, and with every percent sign doubled.
+func supervisordArg(s string) string {
+	if strings.ContainsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(`'"\`, r) }) {
+		var b strings.Builder
+		b.WriteByte('\'')
+		var prev rune
+		for _, r := range s {
+			switch {
+			case r == '\'':
+				b.WriteString(`'"'"'`)
+			case (r == ';' || r == '#') && unicode.IsSpace(prev):
+				b.WriteString("''")
+				b.WriteRune(r)
+			default:
+				b.WriteRune(r)
+			}
+			prev = r
+		}
+		b.WriteByte('\'')
+		s = b.String()
+	}
+	return strings.ReplaceAll(s, "%", "%%")
+}
+
+// credentialFile returns the path of a resolved credential, or "" for one left unset or not resolved by the entrypoint
+// (the development container), in which case the program gets the value or nothing.
+func (s *Service) credentialFile(name secrets.Name) string {
+	if !s.secretExists(name) {
+		return ""
+	}
+	return secrets.Path(name)
+}
+
 // addPostgresParams adds pmm-server postgres database params to template config for grafana.
 func (s *Service) addPostgresParams(templateParams map[string]any) {
 	if s.pgParams == nil {
@@ -493,7 +574,6 @@ func (s *Service) addPostgresParams(templateParams map[string]any) {
 	templateParams["PostgresAddr"] = s.pgParams.Addr
 	templateParams["PostgresDBName"] = s.pgParams.DBName
 	templateParams["PostgresDBUsername"] = s.pgParams.DBUsername
-	templateParams["PostgresDBPassword"] = s.pgParams.DBPassword
 	templateParams["PostgresSSLMode"] = s.pgParams.SSLMode
 	templateParams["PostgresSSLCAPath"] = s.pgParams.SSLCAPath
 	templateParams["PostgresSSLKeyPath"] = s.pgParams.SSLKeyPath
