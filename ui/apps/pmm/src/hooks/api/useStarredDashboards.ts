@@ -34,11 +34,8 @@ export const refreshStarredDashboards = (queryClient: QueryClient) =>
 
 // Sorts the dashboards by the UIDs' order; those it lacks go last, as they came.
 const inOrder = (dashboards: StarredDashboard[], order: string[]) => {
-  const rank = ({ uid }: StarredDashboard) => {
-    const index = order.indexOf(uid);
-
-    return index === -1 ? order.length : index;
-  };
+  const position = new Map(order.map((uid, index) => [uid, index]));
+  const rank = ({ uid }: StarredDashboard) => position.get(uid) ?? order.length;
 
   return [...dashboards].sort((a, b) => rank(a) - rank(b));
 };
