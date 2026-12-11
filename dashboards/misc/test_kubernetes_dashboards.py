@@ -276,8 +276,8 @@ class KubernetesDashboardsTest(unittest.TestCase):
         options = {o['text']: o['value'] for o in next(v for v in ov['templating']['list'] if v['name'] == 'problem')['options']}
         self.assertEqual(next(iter(options.items())), ('All', '.*'))
         q = next(p for p in ov['panels'] if p.get('title') == 'Needs attention')['targets'][0]['expr']
-        self.assertTrue(q.startswith('label_match(label_join(('), q[:80])
-        self.assertIn('"_f", ": ", "kind", "problem"), "_f", "$problem") or on () label_replace(vector(1), "problem", "✓ Nothing needs attention"', q)
+        self.assertTrue(q.startswith('label_replace(label_match(label_join(('), q[:80])
+        self.assertIn('"_f", ": ", "kind", "problem"), "_f", "$problem"), "detail", "—", "detail", "") or on () label_replace(vector(1), "problem", "✓ Nothing', q)
         rows = {f'{k}: {p}' for k, p in re.findall(r'"kind", "([^"]+)", "", ""\), "problem", "([^"]+)", "", ""\)', q)}
         for text, value in options.items():
             self.assertTrue(any(re.fullmatch(value, r) for r in rows), text)
@@ -288,6 +288,9 @@ class KubernetesDashboardsTest(unittest.TestCase):
                 name, url = o['matcher']['options'], o['properties'][0]['value'][0]['url']
                 if name != 'Clusters not ready':
                     self.assertIn(f'&var-problem={quote(options[name], safe="")}&', url, name)
+            for t in problems['targets']:
+                # Opening the list in panel view keeps the unfiltered rows: the remount drops the re-query.
+                self.assertNotIn('"goto", "k8s-overview", "", ""), "view", "panel-4"', t['expr'], t['legendFormat'])
 
     def test_db_cluster_health_reads_the_pod_map_twice(self):
         # Every read of the pod map joins all pods, so the Overview took seconds when each health check read it nine times.
