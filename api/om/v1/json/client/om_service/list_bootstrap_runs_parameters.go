@@ -60,7 +60,7 @@ ListBootstrapRunsParams contains all the parameters to send to the API endpoint
 type ListBootstrapRunsParams struct {
 	/* Limit.
 
-	   How many to return, newest first. Defaults to 20, capped at 100.
+	   How many to return, newest first: default 20, at most 100.
 
 	   Format: int32
 	*/

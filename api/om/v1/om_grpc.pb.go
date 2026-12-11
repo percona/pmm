@@ -75,26 +75,14 @@ type OmServiceClient interface {
 	GetInventoryRun(ctx context.Context, in *GetInventoryRunRequest, opts ...grpc.CallOption) (*GetInventoryRunResponse, error)
 	// TriggerInventoryRefresh probes the estate, or named hosts within it.
 	TriggerInventoryRefresh(ctx context.Context, in *TriggerInventoryRefreshRequest, opts ...grpc.CallOption) (*TriggerInventoryRefreshResponse, error)
-	// TriggerHostBootstrap plans installing MongoDB on one or three hosts and
-	// initializing them as one replica set, monitored by PMM once it comes up.
-	//
-	// PMM-15347 PoC, not the shipped feature: one or three hosts, keyFile auth,
-	// TLS off, no project/cluster. Proxies to PMM Extensions' om_bootstrap app (not
-	// om_inventory, which stays read-only by design) and returns as soon as
-	// that app has planned the run -- PMM's own HA-leader-only stepper drives
-	// every step of it forward from there, including registering every mongod
-	// with PMM's inventory once it succeeds. See PMM-15347/plan.md §4 item 9
-	// for that split, and PMM-15347/questions.md for what is and is not built.
+	// TriggerHostBootstrap plans installing MongoDB on one or three hosts as one replica set that PMM
+	// monitors once it comes up.
 	TriggerHostBootstrap(ctx context.Context, in *TriggerHostBootstrapRequest, opts ...grpc.CallOption) (*TriggerHostBootstrapResponse, error)
 	// CheckReplicaSetName says why TriggerHostBootstrap would refuse a replica set name, if it would.
 	CheckReplicaSetName(ctx context.Context, in *CheckReplicaSetNameRequest, opts ...grpc.CallOption) (*CheckReplicaSetNameResponse, error)
 	// GetBootstrapRun returns one bootstrap run's current progress.
-	//
-	// A thin proxy onto PMM Extensions' om_bootstrap GET /runs/{id}, like every other read
-	// here -- reconciling the run's in-flight dispatches happens on PMM Extensions' side,
-	// not this handler's. Meant to be polled while a run is in progress.
 	GetBootstrapRun(ctx context.Context, in *GetBootstrapRunRequest, opts ...grpc.CallOption) (*GetBootstrapRunResponse, error)
-	// ListBootstrapRuns returns the bootstrap run history (PoC).
+	// ListBootstrapRuns returns the bootstrap run history, newest first.
 	ListBootstrapRuns(ctx context.Context, in *ListBootstrapRunsRequest, opts ...grpc.CallOption) (*ListBootstrapRunsResponse, error)
 	// CancelBootstrapRun asks a running bootstrap run to stop and roll back every host.
 	CancelBootstrapRun(ctx context.Context, in *CancelBootstrapRunRequest, opts ...grpc.CallOption) (*CancelBootstrapRunResponse, error)
@@ -103,18 +91,6 @@ type OmServiceClient interface {
 	// UpdateInventoryConfig changes the inventory app's configuration.
 	UpdateInventoryConfig(ctx context.Context, in *UpdateInventoryConfigRequest, opts ...grpc.CallOption) (*UpdateInventoryConfigResponse, error)
 	// DeleteInventoryConfigOverride reverts one field to its deployed value.
-	//
-	// Addressed under `config/overrides/{key}` rather than `config/{key}`, which is what
-	// this was. `config` is a singleton resource -- GetInventoryConfig returns it,
-	// UpdateInventoryConfig replaces part of it -- so using it as a collection in one
-	// method and a resource in two made it both at once, and the guidelines' resource
-	// model has no room for that.
-	//
-	// `overrides` also names what is actually removed. The setting always exists; the
-	// override on it is the thing with a lifecycle, which is why deleting one is not the
-	// same as deleting a setting. Its read side is `has_override` on each returned
-	// setting rather than a List of its own, since a caller reading the configuration
-	// already has every answer that collection would give.
 	DeleteInventoryConfigOverride(ctx context.Context, in *DeleteInventoryConfigOverrideRequest, opts ...grpc.CallOption) (*DeleteInventoryConfigOverrideResponse, error)
 }
 
@@ -368,26 +344,14 @@ type OmServiceServer interface {
 	GetInventoryRun(context.Context, *GetInventoryRunRequest) (*GetInventoryRunResponse, error)
 	// TriggerInventoryRefresh probes the estate, or named hosts within it.
 	TriggerInventoryRefresh(context.Context, *TriggerInventoryRefreshRequest) (*TriggerInventoryRefreshResponse, error)
-	// TriggerHostBootstrap plans installing MongoDB on one or three hosts and
-	// initializing them as one replica set, monitored by PMM once it comes up.
-	//
-	// PMM-15347 PoC, not the shipped feature: one or three hosts, keyFile auth,
-	// TLS off, no project/cluster. Proxies to PMM Extensions' om_bootstrap app (not
-	// om_inventory, which stays read-only by design) and returns as soon as
-	// that app has planned the run -- PMM's own HA-leader-only stepper drives
-	// every step of it forward from there, including registering every mongod
-	// with PMM's inventory once it succeeds. See PMM-15347/plan.md §4 item 9
-	// for that split, and PMM-15347/questions.md for what is and is not built.
+	// TriggerHostBootstrap plans installing MongoDB on one or three hosts as one replica set that PMM
+	// monitors once it comes up.
 	TriggerHostBootstrap(context.Context, *TriggerHostBootstrapRequest) (*TriggerHostBootstrapResponse, error)
 	// CheckReplicaSetName says why TriggerHostBootstrap would refuse a replica set name, if it would.
 	CheckReplicaSetName(context.Context, *CheckReplicaSetNameRequest) (*CheckReplicaSetNameResponse, error)
 	// GetBootstrapRun returns one bootstrap run's current progress.
-	//
-	// A thin proxy onto PMM Extensions' om_bootstrap GET /runs/{id}, like every other read
-	// here -- reconciling the run's in-flight dispatches happens on PMM Extensions' side,
-	// not this handler's. Meant to be polled while a run is in progress.
 	GetBootstrapRun(context.Context, *GetBootstrapRunRequest) (*GetBootstrapRunResponse, error)
-	// ListBootstrapRuns returns the bootstrap run history (PoC).
+	// ListBootstrapRuns returns the bootstrap run history, newest first.
 	ListBootstrapRuns(context.Context, *ListBootstrapRunsRequest) (*ListBootstrapRunsResponse, error)
 	// CancelBootstrapRun asks a running bootstrap run to stop and roll back every host.
 	CancelBootstrapRun(context.Context, *CancelBootstrapRunRequest) (*CancelBootstrapRunResponse, error)
@@ -396,18 +360,6 @@ type OmServiceServer interface {
 	// UpdateInventoryConfig changes the inventory app's configuration.
 	UpdateInventoryConfig(context.Context, *UpdateInventoryConfigRequest) (*UpdateInventoryConfigResponse, error)
 	// DeleteInventoryConfigOverride reverts one field to its deployed value.
-	//
-	// Addressed under `config/overrides/{key}` rather than `config/{key}`, which is what
-	// this was. `config` is a singleton resource -- GetInventoryConfig returns it,
-	// UpdateInventoryConfig replaces part of it -- so using it as a collection in one
-	// method and a resource in two made it both at once, and the guidelines' resource
-	// model has no room for that.
-	//
-	// `overrides` also names what is actually removed. The setting always exists; the
-	// override on it is the thing with a lifecycle, which is why deleting one is not the
-	// same as deleting a setting. Its read side is `has_override` on each returned
-	// setting rather than a List of its own, since a caller reading the configuration
-	// already has every answer that collection would give.
 	DeleteInventoryConfigOverride(context.Context, *DeleteInventoryConfigOverrideRequest) (*DeleteInventoryConfigOverrideResponse, error)
 	mustEmbedUnimplementedOmServiceServer()
 }

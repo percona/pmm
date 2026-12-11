@@ -529,7 +529,7 @@ GetInventoryConfigOKBodySettingsItems0 InventorySetting is one of the inventory 
 swagger:model GetInventoryConfigOKBodySettingsItems0
 */
 type GetInventoryConfigOKBodySettingsItems0 struct {
-	// The field name. Nested fields arrive `__`-delimited, e.g. SCHEDULE__every.
+	// The field name, with nested fields `__`-delimited, e.g. SCHEDULE__every.
 	Key string `json:"key,omitempty"`
 
 	// The value in effect.
@@ -538,19 +538,10 @@ type GetInventoryConfigOKBodySettingsItems0 struct {
 	// What it would be with no override.
 	DefaultValue any `json:"default_value,omitempty"`
 
-	// The field's type, for rendering an input. A string because the app's own schema
-	// names it, so this contract does not get to enumerate the possibilities.
+	// The field's type as the app's schema names it, for rendering an input.
 	Type string `json:"type,omitempty"`
 
 	// SettingReload is how a configuration field may be overridden, if at all.
-	//
-	// Mirrors the app's own three-valued classification rather than collapsing it to
-	// editable/not. NESTED_ONLY is the one that would be lost: the parent object rejects a
-	// whole-object write while its children accept one, so a form that read it as
-	// "not overridable" would refuse to edit a leaf the API would have accepted.
-	//
-	// The distinction a form has to respect: rendering a NOT_OVERRIDABLE field as editable
-	// promises a change the API cannot deliver.
 	//
 	//  - SETTING_RELOAD_HOT: Overridable at runtime; the new value takes effect on the next snapshot refresh.
 	//  - SETTING_RELOAD_NESTED_ONLY: A nested object whose children are overridable, but which rejects being written
@@ -559,8 +550,7 @@ type GetInventoryConfigOKBodySettingsItems0 struct {
 	// Enum: ["SETTING_RELOAD_UNSPECIFIED","SETTING_RELOAD_HOT","SETTING_RELOAD_NESTED_ONLY","SETTING_RELOAD_NOT_OVERRIDABLE"]
 	Reload *string `json:"reload,omitempty"`
 
-	// Whether an override is in effect, which is how "why is it set to this" is
-	// answerable without also reading the deployment's configuration file.
+	// Whether an override is in effect rather than the deployment's configured value.
 	HasOverride bool `json:"has_override,omitempty"`
 
 	// Whether to hide it behind an "advanced" disclosure.

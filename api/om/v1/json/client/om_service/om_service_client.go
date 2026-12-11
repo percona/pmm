@@ -97,7 +97,7 @@ type ClientService interface {
 }
 
 /*
-CancelBootstrapRun cancels a bootstrap run po c
+CancelBootstrapRun cancels a bootstrap run preview
 
 Asks a running bootstrap run to roll back every host, returning once the request is recorded; a repeat is a no-op, and a run already rolling back is refused.
 */
@@ -187,7 +187,7 @@ func (a *Client) CheckReplicaSetName(params *CheckReplicaSetNameParams, opts ...
 /*
 DeleteInventoryConfigOverride reverts an inventory configuration field
 
-Removes the override for one field so it returns to whatever the deployment configured. Idempotent.
+Idempotently removes one field's override, returning it to the value the deployment configured.
 */
 func (a *Client) DeleteInventoryConfigOverride(params *DeleteInventoryConfigOverrideParams, opts ...ClientOption) (*DeleteInventoryConfigOverrideOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -231,7 +231,7 @@ func (a *Client) DeleteInventoryConfigOverride(params *DeleteInventoryConfigOver
 /*
 DeleteInventoryHost forgets an inventory host
 
-Removes a host row and its services from the inventory app's estate. Not suppression: a host PMM still knows about comes back on the next refresh. For clearing rows left behind when a node was replaced and given a new ID.
+Removes a host and its services from the inventory, e.g. one left behind when its node got a new ID; a host PMM still knows about returns on a full refresh.
 */
 func (a *Client) DeleteInventoryHost(params *DeleteInventoryHostParams, opts ...ClientOption) (*DeleteInventoryHostOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -275,7 +275,7 @@ func (a *Client) DeleteInventoryHost(params *DeleteInventoryHostParams, opts ...
 /*
 DeleteInventoryService forgets an inventory service
 
-Removes one service row from the inventory app's estate. Not suppression: a service PMM still knows about comes back on the next refresh.
+Removes one service from the inventory, though a service PMM still knows about returns on the next refresh of its host.
 */
 func (a *Client) DeleteInventoryService(params *DeleteInventoryServiceParams, opts ...ClientOption) (*DeleteInventoryServiceOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -317,9 +317,9 @@ func (a *Client) DeleteInventoryService(params *DeleteInventoryServiceParams, op
 }
 
 /*
-GetBootstrapRun gets a bootstrap run s progress po c
+GetBootstrapRun gets a bootstrap run s progress preview
 
-Returns one bootstrap run's current status and every host's step-by-step progress, reconciled against its in-flight dispatches as of this call. Poll this to watch a run started by TriggerHostBootstrap.
+Returns a bootstrap run's status and each host's step-by-step progress, with running steps reconciled as of this call, for polling a TriggerHostBootstrap run.
 */
 func (a *Client) GetBootstrapRun(params *GetBootstrapRunParams, opts ...ClientOption) (*GetBootstrapRunOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -625,7 +625,7 @@ func (a *Client) GetTopologyRun(params *GetTopologyRunParams, opts ...ClientOpti
 }
 
 /*
-ListBootstrapRuns lists bootstrap runs po c
+ListBootstrapRuns lists bootstrap runs preview
 
 Returns the recorded bootstrap runs, newest first, each in the same full detail GetBootstrapRun answers with.
 */
@@ -715,7 +715,7 @@ func (a *Client) ListInventoryHosts(params *ListInventoryHostsParams, opts ...Cl
 /*
 ListInventoryRuns lists inventory refreshes
 
-Returns the inventory app's refresh history, newest first. Distinct from /v1/om/topology/runs, which is PMM's own collection pass and never probes a host.
+Returns the inventory app's refresh history, newest first, separate from the topology collection runs.
 */
 func (a *Client) ListInventoryRuns(params *ListInventoryRunsParams, opts ...ClientOption) (*ListInventoryRunsOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -845,9 +845,9 @@ func (a *Client) ListTopologyRuns(params *ListTopologyRunsParams, opts ...Client
 }
 
 /*
-TriggerHostBootstrap bootstraps one or three hosts po c
+TriggerHostBootstrap bootstraps one or three hosts preview
 
-Plans installing MongoDB on one or three hosts through the Nomad client and initializing them as one replica set, monitored by PMM once it comes up. PMM-15347 proof-of-concept scope only. Returns as soon as the run is planned; PMM's own stepper drives it forward in the background.
+Plans installing MongoDB on one or three hosts as one replica set monitored by PMM, and returns once the run is planned.
 */
 func (a *Client) TriggerHostBootstrap(params *TriggerHostBootstrapParams, opts ...ClientOption) (*TriggerHostBootstrapOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -891,7 +891,7 @@ func (a *Client) TriggerHostBootstrap(params *TriggerHostBootstrapParams, opts .
 /*
 TriggerInventoryRefresh refreshes the inventory
 
-Dispatches an on-host probe per executor host and returns as soon as the refresh is accepted. Takes tens of seconds, unlike /v1/om/topology/runs. Pass node_ids to refresh only those hosts; 409 when another refresh already holds one of them.
+Dispatches an on-host probe to every host with a usable executor, or only to node_ids, returning once accepted; 409 if another refresh holds one of them.
 */
 func (a *Client) TriggerInventoryRefresh(params *TriggerInventoryRefreshParams, opts ...ClientOption) (*TriggerInventoryRefreshOK, error) {
 	// NOTE: parameters are not validated before sending
@@ -979,7 +979,7 @@ func (a *Client) TriggerTopologyCollection(params *TriggerTopologyCollectionPara
 /*
 UpdateInventoryConfig changes the inventory configuration
 
-Applies a batch of configuration changes atomically: one invalid field rejects the whole batch and writes nothing. Only runtime-changeable fields are accepted.
+Applies a batch of runtime-changeable configuration fields atomically, so one invalid field rejects the whole batch.
 */
 func (a *Client) UpdateInventoryConfig(params *UpdateInventoryConfigParams, opts ...ClientOption) (*UpdateInventoryConfigOK, error) {
 	// NOTE: parameters are not validated before sending
