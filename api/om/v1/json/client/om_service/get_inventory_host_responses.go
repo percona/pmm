@@ -604,6 +604,10 @@ type GetInventoryHostOKBodyHost struct {
 	// or PMM could not read the supported releases; automation_blocked_reasons says which.
 	SupportedMongodbVersions []string `json:"supported_mongodb_versions"`
 
+	// True while a managed cluster on this node is being uninstalled, so the node reads as
+	// uninstalling for the whole teardown even after its service is forgotten.
+	Uninstalling bool `json:"uninstalling,omitempty"`
+
 	// executor
 	Executor *GetInventoryHostOKBodyHostExecutor `json:"executor,omitempty"`
 

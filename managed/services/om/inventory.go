@@ -107,9 +107,17 @@ func (s *Service) ListInventoryHosts(ctx context.Context, req *omv1.ListInventor
 	if err != nil {
 		return nil, err
 	}
+	liveServiceIDs, err := s.liveMongoDBServiceIDs()
+	if err != nil {
+		return nil, err
+	}
+	removingNodes, err := s.removingClusterNodes()
+	if err != nil {
+		return nil, err
+	}
 	response := &omv1.ListInventoryHostsResponse{Hosts: make([]*omv1.InventoryHost, 0, len(hosts))}
 	for _, host := range hosts {
-		proto := inventoryHostToProto(host, connectedNodes[host.NodeID], serverNodes[host.NodeID], support, serviceClusters)
+		proto := inventoryHostToProto(host, connectedNodes[host.NodeID], serverNodes[host.NodeID], support, serviceClusters, liveServiceIDs, removingNodes)
 		if req.AutomationEligible != nil && proto.AutomationEligible != req.GetAutomationEligible() {
 			continue
 		}
@@ -167,6 +175,52 @@ func (s *Service) serviceClusters() (map[string]models.ServiceCluster, error) {
 	return clusters, nil
 }
 
+// removingClusterNodes is the set of node IDs whose managed cluster is being uninstalled, so a node reads
+// as uninstalling for the whole teardown even after its service is forgotten.
+func (s *Service) removingClusterNodes() (map[string]bool, error) {
+	if s.db == nil {
+		return map[string]bool{}, nil
+	}
+	nodes, err := models.NodeIDsInRemovingClusters(s.db.Querier)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to find nodes being uninstalled: %s", err)
+	}
+	return nodes, nil
+}
+
+// liveMongoDBServiceIDs is the set of MongoDB services PMM still registers, the authoritative answer to
+// whether a node is occupied that an install decision reads instead of the estate PMM's own copy lags.
+func (s *Service) liveMongoDBServiceIDs() (map[string]bool, error) {
+	if s.db == nil {
+		//nolint:nilnil // absent store: nil tells liveServices to leave the estate untouched
+		return nil, nil
+	}
+	services, err := models.FindServices(s.db.Querier, models.ServiceFilters{ServiceType: new(models.MongoDBServiceType)})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list MongoDB services: %s", err)
+	}
+	ids := make(map[string]bool, len(services))
+	for _, service := range services {
+		ids[service.ServiceID] = true
+	}
+	return ids, nil
+}
+
+// liveServices drops the estate services PMM no longer registers, so a sweep that re-added a just-removed
+// service does not make the host read as occupied before the sweep reconciles the estate.
+func liveServices(services []extensionsService, live map[string]bool) []extensionsService {
+	if live == nil {
+		return services
+	}
+	kept := make([]extensionsService, 0, len(services))
+	for _, service := range services {
+		if live[service.ServiceID] {
+			kept = append(kept, service)
+		}
+	}
+	return kept
+}
+
 // GetInventoryHost returns one host.
 func (s *Service) GetInventoryHost(ctx context.Context, req *omv1.GetInventoryHostRequest) (*omv1.GetInventoryHostResponse, error) {
 	probe, err := s.inventoryProbe()
@@ -195,8 +249,16 @@ func (s *Service) GetInventoryHost(ctx context.Context, req *omv1.GetInventoryHo
 	if err != nil {
 		return nil, err
 	}
+	liveServiceIDs, err := s.liveMongoDBServiceIDs()
+	if err != nil {
+		return nil, err
+	}
+	removingNodes, err := s.removingClusterNodes()
+	if err != nil {
+		return nil, err
+	}
 	return &omv1.GetInventoryHostResponse{
-		Host: inventoryHostToProto(host, connectedNodes[host.NodeID], serverNodes[host.NodeID], support, serviceClusters),
+		Host: inventoryHostToProto(host, connectedNodes[host.NodeID], serverNodes[host.NodeID], support, serviceClusters, liveServiceIDs, removingNodes),
 	}, nil
 }
 
@@ -580,9 +642,14 @@ func (s *Service) refuseNodesThatAreNotTargets(nodeIDs []string, hosts []extensi
 	if err != nil {
 		return err
 	}
+	liveServiceIDs, err := s.liveMongoDBServiceIDs()
+	if err != nil {
+		return err
+	}
 
 	blocked := make([]string, 0, len(hosts))
 	for i, host := range hosts {
+		host.Services = liveServices(host.Services, liveServiceIDs)
 		reasons := hostNotATargetReasons(serverNodes[nodeIDs[i]], host)
 		if len(reasons) == 0 {
 			continue
@@ -843,6 +910,34 @@ func (s *Service) triggerScopedInventoryRefresh(ctx context.Context, nodeIDs []s
 	s.markRefreshed(due, time.Now())
 }
 
+// nudgeInventory resyncs the estate and re-probes the given nodes, so a just-deregistered service leaves
+// om_inventory without waiting for the periodic sweep. Best-effort: both triggers are themselves debounced.
+func (s *Service) nudgeInventory(ctx context.Context, nodeIDs []string) {
+	s.triggerInventorySync(ctx)
+	if len(nodeIDs) > 0 {
+		s.triggerScopedInventoryRefresh(ctx, nodeIDs)
+	}
+}
+
+// SettleRemovedNodes refreshes each node's pmm-agent so it stops an exporter the operation removed, then
+// re-probes the nodes so the inventory reflects the teardown without waiting for a sweep. Best-effort.
+func (s *Service) SettleRemovedNodes(ctx context.Context, nodeIDs []string) {
+	ctx = asService(ctx)
+	if s.stateUpdater != nil {
+		for _, nodeID := range nodeIDs {
+			agents, err := models.FindPMMAgentsRunningOnNode(s.db.Querier, nodeID)
+			if err != nil {
+				s.l.Warnf("failed to find a pmm-agent on node %s to settle after uninstall: %s", nodeID, err)
+				continue
+			}
+			for _, agent := range agents {
+				s.stateUpdater.RequestStateUpdate(ctx, agent.AgentID)
+			}
+		}
+	}
+	s.nudgeInventory(ctx, nodeIDs)
+}
+
 func (s *Service) refreshDue(nodeIDs []string, now time.Time) []string {
 	s.refreshRequestedMu.Lock()
 	defer s.refreshRequestedMu.Unlock()
@@ -916,7 +1011,7 @@ func (s *Service) GetBootstrapRun(ctx context.Context, req *omv1.GetBootstrapRun
 	}
 
 	environment, cluster := s.bootstrapRunConfigLabels(run.ID)
-	return bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), environment, cluster), nil
+	return bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), s.bootstrapRunRegistered(run.ID), environment, cluster), nil
 }
 
 // CancelBootstrapRun asks PMM Extensions to flag a run for cancellation and, best-effort, stop its
@@ -934,7 +1029,7 @@ func (s *Service) CancelBootstrapRun(ctx context.Context, req *omv1.CancelBootst
 
 	environment, cluster := s.bootstrapRunConfigLabels(run.ID)
 	return &omv1.CancelBootstrapRunResponse{
-		Run: bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), environment, cluster),
+		Run: bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), s.bootstrapRunRegistered(run.ID), environment, cluster),
 	}, nil
 }
 
@@ -967,9 +1062,25 @@ func (s *Service) ListBootstrapRuns(ctx context.Context, req *omv1.ListBootstrap
 	proto := make([]*omv1.GetBootstrapRunResponse, 0, len(runs))
 	for i := range runs {
 		environment, cluster := s.bootstrapRunConfigLabels(runs[i].ID)
-		proto = append(proto, bootstrapRunToProto(&runs[i], hostsByExecutor, environment, cluster))
+		proto = append(proto, bootstrapRunToProto(&runs[i], hostsByExecutor, s.bootstrapRunRegistered(runs[i].ID), environment, cluster))
 	}
 	return &omv1.ListBootstrapRunsResponse{Runs: proto}, nil
+}
+
+// bootstrapRunRegistered reports whether PMM has registered every host of the run. A missing config row means
+// the run was never registered, as MarkOmBootstrapRunRegistered is what creates it.
+func (s *Service) bootstrapRunRegistered(runID string) bool {
+	if s.db == nil {
+		return false
+	}
+	config, err := models.FindOmBootstrapRunConfigByRunID(s.db.Querier, runID)
+	if err != nil {
+		if !errors.Is(err, models.ErrNotFound) {
+			s.l.Warnf("bootstrap run %s: failed to load whether it is registered: %s", runID, err)
+		}
+		return false
+	}
+	return config.RegisteredAt != nil
 }
 
 func (s *Service) bootstrapRunConfigLabels(runID string) (string, string) {
@@ -1005,23 +1116,28 @@ func (s *Service) confirmMonitoringLookup(ctx context.Context, statuses ...strin
 // has noticed the registered service. It is appended to finalize_steps so it renders wherever steps do.
 const confirmMonitoringStepName = "confirm_monitoring"
 
-func confirmMonitoringStep(runStatus, executorHost string, hostsByExecutor map[string]extensionsHost) *omv1.BootstrapStep {
+// A registered run was confirmed once, before PMM marked it registered (see completeSucceededRun), so it stays
+// confirmed. Checking the live inventory instead would make it pending again as soon as the service is removed
+// by an uninstall, and the run would keep its node busy ("Installing") for good.
+func confirmMonitoringStep(runStatus, executorHost string, registered bool, hostsByExecutor map[string]extensionsHost) *omv1.BootstrapStep {
 	stepStatus := bootstrapStepPending
 	if runStatus == bootstrapRunSucceeded {
 		stepStatus = bootstrapStepRunning
-		if host, ok := hostsByExecutor[executorHost]; ok && len(host.Services) > 0 {
+		if registered {
+			stepStatus = bootstrapStepSucceeded
+		} else if host, ok := hostsByExecutor[executorHost]; ok && len(host.Services) > 0 {
 			stepStatus = bootstrapStepSucceeded
 		}
 	}
 	return &omv1.BootstrapStep{Name: confirmMonitoringStepName, Status: stepStatus}
 }
 
-func bootstrapRunToProto(run *extensionsBootstrapRun, hostsByExecutor map[string]extensionsHost, environment, cluster string) *omv1.GetBootstrapRunResponse {
+func bootstrapRunToProto(run *extensionsBootstrapRun, hostsByExecutor map[string]extensionsHost, registered bool, environment, cluster string) *omv1.GetBootstrapRunResponse {
 	hosts := make([]*omv1.BootstrapHost, 0, len(run.Hosts))
 	for _, host := range run.Hosts {
 		finalizeSteps := bootstrapStepsToProto(host.FinalizeSteps)
 		finalizeSteps = append(finalizeSteps,
-			confirmMonitoringStep(run.Status, host.Host, hostsByExecutor))
+			confirmMonitoringStep(run.Status, host.Host, registered, hostsByExecutor))
 		hosts = append(hosts, &omv1.BootstrapHost{
 			Host:          host.Host,
 			Steps:         bootstrapStepsToProto(host.Steps),
@@ -1188,7 +1304,10 @@ func inventoryHostToProto(
 	isPMMServer bool,
 	support installSupport,
 	serviceClusters map[string]models.ServiceCluster,
+	liveServiceIDs map[string]bool,
+	removingNodes map[string]bool,
 ) *omv1.InventoryHost {
+	host.Services = liveServices(host.Services, liveServiceIDs)
 	executor := executorToProto(host.Observed)
 	eligible, reasons, byDesign := automationEligibility(executor, pmmAgentConnected, isPMMServer, host, support)
 	out := &omv1.InventoryHost{
@@ -1209,6 +1328,7 @@ func inventoryHostToProto(
 		AutomationBlockedByDesign: byDesign,
 		IsPmmServerNode:           isPMMServer,
 		SupportedMongodbVersions:  support.release(host.Observed).versions,
+		Uninstalling:              removingNodes[host.NodeID],
 	}
 	for _, service := range host.Services {
 		out.Services = append(out.Services, inventoryServiceToProto(service, serviceClusters))
