@@ -485,6 +485,12 @@ export interface OmInventoryService {
   cluster_origin?: OmClusterOrigin | null;
   /** The owning cluster's kind. Unset when `om_cluster_id` is. */
   cluster_kind?: OmManagedClusterKind | null;
+  /**
+   * The owning cluster's status. Unset when `om_cluster_id` is. The node view offers Release
+   * only on a `managed` cluster and Import only on a `monitored` one, so it never offers what
+   * the backend would refuse.
+   */
+  cluster_status?: OmManagedClusterStatus | null;
 }
 
 /** How a managed cluster came to be: PMM installed it, or PMM adopted an existing one. */
@@ -495,6 +501,15 @@ export type OmClusterOrigin = 'installed' | 'imported';
  * observational snapshot's derivation; this is the managed record's own `kind`.
  */
 export type OmManagedClusterKind = 'replica_set' | 'sharded';
+
+/** A managed cluster's lifecycle status, as the managed record's own `status`. */
+export type OmManagedClusterStatus =
+  | 'installing'
+  | 'importing'
+  | 'monitored'
+  | 'managed'
+  | 'removing'
+  | 'removed';
 
 /**
  * One host OM keeps a row for, whether or not a database runs on it.
@@ -985,4 +1000,82 @@ export interface OmUninstallReport {
 /** A checking uninstall operation, from `POST /v1/om/clusters/{id}:uninstall`. */
 export interface OmTriggerUninstallResponse {
   operation_id: string;
+}
+
+/** A checking release operation, from `POST /v1/om/clusters/{id}:release`. */
+export interface OmTriggerReleaseResponse {
+  operation_id: string;
+}
+
+/**
+ * What the import wizard sends to adopt a replica set, to `POST /v1/om/clusters:import`.
+ *
+ * The admin credentials are for the route that has PMM create the automation user itself; leaving
+ * `admin_username` empty is the show-a-command route, where the operator runs createUser and PMM
+ * verifies it. The passwords and TLS client key are sent only here, never read back.
+ */
+export interface OmTriggerImportRequest {
+  seed_service_id: string;
+  admin_username?: string;
+  admin_password?: string;
+  auth_source?: string;
+  mechanism?: string;
+  tls_ca?: string;
+  tls_client?: string;
+  project_id?: string;
+}
+
+/**
+ * One project a managed cluster can be placed in, from `GET /v1/om/projects`.
+ *
+ * Served by the projects API; when that API is not present the import wizard falls back to the default
+ * project and sends no project id.
+ */
+export interface OmProject {
+  id: string;
+  name: string;
+  /** The project a cluster lands in when none is chosen. */
+  is_default?: boolean | null;
+}
+
+/** A checking import operation, from `POST /v1/om/clusters:import`. */
+export interface OmTriggerImportResponse {
+  operation_id: string;
+  /**
+   * The mongosh createUser command to run, for the show-a-command route. Carries the automation user's
+   * generated password, so it is returned only here; unset for the admin-credential route.
+   */
+  show_command?: string | null;
+}
+
+/** One member in an import review report, from `GET /v1/om/operations/{id}/importReport`. */
+export interface OmImportReportMember {
+  member_id: string;
+  host: string;
+  rs_member_id: number;
+  /** An arbiter, which PMM reads without a credential and creates no user on. */
+  is_arbiter: boolean;
+  /** Whether PMM already monitors this member, as a resolved node and service. */
+  monitored: boolean;
+  node_id?: string | null;
+  service_id?: string | null;
+}
+
+/**
+ * An import operation's review report, from `GET /v1/om/operations/{id}/importReport`.
+ *
+ * The replica set PMM discovered and will adopt, redacted of the operation's params and credentials.
+ */
+export interface OmImportReport {
+  operation_id: string;
+  cluster_id?: string | null;
+  replica_set_name: string;
+  /** How PMM creates its automation user: `admin_creds` or `show_command`. */
+  route: string;
+  /** Whether PMM creates the record (`imported`) or adopts a monitored one (`installed`). */
+  origin: string;
+  report_digest?: string | null;
+  /** Whether the replica set is ready and the import can be confirmed. */
+  ready: boolean;
+  members: OmImportReportMember[];
 }
