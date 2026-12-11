@@ -11,14 +11,25 @@ import { Sidebar } from './Sidebar';
 const StatefulNavigation = ({
   initialOpen,
   navTree,
+  starred,
 }: {
   initialOpen: boolean;
   navTree: NavItem[];
+  starred?: NavItem[];
 }) => {
   const [navOpen, setNavOpen] = useState(initialOpen);
 
   return (
-    <NavigationContext.Provider value={{ navTree, navOpen, setNavOpen }}>
+    <NavigationContext.Provider
+      value={{
+        navTree,
+        starred,
+        reorderStarred: vi.fn(),
+        removeStarred: vi.fn(),
+        navOpen,
+        setNavOpen,
+      }}
+    >
       <Sidebar />
       {/* Where Grafana takes the logo's /graph/ link. */}
       <Link to="/graph/d/pmm-home/home-dashboard">Home dashboard</Link>
@@ -31,12 +42,17 @@ const StatefulNavigation = ({
 const renderSidebar = (
   navOpen: boolean,
   navTree: NavItem[] = [],
-  initialEntries = ['/']
+  initialEntries = ['/'],
+  starred?: NavItem[]
 ) =>
   render(
     <TestWrapper routerProps={{ initialEntries }}>
       {wrapWithQueryProvider(
-        <StatefulNavigation initialOpen={navOpen} navTree={navTree} />
+        <StatefulNavigation
+          initialOpen={navOpen}
+          navTree={navTree}
+          starred={starred}
+        />
       )}
     </TestWrapper>
   );
@@ -95,6 +111,65 @@ describe('Sidebar', () => {
     fireEvent.click(screen.getByRole('link', { name: link }));
 
     expect(entry).not.toHaveClass('Mui-selected');
+  });
+
+  it('lists the starred dashboards above the other sections', () => {
+    renderSidebar(
+      true,
+      [{ id: 'section-browse', type: 'menu-section', text: 'Browse' }],
+      ['/'],
+      [
+        {
+          id: 'starred-dashboard-abc',
+          text: 'Starred one',
+          url: '/graph/d/abc',
+        },
+      ]
+    );
+
+    const sections = screen
+      .getAllByText(/^(Starred|Browse)$/)
+      .map((heading) => heading.textContent);
+
+    expect(sections).toEqual(['Starred', 'Browse']);
+    expect(
+      screen.getByRole('link', { name: 'Starred one' })
+    ).toBeInTheDocument();
+  });
+
+  it('highlights a starred dashboard in Starred alone, whatever its slug or query', () => {
+    renderSidebar(
+      true,
+      [
+        {
+          id: 'mysql',
+          text: 'MySQL',
+          children: [
+            {
+              id: 'mysql-summary',
+              text: 'Summary',
+              url: '/graph/d/abc/summary',
+            },
+          ],
+        },
+      ],
+      ['/graph/d/abc/another-slug?orgId=1'],
+      [
+        {
+          id: 'starred-dashboard-abc',
+          text: 'Starred one',
+          url: '/graph/d/abc/summary',
+        },
+      ]
+    );
+
+    expect(screen.getByRole('link', { name: 'Starred one' })).toHaveClass(
+      'Mui-selected'
+    );
+    expect(screen.getByTestId('navitem-mysql-summary')).not.toHaveClass(
+      'Mui-selected'
+    );
+    expect(screen.getByTestId('navitem-mysql')).not.toHaveClass('Mui-selected');
   });
 
   it('keeps the highlight on a page with no entry outside dashboards', () => {

@@ -2,12 +2,12 @@ import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
+import visuallyHidden from '@mui/utils/visuallyHidden';
 import type { FC } from 'react';
 import {
   PREVIEW_CHIP_LABEL,
   PREVIEW_LEVEL_TOOLTIP,
 } from './PreviewChip.constants';
-import { visuallyHidden } from './PreviewChip.styles';
 import type { PreviewChipProps } from './PreviewChip.types';
 
 const PreviewChip: FC<PreviewChipProps> = ({ level }) => (

@@ -18,6 +18,9 @@
   },
   "dependencies": {
     "@date-fns/tz": "^1.4.1",
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "@emotion/react": "^11.11.4",
     "@emotion/styled": "^11.11.5",
     "@fontsource/poppins": "^5.0.15",
@@ -26,6 +29,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@mui/icons-material": "^7.3.7",
     "@mui/material": "^7.3.7",
+    "@mui/utils": "^7.3.7",
     "@mui/x-date-pickers": "^7.5.0",
     "@percona/peak-ui": "workspace:*",
     "@pmm-extensions/api": "workspace:*",

@@ -39,6 +39,9 @@ const SidebarNavItem: FC<NavItemProps> = ({
   level = 0,
   onClick,
   inFlyout,
+  trailingControl,
+  disableLink,
+  rowProps,
 }) => {
   const hasActiveChild = useMemo(
     () => hasChildMatch(item, activeItem),
@@ -118,7 +121,12 @@ const SidebarNavItem: FC<NavItemProps> = ({
     }
   };
 
-  const handleItemClick = () => {
+  const handleItemClick = (event?: MouseEvent) => {
+    if (disableLink) {
+      event?.preventDefault();
+      return;
+    }
+
     if (linkProps.onClick) {
       linkProps.onClick();
     }
@@ -259,6 +267,9 @@ const SidebarNavItem: FC<NavItemProps> = ({
           <ListItemText primary={item.text} sx={styles.sectionHeading} />
         </Box>
         <Box sx={styles.sectionLine} aria-hidden />
+        {trailingControl && drawerOpen && (
+          <Box sx={styles.sectionControl}>{trailingControl}</Box>
+        )}
       </ListItem>
     );
   }
@@ -287,6 +298,7 @@ const SidebarNavItem: FC<NavItemProps> = ({
 
   return (
     <ListItem
+      {...rowProps}
       disablePadding
       data-testid={dataTestid + '-list-item'}
       data-item-id={item.id}
@@ -308,12 +320,15 @@ const SidebarNavItem: FC<NavItemProps> = ({
             styles.itemEnd,
             level === 0 && styles.navItemRoot,
             level > 0 && !!item.icon && styles.childIcon,
-            !!item.action && styles.navItemWithButton,
+            (!!item.action || !!trailingControl) && styles.navItemWithButton,
+            !!disableLink && styles.disabledLink,
           ]}
           {...(linkProps as Omit<typeof linkProps, 'component'> & {
             component?: React.ElementType;
           })}
           onClick={handleItemClick}
+          tabIndex={disableLink ? -1 : undefined}
+          aria-disabled={disableLink || undefined}
           data-testid={dataTestid}
           data-navlevel={level}
         />
@@ -325,6 +340,9 @@ const SidebarNavItem: FC<NavItemProps> = ({
           sx={inFlyout ? styles.flyoutAction : styles.itemAction}
           onClick={onClick}
         />
+      )}
+      {trailingControl && drawerOpen && (
+        <Box sx={styles.itemAction}>{trailingControl}</Box>
       )}
     </ListItem>
   );

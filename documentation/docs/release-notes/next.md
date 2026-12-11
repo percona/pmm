@@ -31,10 +31,15 @@ As before, you see only the entries that your role and PMM settings allow. [Find
 ## 📈 Improvements
 
 - [PMM-15909](https://perconadev.atlassian.net/browse/PMM-15909): The main menu is now shorter and grouped into sections, and some entries have moved. [Find out where they are now](#shorter-main-menu-grouped-by-task).
+- [PMM-16064](https://perconadev.atlassian.net/browse/PMM-16064): The dashboards that you star now appear in **Starred** at the top of the main menu, in the order that you choose. PMM saves the order with your user account, so it follows you to any browser. You can also unstar a dashboard from there. [Reorder or unstar your starred dashboards](../reference/ui/ui_components.md#starred-dashboards).
 
 ## ✅ Fixed issues
 
 ## 🔶 Known issues
+
+### Dashboard star stays filled after you unstar the open dashboard ([PMM-16064](https://perconadev.atlassian.net/browse/PMM-16064))
+
+If you unstar the open dashboard from **Starred** in the main menu, the star in the dashboard header stays filled until you reload the page. To star the dashboard again without a reload, click that star twice.
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 

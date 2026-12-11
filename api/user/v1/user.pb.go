@@ -16,6 +16,8 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
+
+	common "github.com/percona/pmm/api/common"
 )
 
 const (
@@ -74,9 +76,11 @@ type GetUserResponse struct {
 	// Timestamp of last snooze
 	SnoozedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=snoozed_at,json=snoozedAt,proto3" json:"snoozed_at,omitempty"`
 	// Number of times the update was snoozed
-	SnoozeCount   uint32 `protobuf:"varint,7,opt,name=snooze_count,json=snoozeCount,proto3" json:"snooze_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SnoozeCount uint32 `protobuf:"varint,7,opt,name=snooze_count,json=snoozeCount,proto3" json:"snooze_count,omitempty"`
+	// UIDs of the starred dashboards, in the order the sidebar lists them
+	StarredDashboardsOrder []string `protobuf:"bytes,8,rep,name=starred_dashboards_order,json=starredDashboardsOrder,proto3" json:"starred_dashboards_order,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *GetUserResponse) Reset() {
@@ -151,6 +155,13 @@ func (x *GetUserResponse) GetSnoozeCount() uint32 {
 	return 0
 }
 
+func (x *GetUserResponse) GetStarredDashboardsOrder() []string {
+	if x != nil {
+		return x.StarredDashboardsOrder
+	}
+	return nil
+}
+
 type UpdateUserRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Product Tour
@@ -159,8 +170,11 @@ type UpdateUserRequest struct {
 	AlertingTourCompleted *bool `protobuf:"varint,3,opt,name=alerting_tour_completed,json=alertingTourCompleted,proto3,oneof" json:"alerting_tour_completed,omitempty"`
 	// Snooze update alert for a PMM version
 	SnoozedPmmVersion *string `protobuf:"bytes,4,opt,name=snoozed_pmm_version,json=snoozedPmmVersion,proto3,oneof" json:"snoozed_pmm_version,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Replace the order of the starred dashboards with these UIDs.
+	// An empty list clears it.
+	StarredDashboardsOrder *common.StringArray `protobuf:"bytes,6,opt,name=starred_dashboards_order,json=starredDashboardsOrder,proto3,oneof" json:"starred_dashboards_order,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *UpdateUserRequest) Reset() {
@@ -214,6 +228,13 @@ func (x *UpdateUserRequest) GetSnoozedPmmVersion() string {
 	return ""
 }
 
+func (x *UpdateUserRequest) GetStarredDashboardsOrder() *common.StringArray {
+	if x != nil {
+		return x.StarredDashboardsOrder
+	}
+	return nil
+}
+
 type UpdateUserResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// User ID
@@ -227,9 +248,11 @@ type UpdateUserResponse struct {
 	// Timestamp of last snooze
 	SnoozedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=snoozed_at,json=snoozedAt,proto3" json:"snoozed_at,omitempty"`
 	// Number of times the update was snoozed
-	SnoozeCount   uint32 `protobuf:"varint,7,opt,name=snooze_count,json=snoozeCount,proto3" json:"snooze_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SnoozeCount uint32 `protobuf:"varint,7,opt,name=snooze_count,json=snoozeCount,proto3" json:"snooze_count,omitempty"`
+	// UIDs of the starred dashboards, in the order the sidebar lists them
+	StarredDashboardsOrder []string `protobuf:"bytes,8,rep,name=starred_dashboards_order,json=starredDashboardsOrder,proto3" json:"starred_dashboards_order,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *UpdateUserResponse) Reset() {
@@ -302,6 +325,13 @@ func (x *UpdateUserResponse) GetSnoozeCount() uint32 {
 		return x.SnoozeCount
 	}
 	return 0
+}
+
+func (x *UpdateUserResponse) GetStarredDashboardsOrder() []string {
+	if x != nil {
+		return x.StarredDashboardsOrder
+	}
+	return nil
 }
 
 type ListUsersRequest struct {
@@ -441,8 +471,8 @@ var File_user_v1_user_proto protoreflect.FileDescriptor
 
 const file_user_v1_user_proto_rawDesc = "" +
 	"\n" +
-	"\x12user/v1/user.proto\x12\auser.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\"\x10\n" +
-	"\x0eGetUserRequest\"\xac\x02\n" +
+	"\x12user/v1/user.proto\x12\auser.v1\x1a\x13common/common.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a.protoc-gen-openapiv2/options/annotations.proto\"\x10\n" +
+	"\x0eGetUserRequest\"\xe6\x02\n" +
 	"\x0fGetUserResponse\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\rR\x06userId\x124\n" +
 	"\x16product_tour_completed\x18\x02 \x01(\bR\x14productTourCompleted\x126\n" +
@@ -450,14 +480,17 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x13snoozed_pmm_version\x18\x04 \x01(\tR\x11snoozedPmmVersion\x129\n" +
 	"\n" +
 	"snoozed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tsnoozedAt\x12!\n" +
-	"\fsnooze_count\x18\a \x01(\rR\vsnoozeCountJ\x04\b\x05\x10\x06\"\x95\x02\n" +
+	"\fsnooze_count\x18\a \x01(\rR\vsnoozeCount\x128\n" +
+	"\x18starred_dashboards_order\x18\b \x03(\tR\x16starredDashboardsOrderJ\x04\b\x05\x10\x06\"\x86\x03\n" +
 	"\x11UpdateUserRequest\x129\n" +
 	"\x16product_tour_completed\x18\x02 \x01(\bH\x00R\x14productTourCompleted\x88\x01\x01\x12;\n" +
 	"\x17alerting_tour_completed\x18\x03 \x01(\bH\x01R\x15alertingTourCompleted\x88\x01\x01\x123\n" +
-	"\x13snoozed_pmm_version\x18\x04 \x01(\tH\x02R\x11snoozedPmmVersion\x88\x01\x01B\x19\n" +
+	"\x13snoozed_pmm_version\x18\x04 \x01(\tH\x02R\x11snoozedPmmVersion\x88\x01\x01\x12R\n" +
+	"\x18starred_dashboards_order\x18\x06 \x01(\v2\x13.common.StringArrayH\x03R\x16starredDashboardsOrder\x88\x01\x01B\x19\n" +
 	"\x17_product_tour_completedB\x1a\n" +
 	"\x18_alerting_tour_completedB\x16\n" +
-	"\x14_snoozed_pmm_versionJ\x04\b\x05\x10\x06\"\xaf\x02\n" +
+	"\x14_snoozed_pmm_versionB\x1b\n" +
+	"\x19_starred_dashboards_orderJ\x04\b\x05\x10\x06\"\xe9\x02\n" +
 	"\x12UpdateUserResponse\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\rR\x06userId\x124\n" +
 	"\x16product_tour_completed\x18\x02 \x01(\bR\x14productTourCompleted\x126\n" +
@@ -465,7 +498,8 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x13snoozed_pmm_version\x18\x04 \x01(\tR\x11snoozedPmmVersion\x129\n" +
 	"\n" +
 	"snoozed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tsnoozedAt\x12!\n" +
-	"\fsnooze_count\x18\a \x01(\rR\vsnoozeCountJ\x04\b\x05\x10\x06\"\x12\n" +
+	"\fsnooze_count\x18\a \x01(\rR\vsnoozeCount\x128\n" +
+	"\x18starred_dashboards_order\x18\b \x03(\tR\x16starredDashboardsOrderJ\x04\b\x05\x10\x06\"\x12\n" +
 	"\x10ListUsersRequest\"\x92\x01\n" +
 	"\x11ListUsersResponse\x12;\n" +
 	"\x05users\x18\x01 \x03(\v2%.user.v1.ListUsersResponse.UserDetailR\x05users\x1a@\n" +
@@ -505,24 +539,26 @@ var (
 		(*ListUsersResponse)(nil),            // 5: user.v1.ListUsersResponse
 		(*ListUsersResponse_UserDetail)(nil), // 6: user.v1.ListUsersResponse.UserDetail
 		(*timestamppb.Timestamp)(nil),        // 7: google.protobuf.Timestamp
+		(*common.StringArray)(nil),           // 8: common.StringArray
 	}
 )
 
 var file_user_v1_user_proto_depIdxs = []int32{
 	7, // 0: user.v1.GetUserResponse.snoozed_at:type_name -> google.protobuf.Timestamp
-	7, // 1: user.v1.UpdateUserResponse.snoozed_at:type_name -> google.protobuf.Timestamp
-	6, // 2: user.v1.ListUsersResponse.users:type_name -> user.v1.ListUsersResponse.UserDetail
-	0, // 3: user.v1.UserService.GetUser:input_type -> user.v1.GetUserRequest
-	2, // 4: user.v1.UserService.UpdateUser:input_type -> user.v1.UpdateUserRequest
-	4, // 5: user.v1.UserService.ListUsers:input_type -> user.v1.ListUsersRequest
-	1, // 6: user.v1.UserService.GetUser:output_type -> user.v1.GetUserResponse
-	3, // 7: user.v1.UserService.UpdateUser:output_type -> user.v1.UpdateUserResponse
-	5, // 8: user.v1.UserService.ListUsers:output_type -> user.v1.ListUsersResponse
-	6, // [6:9] is the sub-list for method output_type
-	3, // [3:6] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	8, // 1: user.v1.UpdateUserRequest.starred_dashboards_order:type_name -> common.StringArray
+	7, // 2: user.v1.UpdateUserResponse.snoozed_at:type_name -> google.protobuf.Timestamp
+	6, // 3: user.v1.ListUsersResponse.users:type_name -> user.v1.ListUsersResponse.UserDetail
+	0, // 4: user.v1.UserService.GetUser:input_type -> user.v1.GetUserRequest
+	2, // 5: user.v1.UserService.UpdateUser:input_type -> user.v1.UpdateUserRequest
+	4, // 6: user.v1.UserService.ListUsers:input_type -> user.v1.ListUsersRequest
+	1, // 7: user.v1.UserService.GetUser:output_type -> user.v1.GetUserResponse
+	3, // 8: user.v1.UserService.UpdateUser:output_type -> user.v1.UpdateUserResponse
+	5, // 9: user.v1.UserService.ListUsers:output_type -> user.v1.ListUsersResponse
+	7, // [7:10] is the sub-list for method output_type
+	4, // [4:7] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_user_v1_user_proto_init() }

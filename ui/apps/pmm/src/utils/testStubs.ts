@@ -37,6 +37,7 @@ export const TEST_USER_ADMIN: User = {
     snoozedAt: null,
     snoozeCount: 0,
     snoozedPmmVersion: '',
+    starredDashboardsOrder: [],
   },
 };
 

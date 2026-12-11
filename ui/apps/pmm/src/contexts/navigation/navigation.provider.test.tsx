@@ -28,6 +28,10 @@ import {
 } from './navigation.constants';
 
 const serviceTypes = vi.hoisted(() => ({ current: [] as string[] }));
+const { saveOrder, unstar } = vi.hoisted(() => ({
+  saveOrder: vi.fn(),
+  unstar: vi.fn(),
+}));
 
 vi.mock('hooks/api/useServices', () => ({
   useServiceTypes: () => ({ data: { serviceTypes: serviceTypes.current } }),
@@ -39,6 +43,17 @@ vi.mock('hooks/api/useFolders', () => ({
 
 vi.mock('hooks/api/useHA', () => ({
   useHaInfo: () => ({ data: { enabled: false, nodes: [] } }),
+}));
+
+// Answers even when disabled, as a query cached before signing out would.
+vi.mock('hooks/api/useStarredDashboards', () => ({
+  useOrderedStarredDashboards: () => ({
+    dashboards: [
+      { uid: 'abc', title: 'Starred one', url: '/graph/d/abc/starred-one' },
+    ],
+    saveOrder,
+    unstar,
+  }),
 }));
 
 vi.mock('hooks/theme', () => ({
@@ -59,7 +74,7 @@ const ANONYMOUS_AUTH: AuthContextProps = {
   isAnonymous: true,
 };
 
-const renderNavTree = (
+const renderNavigation = (
   user: User | null = TEST_USER_ADMIN,
   authContext?: AuthContextProps
 ) => {
@@ -79,8 +94,11 @@ const renderNavTree = (
     ),
   });
 
-  return result.current.navTree.map((item) => item.id);
+  return result.current;
 };
+
+const renderNavTree = (...args: Parameters<typeof renderNavigation>) =>
+  renderNavigation(...args).navTree.map((item) => item.id);
 
 describe('NavigationProvider', () => {
   afterEach(() => {
@@ -107,6 +125,37 @@ describe('NavigationProvider', () => {
     expect(ids).toContain('mysql');
     expect(ids).not.toContain('mongo');
     expect(ids).toContain('system');
+  });
+
+  it('lists the dashboards a signed-in user starred, apart from the tree', () => {
+    const { navTree, starred } = renderNavigation();
+
+    expect(starred).toEqual([
+      expect.objectContaining({
+        id: 'starred-dashboard-abc',
+        text: 'Starred one',
+        url: '/graph/d/abc/starred-one',
+      }),
+    ]);
+    expect(navTree.map((item) => item.id)).not.toContain(
+      'starred-dashboard-abc'
+    );
+  });
+
+  it('saves a new order of the starred entries by their dashboard UIDs', () => {
+    const { reorderStarred } = renderNavigation();
+
+    reorderStarred(['starred-dashboard-pmm-home', 'starred-dashboard-abc']);
+
+    expect(saveOrder).toHaveBeenCalledExactlyOnceWith(['pmm-home', 'abc']);
+  });
+
+  it('unstars the dashboard behind a removed starred entry', () => {
+    const { removeStarred } = renderNavigation();
+
+    removeStarred('starred-dashboard-abc');
+
+    expect(unstar).toHaveBeenCalledExactlyOnceWith('abc');
   });
 
   it('follows the PMM Extensions app list', () => {
@@ -150,6 +199,10 @@ describe('NavigationProvider', () => {
           NAV_OS.id,
         ])
       );
+    });
+
+    it('has no starred dashboards, since only a signed-in user can star one', () => {
+      expect(renderNavigation(null, ANONYMOUS_AUTH).starred).toBeUndefined();
     });
 
     it('offers sign in and nothing that needs PMM APIs', () => {

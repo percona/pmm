@@ -66,8 +66,15 @@ export interface UserInfo {
   snoozedAt: string | null;
   snoozeCount: number;
   snoozedPmmVersion: string;
+  starredDashboardsOrder: string[];
 }
 
 export type UpdateUserInfoPayload = Partial<
-  Omit<UserInfo, 'userId' | 'snoozeCount' | 'snoozedAt'>
->;
+  Omit<
+    UserInfo,
+    'userId' | 'snoozeCount' | 'snoozedAt' | 'starredDashboardsOrder'
+  >
+> & {
+  // Replaces the saved order; an empty list clears it.
+  starredDashboardsOrder?: { values: string[] };
+};

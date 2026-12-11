@@ -14,6 +14,7 @@ import Box from '@mui/material/Box';
 import List from '@mui/material/List';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { SidebarScrollButton, useScrollEdges } from './scroll-button';
+import { StarredSection } from './starred-section';
 import { useTheme } from '@mui/material/styles';
 import { findActiveNavItem } from 'utils/navigation.utils';
 import { useLocation } from 'react-router-dom';
@@ -23,7 +24,14 @@ import { hiddenScrollbarMixin, scrollFadeMixin } from './drawer/Drawer.styles';
 const edgeMarker = { height: '1px', listStyle: 'none' };
 
 export const Sidebar: FC = () => {
-  const { navTree, navOpen, setNavOpen } = useNavigation();
+  const {
+    navTree,
+    starred,
+    reorderStarred,
+    removeStarred,
+    navOpen,
+    setNavOpen,
+  } = useNavigation();
   const [activeItem, setActiveItem] = useState<NavItemType>();
   const [animating, setAnimating] = useState(false);
   const location = useLocation();
@@ -73,7 +81,10 @@ export const Sidebar: FC = () => {
   };
 
   useEffect(() => {
-    const activeItem = findActiveNavItem(navTree, location.pathname);
+    // A starred dashboard is highlighted there rather than in its own menu.
+    const activeItem =
+      findActiveNavItem(starred ?? [], location.pathname) ??
+      findActiveNavItem(navTree, location.pathname);
 
     // Keeps the previous item without a match, except on a dashboard: one with
     // no entry (any home dashboard included) is no entry's page.
@@ -82,7 +93,7 @@ export const Sidebar: FC = () => {
     } else if (location.pathname.includes('/d/')) {
       setActiveItem(undefined);
     }
-  }, [navTree, location.pathname]);
+  }, [navTree, starred, location.pathname]);
 
   const handleNavItemClick = useCallback(() => {
     // autoclose sidebar when layout is narrow
@@ -141,6 +152,16 @@ export const Sidebar: FC = () => {
           ]}
         >
           <Box component="li" ref={startRef} aria-hidden sx={edgeMarker} />
+          {starred && (
+            <StarredSection
+              items={starred}
+              onReorder={reorderStarred}
+              onRemove={removeStarred}
+              activeItem={activeItem}
+              drawerOpen={navOpen}
+              onItemClick={handleNavItemClick}
+            />
+          )}
           {navTree.map(renderItem)}
           <Box component="li" ref={endRef} aria-hidden sx={edgeMarker} />
         </List>

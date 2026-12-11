@@ -1382,6 +1382,9 @@ var databaseSchema = [][]string{
 	131: {
 		`ALTER TABLE agents ADD COLUMN connection_id VARCHAR`,
 	},
+	132: {
+		`ALTER TABLE user_flags ADD COLUMN starred_dashboards_order VARCHAR[]`,
+	},
 }
 
 // ^^^ Avoid default values in schema definition. ^^^

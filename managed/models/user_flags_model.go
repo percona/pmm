@@ -18,6 +18,7 @@ package models
 import (
 	"time"
 
+	"github.com/lib/pq"
 	"gopkg.in/reform.v1"
 )
 
@@ -27,12 +28,13 @@ import (
 //
 //reform:user_flags
 type UserDetails struct {
-	ID                int        `reform:"id,pk"`
-	Tour              bool       `reform:"tour_done"`
-	AlertingTour      bool       `reform:"alerting_tour_done"`
-	SnoozedPMMVersion string     `reform:"snoozed_pmm_version"`
-	SnoozedAt         *time.Time `reform:"snoozed_at"`
-	SnoozeCount       int        `reform:"snooze_count"`
+	ID                     int            `reform:"id,pk"`
+	Tour                   bool           `reform:"tour_done"`
+	AlertingTour           bool           `reform:"alerting_tour_done"`
+	SnoozedPMMVersion      string         `reform:"snoozed_pmm_version"`
+	SnoozedAt              *time.Time     `reform:"snoozed_at"`
+	SnoozeCount            int            `reform:"snooze_count"`
+	StarredDashboardsOrder pq.StringArray `reform:"starred_dashboards_order"`
 
 	CreatedAt time.Time `reform:"created_at"`
 	UpdatedAt time.Time `reform:"updated_at"`

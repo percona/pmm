@@ -141,6 +141,20 @@ export const getStyles = (theme: Theme, drawerOpen: boolean, level: number) => {
       opacity: drawerOpen ? 0 : 1,
       transition: theme.transitions.create('opacity', drawerTiming),
     },
+    // Centred on the label's line rather than the whole row.
+    sectionControl: {
+      position: 'absolute',
+      top: theme.spacing(sectionPaddingTop),
+      bottom: theme.spacing(sectionPaddingBottom),
+      right: theme.spacing(itemEnd),
+      display: 'flex',
+      alignItems: 'center',
+      ...appearOnOpenMixin(theme),
+    },
+    // Takes the row's cursor, such as grab while a list is reordered.
+    disabledLink: {
+      cursor: 'inherit',
+    },
     sectionHeading: {
       m: 0,
       minHeight: 0,
