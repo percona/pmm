@@ -1,12 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { TEST_USER_ADMIN, TEST_USER_VIEWER } from 'utils/testStubs';
+import { LocationProbe } from 'utils/testUtils';
 import { TestWrapper } from 'utils/testWrapper';
 import { Inventory } from './Inventory';
-
-const LocationProbe = () => (
-  <span data-testid="location-probe">{useLocation().pathname}</span>
-);
 
 const renderInventory = (path: string, user = TEST_USER_ADMIN) =>
   render(

@@ -31,13 +31,25 @@ PMM can also tell you when your sharded cluster can't be reached at all: the new
 
 To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb-cluster-summary.md#operations-per-shard).
 
+### Create PMM Dump datasets in native PMM UI
+
+[**PMM Dump**](../troubleshoot/pmm_dump.md) now runs in native PMM UI, like [**Inventory**](3.11.0.md#inventory-page-now-in-native-pmm-ui) and [**Settings**](3.8.0.md#settings-page-now-in-native-pmm-ui), so preparing a dataset for Percona Support looks and works like the rest of PMM. Your PMM Dump bookmarks keep working.
+
+The datasets list shows each dataset's status, services and time window, and says why an action isn't available yet. The create form groups its options into sections, with the time range in your PMM time zone.
+
+![PMM Dump datasets list with Creating, Ready, encrypted and Failed datasets, and two rows selected for Download, Send to Support or Delete](../images/PMM_Dump_datasets.png){ .wn-shot }
+
+[Read more :material-arrow-right:](../troubleshoot/pmm_dump.md)
+
 ## 🔒 Security updates
 
 - [PMM-15194](https://perconadev.atlassian.net/browse/PMM-15194): PMM now encrypts every credential it stores in a new format, including Valkey TLS certificates and keys and the S3 credentials of backup locations, which earlier versions stored unencrypted. Each credential is bound to the field it is stored in, so a value copied into another field doesn't decrypt. The first start after the upgrade re-encrypts the stored credentials with your existing key, and keeps the values it rewrites in a backup file. It also repairs credentials that key rotation corrupted before PMM 3.9.1, which the [PMM 3.9.1 release notes](3.9.1.md) asked you to re-add, using the previous key that the rotation left next to the key file. PMM Server no longer generates a new key when its key file is missing or doesn't match the stored credentials: it refuses to start instead. Back up the key file with your PMM data before you upgrade, because you can't downgrade afterward. In high availability mode, stop every PMM Server node before the upgrade, also with the PMM HA Helm chart. For details, see [Upgrade from PMM 3.11.0 or earlier](../admin/security/data_encryption.md#upgrade-from-pmm-3110-or-earlier).
 - [PMM-16089](https://perconadev.atlassian.net/browse/PMM-16089): Rebuilt `pmm-managed`, `pmm-agent`, `pmm-admin`, `qan-api2` and `vmproxy` on Go 1.27.5. This fixes the Go standard library vulnerabilities [CVE-2026-97044](https://nvd.nist.gov/vuln/detail/CVE-2026-97044), [CVE-2026-97047](https://nvd.nist.gov/vuln/detail/CVE-2026-97047), [CVE-2026-97048](https://nvd.nist.gov/vuln/detail/CVE-2026-97048), [CVE-2026-97049](https://nvd.nist.gov/vuln/detail/CVE-2026-97049), [CVE-2026-97050](https://nvd.nist.gov/vuln/detail/CVE-2026-97050) and [CVE-2026-97053](https://nvd.nist.gov/vuln/detail/CVE-2026-97053) in HTTP, multipart form and JSON handling.
+- [PMM-15927](https://perconadev.atlassian.net/browse/PMM-15927): Fixed an issue where [PMM Dump](../troubleshoot/pmm_dump.md) datasets included the passwords of PMM's ClickHouse and VictoriaMetrics databases and the login token of the user who created them, so anyone with the dataset could use them. If you shared a dataset from PMM 3.11.0 or earlier, [revoke these credentials](../troubleshoot/pmm_dump.md#revoke-credentials-from-datasets-created-in-pmm-3110-or-earlier).
 
 ## 📈 Improvements
 
+- [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): **PMM Dump** now runs in native PMM UI. The **Ignore load** option is now called **Export even when PMM Server is busy**, and it's still on by default. See the [highlight](#create-pmm-dump-datasets-in-native-pmm-ui).
 - [PMM-13270](https://perconadev.atlassian.net/browse/PMM-13270): Added the **MongoDB sharded cluster has no active mongos** alert template, which raises a critical alert when no mongos router of a sharded cluster responds. To use it, [add every mongos with the same cluster name](../install-pmm/install-pmm-client/connect-database/mongodb.md#add-replica-sets-and-sharded-clusters).
 - [PMM-15036](https://perconadev.atlassian.net/browse/PMM-15036): Added **Reads Per Shard**, **Writes Per Shard**, **Documents Scanned Per Shard** and **Query Targeting Per Shard** to the [MongoDB Sharded Cluster Summary](../reference/dashboards/dashboard-mongodb-cluster-summary.md) dashboard. **Operations Per Shard** now counts only `find`, `insert`, `update` and `delete` commands, so its values differ from earlier releases. The **Replica Set** filter is now named **Shard / Replica Set**.
 - [PMM-15261](https://perconadev.atlassian.net/browse/PMM-15261): The [replica skipping errors or idempotent mode](../advisors/checks/replica_running_skipping_errors_or_idempotent_mode.md) Advisor check now works on MySQL 9.x, MySQL 26.x and MariaDB. It no longer raises the false error `_skip_error is configured as .` on these services, and it now flags `IDEMPOTENT` mode and skipped replication errors on them. On MySQL 8.0.26 and later, its insights name the `replica_skip_errors` and `replica_exec_mode` variables instead of the deprecated `slave_*` names.
@@ -71,8 +83,8 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-15899](https://perconadev.atlassian.net/browse/PMM-15899): Fixed an issue where PMM Server never became ready when the VictoriaMetrics username or password in `PMM_VM_URL` contained `%` or a character that PMM Server percent-encodes, such as `:`, `@`, `!` or `'`.
 
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed the **Queued Operations** and **Reads & Writes** panels on the [MongoDB Router Summary](../reference/dashboards/dashboard-mongodb-router-summary.md) dashboard showing no data for mongos routers on MongoDB 8.1 and later. On these versions, the panels now show the operations queued and running at the router's normal-priority ingress admission queue.
+- [PMM-14961](https://perconadev.atlassian.net/browse/PMM-14961): Fixed an issue where **Alerts > Status** showed alert times in UTC when your profile had no time zone set. PMM now uses your browser's time zone unless you [set one in your profile](../reference/ui/timezone.md).
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed MongoDB Advisors that failed or skipped their checks on 8.3, on 8.0 sharded clusters and on nodes with several MongoDB services. [**MongoDB Configuration Write ticket Check**](../advisors/checks/mongodb-non-default-runtime-write-tickets.md) no longer warns on default 8.3 settings, and **MongoDB Replication Lag** now shows the lag in seconds.
-
 ## 🔶 Known issues
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
