@@ -131,6 +131,16 @@ class KubernetesDashboardsTest(unittest.TestCase):
                             no_value = next((pr['value'] for pr in o['properties'] if pr['id'] == 'noValue'), no_value)
                     self.assertEqual(no_value, '', f"{name}: {p['title']} {field}")
 
+    def test_oom_kills_come_from_the_last_termination(self):
+        # cAdvisor's container_oom_events_total stays 0 when memory.oom.group makes the kernel kill the whole container.
+        for name in EXPECTED:
+            self.assertFalse('container_oom_events_total' in json.dumps(load(name)), name)
+        oom = [e for e in exprs(load('Kubernetes_Overview.json')) if 'reason="OOMKilled"' in e]
+        self.assertTrue(oom)
+        for e in oom:
+            self.assertIn('kube_pod_container_status_restarts_total', e)
+            self.assertIn('and on (k8s_cluster_id, namespace, pod, container) (kube_pod_container_status_last_terminated_reason', e)
+
     def test_overview_explains_an_empty_pmm(self):
         # An empty table shows only its header, so the docs pointer is in the description.
         panels = {p['title']: p for p in load('Kubernetes_Clusters.json')['panels']}
