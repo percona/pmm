@@ -16,6 +16,7 @@
 package om
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"testing"
@@ -36,9 +37,14 @@ func TestStepBootstrapTick(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithBootstrapSource(stub.server.URL, "test-token")
 
+		svc.beginTick(models.Now())
+		svc.registrationFailingSince = map[string]time.Time{"run-abc": time.Now()}
+
 		svc.stepBootstrapTick(asService(t.Context()))
 
 		assert.Empty(t, stub.calls)
+		assert.True(t, svc.tickStartedAt.IsZero(), "a paused stepper looks at every run again before settling one")
+		assert.Empty(t, svc.registrationFailingSince)
 	})
 
 	t.Run("polls om_bootstrap while OpenManager is on", func(t *testing.T) {
@@ -52,6 +58,20 @@ func TestStepBootstrapTick(t *testing.T) {
 		svc.stepBootstrapTick(asService(t.Context()))
 
 		assert.NotEmpty(t, stub.calls)
+		assert.False(t, svc.tickStartedAt.IsZero())
+	})
+
+	t.Run("forgets what it remembered when it starts, as on a new leader", func(t *testing.T) {
+		svc := &Service{l: logrus.WithField("test", t.Name())}
+		svc.beginTick(models.Now())
+		svc.registrationFailingSince = map[string]time.Time{"run-abc": time.Now()}
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		svc.RunBootstrapStepper(ctx)
+
+		assert.True(t, svc.tickStartedAt.IsZero())
+		assert.Empty(t, svc.registrationFailingSince)
 	})
 }
 
@@ -137,7 +157,7 @@ func TestCompleteSucceededRun(t *testing.T) {
 				{Host: "node01"},
 			},
 		}
-		svc.completeSucceededRun(asService(t.Context()), run)
+		stepSucceededRun(t, svc, run)
 
 		services, err := models.FindServices(db.Querier, models.ServiceFilters{NodeID: node00})
 		require.NoError(t, err)
@@ -172,13 +192,11 @@ func TestCompleteSucceededRun(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithProbeSource(stub.server.URL, "test-token")
 
-		finished := time.Now()
-		svc.completeSucceededRun(asService(t.Context()), &extensionsBootstrapRun{
+		stepSucceededRun(t, svc, &extensionsBootstrapRun{
 			ID:             "run-abc",
 			Status:         bootstrapRunSucceeded,
 			ReplicaSetName: "rs-test",
 			Port:           27017,
-			FinishedAt:     &finished,
 			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
 		})
 
@@ -192,7 +210,7 @@ func TestCompleteSucceededRun(t *testing.T) {
 			"an accepted sync and refresh do not mean the host is confirmed; the run must stay for the next tick")
 	})
 
-	t.Run("keeps a run with a host it cannot register in the sweep while registering the others", func(t *testing.T) {
+	t.Run("registers the other hosts of a run with a host it cannot register, and records that host once the window has passed", func(t *testing.T) {
 		db := storeTestDB(t)
 		node00, _ := registerTestNode(t, db, "node00")
 		node01, _ := registerTestNode(t, db, "node01")
@@ -212,15 +230,14 @@ func TestCompleteSucceededRun(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithProbeSource(stub.server.URL, "test-token")
 
-		finished := time.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute)
-		svc.completeSucceededRun(asService(t.Context()), &extensionsBootstrapRun{
+		run := &extensionsBootstrapRun{
 			ID:             "run-abc",
 			Status:         bootstrapRunSucceeded,
 			ReplicaSetName: "rs-test",
 			Port:           27017,
-			FinishedAt:     &finished,
 			Hosts:          []extensionsBootstrapHost{{Host: "node00"}, {Host: "node01"}},
-		})
+		}
+		stepSucceededRun(t, svc, run)
 
 		own, err := models.FindServiceByName(db.Querier, "node00-mongod")
 		require.NoError(t, err)
@@ -232,7 +249,18 @@ func TestCompleteSucceededRun(t *testing.T) {
 
 		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
 		require.NoError(t, err)
-		assert.NotContains(t, registered, "run-abc", "a host that could not be registered keeps the run in the sweep")
+		assert.NotContains(t, registered, "run-abc", "inside the window, a host that could not be registered keeps the run in the sweep")
+
+		ageRegistration(t, svc, "run-abc")
+		stepSucceededRun(t, svc, run)
+
+		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.NotNil(t, config.RegisteredAt)
+		assert.Equal(t, models.OmRegistrationErrors{
+			"node01": "service node01-mongod already exists as a mongodb service on node node01, port 27018; " +
+				"this install's mongod is on node node01, port 27017",
+		}, config.RegistrationErrors)
 	})
 
 	t.Run("debounces the sync, so one bootstrap does not cause a pull per tick", func(t *testing.T) {
@@ -250,17 +278,15 @@ func TestCompleteSucceededRun(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithProbeSource(stub.server.URL, "test-token")
 
-		finished := time.Now()
 		run := &extensionsBootstrapRun{
 			ID:             "run-abc",
 			Status:         bootstrapRunSucceeded,
 			ReplicaSetName: "rs-test",
 			Port:           27017,
-			FinishedAt:     &finished,
 			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
 		}
-		svc.completeSucceededRun(asService(t.Context()), run)
-		svc.completeSucceededRun(asService(t.Context()), run)
+		stepSucceededRun(t, svc, run)
+		stepSucceededRun(t, svc, run)
 
 		syncs := 0
 		for _, c := range stub.calls {
@@ -286,17 +312,15 @@ func TestCompleteSucceededRun(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithProbeSource(stub.server.URL, "test-token")
 
-		finished := time.Now()
 		run := &extensionsBootstrapRun{
 			ID:             "run-abc",
 			Status:         bootstrapRunSucceeded,
 			ReplicaSetName: "rs-test",
 			Port:           27017,
-			FinishedAt:     &finished,
 			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
 		}
-		svc.completeSucceededRun(asService(t.Context()), run)
-		svc.completeSucceededRun(asService(t.Context()), run)
+		stepSucceededRun(t, svc, run)
+		stepSucceededRun(t, svc, run)
 
 		refreshes := 0
 		for _, c := range stub.calls {
@@ -330,7 +354,7 @@ func TestCompleteSucceededRun(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithProbeSource(stub.server.URL, "test-token")
 
-		svc.completeSucceededRun(asService(t.Context()), &extensionsBootstrapRun{
+		stepSucceededRun(t, svc, &extensionsBootstrapRun{
 			ID:             "run-abc",
 			Status:         bootstrapRunSucceeded,
 			ReplicaSetName: "rs-test",
@@ -365,17 +389,15 @@ func TestCompleteSucceededRun(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithProbeSource(stub.server.URL, "test-token")
 
-		finished := time.Now()
 		run := &extensionsBootstrapRun{
 			ID:             "run-abc",
 			Status:         bootstrapRunSucceeded,
 			ReplicaSetName: "rs-test",
 			Port:           27017,
-			FinishedAt:     &finished,
 			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
 		}
-		svc.completeSucceededRun(asService(t.Context()), run)
-		svc.completeSucceededRun(asService(t.Context()), run)
+		stepSucceededRun(t, svc, run)
+		stepSucceededRun(t, svc, run)
 
 		syncs := 0
 		for _, c := range stub.calls {
@@ -408,7 +430,7 @@ func TestCompleteSucceededRun(t *testing.T) {
 			Port:           27017,
 			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
 		}
-		svc.completeSucceededRun(asService(t.Context()), run)
+		stepSucceededRun(t, svc, run)
 
 		require.Len(t, stub.calls, 1, "no scoped refresh should be triggered")
 		assert.Equal(t, "/api/apps/om_inventory/hosts", stub.calls[0].path)
@@ -429,13 +451,11 @@ func TestCompleteSucceededRun(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithProbeSource(stub.server.URL, "test-token")
 
-		finished := time.Now()
-		svc.completeSucceededRun(asService(t.Context()), &extensionsBootstrapRun{
+		stepSucceededRun(t, svc, &extensionsBootstrapRun{
 			ID:             "run-abc",
 			Status:         bootstrapRunSucceeded,
 			ReplicaSetName: "rs-test",
 			Port:           27018,
-			FinishedAt:     &finished,
 			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
 		})
 
@@ -449,6 +469,7 @@ func TestCompleteSucceededRun(t *testing.T) {
 		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
 		require.NoError(t, err, "an unlabelled run gets its row on completion")
 		assert.NotNil(t, config.RegisteredAt)
+		assert.Empty(t, config.RegistrationErrors)
 
 		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
 		require.NoError(t, err)
@@ -472,7 +493,7 @@ func TestCompleteSucceededRun(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithProbeSource(stub.server.URL, "test-token")
 
-		svc.completeSucceededRun(asService(t.Context()), &extensionsBootstrapRun{
+		stepSucceededRun(t, svc, &extensionsBootstrapRun{
 			ID:             "run-abc",
 			Status:         bootstrapRunSucceeded,
 			ReplicaSetName: "rs-test",
@@ -483,6 +504,268 @@ func TestCompleteSucceededRun(t *testing.T) {
 		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
 		require.NoError(t, err)
 		assert.NotContains(t, registered, "run-abc", "a run with an unregistered host has to come back next tick")
+	})
+
+	t.Run("records what it could not register once the window has passed and a later tick has looked again", func(t *testing.T) {
+		db := storeTestDB(t)
+		node00, _ := registerTestNode(t, db, "node00")
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+			RunID:           "run-abc",
+			MongoDBUsername: "admin",
+			MongoDBPassword: "secret",
+			KeyFile:         "keyfile-content",
+		}))
+
+		stub := newSEPStub(t, http.StatusOK,
+			fmt.Sprintf(`{"items": [{"node_id": %q, "executor_host": "node00", "services": [{"service_id": "s1", "name": "node00-mongod", "port": 27017}]}], "total": 1, "offset": 0, "limit": 200}`, node00))
+		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+			WithProbeSource(stub.server.URL, "test-token")
+		run := &extensionsBootstrapRun{
+			ID:             "run-abc",
+			Status:         bootstrapRunSucceeded,
+			ReplicaSetName: "rs-test",
+			Port:           27017,
+			Hosts:          []extensionsBootstrapHost{{Host: "node00"}, {Host: "node01"}},
+		}
+
+		ageRegistration(t, svc, "run-abc")
+		stepSucceededRun(t, svc, run)
+
+		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.NotContains(t, registered, "run-abc", "a lookup taken before this tick's registrations cannot settle the run")
+
+		stepSucceededRun(t, svc, run)
+
+		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.NotNil(t, config.RegisteredAt)
+		assert.Equal(t, models.OmRegistrationErrors{"node01": "This node isn't on the Nodes page. Reconnect it to PMM, then add its MongoDB service manually."}, config.RegistrationErrors)
+	})
+
+	t.Run("looks again after an outage that outlasted the window before recording what it could not register", func(t *testing.T) {
+		for _, tc := range []struct {
+			name          string
+			tickedThrough bool
+		}{
+			{name: "after a restart"},
+			{name: "while the stepper kept ticking", tickedThrough: true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				db := storeTestDB(t)
+				node00, _ := registerTestNode(t, db, "node00")
+				require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+					RunID:           "run-abc",
+					MongoDBUsername: "admin",
+					MongoDBPassword: "secret",
+					KeyFile:         "keyfile-content",
+				}))
+
+				stub := newSEPStub(t, http.StatusOK,
+					fmt.Sprintf(`{"items": [{"node_id": %q, "executor_host": "node00", "services": []}], "total": 1, "offset": 0, "limit": 200}`, node00))
+				svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+					WithProbeSource(stub.server.URL, "test-token")
+				run := &extensionsBootstrapRun{
+					ID:             "run-abc",
+					Status:         bootstrapRunSucceeded,
+					ReplicaSetName: "rs-test",
+					Port:           27017,
+					Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
+				}
+				require.NoError(t, models.RecordOmBootstrapRunRegistrationCheck(db.Querier, "run-abc", models.OmRegistrationErrors{}))
+				config, err := models.StartOmBootstrapRunRegistration(db.Querier, "run-abc")
+				require.NoError(t, err)
+				beforeOutage := models.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute)
+				config.RegistrationStartedAt = &beforeOutage
+				config.RegistrationCheckedAt = &beforeOutage
+				require.NoError(t, db.Update(config))
+				if tc.tickedThrough {
+					svc.beginTick(beforeOutage)
+					svc.beginTick(models.Now().Add(-bootstrapPollInterval))
+				}
+
+				stepSucceededRun(t, svc, run)
+
+				config, err = models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
+				require.NoError(t, err)
+				assert.Nil(t, config.RegisteredAt, "a check from before the outage cannot settle the run")
+				require.NotNil(t, config.RegistrationCheckedAt)
+				assert.WithinDuration(t, time.Now(), *config.RegistrationCheckedAt, time.Minute)
+
+				stepSucceededRun(t, svc, run)
+
+				config, err = models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
+				require.NoError(t, err)
+				assert.NotNil(t, config.RegisteredAt)
+				assert.Equal(t, models.OmRegistrationErrors{
+					"node00": "This node's MongoDB service isn't showing as monitored yet. If it's missing from PMM Inventory, add it to PMM manually.",
+				}, config.RegistrationErrors)
+			})
+		}
+	})
+
+	t.Run("settles on a check from the previous tick, however long that tick took", func(t *testing.T) {
+		db := storeTestDB(t)
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+			RunID:           "run-abc",
+			MongoDBUsername: "admin",
+			MongoDBPassword: "secret",
+			KeyFile:         "keyfile-content",
+		}))
+		stub := newSEPStub(t, http.StatusOK, `{"items": [], "total": 0, "offset": 0, "limit": 200}`)
+		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+			WithProbeSource(stub.server.URL, "test-token")
+		ageRegistration(t, svc, "run-abc")
+		require.NoError(t, models.RecordOmBootstrapRunRegistrationCheck(db.Querier, "run-abc", models.OmRegistrationErrors{}))
+		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		config.RegistrationCheckedAt = new(models.Now().Add(-2 * time.Minute))
+		require.NoError(t, db.Update(config))
+		svc.beginTick(models.Now().Add(-3 * time.Minute))
+
+		stepSucceededRun(t, svc, &extensionsBootstrapRun{
+			ID:     "run-abc",
+			Status: bootstrapRunSucceeded,
+			Hosts:  []extensionsBootstrapHost{{Host: "node00"}},
+		})
+
+		config, err = models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.NotNil(t, config.RegisteredAt)
+		assert.Equal(t, models.OmRegistrationErrors{"node00": "This node isn't on the Nodes page. Reconnect it to PMM, then add its MongoDB service manually."},
+			config.RegistrationErrors)
+	})
+
+	t.Run("starts the failure clock again after a lookup succeeds", func(t *testing.T) {
+		db := storeTestDB(t)
+		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+			RunID:           "run-abc",
+			MongoDBUsername: "admin",
+			MongoDBPassword: "secret",
+			KeyFile:         "keyfile-content",
+		}))
+		stub := newSEPStubSeqCodes(t,
+			[]int{http.StatusOK, http.StatusServiceUnavailable},
+			[]string{`{"items": [], "total": 0, "offset": 0, "limit": 200}`, `{"detail": "down"}`})
+		svc := (&Service{
+			db:                       db,
+			l:                        logrus.WithField("test", t.Name()),
+			registrationFailingSince: map[string]time.Time{"run-abc": time.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute)},
+		}).WithProbeSource(stub.server.URL, "test-token")
+		ageRegistration(t, svc, "run-abc")
+		run := &extensionsBootstrapRun{
+			ID:     "run-abc",
+			Status: bootstrapRunSucceeded,
+			Hosts:  []extensionsBootstrapHost{{Host: "node00"}},
+		}
+
+		stepSucceededRun(t, svc, run)
+		stepSucceededRun(t, svc, run)
+
+		require.Len(t, stub.calls, 2)
+		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
+		require.NoError(t, err)
+		assert.Nil(t, config.RegisteredAt, "one failure after a good lookup has not lasted a window")
+	})
+
+	t.Run("records a run with no stored credentials once the failure has lasted a window", func(t *testing.T) {
+		db := storeTestDB(t)
+		svc := &Service{
+			db:                       db,
+			l:                        logrus.WithField("test", t.Name()),
+			registrationFailingSince: map[string]time.Time{"run-old": time.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute)},
+		}
+
+		for _, runID := range []string{"run-fresh", "run-old"} {
+			stepSucceededRun(t, svc, &extensionsBootstrapRun{
+				ID:     runID,
+				Status: bootstrapRunSucceeded,
+				Hosts:  []extensionsBootstrapHost{{Host: "node00"}},
+			})
+		}
+
+		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		require.NoError(t, err)
+		assert.NotContains(t, registered, "run-fresh")
+		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-old")
+		require.NoError(t, err)
+		assert.NotNil(t, config.RegisteredAt)
+		assert.Equal(t, models.OmRegistrationErrors{"node00": "Couldn't start monitoring this node: the monitoring credentials are missing. Add its MongoDB service to PMM manually."},
+			config.RegistrationErrors)
+	})
+
+	t.Run("handles an inventory lookup failure past the window by how long it has lasted", func(t *testing.T) {
+		const clash = "service node01-mongod already exists as a mongodb service on node node01"
+		for _, tc := range []struct {
+			name      string
+			lastCheck models.OmRegistrationErrors
+			agedCheck bool
+			failing   bool
+			want      models.OmRegistrationErrors
+		}{
+			{name: "keeps the run while the failure is younger than a window", lastCheck: models.OmRegistrationErrors{"node01": clash}},
+			{
+				name:      "keeps the run on the first failed tick after a restart, however old its last good check",
+				lastCheck: models.OmRegistrationErrors{"node01": clash},
+				agedCheck: true,
+			},
+			{
+				name:      "keeps what the last good check found once the failure has lasted a window",
+				lastCheck: models.OmRegistrationErrors{"node01": clash},
+				agedCheck: true,
+				failing:   true,
+				want:      models.OmRegistrationErrors{"node01": clash},
+			},
+			{
+				name:    "records the failure on every host when no check has succeeded for a window",
+				failing: true,
+				want: models.OmRegistrationErrors{
+					"node00": "Couldn't start monitoring this node: down. Add its MongoDB service to PMM manually.",
+					"node01": "Couldn't start monitoring this node: down. Add its MongoDB service to PMM manually.",
+				},
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				db := storeTestDB(t)
+				require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
+					RunID:           "run-old",
+					MongoDBUsername: "admin",
+					MongoDBPassword: "secret",
+					KeyFile:         "keyfile-content",
+				}))
+				stub := newSEPStub(t, http.StatusServiceUnavailable, `{"detail": "down"}`)
+				svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
+					WithProbeSource(stub.server.URL, "test-token")
+				ageRegistration(t, svc, "run-old")
+				if tc.lastCheck != nil {
+					require.NoError(t, models.RecordOmBootstrapRunRegistrationCheck(db.Querier, "run-old", tc.lastCheck))
+				}
+				if tc.agedCheck {
+					config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-old")
+					require.NoError(t, err)
+					config.RegistrationCheckedAt = new(models.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute))
+					require.NoError(t, db.Update(config))
+				}
+				if tc.failing {
+					svc.registrationFailingSince = map[string]time.Time{"run-old": time.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute)}
+				}
+
+				stepSucceededRun(t, svc, &extensionsBootstrapRun{
+					ID:     "run-old",
+					Status: bootstrapRunSucceeded,
+					Hosts:  []extensionsBootstrapHost{{Host: "node00"}, {Host: "node01"}},
+				})
+
+				config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-old")
+				require.NoError(t, err)
+				if tc.want == nil {
+					assert.Nil(t, config.RegisteredAt, "a failure that has not lasted a window leaves the run in the sweep")
+					return
+				}
+				assert.NotNil(t, config.RegisteredAt)
+				assert.Equal(t, tc.want, config.RegistrationErrors)
+			})
+		}
 	})
 
 	t.Run("keeps a run whose refresh the inventory app refused, so the next tick asks again", func(t *testing.T) {
@@ -504,13 +787,11 @@ func TestCompleteSucceededRun(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithProbeSource(stub.server.URL, "test-token")
 
-		finished := time.Now()
-		svc.completeSucceededRun(asService(t.Context()), &extensionsBootstrapRun{
+		stepSucceededRun(t, svc, &extensionsBootstrapRun{
 			ID:             "run-abc",
 			Status:         bootstrapRunSucceeded,
 			ReplicaSetName: "rs-test",
 			Port:           27017,
-			FinishedAt:     &finished,
 			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
 		})
 
@@ -527,7 +808,7 @@ func TestCompleteSucceededRun(t *testing.T) {
 		assert.NotContains(t, registered, "run-abc", "an unconfirmed host has to be looked at again, so the run stays in the sweep")
 	})
 
-	t.Run("gives up on the refresh once the run is too old, rather than sweeping it forever", func(t *testing.T) {
+	t.Run("settles a run past its window even when the inventory app refused its refresh", func(t *testing.T) {
 		db := storeTestDB(t)
 		node00, _ := registerTestNode(t, db, "node00")
 		require.NoError(t, models.CreateOmBootstrapSecret(db.Querier, &models.OmBootstrapSecret{
@@ -546,20 +827,41 @@ func TestCompleteSucceededRun(t *testing.T) {
 		svc := (&Service{db: db, l: logrus.WithField("test", t.Name())}).
 			WithProbeSource(stub.server.URL, "test-token")
 
-		finished := time.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute)
-		svc.completeSucceededRun(asService(t.Context()), &extensionsBootstrapRun{
+		require.NoError(t, models.RecordOmBootstrapRunRegistrationCheck(db.Querier, "run-abc", models.OmRegistrationErrors{"node00": "unconfirmed"}))
+		ageRegistration(t, svc, "run-abc")
+		stepSucceededRun(t, svc, &extensionsBootstrapRun{
 			ID:             "run-abc",
 			Status:         bootstrapRunSucceeded,
 			ReplicaSetName: "rs-test",
 			Port:           27017,
-			FinishedAt:     &finished,
 			Hosts:          []extensionsBootstrapHost{{Host: "node00"}},
 		})
 
-		registered, err := models.FindRegisteredOmBootstrapRunIDs(db.Querier)
+		config, err := models.FindOmBootstrapRunConfigByRunID(db.Querier, "run-abc")
 		require.NoError(t, err)
-		assert.Contains(t, registered, "run-abc", "past the window the run leaves the sweep regardless")
+		assert.NotNil(t, config.RegisteredAt, "past the window the run leaves the sweep regardless")
+		assert.Equal(t, models.OmRegistrationErrors{"node00": "This node's MongoDB service isn't showing as monitored yet. If it's missing from PMM Inventory, add it to PMM manually."}, config.RegistrationErrors)
 	})
+}
+
+// ageRegistration moves a run's registration start to before the window, and its last check if any to svc's previous tick.
+func ageRegistration(t *testing.T, svc *Service, runID string) {
+	t.Helper()
+	config, err := models.StartOmBootstrapRunRegistration(svc.db.Querier, runID)
+	require.NoError(t, err)
+	config.RegistrationStartedAt = new(models.Now().Add(-bootstrapInventoryRefreshWindow - time.Minute))
+	if config.RegistrationCheckedAt != nil {
+		config.RegistrationCheckedAt = new(models.Now().Add(-bootstrapPollInterval))
+	}
+	require.NoError(t, svc.db.Update(config))
+	svc.beginTick(models.Now().Add(-2 * bootstrapPollInterval))
+}
+
+// stepSucceededRun starts a stepper tick and runs its work on one succeeded run.
+func stepSucceededRun(t *testing.T, svc *Service, run *extensionsBootstrapRun) {
+	t.Helper()
+	svc.beginTick(models.Now())
+	svc.completeSucceededRun(asService(t.Context()), run)
 }
 
 func TestAdvanceRunningRunRollbackReason(t *testing.T) {
@@ -594,5 +896,93 @@ func TestAdvanceRunningRunRollbackReason(t *testing.T) {
 		assert.JSONEq(t,
 			`{"status": "rolled_back", "error": "install_package failed on node00 after 2 attempts; every host was rolled back"}`,
 			stub.calls[0].body)
+	})
+}
+
+func TestAdvanceRunningRunRollbackFailure(t *testing.T) {
+	t.Parallel()
+
+	exhaustedInstall := []extensionsBootstrapStep{
+		{Name: "install_package", Status: bootstrapStepFailed, AttemptCount: bootstrapMaxAttempts},
+	}
+	rolledBack := []extensionsBootstrapStep{
+		{Name: "stop_service", Status: bootstrapStepSucceeded, AttemptCount: 1},
+		{Name: "remove_config", Status: bootstrapStepSucceeded, AttemptCount: 1},
+	}
+	stuck := []extensionsBootstrapStep{
+		{Name: "stop_service", Status: bootstrapStepSucceeded, AttemptCount: 1},
+		{Name: "remove_config", Status: bootstrapStepFailed, AttemptCount: bootstrapMaxAttempts, Detail: new("rm: cannot remove '/etc/mongod.conf'")},
+	}
+	stuckHost := extensionsBootstrapHost{Host: "node00", Steps: exhaustedInstall, RollbackSteps: stuck}
+	advance := func(t *testing.T, hosts ...extensionsBootstrapHost) *extensionsStub {
+		t.Helper()
+		stub := newSEPStub(t, http.StatusOK, `{}`)
+		svc := (&Service{l: logrus.WithField("test", t.Name())}).
+			WithBootstrapSource(stub.server.URL, "test-token")
+		svc.advanceRunningRun(asService(t.Context()), &extensionsBootstrapRun{
+			ID:     "run-abc",
+			Status: bootstrapRunRunning,
+			Hosts:  hosts,
+		})
+		return stub
+	}
+
+	t.Run("ends the run as failed once every host's rollback has gone as far as it can", func(t *testing.T) {
+		t.Parallel()
+
+		stub := advance(t,
+			stuckHost,
+			extensionsBootstrapHost{Host: "node01", RollbackSteps: rolledBack},
+		)
+
+		require.Len(t, stub.calls, 1)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc:finish", stub.calls[0].path)
+		assert.JSONEq(t, `{
+			"status": "failed",
+			"error": "install_package failed on node00 after 2 attempts; rollback failed: remove_config failed on node00 after 2 attempts: rm: cannot remove '/etc/mongod.conf'; clean up node00 by hand"
+		}`, stub.calls[0].body)
+	})
+
+	t.Run("keeps rolling back the other hosts first", func(t *testing.T) {
+		t.Parallel()
+
+		stub := advance(t,
+			stuckHost,
+			extensionsBootstrapHost{Host: "node01", RollbackSteps: []extensionsBootstrapStep{
+				{Name: "stop_service", Status: bootstrapStepSucceeded, AttemptCount: 1},
+				{Name: "remove_config", Status: bootstrapStepPending},
+			}},
+		)
+
+		require.Len(t, stub.calls, 1)
+		assert.Equal(t, "/api/apps/om_bootstrap/runs/run-abc/hosts/node01/rollback/remove_config:dispatch", stub.calls[0].path)
+	})
+
+	t.Run("waits for a forward step still running on another host", func(t *testing.T) {
+		t.Parallel()
+
+		stub := advance(t,
+			stuckHost,
+			extensionsBootstrapHost{
+				Host:          "node01",
+				Steps:         []extensionsBootstrapStep{{Name: "configure_mongod", Status: bootstrapStepRunning, AttemptCount: 1}},
+				RollbackSteps: rolledBack,
+			},
+		)
+
+		assert.Empty(t, stub.calls)
+	})
+
+	t.Run("waits for a rollback step that is still running", func(t *testing.T) {
+		t.Parallel()
+
+		stub := advance(t,
+			stuckHost,
+			extensionsBootstrapHost{Host: "node01", RollbackSteps: []extensionsBootstrapStep{
+				{Name: "stop_service", Status: bootstrapStepRunning, AttemptCount: 1},
+			}},
+		)
+
+		assert.Empty(t, stub.calls)
 	})
 }

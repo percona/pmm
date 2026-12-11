@@ -265,7 +265,7 @@ func (c *bootstrapClient) dispatchRollbackStep(ctx context.Context, runID, host,
 	return run, nil
 }
 
-// cancelRun is idempotent; PMM Extensions stops the currently dispatching step on a best-effort basis.
+// cancelRun asks PMM Extensions to cancel a run, which stops every running step, rollback steps included.
 func (c *bootstrapClient) cancelRun(ctx context.Context, runID string) (*extensionsBootstrapRun, error) {
 	ctx, cancel := context.WithTimeout(ctx, bootstrapRequestTimeout)
 	defer cancel()

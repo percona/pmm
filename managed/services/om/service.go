@@ -81,6 +81,13 @@ type Service struct {
 	refreshRequested   map[string]time.Time
 	refreshRequestedMu sync.Mutex
 
+	// stepperMu guards what the bootstrap stepper remembers between ticks, which it forgets whenever it pauses.
+	stepperMu sync.Mutex
+	// tickStartedAt and previousTickStartedAt are when the stepper's last two ticks started, zero after a pause.
+	tickStartedAt, previousTickStartedAt time.Time
+	// registrationFailingSince holds when the stepper first saw each run's current registration failure.
+	registrationFailingSince map[string]time.Time
+
 	restored sync.Once
 
 	// running serialises collection.

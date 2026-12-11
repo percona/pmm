@@ -1025,16 +1025,7 @@ message BootstrapHost {
   // om_bootstrap's own HostBootstrapState doc comment. Every entry stays
   // "pending" unless the run actually rolls this host back.
   repeated BootstrapStep rollback_steps = 3;
-  // This host's post-install steps, dispatched only once every run-level step has
-  // succeeded -- e.g. enabling MongoDB authorization once the run's own
-  // create_pmm_monitoring_user step has created the first user. See
-  // om_bootstrap's own HostBootstrapState doc comment for why these are a
-  // distinct phase from `steps` rather than appended to them.
-  //
-  // The last entry, named "confirm_monitoring", is PMM's own -- PMM Extensions never
-  // dispatches it. It stays "pending" until the run itself has succeeded, then
-  // "running" until PMM's inventory app notices the registered service, then
-  // "succeeded".
+  // This host's post-install steps, ending with PMM's own confirm_monitoring.
   repeated BootstrapStep finalize_steps = 4;
 }
 
@@ -1348,24 +1339,12 @@ service OmService {
     };
   }
 
-  // CancelBootstrapRun asks a running bootstrap run to stop and roll back
-  // every host.
-  //
-  // Proxies to PMM Extensions' om_bootstrap POST /runs/{id}:cancel, which records the
-  // request and best-effort stops whatever step is currently dispatching so
-  // its Nomad allocation doesn't keep running for however long it would
-  // otherwise take to time out. Actually rolling every host back from there
-  // is PMM's own stepper's job, exactly like every other rollback trigger --
-  // see bootstrap_decision.go's runNeedsRollback, which treats
-  // GetBootstrapRunResponse.cancel_requested the same as a step that
-  // exhausted its retries. Idempotent while the run is still running;
-  // returns as soon as the request is recorded, not once rollback finishes --
-  // poll GetBootstrapRun to watch it happen.
+  // CancelBootstrapRun asks a running bootstrap run to stop and roll back every host.
   rpc CancelBootstrapRun(CancelBootstrapRunRequest) returns (CancelBootstrapRunResponse) {
     option (google.api.http) = {post: "/v1/om/inventory/bootstrap-runs/{run_id}:cancel"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
       summary: "Cancel a bootstrap run (PoC)"
-      description: "Requests that a running bootstrap run stop and roll back every host. Returns as soon as the request is recorded; PMM's own stepper drives the rollback forward in the background. Idempotent while the run is still running."
+      description: "Asks a running bootstrap run to roll back every host, returning once the request is recorded; a repeat is a no-op, and a run already rolling back is refused."
     };
   }
 

@@ -134,7 +134,7 @@
                               "x-order": 2
                             },
                             "finalize_steps": {
-                              "description": "This host's post-install steps, dispatched only once every run-level step has\nsucceeded -- e.g. enabling MongoDB authorization once the run's own\ncreate_pmm_monitoring_user step has created the first user. See\nom_bootstrap's own HostBootstrapState doc comment for why these are a\ndistinct phase from `steps` rather than appended to them.\n\nThe last entry, named \"confirm_monitoring\", is PMM's own -- PMM Extensions never\ndispatches it. It stays \"pending\" until the run itself has succeeded, then\n\"running\" until PMM's inventory app notices the registered service, then\n\"succeeded\".",
+                              "description": "This host's post-install steps, ending with PMM's own confirm_monitoring.",
                               "type": "array",
                               "items": {
                                 "description": "BootstrapStep is one step's progress -- a host's own, one of its rollback\nsteps, or one of the run's run-level steps. One shape for all three, the\nsame way om_bootstrap's own StepRecord is (see its doc comment): none of\nthe three contexts needs a field the others don't.",
@@ -402,7 +402,7 @@
                         "x-order": 2
                       },
                       "finalize_steps": {
-                        "description": "This host's post-install steps, dispatched only once every run-level step has\nsucceeded -- e.g. enabling MongoDB authorization once the run's own\ncreate_pmm_monitoring_user step has created the first user. See\nom_bootstrap's own HostBootstrapState doc comment for why these are a\ndistinct phase from `steps` rather than appended to them.\n\nThe last entry, named \"confirm_monitoring\", is PMM's own -- PMM Extensions never\ndispatches it. It stays \"pending\" until the run itself has succeeded, then\n\"running\" until PMM's inventory app notices the registered service, then\n\"succeeded\".",
+                        "description": "This host's post-install steps, ending with PMM's own confirm_monitoring.",
                         "type": "array",
                         "items": {
                           "description": "BootstrapStep is one step's progress -- a host's own, one of its rollback\nsteps, or one of the run's run-level steps. One shape for all three, the\nsame way om_bootstrap's own StepRecord is (see its doc comment): none of\nthe three contexts needs a field the others don't.",
@@ -556,7 +556,7 @@
     },
     "/v1/om/inventory/bootstrap-runs/{run_id}:cancel": {
       "post": {
-        "description": "Requests that a running bootstrap run stop and roll back every host. Returns as soon as the request is recorded; PMM's own stepper drives the rollback forward in the background. Idempotent while the run is still running.",
+        "description": "Asks a running bootstrap run to roll back every host, returning once the request is recorded; a repeat is a no-op, and a run already rolling back is refused.",
         "tags": [
           "OmService"
         ],
@@ -670,7 +670,7 @@
                             "x-order": 2
                           },
                           "finalize_steps": {
-                            "description": "This host's post-install steps, dispatched only once every run-level step has\nsucceeded -- e.g. enabling MongoDB authorization once the run's own\ncreate_pmm_monitoring_user step has created the first user. See\nom_bootstrap's own HostBootstrapState doc comment for why these are a\ndistinct phase from `steps` rather than appended to them.\n\nThe last entry, named \"confirm_monitoring\", is PMM's own -- PMM Extensions never\ndispatches it. It stays \"pending\" until the run itself has succeeded, then\n\"running\" until PMM's inventory app notices the registered service, then\n\"succeeded\".",
+                            "description": "This host's post-install steps, ending with PMM's own confirm_monitoring.",
                             "type": "array",
                             "items": {
                               "description": "BootstrapStep is one step's progress -- a host's own, one of its rollback\nsteps, or one of the run's run-level steps. One shape for all three, the\nsame way om_bootstrap's own StepRecord is (see its doc comment): none of\nthe three contexts needs a field the others don't.",

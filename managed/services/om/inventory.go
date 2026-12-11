@@ -918,27 +918,36 @@ func (s *Service) GetBootstrapRun(ctx context.Context, req *omv1.GetBootstrapRun
 		return nil, err
 	}
 
-	environment, cluster := s.bootstrapRunConfigLabels(run.ID)
-	return s.bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), environment, cluster), nil
+	return s.bootstrapRunResponse(ctx, run)
 }
 
-// CancelBootstrapRun asks PMM Extensions to flag a run for cancellation and, best-effort, stop its
-// current step. Rolling the hosts back is left to the stepper.
+// CancelBootstrapRun asks PMM Extensions once to cancel a run, refusing a run that is already rolling back.
 func (s *Service) CancelBootstrapRun(ctx context.Context, req *omv1.CancelBootstrapRunRequest) (*omv1.CancelBootstrapRunResponse, error) {
 	bootstrap, err := s.bootstrapProbe()
 	if err != nil {
 		return nil, err
 	}
 
-	run, err := bootstrap.cancelRun(ctx, req.GetRunId())
+	run, err := bootstrap.getRun(ctx, req.GetRunId())
 	if err != nil {
 		return nil, err
 	}
+	// PMM Extensions stops every running step on each cancel, rollback steps included, so only the first one reaches it.
+	if !run.CancelRequested {
+		if run.Status == bootstrapRunRunning && runIsRollingBack(*run) {
+			return nil, status.Errorf(codes.FailedPrecondition, "bootstrap run %s is rolling back and can no longer be aborted", run.ID)
+		}
+		run, err = bootstrap.cancelRun(ctx, run.ID)
+		if err != nil {
+			return nil, err
+		}
+	}
 
-	environment, cluster := s.bootstrapRunConfigLabels(run.ID)
-	return &omv1.CancelBootstrapRunResponse{
-		Run: s.bootstrapRunToProto(run, s.confirmMonitoringLookup(ctx, run.Status), environment, cluster),
-	}, nil
+	response, err := s.bootstrapRunResponse(ctx, run)
+	if err != nil {
+		return nil, err
+	}
+	return &omv1.CancelBootstrapRunResponse{Run: response}, nil
 }
 
 // ListBootstrapRuns returns the bootstrap run history in every status, newest first.
@@ -961,38 +970,55 @@ func (s *Service) ListBootstrapRuns(ctx context.Context, req *omv1.ListBootstrap
 		return nil, err
 	}
 
-	statuses := make([]string, len(runs))
-	for i, run := range runs {
-		statuses[i] = run.Status
+	configs := make([]models.OmBootstrapRunConfig, len(runs))
+	var unconfirmed bool
+	for i := range runs {
+		configs[i], err = s.bootstrapRunConfig(runs[i].ID)
+		if err != nil {
+			return nil, status.Error(codes.Internal, err.Error())
+		}
+		unconfirmed = unconfirmed || confirmsAgainstInventory(&runs[i], configs[i])
 	}
-	hostsByExecutor := s.confirmMonitoringLookup(ctx, statuses...)
+	hostsByExecutor := s.confirmMonitoringLookup(ctx, unconfirmed)
 
 	proto := make([]*omv1.GetBootstrapRunResponse, 0, len(runs))
 	for i := range runs {
-		environment, cluster := s.bootstrapRunConfigLabels(runs[i].ID)
-		proto = append(proto, s.bootstrapRunToProto(&runs[i], hostsByExecutor, environment, cluster))
+		proto = append(proto, s.bootstrapRunToProto(&runs[i], configs[i], hostsByExecutor))
 	}
 	return &omv1.ListBootstrapRunsResponse{Runs: proto}, nil
 }
 
-func (s *Service) bootstrapRunConfigLabels(runID string) (string, string) {
-	if s.db == nil {
-		return "", ""
-	}
-	config, err := models.FindOmBootstrapRunConfigByRunID(s.db.Querier, runID)
+func (s *Service) bootstrapRunResponse(ctx context.Context, run *extensionsBootstrapRun) (*omv1.GetBootstrapRunResponse, error) {
+	config, err := s.bootstrapRunConfig(run.ID)
 	if err != nil {
-		if !errors.Is(err, models.ErrNotFound) {
-			s.l.Warnf("bootstrap run %s: failed to load its environment/cluster: %s", runID, err)
-		}
-		return "", ""
+		return nil, status.Error(codes.Internal, err.Error())
 	}
-	return config.Environment, config.Cluster
+	hostsByExecutor := s.confirmMonitoringLookup(ctx, confirmsAgainstInventory(run, config))
+	return s.bootstrapRunToProto(run, config, hostsByExecutor), nil
 }
 
-// confirmMonitoringLookup fetches the inventory hosts only when a run has succeeded, as nothing else can be
-// confirmed. It returns nil on failure, which reads every host as still unconfirmed.
-func (s *Service) confirmMonitoringLookup(ctx context.Context, statuses ...string) map[string]extensionsHost {
-	needed := slices.Contains(statuses, bootstrapRunSucceeded)
+// bootstrapRunConfig returns the run's stored configuration, or an empty one if PMM holds none.
+func (s *Service) bootstrapRunConfig(runID string) (models.OmBootstrapRunConfig, error) {
+	if s.db == nil {
+		return models.OmBootstrapRunConfig{}, nil
+	}
+	config, err := models.FindOmBootstrapRunConfigByRunID(s.db.Querier, runID)
+	if errors.Is(err, models.ErrNotFound) {
+		return models.OmBootstrapRunConfig{}, nil
+	}
+	if err != nil {
+		return models.OmBootstrapRunConfig{}, fmt.Errorf("failed to load the stored configuration of bootstrap run %s: %w", runID, err)
+	}
+	return *config, nil
+}
+
+// confirmsAgainstInventory reports whether a run's confirm_monitoring steps depend on the inventory app.
+func confirmsAgainstInventory(run *extensionsBootstrapRun, config models.OmBootstrapRunConfig) bool {
+	return run.Status == bootstrapRunSucceeded && (config.RegisteredAt == nil || len(config.RegistrationErrors) > 0)
+}
+
+// confirmMonitoringLookup returns nil when not needed or on failure, which reads every host as unconfirmed.
+func (s *Service) confirmMonitoringLookup(ctx context.Context, needed bool) map[string]extensionsHost {
 	if !needed {
 		return nil
 	}
@@ -1008,23 +1034,34 @@ func (s *Service) confirmMonitoringLookup(ctx context.Context, statuses ...strin
 // has noticed the registered service. It is appended to finalize_steps so it renders wherever steps do.
 const confirmMonitoringStepName = "confirm_monitoring"
 
-func (s *Service) confirmMonitoringStep(runStatus, executorHost string, port uint32, hostsByExecutor map[string]extensionsHost) *omv1.BootstrapStep {
-	stepStatus := bootstrapStepPending
-	if runStatus == bootstrapRunSucceeded {
-		stepStatus = bootstrapStepRunning
-		if hasBootstrapService(s.db.Querier, hostsByExecutor[executorHost], executorHost, port) {
-			stepStatus = bootstrapStepSucceeded
-		}
+// confirmMonitoringStep reads the stepper's recorded outcome before the live inventory.
+func (s *Service) confirmMonitoringStep(
+	run *extensionsBootstrapRun, config models.OmBootstrapRunConfig, executorHost string, hostsByExecutor map[string]extensionsHost,
+) *omv1.BootstrapStep {
+	step := &omv1.BootstrapStep{Name: confirmMonitoringStepName, Status: bootstrapStepPending}
+	reason, gaveUp := config.RegistrationErrors[executorHost]
+	switch {
+	case run.Status != bootstrapRunSucceeded:
+	case config.RegisteredAt != nil && !gaveUp,
+		hasBootstrapService(s.db.Querier, hostsByExecutor[executorHost], executorHost, run.Port):
+		step.Status = bootstrapStepSucceeded
+	case config.RegisteredAt != nil:
+		step.Status = bootstrapStepFailed
+		step.Detail = &reason
+	default:
+		step.Status = bootstrapStepRunning
 	}
-	return &omv1.BootstrapStep{Name: confirmMonitoringStepName, Status: stepStatus}
+	return step
 }
 
-func (s *Service) bootstrapRunToProto(run *extensionsBootstrapRun, hostsByExecutor map[string]extensionsHost, environment, cluster string) *omv1.GetBootstrapRunResponse {
+func (s *Service) bootstrapRunToProto(
+	run *extensionsBootstrapRun, config models.OmBootstrapRunConfig, hostsByExecutor map[string]extensionsHost,
+) *omv1.GetBootstrapRunResponse {
 	hosts := make([]*omv1.BootstrapHost, 0, len(run.Hosts))
 	for _, host := range run.Hosts {
 		finalizeSteps := bootstrapStepsToProto(host.FinalizeSteps)
 		finalizeSteps = append(finalizeSteps,
-			s.confirmMonitoringStep(run.Status, host.Host, run.Port, hostsByExecutor))
+			s.confirmMonitoringStep(run, config, host.Host, hostsByExecutor))
 		hosts = append(hosts, &omv1.BootstrapHost{
 			Host:          host.Host,
 			Steps:         bootstrapStepsToProto(host.Steps),
@@ -1042,8 +1079,8 @@ func (s *Service) bootstrapRunToProto(run *extensionsBootstrapRun, hostsByExecut
 		MongodbVersion:  run.MongoDBVersion,
 		StartedAt:       timestamppb.New(run.StartedAt),
 		FinishedAt:      optionalTimestamp(run.FinishedAt),
-		Environment:     optional(environment),
-		Cluster:         optional(cluster),
+		Environment:     optional(config.Environment),
+		Cluster:         optional(config.Cluster),
 		CancelRequested: run.CancelRequested,
 	}
 }
