@@ -39,3 +39,30 @@ func TestMessagesToHolmesHistory_OmitsToolRows(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "assistant", m1["role"])
 }
+
+func TestMessagesToHolmesHistoryClosesUnansweredQuestions(t *testing.T) {
+	t.Parallel()
+	msgs := []models.AdreMessage{
+		{Role: "user", Content: "Review the health of each db."},
+		{Role: "user", Content: "List the MySQL versions."},
+		{Role: "assistant", Content: "Both run 8.4.13."},
+		{Role: "user", Content: "Why is the replica lagging?"},
+	}
+	assert.Equal(t, []any{
+		map[string]any{"role": "user", "content": "Review the health of each db."},
+		map[string]any{"role": "assistant", "content": noAnswerPlaceholder},
+		map[string]any{"role": "user", "content": "List the MySQL versions."},
+		map[string]any{"role": "assistant", "content": "Both run 8.4.13."},
+		map[string]any{"role": "user", "content": "Why is the replica lagging?"},
+		map[string]any{"role": "assistant", "content": noAnswerPlaceholder},
+	}, MessagesToHolmesHistory(msgs))
+}
+
+func TestEndsWithPendingToolCall(t *testing.T) {
+	t.Parallel()
+	call := map[string]any{"role": "assistant", "content": "", "tool_calls": []any{map[string]any{"id": "c1"}}}
+	assert.True(t, endsWithPendingToolCall([]any{map[string]any{"role": "user", "content": "open the dashboard"}, call}))
+	assert.False(t, endsWithPendingToolCall([]any{call, map[string]any{"role": "tool", "tool_call_id": "c1", "content": "ok"}}))
+	assert.False(t, endsWithPendingToolCall([]any{map[string]any{"role": "assistant", "content": "done"}}))
+	assert.False(t, endsWithPendingToolCall(nil))
+}

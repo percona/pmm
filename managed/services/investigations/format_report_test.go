@@ -151,6 +151,24 @@ func TestComputeConfidence(t *testing.T) {
 		assert.Contains(t, rationale, "Lowered because the report cites no evidence.")
 	})
 
+	t.Run("an unexplained observation in the detailed summary counts", func(t *testing.T) {
+		t.Parallel()
+		fr := report("The write load is the direct cause.")
+		fr.SummaryDetailed = "The drop at 17:20 is unexplained."
+		band, _, _ := ComputeConfidence(fr)
+		assert.Equal(t, "medium", band)
+	})
+
+	t.Run("a cause that could not be confirmed counts", func(t *testing.T) {
+		t.Parallel()
+		for _, doubt := range []string{"The cause could not be confirmed.", "The cause is not yet confirmed."} {
+			fr := report("The write load is the direct cause.")
+			fr.RootCauseSummary += " " + doubt
+			band, _, _ := ComputeConfidence(fr)
+			assert.Equal(t, "medium", band, doubt)
+		}
+	})
+
 	t.Run("doubts in the summary count too", func(t *testing.T) {
 		t.Parallel()
 		fr := report("The write load is the direct cause.")

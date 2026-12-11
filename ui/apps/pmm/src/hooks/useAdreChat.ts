@@ -108,7 +108,7 @@ export function mapServerRowsToChat(messages: AdreMessageRow[]): ChatMessage[] {
   return out;
 }
 
-/** The answer kept when the user stops one; the server saves nothing for it. */
+/** The answer kept when the user stops one; the server saves the same text (StoppedAnswer). */
 export const STOPPED_ANSWER = '_Stopped before the answer was finished._';
 
 export interface SendOptions {

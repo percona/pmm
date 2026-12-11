@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lib/pq"
 	"github.com/sirupsen/logrus"
 	"gopkg.in/reform.v1"
 
@@ -244,7 +245,7 @@ func (h *Handlers) holmesHistoryForTurn(convID, beforeMsgID int64, settings *mod
 		return nil, err
 	}
 	maxMsgs := MaxConversationMessages(settings)
-	if hist := decodeHolmesHistory(raw); hist != nil {
+	if hist := decodeHolmesHistory(raw); hist != nil && !endsWithPendingToolCall(hist) {
 		return TrimHolmesHistory(stripThinking(hist), maxMsgs, holmesHistoryMaxBytes), nil
 	}
 	prior, err := models.LoadAdreMessagesForHolmesHistory(h.db, convID, beforeMsgID)
@@ -397,11 +398,9 @@ func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *mod
 	wg.Wait()
 
 	switch {
-	case sse.err != nil || errors.Is(err, context.Canceled):
-		l.Debugf("Chat stream ended before the answer reached the browser (browser: %v, stream: %v)", sse.err, err)
-		if strings.TrimSpace(out.Analysis) == "" {
-			h.saveStoppedAnswer(l, convID, req.Model)
-		}
+	case (sse.err != nil || errors.Is(err, context.Canceled)) && strings.TrimSpace(out.Analysis) == "":
+		l.Debugf("Chat stream ended before the answer (browser: %v, stream: %v)", sse.err, err)
+		h.saveStoppedAnswer(l, convID)
 		return
 	case !sse.started:
 		l.Warnf("HolmesGPT chat stream: %v", err)
@@ -418,7 +417,11 @@ func (h *Handlers) postChatStream(w http.ResponseWriter, r *http.Request, _ *mod
 			sse.writeError(err.Error())
 			return
 		}
-		l.Warnf("HolmesGPT chat stream broke after the answer: %v", err)
+		if errors.Is(err, context.Canceled) {
+			l.Debug("The browser left after the answer arrived")
+		} else {
+			l.Warnf("HolmesGPT chat stream broke after the answer: %v", err)
+		}
 	}
 	if len(out.ConversationHistory) > 0 {
 		h.saveHolmesHistory(convID, out.ConversationHistory)
@@ -472,16 +475,20 @@ const StoppedAnswer = "_Stopped before the answer was finished._"
 
 // saveStoppedAnswer closes a stopped turn, or the next turn's history would hold an unanswered question that the
 // model then answers.
-func (h *Handlers) saveStoppedAnswer(l *logrus.Entry, convID int64, model string) {
+func (h *Handlers) saveStoppedAnswer(l *logrus.Entry, convID int64) {
 	err := models.CreateAdreMessage(h.db, &models.AdreMessage{
 		ConversationID: convID,
 		Role:           "assistant",
 		Content:        StoppedAnswer,
-		Model:          model,
 	})
-	if err != nil {
+	var pqErr *pq.Error
+	switch {
+	case err == nil:
+	case errors.As(err, &pqErr) && pqErr.Code == "23503":
 		// A conversation deleted while it answered is gone with its messages.
 		l.Debugf("Save the stopped answer: %v", err)
+	default:
+		l.Warnf("Save the stopped answer: %v", err)
 	}
 }
 

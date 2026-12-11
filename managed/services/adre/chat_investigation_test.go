@@ -130,6 +130,18 @@ func TestPostConversationInvestigation(t *testing.T) {
 		assert.Nil(t, ci.conv)
 	})
 
+	t.Run("refuses a chat whose only answer was stopped", func(t *testing.T) {
+		h, mock, ci := chatInvestigationHandlers(t)
+		expectOwnedConversation(mock, true)
+		rows := sqlmock.NewRows(messageColumns).
+			AddRow(1, 7, "user", "Review the health of each db.", "", nil, "", nil, nil, nil, nil, nil, nil, time.Now()).
+			AddRow(2, 7, "assistant", StoppedAnswer, "", nil, "", nil, nil, nil, nil, nil, nil, time.Now())
+		mock.ExpectQuery(`FROM adre_messages\s+WHERE conversation_id = \$1 AND id < \$2`).WillReturnRows(rows)
+
+		assert.Equal(t, http.StatusBadRequest, postChatInvestigation(h).Code)
+		assert.Nil(t, ci.conv)
+	})
+
 	t.Run("hides other users' chats", func(t *testing.T) {
 		h, mock, ci := chatInvestigationHandlers(t)
 		expectOwnedConversation(mock, false)

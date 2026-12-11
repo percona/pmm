@@ -223,7 +223,7 @@ func addChartSection(fr *FormattedReport, rawMarkdown string) {
 
 // doubtPhrases in the summary or root cause mark a cause the report leaves open; in the other conclusions only
 // "unexplained" counts, since "not confirmed" there usually rules an alternative out.
-var doubtPhrases = []string{"unexplained", "not explained", "not confirmed", "unconfirmed", "cannot be confirmed", "can't be confirmed"}
+var doubtPhrases = []string{"unexplained", "not explained", "not confirmed", "not yet confirmed", "unconfirmed", "not be confirmed", "can't be confirmed"}
 
 // ComputeConfidence calculates deterministic confidence from report content.
 func ComputeConfidence(fr FormattedReport) (band string, score int, rationale string) { //nolint:nonamedreturns
@@ -297,13 +297,17 @@ func ComputeConfidence(fr FormattedReport) (band string, score int, rationale st
 	return band, score, strings.Join(reasons, " ")
 }
 
-// doubtIn returns the first doubt phrase in the report's summary, root cause or conclusion sections.
+// doubtIn returns the first doubt phrase in the report's summary or root cause, or "unexplained" in its detailed
+// summary or conclusion sections.
 func doubtIn(fr FormattedReport) string {
 	cause := strings.ToLower(fr.Summary + "\n" + fr.RootCauseSummary)
 	for _, p := range doubtPhrases {
 		if strings.Contains(cause, p) {
 			return p
 		}
+	}
+	if strings.Contains(strings.ToLower(fr.SummaryDetailed), "unexplained") {
+		return "unexplained"
 	}
 	for _, s := range fr.Sections {
 		title := strings.ToLower(s.Title)

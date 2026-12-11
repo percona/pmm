@@ -16,7 +16,10 @@ import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import { useAdreChat, formatTimestamp } from 'hooks/useAdreChat';
 import { useAdreSettings } from 'hooks/api/useAdre';
-import { getMarkdownComponents } from 'components/adre/adre-chat-markdown.helpers';
+import {
+  getMarkdownComponents,
+  remarkCodeMeta,
+} from 'components/adre/adre-chat-markdown.helpers';
 import { HolmesUsageFooter } from 'components/adre/HolmesUsageFooter';
 import { useQanPanelState } from '../hooks/useQanPanelState';
 import { useQanServiceId } from '../hooks/useQanServiceId';
@@ -155,7 +158,7 @@ const QanAiAsideContent: FC = () => {
                       : ''}
                   </Typography>
                   <Markdown
-                    remarkPlugins={[remarkGfm]}
+                    remarkPlugins={[remarkGfm, remarkCodeMeta]}
                     rehypePlugins={[rehypeRaw]}
                     components={getMarkdownComponents(msg.content || '')}
                   >
@@ -178,7 +181,7 @@ const QanAiAsideContent: FC = () => {
                 }}
               >
                 <Markdown
-                  remarkPlugins={[remarkGfm]}
+                  remarkPlugins={[remarkGfm, remarkCodeMeta]}
                   rehypePlugins={[rehypeRaw]}
                   components={getMarkdownComponents(response)}
                 >

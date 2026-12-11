@@ -16,7 +16,7 @@
 package adre
 
 import (
-	"database/sql/driver"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -104,22 +104,25 @@ func TestPostChatStreamDataResetsIdle(t *testing.T) {
 	assert.True(t, strings.HasSuffix(body, sseErrorEvent(t, errChatNoAnswer.Error())), body)
 }
 
-// stringArg matches one SQL argument exactly.
-type stringArg string
-
-func (a stringArg) Match(v driver.Value) bool { return v == string(a) }
-
-func TestPostChatStreamStopIsSilent(t *testing.T) {
-	h := streamTestHandlers(time.Hour)
+// expectStoppedAnswer makes h's database expect the stopped answer of conversation 1, with no model or usage.
+func expectStoppedAnswer(t *testing.T, h *Handlers) sqlmock.Sqlmock {
+	t.Helper()
 	sqlDB, mock, err := sqlmock.New()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sqlDB.Close() })
 	h.db = reform.NewDB(sqlDB, postgresql.Dialect, nil)
-	// The stopped turn gets its answer, or the next turn's history would hold an unanswered question.
+	// conversation_id, role, content, tool_name, tool_result_json, model, four token counts, cost, usage event, created_at
 	mock.ExpectQuery(`INSERT INTO "adre_messages"`).
-		WithArgs(int64(1), stringArg("assistant"), stringArg(StoppedAnswer), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
-			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WithArgs(int64(1), "assistant", StoppedAnswer, "", sqlmock.AnyArg(), "",
+			nil, nil, nil, nil, nil, nil, sqlmock.AnyArg()).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(9))
+	return mock
+}
+
+func TestPostChatStreamStopIsSilent(t *testing.T) {
+	h := streamTestHandlers(time.Hour)
+	// The stopped turn gets its answer, or the next turn's history would hold an unanswered question.
+	mock := expectStoppedAnswer(t, h)
 	c := fakeHolmes(t, 10*time.Second, 10*time.Second, func(w http.ResponseWriter, r *http.Request) {
 		sendEvent(w, "start_tool_calling", `{"id":"1","tool_name":"x"}`)
 		// Stop while the answer streams, after PMM has the response and the first event.
@@ -131,6 +134,26 @@ func TestPostChatStreamStopIsSilent(t *testing.T) {
 
 	assert.Contains(t, body, `"tool_name":"x"`)
 	assert.NotContains(t, body, "event: error")
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestPostChatStreamBrowserLeftSavesStoppedAnswer(t *testing.T) {
+	h := streamTestHandlers(time.Hour)
+	mock := expectStoppedAnswer(t, h)
+	ctx, leave := context.WithCancel(t.Context())
+	t.Cleanup(leave)
+	c := fakeHolmes(t, 10*time.Second, 10*time.Second, func(w http.ResponseWriter, r *http.Request) {
+		sendEvent(w, "start_tool_calling", `{"id":"1","tool_name":"x"}`)
+		time.Sleep(200 * time.Millisecond)
+		// The browser goes away, as a Stop click or a closed tab does.
+		leave()
+		waitUntilDone(r)
+	})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/adre/chat", nil)
+	h.postChatStream(rec, req, nil, c, &ChatRequest{Ask: "q", Model: "opus5.5"}, &models.AdreConversation{ID: 1}, "admin", "q")
+
+	assert.NotContains(t, rec.Body.String(), "event: error")
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 

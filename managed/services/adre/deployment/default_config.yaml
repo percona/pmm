@@ -770,11 +770,11 @@ toolsets:
                 mysql_explain*) printf '%s' "$OUT" | base64 -d 2>/dev/null || printf '%s\n' "$OUT" ;;
                 pt_*)
                   # The report prints my.cnf, which can hold credentials; they must not reach the LLM.
-                  OUT=$(printf '%s\n' "$OUT" | sed -E 's/(password[^=:|]*[=:|][[:space:]]*).*/\1<redacted>/I')
+                  OUT=$(printf '%s\n' "$OUT" | sed -E 's/^([[:space:]-]*[^=:|]*pass(word)?[0-9]*["'"'"']?[[:space:]]*[=:|][[:space:]]*).*/\1<redacted>/I')
                   if [ -z "$MATCH" ]; then
                     printf '%s\n' "$OUT"
-                  elif LINES=$(printf '%s\n' "$OUT" | grep -iE -- "$MATCH"); then
-                    printf '%s\n' "$LINES"
+                  elif HITS=$(printf '%s\n' "$OUT" | grep -iE -- "$MATCH"); then
+                    printf '%s\n' "$HITS"
                   elif [ $? -eq 1 ]; then
                     echo "No line of the report matches $MATCH"
                   else

@@ -61,7 +61,7 @@ func (h *Handlers) postConversationInvestigation(w http.ResponseWriter, r *http.
 		writeJSONError(w, http.StatusInternalServerError, "Failed to load messages")
 		return
 	}
-	if !slices.ContainsFunc(msgs, func(m models.AdreMessage) bool { return m.Role == "assistant" }) {
+	if !slices.ContainsFunc(msgs, func(m models.AdreMessage) bool { return m.Role == "assistant" && m.Content != StoppedAnswer }) {
 		writeJSONError(w, http.StatusBadRequest, "This chat has no answer yet")
 		return
 	}
