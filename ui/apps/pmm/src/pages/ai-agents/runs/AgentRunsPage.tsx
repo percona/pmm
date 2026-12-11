@@ -16,13 +16,7 @@ import { Page } from 'components/page';
 import { format, isToday } from 'date-fns';
 import { RUN_RANGES, RUNS_LIMIT, useAgentRuns } from 'hooks/api/useAgentRuns';
 import { agentRunUrl } from 'lib/constants';
-import {
-  type FC,
-  type KeyboardEvent,
-  type ReactNode,
-  useMemo,
-  useState,
-} from 'react';
+import { type FC, type KeyboardEvent, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { AgentRunSummary } from 'types/agentRuns.types';
 import { Messages } from './AgentRuns.messages';
@@ -35,6 +29,7 @@ import {
   parseMcpToolName,
   toolChipName,
 } from './runs.utils';
+import { breakableEmail } from '../shared/components';
 import { formatAgoShort } from '../shared/format';
 import { AgentAvatar, hue, Pill } from './runs.styles';
 
@@ -51,20 +46,6 @@ const ROW_PX = { pl: 2, pr: 7 };
 
 /** Who the run was for: the end user an agent acted for, or the developer driving a coding agent. */
 const runUser = (run: AgentRunSummary) => run.actingFor || run.person;
-
-// A long email may break after its @ rather than be cut off.
-const breakableEmail = (text: string): ReactNode => {
-  const at = text.indexOf('@');
-  return at < 0 ? (
-    text
-  ) : (
-    <>
-      {text.slice(0, at + 1)}
-      <wbr />
-      {text.slice(at + 1)}
-    </>
-  );
-};
 
 export const AgentRunsPage: FC = () => {
   const [params, setParams] = useSearchParams();

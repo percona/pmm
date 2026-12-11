@@ -23,7 +23,12 @@ import {
   describeApproval,
   governanceErrorMessage,
 } from '../aiAgents.utils';
-import { AdminOnly, Mono, numberColumn } from '../shared/components';
+import {
+  AdminOnly,
+  breakableEmail,
+  Mono,
+  numberColumn,
+} from '../shared/components';
 import { formatCount, formatDateTime } from '../shared/format';
 import { GovernanceErrorAlert } from './GovernanceErrorAlert';
 
@@ -106,10 +111,12 @@ export const ApprovalsTab: FC<{ agent?: string }> = ({ agent }) => {
             </Link>
             <Typography
               variant="caption"
-              sx={{ color: 'text.secondary', display: 'block', ...oneLine }}
+              sx={{ color: 'text.secondary', display: 'block' }}
               title={original.actingFor}
             >
-              {original.actingFor ? M.forUser(original.actingFor) : M.noUser}
+              {original.actingFor
+                ? breakableEmail(M.forUser(original.actingFor))
+                : M.noUser}
             </Typography>
           </Box>
         ),

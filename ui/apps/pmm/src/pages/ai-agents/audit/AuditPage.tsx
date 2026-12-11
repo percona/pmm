@@ -112,6 +112,9 @@ const COLUMNS: MRT_ColumnDef<AuditRow>[] = [
     header: Messages.columns.detail,
     size: 260,
     grow: true,
+    // Clear of the chat button that floats over the bottom right corner, as in the runs list.
+    muiTableHeadCellProps: { sx: { pr: 7 } },
+    muiTableBodyCellProps: { sx: { pr: 7 } },
     Cell: ({ row: { original } }) => (
       <Typography
         variant="body2"

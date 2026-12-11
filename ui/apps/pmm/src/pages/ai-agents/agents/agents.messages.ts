@@ -31,8 +31,16 @@ export const Messages = {
     gateway: 'via gateway',
     reported: 'reported',
     agent: 'reported',
-    both: 'gateway + reported',
-    mixed: 'gateway + reported',
+    both: 'mixed',
+    mixed: 'mixed',
+  } as Record<string, string>,
+  costSourceHelp: {
+    gateway: 'Spend your LLM gateway counted for its key.',
+    reported: 'Cost the agent reports in its own telemetry.',
+    agent: 'Cost the agent reports in its own telemetry.',
+    both: 'Part counted by your LLM gateway, part reported by the agent itself.',
+    mixed:
+      'Part counted by your LLM gateway, part reported by the agent itself.',
   } as Record<string, string>,
   lastSeen: (ago: string) => `seen ${ago}`,
   neverSeen: 'not seen yet',

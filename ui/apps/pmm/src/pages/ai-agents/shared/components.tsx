@@ -262,6 +262,20 @@ export const PageTabs = <K extends string>({
   </Tabs>
 );
 
+/** An email that may break after its @ rather than be cut off. */
+export const breakableEmail = (text: string): ReactNode => {
+  const at = text.indexOf('@');
+  return at < 0 ? (
+    text
+  ) : (
+    <>
+      {text.slice(0, at + 1)}
+      <wbr />
+      {text.slice(at + 1)}
+    </>
+  );
+};
+
 /** Right-aligned, tabular numbers, so a column of amounts lines up. */
 export const numberColumn = <T extends MRT_RowData>(
   column: MRT_ColumnDef<T>

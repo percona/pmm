@@ -237,7 +237,12 @@ export const AgentsPage: FC = () => {
             {original.costSource && (
               <Typography
                 variant="caption"
-                sx={{ color: 'text.secondary', display: 'block' }}
+                sx={{
+                  color: 'text.secondary',
+                  display: 'block',
+                  whiteSpace: 'nowrap',
+                }}
+                title={Messages.costSourceHelp[original.costSource]}
               >
                 {Messages.costSource[original.costSource] ??
                   original.costSource}
