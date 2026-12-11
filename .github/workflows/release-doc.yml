@@ -138,16 +138,81 @@ jobs:
                   return f'{prefix}<{absolute(url[1:-1])}>'
               return prefix + absolute(url)
 
+          def blocks(text, opener, render):
+              # Rewrites an mkdocs block (admonition or tab): its opening line and the
+              # 4-space indented lines under it. GitHub would show those as code.
+              lines, out, i = text.split('\n'), [], 0
+              while i < len(lines):
+                  match = re.match(opener, lines[i])
+                  if not match:
+                      out.append(lines[i])
+                      i += 1
+                      continue
+                  i += 1
+                  body = []
+                  while i < len(lines) and (lines[i].startswith('    ') or not lines[i].strip()):
+                      body.append(lines[i][4:])
+                      i += 1
+                  while body and not body[0].strip():
+                      body.pop(0)
+                  tail = []
+                  while body and not body[-1].strip():
+                      tail.append(body.pop())
+                  # Start each block on its own paragraph, even right after a list.
+                  if out and out[-1].strip():
+                      out.append('')
+                  out += render(match, body) + tail
+              return '\n'.join(out)
+
+          icons = {'warning': ':warning:', 'caution': ':warning:', 'danger': ':warning:',
+                   'hint': ':bulb:', 'tip': ':bulb:', 'note': ':memo:', 'info': ':memo:'}
+
+          def admonition(match, body):
+              kind, title = match.group(1), match.group(2)
+              icon = icons.get(kind, ':memo:')
+              head = f'> {icon} **{title}**' if title else f'> {icon}'
+              return [head, '>'] + [f'> {line}'.rstrip() for line in body]
+
+          def tab(match, body):
+              return [f'**{match.group(1)}**', ''] + body
+
+          def video(match):
+              src = re.search(r'\bsrc\s*=\s*(["\'])(.*?)\1', match.group(0))
+              if not src:
+                  return ''
+              return f'[▶ Watch the video]({absolute(src.group(2))})'
+
+          html_attr = r'\b(src|href)\s*=\s*(["\'])(.*?)\2'
+
+          def html_url(match):
+              attr, quote, url = match.groups()
+              return f'{attr}={quote}{absolute(url)}{quote}'
+
+          # Admonitions without the old alert classes, such as !!! warning "Title",
+          # and content tabs, such as === "Before you upgrade".
+          text = blocks(text, r'^(?:!!!|\?\?\?\+?)[ \t]+([\w-]+)(?:[ \t]+alert[\w-]*)*(?:[ \t]+"([^"]*)")?[ \t]*$', admonition)
+          text = blocks(text, r'^===\+?[ \t]+"([^"]*)"[ \t]*$', tab)
+          # GitHub doesn't play videos from another site, so link to the file instead.
+          text = re.sub(r'<video\b.*?</video>', video, text, flags=re.S)
           # Relative links and images only resolve on the docs site.
           text = re.sub(inline_link, inline, text)
           text = re.sub(definition, reference, text, flags=re.M)
-          # mkdocs attribute lists such as {.power-number} have no meaning on GitHub.
-          text = re.sub(r'^[ \t]*\{\.[\w-]+\}[ \t]*\n', '', text, flags=re.M)
-          text = re.sub(r'\{\.[\w-]+\}', '', text)
+          text = re.sub(html_attr, html_url, text)
+          # {% raw %} and {% endraw %} only guard heading anchors such as {#security} from mkdocs-macros.
+          text = re.sub(r'\{%-?\s*(?:raw|endraw)\s*-?%\}', '', text)
+          # Material icons such as :material-arrow-right: don't render on GitHub.
+          text = re.sub(r':material-arrow-right:', '→', text)
+          text = re.sub(r'[ \t]*:(?:material|octicons|fontawesome|simple)-[\w-]+:', '', text)
+          # mkdocs attribute lists such as {.power-number} or { .wn-shot .wn-annotated }
+          # have no meaning on GitHub.
+          attrs = r'\{:?[ \t]*[.#][\w-]+(?:[ \t]+[.#]?[\w-]+(?:="[^"]*")?)*[ \t]*\}'
+          text = re.sub(r'^[ \t]*' + attrs + r'[ \t]*\n', '', text, flags=re.M)
+          text = re.sub(attrs, '', text)
 
           open(path, 'w', encoding='utf-8').write(text)
           urls = re.findall(r'\]\(\s*<?([^)\s>]*)', text)
           urls += re.findall(r'^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*<?([^\s>]*)', text, flags=re.M)
+          urls += [match[2] for match in re.findall(html_attr, text)]
           left = [url for url in urls if absolute(url) != url]
           print(f'Relative links left: {len(left)}')
           if left:
