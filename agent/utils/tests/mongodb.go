@@ -47,6 +47,15 @@ func GetTestMongoDBReplicatedDSN(tb testing.TB) string {
 	return "mongodb://127.0.0.1:27020,127.0.0.1:27021/admin?replicaSet=rs0"
 }
 
+// GetTestMongoDBReplicatedSecondaryDSN returns DSN for the member of the replicated MongoDB test database that has priority 0 and stays secondary.
+func GetTestMongoDBReplicatedSecondaryDSN(tb testing.TB) string {
+	tb.Helper()
+	if testing.Short() {
+		tb.Skip("-short flag is passed, skipping test with real database.")
+	}
+	return "mongodb://127.0.0.1:27021/admin?directConnection=true"
+}
+
 // GetTestMongoDBArbiterDSN returns DNS for the arbiter of the MongoDB test replica set with authentication.
 // An arbiter stores no users, so the DSN has no credentials.
 func GetTestMongoDBArbiterDSN(tb testing.TB) string {
