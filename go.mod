@@ -19,7 +19,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/config v1.33.9
 	github.com/aws/aws-sdk-go-v2/credentials v1.21.0
 	github.com/aws/aws-sdk-go-v2/service/rds v1.136.0
-	github.com/aws/aws-sdk-go-v2/service/sts v1.54.0
+	github.com/aws/aws-sdk-go-v2/service/sts v1.55.0
 	github.com/aws/smithy-go v1.28.11
 	github.com/blang/semver v3.5.1+incompatible
 	github.com/brianvoe/gofakeit/v6 v6.28.0
