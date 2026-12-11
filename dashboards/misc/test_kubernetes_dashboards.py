@@ -151,6 +151,17 @@ class KubernetesDashboardsTest(unittest.TestCase):
             self.assertEqual(e.count('topk by (k8s_cluster_id, namespace, owner_name) (1,'), n)
             self.assertEqual(e.count('kube_job_failed{k8s_cluster_id=~"$k8s_cluster",condition="true"} == 1'), n)
 
+    def test_overview_counts_local_path_volumes_by_their_node_disk(self):
+        # A local-path PVC reports the node disk it lives on, so that disk filling up is the volume filling up.
+        ov = load('Kubernetes_Overview.json')
+        shared = 'on (k8s_cluster_id, namespace, persistentvolumeclaim) (abs('
+        tile = next(t['expr'] for t in walk(ov) if t.get('legendFormat') == 'Volumes > 85%')
+        self.assertIn('kubelet_volume_stats_used_bytes', tile)
+        self.assertFalse(shared in tile, 'Volumes > 85% leaves out local-path volumes')
+        rows = next(t['expr'] for p in walk(ov) if p.get('title') == 'Needs attention' for t in p['targets'])
+        self.assertEqual((rows.count(' unless ' + shared), rows.count(' and ' + shared)), (1, 1))
+        self.assertIn('"detail", "local-path: shares the disk of $1", "node", "(.+)"', rows)
+
     def test_overview_explains_an_empty_pmm(self):
         # An empty table shows only its header, so the docs pointer is in the description.
         panels = {p['title']: p for p in load('Kubernetes_Clusters.json')['panels']}
