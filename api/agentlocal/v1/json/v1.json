@@ -181,6 +181,7 @@
                           "AGENT_TYPE_NOMAD_AGENT",
                           "AGENT_TYPE_RTA_MONGODB_AGENT",
                           "AGENT_TYPE_RTA_MYSQL_AGENT",
+                          "AGENT_TYPE_RTA_POSTGRESQL_AGENT",
                           "AGENT_TYPE_OTEL_COLLECTOR"
                         ],
                         "x-order": 1
@@ -382,6 +383,7 @@
                           "AGENT_TYPE_NOMAD_AGENT",
                           "AGENT_TYPE_RTA_MONGODB_AGENT",
                           "AGENT_TYPE_RTA_MYSQL_AGENT",
+                          "AGENT_TYPE_RTA_POSTGRESQL_AGENT",
                           "AGENT_TYPE_OTEL_COLLECTOR"
                         ],
                         "x-order": 1

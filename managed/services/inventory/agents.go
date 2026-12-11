@@ -19,6 +19,7 @@ package inventory
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -47,6 +48,10 @@ type AgentsService struct {
 	db    *reform.DB
 	cc    connectionChecker
 	sib   serviceInfoBroker
+
+	// protectedNodePrefixes holds the Node name prefixes of the Nodes this PMM deployment
+	// provisioned for itself, whose pmm-agents users cannot remove, see services.CheckPMMAgentRemovable.
+	protectedNodePrefixes []string
 }
 
 // NewAgentsService creates new AgentsService.
@@ -58,15 +63,17 @@ func NewAgentsService(
 	cc connectionChecker,
 	sib serviceInfoBroker,
 	a agentService,
+	protectedNodePrefixes []string,
 ) *AgentsService {
 	return &AgentsService{
-		r:     r,
-		a:     a,
-		state: state,
-		vmdb:  vmdb,
-		db:    db,
-		cc:    cc,
-		sib:   sib,
+		r:                     r,
+		a:                     a,
+		state:                 state,
+		vmdb:                  vmdb,
+		db:                    db,
+		cc:                    cc,
+		sib:                   sib,
+		protectedNodePrefixes: protectedNodePrefixes,
 	}
 }
 
@@ -2380,7 +2387,15 @@ func (as *AgentsService) ChangeRTAMySQLAgent(
 func (as *AgentsService) Remove(ctx context.Context, id string, force bool) error {
 	var removedAgent *models.Agent
 	e := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
-		var err error
+		agent, err := models.FindAgentByID(tx.Querier, id)
+		if err != nil {
+			return err
+		}
+		err = services.CheckPMMAgentRemovable(tx.Querier, as.r, agent, as.protectedNodePrefixes)
+		if err != nil {
+			return err
+		}
+
 		mode := models.RemoveRestrict
 		if force {
 			mode = models.RemoveCascade
@@ -2526,6 +2541,61 @@ func (as *AgentsService) executeAgentChange(ctx context.Context, agentID string,
 	return as.executeAgentChangeChecked(ctx, agentID, expectedType, params, nil)
 }
 
+// lockForCredentialsChange takes the locks that a change of the agent's credentials needs before its row: a credentials
+// change can reach the RTA agents of its Service, so their lock comes first, then the Service row, in the order that
+// starting a session, and updating and removing the Service take them.
+func lockForCredentialsChange(q *reform.Querier, agentID string, params *models.ChangeAgentParams) error {
+	if params.Username == nil && params.Password == nil {
+		return nil
+	}
+
+	agent, err := models.FindAgentByID(q, agentID)
+	if err != nil {
+		return err
+	}
+
+	if agent.ServiceID == nil {
+		return nil
+	}
+
+	err = models.LockRTASessions(q, *agent.ServiceID)
+	if err != nil {
+		return err
+	}
+
+	_, err = models.FindServiceByIDForUpdate(q, *agent.ServiceID)
+	return err
+}
+
+// changeRTACredentials gives the new username and password of the agent to the RTA agents of its service that use its
+// old ones, which starting a session copied; an RTA agent added with credentials of its own keeps them.
+func changeRTACredentials(q *reform.Querier, agent *models.Agent, oldUsername, oldPassword string, params *models.ChangeAgentParams) error {
+	// An external exporter's credentials are for its HTTP endpoint, not for the database.
+	if (params.Username == nil && params.Password == nil) || agent.ServiceID == nil ||
+		agent.AgentType == models.ExternalExporterType || slices.Contains(models.GetRTAAgentTypes(), agent.AgentType) {
+		return nil
+	}
+
+	agents, err := models.FindAgents(q, models.AgentFilters{ServiceID: *agent.ServiceID})
+	if err != nil {
+		return err
+	}
+
+	for _, rtaAgent := range agents {
+		if !slices.Contains(models.GetRTAAgentTypes(), rtaAgent.AgentType) ||
+			rtaAgent.Username.Reveal() != oldUsername || rtaAgent.Password.Reveal() != oldPassword {
+			continue
+		}
+
+		_, err = models.ApplyAgentChange(q, rtaAgent, &models.ChangeAgentParams{Username: params.Username, Password: params.Password})
+		if err != nil {
+			return fmt.Errorf("failed to change the credentials of Real-Time Analytics agent %s: %w", rtaAgent.AgentID, err)
+		}
+	}
+
+	return nil
+}
+
 // executeAgentChangeChecked behaves like executeAgentChange, but if check is non-nil, it is called
 // with the agent's current row, locked (SELECT ... FOR UPDATE) for the rest of the transaction,
 // before the change is applied. Use this when a check's outcome depends on the row's current state
@@ -2542,6 +2612,11 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 	var agent inventoryv1.Agent
 
 	err := as.db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		err := lockForCredentialsChange(tx.Querier, agentID, params)
+		if err != nil {
+			return err
+		}
+
 		findAgent := models.FindAgentByID
 		if check != nil {
 			findAgent = models.FindAgentByIDForUpdate
@@ -2569,7 +2644,14 @@ func (as *AgentsService) executeAgentChangeChecked( //nolint:ireturn
 			}
 		}
 
+		oldUsername, oldPassword := currentAgent.Username.Reveal(), currentAgent.Password.Reveal()
+
 		updatedAgent, err := models.ApplyAgentChange(tx.Querier, currentAgent, params)
+		if err != nil {
+			return err
+		}
+
+		err = changeRTACredentials(tx.Querier, updatedAgent, oldUsername, oldPassword, params)
 		if err != nil {
 			return err
 		}

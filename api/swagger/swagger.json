@@ -8137,6 +8137,7 @@
               "AGENT_TYPE_NOMAD_AGENT",
               "AGENT_TYPE_RTA_MONGODB_AGENT",
               "AGENT_TYPE_RTA_MYSQL_AGENT",
+              "AGENT_TYPE_RTA_POSTGRESQL_AGENT",
               "AGENT_TYPE_OTEL_COLLECTOR"
             ],
             "type": "string",
@@ -8766,6 +8767,14 @@
                         },
                         "x-order": 9
                       },
+                      "enabled_collectors": {
+                        "description": "List of collector names to enable, as configured, which can include collectors that the exporter runs by default.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-order": 10
+                      },
                       "status": {
                         "description": "AgentStatus represents actual Agent status.\n\n - AGENT_STATUS_STARTING: Agent is starting.\n - AGENT_STATUS_INITIALIZATION_ERROR: Agent encountered error when starting.\n - AGENT_STATUS_RUNNING: Agent is running.\n - AGENT_STATUS_WAITING: Agent encountered error and will be restarted automatically soon.\n - AGENT_STATUS_STOPPING: Agent is stopping.\n - AGENT_STATUS_DONE: Agent has been stopped or disabled.\n - AGENT_STATUS_UNKNOWN: Agent is not connected, we don't know anything about it's state.",
                         "type": "string",
@@ -8780,18 +8789,18 @@
                           "AGENT_STATUS_DONE",
                           "AGENT_STATUS_UNKNOWN"
                         ],
-                        "x-order": 10
+                        "x-order": 11
                       },
                       "listen_port": {
                         "description": "Listen port for scraping metrics.",
                         "type": "integer",
                         "format": "int64",
-                        "x-order": 11
+                        "x-order": 12
                       },
                       "process_exec_path": {
                         "description": "Path to exec process.",
                         "type": "string",
-                        "x-order": 12
+                        "x-order": 13
                       },
                       "log_level": {
                         "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -8806,24 +8815,24 @@
                           "LOG_LEVEL_INFO",
                           "LOG_LEVEL_DEBUG"
                         ],
-                        "x-order": 13
+                        "x-order": 14
                       },
                       "auto_discovery_limit": {
                         "description": "Limit of databases for auto-discovery.",
                         "type": "integer",
                         "format": "int32",
-                        "x-order": 14
+                        "x-order": 15
                       },
                       "expose_exporter": {
                         "type": "boolean",
                         "title": "Optionally expose the exporter process on all public interfaces",
-                        "x-order": 15
+                        "x-order": 16
                       },
                       "max_exporter_connections": {
                         "description": "Maximum number of connections that exporter can open to the database instance.",
                         "type": "integer",
                         "format": "int32",
-                        "x-order": 16
+                        "x-order": 17
                       },
                       "metrics_resolutions": {
                         "description": "MetricsResolutions represents Prometheus exporters metrics resolutions.",
@@ -8845,12 +8854,12 @@
                             "x-order": 2
                           }
                         },
-                        "x-order": 17
+                        "x-order": 18
                       },
                       "connection_timeout": {
                         "description": "Connection timeout for exporter (if set).",
                         "type": "string",
-                        "x-order": 18
+                        "x-order": 19
                       }
                     }
                   },
@@ -10383,6 +10392,102 @@
                   },
                   "x-order": 19
                 },
+                "rta_postgresql_agent": {
+                  "type": "array",
+                  "items": {
+                    "description": "RTAPostgreSQLAgent runs within pmm-agent and sends PostgreSQL Real-Time Query Analytics data to the PMM Server.",
+                    "type": "object",
+                    "properties": {
+                      "agent_id": {
+                        "description": "Unique agent identifier.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "pmm_agent_id": {
+                        "description": "The pmm-agent identifier which runs this instance.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "disabled": {
+                        "description": "Desired Agent status: enabled (false) or disabled (true).",
+                        "type": "boolean",
+                        "x-order": 2
+                      },
+                      "service_id": {
+                        "description": "Service identifier.",
+                        "type": "string",
+                        "x-order": 3
+                      },
+                      "username": {
+                        "description": "PostgreSQL username for reading pg_stat_activity.",
+                        "type": "string",
+                        "x-order": 4
+                      },
+                      "tls": {
+                        "description": "Use TLS for database connections.",
+                        "type": "boolean",
+                        "x-order": 5
+                      },
+                      "tls_skip_verify": {
+                        "description": "Skip TLS certificate and hostname validation.",
+                        "type": "boolean",
+                        "x-order": 6
+                      },
+                      "custom_labels": {
+                        "description": "Custom user-assigned labels.",
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "x-order": 7
+                      },
+                      "rta_options": {
+                        "description": "RTAOptions holds Real-Time Query Analytics agent options.",
+                        "type": "object",
+                        "properties": {
+                          "collect_interval": {
+                            "description": "Query collect interval (default 2s is set by server).",
+                            "type": "string",
+                            "x-order": 0
+                          }
+                        },
+                        "x-order": 8
+                      },
+                      "status": {
+                        "description": "AgentStatus represents actual Agent status.\n\n - AGENT_STATUS_STARTING: Agent is starting.\n - AGENT_STATUS_INITIALIZATION_ERROR: Agent encountered error when starting.\n - AGENT_STATUS_RUNNING: Agent is running.\n - AGENT_STATUS_WAITING: Agent encountered error and will be restarted automatically soon.\n - AGENT_STATUS_STOPPING: Agent is stopping.\n - AGENT_STATUS_DONE: Agent has been stopped or disabled.\n - AGENT_STATUS_UNKNOWN: Agent is not connected, we don't know anything about it's state.",
+                        "type": "string",
+                        "default": "AGENT_STATUS_UNSPECIFIED",
+                        "enum": [
+                          "AGENT_STATUS_UNSPECIFIED",
+                          "AGENT_STATUS_STARTING",
+                          "AGENT_STATUS_INITIALIZATION_ERROR",
+                          "AGENT_STATUS_RUNNING",
+                          "AGENT_STATUS_WAITING",
+                          "AGENT_STATUS_STOPPING",
+                          "AGENT_STATUS_DONE",
+                          "AGENT_STATUS_UNKNOWN"
+                        ],
+                        "x-order": 9
+                      },
+                      "log_level": {
+                        "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
+                        "type": "string",
+                        "title": "Log level for exporters",
+                        "default": "LOG_LEVEL_UNSPECIFIED",
+                        "enum": [
+                          "LOG_LEVEL_UNSPECIFIED",
+                          "LOG_LEVEL_FATAL",
+                          "LOG_LEVEL_ERROR",
+                          "LOG_LEVEL_WARN",
+                          "LOG_LEVEL_INFO",
+                          "LOG_LEVEL_DEBUG"
+                        ],
+                        "x-order": 10
+                      }
+                    }
+                  },
+                  "x-order": 20
+                },
                 "otel_collector": {
                   "type": "array",
                   "items": {
@@ -10430,7 +10535,7 @@
                       }
                     }
                   },
-                  "x-order": 20
+                  "x-order": 21
                 }
               }
             }
@@ -12736,6 +12841,14 @@
                       },
                       "x-order": 9
                     },
+                    "enabled_collectors": {
+                      "description": "List of collector names to enable, as configured, which can include collectors that the exporter runs by default.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 10
+                    },
                     "status": {
                       "description": "AgentStatus represents actual Agent status.\n\n - AGENT_STATUS_STARTING: Agent is starting.\n - AGENT_STATUS_INITIALIZATION_ERROR: Agent encountered error when starting.\n - AGENT_STATUS_RUNNING: Agent is running.\n - AGENT_STATUS_WAITING: Agent encountered error and will be restarted automatically soon.\n - AGENT_STATUS_STOPPING: Agent is stopping.\n - AGENT_STATUS_DONE: Agent has been stopped or disabled.\n - AGENT_STATUS_UNKNOWN: Agent is not connected, we don't know anything about it's state.",
                       "type": "string",
@@ -12750,18 +12863,18 @@
                         "AGENT_STATUS_DONE",
                         "AGENT_STATUS_UNKNOWN"
                       ],
-                      "x-order": 10
+                      "x-order": 11
                     },
                     "listen_port": {
                       "description": "Listen port for scraping metrics.",
                       "type": "integer",
                       "format": "int64",
-                      "x-order": 11
+                      "x-order": 12
                     },
                     "process_exec_path": {
                       "description": "Path to exec process.",
                       "type": "string",
-                      "x-order": 12
+                      "x-order": 13
                     },
                     "log_level": {
                       "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -12776,24 +12889,24 @@
                         "LOG_LEVEL_INFO",
                         "LOG_LEVEL_DEBUG"
                       ],
-                      "x-order": 13
+                      "x-order": 14
                     },
                     "auto_discovery_limit": {
                       "description": "Limit of databases for auto-discovery.",
                       "type": "integer",
                       "format": "int32",
-                      "x-order": 14
+                      "x-order": 15
                     },
                     "expose_exporter": {
                       "type": "boolean",
                       "title": "Optionally expose the exporter process on all public interfaces",
-                      "x-order": 15
+                      "x-order": 16
                     },
                     "max_exporter_connections": {
                       "description": "Maximum number of connections that exporter can open to the database instance.",
                       "type": "integer",
                       "format": "int32",
-                      "x-order": 16
+                      "x-order": 17
                     },
                     "metrics_resolutions": {
                       "description": "MetricsResolutions represents Prometheus exporters metrics resolutions.",
@@ -12815,12 +12928,12 @@
                           "x-order": 2
                         }
                       },
-                      "x-order": 17
+                      "x-order": 18
                     },
                     "connection_timeout": {
                       "description": "Connection timeout for exporter (if set).",
                       "type": "string",
-                      "x-order": 18
+                      "x-order": 19
                     }
                   },
                   "x-order": 4
@@ -14965,6 +15078,14 @@
                       },
                       "x-order": 9
                     },
+                    "enabled_collectors": {
+                      "description": "List of collector names to enable, as configured, which can include collectors that the exporter runs by default.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 10
+                    },
                     "status": {
                       "description": "AgentStatus represents actual Agent status.\n\n - AGENT_STATUS_STARTING: Agent is starting.\n - AGENT_STATUS_INITIALIZATION_ERROR: Agent encountered error when starting.\n - AGENT_STATUS_RUNNING: Agent is running.\n - AGENT_STATUS_WAITING: Agent encountered error and will be restarted automatically soon.\n - AGENT_STATUS_STOPPING: Agent is stopping.\n - AGENT_STATUS_DONE: Agent has been stopped or disabled.\n - AGENT_STATUS_UNKNOWN: Agent is not connected, we don't know anything about it's state.",
                       "type": "string",
@@ -14979,18 +15100,18 @@
                         "AGENT_STATUS_DONE",
                         "AGENT_STATUS_UNKNOWN"
                       ],
-                      "x-order": 10
+                      "x-order": 11
                     },
                     "listen_port": {
                       "description": "Listen port for scraping metrics.",
                       "type": "integer",
                       "format": "int64",
-                      "x-order": 11
+                      "x-order": 12
                     },
                     "process_exec_path": {
                       "description": "Path to exec process.",
                       "type": "string",
-                      "x-order": 12
+                      "x-order": 13
                     },
                     "log_level": {
                       "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -15005,24 +15126,24 @@
                         "LOG_LEVEL_INFO",
                         "LOG_LEVEL_DEBUG"
                       ],
-                      "x-order": 13
+                      "x-order": 14
                     },
                     "auto_discovery_limit": {
                       "description": "Limit of databases for auto-discovery.",
                       "type": "integer",
                       "format": "int32",
-                      "x-order": 14
+                      "x-order": 15
                     },
                     "expose_exporter": {
                       "type": "boolean",
                       "title": "Optionally expose the exporter process on all public interfaces",
-                      "x-order": 15
+                      "x-order": 16
                     },
                     "max_exporter_connections": {
                       "description": "Maximum number of connections that exporter can open to the database instance.",
                       "type": "integer",
                       "format": "int32",
-                      "x-order": 16
+                      "x-order": 17
                     },
                     "metrics_resolutions": {
                       "description": "MetricsResolutions represents Prometheus exporters metrics resolutions.",
@@ -15044,12 +15165,12 @@
                           "x-order": 2
                         }
                       },
-                      "x-order": 17
+                      "x-order": 18
                     },
                     "connection_timeout": {
                       "description": "Connection timeout for exporter (if set).",
                       "type": "string",
-                      "x-order": 18
+                      "x-order": 19
                     }
                   },
                   "x-order": 5
@@ -16539,6 +16660,99 @@
                   },
                   "x-order": 19
                 },
+                "rta_postgresql_agent": {
+                  "description": "RTAPostgreSQLAgent runs within pmm-agent and sends PostgreSQL Real-Time Query Analytics data to the PMM Server.",
+                  "type": "object",
+                  "properties": {
+                    "agent_id": {
+                      "description": "Unique agent identifier.",
+                      "type": "string",
+                      "x-order": 0
+                    },
+                    "pmm_agent_id": {
+                      "description": "The pmm-agent identifier which runs this instance.",
+                      "type": "string",
+                      "x-order": 1
+                    },
+                    "disabled": {
+                      "description": "Desired Agent status: enabled (false) or disabled (true).",
+                      "type": "boolean",
+                      "x-order": 2
+                    },
+                    "service_id": {
+                      "description": "Service identifier.",
+                      "type": "string",
+                      "x-order": 3
+                    },
+                    "username": {
+                      "description": "PostgreSQL username for reading pg_stat_activity.",
+                      "type": "string",
+                      "x-order": 4
+                    },
+                    "tls": {
+                      "description": "Use TLS for database connections.",
+                      "type": "boolean",
+                      "x-order": 5
+                    },
+                    "tls_skip_verify": {
+                      "description": "Skip TLS certificate and hostname validation.",
+                      "type": "boolean",
+                      "x-order": 6
+                    },
+                    "custom_labels": {
+                      "description": "Custom user-assigned labels.",
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "x-order": 7
+                    },
+                    "rta_options": {
+                      "description": "RTAOptions holds Real-Time Query Analytics agent options.",
+                      "type": "object",
+                      "properties": {
+                        "collect_interval": {
+                          "description": "Query collect interval (default 2s is set by server).",
+                          "type": "string",
+                          "x-order": 0
+                        }
+                      },
+                      "x-order": 8
+                    },
+                    "status": {
+                      "description": "AgentStatus represents actual Agent status.\n\n - AGENT_STATUS_STARTING: Agent is starting.\n - AGENT_STATUS_INITIALIZATION_ERROR: Agent encountered error when starting.\n - AGENT_STATUS_RUNNING: Agent is running.\n - AGENT_STATUS_WAITING: Agent encountered error and will be restarted automatically soon.\n - AGENT_STATUS_STOPPING: Agent is stopping.\n - AGENT_STATUS_DONE: Agent has been stopped or disabled.\n - AGENT_STATUS_UNKNOWN: Agent is not connected, we don't know anything about it's state.",
+                      "type": "string",
+                      "default": "AGENT_STATUS_UNSPECIFIED",
+                      "enum": [
+                        "AGENT_STATUS_UNSPECIFIED",
+                        "AGENT_STATUS_STARTING",
+                        "AGENT_STATUS_INITIALIZATION_ERROR",
+                        "AGENT_STATUS_RUNNING",
+                        "AGENT_STATUS_WAITING",
+                        "AGENT_STATUS_STOPPING",
+                        "AGENT_STATUS_DONE",
+                        "AGENT_STATUS_UNKNOWN"
+                      ],
+                      "x-order": 9
+                    },
+                    "log_level": {
+                      "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
+                      "type": "string",
+                      "title": "Log level for exporters",
+                      "default": "LOG_LEVEL_UNSPECIFIED",
+                      "enum": [
+                        "LOG_LEVEL_UNSPECIFIED",
+                        "LOG_LEVEL_FATAL",
+                        "LOG_LEVEL_ERROR",
+                        "LOG_LEVEL_WARN",
+                        "LOG_LEVEL_INFO",
+                        "LOG_LEVEL_DEBUG"
+                      ],
+                      "x-order": 10
+                    }
+                  },
+                  "x-order": 20
+                },
                 "otel_collector": {
                   "description": "OtelCollector runs on the same node as pmm-agent and collects logs (and later traces, profiles) for OTEL.",
                   "type": "object",
@@ -16583,7 +16797,7 @@
                       "x-order": 5
                     }
                   },
-                  "x-order": 20
+                  "x-order": 21
                 }
               }
             }
@@ -19454,6 +19668,14 @@
                       },
                       "x-order": 9
                     },
+                    "enabled_collectors": {
+                      "description": "List of collector names to enable, as configured, which can include collectors that the exporter runs by default.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 10
+                    },
                     "status": {
                       "description": "AgentStatus represents actual Agent status.\n\n - AGENT_STATUS_STARTING: Agent is starting.\n - AGENT_STATUS_INITIALIZATION_ERROR: Agent encountered error when starting.\n - AGENT_STATUS_RUNNING: Agent is running.\n - AGENT_STATUS_WAITING: Agent encountered error and will be restarted automatically soon.\n - AGENT_STATUS_STOPPING: Agent is stopping.\n - AGENT_STATUS_DONE: Agent has been stopped or disabled.\n - AGENT_STATUS_UNKNOWN: Agent is not connected, we don't know anything about it's state.",
                       "type": "string",
@@ -19468,18 +19690,18 @@
                         "AGENT_STATUS_DONE",
                         "AGENT_STATUS_UNKNOWN"
                       ],
-                      "x-order": 10
+                      "x-order": 11
                     },
                     "listen_port": {
                       "description": "Listen port for scraping metrics.",
                       "type": "integer",
                       "format": "int64",
-                      "x-order": 11
+                      "x-order": 12
                     },
                     "process_exec_path": {
                       "description": "Path to exec process.",
                       "type": "string",
-                      "x-order": 12
+                      "x-order": 13
                     },
                     "log_level": {
                       "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -19494,24 +19716,24 @@
                         "LOG_LEVEL_INFO",
                         "LOG_LEVEL_DEBUG"
                       ],
-                      "x-order": 13
+                      "x-order": 14
                     },
                     "auto_discovery_limit": {
                       "description": "Limit of databases for auto-discovery.",
                       "type": "integer",
                       "format": "int32",
-                      "x-order": 14
+                      "x-order": 15
                     },
                     "expose_exporter": {
                       "type": "boolean",
                       "title": "Optionally expose the exporter process on all public interfaces",
-                      "x-order": 15
+                      "x-order": 16
                     },
                     "max_exporter_connections": {
                       "description": "Maximum number of connections that exporter can open to the database instance.",
                       "type": "integer",
                       "format": "int32",
-                      "x-order": 16
+                      "x-order": 17
                     },
                     "metrics_resolutions": {
                       "description": "MetricsResolutions represents Prometheus exporters metrics resolutions.",
@@ -19533,12 +19755,12 @@
                           "x-order": 2
                         }
                       },
-                      "x-order": 17
+                      "x-order": 18
                     },
                     "connection_timeout": {
                       "description": "Connection timeout for exporter (if set).",
                       "type": "string",
-                      "x-order": 18
+                      "x-order": 19
                     }
                   },
                   "x-order": 3
@@ -26586,11 +26808,19 @@
                         },
                         "x-order": 9
                       },
+                      "enabled_collectors": {
+                        "description": "List of collector names to enable, as configured, which can include collectors that the exporter runs by default.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "x-order": 10
+                      },
                       "listen_port": {
                         "description": "Listen port for scraping metrics.",
                         "type": "integer",
                         "format": "int64",
-                        "x-order": 10
+                        "x-order": 11
                       },
                       "log_level": {
                         "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -26605,29 +26835,29 @@
                           "LOG_LEVEL_INFO",
                           "LOG_LEVEL_DEBUG"
                         ],
-                        "x-order": 11
+                        "x-order": 12
                       },
                       "max_query_length": {
                         "description": "Limit query length in QAN.",
                         "type": "integer",
                         "format": "int32",
-                        "x-order": 12
+                        "x-order": 13
                       },
                       "max_query_log_size": {
                         "description": "Limit query log size in QAN.",
                         "type": "string",
                         "format": "int64",
-                        "x-order": 13
+                        "x-order": 14
                       },
                       "metrics_path": {
                         "description": "Path under which metrics are exposed, used to generate URI.",
                         "type": "string",
-                        "x-order": 14
+                        "x-order": 15
                       },
                       "metrics_scheme": {
                         "description": "Scheme to generate URI to exporter metrics endpoints.",
                         "type": "string",
-                        "x-order": 15
+                        "x-order": 16
                       },
                       "mongo_db_options": {
                         "type": "object",
@@ -26677,7 +26907,7 @@
                             "x-order": 7
                           }
                         },
-                        "x-order": 16
+                        "x-order": 17
                       },
                       "mysql_options": {
                         "type": "object",
@@ -26696,22 +26926,22 @@
                             "x-order": 1
                           }
                         },
-                        "x-order": 17
+                        "x-order": 18
                       },
                       "node_id": {
                         "description": "A unique node identifier.",
                         "type": "string",
-                        "x-order": 18
+                        "x-order": 19
                       },
                       "is_password_set": {
                         "description": "True if password for connecting the agent to the database is set.",
                         "type": "boolean",
-                        "x-order": 19
+                        "x-order": 20
                       },
                       "pmm_agent_id": {
                         "description": "The pmm-agent identifier.",
                         "type": "string",
-                        "x-order": 20
+                        "x-order": 21
                       },
                       "postgresql_options": {
                         "type": "object",
@@ -26734,104 +26964,104 @@
                             "x-order": 2
                           }
                         },
-                        "x-order": 21
+                        "x-order": 22
                       },
                       "process_exec_path": {
                         "description": "Path to exec process.",
                         "type": "string",
-                        "x-order": 22
+                        "x-order": 23
                       },
                       "push_metrics": {
                         "description": "True if exporter uses push metrics mode.",
                         "type": "boolean",
-                        "x-order": 23
+                        "x-order": 24
                       },
                       "query_examples_disabled": {
                         "description": "True if query examples are disabled.",
                         "type": "boolean",
-                        "x-order": 24
+                        "x-order": 25
                       },
                       "comments_parsing_disabled": {
                         "description": "True if query comments parsing is disabled.",
                         "type": "boolean",
-                        "x-order": 25
+                        "x-order": 26
                       },
                       "rds_basic_metrics_disabled": {
                         "description": "True if RDS basic metrics are disdabled.",
                         "type": "boolean",
-                        "x-order": 26
+                        "x-order": 27
                       },
                       "rds_enhanced_metrics_disabled": {
                         "description": "True if RDS enhanced metrics are disdabled.",
                         "type": "boolean",
-                        "x-order": 27
+                        "x-order": 28
                       },
                       "runs_on_node_id": {
                         "description": "Node identifier where this instance runs.",
                         "type": "string",
-                        "x-order": 28
+                        "x-order": 29
                       },
                       "service_id": {
                         "description": "Service identifier.",
                         "type": "string",
-                        "x-order": 29
+                        "x-order": 30
                       },
                       "status": {
                         "description": "Actual Agent status.",
                         "type": "string",
-                        "x-order": 30
+                        "x-order": 31
                       },
                       "table_count": {
                         "description": "Last known table count.",
                         "type": "integer",
                         "format": "int32",
-                        "x-order": 31
+                        "x-order": 32
                       },
                       "table_count_tablestats_group_limit": {
                         "description": "Tablestats group collectors are disabled if there are more than that number of tables.\n0 means tablestats group collectors are always enabled (no limit).\nNegative value means tablestats group collectors are always disabled.",
                         "type": "integer",
                         "format": "int32",
-                        "x-order": 32
+                        "x-order": 33
                       },
                       "tls": {
                         "description": "Use TLS for database connections.",
                         "type": "boolean",
-                        "x-order": 33
+                        "x-order": 34
                       },
                       "tls_skip_verify": {
                         "description": "Skip TLS certificate and hostname validation.",
                         "type": "boolean",
-                        "x-order": 34
+                        "x-order": 35
                       },
                       "username": {
                         "description": "HTTP basic auth username for collecting metrics.",
                         "type": "string",
-                        "x-order": 35
+                        "x-order": 36
                       },
                       "updated_at": {
                         "description": "Last update timestamp.",
                         "type": "string",
                         "format": "date-time",
-                        "x-order": 36
+                        "x-order": 37
                       },
                       "version": {
                         "description": "Agent version.",
                         "type": "string",
-                        "x-order": 37
+                        "x-order": 38
                       },
                       "is_connected": {
                         "description": "True if Agent is running and connected to pmm-managed.",
                         "type": "boolean",
-                        "x-order": 38
+                        "x-order": 39
                       },
                       "expose_exporter": {
                         "description": "True if an exporter agent is exposed on all host addresses.",
                         "type": "boolean",
-                        "x-order": 39
+                        "x-order": 40
                       },
                       "valkey_options": {
                         "type": "object",
-                        "x-order": 40
+                        "x-order": 41
                       },
                       "rta_options": {
                         "description": "RTAOptions holds Real-Time Query Analytics agent options.",
@@ -26843,17 +27073,17 @@
                             "x-order": 0
                           }
                         },
-                        "x-order": 41
+                        "x-order": 42
                       },
                       "connection_timeout": {
                         "description": "Connection timeout for exporter (if set).",
                         "type": "string",
-                        "x-order": 42
+                        "x-order": 43
                       },
                       "aws_role_arn": {
                         "description": "AWS IAM role ARN assumed using the pmm-agent's ambient credentials.",
                         "type": "string",
-                        "x-order": 43
+                        "x-order": 44
                       },
                       "environment_variable_names": {
                         "description": "Names of the environment variables passed to the exporter from pmm-agent's environment.",
@@ -26861,7 +27091,7 @@
                         "items": {
                           "type": "string"
                         },
-                        "x-order": 44
+                        "x-order": 45
                       }
                     }
                   },
@@ -27275,6 +27505,11 @@
                         "description": "True if this node belongs to the internal infrastructure of a PMM deployment\n(e.g. the HA persistence layer) and must not host user monitoring workloads.",
                         "type": "boolean",
                         "x-order": 19
+                      },
+                      "is_pmm_protected_node": {
+                        "description": "True if this node was provisioned by a PMM deployment for itself (e.g. the PMM Client pods\nof the HA Helm chart) and cannot be removed while its pmm-agent is connected.",
+                        "type": "boolean",
+                        "x-order": 20
                       }
                     }
                   },
@@ -27837,6 +28072,11 @@
                       "description": "True if this node belongs to the internal infrastructure of a PMM deployment\n(e.g. the HA persistence layer) and must not host user monitoring workloads.",
                       "type": "boolean",
                       "x-order": 19
+                    },
+                    "is_pmm_protected_node": {
+                      "description": "True if this node was provisioned by a PMM deployment for itself (e.g. the PMM Client pods\nof the HA Helm chart) and cannot be removed while its pmm-agent is connected.",
+                      "type": "boolean",
+                      "x-order": 20
                     }
                   },
                   "x-order": 0
@@ -28173,11 +28413,19 @@
                               },
                               "x-order": 9
                             },
+                            "enabled_collectors": {
+                              "description": "List of collector names to enable, as configured, which can include collectors that the exporter runs by default.",
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "x-order": 10
+                            },
                             "listen_port": {
                               "description": "Listen port for scraping metrics.",
                               "type": "integer",
                               "format": "int64",
-                              "x-order": 10
+                              "x-order": 11
                             },
                             "log_level": {
                               "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -28192,29 +28440,29 @@
                                 "LOG_LEVEL_INFO",
                                 "LOG_LEVEL_DEBUG"
                               ],
-                              "x-order": 11
+                              "x-order": 12
                             },
                             "max_query_length": {
                               "description": "Limit query length in QAN.",
                               "type": "integer",
                               "format": "int32",
-                              "x-order": 12
+                              "x-order": 13
                             },
                             "max_query_log_size": {
                               "description": "Limit query log size in QAN.",
                               "type": "string",
                               "format": "int64",
-                              "x-order": 13
+                              "x-order": 14
                             },
                             "metrics_path": {
                               "description": "Path under which metrics are exposed, used to generate URI.",
                               "type": "string",
-                              "x-order": 14
+                              "x-order": 15
                             },
                             "metrics_scheme": {
                               "description": "Scheme to generate URI to exporter metrics endpoints.",
                               "type": "string",
-                              "x-order": 15
+                              "x-order": 16
                             },
                             "mongo_db_options": {
                               "type": "object",
@@ -28264,7 +28512,7 @@
                                   "x-order": 7
                                 }
                               },
-                              "x-order": 16
+                              "x-order": 17
                             },
                             "mysql_options": {
                               "type": "object",
@@ -28283,22 +28531,22 @@
                                   "x-order": 1
                                 }
                               },
-                              "x-order": 17
+                              "x-order": 18
                             },
                             "node_id": {
                               "description": "A unique node identifier.",
                               "type": "string",
-                              "x-order": 18
+                              "x-order": 19
                             },
                             "is_password_set": {
                               "description": "True if password for connecting the agent to the database is set.",
                               "type": "boolean",
-                              "x-order": 19
+                              "x-order": 20
                             },
                             "pmm_agent_id": {
                               "description": "The pmm-agent identifier.",
                               "type": "string",
-                              "x-order": 20
+                              "x-order": 21
                             },
                             "postgresql_options": {
                               "type": "object",
@@ -28321,104 +28569,104 @@
                                   "x-order": 2
                                 }
                               },
-                              "x-order": 21
+                              "x-order": 22
                             },
                             "process_exec_path": {
                               "description": "Path to exec process.",
                               "type": "string",
-                              "x-order": 22
+                              "x-order": 23
                             },
                             "push_metrics": {
                               "description": "True if exporter uses push metrics mode.",
                               "type": "boolean",
-                              "x-order": 23
+                              "x-order": 24
                             },
                             "query_examples_disabled": {
                               "description": "True if query examples are disabled.",
                               "type": "boolean",
-                              "x-order": 24
+                              "x-order": 25
                             },
                             "comments_parsing_disabled": {
                               "description": "True if query comments parsing is disabled.",
                               "type": "boolean",
-                              "x-order": 25
+                              "x-order": 26
                             },
                             "rds_basic_metrics_disabled": {
                               "description": "True if RDS basic metrics are disdabled.",
                               "type": "boolean",
-                              "x-order": 26
+                              "x-order": 27
                             },
                             "rds_enhanced_metrics_disabled": {
                               "description": "True if RDS enhanced metrics are disdabled.",
                               "type": "boolean",
-                              "x-order": 27
+                              "x-order": 28
                             },
                             "runs_on_node_id": {
                               "description": "Node identifier where this instance runs.",
                               "type": "string",
-                              "x-order": 28
+                              "x-order": 29
                             },
                             "service_id": {
                               "description": "Service identifier.",
                               "type": "string",
-                              "x-order": 29
+                              "x-order": 30
                             },
                             "status": {
                               "description": "Actual Agent status.",
                               "type": "string",
-                              "x-order": 30
+                              "x-order": 31
                             },
                             "table_count": {
                               "description": "Last known table count.",
                               "type": "integer",
                               "format": "int32",
-                              "x-order": 31
+                              "x-order": 32
                             },
                             "table_count_tablestats_group_limit": {
                               "description": "Tablestats group collectors are disabled if there are more than that number of tables.\n0 means tablestats group collectors are always enabled (no limit).\nNegative value means tablestats group collectors are always disabled.",
                               "type": "integer",
                               "format": "int32",
-                              "x-order": 32
+                              "x-order": 33
                             },
                             "tls": {
                               "description": "Use TLS for database connections.",
                               "type": "boolean",
-                              "x-order": 33
+                              "x-order": 34
                             },
                             "tls_skip_verify": {
                               "description": "Skip TLS certificate and hostname validation.",
                               "type": "boolean",
-                              "x-order": 34
+                              "x-order": 35
                             },
                             "username": {
                               "description": "HTTP basic auth username for collecting metrics.",
                               "type": "string",
-                              "x-order": 35
+                              "x-order": 36
                             },
                             "updated_at": {
                               "description": "Last update timestamp.",
                               "type": "string",
                               "format": "date-time",
-                              "x-order": 36
+                              "x-order": 37
                             },
                             "version": {
                               "description": "Agent version.",
                               "type": "string",
-                              "x-order": 37
+                              "x-order": 38
                             },
                             "is_connected": {
                               "description": "True if Agent is running and connected to pmm-managed.",
                               "type": "boolean",
-                              "x-order": 38
+                              "x-order": 39
                             },
                             "expose_exporter": {
                               "description": "True if an exporter agent is exposed on all host addresses.",
                               "type": "boolean",
-                              "x-order": 39
+                              "x-order": 40
                             },
                             "valkey_options": {
                               "type": "object",
-                              "x-order": 40
+                              "x-order": 41
                             },
                             "rta_options": {
                               "description": "RTAOptions holds Real-Time Query Analytics agent options.",
@@ -28430,17 +28678,17 @@
                                   "x-order": 0
                                 }
                               },
-                              "x-order": 41
+                              "x-order": 42
                             },
                             "connection_timeout": {
                               "description": "Connection timeout for exporter (if set).",
                               "type": "string",
-                              "x-order": 42
+                              "x-order": 43
                             },
                             "aws_role_arn": {
                               "description": "AWS IAM role ARN assumed using the pmm-agent's ambient credentials.",
                               "type": "string",
-                              "x-order": 43
+                              "x-order": 44
                             },
                             "environment_variable_names": {
                               "description": "Names of the environment variables passed to the exporter from pmm-agent's environment.",
@@ -28448,7 +28696,7 @@
                               "items": {
                                 "type": "string"
                               },
-                              "x-order": 44
+                              "x-order": 45
                             }
                           }
                         },
@@ -29287,25 +29535,33 @@
                       },
                       "x-order": 24
                     },
+                    "enable_collectors": {
+                      "description": "List of postgres_exporter collector names to enable in this exporter, e.g. long_running_transactions; one that the\nexporter runs by default needs no entry, and a name can't also be in disable_collectors.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "x-order": 25
+                    },
                     "tls_ca": {
                       "description": "TLS CA certificate.",
                       "type": "string",
-                      "x-order": 25
+                      "x-order": 26
                     },
                     "tls_cert": {
                       "description": "TLS Certifcate.",
                       "type": "string",
-                      "x-order": 26
+                      "x-order": 27
                     },
                     "tls_key": {
                       "description": "TLS Certificate Key.",
                       "type": "string",
-                      "x-order": 27
+                      "x-order": 28
                     },
                     "agent_password": {
                       "description": "Custom password for exporter endpoint /metrics.",
                       "type": "string",
-                      "x-order": 28
+                      "x-order": 29
                     },
                     "log_level": {
                       "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -29320,29 +29576,29 @@
                         "LOG_LEVEL_INFO",
                         "LOG_LEVEL_DEBUG"
                       ],
-                      "x-order": 29
+                      "x-order": 30
                     },
                     "auto_discovery_limit": {
                       "description": "Limit for auto discovery.",
                       "type": "integer",
                       "format": "int32",
-                      "x-order": 30
+                      "x-order": 31
                     },
                     "expose_exporter": {
                       "type": "boolean",
                       "title": "Optionally expose the exporter process on all public interfaces",
-                      "x-order": 31
+                      "x-order": 32
                     },
                     "max_exporter_connections": {
                       "description": "Maximum number of connections that exporter can open to the database instance.",
                       "type": "integer",
                       "format": "int32",
-                      "x-order": 32
+                      "x-order": 33
                     },
                     "connection_timeout": {
                       "description": "Connection timeout for exporter (if set).",
                       "type": "string",
-                      "x-order": 33
+                      "x-order": 34
                     }
                   },
                   "x-order": 2
@@ -31518,6 +31774,14 @@
                           },
                           "x-order": 9
                         },
+                        "enabled_collectors": {
+                          "description": "List of collector names to enable, as configured, which can include collectors that the exporter runs by default.",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "x-order": 10
+                        },
                         "status": {
                           "description": "AgentStatus represents actual Agent status.\n\n - AGENT_STATUS_STARTING: Agent is starting.\n - AGENT_STATUS_INITIALIZATION_ERROR: Agent encountered error when starting.\n - AGENT_STATUS_RUNNING: Agent is running.\n - AGENT_STATUS_WAITING: Agent encountered error and will be restarted automatically soon.\n - AGENT_STATUS_STOPPING: Agent is stopping.\n - AGENT_STATUS_DONE: Agent has been stopped or disabled.\n - AGENT_STATUS_UNKNOWN: Agent is not connected, we don't know anything about it's state.",
                           "type": "string",
@@ -31532,18 +31796,18 @@
                             "AGENT_STATUS_DONE",
                             "AGENT_STATUS_UNKNOWN"
                           ],
-                          "x-order": 10
+                          "x-order": 11
                         },
                         "listen_port": {
                           "description": "Listen port for scraping metrics.",
                           "type": "integer",
                           "format": "int64",
-                          "x-order": 11
+                          "x-order": 12
                         },
                         "process_exec_path": {
                           "description": "Path to exec process.",
                           "type": "string",
-                          "x-order": 12
+                          "x-order": 13
                         },
                         "log_level": {
                           "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -31558,24 +31822,24 @@
                             "LOG_LEVEL_INFO",
                             "LOG_LEVEL_DEBUG"
                           ],
-                          "x-order": 13
+                          "x-order": 14
                         },
                         "auto_discovery_limit": {
                           "description": "Limit of databases for auto-discovery.",
                           "type": "integer",
                           "format": "int32",
-                          "x-order": 14
+                          "x-order": 15
                         },
                         "expose_exporter": {
                           "type": "boolean",
                           "title": "Optionally expose the exporter process on all public interfaces",
-                          "x-order": 15
+                          "x-order": 16
                         },
                         "max_exporter_connections": {
                           "description": "Maximum number of connections that exporter can open to the database instance.",
                           "type": "integer",
                           "format": "int32",
-                          "x-order": 16
+                          "x-order": 17
                         },
                         "metrics_resolutions": {
                           "description": "MetricsResolutions represents Prometheus exporters metrics resolutions.",
@@ -31597,12 +31861,12 @@
                               "x-order": 2
                             }
                           },
-                          "x-order": 17
+                          "x-order": 18
                         },
                         "connection_timeout": {
                           "description": "Connection timeout for exporter (if set).",
                           "type": "string",
-                          "x-order": 18
+                          "x-order": 19
                         }
                       },
                       "x-order": 1
@@ -33055,6 +33319,14 @@
                           },
                           "x-order": 9
                         },
+                        "enabled_collectors": {
+                          "description": "List of collector names to enable, as configured, which can include collectors that the exporter runs by default.",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "x-order": 10
+                        },
                         "status": {
                           "description": "AgentStatus represents actual Agent status.\n\n - AGENT_STATUS_STARTING: Agent is starting.\n - AGENT_STATUS_INITIALIZATION_ERROR: Agent encountered error when starting.\n - AGENT_STATUS_RUNNING: Agent is running.\n - AGENT_STATUS_WAITING: Agent encountered error and will be restarted automatically soon.\n - AGENT_STATUS_STOPPING: Agent is stopping.\n - AGENT_STATUS_DONE: Agent has been stopped or disabled.\n - AGENT_STATUS_UNKNOWN: Agent is not connected, we don't know anything about it's state.",
                           "type": "string",
@@ -33069,18 +33341,18 @@
                             "AGENT_STATUS_DONE",
                             "AGENT_STATUS_UNKNOWN"
                           ],
-                          "x-order": 10
+                          "x-order": 11
                         },
                         "listen_port": {
                           "description": "Listen port for scraping metrics.",
                           "type": "integer",
                           "format": "int64",
-                          "x-order": 11
+                          "x-order": 12
                         },
                         "process_exec_path": {
                           "description": "Path to exec process.",
                           "type": "string",
-                          "x-order": 12
+                          "x-order": 13
                         },
                         "log_level": {
                           "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -33095,24 +33367,24 @@
                             "LOG_LEVEL_INFO",
                             "LOG_LEVEL_DEBUG"
                           ],
-                          "x-order": 13
+                          "x-order": 14
                         },
                         "auto_discovery_limit": {
                           "description": "Limit of databases for auto-discovery.",
                           "type": "integer",
                           "format": "int32",
-                          "x-order": 14
+                          "x-order": 15
                         },
                         "expose_exporter": {
                           "type": "boolean",
                           "title": "Optionally expose the exporter process on all public interfaces",
-                          "x-order": 15
+                          "x-order": 16
                         },
                         "max_exporter_connections": {
                           "description": "Maximum number of connections that exporter can open to the database instance.",
                           "type": "integer",
                           "format": "int32",
-                          "x-order": 16
+                          "x-order": 17
                         },
                         "metrics_resolutions": {
                           "description": "MetricsResolutions represents Prometheus exporters metrics resolutions.",
@@ -33134,12 +33406,12 @@
                               "x-order": 2
                             }
                           },
-                          "x-order": 17
+                          "x-order": 18
                         },
                         "connection_timeout": {
                           "description": "Connection timeout for exporter (if set).",
                           "type": "string",
-                          "x-order": 18
+                          "x-order": 19
                         }
                       },
                       "x-order": 6
@@ -34336,19 +34608,33 @@
                       },
                       "x-order": 22
                     },
+                    "enable_collectors": {
+                      "description": "A wrapper for a string array. This type allows to distinguish between an empty array and a null value.",
+                      "type": "object",
+                      "properties": {
+                        "values": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "x-order": 0
+                        }
+                      },
+                      "x-order": 23
+                    },
                     "auto_discovery_limit": {
                       "description": "Limit for auto discovery.",
                       "type": "integer",
                       "format": "int32",
                       "x-nullable": true,
-                      "x-order": 23
+                      "x-order": 24
                     },
                     "max_exporter_connections": {
                       "description": "Maximum number of connections that exporter can open to the database instance.",
                       "type": "integer",
                       "format": "int32",
                       "x-nullable": true,
-                      "x-order": 24
+                      "x-order": 25
                     },
                     "log_level": {
                       "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -34364,23 +34650,23 @@
                         "LOG_LEVEL_DEBUG"
                       ],
                       "x-nullable": true,
-                      "x-order": 25
+                      "x-order": 26
                     },
                     "expose_exporter": {
                       "description": "Expose the exporter process on all public interfaces.",
                       "type": "boolean",
                       "x-nullable": true,
-                      "x-order": 26
+                      "x-order": 27
                     },
                     "connection_timeout": {
                       "description": "Connection timeout for exporter; zero restores the default.",
                       "type": "string",
-                      "x-order": 27
+                      "x-order": 28
                     },
                     "skip_connection_check": {
                       "description": "Skip connection check.",
                       "type": "boolean",
-                      "x-order": 28
+                      "x-order": 29
                     }
                   },
                   "x-order": 2
@@ -35066,11 +35352,19 @@
                             },
                             "x-order": 9
                           },
+                          "enabled_collectors": {
+                            "description": "List of collector names to enable, as configured, which can include collectors that the exporter runs by default.",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "x-order": 10
+                          },
                           "listen_port": {
                             "description": "Listen port for scraping metrics.",
                             "type": "integer",
                             "format": "int64",
-                            "x-order": 10
+                            "x-order": 11
                           },
                           "log_level": {
                             "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -35085,29 +35379,29 @@
                               "LOG_LEVEL_INFO",
                               "LOG_LEVEL_DEBUG"
                             ],
-                            "x-order": 11
+                            "x-order": 12
                           },
                           "max_query_length": {
                             "description": "Limit query length in QAN.",
                             "type": "integer",
                             "format": "int32",
-                            "x-order": 12
+                            "x-order": 13
                           },
                           "max_query_log_size": {
                             "description": "Limit query log size in QAN.",
                             "type": "string",
                             "format": "int64",
-                            "x-order": 13
+                            "x-order": 14
                           },
                           "metrics_path": {
                             "description": "Path under which metrics are exposed, used to generate URI.",
                             "type": "string",
-                            "x-order": 14
+                            "x-order": 15
                           },
                           "metrics_scheme": {
                             "description": "Scheme to generate URI to exporter metrics endpoints.",
                             "type": "string",
-                            "x-order": 15
+                            "x-order": 16
                           },
                           "mongo_db_options": {
                             "type": "object",
@@ -35157,7 +35451,7 @@
                                 "x-order": 7
                               }
                             },
-                            "x-order": 16
+                            "x-order": 17
                           },
                           "mysql_options": {
                             "type": "object",
@@ -35176,22 +35470,22 @@
                                 "x-order": 1
                               }
                             },
-                            "x-order": 17
+                            "x-order": 18
                           },
                           "node_id": {
                             "description": "A unique node identifier.",
                             "type": "string",
-                            "x-order": 18
+                            "x-order": 19
                           },
                           "is_password_set": {
                             "description": "True if password for connecting the agent to the database is set.",
                             "type": "boolean",
-                            "x-order": 19
+                            "x-order": 20
                           },
                           "pmm_agent_id": {
                             "description": "The pmm-agent identifier.",
                             "type": "string",
-                            "x-order": 20
+                            "x-order": 21
                           },
                           "postgresql_options": {
                             "type": "object",
@@ -35214,104 +35508,104 @@
                                 "x-order": 2
                               }
                             },
-                            "x-order": 21
+                            "x-order": 22
                           },
                           "process_exec_path": {
                             "description": "Path to exec process.",
                             "type": "string",
-                            "x-order": 22
+                            "x-order": 23
                           },
                           "push_metrics": {
                             "description": "True if exporter uses push metrics mode.",
                             "type": "boolean",
-                            "x-order": 23
+                            "x-order": 24
                           },
                           "query_examples_disabled": {
                             "description": "True if query examples are disabled.",
                             "type": "boolean",
-                            "x-order": 24
+                            "x-order": 25
                           },
                           "comments_parsing_disabled": {
                             "description": "True if query comments parsing is disabled.",
                             "type": "boolean",
-                            "x-order": 25
+                            "x-order": 26
                           },
                           "rds_basic_metrics_disabled": {
                             "description": "True if RDS basic metrics are disdabled.",
                             "type": "boolean",
-                            "x-order": 26
+                            "x-order": 27
                           },
                           "rds_enhanced_metrics_disabled": {
                             "description": "True if RDS enhanced metrics are disdabled.",
                             "type": "boolean",
-                            "x-order": 27
+                            "x-order": 28
                           },
                           "runs_on_node_id": {
                             "description": "Node identifier where this instance runs.",
                             "type": "string",
-                            "x-order": 28
+                            "x-order": 29
                           },
                           "service_id": {
                             "description": "Service identifier.",
                             "type": "string",
-                            "x-order": 29
+                            "x-order": 30
                           },
                           "status": {
                             "description": "Actual Agent status.",
                             "type": "string",
-                            "x-order": 30
+                            "x-order": 31
                           },
                           "table_count": {
                             "description": "Last known table count.",
                             "type": "integer",
                             "format": "int32",
-                            "x-order": 31
+                            "x-order": 32
                           },
                           "table_count_tablestats_group_limit": {
                             "description": "Tablestats group collectors are disabled if there are more than that number of tables.\n0 means tablestats group collectors are always enabled (no limit).\nNegative value means tablestats group collectors are always disabled.",
                             "type": "integer",
                             "format": "int32",
-                            "x-order": 32
+                            "x-order": 33
                           },
                           "tls": {
                             "description": "Use TLS for database connections.",
                             "type": "boolean",
-                            "x-order": 33
+                            "x-order": 34
                           },
                           "tls_skip_verify": {
                             "description": "Skip TLS certificate and hostname validation.",
                             "type": "boolean",
-                            "x-order": 34
+                            "x-order": 35
                           },
                           "username": {
                             "description": "HTTP basic auth username for collecting metrics.",
                             "type": "string",
-                            "x-order": 35
+                            "x-order": 36
                           },
                           "updated_at": {
                             "description": "Last update timestamp.",
                             "type": "string",
                             "format": "date-time",
-                            "x-order": 36
+                            "x-order": 37
                           },
                           "version": {
                             "description": "Agent version.",
                             "type": "string",
-                            "x-order": 37
+                            "x-order": 38
                           },
                           "is_connected": {
                             "description": "True if Agent is running and connected to pmm-managed.",
                             "type": "boolean",
-                            "x-order": 38
+                            "x-order": 39
                           },
                           "expose_exporter": {
                             "description": "True if an exporter agent is exposed on all host addresses.",
                             "type": "boolean",
-                            "x-order": 39
+                            "x-order": 40
                           },
                           "valkey_options": {
                             "type": "object",
-                            "x-order": 40
+                            "x-order": 41
                           },
                           "rta_options": {
                             "description": "RTAOptions holds Real-Time Query Analytics agent options.",
@@ -35323,17 +35617,17 @@
                                 "x-order": 0
                               }
                             },
-                            "x-order": 41
+                            "x-order": 42
                           },
                           "connection_timeout": {
                             "description": "Connection timeout for exporter (if set).",
                             "type": "string",
-                            "x-order": 42
+                            "x-order": 43
                           },
                           "aws_role_arn": {
                             "description": "AWS IAM role ARN assumed using the pmm-agent's ambient credentials.",
                             "type": "string",
-                            "x-order": 43
+                            "x-order": 44
                           },
                           "environment_variable_names": {
                             "description": "Names of the environment variables passed to the exporter from pmm-agent's environment.",
@@ -35341,7 +35635,7 @@
                             "items": {
                               "type": "string"
                             },
-                            "x-order": 44
+                            "x-order": 45
                           }
                         }
                       },
@@ -35545,11 +35839,19 @@
                             },
                             "x-order": 9
                           },
+                          "enabled_collectors": {
+                            "description": "List of collector names to enable, as configured, which can include collectors that the exporter runs by default.",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "x-order": 10
+                          },
                           "listen_port": {
                             "description": "Listen port for scraping metrics.",
                             "type": "integer",
                             "format": "int64",
-                            "x-order": 10
+                            "x-order": 11
                           },
                           "log_level": {
                             "description": "- LOG_LEVEL_UNSPECIFIED: Auto",
@@ -35564,29 +35866,29 @@
                               "LOG_LEVEL_INFO",
                               "LOG_LEVEL_DEBUG"
                             ],
-                            "x-order": 11
+                            "x-order": 12
                           },
                           "max_query_length": {
                             "description": "Limit query length in QAN.",
                             "type": "integer",
                             "format": "int32",
-                            "x-order": 12
+                            "x-order": 13
                           },
                           "max_query_log_size": {
                             "description": "Limit query log size in QAN.",
                             "type": "string",
                             "format": "int64",
-                            "x-order": 13
+                            "x-order": 14
                           },
                           "metrics_path": {
                             "description": "Path under which metrics are exposed, used to generate URI.",
                             "type": "string",
-                            "x-order": 14
+                            "x-order": 15
                           },
                           "metrics_scheme": {
                             "description": "Scheme to generate URI to exporter metrics endpoints.",
                             "type": "string",
-                            "x-order": 15
+                            "x-order": 16
                           },
                           "mongo_db_options": {
                             "type": "object",
@@ -35636,7 +35938,7 @@
                                 "x-order": 7
                               }
                             },
-                            "x-order": 16
+                            "x-order": 17
                           },
                           "mysql_options": {
                             "type": "object",
@@ -35655,22 +35957,22 @@
                                 "x-order": 1
                               }
                             },
-                            "x-order": 17
+                            "x-order": 18
                           },
                           "node_id": {
                             "description": "A unique node identifier.",
                             "type": "string",
-                            "x-order": 18
+                            "x-order": 19
                           },
                           "is_password_set": {
                             "description": "True if password for connecting the agent to the database is set.",
                             "type": "boolean",
-                            "x-order": 19
+                            "x-order": 20
                           },
                           "pmm_agent_id": {
                             "description": "The pmm-agent identifier.",
                             "type": "string",
-                            "x-order": 20
+                            "x-order": 21
                           },
                           "postgresql_options": {
                             "type": "object",
@@ -35693,104 +35995,104 @@
                                 "x-order": 2
                               }
                             },
-                            "x-order": 21
+                            "x-order": 22
                           },
                           "process_exec_path": {
                             "description": "Path to exec process.",
                             "type": "string",
-                            "x-order": 22
+                            "x-order": 23
                           },
                           "push_metrics": {
                             "description": "True if exporter uses push metrics mode.",
                             "type": "boolean",
-                            "x-order": 23
+                            "x-order": 24
                           },
                           "query_examples_disabled": {
                             "description": "True if query examples are disabled.",
                             "type": "boolean",
-                            "x-order": 24
+                            "x-order": 25
                           },
                           "comments_parsing_disabled": {
                             "description": "True if query comments parsing is disabled.",
                             "type": "boolean",
-                            "x-order": 25
+                            "x-order": 26
                           },
                           "rds_basic_metrics_disabled": {
                             "description": "True if RDS basic metrics are disdabled.",
                             "type": "boolean",
-                            "x-order": 26
+                            "x-order": 27
                           },
                           "rds_enhanced_metrics_disabled": {
                             "description": "True if RDS enhanced metrics are disdabled.",
                             "type": "boolean",
-                            "x-order": 27
+                            "x-order": 28
                           },
                           "runs_on_node_id": {
                             "description": "Node identifier where this instance runs.",
                             "type": "string",
-                            "x-order": 28
+                            "x-order": 29
                           },
                           "service_id": {
                             "description": "Service identifier.",
                             "type": "string",
-                            "x-order": 29
+                            "x-order": 30
                           },
                           "status": {
                             "description": "Actual Agent status.",
                             "type": "string",
-                            "x-order": 30
+                            "x-order": 31
                           },
                           "table_count": {
                             "description": "Last known table count.",
                             "type": "integer",
                             "format": "int32",
-                            "x-order": 31
+                            "x-order": 32
                           },
                           "table_count_tablestats_group_limit": {
                             "description": "Tablestats group collectors are disabled if there are more than that number of tables.\n0 means tablestats group collectors are always enabled (no limit).\nNegative value means tablestats group collectors are always disabled.",
                             "type": "integer",
                             "format": "int32",
-                            "x-order": 32
+                            "x-order": 33
                           },
                           "tls": {
                             "description": "Use TLS for database connections.",
                             "type": "boolean",
-                            "x-order": 33
+                            "x-order": 34
                           },
                           "tls_skip_verify": {
                             "description": "Skip TLS certificate and hostname validation.",
                             "type": "boolean",
-                            "x-order": 34
+                            "x-order": 35
                           },
                           "username": {
                             "description": "HTTP basic auth username for collecting metrics.",
                             "type": "string",
-                            "x-order": 35
+                            "x-order": 36
                           },
                           "updated_at": {
                             "description": "Last update timestamp.",
                             "type": "string",
                             "format": "date-time",
-                            "x-order": 36
+                            "x-order": 37
                           },
                           "version": {
                             "description": "Agent version.",
                             "type": "string",
-                            "x-order": 37
+                            "x-order": 38
                           },
                           "is_connected": {
                             "description": "True if Agent is running and connected to pmm-managed.",
                             "type": "boolean",
-                            "x-order": 38
+                            "x-order": 39
                           },
                           "expose_exporter": {
                             "description": "True if an exporter agent is exposed on all host addresses.",
                             "type": "boolean",
-                            "x-order": 39
+                            "x-order": 40
                           },
                           "valkey_options": {
                             "type": "object",
-                            "x-order": 40
+                            "x-order": 41
                           },
                           "rta_options": {
                             "description": "RTAOptions holds Real-Time Query Analytics agent options.",
@@ -35802,17 +36104,17 @@
                                 "x-order": 0
                               }
                             },
-                            "x-order": 41
+                            "x-order": 42
                           },
                           "connection_timeout": {
                             "description": "Connection timeout for exporter (if set).",
                             "type": "string",
-                            "x-order": 42
+                            "x-order": 43
                           },
                           "aws_role_arn": {
                             "description": "AWS IAM role ARN assumed using the pmm-agent's ambient credentials.",
                             "type": "string",
-                            "x-order": 43
+                            "x-order": 44
                           },
                           "environment_variable_names": {
                             "description": "Names of the environment variables passed to the exporter from pmm-agent's environment.",
@@ -35820,7 +36122,7 @@
                             "items": {
                               "type": "string"
                             },
-                            "x-order": 44
+                            "x-order": 45
                           }
                         }
                       },
@@ -43048,7 +43350,7 @@
                             "x-order": 8
                           },
                           "blocked_status": {
-                            "description": "BlockedStatus says whether a statement is waiting for a lock.\n\n - BLOCKED_STATUS_UNSPECIFIED: The lock graph could not be read, so nothing is known about this statement's waiting.\n - BLOCKED_STATUS_NOT_BLOCKED: The lock graph was read and this statement is not waiting for a lock.\n - BLOCKED_STATUS_BLOCKED: The statement is waiting for a lock; blocked_by names the transactions holding it and\nlock_type says which kind of lock is being waited on.\n - BLOCKED_STATUS_UNATTRIBUTED: The connection was waiting for a lock on a later statement than the one reported, so\nwhether the reported statement was blocked is unknown.",
+                            "description": "BlockedStatus says whether a statement is waiting for a lock.\n\n - BLOCKED_STATUS_UNSPECIFIED: Nothing is known about this statement's waiting: the lock graph could not be read or, for\nPostgreSQL, was too large to describe it within the agent's limit.\n - BLOCKED_STATUS_NOT_BLOCKED: The lock graph was read and this statement is not waiting for a lock.\n - BLOCKED_STATUS_BLOCKED: The statement is waiting for a lock; blocked_by names the transactions holding it and, for\nMySQL, lock_type says which kind of lock is being waited on.\n - BLOCKED_STATUS_UNATTRIBUTED: The connection was waiting for a lock on a later statement than the one reported, so\nwhether the reported statement was blocked is unknown.",
                             "type": "string",
                             "default": "BLOCKED_STATUS_UNSPECIFIED",
                             "enum": [
@@ -43067,7 +43369,7 @@
                               "type": "object",
                               "properties": {
                                 "blocking_conn_id": {
-                                  "description": "Connection id (processlist id) of the blocking transaction.",
+                                  "description": "Connection id of the blocking transaction: the processlist id for MySQL, the backend pid for PostgreSQL.",
                                   "type": "string",
                                   "format": "int64",
                                   "x-order": 0
@@ -43078,17 +43380,17 @@
                                   "x-order": 1
                                 },
                                 "blocking_command": {
-                                  "description": "Command the blocking connection is executing (\"Query\", \"Execute\", ...).\n\"Sleep\" means it is idle inside an open transaction and is running nothing at all.",
+                                  "description": "Command the blocking connection is executing (\"Query\", \"Execute\", ...).\n\"Sleep\" means it is idle inside an open transaction and is running nothing at all.\nFor PostgreSQL, the blocking session's state, such as \"idle in transaction\", or its backend\ntype for a background process.",
                                   "type": "string",
                                   "x-order": 2
                                 },
                                 "blocking_username": {
-                                  "description": "MySQL user name of the blocking connection.",
+                                  "description": "User name of the blocking connection.",
                                   "type": "string",
                                   "x-order": 3
                                 },
                                 "wait_duration": {
-                                  "description": "How long the waiting statement has been waiting on this blocker.",
+                                  "description": "How long the waiting statement has been waiting on this blocker. For PostgreSQL, how long the\nsession has waited for its lock, the same for each of its blockers.",
                                   "type": "string",
                                   "x-order": 4
                                 },
@@ -43103,7 +43405,7 @@
                                   "x-order": 6
                                 },
                                 "blocking_lock_mode": {
-                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. Empty when the server did not report one.",
+                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. Empty when the server did not report one, and\nalways for PostgreSQL.",
                                   "type": "string",
                                   "x-order": 7
                                 },
@@ -43111,6 +43413,11 @@
                                   "description": "True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.",
                                   "type": "boolean",
                                   "x-order": 8
+                                },
+                                "awaited": {
+                                  "description": "True when the statement waits for this blocker's transaction to end, so that this blocker, not the head of\nits chain, holds the statement up: for PostgreSQL, the session it waits for with the wait event\ntransactionid. A session that is only ahead of it in a lock queue is not one. Not set for MySQL.",
+                                  "type": "boolean",
+                                  "x-order": 9
                                 }
                               }
                             },
@@ -43154,6 +43461,150 @@
                           }
                         },
                         "x-order": 9
+                      },
+                      "postgresql_payload": {
+                        "description": "QueryPostgreSQLData holds PostgreSQL-specific Real-Time Analytics query information,\nread from pg_stat_activity, with blockers resolved through pg_blocking_pids().",
+                        "type": "object",
+                        "properties": {
+                          "database_name": {
+                            "description": "Database name the session is connected to.",
+                            "type": "string",
+                            "x-order": 0
+                          },
+                          "username": {
+                            "description": "PostgreSQL user name of the session.",
+                            "type": "string",
+                            "x-order": 1
+                          },
+                          "application_name": {
+                            "description": "Client application name (application_name).",
+                            "type": "string",
+                            "x-order": 2
+                          },
+                          "state": {
+                            "description": "Session state: \"active\", \"idle in transaction\", \"idle in transaction (aborted)\", \"fastpath function call\".",
+                            "type": "string",
+                            "x-order": 3
+                          },
+                          "wait_event_type": {
+                            "description": "Wait event type, such as \"Lock\" or \"IO\". Empty when the session is not waiting.",
+                            "type": "string",
+                            "x-order": 4
+                          },
+                          "wait_event": {
+                            "description": "Wait event name, such as \"transactionid\" or \"relation\". Empty when the session is not waiting.",
+                            "type": "string",
+                            "x-order": 5
+                          },
+                          "pid": {
+                            "description": "Backend process ID; the query_id of QueryData carries the same value.",
+                            "type": "integer",
+                            "format": "int32",
+                            "x-order": 6
+                          },
+                          "query_id": {
+                            "description": "PostgreSQL query identifier (PostgreSQL 14+ with compute_query_id enabled). Empty otherwise.",
+                            "type": "string",
+                            "x-order": 7
+                          },
+                          "transaction_start_time": {
+                            "description": "Start of the session's current transaction.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 8
+                          },
+                          "query_start_time": {
+                            "description": "Start of the session's current (or, when idle in transaction, last) query.",
+                            "type": "string",
+                            "format": "date-time",
+                            "x-order": 9
+                          },
+                          "query_text_truncated": {
+                            "description": "True when query_text was cut at track_activity_query_size.",
+                            "type": "boolean",
+                            "x-order": 10
+                          },
+                          "blocked_status": {
+                            "description": "BlockedStatus says whether a statement is waiting for a lock.\n\n - BLOCKED_STATUS_UNSPECIFIED: Nothing is known about this statement's waiting: the lock graph could not be read or, for\nPostgreSQL, was too large to describe it within the agent's limit.\n - BLOCKED_STATUS_NOT_BLOCKED: The lock graph was read and this statement is not waiting for a lock.\n - BLOCKED_STATUS_BLOCKED: The statement is waiting for a lock; blocked_by names the transactions holding it and, for\nMySQL, lock_type says which kind of lock is being waited on.\n - BLOCKED_STATUS_UNATTRIBUTED: The connection was waiting for a lock on a later statement than the one reported, so\nwhether the reported statement was blocked is unknown.",
+                            "type": "string",
+                            "default": "BLOCKED_STATUS_UNSPECIFIED",
+                            "enum": [
+                              "BLOCKED_STATUS_UNSPECIFIED",
+                              "BLOCKED_STATUS_NOT_BLOCKED",
+                              "BLOCKED_STATUS_BLOCKED",
+                              "BLOCKED_STATUS_UNATTRIBUTED"
+                            ],
+                            "x-order": 11
+                          },
+                          "blocked_by": {
+                            "description": "Sessions holding up this one, ordered by pid: its pg_blocking_pids() and, transitively, theirs;\npast the agent's limit on blocker entries, only the roots of that chain, or only the first of them.\nblocking_conn_id is the blocker's pid, 0 for a prepared transaction, and blocking_command its\nstate, or its backend type for a background process.",
+                            "type": "array",
+                            "items": {
+                              "description": "BlockingTransaction describes a transaction holding a lock that a statement is waiting for.",
+                              "type": "object",
+                              "properties": {
+                                "blocking_conn_id": {
+                                  "description": "Connection id of the blocking transaction: the processlist id for MySQL, the backend pid for PostgreSQL.",
+                                  "type": "string",
+                                  "format": "int64",
+                                  "x-order": 0
+                                },
+                                "blocking_query": {
+                                  "description": "The blocking connection's statement: its current statement, or the last statement\nit ran when it sits idle inside an open transaction.",
+                                  "type": "string",
+                                  "x-order": 1
+                                },
+                                "blocking_command": {
+                                  "description": "Command the blocking connection is executing (\"Query\", \"Execute\", ...).\n\"Sleep\" means it is idle inside an open transaction and is running nothing at all.\nFor PostgreSQL, the blocking session's state, such as \"idle in transaction\", or its backend\ntype for a background process.",
+                                  "type": "string",
+                                  "x-order": 2
+                                },
+                                "blocking_username": {
+                                  "description": "User name of the blocking connection.",
+                                  "type": "string",
+                                  "x-order": 3
+                                },
+                                "wait_duration": {
+                                  "description": "How long the waiting statement has been waiting on this blocker. For PostgreSQL, how long the\nsession has waited for its lock, the same for each of its blockers.",
+                                  "type": "string",
+                                  "x-order": 4
+                                },
+                                "blocker_transaction_duration": {
+                                  "description": "How long the blocking transaction has been open.",
+                                  "type": "string",
+                                  "x-order": 5
+                                },
+                                "root": {
+                                  "description": "True when this blocker is not itself waiting for a lock (head of the blocking chain).\nSeveral blockers of a statement can be marked; none are when the lock graph is a cycle.",
+                                  "type": "boolean",
+                                  "x-order": 6
+                                },
+                                "blocking_lock_mode": {
+                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. Empty when the server did not report one, and\nalways for PostgreSQL.",
+                                  "type": "string",
+                                  "x-order": 7
+                                },
+                                "blocking_query_truncated": {
+                                  "description": "True when blocking_query is not the whole statement; see QueryMySQLData.query_text_truncated.",
+                                  "type": "boolean",
+                                  "x-order": 8
+                                },
+                                "awaited": {
+                                  "description": "True when the statement waits for this blocker's transaction to end, so that this blocker, not the head of\nits chain, holds the statement up: for PostgreSQL, the session it waits for with the wait event\ntransactionid. A session that is only ahead of it in a lock queue is not one. Not set for MySQL.",
+                                  "type": "boolean",
+                                  "x-order": 9
+                                }
+                              }
+                            },
+                            "x-order": 12
+                          },
+                          "db_instance_address": {
+                            "description": "PostgreSQL instance the agent connects to: host:port, or the socket directory.",
+                            "type": "string",
+                            "x-order": 13
+                          }
+                        },
+                        "x-order": 10
                       }
                     }
                   },
@@ -43374,6 +43825,86 @@
                     }
                   },
                   "x-order": 1
+                },
+                "postgresql": {
+                  "type": "array",
+                  "items": {
+                    "description": "PostgreSQLService represents a generic PostgreSQL instance.",
+                    "type": "object",
+                    "properties": {
+                      "service_id": {
+                        "description": "Unique randomly generated instance identifier.",
+                        "type": "string",
+                        "x-order": 0
+                      },
+                      "service_name": {
+                        "description": "Unique across all Services user-defined name.",
+                        "type": "string",
+                        "x-order": 1
+                      },
+                      "database_name": {
+                        "description": "Database name.",
+                        "type": "string",
+                        "x-order": 2
+                      },
+                      "node_id": {
+                        "description": "Node identifier where this instance runs.",
+                        "type": "string",
+                        "x-order": 3
+                      },
+                      "address": {
+                        "description": "Access address (DNS name or IP).\nAddress (and port) or socket is required.",
+                        "type": "string",
+                        "x-order": 4
+                      },
+                      "port": {
+                        "description": "Access port.\nPort is required when the address present.",
+                        "type": "integer",
+                        "format": "int64",
+                        "x-order": 5
+                      },
+                      "socket": {
+                        "description": "Access unix socket.\nAddress (and port) or socket is required.",
+                        "type": "string",
+                        "x-order": 6
+                      },
+                      "environment": {
+                        "description": "Environment name.",
+                        "type": "string",
+                        "x-order": 7
+                      },
+                      "cluster": {
+                        "description": "Cluster name.",
+                        "type": "string",
+                        "x-order": 8
+                      },
+                      "replication_set": {
+                        "description": "Replication set name.",
+                        "type": "string",
+                        "x-order": 9
+                      },
+                      "custom_labels": {
+                        "description": "Custom user-assigned labels.",
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "x-order": 10
+                      },
+                      "version": {
+                        "description": "PostgreSQL version.",
+                        "type": "string",
+                        "x-order": 11
+                      },
+                      "auto_discovery_limit": {
+                        "description": "Limit of databases for auto-discovery.",
+                        "type": "integer",
+                        "format": "int32",
+                        "x-order": 12
+                      }
+                    }
+                  },
+                  "x-order": 2
                 }
               }
             }

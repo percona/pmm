@@ -32,8 +32,8 @@ import (
 
 func TestStatementOf(t *testing.T) {
 	for body, want := range map[string]string{
-		"statement: SELECT 1;":                                                                 "SELECT 1;",
-		"duration: 1003.112 ms  statement: SELECT pg_sleep(1)":                                 "SELECT pg_sleep(1)",
+		"statement: SELECT 1;":                                 "SELECT 1;",
+		"duration: 1003.112 ms  statement: SELECT pg_sleep(1)": "SELECT pg_sleep(1)",
 		"execute <unnamed>: SELECT pg_database_size($1)\nDETAIL:  Parameters: $1 = 'postgres'": "SELECT pg_database_size($1)",
 		"statement: SELECT a,\n  b\nFROM t":                                                    "SELECT a,\n  b\nFROM t",
 		"connection authorized: user=pmm database=shop":                                        "",

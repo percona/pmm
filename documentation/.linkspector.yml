@@ -26,3 +26,5 @@ ignorePatterns:
   - pattern: "release-notes/\\{\\{release\\}\\}\\.md"
   # API release notes for an unreleased version return 404 until the release publishes them.
   - pattern: "^https://percona-pmm\\.readme\\.io/v3/reference/release-notes-\\d+-\\d+-\\d+(#.*)?$"
+  # NVD rejects automated requests (403/503); CVE detail pages are permanent.
+  - pattern: "^https://nvd\\.nist\\.gov/vuln/detail/"

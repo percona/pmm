@@ -311,6 +311,7 @@ func agentsList(agentsRes *agents.ListAgentsOK, nodeID string) []listResultAgent
 	agentsList = append(agentsList, nomadAgents(agentsRes, pmmAgentIDs)...)
 	agentsList = append(agentsList, rtaMongodbAgents(agentsRes, pmmAgentIDs)...)
 	agentsList = append(agentsList, rtaMysqlAgents(agentsRes, pmmAgentIDs)...)
+	agentsList = append(agentsList, rtaPostgresqlAgents(agentsRes, pmmAgentIDs)...)
 	agentsList = append(agentsList, otelCollectors(agentsRes, pmmAgentIDs)...)
 
 	return agentsList
@@ -657,5 +658,24 @@ func otelCollectors(agentsRes *agents.ListAgentsOK, pmmAgentIDs map[string]struc
 			})
 		}
 	}
+
+	return agentsList
+}
+
+func rtaPostgresqlAgents(agentsRes *agents.ListAgentsOK, pmmAgentIDs map[string]struct{}) []listResultAgent {
+	var agentsList []listResultAgent
+
+	for _, a := range agentsRes.Payload.RtaPostgresqlAgent {
+		if _, ok := pmmAgentIDs[a.PMMAgentID]; ok {
+			agentsList = append(agentsList, listResultAgent{
+				AgentType: types.AgentTypeRTAPostgreSQLAgent,
+				AgentID:   a.AgentID,
+				ServiceID: a.ServiceID,
+				Status:    getStatus(a.Status),
+				Disabled:  a.Disabled,
+			})
+		}
+	}
+
 	return agentsList
 }

@@ -291,7 +291,23 @@ func (c *Client) IsCurrentUserAdmin(ctx context.Context, authHeaders http.Header
 	if err != nil {
 		return false, err
 	}
+
 	return u.role >= admin, nil
+}
+
+// IsEditor reports whether the current user has the Editor role or a higher one.
+func (c *Client) IsEditor(ctx context.Context) (bool, error) {
+	authHeaders, err := auth.GetHeadersFromContext(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	u, err := c.getAuthUser(ctx, authHeaders)
+	if err != nil {
+		return false, err
+	}
+
+	return u.role >= editor, nil
 }
 
 var emptyUser = authUser{

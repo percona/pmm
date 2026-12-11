@@ -20,10 +20,10 @@ Query Analytics offers two ways to analyze queries:
 | **Purpose** | Live troubleshooting | Performance optimization |
 | **Time range** | Live data (updates every 1-5 seconds) | Historical data (configurable retention) |
 | **Use case** | Spot problematic operations during incidents | Analyze trends and optimize past performance |
-| **Database support** | MongoDB (Technical Preview) | MySQL, PostgreSQL, MongoDB |
+| **Database support** | MongoDB (Technical Preview), MySQL, PostgreSQL (Technical Preview) | MySQL, PostgreSQL, MongoDB |
 | **Data retention** | Temporary (refreshes with new data) | Persistent (stored for analysis) |
 | **Refresh rate** | Live updates (1-5 seconds, configurable) | Historical snapshots |
-| **Query details** | Raw operation data from `db.currentOp()` (no aggregation, grouping, or processing) | Aggregated metrics and query fingerprints |
+| **Query details** | One row per running operation, not aggregated. Read from `db.currentOp()` for MongoDB, the process list and Performance Schema for MySQL, and `pg_stat_activity` for PostgreSQL | Aggregated metrics and query fingerprints |
 | **Best for** | "What's slowing down my database right now?" | "Which queries should I optimize?" |
 
 ### Requirements for Profiler
@@ -87,5 +87,7 @@ These are usually lightweight, but unusual spikes in volume, latency, or unexpec
 
 When ADRE and HolmesGPT are configured, you can use **[QAN AI Insights](../ai-features/qan-ai-insights.md)** for AI-guided query optimisation and tuning from QAN.
 
-- [Stored metrics QAN](../qan/QAN-stored-metrics.md)
+- [Stored metrics QAN](../qan/QAN-stored-metrics.md) 
 - [Real-time analytics for MongoDB](../qan/QAN-realtime-analytics.md)
+- [Real-time analytics for MySQL](../qan/QAN-realtime-analytics-mysql.md)
+- [Real-time analytics for PostgreSQL](../qan/QAN-realtime-analytics-postgresql.md)

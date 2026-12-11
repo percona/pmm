@@ -274,6 +274,14 @@ func TestResolveRule(t *testing.T) {
 		{http.MethodPost, "/om.v1.OmService/CancelBootstrapRun", admin},
 		{http.MethodPost, "/om.v1.OmService/GetBootstrapRun", viewer},
 
+		// Actions: pt-summary on a node needs editor; QAN's actions and reading results stay viewer.
+		{http.MethodPost, "/v1/actions:startNodeAction", editor},
+		{http.MethodPost, "/actions.v1.ActionsService/StartPTSummaryAction", editor},
+		{http.MethodPost, "/v1/actions:startServiceAction", viewer},
+		{http.MethodPost, "/actions.v1.ActionsService/StartServiceAction", viewer},
+		{http.MethodGet, "/v1/actions/action-1", viewer},
+		{http.MethodPost, "/v1/actions:cancelAction", viewer},
+
 		// Logs are readable by viewers; the support bundle stays admin-only.
 		{http.MethodPost, "/v1/logs:search", viewer},
 		{http.MethodPost, "/logs.v1.LogsService/SearchLogs", viewer},
@@ -583,6 +591,15 @@ func TestAuthServerAddVMGatewayToken(t *testing.T) {
 			"/v1/qan:getHistogram":       true,
 			"/v1/qan:explainFingerprint": true,
 			"/v1/qanx":                   false,
+			// Real-Time Analytics shows the live queries of the services the user can see.
+			"/v1/realtimeanalytics/queries:search": true,
+			"/v1/realtimeanalytics/sessions":       true,
+			"/v1/realtimeanalytics/services":       true,
+			// Starting and stopping a session returns nothing of other services.
+			"/v1/realtimeanalytics/sessions:start":                         false,
+			"/v1/realtimeanalytics/sessions:stop":                          false,
+			"/realtimeanalytics.v1.RealtimeAnalyticsService/SearchQueries": true,
+			"/realtimeanalytics.v1.CollectorService/Collect":               false,
 			// Every route to a data source must be filtered, whatever the id and sub-path.
 			"/graph/api/datasources/proxy/1/api/v1/query":                         true,
 			"/graph/api/datasources/proxy/137/api/v1/query":                       true,
@@ -619,7 +636,7 @@ func TestAuthServerAddVMGatewayToken(t *testing.T) {
 					err = s.maybeAddLBACFilters(ctx, rw, req, cleanedPath, userID, logrus.WithField("test", t.Name()))
 					require.NoError(t, err)
 
-					headerString := rw.Header().Get(lbacHeaderName)
+					headerString := rw.Header().Get(LBACHeaderName)
 
 					if shallAdd {
 						require.NotEmpty(t, headerString)
@@ -640,7 +657,7 @@ func TestAuthServerAddVMGatewayToken(t *testing.T) {
 		err = s.maybeAddLBACFilters(ctx, rw, req, req.URL.Path, 1338, logrus.WithField("test", t.Name()))
 		require.NoError(t, err)
 
-		headerString := rw.Header().Get(lbacHeaderName)
+		headerString := rw.Header().Get(LBACHeaderName)
 		require.NotEmpty(t, headerString)
 
 		filters, err := base64.StdEncoding.DecodeString(headerString)
@@ -669,7 +686,7 @@ func TestAuthServerAddVMGatewayToken(t *testing.T) {
 			err = s.maybeAddLBACFilters(ctx, rw, req, uri, 1339, logrus.WithField("test", t.Name()))
 			require.NoError(t, err)
 
-			headerString := rw.Header().Get(lbacHeaderName)
+			headerString := rw.Header().Get(LBACHeaderName)
 			require.Emptyf(t, headerString, "uri=%s", uri)
 		}
 	})
@@ -691,7 +708,7 @@ func TestAuthServerAddVMGatewayToken(t *testing.T) {
 			} else {
 				require.NoErrorf(t, err, "userID=%d", userID)
 			}
-			require.Emptyf(t, rw.Header().Get(lbacHeaderName), "userID=%d", userID)
+			require.Emptyf(t, rw.Header().Get(LBACHeaderName), "userID=%d", userID)
 		}
 	})
 }
@@ -741,9 +758,28 @@ func TestAuthServerFilteredRouteWithoutUser(t *testing.T) {
 
 			assert.Equal(t, tc.wantStatus, rw.Code)
 			assert.Contains(t, rw.Body.String(), tc.wantMessage)
-			assert.Empty(t, rw.Header().Get(lbacHeaderName))
+			assert.Empty(t, rw.Header().Get(LBACHeaderName))
 		})
 	}
+}
+
+func TestLBACFilters(t *testing.T) {
+	t.Parallel()
+
+	filters := []string{`{environment="prod"}`, `{cluster=~"eu-.*"}`}
+	encoded, err := json.Marshal(filters)
+	require.NoError(t, err)
+	ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("x-proxy-filter", base64.StdEncoding.EncodeToString(encoded)))
+	got, err := LBACFilters(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, filters, got)
+
+	got, err = LBACFilters(t.Context())
+	require.NoError(t, err)
+	assert.Nil(t, got)
+
+	_, err = LBACFilters(metadata.NewIncomingContext(t.Context(), metadata.Pairs("x-proxy-filter", "not base64")))
+	require.EqualError(t, err, "failed to decode LBAC filters: illegal base64 data at input byte 3")
 }
 
 func TestDropsFilters(t *testing.T) {

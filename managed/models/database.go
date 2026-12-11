@@ -1166,7 +1166,226 @@ var databaseSchema = [][]string{
 		`ALTER TABLE agents ADD COLUMN rta_options JSONB`,
 		`UPDATE agents SET rta_options = '{}'::jsonb`,
 	},
+	117: {
+		`DROP TABLE IF EXISTS percona_sso_details`,
+	},
+	118: {
+		`ALTER TABLE dumps ADD COLUMN encrypted boolean NOT NULL DEFAULT false`,
+		`UPDATE dumps SET encrypted = false`,
+	},
+	119: {
+		// Only mongodb_exporter reads environment variables; clear the unused copies on other agents.
+		`UPDATE agents SET environment_variables = NULL
+			WHERE environment_variables IS NOT NULL
+			AND agent_type <> 'mongodb_exporter'`,
+	},
+	120: {
+		// Lowercase RDS instance IDs, as AWS stores them and rds_exporter matches them exactly; fill missing
+		// ones from a bare address, which is the instance identifier (endpoint addresses are left alone).
+		`UPDATE nodes SET instance_id = lower(instance_id) WHERE node_type = 'remote_rds' AND instance_id <> lower(instance_id)`,
+		`UPDATE nodes SET instance_id = lower(address) WHERE node_type = 'remote_rds' AND instance_id = '' AND address NOT LIKE '%.%'`,
+	},
+	121: {
+		`CREATE TABLE alert_rules (
+			rule_id VARCHAR NOT NULL CHECK (rule_id <> ''),
+			params JSONB NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (rule_id)
+		)`,
+
+		// target is polymorphic - a node_id, a service_id, or a cluster label value -
+		// so it carries no foreign key: cluster is a label value with no referent table.
+		// Rows for a deleted node or service are removed by the removal API instead.
+		`CREATE TABLE alert_rule_threshold_overrides (
+			id VARCHAR NOT NULL,
+			rule_id VARCHAR NOT NULL,
+			param_name VARCHAR NOT NULL CHECK (param_name <> ''),
+			scope VARCHAR NOT NULL CHECK (scope <> ''),
+			target VARCHAR NOT NULL CHECK (target <> ''),
+			-- NaN equals itself in PostgreSQL, so <> 'NaN' is the check that rejects it.
+			value DOUBLE PRECISION NOT NULL
+				CHECK (value <> 'NaN'::float8 AND value > '-Infinity'::float8 AND value < 'Infinity'::float8),
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (id),
+			UNIQUE (rule_id, param_name, scope, target),
+			FOREIGN KEY (rule_id) REFERENCES alert_rules (rule_id) ON DELETE CASCADE
+		)`,
+
+		`CREATE INDEX alert_rule_threshold_overrides_target_idx
+			ON alert_rule_threshold_overrides (scope, target)`,
+	},
+	122: {
+		`CREATE TABLE om_topology_runs (
+			run_id            VARCHAR PRIMARY KEY,
+			started_at        TIMESTAMP NOT NULL,
+			finished_at       TIMESTAMP,
+			status            VARCHAR NOT NULL,
+			services_total    INTEGER NOT NULL DEFAULT 0,
+			services_resolved INTEGER NOT NULL DEFAULT 0,
+			services_orphaned INTEGER NOT NULL DEFAULT 0,
+			probes_ok         INTEGER NOT NULL DEFAULT 0,
+			services_stale    INTEGER NOT NULL DEFAULT 0,
+			origin_node       VARCHAR NOT NULL DEFAULT '',
+			sources           JSONB,
+			errors            JSONB,
+			created_at        TIMESTAMP NOT NULL
+		)`,
+		`CREATE INDEX om_topology_runs_started_at_idx ON om_topology_runs (started_at DESC)`,
+
+		`CREATE TABLE om_topology_snapshots (
+			run_id         VARCHAR PRIMARY KEY REFERENCES om_topology_runs (run_id) ON DELETE CASCADE,
+			generated_at   TIMESTAMP NOT NULL,
+			observed_at    TIMESTAMP,
+			stale          BOOLEAN NOT NULL DEFAULT false,
+			schema_version INTEGER NOT NULL,
+			document       JSONB NOT NULL,
+			created_at     TIMESTAMP NOT NULL
+		)`,
+		`CREATE INDEX om_topology_snapshots_generated_at_idx ON om_topology_snapshots (generated_at DESC)`,
+	},
+	123: {
+		`CREATE TABLE om_bootstrap_secrets (
+			run_id           VARCHAR PRIMARY KEY,
+			mongodb_username VARCHAR NOT NULL,
+			mongodb_password VARCHAR NOT NULL,
+			key_file         VARCHAR NOT NULL,
+			created_at       TIMESTAMP NOT NULL
+		)`,
+	},
+	124: {
+		`CREATE TABLE om_bootstrap_run_configs (
+			run_id        VARCHAR PRIMARY KEY,
+			environment   VARCHAR NOT NULL,
+			cluster       VARCHAR NOT NULL,
+			created_at    TIMESTAMP NOT NULL,
+			registered_at TIMESTAMP
+		)`,
+	},
+	125: {
+		`ALTER TABLE om_bootstrap_secrets ADD COLUMN admin_username VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE om_bootstrap_secrets ADD COLUMN admin_password VARCHAR NOT NULL DEFAULT ''`,
+		`ALTER TABLE om_bootstrap_secrets ALTER COLUMN admin_username DROP DEFAULT, ALTER COLUMN admin_password DROP DEFAULT`,
+	},
+	126: {
+		`CREATE TABLE advisor_insights (
+			id VARCHAR NOT NULL,
+			run_id VARCHAR NOT NULL,
+			check_name VARCHAR NOT NULL CHECK (check_name <> ''),
+			category VARCHAR NOT NULL,
+			service_id VARCHAR NOT NULL,
+			service_name VARCHAR NOT NULL,
+			service_type VARCHAR NOT NULL,
+			node_id VARCHAR NOT NULL,
+			node_name VARCHAR NOT NULL,
+			environment VARCHAR NOT NULL,
+			cluster VARCHAR NOT NULL,
+			replication_set VARCHAR NOT NULL,
+			region VARCHAR NOT NULL,
+			az VARCHAR NOT NULL,
+			status VARCHAR NOT NULL CHECK (status <> ''),
+			summary VARCHAR NOT NULL,
+			description TEXT NOT NULL,
+			outcome TEXT NOT NULL,
+			read_more_url VARCHAR NOT NULL,
+			severity VARCHAR,
+			labels TEXT,
+			checked_at TIMESTAMP,
+			triggered_by VARCHAR NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX advisor_insights_run_id_idx ON advisor_insights (run_id)`,
+		`CREATE INDEX advisor_insights_service_id_idx ON advisor_insights (service_id)`,
+		`CREATE INDEX advisor_insights_checked_at_idx ON advisor_insights (checked_at)`,
+	},
 	127: {
+		`CREATE TABLE advisor_checks (
+			name VARCHAR(128) NOT NULL CHECK (name <> ''),
+			source VARCHAR NOT NULL CHECK (source <> ''),
+			version INTEGER NOT NULL,
+			summary VARCHAR NOT NULL,
+			description TEXT NOT NULL,
+			category VARCHAR NOT NULL,
+			technology VARCHAR NOT NULL,
+			disabled BOOLEAN NOT NULL,
+			disabled_service_ids JSONB,
+			queries TEXT NOT NULL,
+			script TEXT NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (name)
+		)`,
+
+		// Checks disabled in earlier versions are not carried over.
+		`UPDATE settings SET settings = settings #- '{sass,disabled_advisors}'`,
+
+		// Per-check interval overrides, replaced by Advisor schedules.
+		`DROP TABLE IF EXISTS check_settings`,
+	},
+	128: {
+		// Days are time.Weekday values and the time of day is HH:MM, both in UTC.
+		`CREATE TABLE advisor_schedules (
+			id VARCHAR NOT NULL,
+			name VARCHAR NOT NULL CHECK (name <> ''),
+			enabled BOOLEAN NOT NULL,
+			days_of_week SMALLINT[] NOT NULL,
+			time_of_day VARCHAR(5) NOT NULL,
+			check_names VARCHAR[] NOT NULL,
+			service_ids VARCHAR[] NOT NULL,
+			email_mode VARCHAR NOT NULL,
+			email_addresses VARCHAR[] NOT NULL,
+			email_severities SMALLINT[] NOT NULL,
+			created_at TIMESTAMP NOT NULL,
+			updated_at TIMESTAMP NOT NULL,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE UNIQUE INDEX advisor_schedules_name_idx ON advisor_schedules (lower(name))`,
+		// migrateDB creates the default schedule.
+	},
+	129: {
+		`CREATE TABLE advisor_runs (
+			id VARCHAR NOT NULL,
+			triggered_by VARCHAR NOT NULL,
+			status VARCHAR NOT NULL,
+			check_names VARCHAR[],
+			service_ids VARCHAR[],
+			schedule_id VARCHAR REFERENCES advisor_schedules (id) ON DELETE SET NULL,
+			schedule_name VARCHAR NOT NULL,
+			scheduled_for TIMESTAMP,
+			started_at TIMESTAMP NOT NULL,
+			finished_at TIMESTAMP,
+			planned_checks_count INTEGER NOT NULL,
+			planned_services_count INTEGER NOT NULL,
+			checks_count INTEGER NOT NULL,
+			services_count INTEGER NOT NULL,
+			findings_count INTEGER NOT NULL,
+			errors_count INTEGER NOT NULL,
+			severity_counts TEXT,
+
+			PRIMARY KEY (id)
+		)`,
+		`CREATE INDEX advisor_runs_started_at_idx ON advisor_runs (started_at)`,
+		`CREATE INDEX advisor_runs_schedule_id_idx ON advisor_runs (schedule_id)`,
+		// At most one queued or running run, so claiming the run slot is a single
+		// atomic insert on every HA node.
+		`CREATE UNIQUE INDEX advisor_runs_active_idx ON advisor_runs ((true)) WHERE status IN ('queued', 'running')`,
+
+		// Advisor schedules replace the interval settings; only the on/off switch carries over.
+		`UPDATE settings SET settings = (settings - 'sass') || jsonb_build_object('advisors', jsonb_build_object('enabled', settings #> '{sass,enabled}'))`,
+	},
+	130: {
+		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
+	},
+	131: {
+		`ALTER TABLE agents ADD COLUMN connection_id VARCHAR`,
+	},
+	132: {
 		`CREATE TABLE log_parser_presets (
 			id VARCHAR NOT NULL,
 			name VARCHAR NOT NULL,
@@ -1206,7 +1425,7 @@ $yaml$,
 			NOW()
 		)`,
 	},
-	128: {
+	133: {
 		// Server log presets: used by pmm-agent on the server (and optionally elsewhere) for nginx, grafana, pmm-managed, pmm-agent, postgres.
 		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
 			'nginx_access',
@@ -1385,7 +1604,7 @@ $yaml$,
 			NOW()
 		)`,
 	},
-	129: {
+	134: {
 		// Additional PMM server log presets: clickhouse, otel-collector, supervisord.
 		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
 			'clickhouse_server',
@@ -1474,7 +1693,7 @@ $yaml$,
 			NOW()
 		)`,
 	},
-	130: {
+	135: {
 		// PMM AI Investigations: persistent incident reports with blocks, comments, chat.
 		`CREATE TABLE investigations (
 			id VARCHAR NOT NULL,
@@ -1563,13 +1782,13 @@ $yaml$,
 		`CREATE INDEX idx_investigation_comments_investigation_id ON investigation_comments (investigation_id)`,
 		`CREATE INDEX idx_investigation_timeline_events_investigation_id ON investigation_timeline_events (investigation_id)`,
 	},
-	131: {
+	136: {
 		`ALTER TABLE investigations ADD COLUMN IF NOT EXISTS servicenow_ticket_id VARCHAR NOT NULL DEFAULT ''`,
 	},
-	132: {
+	137: {
 		`ALTER TABLE investigations ADD COLUMN IF NOT EXISTS servicenow_ticket_number VARCHAR NOT NULL DEFAULT ''`,
 	},
-	133: {
+	138: {
 		`CREATE TABLE IF NOT EXISTS qan_insights_cache (
 			id VARCHAR NOT NULL,
 			query_id VARCHAR NOT NULL,
@@ -1583,7 +1802,7 @@ $yaml$,
 		)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_qan_insights_cache_query_service ON qan_insights_cache (query_id, service_id)`,
 	},
-	134: {
+	139: {
 		// Syslog / journal-style line: ISO8601 host tag[pid]: message (mysqld[8794], (mysqled)[9049], systemd[1], CRON[123], …).
 		`INSERT INTO log_parser_presets (id, name, description, operator_yaml, built_in, created_at, updated_at) VALUES (
 			'syslog_mysql_systemd',
@@ -1607,17 +1826,10 @@ $yaml$,
 			NOW()
 		)`,
 	},
-	135: {
+	140: {
 		`DROP TABLE IF EXISTS percona_sso_details`,
 	},
-	117: {
-		`DROP TABLE IF EXISTS percona_sso_details`,
-	},
-	118: {
-		`ALTER TABLE dumps ADD COLUMN encrypted boolean NOT NULL DEFAULT false`,
-		`UPDATE dumps SET encrypted = false`,
-	},
-	136: {
+	141: {
 		`CREATE TABLE adre_conversations (
 			id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 			title VARCHAR(50) NOT NULL DEFAULT 'New chat',
@@ -1647,7 +1859,7 @@ $yaml$,
 		`CREATE INDEX idx_adre_messages_conv_created ON adre_messages (conversation_id, created_at)`,
 		`CREATE INDEX idx_adre_messages_content_tsv ON adre_messages USING gin (content_tsv)`,
 	},
-	137: {
+	142: {
 		`CREATE TABLE holmes_usage_events (
 			id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -1696,7 +1908,7 @@ $yaml$,
 		`ALTER TABLE qan_insights_cache ADD COLUMN IF NOT EXISTS total_cost NUMERIC(14, 8)`,
 		`ALTER TABLE qan_insights_cache ADD COLUMN IF NOT EXISTS usage_event_id BIGINT`,
 	},
-	138: {
+	143: {
 		// ADRE/HolmesGPT deployment config managed by PMM and rendered to the shared config dir.
 		// Secret columns (adre_models.api_key, adre_provisioning.{holmes_api_key, pmm_sa_token,
 		// servicenow_api_key, servicenow_client_token, slack_bot_token, slack_app_token}) are
@@ -1756,11 +1968,11 @@ $yaml$,
 		)`,
 		`CREATE INDEX idx_adre_config_audit_at ON adre_config_audit (at DESC)`,
 	},
-	139: {
+	144: {
 		// Per-model extra LiteLLM params (YAML) for local/self-hosted models (temperature, num_ctx, etc.).
 		`ALTER TABLE adre_models ADD COLUMN IF NOT EXISTS extra_params TEXT NOT NULL DEFAULT ''`,
 	},
-	140: {
+	145: {
 		// F5 auto-investigate redesign: authoritative alert fingerprint on investigations, enabling
 		// episode-scoped idempotency (one active investigation per firing alert). The partial unique
 		// index coalesces concurrent claims for the same firing alert.
@@ -1773,18 +1985,18 @@ $yaml$,
 		`CREATE INDEX IF NOT EXISTS investigations_auto_created_at ` +
 			`ON investigations (created_at) WHERE created_by = 'auto-investigate'`,
 	},
-	141: {
+	146: {
 		// F5 auto-investigate webhook: shared secret PMM verifies on the Grafana alert webhook
 		// (stored encrypted at rest, like the other adre_provisioning secrets).
 		`ALTER TABLE adre_provisioning ADD COLUMN IF NOT EXISTS alert_webhook_secret VARCHAR NOT NULL DEFAULT ''`,
 	},
-	142: {
+	147: {
 		// Tracks a pending .env change (PMM_URL / minted secrets) that a HolmesGPT hot-reload cannot
 		// apply, so config/model/skill saves (which do hot-reload) don't clear the restart requirement
 		// for an env change. Cleared by the "restarted" acknowledgement after the container is recreated.
 		`ALTER TABLE adre_provisioning ADD COLUMN IF NOT EXISTS env_restart_required BOOLEAN NOT NULL DEFAULT FALSE`,
 	},
-	143: {
+	148: {
 		// MongoDB 4.4+ structured (JSON) log: body = msg, timestamp from t.$date, severity from s; c/ctx kept as
 		// component/context, attr kept as a map. $$ escapes $ in the collector config. Lines that are not JSON pass
 		// through unparsed. ON CONFLICT keeps a user's own preset of the same name.
@@ -1832,7 +2044,7 @@ $yaml$,
 			NOW()
 		) ON CONFLICT DO NOTHING`,
 	},
-	144: {
+	149: {
 		// Stanza severity_parser mappings are severity: raw-value(s); the built-ins above were written raw: severity,
 		// so every level whose text is not a severity name got no severity. postgres' time_parser layout also
 		// carried a " UTC" suffix the regex does not capture, so no line got its event time. Only unmodified
@@ -1944,7 +2156,7 @@ $old$, $new$  layout: '2006-01-02 15:04:05.000'
   location: UTC
 $new$), updated_at = NOW() WHERE name = 'postgres' AND built_in`,
 	},
-	145: {
+	150: {
 		// Lines that don't match a preset's line_start_pattern join the previous entry (multi-line SQL statements, InnoDB
 		// errors). postgres and mysql_error get a timezone-agnostic start pattern, (?s) so their regex spans the joined
 		// lines, and drop the raw timestamp/level attributes already stored as Timestamp/SeverityText. Only built-ins whose
@@ -1975,19 +2187,19 @@ $y$,
 			updated_at = NOW()
 		WHERE name = 'mysql_error' AND built_in AND position($o$regex: '^(?P<timestamp>$o$ in operator_yaml) > 0`,
 	},
-	146: {
+	151: {
 		`CREATE TABLE adre_holmes_histories (
 			conversation_id BIGINT PRIMARY KEY REFERENCES adre_conversations(id) ON DELETE CASCADE,
 			history_json JSONB NOT NULL,
 			updated_at TIMESTAMPTZ NOT NULL
 		)`,
 	},
-	147: {
+	152: {
 		// Built-in skills an admin already saved may carry their edits; mark them as the admin's so the startup sync
 		// of shipped skills leaves them alone.
 		`UPDATE adre_skills SET source = 'user' WHERE source = 'builtin' AND updated_by <> 'system'`,
 	},
-	148: {
+	153: {
 		// postgres: only a line with a top-level level starts an entry, so DETAIL/HINT/STATEMENT/CONTEXT lines join it.
 		// The optional user@db is Debian's default log_line_prefix ('%m [%p] %q%u@%d ').
 		`UPDATE log_parser_presets SET
@@ -2034,7 +2246,7 @@ $yaml$,
 			NOW()
 		) ON CONFLICT DO NOTHING`,
 	},
-	149: {
+	154: {
 		// nginx.log holds access lines (key=value) and nginx's own error lines; each kind gets its parser, so errors get a severity.
 		`UPDATE log_parser_presets SET
 			operator_yaml = $yaml$- type: key_value_parser
@@ -2094,7 +2306,7 @@ $yaml$,
     error: error
 $old$`,
 	},
-	150: {
+	155: {
 		// postgres: accept any log_timezone abbreviation (pmm-qa images log GMT) and Debian's user@db prefix; the time is still
 		// read as UTC.
 		`UPDATE log_parser_presets SET
@@ -2102,215 +2314,6 @@ $old$`,
 				$n$\.\d+) \S+ \[(?P<pid>\d+)\] (?:(?P<user>\S+?)@(?P<database>\S+) )?(?P<level>\w+):$n$),
 			updated_at = NOW()
 		WHERE name = 'postgres' AND built_in`,
-	},
-	119: {
-		// Only mongodb_exporter reads environment variables; clear the unused copies on other agents.
-		`UPDATE agents SET environment_variables = NULL
-			WHERE environment_variables IS NOT NULL
-			AND agent_type <> 'mongodb_exporter'`,
-	},
-	120: {
-		// Lowercase RDS instance IDs, as AWS stores them and rds_exporter matches them exactly; fill missing
-		// ones from a bare address, which is the instance identifier (endpoint addresses are left alone).
-		`UPDATE nodes SET instance_id = lower(instance_id) WHERE node_type = 'remote_rds' AND instance_id <> lower(instance_id)`,
-		`UPDATE nodes SET instance_id = lower(address) WHERE node_type = 'remote_rds' AND instance_id = '' AND address NOT LIKE '%.%'`,
-	},
-	121: {
-		`CREATE TABLE alert_rules (
-			rule_id VARCHAR NOT NULL CHECK (rule_id <> ''),
-			params JSONB NOT NULL,
-			created_at TIMESTAMP NOT NULL,
-			updated_at TIMESTAMP NOT NULL,
-
-			PRIMARY KEY (rule_id)
-		)`,
-
-		// target is polymorphic - a node_id, a service_id, or a cluster label value -
-		// so it carries no foreign key: cluster is a label value with no referent table.
-		// Rows for a deleted node or service are removed by the removal API instead.
-		`CREATE TABLE alert_rule_threshold_overrides (
-			id VARCHAR NOT NULL,
-			rule_id VARCHAR NOT NULL,
-			param_name VARCHAR NOT NULL CHECK (param_name <> ''),
-			scope VARCHAR NOT NULL CHECK (scope <> ''),
-			target VARCHAR NOT NULL CHECK (target <> ''),
-			-- NaN equals itself in PostgreSQL, so <> 'NaN' is the check that rejects it.
-			value DOUBLE PRECISION NOT NULL
-				CHECK (value <> 'NaN'::float8 AND value > '-Infinity'::float8 AND value < 'Infinity'::float8),
-			created_at TIMESTAMP NOT NULL,
-			updated_at TIMESTAMP NOT NULL,
-
-			PRIMARY KEY (id),
-			UNIQUE (rule_id, param_name, scope, target),
-			FOREIGN KEY (rule_id) REFERENCES alert_rules (rule_id) ON DELETE CASCADE
-		)`,
-
-		`CREATE INDEX alert_rule_threshold_overrides_target_idx
-			ON alert_rule_threshold_overrides (scope, target)`,
-	},
-	122: {
-		`CREATE TABLE om_topology_runs (
-			run_id            VARCHAR PRIMARY KEY,
-			started_at        TIMESTAMP NOT NULL,
-			finished_at       TIMESTAMP,
-			status            VARCHAR NOT NULL,
-			services_total    INTEGER NOT NULL DEFAULT 0,
-			services_resolved INTEGER NOT NULL DEFAULT 0,
-			services_orphaned INTEGER NOT NULL DEFAULT 0,
-			probes_ok         INTEGER NOT NULL DEFAULT 0,
-			services_stale    INTEGER NOT NULL DEFAULT 0,
-			origin_node       VARCHAR NOT NULL DEFAULT '',
-			sources           JSONB,
-			errors            JSONB,
-			created_at        TIMESTAMP NOT NULL
-		)`,
-		`CREATE INDEX om_topology_runs_started_at_idx ON om_topology_runs (started_at DESC)`,
-
-		`CREATE TABLE om_topology_snapshots (
-			run_id         VARCHAR PRIMARY KEY REFERENCES om_topology_runs (run_id) ON DELETE CASCADE,
-			generated_at   TIMESTAMP NOT NULL,
-			observed_at    TIMESTAMP,
-			stale          BOOLEAN NOT NULL DEFAULT false,
-			schema_version INTEGER NOT NULL,
-			document       JSONB NOT NULL,
-			created_at     TIMESTAMP NOT NULL
-		)`,
-		`CREATE INDEX om_topology_snapshots_generated_at_idx ON om_topology_snapshots (generated_at DESC)`,
-	},
-	123: {
-		`CREATE TABLE om_bootstrap_secrets (
-			run_id           VARCHAR PRIMARY KEY,
-			mongodb_username VARCHAR NOT NULL,
-			mongodb_password VARCHAR NOT NULL,
-			key_file         VARCHAR NOT NULL,
-			created_at       TIMESTAMP NOT NULL
-		)`,
-	},
-	124: {
-		`CREATE TABLE om_bootstrap_run_configs (
-			run_id        VARCHAR PRIMARY KEY,
-			environment   VARCHAR NOT NULL,
-			cluster       VARCHAR NOT NULL,
-			created_at    TIMESTAMP NOT NULL,
-			registered_at TIMESTAMP
-		)`,
-	},
-	125: {
-		`ALTER TABLE om_bootstrap_secrets ADD COLUMN admin_username VARCHAR NOT NULL DEFAULT ''`,
-		`ALTER TABLE om_bootstrap_secrets ADD COLUMN admin_password VARCHAR NOT NULL DEFAULT ''`,
-		`ALTER TABLE om_bootstrap_secrets ALTER COLUMN admin_username DROP DEFAULT, ALTER COLUMN admin_password DROP DEFAULT`,
-	},
-	151: {
-		`CREATE TABLE advisor_insights (
-			id VARCHAR NOT NULL,
-			run_id VARCHAR NOT NULL,
-			check_name VARCHAR NOT NULL CHECK (check_name <> ''),
-			category VARCHAR NOT NULL,
-			service_id VARCHAR NOT NULL,
-			service_name VARCHAR NOT NULL,
-			service_type VARCHAR NOT NULL,
-			node_id VARCHAR NOT NULL,
-			node_name VARCHAR NOT NULL,
-			environment VARCHAR NOT NULL,
-			cluster VARCHAR NOT NULL,
-			replication_set VARCHAR NOT NULL,
-			region VARCHAR NOT NULL,
-			az VARCHAR NOT NULL,
-			status VARCHAR NOT NULL CHECK (status <> ''),
-			summary VARCHAR NOT NULL,
-			description TEXT NOT NULL,
-			outcome TEXT NOT NULL,
-			read_more_url VARCHAR NOT NULL,
-			severity VARCHAR,
-			labels TEXT,
-			checked_at TIMESTAMP,
-			triggered_by VARCHAR NOT NULL,
-
-			PRIMARY KEY (id)
-		)`,
-		`CREATE INDEX advisor_insights_run_id_idx ON advisor_insights (run_id)`,
-		`CREATE INDEX advisor_insights_service_id_idx ON advisor_insights (service_id)`,
-		`CREATE INDEX advisor_insights_checked_at_idx ON advisor_insights (checked_at)`,
-	},
-	152: {
-		`CREATE TABLE advisor_checks (
-			name VARCHAR(128) NOT NULL CHECK (name <> ''),
-			source VARCHAR NOT NULL CHECK (source <> ''),
-			version INTEGER NOT NULL,
-			summary VARCHAR NOT NULL,
-			description TEXT NOT NULL,
-			category VARCHAR NOT NULL,
-			technology VARCHAR NOT NULL,
-			disabled BOOLEAN NOT NULL,
-			disabled_service_ids JSONB,
-			queries TEXT NOT NULL,
-			script TEXT NOT NULL,
-			created_at TIMESTAMP NOT NULL,
-			updated_at TIMESTAMP NOT NULL,
-
-			PRIMARY KEY (name)
-		)`,
-
-		// Checks disabled in earlier versions are not carried over.
-		`UPDATE settings SET settings = settings #- '{sass,disabled_advisors}'`,
-
-		// Per-check interval overrides, replaced by Advisor schedules.
-		`DROP TABLE IF EXISTS check_settings`,
-	},
-	153: {
-		// Days are time.Weekday values and the time of day is HH:MM, both in UTC.
-		`CREATE TABLE advisor_schedules (
-			id VARCHAR NOT NULL,
-			name VARCHAR NOT NULL CHECK (name <> ''),
-			enabled BOOLEAN NOT NULL,
-			days_of_week SMALLINT[] NOT NULL,
-			time_of_day VARCHAR(5) NOT NULL,
-			check_names VARCHAR[] NOT NULL,
-			service_ids VARCHAR[] NOT NULL,
-			email_mode VARCHAR NOT NULL,
-			email_addresses VARCHAR[] NOT NULL,
-			email_severities SMALLINT[] NOT NULL,
-			created_at TIMESTAMP NOT NULL,
-			updated_at TIMESTAMP NOT NULL,
-
-			PRIMARY KEY (id)
-		)`,
-		`CREATE UNIQUE INDEX advisor_schedules_name_idx ON advisor_schedules (lower(name))`,
-		// migrateDB creates the default schedule.
-	},
-	154: {
-		`CREATE TABLE advisor_runs (
-			id VARCHAR NOT NULL,
-			triggered_by VARCHAR NOT NULL,
-			status VARCHAR NOT NULL,
-			check_names VARCHAR[],
-			service_ids VARCHAR[],
-			schedule_id VARCHAR REFERENCES advisor_schedules (id) ON DELETE SET NULL,
-			schedule_name VARCHAR NOT NULL,
-			scheduled_for TIMESTAMP,
-			started_at TIMESTAMP NOT NULL,
-			finished_at TIMESTAMP,
-			planned_checks_count INTEGER NOT NULL,
-			planned_services_count INTEGER NOT NULL,
-			checks_count INTEGER NOT NULL,
-			services_count INTEGER NOT NULL,
-			findings_count INTEGER NOT NULL,
-			errors_count INTEGER NOT NULL,
-			severity_counts TEXT,
-
-			PRIMARY KEY (id)
-		)`,
-		`CREATE INDEX advisor_runs_started_at_idx ON advisor_runs (started_at)`,
-		`CREATE INDEX advisor_runs_schedule_id_idx ON advisor_runs (schedule_id)`,
-		// At most one queued or running run, so claiming the run slot is a single
-		// atomic insert on every HA node.
-		`CREATE UNIQUE INDEX advisor_runs_active_idx ON advisor_runs ((true)) WHERE status IN ('queued', 'running')`,
-
-		// Advisor schedules replace the interval settings; only the on/off switch carries over.
-		`UPDATE settings SET settings = (settings - 'sass') || jsonb_build_object('advisors', jsonb_build_object('enabled', settings #> '{sass,enabled}'))`,
-	},
-	155: {
-		`ALTER TABLE agents ADD COLUMN status_message TEXT`,
 	},
 }
 
@@ -2433,6 +2436,7 @@ func SetupDB(ctx context.Context, sqlDB *sql.DB, params SetupDBParams) (*reform.
 	generatedKey.set("")
 
 	removeStaleHANodes(ctx, db, params.HANodeID, params.HAPeers)
+	resetStaleConnections(ctx, db, params.HANodeID)
 
 	return db, nil
 }
@@ -2537,7 +2541,7 @@ func initWithRoot(ctx context.Context, params SetupDBParams) error {
 const migrationLockID = 0x504d4d45
 
 // advisorSchedulesVersion is the schema version that adds the advisor_schedules table.
-const advisorSchedulesVersion = 153
+const advisorSchedulesVersion = 128
 
 // applySchemaMigrations applies the schema versions after currentVersion up to
 // latestVersion.
@@ -2752,6 +2756,26 @@ func removeStaleHANodes(ctx context.Context, db *reform.DB, localHANodeID string
 		default:
 			nodeL.WithError(err).Warn("Failed to remove a stale HA node, keeping it.")
 		}
+	}
+}
+
+// resetStaleConnections persists as disconnected the pmm-agent connections of this replica, see
+// ResetHANodeConnections. It runs at startup, before any connection is served and before the
+// replica joins the cluster.
+func resetStaleConnections(ctx context.Context, db *reform.DB, localHANodeID string) {
+	if localHANodeID == "" {
+		return
+	}
+
+	l := logrus.WithFields(logrus.Fields{"component": "ha", "ha_node_id": localHANodeID})
+
+	reset, err := ResetHANodeConnections(db.WithContext(ctx), localHANodeID)
+	if err != nil {
+		l.WithError(err).Warn("Failed to reset stale agent connections.")
+		return
+	}
+	if reset > 0 {
+		l.WithField("count", reset).Info("Reset stale agent connections.")
 	}
 }
 
