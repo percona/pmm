@@ -22,6 +22,8 @@ import (
 	"time"
 
 	"github.com/AlekSi/pointer"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/percona/pmm/api/agent/v1"
 	inventoryv1 "github.com/percona/pmm/api/inventory/v1"
@@ -35,23 +37,8 @@ var (
 	postgresExporterAutodiscoveryVersion = version.MustParse("2.15.99")
 	postgresExporterWebConfigVersion     = version.MustParse("2.30.99")
 	postgresSSLSniVersion                = version.MustParse("2.41.0-0")
-	postgresExporterCollectorsVersion    = version.MustParse("2.41.0-0")
 	postgresMaxExporterConnsVersion      = version.MustParse("2.41.2-0")
 )
-
-var defaultPostgresExporterCollectors = []string{
-	"database",
-	"database_wraparound",
-	"extensions",
-	"locks",
-	"replication",
-	"replication_slot",
-	"stat_bgwriter",
-	"stat_database",
-	"stat_user_tables",
-	"statio_user_tables",
-	"wal",
-}
 
 const defaultAutoDiscoveryDatabaseLimit = 50
 
@@ -123,15 +110,11 @@ func postgresExporterConfig(node, serviceNode *models.Node, service *models.Serv
 	}
 
 	args = collectors.FilterOutCollectors("--collect.", args, exporter.ExporterOptions.DisabledCollectors)
-
-	if !pmmAgentVersion.Less(postgresExporterCollectorsVersion) {
-		disableCollectorArgs := collectors.DisableDefaultEnabledCollectors(
-			"--no-collector.",
-			defaultPostgresExporterCollectors,
-			exporter.ExporterOptions.DisabledCollectors,
-		)
-		args = append(args, disableCollectorArgs...)
-	}
+	args = append(args, collectors.PostgresExporterCollectorArgs(
+		exporter.ExporterOptions.EnabledCollectors,
+		exporter.ExporterOptions.DisabledCollectors,
+		pmmAgentVersion,
+	)...)
 
 	args = withLogLevel(args, exporter.LogLevel, pmmAgentVersion, false)
 
@@ -234,6 +217,35 @@ func qanPostgreSQLPgStatMonitorAgentConfig(service *models.Service, agent *model
 		DisableQueryExamples:   agent.QANOptions.QueryExamplesDisabled,
 		MaxQueryLength:         agent.QANOptions.MaxQueryLength,
 		DisableCommentsParsing: agent.QANOptions.CommentsParsingDisabled,
+		TextFiles: &agentv1.TextFiles{
+			Files:              agent.Files(),
+			TemplateLeftDelim:  tdp.Left,
+			TemplateRightDelim: tdp.Right,
+		},
+	}
+}
+
+// rtaPostgreSQLAgentConfig returns desired configuration of rta-postgresql-agent RTA agent.
+func rtaPostgreSQLAgentConfig(service *models.Service, agent *models.Agent, pmmAgentVersion *version.Parsed) *agentv1.SetStateRequest_BuiltinAgent {
+	tdp := agent.TemplateDelimiters(service)
+	dsnParams := models.DSNParams{
+		DialTimeout:              time.Second,
+		Database:                 service.DatabaseName,
+		PostgreSQLSupportsSSLSNI: !pmmAgentVersion.Less(postgresSSLSniVersion),
+	}
+
+	apiRTAOptions := &inventoryv1.RTAOptions{}
+	if agent.RTAOptions.CollectInterval != nil {
+		apiRTAOptions.CollectInterval = durationpb.New(*agent.RTAOptions.CollectInterval)
+	}
+
+	return &agentv1.SetStateRequest_BuiltinAgent{
+		Type:                inventoryv1.AgentType_AGENT_TYPE_RTA_POSTGRESQL_AGENT,
+		Dsn:                 agent.DSN(service, dsnParams, nil, pmmAgentVersion),
+		RtaOptions:          apiRTAOptions,
+		ServiceId:           service.ServiceID,
+		ServiceName:         service.ServiceName,
+		RtaSessionStartTime: timestamppb.New(agent.CreatedAt),
 		TextFiles: &agentv1.TextFiles{
 			Files:              agent.Files(),
 			TemplateLeftDelim:  tdp.Left,
