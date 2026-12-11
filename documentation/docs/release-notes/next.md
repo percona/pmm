@@ -49,6 +49,7 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-15971](https://perconadev.atlassian.net/browse/PMM-15971): Updated Grafana to 12.4.16, which fixes 11 security vulnerabilities, including the high-severity [CVE-2026-102589](https://nvd.nist.gov/vuln/detail/CVE-2026-102589), [CVE-2026-106475](https://nvd.nist.gov/vuln/detail/CVE-2026-106475) and [CVE-2026-111000](https://nvd.nist.gov/vuln/detail/CVE-2026-111000). For the full list, see the [Grafana 12.4.15](https://github.com/grafana/grafana/releases/tag/v12.4.15) and [12.4.16](https://github.com/grafana/grafana/releases/tag/v12.4.16) release notes.
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): You can now monitor MongoDB and Percona Server for MongoDB 8.3. Each 8.3 service sends about 20–25% more metrics than on 8.0, so [plan more storage](../install-pmm/plan-pmm-installation/hardware_and_system.md#storage-planning) on PMM Server.
 - [PMM-15912](https://perconadev.atlassian.net/browse/PMM-15912): PMM Server running as a Podman systemd service now gets 60 seconds instead of 10 to shut down when you stop the service or the container. Before, a busy server or one on small hardware could be killed before its databases shut down cleanly. New AMI deployments include the change. For an existing deployment, [update the service file](../install-pmm/install-pmm-server/deployment-options/podman/index.md#update-an-existing-service-file).
+- [PMM-12868](https://perconadev.atlassian.net/browse/PMM-12868): You can now turn on the PostgreSQL collectors that postgres_exporter doesn't run by default, such as `long_running_transactions`, `stat_statements` or `stat_wal_receiver`. Use `--enable-collectors` with `pmm-admin add postgresql` or `pmm-admin update postgresql`, or `enable_collectors` in the Add Service and Update Service API. Until now, PMM could only turn collectors off. For the list of collectors, see [Collector options](../use/commands/pmm-admin/add.md#collector-options).
 
 ## ✅ Fixed issues
 
@@ -72,8 +73,13 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed the **Queued Operations** and **Reads & Writes** panels on the [MongoDB Router Summary](../reference/dashboards/dashboard-mongodb-router-summary.md) dashboard showing no data for mongos routers on MongoDB 8.1 and later. On these versions, the panels now show the operations queued and running at the router's normal-priority ingress admission queue.
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed MongoDB Advisors that failed or skipped their checks on 8.3, on 8.0 sharded clusters and on nodes with several MongoDB services. [**MongoDB Configuration Write ticket Check**](../advisors/checks/mongodb-non-default-runtime-write-tickets.md) no longer warns on default 8.3 settings, and **MongoDB Replication Lag** now shows the lag in seconds.
+- [PMM-15641](https://perconadev.atlassian.net/browse/PMM-15641): Fixed an issue where PMM never collected the WAL file metrics of PostgreSQL, `pg_wal_segments` and `pg_wal_size_bytes`, although it treated the `wal` collector as on by default. The collector stays off by default. To collect these metrics, add `wal` to [`--enable-collectors`](../use/commands/pmm-admin/add.md#collector-options).
 
 ## 🔶 Known issues
+
+### No WAL receiver metrics on replicas without a repmgr slot ([PMM-16143](https://perconadev.atlassian.net/browse/PMM-16143))
+
+If you turn on the `stat_wal_receiver` collector with [`--enable-collectors`](../use/commands/pmm-admin/add.md#collector-options), a replica sends no `pg_stat_wal_receiver_*` metrics unless its replication slot is a repmgr slot named `repmgr_slot_<node>`. This affects replicas without a replication slot and replicas set up by other tools, such as Patroni. On a replica with a repmgr slot, `pg_stat_wal_receiver_flushed_lsn` and `pg_stat_wal_receiver_receive_start_tli` show each other's values.
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 
