@@ -199,8 +199,8 @@ type Session struct {
 	Status SessionStatus `protobuf:"varint,6,opt,name=status,proto3,enum=realtimeanalytics.v1.SessionStatus" json:"status,omitempty"`
 	// Type of the service the session is running for.
 	ServiceType v1.ServiceType `protobuf:"varint,7,opt,name=service_type,json=serviceType,proto3,enum=inventory.v1.ServiceType" json:"service_type,omitempty"`
-	// Human-readable explanation reported by the agent: why the session failed to start when status
-	// is ERROR, or what it cannot collect when status is RUNNING. Empty when there is nothing to report.
+	// Why the session failed to start or its pmm-agent version cannot run it (status ERROR), or what it
+	// cannot collect (status RUNNING); empty when there is nothing to report.
 	StatusMessage string `protobuf:"bytes,8,opt,name=status_message,json=statusMessage,proto3" json:"status_message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

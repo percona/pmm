@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { RealtimeSessionStatus } from 'types/rta.types';
@@ -63,6 +63,19 @@ describe('SessionStatus', () => {
     const tooltip = await screen.findByRole('tooltip');
     expect(tooltip).toHaveTextContent('some details cannot be collected');
     expect(tooltip).toHaveTextContent('wait/lock/metadata/sql/mdl');
+  });
+
+  it('opens the reason from the keyboard', async () => {
+    renderStatus(row({ statusMessage: 'performance_schema is disabled' }));
+
+    const anchor = screen.getByTestId('session-status-message');
+    expect(anchor).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    act(() => anchor.focus());
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'performance_schema is disabled'
+    );
   });
 
   it('keeps a healthy running session plain', () => {

@@ -51,8 +51,8 @@ message Session {
   SessionStatus status = 6;
   // Type of the service the session is running for.
   inventory.v1.ServiceType service_type = 7;
-  // Human-readable explanation reported by the agent: why the session failed to start when status
-  // is ERROR, or what it cannot collect when status is RUNNING. Empty when there is nothing to report.
+  // Why the session failed to start or its pmm-agent version cannot run it (status ERROR), or what it
+  // cannot collect (status RUNNING); empty when there is nothing to report.
   string status_message = 8;
 }
 

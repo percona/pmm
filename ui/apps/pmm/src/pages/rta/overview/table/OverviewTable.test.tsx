@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TestWrapper } from 'utils/testWrapper';
-import { TEST_MONGO_DB_QUERY_DATA } from 'utils/testStubs';
+import {
+  TEST_MONGO_DB_QUERY_DATA,
+  TEST_MYSQL_QUERY_DATA,
+} from 'utils/testStubs';
 import type { QueryData } from 'types/rta.types';
+import { ServiceType } from 'types/services.types';
 import OverviewTable from './OverviewTable';
 
 const createQuery = (overrides: Partial<QueryData>): QueryData => ({
@@ -184,5 +188,56 @@ describe('OverviewTable empty state', () => {
     const emptyState = screen.getByTestId('overview-table-empty-state');
     expect(emptyState).toHaveTextContent(message);
     expect(emptyState).toHaveStyle({ position: 'sticky', left: '0px' });
+  });
+});
+
+describe('OverviewTable toolbar toggle filters', () => {
+  // Hidden by Hide BEGIN/COMMIT and, as neither is blocked, by Blocked only.
+  const queries: QueryData[] = [
+    { ...TEST_MYSQL_QUERY_DATA, queryId: 'select' },
+    { ...TEST_MYSQL_QUERY_DATA, queryId: 'commit', queryText: 'COMMIT' },
+  ];
+
+  const renderWithToggleFilters = (
+    serviceType?: ServiceType,
+    search = 'overview.f.transactionControl=false&overview.f.blockedOrUndecided=true'
+  ) =>
+    render(
+      <TestWrapper
+        routerProps={{
+          initialEntries: [`/rta/overview?${search}`],
+        }}
+      >
+        <OverviewTable
+          queries={queries}
+          serviceType={serviceType}
+          onQuerySelected={vi.fn()}
+          onNavigableQueriesChange={vi.fn()}
+        />
+      </TestWrapper>
+    );
+
+  it('applies the toggle filters from the URL to a MySQL selection', () => {
+    renderWithToggleFilters(ServiceType.mysql);
+
+    expect(screen.queryByTestId('query-select-row')).toBeNull();
+    expect(screen.queryByTestId('query-commit-row')).toBeNull();
+  });
+
+  it('ignores the toggle filters in the URL when the selection is not MySQL', () => {
+    renderWithToggleFilters();
+
+    expect(screen.getByTestId('query-select-row')).toBeInTheDocument();
+    expect(screen.getByTestId('query-commit-row')).toBeInTheDocument();
+  });
+
+  it('ignores toggle filters whose URL value is not the on value', () => {
+    renderWithToggleFilters(
+      ServiceType.mysql,
+      'overview.f.transactionControl=true&overview.f.blockedOrUndecided=false'
+    );
+
+    expect(screen.getByTestId('query-select-row')).toBeInTheDocument();
+    expect(screen.getByTestId('query-commit-row')).toBeInTheDocument();
   });
 });

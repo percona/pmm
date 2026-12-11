@@ -6,6 +6,8 @@ export const Messages = {
     user: 'User',
     operationId: 'Operation ID',
     elapsedTime: 'Elapsed time',
+    transactionControl: 'Transaction control',
+    blockedOrUndecided: 'Blocked or undecided',
   },
   actions: {
     openDetails: 'Open query details',

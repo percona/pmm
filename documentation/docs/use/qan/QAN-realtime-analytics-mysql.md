@@ -280,7 +280,11 @@ Before you end a blocking transaction, check what it's doing, so you know whethe
 1. Click the row of the blocked statement to open its **Details** tab.
 2. Check **Blocker state**. `Sleep` means that the blocker has an open transaction and is sitting idle.
 3. Check **Blocker's statement** to see which statement took the lock. For an idle blocker, this is the last statement it ran. That's usually the one that took the lock, but an earlier statement in the same transaction may have taken it instead. On MariaDB, the field starts with **No current statement** unless the `events_statements_current` consumer is on.
-4. If you're investigating a deadlock, compare **Requested mode** and **Blocker's mode**. On MySQL 8.0 and later and Percona Server for MySQL 8.0 and later, the mode tells a wait on a row apart from a wait on the gap before it, for example `X,REC_NOT_GAP` and `X,GAP`. That difference can explain a deadlock that otherwise looks impossible. MySQL 5.7 and MariaDB report lock modes less precisely, so you can't always tell these waits apart.
+4. If you're investigating a deadlock, compare **Requested mode** and **Blocker's mode**.
+
+The modes show whether two transactions wait on the same row or on the gap next to it. For example, `X,REC_NOT_GAP` is a lock on a row and `X,GAP` is a lock on the gap before it. That's how two transactions that update different rows can still deadlock. MySQL 5.7 and MariaDB don't always show this difference.
+
+If the blocker is a DDL statement, such as `ALTER TABLE`, that's still waiting for a lock itself, it isn't marked **Root**, and **Blocker's mode** shows the lock it waits for, such as `EXCLUSIVE`. To find what's holding it up, open the DDL statement's own row.
 
 ### Get the waiting statements running again
 
@@ -312,7 +316,7 @@ To clear a lock pile-up, kill the **Root** blocker, not the statements queued be
 
 ## Export RTA data
 
-You can export a snapshot of the current view to CSV. This captures statements that are still running and may never appear in QAN. For example, a long-running statement that's killed before it finishes never reaches QAN, because QAN only records queries that finish.
+You can export a snapshot of the current view to CSV. The file includes statements that are still running, which QAN doesn't show until they end.
 
 To export the current view:
 {.power-number}
@@ -364,6 +368,7 @@ RTA reads what MySQL exposes while a statement runs, which has these limits:
 
 - **Rows examined and Rows sent lag behind while a statement is running.** MySQL updates these counters as the statement progresses or only when it ends, so a running statement can report `0` rows examined even after reading millions of rows.
 - **A finished statement can stay in the view for up to about 30 seconds on an idle server.** PMM Client sends no update while nothing is running, so the last snapshot stays visible until the data expires.
+- **A statement can show as blocked by a DDL statement that no longer holds it up if you lowered `max_write_lock_count`.** RTA assumes the default value. With a lower value, MySQL can let queued reads go ahead of a waiting DDL statement.
 
 ## Troubleshooting
 

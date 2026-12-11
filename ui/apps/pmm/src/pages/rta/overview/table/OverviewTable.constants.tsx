@@ -19,7 +19,9 @@ import {
   formatElapsedTime,
   isBlocked,
   isBlockingUnattributed,
+  isBlockingUnknown,
   isLockWaitUnreadable,
+  isTransactionControl,
   queryDatabaseName,
   queryLanguage,
   queryUsername,
@@ -165,12 +167,58 @@ const ELAPSED_TIME_COLUMN: MRT_ColumnDef<QueryData> = {
   }),
 };
 
+// The toolbar's Hide BEGIN/COMMIT and Blocked only toggles, as filters on never-shown columns.
+export const HIDE_TRANSACTION_CONTROL_FILTER = {
+  id: 'transactionControl',
+  value: 'false',
+};
+export const BLOCKED_ONLY_FILTER = { id: 'blockedOrUndecided', value: 'true' };
+
+export const TOGGLE_FILTERS = [
+  HIDE_TRANSACTION_CONTROL_FILTER,
+  BLOCKED_ONLY_FILTER,
+];
+
+export const TOGGLE_FILTER_COLUMN_IDS = TOGGLE_FILTERS.map(({ id }) => id);
+
+const TOGGLE_FILTER_COLUMN: Partial<MRT_ColumnDef<QueryData>> = {
+  filterFn: 'equals',
+  enableGlobalFilter: false,
+  enableHiding: false,
+  visibleInShowHideMenu: false,
+};
+
+// Rows without a MySQL payload pass both filters: the toggles are MySQL-only.
+const TRANSACTION_CONTROL_COLUMN: MRT_ColumnDef<QueryData> = {
+  ...TOGGLE_FILTER_COLUMN,
+  id: HIDE_TRANSACTION_CONTROL_FILTER.id,
+  header: Messages.columns.transactionControl,
+  accessorFn: (query) =>
+    String(!!query.mySqlPayload && isTransactionControl(query)),
+};
+
+// Undecided rows pass, so the filter never hides a statement that may be waiting.
+const BLOCKED_OR_UNDECIDED_COLUMN: MRT_ColumnDef<QueryData> = {
+  ...TOGGLE_FILTER_COLUMN,
+  id: BLOCKED_ONLY_FILTER.id,
+  header: Messages.columns.blockedOrUndecided,
+  accessorFn: (query) =>
+    String(
+      !query.mySqlPayload ||
+        isBlocked(query) ||
+        isBlockingUnknown(query) ||
+        isBlockingUnattributed(query)
+    ),
+};
+
 // Module constants keep the reference stable across polling re-renders.
 const OVERVIEW_TABLE_COLUMNS: MRT_ColumnDef<QueryData>[] = [
   QUERY_TEXT_COLUMN,
   HOST_COLUMN,
   OPERATION_ID_COLUMN,
   ELAPSED_TIME_COLUMN,
+  TRANSACTION_CONTROL_COLUMN,
+  BLOCKED_OR_UNDECIDED_COLUMN,
 ];
 
 // MySQL-only: MongoDB's database and user values (admin, __system) mean little.
@@ -181,6 +229,8 @@ const OVERVIEW_TABLE_COLUMNS_MYSQL: MRT_ColumnDef<QueryData>[] = [
   USER_COLUMN,
   OPERATION_ID_COLUMN,
   ELAPSED_TIME_COLUMN,
+  TRANSACTION_CONTROL_COLUMN,
+  BLOCKED_OR_UNDECIDED_COLUMN,
 ];
 
 export const getOverviewTableColumns = (

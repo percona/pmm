@@ -10,7 +10,7 @@ import {
   TEST_REAL_TIME_SESSION_2,
   TEST_REAL_TIME_SESSION_MYSQL,
 } from 'utils/testStubs';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { BlockedStatus, RealtimeSessionStatus } from 'types/rta.types';
 import { ServiceType } from 'types/services.types';
 import { Messages } from './RealtimeOverview.messages';
@@ -34,6 +34,10 @@ vi.mock('api/rta', () => ({
   searchQueries,
   getRunningSessions,
 }));
+
+const LocationSearch = () => (
+  <div data-testid="location-search">{useLocation().search}</div>
+);
 
 // The selection's technology comes from matching the URL's serviceIds to running sessions.
 const renderMySqlSelection = () => {
@@ -65,6 +69,7 @@ const renderComponent = ({
             element={<div data-testid="realtime-selection">Selection</div>}
           />
         </Routes>
+        <LocationSearch />
       </MemoryRouter>
     )
   );
@@ -492,6 +497,97 @@ describe('RealtimeOverview', () => {
       ).not.toBeInTheDocument()
     );
     expect(screen.getByTestId('query-411-host-cell')).toBeInTheDocument();
+  });
+
+  it('restores Hide BEGIN/COMMIT and Blocked only from the URL', async () => {
+    const blocked = {
+      ...TEST_RAW_MYSQL_QUERY_DATA,
+      queryId: '411',
+      mySqlPayload: {
+        ...TEST_RAW_MYSQL_QUERY_DATA.mySqlPayload!,
+        blockedStatus: BlockedStatus.blocked,
+      },
+    };
+    const blockedCommit = { ...blocked, queryId: '413', queryText: 'COMMIT' };
+    const running = {
+      ...TEST_RAW_MYSQL_QUERY_DATA,
+      queryId: '412',
+      mySqlPayload: {
+        ...TEST_RAW_MYSQL_QUERY_DATA.mySqlPayload!,
+        blockedStatus: BlockedStatus.notBlocked,
+      },
+    };
+    getRunningSessions.mockResolvedValue([TEST_REAL_TIME_SESSION_MYSQL]);
+    searchQueries.mockResolvedValue({
+      queries: [blocked, blockedCommit, running],
+    });
+
+    renderComponent({
+      initialEntry: `/rta/overview?serviceIds=${TEST_REAL_TIME_SESSION_MYSQL.serviceId}&overview.f.transactionControl=false&overview.f.blockedOrUndecided=true`,
+    });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('query-411-host-cell')).toBeInTheDocument()
+    );
+    expect(screen.queryByTestId('query-412-host-cell')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('query-413-host-cell')).not.toBeInTheDocument();
+    expect(
+      screen
+        .getByTestId('overview-table-hide-commit-toggle')
+        .querySelector('input[type="checkbox"]')
+    ).toBeChecked();
+    expect(
+      screen
+        .getByTestId('overview-table-blocked-only-toggle')
+        .querySelector('input[type="checkbox"]')
+    ).toBeChecked();
+  });
+
+  it('keeps Hide BEGIN/COMMIT and Blocked only in the URL', async () => {
+    getRunningSessions.mockResolvedValue([TEST_REAL_TIME_SESSION_MYSQL]);
+    // A judged row, or the blocked-only toggle is disabled.
+    searchQueries.mockResolvedValue({
+      queries: [
+        {
+          ...TEST_RAW_MYSQL_QUERY_DATA,
+          mySqlPayload: {
+            ...TEST_RAW_MYSQL_QUERY_DATA.mySqlPayload!,
+            blockedStatus: BlockedStatus.notBlocked,
+          },
+        },
+      ],
+    });
+    renderComponent({
+      initialEntry: `/rta/overview?serviceIds=${TEST_REAL_TIME_SESSION_MYSQL.serviceId}`,
+    });
+
+    const hideCommit = (
+      await screen.findByTestId('overview-table-hide-commit-toggle')
+    ).querySelector('input[type="checkbox"]')!;
+    const blockedOnly = screen
+      .getByTestId('overview-table-blocked-only-toggle')
+      .querySelector('input[type="checkbox"]')!;
+    const search = () =>
+      new URLSearchParams(screen.getByTestId('location-search').textContent!);
+
+    await waitFor(() => expect(blockedOnly).not.toBeDisabled());
+
+    fireEvent.click(hideCommit);
+    fireEvent.click(blockedOnly);
+    await waitFor(() =>
+      expect(search().get('overview.f.transactionControl')).toBe('false')
+    );
+    expect(search().get('overview.f.blockedOrUndecided')).toBe('true');
+    expect(search().get('serviceIds')).toBe(
+      TEST_REAL_TIME_SESSION_MYSQL.serviceId
+    );
+
+    fireEvent.click(hideCommit);
+    fireEvent.click(blockedOnly);
+    await waitFor(() =>
+      expect(search().has('overview.f.transactionControl')).toBe(false)
+    );
+    expect(search().has('overview.f.blockedOrUndecided')).toBe(false);
   });
 
   it('should not offer services of another technology while one is selected', async () => {

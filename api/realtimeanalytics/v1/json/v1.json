@@ -264,7 +264,7 @@
                                   "x-order": 6
                                 },
                                 "blocking_lock_mode": {
-                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. Empty when the server did not report one.",
+                                  "description": "Lock mode this transaction holds on the contended object, e.g. \"X,REC_NOT_GAP\" for a row\nlock or \"SHARED_READ\" for a metadata lock. Empty when the server did not report one.\nFor a blocker still waiting for its own metadata lock, such as a queued DDL, it is the mode it waits for.",
                                   "type": "string",
                                   "x-order": 7
                                 },
@@ -658,7 +658,7 @@
                         "x-order": 6
                       },
                       "status_message": {
-                        "description": "Human-readable explanation reported by the agent: why the session failed to start when status\nis ERROR, or what it cannot collect when status is RUNNING. Empty when there is nothing to report.",
+                        "description": "Why the session failed to start or its pmm-agent version cannot run it (status ERROR), or what it\ncannot collect (status RUNNING); empty when there is nothing to report.",
                         "type": "string",
                         "x-order": 7
                       }
@@ -796,7 +796,7 @@
                       "x-order": 6
                     },
                     "status_message": {
-                      "description": "Human-readable explanation reported by the agent: why the session failed to start when status\nis ERROR, or what it cannot collect when status is RUNNING. Empty when there is nothing to report.",
+                      "description": "Why the session failed to start or its pmm-agent version cannot run it (status ERROR), or what it\ncannot collect (status RUNNING); empty when there is nothing to report.",
                       "type": "string",
                       "x-order": 7
                     }
