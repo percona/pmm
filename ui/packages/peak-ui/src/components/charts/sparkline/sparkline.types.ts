@@ -15,7 +15,7 @@ export interface SparklineProps extends Omit<
   BoxProps,
   'children' | 'color' | 'height' | 'width' | 'ref'
 > {
-  /** The points to draw, oldest first. */
+  /** The points to draw, oldest first; a point whose value is not a finite number is left out. */
   data: SparklinePoint[];
   /**
    * bar: one bar per point, for counts per interval; area: a filled line, for a level over time. A single point is always a bar.

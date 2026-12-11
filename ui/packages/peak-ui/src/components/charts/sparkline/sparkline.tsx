@@ -23,7 +23,7 @@ import { summarize } from './sparkline.utils';
 const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
   (
     {
-      data,
+      data: rawData,
       variant = 'bar',
       height = SPARKLINE_DEFAULT_HEIGHT,
       width,
@@ -39,6 +39,10 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
     ref
   ) => {
     const theme = useTheme();
+    const data = useMemo(
+      () => rawData.filter((point) => Number.isFinite(point.value)),
+      [rawData]
+    );
     const markColor = getChartColor(theme, color);
     const a11y = decorative
       ? SPARKLINE_HIDDEN

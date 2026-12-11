@@ -162,6 +162,53 @@ describe('Sparkline', () => {
     expect(container.querySelector('[data-flat]')).not.toBeInTheDocument();
   });
 
+  it('leaves out a NaN point, drawing the others and summarizing without it', () => {
+    const withNaN = [3, NaN, 2, 9].map((value, index) => ({
+      timestamp: index * 60_000,
+      value,
+    }));
+    const { container } = renderInTheme(
+      <Sparkline data={withNaN} width={200} valueFormatter={percent} />
+    );
+
+    expect(container.querySelectorAll('.MuiBarChart-element')).toHaveLength(3);
+    expect(screen.getByRole('group')).toHaveAccessibleName(
+      'Latest 9%, lowest 2%, highest 9%'
+    );
+  });
+
+  it('draws the area variant without NaN in its paths when a value is infinite', () => {
+    const withInfinity = [3, Infinity, 2, NaN].map((value, index) => ({
+      timestamp: index * 60_000,
+      value,
+    }));
+    const { container } = renderInTheme(
+      <Sparkline data={withInfinity} width={200} variant="area" />
+    );
+    const paths = [...container.querySelectorAll('path')].map((path) =>
+      path.getAttribute('d')
+    );
+
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.join(' ')).not.toContain('NaN');
+    expect(screen.getByRole('group')).toHaveAccessibleName(
+      'Latest 2, lowest 2, highest 3'
+    );
+  });
+
+  it('says there is no data when no value is a finite number', () => {
+    renderInTheme(
+      <Sparkline
+        data={[NaN, Infinity].map((value, index) => ({
+          timestamp: index * 60_000,
+          value,
+        }))}
+      />
+    );
+
+    expect(screen.getByRole('img')).toHaveAccessibleName('No data');
+  });
+
   it('draws a single point of the area variant as a bar', () => {
     const { container } = renderInTheme(
       <Sparkline data={data.slice(0, 1)} width={200} variant="area" />
