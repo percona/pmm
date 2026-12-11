@@ -62,6 +62,7 @@ type installParams struct {
 	MemberConfigs  map[string]json.RawMessage `json:"member_configs,omitempty"`
 	Environment    string                     `json:"environment,omitempty"`
 	Cluster        string                     `json:"cluster,omitempty"`
+	ProjectID      string                     `json:"project_id,omitempty"`
 	AdminUsername  string                     `json:"admin_username,omitempty"`
 	Repo           string                     `json:"repo,omitempty"`
 	Packages       []string                   `json:"packages,omitempty"`
