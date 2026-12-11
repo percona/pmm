@@ -83,6 +83,9 @@ type Service struct {
 
 	restored sync.Once
 
+	// unknownRuns holds the runs already warned about as unknown to PMM Extensions.
+	unknownRuns sync.Map
+
 	// running serialises collection.
 	running sync.Mutex
 

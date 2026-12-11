@@ -23,6 +23,9 @@ import (
 	"fmt"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/percona/pmm/managed/models"
 )
 
@@ -86,18 +89,66 @@ func (s *Service) stepBootstrapRuns(ctx context.Context) {
 		return
 	}
 
+	stepped := make(map[string]struct{})
+	listed := true
 	for _, runStatus := range [...]string{bootstrapRunRunning, bootstrapRunSucceeded} {
 		runs, err := s.bootstrap.listRuns(ctx, runStatus, 0)
 		if err != nil {
 			s.l.Warnf("failed to list %s bootstrap runs: %s", runStatus, err)
+			listed = false
 			continue
 		}
 		for _, run := range runs {
 			if _, done := registered[run.ID]; done {
 				continue
 			}
+			stepped[run.ID] = struct{}{}
 			s.stepBootstrapRun(ctx, run.ID)
 		}
+	}
+	// A failed list leaves runs unstepped, so dropLeftoverRunSecrets would fetch each in-flight run on its own.
+	if listed {
+		s.dropLeftoverRunSecrets(ctx, registered, stepped)
+	}
+}
+
+// dropLeftoverRunSecrets deletes the stored secrets of registered or spent runs this tick did not step.
+func (s *Service) dropLeftoverRunSecrets(ctx context.Context, registered, stepped map[string]struct{}) {
+	runIDs, err := models.FindOmBootstrapSecretRunIDs(s.db.Querier)
+	if err != nil {
+		s.l.Warnf("failed to list the bootstrap runs with stored secrets: %s", err)
+		return
+	}
+
+	for _, runID := range runIDs {
+		if _, ok := stepped[runID]; ok {
+			continue
+		}
+		if _, ok := registered[runID]; ok {
+			s.dropRunSecrets(runID)
+			continue
+		}
+		run, err := s.bootstrap.getRun(ctx, runID)
+		if status.Code(err) == codes.NotFound {
+			if _, warned := s.unknownRuns.LoadOrStore(runID, struct{}{}); !warned {
+				s.l.Warnf("bootstrap run %s: PMM Extensions does not know this run; keeping its stored secrets", runID)
+			}
+			continue
+		}
+		if err != nil {
+			s.l.Debugf("bootstrap run %s: failed to fetch to check its stored secrets: %s", runID, err)
+			continue
+		}
+		if runSecretsSpent(*run) {
+			s.dropRunSecrets(runID)
+		}
+	}
+}
+
+func (s *Service) dropRunSecrets(runID string) {
+	err := models.DeleteOmBootstrapSecret(s.db.Querier, runID)
+	if err != nil {
+		s.l.Warnf("bootstrap run %s: failed to delete its stored secrets: %s", runID, err)
 	}
 }
 
@@ -108,7 +159,9 @@ func (s *Service) stepBootstrapRun(ctx context.Context, runID string) {
 		return
 	}
 
-	if adminPasswordSpent(*run) {
+	if runSecretsSpent(*run) {
+		s.dropRunSecrets(run.ID)
+	} else if adminPasswordSpent(*run) {
 		err = models.ClearOmBootstrapAdminPassword(s.db.Querier, run.ID)
 		if err != nil {
 			s.l.Warnf("bootstrap run %s: failed to clear the administrator password: %s", run.ID, err)
@@ -267,7 +320,10 @@ func (s *Service) completeSucceededRun(ctx context.Context, run *extensionsBoots
 	err = models.MarkOmBootstrapRunRegistered(s.db.Querier, run.ID)
 	if err != nil {
 		s.l.Warnf("bootstrap run %s: registered every host, but failed to record it: %s", run.ID, err)
+		return
 	}
+	// Nothing reads a registered run's secret; if this delete fails, the next tick's dropLeftoverRunSecrets retries it.
+	s.dropRunSecrets(run.ID)
 }
 
 func (s *Service) paramsForStep(ctx context.Context, runID, stepName string) (map[string]string, error) {
