@@ -62,9 +62,10 @@ if [ -f /usr/local/percona/pmm2/config/pmm-agent.yaml.bak ]; then
 
     if ! getent passwd pmm-agent > /dev/null 2>&1; then
        /usr/sbin/groupadd -r pmm-agent
-       /usr/sbin/useradd -M -r -g pmm-agent -d /usr/local/percona/ -s /bin/false -c "PMM Agent User" pmm-agent
-       chown -R pmm-agent:pmm-agent /usr/local/percona/pmm
+       /usr/sbin/useradd -M -r -g pmm-agent -d /usr/local/percona/ -s /sbin/nologin -c "PMM Agent User" pmm-agent
     fi
+    chown -R pmm-agent:pmm-agent /usr/local/percona/pmm/config /usr/local/percona/pmm/collectors /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
+    chmod 0660 /usr/local/percona/pmm/config/pmm-agent.yaml
     /usr/bin/systemctl enable pmm-agent >/dev/null 2>&1 || :
     /usr/bin/systemctl daemon-reload
     /usr/bin/systemctl start pmm-agent.service
@@ -136,11 +137,14 @@ rm -rf $RPM_BUILD_ROOT
 if [ $1 -eq 1 ]; then
   if ! getent passwd pmm-agent > /dev/null 2>&1; then
     /usr/sbin/groupadd -r pmm-agent
-    /usr/sbin/useradd -M -r -g pmm-agent -d /usr/local/percona/ -s /bin/false -c pmm-agent pmm-agent > /dev/null 2>&1
+    /usr/sbin/useradd -M -r -g pmm-agent -d /usr/local/percona/ -s /sbin/nologin -c pmm-agent pmm-agent > /dev/null 2>&1
   fi
 fi
 if [ $1 -eq 2 ]; then
     /usr/bin/systemctl stop pmm-agent.service >/dev/null 2>&1 ||:
+    if [ "$(getent passwd pmm-agent | cut -d: -f7)" = "/bin/false" ]; then
+        /usr/sbin/usermod -s /sbin/nologin pmm-agent >/dev/null 2>&1 || :
+    fi
 fi
 
 %post
@@ -150,9 +154,10 @@ do
   %{__ln_s} -f /usr/local/percona/pmm/bin/$file /usr/sbin/$file
 done
 %systemd_post pmm-agent.service
+install -d -m 0700 -o pmm-agent -g pmm-agent /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
+chown -R pmm-agent:pmm-agent /usr/local/percona/pmm/config /usr/local/percona/pmm/collectors /usr/local/percona/pmm/tmp /usr/local/percona/pmm/data
 if [ $1 -eq 1 ]; then
     if [ ! -f /usr/local/percona/pmm/config/pmm-agent.yaml ]; then
-        install -d -m 0755 /usr/local/percona/pmm/config
         install -m 0660 -o pmm-agent -g pmm-agent /dev/null /usr/local/percona/pmm/config/pmm-agent.yaml
     fi
     /usr/bin/systemctl enable pmm-agent >/dev/null 2>&1 || :
@@ -210,11 +215,20 @@ if [ $1 -eq 0 ]; then
 fi
 
 %files
+%defattr(-,root,root,-)
 %config %{_unitdir}/pmm-agent.service
+%dir /usr/local/percona/pmm
+/usr/local/percona/pmm/bin
+/usr/local/percona/pmm/exporters
+/usr/local/percona/pmm/tools
+%attr(-,pmm-agent,pmm-agent) /usr/local/percona/pmm/collectors
+%dir %attr(0755,pmm-agent,pmm-agent) /usr/local/percona/pmm/config
 %attr(0660,pmm-agent,pmm-agent) %ghost /usr/local/percona/pmm/config/pmm-agent.yaml
-%attr(-,pmm-agent,pmm-agent) /usr/local/percona/pmm
 
 %changelog
+* Thu Nov 26 2026 Alex Demidoff <alexander.demidoff@percona.com>
+- PMM-12362 rootless systemd user
+
 * Wed May 21 2025 Talha Bin Rizwan <talha.rizwan@percona.com>
 - PKG-521 include valkey_exporter into pmm client
 

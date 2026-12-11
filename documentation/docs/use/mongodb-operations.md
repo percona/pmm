@@ -67,7 +67,7 @@ PMM checks these requirements during scans and reports the results so you can fi
     | Requirement | Scans | Installs |
     |---|---|---|
     | PMM Client 3.2.0 or later, installed from the DEB or RPM package | Required | Required |
-    | `pmm-agent` running as root, which is the default for the package's systemd service | Required | Required |
+    | `pmm-agent` running as root. The package's systemd service runs as the `pmm-agent` user by default, so [run the service as root](../install-pmm/install-pmm-client/service-permissions.md#run-the-service-as-root) on the node | Required | Required |
     | Writable cgroups | Required | Required |
     | The `iproute` package | Required | Required |
     | Outbound TCP access to PMM Server on port `4647` | Required | Required |

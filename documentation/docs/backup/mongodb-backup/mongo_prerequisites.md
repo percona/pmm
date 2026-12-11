@@ -24,3 +24,4 @@ Services that do not specify a cluster name should be removed and re-added using
 7. Check that MongoDB nodes are members of replica set.
 8. Check that you set the [required permissions for creating and restoring MongoDB backups](../../install-pmm/install-pmm-client/connect-database/mongodb.md#create-user-and-assign-created-role).
 9. Verify the [MongoDB supported configurations and limitations](mongodb_limitations.md).
+10. For physical restores, run `pmm-agent` as `root` on every MongoDB node. The `pmm-agent` service that the RPM and DEB packages install runs as the `pmm-agent` user. On such a node, [run the service as root](../../install-pmm/install-pmm-client/service-permissions.md#run-the-service-as-root).

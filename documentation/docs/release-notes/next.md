@@ -50,6 +50,8 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): You can now monitor MongoDB and Percona Server for MongoDB 8.3. Each 8.3 service sends about 20–25% more metrics than on 8.0, so [plan more storage](../install-pmm/plan-pmm-installation/hardware_and_system.md#storage-planning) on PMM Server.
 - [PMM-15912](https://perconadev.atlassian.net/browse/PMM-15912): PMM Server running as a Podman systemd service now gets 60 seconds instead of 10 to shut down when you stop the service or the container. Before, a busy server or one on small hardware could be killed before its databases shut down cleanly. New AMI deployments include the change. For an existing deployment, [update the service file](../install-pmm/install-pmm-server/deployment-options/podman/index.md#update-an-existing-service-file).
 
+- [PMM-12362](https://perconadev.atlassian.net/browse/PMM-12362): PMM Client from RPM or DEB packages no longer runs as `root`, so a security flaw in PMM Client can't give an attacker full control of your hosts. Some features need more access after the upgrade, see [Breaking changes](#breaking-changes).
+
 ## ✅ Fixed issues
 
 - [PMM-15849](https://perconadev.atlassian.net/browse/PMM-15849): Fixed disk I/O panels that showed wrong values on hosts with more than one disk. In [Disk Details](../reference/dashboards/dashboard-disk-details.md), **Disk Latency**, **Disk IO Size** and **Avg Disks Operations Merge Ratio** now average across disks instead of adding them up. **Disk IO Utilization** shows the busiest disk. In [Nodes Overview](../reference/dashboards/dashboard-nodes-overview.md), the **Disk Bandwidth** and **Top Disk Operations** panels include writes and every disk. The **Disk Latency** panels show the average latency per operation. In [MongoDB Router Summary](../reference/dashboards/dashboard-mongodb-router-summary.md) and [MongoDB ReplSet Summary](../reference/dashboards/dashboard-mongodb-replset-summary.md), **Disk IO Utilization** and **Disk IOPS** show one value per node. Node-level disk panels no longer count LVM and software RAID devices twice. The latency panels on the [Home Dashboard](../reference/dashboards/dashboard-home.md) show which disk each line belongs to. For Amazon RDS and Aurora nodes, disk latency panels no longer show values 1000 times too low. Aurora nodes with both CloudWatch and Enhanced Monitoring metrics no longer show the two sources added up or averaged.
@@ -74,6 +76,16 @@ To get started, [find your hot shards](../reference/dashboards/dashboard-mongodb
 - [PMM-16036](https://perconadev.atlassian.net/browse/PMM-16036): Fixed MongoDB Advisors that failed or skipped their checks on 8.3, on 8.0 sharded clusters and on nodes with several MongoDB services. [**MongoDB Configuration Write ticket Check**](../advisors/checks/mongodb-non-default-runtime-write-tickets.md) no longer warns on default 8.3 settings, and **MongoDB Replication Lag** now shows the lag in seconds.
 
 ## 🔶 Known issues
+
+## ⚠️ Breaking changes {% raw %}{#breaking-changes}{% endraw %}
+
+Check these changes before you upgrade. Some need you to do something first, and others change how PMM works afterwards.
+
+=== "Before you upgrade"
+
+    Do these first, so that PMM starts and works as expected after the upgrade:
+
+    - **PMM Client no longer runs as `root`:** if you installed it from RPM or DEB packages, some features stop working until you [give PMM Client access to them](../install-pmm/install-pmm-client/service-permissions.md#features-that-need-more-access), such as Query Analytics from the MySQL slow query log, MySQL backups and MongoDB Operations.
 
 ## 🚀 Ready to upgrade to PMM {{VERSION}}?
 
