@@ -23,6 +23,7 @@ import type {
   OmClusterType,
   OmHostDatabaseState,
   OmOperationStatus,
+  OmPbmState,
   OmProcessRole,
   OmScanErrorCode,
   OmTopologyRunStatus,
@@ -119,6 +120,43 @@ export const CLUSTER_HEALTH_COLOR: Record<OmClusterHealth, ChipProps['color']> =
     down: 'error',
     unknown: 'default',
   };
+
+/** A managed cluster's backup state as the Clusters tab labels it. */
+export const PBM_STATE_LABEL: Record<OmPbmState, string> = {
+  read: 'Configured',
+  not_configured: 'Not configured',
+  unreadable: 'Unreadable',
+  not_installed: 'No agent',
+  unknown: 'Unknown',
+};
+
+export const PBM_STATE_COLOR: Record<OmPbmState, ChipProps['color']> = {
+  read: 'success',
+  not_configured: 'warning',
+  unreadable: 'error',
+  not_installed: 'default',
+  unknown: 'default',
+};
+
+/** Worst first: the order the Backup filter offers and the Backup column sorts by. */
+export const PBM_STATE_ORDER: OmPbmState[] = [
+  'unreadable',
+  'not_configured',
+  'not_installed',
+  'unknown',
+  'read',
+];
+
+export const PBM_STATE_OPTIONS = PBM_STATE_ORDER.map((state) => ({
+  value: state,
+  label: PBM_STATE_LABEL[state],
+}));
+
+/** A state's sort rank; a value outside the known set sorts after every known one. */
+export const pbmStateRank = (state: OmPbmState): number => {
+  const rank = PBM_STATE_ORDER.indexOf(state);
+  return rank < 0 ? PBM_STATE_ORDER.length : rank;
+};
 
 /**
  * How each of the three database states reads on the Hosts page.
@@ -287,6 +325,8 @@ export const UNAVAILABLE_PHRASE: Record<OmUnavailableReason, string> = {
     'No version catalog yet — PMM has no PSMDB release data to compare against',
   not_applicable:
     'Not applicable — a standalone or a router has no replica-set oplog, and a single-member set has no peer to lag behind',
+  not_managed:
+    'Not managed — Operations reads backup state only for the clusters it manages',
   // The two the fleet view adds. Both mean "no scan has an answer", and they are kept
   // apart because they need different things done about them: one is a service
   // Operations has never been asked about, the other is a node a scan cannot reach.
@@ -306,6 +346,12 @@ export const UNAVAILABLE_PHRASE: Record<OmUnavailableReason, string> = {
   // that window states a fact about them before they have answered.
   inventory_pending:
     'Loading scan results — Operations has not answered yet, so whether it has a row for this service is not known. The monitoring columns come from PMM and are already current.',
+  // A managed cluster whose backup summary is not in hand yet, kept apart for the same
+  // reason as the inventory pair: a failed read must not read as "not managed".
+  backup_unavailable:
+    'Backup state unavailable — Operations could not read the backup summary for this managed cluster, so its posture is unknown.',
+  backup_pending:
+    'Loading backup state — Operations has not answered with this managed cluster’s backup summary yet.',
 };
 
 /** Fallback for a reason code the frontend has not been taught. */
