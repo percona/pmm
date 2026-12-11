@@ -181,6 +181,65 @@ export const Flat: Story = {
   },
 };
 
+const latency = makeSeries({ seed: 3, base: 12, spread: 6 });
+const latencyFormatter = (value: number) => `${value.toFixed(1)} ms`;
+const withMissing = (data: typeof qps) =>
+  data.map((point, index) =>
+    [8, 10, 21].includes(index) ? { ...point, value: Number.NaN } : point
+  );
+
+export const MissingValues: Story = {
+  name: 'Missing values',
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'A value that is `NaN` or infinite, such as a ratio of 0/0 from VictoriaMetrics, counts as missing: the chart leaves a gap there, a point with a gap on both sides is drawn as a dot, and the summary for screen readers skips it. Set `connectGaps` to join the points on either side instead. These charts miss three points each.',
+      },
+    },
+  },
+  render: () => (
+    <Box
+      sx={{ display: 'flex', flexDirection: 'column', gap: 3, maxWidth: 320 }}
+    >
+      <Box>
+        <Typography variant="caption" component="p">
+          Bar: queries per minute
+        </Typography>
+        <Sparkline
+          data={withMissing(qps)}
+          valueFormatter={qpsFormatter}
+          timeFormatter={timeFormatter}
+        />
+      </Box>
+      <Box>
+        <Typography variant="caption" component="p">
+          Area: latency
+        </Typography>
+        <Sparkline
+          variant="area"
+          data={withMissing(latency)}
+          valueFormatter={latencyFormatter}
+          timeFormatter={timeFormatter}
+        />
+      </Box>
+      <Box>
+        <Typography variant="caption" component="p">
+          Area with connectGaps
+        </Typography>
+        <Sparkline
+          variant="area"
+          data={withMissing(latency)}
+          connectGaps
+          valueFormatter={latencyFormatter}
+          timeFormatter={timeFormatter}
+        />
+      </Box>
+    </Box>
+  ),
+};
+
 export const ColorModes: Story = {
   name: 'Light and dark mode',
   parameters: { controls: { disable: true } },

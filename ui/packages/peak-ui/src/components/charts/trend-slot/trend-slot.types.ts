@@ -6,7 +6,7 @@ export interface TrendSlotProps {
   sparkline?: SparklineProps;
   /** Shows a placeholder at the trend's height while it loads. */
   loading: boolean;
-  /** What shows in place of the trend when the sparkline has no points. */
+  /** What shows in place of the trend when the sparkline has no measured value. */
   emptyText: ReactNode;
   /** How the trend is drawn unless the sparkline sets its own variant. */
   variant: SparklineVariant;

@@ -1,6 +1,7 @@
 import { createRef } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { lineClasses } from '@mui/x-charts/LineChart';
 import { renderInTheme, testTheme } from '../../../test-utils';
 import { CHARTS_TOOLTIP_TIME } from '../charts.constants';
 import Sparkline from './sparkline';
@@ -10,6 +11,8 @@ const data = [3, 7, 2, 9].map((value, index) => ({
   value,
 }));
 const percent = (value: number) => `${value}%`;
+const points = (values: number[]) =>
+  values.map((value, index) => ({ timestamp: index * 60_000, value }));
 
 describe('Sparkline', () => {
   it('summarizes the latest, lowest and highest value for screen readers', () => {
@@ -162,34 +165,64 @@ describe('Sparkline', () => {
     expect(container.querySelector('[data-flat]')).not.toBeInTheDocument();
   });
 
-  it('leaves out a NaN point, drawing the others and summarizing without it', () => {
-    const withNaN = [3, NaN, 2, 9].map((value, index) => ({
-      timestamp: index * 60_000,
-      value,
-    }));
-    const { container } = renderInTheme(
+  it('leaves a gap for a NaN bar and summarizes without it, or closes up with connectGaps', () => {
+    const withNaN = points([3, NaN, 2, 9]);
+    const barWidth = (container: HTMLElement) =>
+      Number(
+        container.querySelector('.MuiBarChart-element')!.getAttribute('width')
+      );
+    const gaps = renderInTheme(
       <Sparkline data={withNaN} width={200} valueFormatter={percent} />
-    );
+    ).container;
+    const joined = renderInTheme(
+      <Sparkline data={withNaN} width={200} connectGaps decorative />
+    ).container;
 
-    expect(container.querySelectorAll('.MuiBarChart-element')).toHaveLength(3);
+    expect(gaps.querySelectorAll('.MuiBarChart-element')).toHaveLength(3);
+    expect(joined.querySelectorAll('.MuiBarChart-element')).toHaveLength(3);
+    expect(barWidth(joined)).toBeGreaterThan(barWidth(gaps));
     expect(screen.getByRole('group')).toHaveAccessibleName(
       'Latest 9%, lowest 2%, highest 9%'
     );
   });
 
-  it('draws the area variant without NaN in its paths when a value is infinite', () => {
-    const withInfinity = [3, Infinity, 2, NaN].map((value, index) => ({
-      timestamp: index * 60_000,
-      value,
-    }));
+  it('breaks the area line at a missing value, or joins it with connectGaps', () => {
+    const segments = (container: HTMLElement) =>
+      container
+        .querySelector(`.${lineClasses.line}`)!
+        .getAttribute('d')!
+        .split('M').length - 1;
+    const data = points([1, 2, NaN, 4, 5]);
+
+    const gaps = renderInTheme(
+      <Sparkline data={data} width={200} variant="area" />
+    ).container;
+    const joined = renderInTheme(
+      <Sparkline data={data} width={200} variant="area" connectGaps />
+    ).container;
+
+    expect(segments(gaps)).toBe(2);
+    expect(segments(joined)).toBe(1);
+    expect(
+      gaps.querySelector('[data-isolated-points]')
+    ).not.toBeInTheDocument();
+  });
+
+  it('draws a dot for a point with a gap on both sides, without NaN in the paths', () => {
     const { container } = renderInTheme(
-      <Sparkline data={withInfinity} width={200} variant="area" />
+      <Sparkline
+        data={points([3, Infinity, 2, NaN])}
+        width={200}
+        variant="area"
+      />
     );
     const paths = [...container.querySelectorAll('path')].map((path) =>
       path.getAttribute('d')
     );
 
-    expect(paths.length).toBeGreaterThan(0);
+    expect(
+      container.querySelectorAll('[data-isolated-points] circle')
+    ).toHaveLength(2);
     expect(paths.join(' ')).not.toContain('NaN');
     expect(screen.getByRole('group')).toHaveAccessibleName(
       'Latest 2, lowest 2, highest 3'

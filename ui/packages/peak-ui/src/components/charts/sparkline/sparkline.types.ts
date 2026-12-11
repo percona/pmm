@@ -15,7 +15,7 @@ export interface SparklineProps extends Omit<
   BoxProps,
   'children' | 'color' | 'height' | 'width' | 'ref'
 > {
-  /** The points to draw, oldest first; a point whose value is not a finite number is left out. */
+  /** The points to draw, oldest first; a value that is not a finite number, such as `NaN`, counts as missing. */
   data: SparklinePoint[];
   /**
    * bar: one bar per point, for counts per interval; area: a filled line, for a level over time. A single point is always a bar.
@@ -45,6 +45,8 @@ export interface SparklineProps extends Omit<
   timeZone?: ChartTimeZone;
   /** What screen readers announce for the chart; without it, a summary of the latest, lowest and highest value. */
   ariaLabel?: string;
+  /** Joins the points on either side of a missing value instead of leaving a gap, and closes up the bars. */
+  connectGaps?: boolean;
   /** Hides the chart from screen readers and the keyboard, for when the same numbers are already shown next to it. */
   decorative?: boolean;
 }

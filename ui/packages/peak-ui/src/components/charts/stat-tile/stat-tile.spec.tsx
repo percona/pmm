@@ -80,6 +80,24 @@ describe('StatTile', () => {
     expect(screen.getAllByRole('group')).toHaveLength(1);
   });
 
+  it('says there is no data when no point of the trend has a value', () => {
+    renderInTheme(
+      <StatTile
+        label="Saturation"
+        value="—"
+        sparkline={{
+          data: [NaN, NaN].map((value, index) => ({
+            timestamp: index * 60_000,
+            value,
+          })),
+        }}
+      />
+    );
+
+    expect(screen.getByText('No data')).toBeInTheDocument();
+    expect(screen.getAllByRole('group')).toHaveLength(1);
+  });
+
   it('forwards the ref and passes other props to the Paper', () => {
     const ref = createRef<HTMLDivElement>();
     renderInTheme(

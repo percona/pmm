@@ -15,7 +15,7 @@ const TrendSlot = ({
   const height = sparkline?.height ?? defaultHeight;
   if (loading) return <Skeleton variant="rounded" height={height} />;
   if (!sparkline) return null;
-  if (sparkline.data.length === 0) {
+  if (!sparkline.data.some((point) => Number.isFinite(point.value))) {
     return (
       <Box height={height} display="flex" alignItems="center">
         <Typography variant="caption">{emptyText}</Typography>
