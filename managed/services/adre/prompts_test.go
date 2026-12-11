@@ -16,10 +16,12 @@
 package adre
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/percona/pmm/managed/models"
 )
@@ -145,6 +147,56 @@ func TestInvestigationPromptRequiresChangeCheck(t *testing.T) {
 	assert.Contains(t, got, "Change check (every investigation, before concluding)")
 	assert.Contains(t, got, "DDL and SET/SET PERSIST statements in QAN")
 	assert.NotContains(t, got, "replica lag → primary write burst", "the five-whys example must not presume the cause")
+}
+
+func TestAccuracyRulesDoNotTrustEmptyResults(t *testing.T) {
+	t.Parallel()
+
+	for _, mode := range []string{"fast", "investigation"} {
+		got := ResolveChatSystemPrompt(&models.Settings{}, mode)
+		assert.Contains(t, got, "An empty result is not evidence", "%s: the empty-result rule is missing", mode)
+		assert.Contains(t, got, "get_metric_names", "%s: the metric-name check is missing", mode)
+		assert.Contains(t, got, `PromQL "or"`, "%s: the PromQL or rule is missing", mode)
+	}
+}
+
+func TestChangeCheckQuery(t *testing.T) {
+	t.Parallel()
+
+	for _, mode := range []string{"fast", "investigation"} {
+		assert.Contains(t, ResolveChatSystemPrompt(&models.Settings{}, mode), "GROUP BY service_name, fingerprint", "%s: the change query is missing", mode)
+	}
+
+	query := regexp.MustCompile(`(?s)SELECT service_name, fingerprint.*?ORDER BY first_seen`).FindString(AccuracyRules)
+	require.NotEmpty(t, query)
+	_, err := validateClickHouseQuery("pmm", query, 200)
+	require.NoError(t, err, "the Assistant's ClickHouse tool must accept the change query")
+
+	m := regexp.MustCompile(`match\(fingerprint, '([^']+)'\)`).FindStringSubmatch(query)
+	require.Len(t, m, 2, "the change query must filter fingerprints with match()")
+	changes := regexp.MustCompile(m[1])
+	for _, fp := range []string{
+		"ALTER TABLE `sbtest` . `sbtest1` MODIFY `id` INTEGER NOT NULL , DROP PRIMARY KEY , DROP INDEX `k_1`",
+		"SET GLOBAL `innodb_flush_log_at_trx_commit` = ?",
+		"SET GLOBAL READ_ONLY = ?",
+		"SET PERSIST `max_connections` = ?",
+		"SET `sql_log_bin` = ?",
+		"STOP REPLICA",
+		"CHANGE REPLICATION SOURCE TO SOURCE_HOST = ?",
+		"ALTER SYSTEM SET work_mem = $1",
+		"create index orders_note_idx on orders (note)",
+	} {
+		assert.True(t, changes.MatchString(fp), "change query misses %s", fp)
+	}
+	for _, fp := range []string{
+		"SET `lock_wait_timeout` = ?",
+		"SET SESSION `information_schema_stats_expiry` = ?",
+		"SELECT c FROM sbtest1 WHERE id = ?",
+		"UPDATE sbtest1 SET k = k + ? WHERE id = ?",
+		"SET application_name = $1",
+	} {
+		assert.False(t, changes.MatchString(fp), "change query matches routine statement %s", fp)
+	}
 }
 
 func TestSubstantiveResponseFormatPresentInDefaults(t *testing.T) {
