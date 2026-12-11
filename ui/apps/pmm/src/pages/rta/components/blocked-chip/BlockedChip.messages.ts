@@ -6,9 +6,12 @@ export const Messages = {
       ? 'Blocked by 1 transaction'
       : `Blocked by ${count} transactions`,
   blockedUnknownHolder: 'Blocked',
+  blockedByPrepared: 'Blocked by prepared transaction',
   // "a lock", not "a row lock": the chip also covers metadata locks.
   tooltip: (connId: number | string) =>
     `This statement is waiting for a lock held by connection ${connId}.`,
+  tooltipPrepared:
+    "This statement is waiting for a lock held by a prepared transaction. No connection runs it, so ending a connection doesn't release it.",
   tooltipMany: (count: number) =>
     count === 1
       ? 'This statement is waiting for a lock. Open the row to see which transaction holds it.'
