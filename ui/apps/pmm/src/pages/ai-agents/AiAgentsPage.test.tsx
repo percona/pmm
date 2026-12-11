@@ -104,6 +104,7 @@ const APPROVALS: Approval[] = [
     createdAt: 1_765_000_000,
     decidedAt: null,
     result: null,
+    actingFor: '',
   },
   {
     id: 6,
@@ -114,6 +115,7 @@ const APPROVALS: Approval[] = [
     createdAt: 1_764_990_000,
     decidedAt: 1_764_990_100,
     result: 'index items_sku_idx created',
+    actingFor: '',
   },
 ];
 

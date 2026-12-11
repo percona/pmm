@@ -59,6 +59,7 @@ interface RawApproval {
   created_at: number;
   decided_at?: number | null;
   result?: string | null;
+  acting_for?: string | null;
 }
 
 interface RawAuditRow {
@@ -169,6 +170,7 @@ const toApproval = (a: RawApproval): Approval => ({
   createdAt: a.created_at,
   decidedAt: a.decided_at ?? null,
   result: a.result ?? null,
+  actingFor: a.acting_for ?? '',
 });
 
 const toSqlScore = (s: RawSqlScore): SqlScore => ({

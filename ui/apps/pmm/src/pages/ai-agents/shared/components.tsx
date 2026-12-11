@@ -1,0 +1,252 @@
+import LockOutlined from '@mui/icons-material/LockOutlined';
+import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Typography from '@mui/material/Typography';
+import { Chip, Tooltip } from '@percona/peak-ui';
+import type { MRT_ColumnDef, MRT_RowData } from 'material-react-table';
+import type { FC, ReactNode } from 'react';
+import type {
+  AgentDoors,
+  AgentKind,
+  FindingSeverity,
+  InventoryStatus,
+} from 'types/aiControlPlane.types';
+import { Shared } from './shared.messages';
+
+/** A bordered block on a page, like the run pages use. */
+export const Section: FC<{
+  title?: ReactNode;
+  subtitle?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+  /** No inner padding, for tables and lists that run to the edges. */
+  flush?: boolean;
+  testId?: string;
+}> = ({ title, subtitle, action, children, flush, testId }) => (
+  <Box
+    data-testid={testId}
+    sx={{
+      minWidth: 0,
+      borderRadius: 2,
+      border: 1,
+      borderColor: 'divider',
+      bgcolor: 'background.paper',
+      overflow: 'hidden',
+    }}
+  >
+    {(title || action) && (
+      <Stack
+        direction="row"
+        sx={{
+          px: 2,
+          pt: 1.75,
+          pb: flush ? 1.25 : 0,
+          gap: 2,
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+        }}
+      >
+        <Box sx={{ minWidth: 0 }}>
+          {title && (
+            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>
+              {title}
+            </Typography>
+          )}
+          {subtitle && (
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              {subtitle}
+            </Typography>
+          )}
+        </Box>
+        {action && <Box sx={{ flexShrink: 0 }}>{action}</Box>}
+      </Stack>
+    )}
+    <Box sx={flush ? undefined : { p: 2 }}>{children}</Box>
+  </Box>
+);
+
+export const PageIntro: FC<{ children: ReactNode }> = ({ children }) => (
+  <Typography sx={{ color: 'text.secondary', maxWidth: 900 }}>
+    {children}
+  </Typography>
+);
+
+export const KindChip: FC<{ kind: AgentKind; testId?: string }> = ({
+  kind,
+  testId,
+}) => (
+  <Tooltip title={Shared.kindHelp[kind]}>
+    <Chip
+      size="small"
+      color={kind === 'governed' ? 'info' : 'default'}
+      variant={kind === 'governed' ? 'filled' : 'outlined'}
+      label={Shared.kind[kind]}
+      data-testid={testId}
+    />
+  </Tooltip>
+);
+
+export const DoorChip: FC<{
+  door: keyof AgentDoors;
+  on: boolean;
+  testId?: string;
+}> = ({ door, on, testId }) => (
+  <Tooltip title={Shared.doorHelp[door](on)}>
+    <Chip
+      size="small"
+      variant="outlined"
+      color={on ? 'success' : 'default'}
+      label={`${Shared.door[door]}: ${on ? Shared.yes : Shared.no}`}
+      sx={on ? undefined : { color: 'text.secondary', borderStyle: 'dashed' }}
+      data-testid={testId}
+    />
+  </Tooltip>
+);
+
+export const DoorChips: FC<{ doors: AgentDoors; name: string }> = ({
+  doors,
+  name,
+}) => (
+  <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
+    <DoorChip door="gateway" on={doors.gateway} testId={`ai-door-gateway-${name}`} />
+    <DoorChip door="database" on={doors.database} testId={`ai-door-database-${name}`} />
+  </Stack>
+);
+
+const STATUS_COLOR = {
+  active: 'success',
+  blocked: 'error',
+  idle: 'default',
+} as const;
+
+export const StatusChip: FC<{ status: InventoryStatus; testId?: string }> = ({
+  status,
+  testId,
+}) => (
+  <Chip
+    size="small"
+    color={STATUS_COLOR[status]}
+    label={Shared.status[status]}
+    data-testid={testId}
+  />
+);
+
+export const SEVERITY_COLOR = {
+  critical: 'error',
+  warning: 'warning',
+  info: 'info',
+} as const;
+
+export const SeverityChip: FC<{ severity: FindingSeverity }> = ({ severity }) => (
+  <Chip size="small" color={SEVERITY_COLOR[severity]} label={Shared.severity[severity]} />
+);
+
+export const RANGES = { '24h': 24, '7d': 168, '30d': 720 } as const;
+
+export type RangeKey = keyof typeof RANGES;
+
+export const isRange = (v: string | null): v is RangeKey =>
+  !!v && v in RANGES;
+
+export const RangeToggle: FC<{
+  value: RangeKey;
+  onChange: (value: RangeKey) => void;
+}> = ({ value, onChange }) => (
+  <ToggleButtonGroup
+    size="small"
+    exclusive
+    value={value}
+    onChange={(_, v: RangeKey | null) => v && onChange(v)}
+    aria-label={Shared.range}
+    data-testid="ai-range"
+  >
+    {(Object.keys(RANGES) as RangeKey[]).map((key) => (
+      <ToggleButton key={key} value={key} sx={{ px: 1.75 }} data-testid={`ai-range-${key}`}>
+        {Shared.ranges[key]}
+      </ToggleButton>
+    ))}
+  </ToggleButtonGroup>
+);
+
+/** Shown in place of a control a viewer cannot use. */
+export const AdminOnly: FC<{ children?: ReactNode }> = ({ children }) => (
+  <Stack
+    direction="row"
+    sx={{ gap: 0.75, alignItems: 'center', color: 'text.secondary' }}
+    data-testid="ai-admin-only"
+  >
+    <LockOutlined sx={{ fontSize: 16 }} />
+    <Typography variant="body2">{children ?? Shared.adminOnly}</Typography>
+  </Stack>
+);
+
+export interface TabDef<K extends string> {
+  value: K;
+  label: string;
+}
+
+export const PageTabs = <K extends string>({
+  tabs,
+  value,
+  onChange,
+  testId,
+}: {
+  tabs: TabDef<K>[];
+  value: K;
+  onChange: (value: K) => void;
+  testId: string;
+}) => (
+  <Tabs
+    value={value}
+    onChange={(_, v: K) => onChange(v)}
+    variant="scrollable"
+    sx={{ borderBottom: 1, borderColor: 'divider' }}
+    data-testid={testId}
+  >
+    {tabs.map((t) => (
+      <Tab key={t.value} value={t.value} label={t.label} data-testid={`${testId}-${t.value}`} />
+    ))}
+  </Tabs>
+);
+
+/** Right-aligned, tabular numbers, so a column of amounts lines up. */
+export const numberColumn = <T extends MRT_RowData>(
+  column: MRT_ColumnDef<T>
+): MRT_ColumnDef<T> => ({
+  enableGlobalFilter: false,
+  muiTableHeadCellProps: { align: 'right' },
+  muiTableBodyCellProps: {
+    align: 'right',
+    sx: { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
+  },
+  grow: false,
+  ...column,
+});
+
+export const Muted: FC<{ children: ReactNode }> = ({ children }) => (
+  <Typography variant="body2" component="span" sx={{ color: 'text.secondary' }}>
+    {children}
+  </Typography>
+);
+
+export const Mono: FC<{ children: ReactNode; wrap?: boolean }> = ({
+  children,
+  wrap,
+}) => (
+  <Box
+    component="code"
+    sx={{
+      fontFamily: 'Roboto Mono, monospace',
+      fontSize: 12.5,
+      ...(wrap
+        ? { wordBreak: 'break-word', whiteSpace: 'pre-wrap' }
+        : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }),
+    }}
+  >
+    {children}
+  </Box>
+);

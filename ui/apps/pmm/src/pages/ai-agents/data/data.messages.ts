@@ -1,0 +1,81 @@
+export const Messages = {
+  title: 'Data access',
+  intro:
+    'What agents read and changed in your databases, who they did it for, and whether a person approved it.',
+  tabs: {
+    actions: 'Actions',
+    approvals: 'Approvals',
+    roles: 'Database roles',
+    quality: 'SQL quality',
+    rca: 'Root cause',
+  },
+  kind: { read: 'Read', write: 'Write', ddl: 'Schema change' },
+  decision: {
+    auto: 'Allowed',
+    approved: 'Approved',
+    rejected: 'Rejected',
+    pending: 'Waiting',
+    blocked: 'Blocked',
+  },
+  source: { 'pmm-tools': 'PMM tools', qan: 'seen in QAN' },
+  filters: {
+    agent: 'Agent',
+    allAgents: 'All agents',
+    kind: 'Kind',
+    allKinds: 'All kinds',
+  },
+  totals: {
+    reads: 'Reads',
+    writes: 'Writes',
+    ddl: 'Schema changes',
+    pending: 'Waiting for approval',
+    rejected: 'Rejected',
+  },
+  actions: {
+    columns: {
+      time: 'Time',
+      agent: 'Agent',
+      actingFor: 'Acting for',
+      statement: 'Statement',
+      rows: 'Rows',
+      duration: 'Took',
+      decision: 'Decision',
+      links: 'Open',
+    },
+    via: (tool: string) => `via ${tool}`,
+    by: (who: string) => `by ${who}`,
+    openRun: 'Open the run',
+    openQan: 'Open this query in Query Analytics',
+    empty: 'No data actions in this time range',
+    emptyHint:
+      'Agents show up here when they use PMM’s database tools, or when their SQL carries an agent tag that Query Analytics sees.',
+    noMatch: 'No action matches these filters',
+  },
+  roles: {
+    intro:
+      'Each agent’s database role: what it may do, what it actually did in the last 30 days, and what to take away.',
+    empty: 'No agent database roles to review',
+    emptyHint:
+      'Roles appear here once an agent has a database role PMM can read. Add the role in Settings, Database access.',
+    login: 'Can log in',
+    noLogin: 'Cannot log in',
+    superuser: 'Superuser',
+    bypassRls: 'Bypasses row security',
+    checked: (when: string) => `Checked ${when}`,
+    grants: 'May do',
+    used: 'Did',
+    neverUsed: 'Not used',
+    object: 'Object',
+    noFindings: 'No findings: the role has only what it uses.',
+    findings: (n: number) => (n === 1 ? '1 finding' : `${n} findings`),
+    reviewFix: 'Review fix',
+    fixTitle: (role: string) => `Fix for ${role}`,
+    fixIntro:
+      'PMM runs these statements as the admin user set in Settings, Database access. Only REVOKE and ALTER ROLE … NOLOGIN, NOSUPERUSER or NOBYPASSRLS are allowed.',
+    apply: 'Apply',
+    cancel: 'Cancel',
+    applied: (n: number, role: string) =>
+      `${n} statement${n === 1 ? '' : 's'} applied to ${role}`,
+    viewerFix: 'Only admins can apply a fix. Copy the SQL to run it yourself.',
+  },
+};

@@ -1,0 +1,68 @@
+import { format, formatDistanceToNowStrict } from 'date-fns';
+
+export const formatUsd = (usd: number | null | undefined): string => {
+  if (usd == null) {
+    return '—';
+  }
+  if (usd !== 0 && Math.abs(usd) < 0.01) {
+    return '<$0.01';
+  }
+  return `$${usd.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+};
+
+/** Short form for axes and KPIs: $1.2k. */
+export const formatUsdShort = (usd: number): string => {
+  if (Math.abs(usd) >= 1000) {
+    return `$${(usd / 1000).toFixed(usd >= 10_000 ? 0 : 1)}k`;
+  }
+  if (Math.abs(usd) >= 100) {
+    return `$${Math.round(usd)}`;
+  }
+  return formatUsd(usd);
+};
+
+export const formatCount = (n: number | null | undefined): string =>
+  n == null ? '—' : n.toLocaleString('en-US');
+
+export const formatCompact = (n: number): string =>
+  n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+
+/** A 0 to 1 rate as a percentage. */
+export const formatPercent = (rate: number | null | undefined): string => {
+  if (rate == null || !Number.isFinite(rate)) {
+    return '—';
+  }
+  const pct = rate * 100;
+  if (pct === 0) {
+    return '0%';
+  }
+  return pct < 1 ? '<1%' : `${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
+};
+
+export const formatDateTime = (ms: number | null | undefined): string =>
+  ms ? format(new Date(ms), 'MMM d, HH:mm') : '—';
+
+export const formatAgo = (ms: number | null | undefined): string =>
+  ms ? formatDistanceToNowStrict(new Date(ms), { addSuffix: true }) : '—';
+
+export const formatMinutes = (minutes: number): string => {
+  if (minutes < 60) {
+    return `${Math.round(minutes)} min`;
+  }
+  const h = minutes / 60;
+  return `${h < 10 ? h.toFixed(1) : Math.round(h)} h`;
+};
+
+export const formatMs = (ms: number | null | undefined): string => {
+  if (ms == null) {
+    return '—';
+  }
+  if (ms < 1000) {
+    return `${Math.round(ms)} ms`;
+  }
+  const s = ms / 1000;
+  return s < 60 ? `${s.toFixed(1)} s` : `${Math.round(s / 60)} min`;
+};
