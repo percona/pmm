@@ -296,6 +296,15 @@ func TestBuildOtelCollectorConfigYAML_GenAIContent(t *testing.T) {
 				ErrorMode       string           `yaml:"error_mode"`
 				TraceStatements []statementGroup `yaml:"trace_statements"`
 			} `yaml:"transform/genai_content"`
+			FilterLogs *struct {
+				Logs struct {
+					LogRecord []string `yaml:"log_record"`
+				} `yaml:"logs"`
+			} `yaml:"filter/genai_logs"`
+			TransformLogs *struct {
+				ErrorMode     string           `yaml:"error_mode"`
+				LogStatements []statementGroup `yaml:"log_statements"`
+			} `yaml:"transform/genai_logs"`
 		} `yaml:"processors"`
 		Service struct {
 			Pipelines map[string]struct {
@@ -326,6 +335,21 @@ func TestBuildOtelCollectorConfigYAML_GenAIContent(t *testing.T) {
 		require.NotNil(t, cfg.Processors.Transform)
 		assert.Equal(t, []statementGroup{{Context: "span", Statements: []string{"delete_matching_keys(attributes, " + keys + ")"}}},
 			cfg.Processors.Transform.TraceStatements)
+
+		assert.Equal(t, []string{"memory_limiter", "transform", "filter/genai_logs", "transform/genai_logs", "batch"},
+			cfg.Service.Pipelines["logs"].Processors)
+		require.NotNil(t, cfg.Processors.FilterLogs)
+		assert.Equal(t, []string{
+			`IsMatch(attributes["event.name"], "^gen_ai\\.((user|system|assistant|tool)\\.message|choice)$$") or ` +
+				`IsMatch(event_name, "^gen_ai\\.((user|system|assistant|tool)\\.message|choice)$$")`,
+		}, cfg.Processors.FilterLogs.Logs.LogRecord, "message events are content only, so they go")
+		require.NotNil(t, cfg.Processors.TransformLogs)
+		assert.Equal(t, "ignore", cfg.Processors.TransformLogs.ErrorMode)
+		assert.Equal(t, []statementGroup{{Context: "log", Statements: []string{
+			"delete_matching_keys(attributes, " + keys + ")",
+			`delete_key(attributes, "prompt") where attributes["event.name"] == "user_prompt" or event_name == "claude_code.user_prompt"`,
+			`set(body, "") where IsMatch(attributes["event.name"], "^gen_ai\\.") or IsMatch(event_name, "^gen_ai\\.")`,
+		}}}, cfg.Processors.TransformLogs.LogStatements, "other GenAI events, such as token usage, stay without their content")
 	})
 
 	t.Run("content on masks content with the enabled rules", func(t *testing.T) {
@@ -337,7 +361,29 @@ func TestBuildOtelCollectorConfigYAML_GenAIContent(t *testing.T) {
 		}})
 
 		assert.Equal(t, []string{"memory_limiter", "transform/genai_content", "batch"}, cfg.Service.Pipelines["traces"].Processors)
+		assert.Equal(t, []string{"memory_limiter", "transform", "transform/genai_logs", "batch"}, cfg.Service.Pipelines["logs"].Processors)
 		assert.Nil(t, cfg.Processors.Filter)
+		assert.Nil(t, cfg.Processors.FilterLogs)
+		event := `IsMatch(attributes["event.name"], "^gen_ai\\.") or IsMatch(event_name, "^gen_ai\\.")`
+		cc := `attributes["event.name"] == "user_prompt" or event_name == "claude_code.user_prompt"`
+		email := `"[a-z]+@[a-z.]+", "<email>")`
+		quotes := `"it's \"\\d+\"$$", "[$$1]")`
+		require.NotNil(t, cfg.Processors.TransformLogs)
+		assert.Equal(t, []statementGroup{{Context: "log", Statements: []string{
+			`merge_maps(cache, attributes, "upsert")`,
+			"keep_matching_keys(cache, " + keys + ")",
+			`replace_all_patterns(cache, "value", ` + email,
+			`replace_all_patterns(cache, "value", ` + quotes,
+			`merge_maps(attributes, cache, "upsert")`,
+			`replace_pattern(attributes["prompt"], ` + email + ` where ` + cc,
+			`replace_pattern(body, ` + email + ` where ` + event,
+			`replace_all_patterns(body, "value", ` + email + ` where ` + event,
+			`replace_pattern(body["message"]["content"], ` + email + ` where ` + event,
+			`replace_pattern(attributes["prompt"], ` + quotes + ` where ` + cc,
+			`replace_pattern(body, ` + quotes + ` where ` + event,
+			`replace_all_patterns(body, "value", ` + quotes + ` where ` + event,
+			`replace_pattern(body["message"]["content"], ` + quotes + ` where ` + event,
+		}}}, cfg.Processors.TransformLogs.LogStatements)
 		require.NotNil(t, cfg.Processors.Transform)
 		assert.Equal(t, []statementGroup{
 			{Context: "span", Statements: []string{
@@ -360,6 +406,8 @@ func TestBuildOtelCollectorConfigYAML_GenAIContent(t *testing.T) {
 		cfg, _ := render(t, models.AIContentPolicy{StoreContent: true})
 
 		assert.Equal(t, []string{"memory_limiter", "batch"}, cfg.Service.Pipelines["traces"].Processors)
+		assert.Equal(t, []string{"memory_limiter", "transform", "batch"}, cfg.Service.Pipelines["logs"].Processors)
 		assert.Nil(t, cfg.Processors.Transform)
+		assert.Nil(t, cfg.Processors.TransformLogs)
 	})
 }

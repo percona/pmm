@@ -46,12 +46,12 @@ type GatewayError struct {
 
 func (e *GatewayError) Error() string { return e.Msg }
 
-// Gateway talks to a LiteLLM proxy's admin API: PMM's built-in one or the customer's own.
+// Gateway talks to the admin API of the customer's LiteLLM proxy.
 type Gateway struct {
 	mu        sync.RWMutex
 	baseURL   string
 	masterKey string
-	// mcpKnown is the set of MCP servers the gateway has; nil means "all", for the built-in gateway.
+	// mcpKnown is the set of MCP servers the gateway has; nil means "all", until PMM has asked the gateway.
 	mcpKnown map[string]bool
 	client   *http.Client
 }

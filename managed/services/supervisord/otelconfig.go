@@ -41,14 +41,43 @@ func ottlString(s string) string {
 	return `"` + strings.ReplaceAll(strings.ReplaceAll(s, "$", "$$"), "'", "''") + `"`
 }
 
-// genAIContentProcessors returns the traces processors that enforce the content policy and their pipeline IDs: with
-// content off they delete GenAI content attributes and events, with content on they apply the enabled masking rules.
-func genAIContentProcessors(policy models.AIContentPolicy) (string, []string) {
+// genAIMessageEvents matches the GenAI log events that are nothing but a prompt or a response.
+const genAIMessageEvents = `^gen_ai\.((user|system|assistant|tool)\.message|choice)$`
+
+// genAILogEvent is true for a log record that is a GenAI event, named in the record or in its event.name attribute.
+func genAILogEvent(pattern string) string {
+	p := ottlString(pattern)
+	return `IsMatch(attributes["event.name"], ` + p + `) or IsMatch(event_name, ` + p + `)`
+}
+
+// claudeCodePrompt is true for Claude Code's user_prompt event, whose prompt attribute holds the prompt text.
+const claudeCodePrompt = `attributes["event.name"] == "user_prompt" or event_name == "claude_code.user_prompt"`
+
+// genAIContent is the collector config that enforces the content policy, and the processors it adds to each pipeline.
+type genAIContent struct {
+	yaml         string
+	traces, logs []string
+}
+
+func enabledRules(policy models.AIContentPolicy) []models.AIMaskingRule {
+	var rules []models.AIMaskingRule
+	for _, r := range policy.MaskingRules {
+		if r.Enabled && r.Pattern != "" {
+			rules = append(rules, r)
+		}
+	}
+	return rules
+}
+
+// genAIContentProcessors returns the processors that enforce the content policy on traces and logs. With content off
+// they delete GenAI content attributes, span events and message log events, and Claude Code's prompt text; with content
+// on they apply the enabled masking rules to the same content.
+func genAIContentProcessors(policy models.AIContentPolicy) genAIContent {
 	keys := ottlString(genAIContentKeys)
 	events := ottlString(genAIEventNames)
-	var b strings.Builder
 	if !policy.StoreContent {
-		b.WriteString(`  filter/genai_content:
+		return genAIContent{
+			yaml: `  filter/genai_content:
     error_mode: ignore
     traces:
       spanevent:
@@ -59,41 +88,71 @@ func genAIContentProcessors(policy models.AIContentPolicy) (string, []string) {
       - context: span
         statements:
           - 'delete_matching_keys(attributes, ` + keys + `)'
-`)
-		return b.String(), []string{"filter/genai_content", "transform/genai_content"}
-	}
-	var rules []models.AIMaskingRule
-	for _, r := range policy.MaskingRules {
-		if r.Enabled && r.Pattern != "" {
-			rules = append(rules, r)
+  filter/genai_logs:
+    error_mode: ignore
+    logs:
+      log_record:
+        - '` + genAILogEvent(genAIMessageEvents) + `'
+  transform/genai_logs:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - 'delete_matching_keys(attributes, ` + keys + `)'
+          - 'delete_key(attributes, "prompt") where ` + claudeCodePrompt + `'
+          - 'set(body, "") where ` + genAILogEvent(genAIEventNames) + `'
+`,
+			traces: []string{"filter/genai_content", "transform/genai_content"},
+			logs:   []string{"filter/genai_logs", "transform/genai_logs"},
 		}
 	}
+	rules := enabledRules(policy)
 	if len(rules) == 0 {
-		return "", nil
+		return genAIContent{}
 	}
-	// The cache holds a copy of only the content attributes, so the rules never touch the span's other attributes.
-	b.WriteString(`  transform/genai_content:
-    error_mode: ignore
-    trace_statements:
-      - context: span
+	mask := func(target, rule string, r models.AIMaskingRule) string {
+		return `          - '` + rule + `(` + target + `, ` + ottlString(r.Pattern) + `, ` + ottlString(r.Replacement) + `)`
+	}
+	var b strings.Builder
+	// The cache holds a copy of only the content attributes, so the rules never touch the other attributes.
+	cached := func(context string) {
+		b.WriteString(`      - context: ` + context + `
         statements:
           - 'merge_maps(cache, attributes, "upsert")'
           - 'keep_matching_keys(cache, ` + keys + `)'
 `)
-	for _, r := range rules {
-		b.WriteString(`          - 'replace_all_patterns(cache, "value", ` + ottlString(r.Pattern) + `, ` + ottlString(r.Replacement) + `)'
+		for _, r := range rules {
+			b.WriteString(mask(`cache, "value"`, "replace_all_patterns", r) + "'\n")
+		}
+		b.WriteString(`          - 'merge_maps(attributes, cache, "upsert")'
 `)
 	}
-	b.WriteString(`          - 'merge_maps(attributes, cache, "upsert")'
-      - context: spanevent
+	b.WriteString(`  transform/genai_content:
+    error_mode: ignore
+    trace_statements:
+`)
+	cached("span")
+	b.WriteString(`      - context: spanevent
         statements:
 `)
 	for _, r := range rules {
-		b.WriteString(`          - 'replace_all_patterns(attributes, "value", ` + ottlString(r.Pattern) + `, ` +
-			ottlString(r.Replacement) + `) where IsMatch(name, ` + events + `)'
-`)
+		b.WriteString(mask(`attributes, "value"`, "replace_all_patterns", r) + ` where IsMatch(name, ` + events + `)'` + "\n")
 	}
-	return b.String(), []string{"transform/genai_content"}
+	// A GenAI event's body is the message as text or as a map, with a choice's text one level down; a statement whose
+	// target has the other shape fails and is skipped.
+	b.WriteString(`  transform/genai_logs:
+    error_mode: ignore
+    log_statements:
+`)
+	cached("log")
+	event := genAILogEvent(genAIEventNames)
+	for _, r := range rules {
+		b.WriteString(mask(`attributes["prompt"]`, "replace_pattern", r) + ` where ` + claudeCodePrompt + `'` + "\n")
+		b.WriteString(mask(`body`, "replace_pattern", r) + ` where ` + event + `'` + "\n")
+		b.WriteString(mask(`body, "value"`, "replace_all_patterns", r) + ` where ` + event + `'` + "\n")
+		b.WriteString(mask(`body["message"]["content"]`, "replace_pattern", r) + ` where ` + event + `'` + "\n")
+	}
+	return genAIContent{yaml: b.String(), traces: []string{"transform/genai_content"}, logs: []string{"transform/genai_logs"}}
 }
 
 // buildOtelCollectorConfigYAML returns the server-side otel-collector config YAML.
@@ -174,8 +233,10 @@ func buildOtelCollectorConfigYAML(endpoint, username, password string, logRetent
 		chEndpoint, quoteYAMLString(username), quoteYAMLString(password), metricsTTL)
 
 	logsReceivers := "[" + strings.Join(append([]string{"otlp"}, serverLogs.ReceiverIDs...), ", ") + "]"
-	contentYAML, contentIDs := genAIContentProcessors(content)
-	tracesProcessors := "[" + strings.Join(append(append([]string{"memory_limiter"}, contentIDs...), "batch"), ", ") + "]"
+	gc := genAIContentProcessors(content)
+	pipeline := func(processors ...string) string { return "[" + strings.Join(processors, ", ") + "]" }
+	tracesProcessors := pipeline(append(append([]string{"memory_limiter"}, gc.traces...), "batch")...)
+	logsProcessors := pipeline(append(append([]string{"memory_limiter", "transform"}, gc.logs...), "batch")...)
 
 	// OTTL statements cannot be wrapped.
 	//nolint:lll
@@ -201,7 +262,7 @@ receivers:
       - set(resource.attributes["service.name"], resource.attributes["service_name"]) where resource.attributes["service.name"] == nil and resource.attributes["service_name"] != nil
       - set(resource.attributes["service.name"], resource.attributes["node_name"]) where resource.attributes["service.name"] == nil and resource.attributes["node_name"] != nil
       - replace_pattern(log.body, "` + strings.ReplaceAll(postgresHeaderPattern, `\`, `\\`) + `", "$$1:") where log.attributes["log.preset"] == "postgres"
-` + contentYAML + `  batch:
+` + gc.yaml + `  batch:
     timeout: 1s
     send_batch_size: 1024
     send_batch_max_size: 2048
@@ -211,7 +272,7 @@ service:
   pipelines:
     logs:
       receivers: ` + logsReceivers + `
-      processors: [memory_limiter, transform, batch]
+      processors: ` + logsProcessors + `
       exporters: [clickhouse/logs]
     traces:
       receivers: [otlp]
