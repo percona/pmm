@@ -16,6 +16,7 @@
 package alerting
 
 import (
+	"database/sql/driver"
 	"encoding/json"
 	"math"
 	"testing"
@@ -33,6 +34,7 @@ import (
 	alerting "github.com/percona/pmm/api/alerting/v1"
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/testdb"
+	"github.com/percona/pmm/managed/utils/tests"
 )
 
 const thresholdTestRuleID = "threshold-api-rule"
@@ -216,21 +218,18 @@ func TestBatchUpdateThresholds(t *testing.T) {
 func TestThresholdScopeConversion(t *testing.T) {
 	t.Parallel()
 
-	// Service and cluster already exist in the schema, the resolver and the proto, so
-	// they report as not-yet-implemented rather than as a malformed request. Enabling
-	// them later is then a validation change rather than an API change.
-	for _, scope := range []alerting.ThresholdScope{
-		alerting.ThresholdScope_THRESHOLD_SCOPE_SERVICE,
-		alerting.ThresholdScope_THRESHOLD_SCOPE_CLUSTER,
-	} {
-		_, err := thresholdScopeFromAPI(scope)
-		require.Error(t, err, scope.String())
-		assert.Equal(t, codes.Unimplemented, status.Code(err), scope.String())
-	}
+	// Cluster already exists in the schema, the resolver and the proto, so it reports as
+	// not yet implemented rather than as a malformed request.
+	_, err := thresholdScopeFromAPI(alerting.ThresholdScope_THRESHOLD_SCOPE_CLUSTER)
+	tests.AssertGRPCError(t, status.New(codes.Unimplemented, "Cluster-scoped threshold overrides are not supported yet."), err)
+
+	got, err := thresholdScopeFromAPI(alerting.ThresholdScope_THRESHOLD_SCOPE_SERVICE)
+	require.NoError(t, err)
+	assert.Equal(t, models.ThresholdScopeService, got)
 
 	// An unset scope means node, so a client that only ever deals with nodes need not
 	// send one.
-	got, err := thresholdScopeFromAPI(alerting.ThresholdScope_THRESHOLD_SCOPE_UNSPECIFIED)
+	got, err = thresholdScopeFromAPI(alerting.ThresholdScope_THRESHOLD_SCOPE_UNSPECIFIED)
 	require.NoError(t, err)
 	assert.Equal(t, models.ThresholdScopeNode, got)
 
@@ -429,24 +428,59 @@ func TestSetThresholdRejectsBeforeWriting(t *testing.T) {
 
 // An unsupported scope is refused whether or not a target narrows the listing: answering as
 // though node scope had been asked for would report node overrides to a caller asking about
-// services.
+// clusters.
 func TestListThresholdsRejectsUnimplementedScopeWithoutTarget(t *testing.T) {
 	t.Parallel()
 
-	for _, scope := range []alerting.ThresholdScope{
-		alerting.ThresholdScope_THRESHOLD_SCOPE_SERVICE,
-		alerting.ThresholdScope_THRESHOLD_SCOPE_CLUSTER,
-	} {
-		t.Run(scope.String(), func(t *testing.T) {
-			t.Parallel()
+	svc, _ := setupThresholdMock(t)
 
-			svc, _ := setupThresholdMock(t)
+	_, err := svc.ListThresholds(t.Context(), &alerting.ListThresholdsRequest{Scope: alerting.ThresholdScope_THRESHOLD_SCOPE_CLUSTER})
+	tests.AssertGRPCError(t, status.New(codes.Unimplemented, "Cluster-scoped threshold overrides are not supported yet."), err)
+}
 
-			_, err := svc.ListThresholds(t.Context(), &alerting.ListThresholdsRequest{Scope: scope})
-			require.Error(t, err)
-			assert.Equal(t, codes.Unimplemented, status.Code(err))
-		})
+// A batch reads each rule and target once, however many of its updates name them.
+func TestBatchUpdateThresholdsReadsEachRuleAndTargetOnce(t *testing.T) {
+	t.Parallel()
+
+	svc, mock := setupThresholdMock(t)
+	mock.ExpectBegin()
+
+	params, err := json.Marshal(models.AlertRuleParams{
+		"threshold": {Default: 80, Scopes: []string{string(models.ThresholdScopeService)}},
+		"other":     {Default: 10, Scopes: []string{string(models.ThresholdScopeService)}},
+	})
+	require.NoError(t, err)
+	mock.ExpectQuery(`FROM "alert_rules"`).
+		WillReturnRows(sqlmock.NewRows([]string{"rule_id", "params", "created_at", "updated_at"}).
+			AddRow(thresholdTestRuleID, params, time.Now(), time.Now()))
+	service := models.Service{ServiceID: "service-1", ServiceType: models.PostgreSQLServiceType, ServiceName: "pg-1"}
+	serviceValues := make([]driver.Value, 0, len(models.ServiceTable.Columns()))
+	for _, value := range service.Values() {
+		serviceValues = append(serviceValues, value)
 	}
+	mock.ExpectQuery(`FROM "services"`).
+		WillReturnRows(sqlmock.NewRows(models.ServiceTable.Columns()).AddRow(serviceValues...))
+
+	columns := models.AlertRuleThresholdOverrideTable.Columns()
+	for _, param := range []string{"threshold", "other"} {
+		mock.ExpectQuery(`INSERT INTO alert_rule_threshold_overrides`).
+			WillReturnRows(sqlmock.NewRows(columns).
+				AddRow("id-"+param, thresholdTestRuleID, param, "service", "service-1", 50.0, time.Now(), time.Now()))
+	}
+	mock.ExpectCommit()
+
+	update := func(param string) *alerting.ThresholdUpdate {
+		return &alerting.ThresholdUpdate{
+			Scope: alerting.ThresholdScope_THRESHOLD_SCOPE_SERVICE, Target: "service-1",
+			RuleId: thresholdTestRuleID, ParamName: param, Value: pointer.ToFloat64(50),
+		}
+	}
+
+	res, err := svc.BatchUpdateThresholds(t.Context(), &alerting.BatchUpdateThresholdsRequest{
+		Updates: []*alerting.ThresholdUpdate{update("threshold"), update("other")},
+	})
+	require.NoError(t, err)
+	assert.Len(t, res.Thresholds, 2)
 }
 
 func TestThresholdsForRule(t *testing.T) {
@@ -484,5 +518,158 @@ func TestThresholdsForRule(t *testing.T) {
 		require.Len(t, thresholds, 1)
 		assert.InDelta(t, 95.0, thresholds[0].EffectiveValue, 0.0001)
 		assert.True(t, thresholds[0].IsOverridden)
+	})
+}
+
+const serviceThresholdRuleID = "threshold-api-service-rule"
+
+// setupServiceThresholdAPI adds a rule overridable per service and a PostgreSQL service on
+// the node of setupThresholdAPI.
+func setupServiceThresholdAPI(t *testing.T) (*Service, *reform.DB, *models.Node, *models.Service) {
+	t.Helper()
+
+	svc, db, node := setupThresholdAPI(t)
+
+	_, err := models.CreateAlertRule(db.Querier, &models.CreateAlertRuleParams{
+		RuleID: serviceThresholdRuleID,
+		Params: models.AlertRuleParams{
+			"threshold": {
+				Default: 80,
+				Scopes:  []string{string(models.ThresholdScopeService), string(models.ThresholdScopeCluster)},
+				Unit:    "%",
+				Min:     pointer.ToFloat64(0),
+				Max:     pointer.ToFloat64(100),
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	service, err := models.AddNewService(db.Querier, models.PostgreSQLServiceType, &models.AddDBMSServiceParams{
+		ServiceName: "api-pg-1",
+		NodeID:      node.NodeID,
+		Address:     new("127.0.0.1"),
+		Port:        new(uint16(5432)),
+	})
+	require.NoError(t, err)
+
+	return svc, db, node, service
+}
+
+func TestServiceThresholds(t *testing.T) {
+	ctx := t.Context()
+	serviceScope := alerting.ThresholdScope_THRESHOLD_SCOPE_SERVICE
+	allowed := []alerting.ThresholdScope{serviceScope, alerting.ThresholdScope_THRESHOLD_SCOPE_CLUSTER}
+
+	t.Run("lists only parameters overridable per service, with their scopes", func(t *testing.T) {
+		svc, _, _, service := setupServiceThresholdAPI(t)
+
+		res, err := svc.ListThresholds(ctx, &alerting.ListThresholdsRequest{Scope: serviceScope, Target: service.ServiceID})
+		require.NoError(t, err)
+		require.Len(t, res.Thresholds, 1, "the node-scoped rule cannot be set per service")
+
+		threshold := res.Thresholds[0]
+		assert.Equal(t, serviceThresholdRuleID, threshold.RuleId)
+		assert.InDelta(t, 80.0, threshold.DefaultValue, 0.0001)
+		assert.InDelta(t, 80.0, threshold.EffectiveValue, 0.0001)
+		assert.False(t, threshold.IsOverridden)
+		assert.Equal(t, allowed, threshold.AllowedScopes)
+	})
+
+	t.Run("set, list and clear", func(t *testing.T) {
+		svc, db, _, service := setupServiceThresholdAPI(t)
+
+		set, err := svc.SetThreshold(ctx, &alerting.SetThresholdRequest{
+			Scope: serviceScope, Target: service.ServiceID,
+			RuleId: serviceThresholdRuleID, ParamName: "threshold", Value: 95,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, serviceScope, set.Threshold.Scope)
+		assert.Equal(t, service.ServiceID, set.Threshold.Target)
+		assert.Equal(t, allowed, set.Threshold.AllowedScopes)
+
+		res, err := svc.ListThresholds(ctx, &alerting.ListThresholdsRequest{Scope: serviceScope, Target: service.ServiceID})
+		require.NoError(t, err)
+		require.Len(t, res.Thresholds, 1)
+		assert.InDelta(t, 95.0, res.Thresholds[0].EffectiveValue, 0.0001)
+		assert.True(t, res.Thresholds[0].IsOverridden)
+		assert.Equal(t, service.ServiceID, res.Thresholds[0].Target)
+
+		_, err = svc.ClearThreshold(ctx, &alerting.ClearThresholdRequest{
+			Scope: serviceScope, Target: service.ServiceID,
+			RuleId: serviceThresholdRuleID, ParamName: "threshold",
+		})
+		require.NoError(t, err)
+
+		overrides, err := models.FindThresholdOverridesByRule(db.Querier, serviceThresholdRuleID)
+		require.NoError(t, err)
+		assert.Empty(t, overrides)
+	})
+
+	t.Run("batch sets per service", func(t *testing.T) {
+		svc, _, _, service := setupServiceThresholdAPI(t)
+
+		res, err := svc.BatchUpdateThresholds(ctx, &alerting.BatchUpdateThresholdsRequest{
+			Updates: []*alerting.ThresholdUpdate{{
+				Scope: serviceScope, Target: service.ServiceID,
+				RuleId: serviceThresholdRuleID, ParamName: "threshold", Value: pointer.ToFloat64(90),
+			}},
+		})
+		require.NoError(t, err)
+		require.Len(t, res.Thresholds, 1)
+		assert.InDelta(t, 90.0, res.Thresholds[0].EffectiveValue, 0.0001)
+	})
+
+	t.Run("a row on the service's node does not reach the service", func(t *testing.T) {
+		svc, db, node, service := setupServiceThresholdAPI(t)
+
+		_, err := models.UpsertThresholdOverride(db.Querier, serviceThresholdRuleID, "threshold", models.ThresholdScopeNode, node.NodeID, 10)
+		require.NoError(t, err)
+
+		res, err := svc.ListThresholds(ctx, &alerting.ListThresholdsRequest{Scope: serviceScope, Target: service.ServiceID})
+		require.NoError(t, err)
+		require.Len(t, res.Thresholds, 1)
+		assert.False(t, res.Thresholds[0].IsOverridden)
+		assert.InDelta(t, 80.0, res.Thresholds[0].EffectiveValue, 0.0001)
+	})
+
+	t.Run("a node listing still reports node overrides only", func(t *testing.T) {
+		svc, _, node, service := setupServiceThresholdAPI(t)
+
+		_, err := svc.SetThreshold(ctx, &alerting.SetThresholdRequest{
+			Scope: serviceScope, Target: service.ServiceID,
+			RuleId: serviceThresholdRuleID, ParamName: "threshold", Value: 95,
+		})
+		require.NoError(t, err)
+
+		res, err := svc.ListThresholds(ctx, &alerting.ListThresholdsRequest{
+			Scope: alerting.ThresholdScope_THRESHOLD_SCOPE_NODE, Target: node.NodeID,
+		})
+		require.NoError(t, err)
+		require.Len(t, res.Thresholds, 1)
+		assert.Equal(t, thresholdTestRuleID, res.Thresholds[0].RuleId)
+		assert.Equal(t, []alerting.ThresholdScope{alerting.ThresholdScope_THRESHOLD_SCOPE_NODE}, res.Thresholds[0].AllowedScopes)
+	})
+
+	t.Run("an unknown service is not found", func(t *testing.T) {
+		svc, _, _, _ := setupServiceThresholdAPI(t)
+
+		_, err := svc.ListThresholds(ctx, &alerting.ListThresholdsRequest{Scope: serviceScope, Target: "no-such-service"})
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "no-such-service" not found.`), err)
+
+		_, err = svc.SetThreshold(ctx, &alerting.SetThresholdRequest{
+			Scope: serviceScope, Target: "no-such-service",
+			RuleId: serviceThresholdRuleID, ParamName: "threshold", Value: 95,
+		})
+		tests.AssertGRPCError(t, status.New(codes.NotFound, `Service with ID "no-such-service" not found.`), err)
+	})
+
+	t.Run("a node-scoped parameter cannot be set per service", func(t *testing.T) {
+		svc, _, _, service := setupServiceThresholdAPI(t)
+
+		_, err := svc.SetThreshold(ctx, &alerting.SetThresholdRequest{
+			Scope: serviceScope, Target: service.ServiceID,
+			RuleId: thresholdTestRuleID, ParamName: "threshold", Value: 95,
+		})
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "Parameter 'threshold' cannot be overridden at 'service' scope."), err)
 	})
 }

@@ -11,6 +11,7 @@ export const Messages = {
     edit: 'Edit',
     dashboard: 'Dashboard',
     qan: 'QAN',
+    overrideThresholds: 'Override alert thresholds',
   },
   details: {
     serviceId: 'Service ID',

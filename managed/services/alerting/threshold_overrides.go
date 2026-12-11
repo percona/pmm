@@ -31,16 +31,14 @@ import (
 
 // thresholdScopeFromAPI converts a scope from the wire, defaulting to node.
 //
-// Only node scope resolves in this increment. Service and cluster are already carried by
-// the schema, the resolver and the proto, so enabling them later is a validation change
-// rather than an API change - which is why they are rejected as unimplemented rather than
-// as invalid.
+// Cluster is carried by the schema, the resolver and the proto, but cannot be resolved
+// yet, so it is rejected as unimplemented rather than as invalid.
 func thresholdScopeFromAPI(scope alerting.ThresholdScope) (models.ThresholdScope, error) {
 	switch scope {
 	case alerting.ThresholdScope_THRESHOLD_SCOPE_UNSPECIFIED, alerting.ThresholdScope_THRESHOLD_SCOPE_NODE:
 		return models.ThresholdScopeNode, nil
 	case alerting.ThresholdScope_THRESHOLD_SCOPE_SERVICE:
-		return "", status.Error(codes.Unimplemented, "Service-scoped threshold overrides are not supported yet.")
+		return models.ThresholdScopeService, nil
 	case alerting.ThresholdScope_THRESHOLD_SCOPE_CLUSTER:
 		return "", status.Error(codes.Unimplemented, "Cluster-scoped threshold overrides are not supported yet.")
 	}
@@ -63,6 +61,15 @@ func thresholdScopeToAPI(scope models.ThresholdScope) alerting.ThresholdScope {
 	// do not add `default:` to make exhaustive linter do its job
 
 	return alerting.ThresholdScope_THRESHOLD_SCOPE_UNSPECIFIED
+}
+
+func thresholdScopesToAPI(scopes []string) []alerting.ThresholdScope {
+	res := make([]alerting.ThresholdScope, 0, len(scopes))
+	for _, scope := range scopes {
+		res = append(res, thresholdScopeToAPI(models.ThresholdScope(scope)))
+	}
+
+	return res
 }
 
 // checkThresholdTargetExists rejects an override aimed at something that is not there.
@@ -88,10 +95,55 @@ func checkThresholdTargetExists(q *reform.Querier, scope models.ThresholdScope, 
 	return nil
 }
 
+// thresholdLookups remembers the rules and targets one request has already read, so a
+// batch that touches the same rule or target many times reads each once.
+type thresholdLookups struct {
+	rules   map[string]*models.AlertRule
+	targets map[models.ThresholdTarget]struct{}
+}
+
+func newThresholdLookups() *thresholdLookups {
+	return &thresholdLookups{
+		rules:   make(map[string]*models.AlertRule),
+		targets: make(map[models.ThresholdTarget]struct{}),
+	}
+}
+
+func (l *thresholdLookups) rule(q *reform.Querier, ruleID string) (*models.AlertRule, error) {
+	if rule, ok := l.rules[ruleID]; ok {
+		return rule, nil
+	}
+
+	rule, err := models.FindAlertRuleByID(q, ruleID)
+	if err != nil {
+		return nil, err
+	}
+
+	l.rules[ruleID] = rule
+
+	return rule, nil
+}
+
+func (l *thresholdLookups) checkTargetExists(q *reform.Querier, scope models.ThresholdScope, target string) error {
+	key := models.ThresholdTarget{Scope: scope, Target: target}
+	if _, ok := l.targets[key]; ok {
+		return nil
+	}
+
+	err := checkThresholdTargetExists(q, scope, target)
+	if err != nil {
+		return err
+	}
+
+	l.targets[key] = struct{}{}
+
+	return nil
+}
+
 // resolveThresholdRequest validates one set or clear against the rule registry, and
 // returns the rule parameter it addresses. Checks run cheapest-first, so a malformed
 // request never reaches the database.
-func resolveThresholdRequest(
+func (l *thresholdLookups) resolveThresholdRequest(
 	q *reform.Querier,
 	scope models.ThresholdScope,
 	target, ruleID, paramName string,
@@ -99,7 +151,7 @@ func resolveThresholdRequest(
 ) (models.AlertRuleParam, error) {
 	var zero models.AlertRuleParam
 
-	rule, err := models.FindAlertRuleByID(q, ruleID)
+	rule, err := l.rule(q, ruleID)
 	if err != nil {
 		return zero, err
 	}
@@ -124,7 +176,7 @@ func resolveThresholdRequest(
 		}
 	}
 
-	err = checkThresholdTargetExists(q, scope, target)
+	err = l.checkTargetExists(q, scope, target)
 	if err != nil {
 		return zero, err
 	}
@@ -163,6 +215,7 @@ func thresholdFromResolved(ruleID, paramName string, param models.AlertRuleParam
 		DefaultValue:   param.Default,
 		EffectiveValue: resolved.Value,
 		IsOverridden:   resolved.IsOverridden(),
+		AllowedScopes:  thresholdScopesToAPI(param.Scopes),
 	}
 
 	if resolved.Source != nil {
@@ -199,29 +252,25 @@ func (s *Service) ListThresholds(_ context.Context, req *alerting.ListThresholds
 			return err
 		}
 
-		overrides, err := thresholdOverridesFor(tx.Querier, scope, req.Target, req.RuleId)
-		if err != nil {
-			return err
+		var listing thresholdListing
+		if req.Target == "" {
+			listing, err = loadAllThresholdOverrides(tx.Querier, req.RuleId)
+		} else {
+			listing, err = loadTargetThresholdOverrides(tx.Querier, scope, req.Target, req.RuleId)
 		}
 
-		inv, err := loadThresholdInventory(tx.Querier, overrides)
-		if err != nil {
-			return err
-		}
-
-		targetName, err := s.thresholdTargetName(tx.Querier, scope, req.Target, &inv)
 		if err != nil {
 			return err
 		}
 
 		byRule := make(map[string][]*models.AlertRuleThresholdOverride, len(rules))
-		for _, override := range overrides {
+		for _, override := range listing.overrides {
 			byRule[override.RuleID] = append(byRule[override.RuleID], override)
 		}
 
 		for _, rule := range rules {
 			thresholds = append(thresholds,
-				thresholdsForRule(rule, byRule[rule.RuleID], inv, targetName, scope)...)
+				thresholdsForRule(rule, byRule[rule.RuleID], listing.inv, listing.targetName, scope)...)
 		}
 
 		return nil
@@ -235,21 +284,75 @@ func (s *Service) ListThresholds(_ context.Context, req *alerting.ListThresholds
 	return &alerting.ListThresholdsResponse{Thresholds: thresholds}, nil
 }
 
-// thresholdOverridesFor loads the override rows a listing can report. Only a node target is
-// reached by nothing but its own rows; a service target is also reached by its cluster's.
-func thresholdOverridesFor(
+// thresholdListing is what a listing resolves thresholds from: the override rows, the
+// inventory naming their targets, and the requested target's join-label value, which is
+// empty when every target is listed.
+type thresholdListing struct {
+	overrides  []*models.AlertRuleThresholdOverride
+	inv        models.ThresholdInventory
+	targetName string
+}
+
+// loadAllThresholdOverrides loads every override row, or every row of one rule.
+func loadAllThresholdOverrides(q *reform.Querier, ruleID string) (thresholdListing, error) {
+	var listing thresholdListing
+
+	var err error
+	if ruleID == "" {
+		listing.overrides, err = models.FindAllThresholdOverrides(q)
+	} else {
+		listing.overrides, err = models.FindThresholdOverridesByRule(q, ruleID)
+	}
+
+	if err != nil {
+		return listing, err
+	}
+
+	listing.inv, err = loadThresholdInventory(q, listing.overrides)
+
+	return listing, err
+}
+
+// loadTargetThresholdOverrides loads the override rows that can reach one target.
+func loadTargetThresholdOverrides(
 	q *reform.Querier,
 	scope models.ThresholdScope,
 	target, ruleID string,
-) ([]*models.AlertRuleThresholdOverride, error) {
-	switch {
-	case target != "" && scope == models.ThresholdScopeNode:
-		return models.FindThresholdOverridesByTarget(q, scope, target)
-	case ruleID != "":
-		return models.FindThresholdOverridesByRule(q, ruleID)
-	default:
-		return models.FindAllThresholdOverrides(q)
+) (thresholdListing, error) {
+	var listing thresholdListing
+
+	chain := []models.ThresholdTarget{{Scope: scope, Target: target}}
+
+	switch scope {
+	case models.ThresholdScopeNode:
+		node, err := models.FindNodeByID(q, target)
+		if err != nil {
+			return listing, err
+		}
+
+		listing.targetName = node.NodeName
+		listing.inv.NodeNames = map[string]string{target: node.NodeName}
+
+	case models.ThresholdScopeService:
+		service, err := models.FindServiceByID(q, target)
+		if err != nil {
+			return listing, err
+		}
+
+		listing.targetName = service.ServiceName
+		listing.inv.ServiceNames = map[string]string{target: service.ServiceName}
+
+	case models.ThresholdScopeCluster:
+		return listing, status.Error(codes.InvalidArgument, "Cluster is not a listable target.")
 	}
+
+	// do not add `default:` to make exhaustive linter do its job
+
+	var err error
+
+	listing.overrides, err = models.FindThresholdOverridesForTargets(q, chain, ruleID)
+
+	return listing, err
 }
 
 // thresholdsForRule reports one registry row's thresholds. With no target it reports only
@@ -307,54 +410,6 @@ func (s *Service) thresholdRules(q *reform.Querier, ruleID string) ([]*models.Al
 	return models.FindAlertRules(q)
 }
 
-// thresholdTargetName resolves the requested target to its join-label value and makes
-// sure the inventory carries it, so a target with no override of its own still resolves.
-func (s *Service) thresholdTargetName(
-	q *reform.Querier,
-	scope models.ThresholdScope,
-	target string,
-	inv *models.ThresholdInventory,
-) (string, error) {
-	if target == "" {
-		return "", nil
-	}
-
-	switch scope {
-	case models.ThresholdScopeNode:
-		node, err := models.FindNodeByID(q, target)
-		if err != nil {
-			return "", err
-		}
-
-		if inv.NodeNames == nil {
-			inv.NodeNames = make(map[string]string, 1)
-		}
-		inv.NodeNames[target] = node.NodeName
-
-		return node.NodeName, nil
-
-	case models.ThresholdScopeService:
-		service, err := models.FindServiceByID(q, target)
-		if err != nil {
-			return "", err
-		}
-
-		if inv.ServiceNames == nil {
-			inv.ServiceNames = make(map[string]string, 1)
-		}
-		inv.ServiceNames[target] = service.ServiceName
-
-		return service.ServiceName, nil
-
-	case models.ThresholdScopeCluster:
-		return "", status.Error(codes.InvalidArgument, "Cluster is not a listable target.")
-	}
-
-	// do not add `default:` to make exhaustive linter do its job
-
-	return "", nil
-}
-
 func filterOverridesByParam(overrides []*models.AlertRuleThresholdOverride, paramName string) []*models.AlertRuleThresholdOverride {
 	filtered := make([]*models.AlertRuleThresholdOverride, 0, len(overrides))
 	for _, override := range overrides {
@@ -401,7 +456,7 @@ func (s *Service) SetThreshold(ctx context.Context, req *alerting.SetThresholdRe
 			return err
 		}
 
-		param, err := resolveThresholdRequest(tx.Querier, scope, req.Target, req.RuleId, req.ParamName, &req.Value)
+		param, err := newThresholdLookups().resolveThresholdRequest(tx.Querier, scope, req.Target, req.RuleId, req.ParamName, &req.Value)
 		if err != nil {
 			return err
 		}
@@ -441,7 +496,7 @@ func (s *Service) ClearThreshold(ctx context.Context, req *alerting.ClearThresho
 			return err
 		}
 
-		_, err = resolveThresholdRequest(tx.Querier, scope, req.Target, req.RuleId, req.ParamName, nil)
+		_, err = newThresholdLookups().resolveThresholdRequest(tx.Querier, scope, req.Target, req.RuleId, req.ParamName, nil)
 		if err != nil {
 			return err
 		}
@@ -473,6 +528,7 @@ func (s *Service) BatchUpdateThresholds(ctx context.Context, req *alerting.Batch
 
 	errTx := s.db.InTransaction(func(tx *reform.TX) error {
 		thresholds = thresholds[:0]
+		lookups := newThresholdLookups()
 
 		for _, update := range req.Updates {
 			scope, err := thresholdScopeFromAPI(update.Scope)
@@ -480,7 +536,7 @@ func (s *Service) BatchUpdateThresholds(ctx context.Context, req *alerting.Batch
 				return err
 			}
 
-			param, err := resolveThresholdRequest(tx.Querier, scope, update.Target, update.RuleId, update.ParamName, update.Value)
+			param, err := lookups.resolveThresholdRequest(tx.Querier, scope, update.Target, update.RuleId, update.ParamName, update.Value)
 			if err != nil {
 				return err
 			}

@@ -31,6 +31,7 @@ import (
 
 	"github.com/percona/pmm/managed/models"
 	"github.com/percona/pmm/managed/utils/testdb"
+	"github.com/percona/pmm/managed/utils/tests"
 )
 
 func createTestAlertRule(t *testing.T, q *reform.Querier) *models.AlertRule {
@@ -176,7 +177,7 @@ func TestThresholdOverrides(t *testing.T) {
 		assert.Len(t, all, 4)
 	})
 
-	t.Run("find by target is scoped", func(t *testing.T) {
+	t.Run("find for targets matches scope and target together", func(t *testing.T) {
 		tx, err := db.Begin()
 		require.NoError(t, err)
 		defer func() {
@@ -189,11 +190,64 @@ func TestThresholdOverrides(t *testing.T) {
 		require.NoError(t, err)
 		_, err = models.UpsertThresholdOverride(q, rule.RuleID, "threshold", models.ThresholdScopeService, "shared", 70)
 		require.NoError(t, err)
+		_, err = models.UpsertThresholdOverride(q, rule.RuleID, "threshold", models.ThresholdScopeService, "other", 60)
+		require.NoError(t, err)
 
-		found, err := models.FindThresholdOverridesByTarget(q, models.ThresholdScopeNode, "shared")
+		found, err := models.FindThresholdOverridesForTargets(q, []models.ThresholdTarget{
+			{Scope: models.ThresholdScopeNode, Target: "shared"},
+		}, "")
 		require.NoError(t, err)
 		require.Len(t, found, 1)
 		assert.InDelta(t, 90.0, found[0].Value, 0.0001)
+
+		found, err = models.FindThresholdOverridesForTargets(q, []models.ThresholdTarget{
+			{Scope: models.ThresholdScopeService, Target: "shared"},
+			{Scope: models.ThresholdScopeService, Target: "other"},
+		}, "")
+		require.NoError(t, err)
+		require.Len(t, found, 2)
+		values := []float64{found[0].Value, found[1].Value}
+		assert.ElementsMatch(t, []float64{70, 60}, values)
+	})
+
+	t.Run("find for targets filters by rule", func(t *testing.T) {
+		tx, err := db.Begin()
+		require.NoError(t, err)
+		defer func() {
+			require.NoError(t, tx.Rollback())
+		}()
+		q := tx.Querier
+
+		rule := createTestAlertRule(t, q)
+		otherRule := createTestAlertRule(t, q)
+		_, err = models.UpsertThresholdOverride(q, rule.RuleID, "threshold", models.ThresholdScopeService, "svc", 70)
+		require.NoError(t, err)
+		_, err = models.UpsertThresholdOverride(q, otherRule.RuleID, "threshold", models.ThresholdScopeService, "svc", 50)
+		require.NoError(t, err)
+
+		targets := []models.ThresholdTarget{{Scope: models.ThresholdScopeService, Target: "svc"}}
+
+		found, err := models.FindThresholdOverridesForTargets(q, targets, otherRule.RuleID)
+		require.NoError(t, err)
+		require.Len(t, found, 1)
+		assert.Equal(t, otherRule.RuleID, found[0].RuleID)
+
+		found, err = models.FindThresholdOverridesForTargets(q, targets, "")
+		require.NoError(t, err)
+		assert.Len(t, found, 2)
+	})
+
+	t.Run("find for targets rejects bad targets", func(t *testing.T) {
+		q := db.Querier
+
+		_, err := models.FindThresholdOverridesForTargets(q, nil, "")
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "No targets."), err)
+
+		_, err = models.FindThresholdOverridesForTargets(q, []models.ThresholdTarget{{Scope: models.ThresholdScopeService}}, "")
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "Empty target."), err)
+
+		_, err = models.FindThresholdOverridesForTargets(q, []models.ThresholdTarget{{Scope: "bogus", Target: "x"}}, "")
+		tests.AssertGRPCError(t, status.New(codes.InvalidArgument, "Invalid threshold scope 'bogus'."), err)
 	})
 
 	t.Run("delete for target hard-deletes, unlike clear", func(t *testing.T) {

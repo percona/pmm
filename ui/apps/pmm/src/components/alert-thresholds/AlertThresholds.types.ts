@@ -1,4 +1,4 @@
-import type { Threshold } from 'types/alerting.types';
+import type { Threshold, ThresholdScope } from 'types/alerting.types';
 
 // A table row is a Threshold plus a stable composite id used as the react-hook-form
 // field name, and the rule's title.
@@ -12,13 +12,15 @@ export interface AlertThresholdRow extends Threshold {
   ruleTitle: string;
 }
 
-export interface AlertThresholdsNode {
-  nodeId: string;
-  nodeName: string;
+// The node, service or cluster whose thresholds the modal edits.
+export interface AlertThresholdsTarget {
+  scope: ThresholdScope;
+  id: string;
+  name: string;
 }
 
 export interface AlertThresholdsProps {
-  node: AlertThresholdsNode | null;
+  target: AlertThresholdsTarget | null;
   onClose: () => void;
 }
 

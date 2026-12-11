@@ -23,12 +23,12 @@ vi.mock('api/nodes');
 vi.mock('api/ha');
 
 const mocks = vi.hoisted(() => ({
-  useNodeThresholds: vi.fn(() => ({ data: undefined, isLoading: false })),
+  useThresholds: vi.fn(() => ({ data: undefined, isLoading: false })),
 }));
 
-vi.mock('hooks/api/useNodeThresholds', () => ({
-  useNodeThresholds: mocks.useNodeThresholds,
-  useBatchUpdateNodeThresholds: () => ({ mutateAsync: vi.fn() }),
+vi.mock('hooks/api/useThresholds', () => ({
+  useThresholds: mocks.useThresholds,
+  useBatchUpdateThresholds: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock('hooks/api/usePrometheusAlertRules', () => ({
   usePrometheusAlertRules: () => ({ data: undefined, isLoading: true }),
@@ -192,7 +192,8 @@ describe('Nodes', () => {
     expect(
       await screen.findByText('Alert thresholds: node-1')
     ).toBeInTheDocument();
-    expect(mocks.useNodeThresholds).toHaveBeenLastCalledWith(
+    expect(mocks.useThresholds).toHaveBeenLastCalledWith(
+      'THRESHOLD_SCOPE_NODE',
       'node-1',
       expect.objectContaining({ enabled: true })
     );

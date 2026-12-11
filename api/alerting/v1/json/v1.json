@@ -374,9 +374,25 @@
                               "x-order": 6
                             },
                             "overridable": {
-                              "description": "Whether this parameter's threshold can be overridden per target without editing the\nrule. Only set for templates that support it; the scopes it may be set at are\nreported per rule by ListThresholds.",
+                              "description": "Whether this parameter's threshold can be overridden per target without editing the\nrule. Only set for templates that support it.",
                               "type": "boolean",
                               "x-order": 7
+                            },
+                            "allowed_scopes": {
+                              "description": "Scopes a rule created from this template accepts overrides at. Empty when the\nparameter is not overridable.",
+                              "type": "array",
+                              "items": {
+                                "description": "ThresholdScope says what a threshold override's target refers to.\n\nNode and service are implemented. Every RPC rejects cluster with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+                                "type": "string",
+                                "default": "THRESHOLD_SCOPE_UNSPECIFIED",
+                                "enum": [
+                                  "THRESHOLD_SCOPE_UNSPECIFIED",
+                                  "THRESHOLD_SCOPE_NODE",
+                                  "THRESHOLD_SCOPE_SERVICE",
+                                  "THRESHOLD_SCOPE_CLUSTER"
+                                ]
+                              },
+                              "x-order": 8
                             }
                           }
                         },
@@ -759,7 +775,7 @@
             ],
             "type": "string",
             "default": "THRESHOLD_SCOPE_UNSPECIFIED",
-            "description": "Scope of the target to report thresholds for.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID. Not implemented yet.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+            "description": "Scope of the target to report thresholds for.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
             "name": "scope",
             "in": "query"
           },
@@ -832,7 +848,7 @@
                         "x-order": 6
                       },
                       "scope": {
-                        "description": "ThresholdScope says what a threshold override's target refers to.\n\nOnly THRESHOLD_SCOPE_NODE is implemented. The schema and the resolver carry service and\ncluster already, but every RPC rejects them with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID. Not implemented yet.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+                        "description": "ThresholdScope says what a threshold override's target refers to.\n\nNode and service are implemented. Every RPC rejects cluster with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
                         "type": "string",
                         "default": "THRESHOLD_SCOPE_UNSPECIFIED",
                         "enum": [
@@ -847,6 +863,22 @@
                         "description": "Target the effective override was set on. Empty when not overridden.",
                         "type": "string",
                         "x-order": 8
+                      },
+                      "allowed_scopes": {
+                        "description": "Scopes this parameter of this rule accepts overrides at.",
+                        "type": "array",
+                        "items": {
+                          "description": "ThresholdScope says what a threshold override's target refers to.\n\nNode and service are implemented. Every RPC rejects cluster with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+                          "type": "string",
+                          "default": "THRESHOLD_SCOPE_UNSPECIFIED",
+                          "enum": [
+                            "THRESHOLD_SCOPE_UNSPECIFIED",
+                            "THRESHOLD_SCOPE_NODE",
+                            "THRESHOLD_SCOPE_SERVICE",
+                            "THRESHOLD_SCOPE_CLUSTER"
+                          ]
+                        },
+                        "x-order": 9
                       }
                     }
                   },
@@ -903,7 +935,7 @@
               "type": "object",
               "properties": {
                 "scope": {
-                  "description": "ThresholdScope says what a threshold override's target refers to.\n\nOnly THRESHOLD_SCOPE_NODE is implemented. The schema and the resolver carry service and\ncluster already, but every RPC rejects them with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID. Not implemented yet.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+                  "description": "ThresholdScope says what a threshold override's target refers to.\n\nNode and service are implemented. Every RPC rejects cluster with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
                   "type": "string",
                   "default": "THRESHOLD_SCOPE_UNSPECIFIED",
                   "enum": [
@@ -990,7 +1022,7 @@
                       "x-order": 6
                     },
                     "scope": {
-                      "description": "ThresholdScope says what a threshold override's target refers to.\n\nOnly THRESHOLD_SCOPE_NODE is implemented. The schema and the resolver carry service and\ncluster already, but every RPC rejects them with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID. Not implemented yet.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+                      "description": "ThresholdScope says what a threshold override's target refers to.\n\nNode and service are implemented. Every RPC rejects cluster with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
                       "type": "string",
                       "default": "THRESHOLD_SCOPE_UNSPECIFIED",
                       "enum": [
@@ -1005,6 +1037,22 @@
                       "description": "Target the effective override was set on. Empty when not overridden.",
                       "type": "string",
                       "x-order": 8
+                    },
+                    "allowed_scopes": {
+                      "description": "Scopes this parameter of this rule accepts overrides at.",
+                      "type": "array",
+                      "items": {
+                        "description": "ThresholdScope says what a threshold override's target refers to.\n\nNode and service are implemented. Every RPC rejects cluster with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+                        "type": "string",
+                        "default": "THRESHOLD_SCOPE_UNSPECIFIED",
+                        "enum": [
+                          "THRESHOLD_SCOPE_UNSPECIFIED",
+                          "THRESHOLD_SCOPE_NODE",
+                          "THRESHOLD_SCOPE_SERVICE",
+                          "THRESHOLD_SCOPE_CLUSTER"
+                        ]
+                      },
+                      "x-order": 9
                     }
                   },
                   "x-order": 0
@@ -1069,7 +1117,7 @@
                     "type": "object",
                     "properties": {
                       "scope": {
-                        "description": "ThresholdScope says what a threshold override's target refers to.\n\nOnly THRESHOLD_SCOPE_NODE is implemented. The schema and the resolver carry service and\ncluster already, but every RPC rejects them with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID. Not implemented yet.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+                        "description": "ThresholdScope says what a threshold override's target refers to.\n\nNode and service are implemented. Every RPC rejects cluster with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
                         "type": "string",
                         "default": "THRESHOLD_SCOPE_UNSPECIFIED",
                         "enum": [
@@ -1164,7 +1212,7 @@
                         "x-order": 6
                       },
                       "scope": {
-                        "description": "ThresholdScope says what a threshold override's target refers to.\n\nOnly THRESHOLD_SCOPE_NODE is implemented. The schema and the resolver carry service and\ncluster already, but every RPC rejects them with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID. Not implemented yet.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+                        "description": "ThresholdScope says what a threshold override's target refers to.\n\nNode and service are implemented. Every RPC rejects cluster with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
                         "type": "string",
                         "default": "THRESHOLD_SCOPE_UNSPECIFIED",
                         "enum": [
@@ -1179,6 +1227,22 @@
                         "description": "Target the effective override was set on. Empty when not overridden.",
                         "type": "string",
                         "x-order": 8
+                      },
+                      "allowed_scopes": {
+                        "description": "Scopes this parameter of this rule accepts overrides at.",
+                        "type": "array",
+                        "items": {
+                          "description": "ThresholdScope says what a threshold override's target refers to.\n\nNode and service are implemented. Every RPC rejects cluster with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+                          "type": "string",
+                          "default": "THRESHOLD_SCOPE_UNSPECIFIED",
+                          "enum": [
+                            "THRESHOLD_SCOPE_UNSPECIFIED",
+                            "THRESHOLD_SCOPE_NODE",
+                            "THRESHOLD_SCOPE_SERVICE",
+                            "THRESHOLD_SCOPE_CLUSTER"
+                          ]
+                        },
+                        "x-order": 9
                       }
                     }
                   },
@@ -1237,7 +1301,7 @@
               "type": "object",
               "properties": {
                 "scope": {
-                  "description": "ThresholdScope says what a threshold override's target refers to.\n\nOnly THRESHOLD_SCOPE_NODE is implemented. The schema and the resolver carry service and\ncluster already, but every RPC rejects them with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID. Not implemented yet.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
+                  "description": "ThresholdScope says what a threshold override's target refers to.\n\nNode and service are implemented. Every RPC rejects cluster with Unimplemented for now.\n\n - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.\n - THRESHOLD_SCOPE_NODE: Target is a Node ID.\n - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.\n - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.",
                   "type": "string",
                   "default": "THRESHOLD_SCOPE_UNSPECIFIED",
                   "enum": [

@@ -10,7 +10,7 @@ position: 2
 
 Sets a per-target override on one parameter of an alert rule. Only alert rules created from a [Dynamic template](https://docs.percona.com/percona-monitoring-and-management/3/alert/alert-thresholds.html) support overrides. 
 
-To set the override, pass the `rule_id` from when you created the rule, the node ID, and the new threshold value:
+To set the override, pass the `rule_id` from when you created the rule, the target, and the new threshold value. The target is a Node ID with `THRESHOLD_SCOPE_NODE`, or a Service ID with `THRESHOLD_SCOPE_SERVICE`. Use the scope that the parameter's `allowed_scopes` lists:
 
 ```shell
 curl --insecure -X POST \
@@ -36,7 +36,7 @@ If an override already exists for this parameter on this target, the new value r
 
 ### Rules and templates
 
-A rule's overridable parameters, their ranges, and defaults are captured when the rule is created. Editing a template after creating a rule does not update the rule. To enable overrides on an existing rule, recreate it from the updated template.
+A rule's overridable parameters, their ranges, defaults, and allowed scopes are captured when the rule is created. Editing a template after creating a rule does not update the rule. To enable overrides on an existing rule, recreate it from the updated template.
 
 ### Error codes
 
@@ -49,11 +49,11 @@ The request fails in any of the following cases:
 | Rule ID does not exist | `404 Not Found` |
 | Target does not exist | `404 Not Found` |
 | Parameter cannot be overridden at that scope | `400 Bad Request` |
-| Scope is service or cluster (currently not supported) | `501 Not Implemented` |
+| Scope is cluster (not available yet) | `501 Not Implemented` |
 
 ## Clear a threshold override
 
-Removes an override and returns the target to the rule's default, or to a broader override that still covers it.
+Removes an override and returns the target to the rule's default.
 
 To clear the override, pass the same `rule_id`, target, and parameter name you used to set it:
 
@@ -84,9 +84,9 @@ To return a target to the rule's default, clear the override.
 >
 > Setting the default value keeps the override in place, so the target will not pick up future changes to the rule.
 
-#### When you delete a node
+#### When you delete a node or service
 
-If you delete a node, its overrides are removed along with it. Cluster-scoped overrides are not removed this way, because clusters are label values rather than inventory items and have no deletion event to trigger a cleanup.
+If you delete a node or a service, its overrides are removed along with it. Cluster-scoped overrides are not removed this way, because clusters are label values rather than inventory items and have no deletion event to trigger a cleanup.
 
 #### When you delete a rule
 

@@ -192,8 +192,7 @@ func (FilterType) EnumDescriptor() ([]byte, []int) {
 
 // ThresholdScope says what a threshold override's target refers to.
 //
-// Only THRESHOLD_SCOPE_NODE is implemented. The schema and the resolver carry service and
-// cluster already, but every RPC rejects them with Unimplemented for now.
+// Node and service are implemented. Every RPC rejects cluster with Unimplemented for now.
 type ThresholdScope int32
 
 const (
@@ -201,7 +200,7 @@ const (
 	ThresholdScope_THRESHOLD_SCOPE_UNSPECIFIED ThresholdScope = 0
 	// Target is a Node ID.
 	ThresholdScope_THRESHOLD_SCOPE_NODE ThresholdScope = 1
-	// Target is a Service ID. Not implemented yet.
+	// Target is a Service ID.
 	ThresholdScope_THRESHOLD_SCOPE_SERVICE ThresholdScope = 2
 	// Target is a cluster label value. Not implemented yet.
 	ThresholdScope_THRESHOLD_SCOPE_CLUSTER ThresholdScope = 3
@@ -425,9 +424,11 @@ type ParamDefinition struct {
 	//	*ParamDefinition_String_
 	Value isParamDefinition_Value `protobuf_oneof:"value"`
 	// Whether this parameter's threshold can be overridden per target without editing the
-	// rule. Only set for templates that support it; the scopes it may be set at are
-	// reported per rule by ListThresholds.
-	Overridable   bool `protobuf:"varint,8,opt,name=overridable,proto3" json:"overridable,omitempty"`
+	// rule. Only set for templates that support it.
+	Overridable bool `protobuf:"varint,8,opt,name=overridable,proto3" json:"overridable,omitempty"`
+	// Scopes a rule created from this template accepts overrides at. Empty when the
+	// parameter is not overridable.
+	AllowedScopes []ThresholdScope `protobuf:"varint,9,rep,packed,name=allowed_scopes,json=allowedScopes,proto3,enum=alerting.v1.ThresholdScope" json:"allowed_scopes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -529,6 +530,13 @@ func (x *ParamDefinition) GetOverridable() bool {
 		return x.Overridable
 	}
 	return false
+}
+
+func (x *ParamDefinition) GetAllowedScopes() []ThresholdScope {
+	if x != nil {
+		return x.AllowedScopes
+	}
+	return nil
 }
 
 type isParamDefinition_Value interface {
@@ -1613,7 +1621,9 @@ type Threshold struct {
 	// Scope the effective override was set at. Unspecified when not overridden.
 	Scope ThresholdScope `protobuf:"varint,8,opt,name=scope,proto3,enum=alerting.v1.ThresholdScope" json:"scope,omitempty"`
 	// Target the effective override was set on. Empty when not overridden.
-	Target        string `protobuf:"bytes,9,opt,name=target,proto3" json:"target,omitempty"`
+	Target string `protobuf:"bytes,9,opt,name=target,proto3" json:"target,omitempty"`
+	// Scopes this parameter of this rule accepts overrides at.
+	AllowedScopes []ThresholdScope `protobuf:"varint,10,rep,packed,name=allowed_scopes,json=allowedScopes,proto3,enum=alerting.v1.ThresholdScope" json:"allowed_scopes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1709,6 +1719,13 @@ func (x *Threshold) GetTarget() string {
 		return x.Target
 	}
 	return ""
+}
+
+func (x *Threshold) GetAllowedScopes() []ThresholdScope {
+	if x != nil {
+		return x.AllowedScopes
+	}
+	return nil
 }
 
 type ListThresholdsRequest struct {
@@ -2234,7 +2251,7 @@ const file_alerting_v1_alerting_proto_rawDesc = "" +
 	"\x15StringParamDefinition\x12\x1d\n" +
 	"\adefault\x18\x01 \x01(\tH\x00R\adefault\x88\x01\x01B\n" +
 	"\n" +
-	"\b_default\"\x85\x03\n" +
+	"\b_default\"\xc9\x03\n" +
 	"\x0fParamDefinition\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\x04name\x12!\n" +
 	"\asummary\x18\x02 \x01(\tB\a\xfaB\x04r\x02\x10\x01R\asummary\x12*\n" +
@@ -2243,7 +2260,8 @@ const file_alerting_v1_alerting_proto_rawDesc = "" +
 	"\x04bool\x18\x05 \x01(\v2 .alerting.v1.BoolParamDefinitionH\x00R\x04bool\x129\n" +
 	"\x05float\x18\x06 \x01(\v2!.alerting.v1.FloatParamDefinitionH\x00R\x05float\x12<\n" +
 	"\x06string\x18\a \x01(\v2\".alerting.v1.StringParamDefinitionH\x00R\x06string\x12 \n" +
-	"\voverridable\x18\b \x01(\bR\voverridableB\a\n" +
+	"\voverridable\x18\b \x01(\bR\voverridable\x12B\n" +
+	"\x0eallowed_scopes\x18\t \x03(\x0e2\x1b.alerting.v1.ThresholdScopeR\rallowedScopesB\a\n" +
 	"\x05value\"w\n" +
 	"\rTemplateQuery\x12\x15\n" +
 	"\x06ref_id\x18\x01 \x01(\tR\x05refId\x12\x12\n" +
@@ -2334,7 +2352,7 @@ const file_alerting_v1_alerting_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"-\n" +
 	"\x12CreateRuleResponse\x12\x17\n" +
-	"\arule_id\x18\x01 \x01(\tR\x06ruleId\"\xc7\x02\n" +
+	"\arule_id\x18\x01 \x01(\tR\x06ruleId\"\x8b\x03\n" +
 	"\tThreshold\x12\x17\n" +
 	"\arule_id\x18\x01 \x01(\tR\x06ruleId\x12\x1d\n" +
 	"\n" +
@@ -2345,7 +2363,9 @@ const file_alerting_v1_alerting_proto_rawDesc = "" +
 	"\x0feffective_value\x18\x06 \x01(\x01R\x0eeffectiveValue\x12#\n" +
 	"\ris_overridden\x18\a \x01(\bR\fisOverridden\x121\n" +
 	"\x05scope\x18\b \x01(\x0e2\x1b.alerting.v1.ThresholdScopeR\x05scope\x12\x16\n" +
-	"\x06target\x18\t \x01(\tR\x06target\"{\n" +
+	"\x06target\x18\t \x01(\tR\x06target\x12B\n" +
+	"\x0eallowed_scopes\x18\n" +
+	" \x03(\x0e2\x1b.alerting.v1.ThresholdScopeR\rallowedScopes\"{\n" +
 	"\x15ListThresholdsRequest\x121\n" +
 	"\x05scope\x18\x01 \x01(\x0e2\x1b.alerting.v1.ThresholdScopeR\x05scope\x12\x16\n" +
 	"\x06target\x18\x02 \x01(\tR\x06target\x12\x17\n" +
@@ -2483,58 +2503,60 @@ var file_alerting_v1_alerting_proto_depIdxs = []int32{
 	4,  // 2: alerting.v1.ParamDefinition.bool:type_name -> alerting.v1.BoolParamDefinition
 	5,  // 3: alerting.v1.ParamDefinition.float:type_name -> alerting.v1.FloatParamDefinition
 	6,  // 4: alerting.v1.ParamDefinition.string:type_name -> alerting.v1.StringParamDefinition
-	1,  // 5: alerting.v1.TemplateQuery.datasource:type_name -> alerting.v1.DatasourceType
-	7,  // 6: alerting.v1.Template.params:type_name -> alerting.v1.ParamDefinition
-	38, // 7: alerting.v1.Template.for:type_name -> google.protobuf.Duration
-	39, // 8: alerting.v1.Template.severity:type_name -> management.v1.Severity
-	33, // 9: alerting.v1.Template.labels:type_name -> alerting.v1.Template.LabelsEntry
-	34, // 10: alerting.v1.Template.annotations:type_name -> alerting.v1.Template.AnnotationsEntry
-	0,  // 11: alerting.v1.Template.source:type_name -> alerting.v1.TemplateSource
-	40, // 12: alerting.v1.Template.created_at:type_name -> google.protobuf.Timestamp
-	8,  // 13: alerting.v1.Template.queries:type_name -> alerting.v1.TemplateQuery
-	9,  // 14: alerting.v1.Template.expressions:type_name -> alerting.v1.TemplateExpression
-	10, // 15: alerting.v1.ListTemplatesResponse.templates:type_name -> alerting.v1.Template
-	2,  // 16: alerting.v1.Filter.type:type_name -> alerting.v1.FilterType
-	37, // 17: alerting.v1.ParamValue.type:type_name -> alerting.v1.ParamType
-	20, // 18: alerting.v1.CreateRuleRequest.params:type_name -> alerting.v1.ParamValue
-	38, // 19: alerting.v1.CreateRuleRequest.for:type_name -> google.protobuf.Duration
-	39, // 20: alerting.v1.CreateRuleRequest.severity:type_name -> management.v1.Severity
-	35, // 21: alerting.v1.CreateRuleRequest.custom_labels:type_name -> alerting.v1.CreateRuleRequest.CustomLabelsEntry
-	19, // 22: alerting.v1.CreateRuleRequest.filters:type_name -> alerting.v1.Filter
-	38, // 23: alerting.v1.CreateRuleRequest.interval:type_name -> google.protobuf.Duration
-	36, // 24: alerting.v1.Threshold.unit:type_name -> alerting.v1.ParamUnit
-	3,  // 25: alerting.v1.Threshold.scope:type_name -> alerting.v1.ThresholdScope
-	3,  // 26: alerting.v1.ListThresholdsRequest.scope:type_name -> alerting.v1.ThresholdScope
-	23, // 27: alerting.v1.ListThresholdsResponse.thresholds:type_name -> alerting.v1.Threshold
-	3,  // 28: alerting.v1.SetThresholdRequest.scope:type_name -> alerting.v1.ThresholdScope
-	23, // 29: alerting.v1.SetThresholdResponse.threshold:type_name -> alerting.v1.Threshold
-	3,  // 30: alerting.v1.ClearThresholdRequest.scope:type_name -> alerting.v1.ThresholdScope
-	3,  // 31: alerting.v1.ThresholdUpdate.scope:type_name -> alerting.v1.ThresholdScope
-	30, // 32: alerting.v1.BatchUpdateThresholdsRequest.updates:type_name -> alerting.v1.ThresholdUpdate
-	23, // 33: alerting.v1.BatchUpdateThresholdsResponse.thresholds:type_name -> alerting.v1.Threshold
-	11, // 34: alerting.v1.AlertingService.ListTemplates:input_type -> alerting.v1.ListTemplatesRequest
-	13, // 35: alerting.v1.AlertingService.CreateTemplate:input_type -> alerting.v1.CreateTemplateRequest
-	15, // 36: alerting.v1.AlertingService.UpdateTemplate:input_type -> alerting.v1.UpdateTemplateRequest
-	17, // 37: alerting.v1.AlertingService.DeleteTemplate:input_type -> alerting.v1.DeleteTemplateRequest
-	21, // 38: alerting.v1.AlertingService.CreateRule:input_type -> alerting.v1.CreateRuleRequest
-	24, // 39: alerting.v1.AlertingService.ListThresholds:input_type -> alerting.v1.ListThresholdsRequest
-	26, // 40: alerting.v1.AlertingService.SetThreshold:input_type -> alerting.v1.SetThresholdRequest
-	28, // 41: alerting.v1.AlertingService.ClearThreshold:input_type -> alerting.v1.ClearThresholdRequest
-	31, // 42: alerting.v1.AlertingService.BatchUpdateThresholds:input_type -> alerting.v1.BatchUpdateThresholdsRequest
-	12, // 43: alerting.v1.AlertingService.ListTemplates:output_type -> alerting.v1.ListTemplatesResponse
-	14, // 44: alerting.v1.AlertingService.CreateTemplate:output_type -> alerting.v1.CreateTemplateResponse
-	16, // 45: alerting.v1.AlertingService.UpdateTemplate:output_type -> alerting.v1.UpdateTemplateResponse
-	18, // 46: alerting.v1.AlertingService.DeleteTemplate:output_type -> alerting.v1.DeleteTemplateResponse
-	22, // 47: alerting.v1.AlertingService.CreateRule:output_type -> alerting.v1.CreateRuleResponse
-	25, // 48: alerting.v1.AlertingService.ListThresholds:output_type -> alerting.v1.ListThresholdsResponse
-	27, // 49: alerting.v1.AlertingService.SetThreshold:output_type -> alerting.v1.SetThresholdResponse
-	29, // 50: alerting.v1.AlertingService.ClearThreshold:output_type -> alerting.v1.ClearThresholdResponse
-	32, // 51: alerting.v1.AlertingService.BatchUpdateThresholds:output_type -> alerting.v1.BatchUpdateThresholdsResponse
-	43, // [43:52] is the sub-list for method output_type
-	34, // [34:43] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	3,  // 5: alerting.v1.ParamDefinition.allowed_scopes:type_name -> alerting.v1.ThresholdScope
+	1,  // 6: alerting.v1.TemplateQuery.datasource:type_name -> alerting.v1.DatasourceType
+	7,  // 7: alerting.v1.Template.params:type_name -> alerting.v1.ParamDefinition
+	38, // 8: alerting.v1.Template.for:type_name -> google.protobuf.Duration
+	39, // 9: alerting.v1.Template.severity:type_name -> management.v1.Severity
+	33, // 10: alerting.v1.Template.labels:type_name -> alerting.v1.Template.LabelsEntry
+	34, // 11: alerting.v1.Template.annotations:type_name -> alerting.v1.Template.AnnotationsEntry
+	0,  // 12: alerting.v1.Template.source:type_name -> alerting.v1.TemplateSource
+	40, // 13: alerting.v1.Template.created_at:type_name -> google.protobuf.Timestamp
+	8,  // 14: alerting.v1.Template.queries:type_name -> alerting.v1.TemplateQuery
+	9,  // 15: alerting.v1.Template.expressions:type_name -> alerting.v1.TemplateExpression
+	10, // 16: alerting.v1.ListTemplatesResponse.templates:type_name -> alerting.v1.Template
+	2,  // 17: alerting.v1.Filter.type:type_name -> alerting.v1.FilterType
+	37, // 18: alerting.v1.ParamValue.type:type_name -> alerting.v1.ParamType
+	20, // 19: alerting.v1.CreateRuleRequest.params:type_name -> alerting.v1.ParamValue
+	38, // 20: alerting.v1.CreateRuleRequest.for:type_name -> google.protobuf.Duration
+	39, // 21: alerting.v1.CreateRuleRequest.severity:type_name -> management.v1.Severity
+	35, // 22: alerting.v1.CreateRuleRequest.custom_labels:type_name -> alerting.v1.CreateRuleRequest.CustomLabelsEntry
+	19, // 23: alerting.v1.CreateRuleRequest.filters:type_name -> alerting.v1.Filter
+	38, // 24: alerting.v1.CreateRuleRequest.interval:type_name -> google.protobuf.Duration
+	36, // 25: alerting.v1.Threshold.unit:type_name -> alerting.v1.ParamUnit
+	3,  // 26: alerting.v1.Threshold.scope:type_name -> alerting.v1.ThresholdScope
+	3,  // 27: alerting.v1.Threshold.allowed_scopes:type_name -> alerting.v1.ThresholdScope
+	3,  // 28: alerting.v1.ListThresholdsRequest.scope:type_name -> alerting.v1.ThresholdScope
+	23, // 29: alerting.v1.ListThresholdsResponse.thresholds:type_name -> alerting.v1.Threshold
+	3,  // 30: alerting.v1.SetThresholdRequest.scope:type_name -> alerting.v1.ThresholdScope
+	23, // 31: alerting.v1.SetThresholdResponse.threshold:type_name -> alerting.v1.Threshold
+	3,  // 32: alerting.v1.ClearThresholdRequest.scope:type_name -> alerting.v1.ThresholdScope
+	3,  // 33: alerting.v1.ThresholdUpdate.scope:type_name -> alerting.v1.ThresholdScope
+	30, // 34: alerting.v1.BatchUpdateThresholdsRequest.updates:type_name -> alerting.v1.ThresholdUpdate
+	23, // 35: alerting.v1.BatchUpdateThresholdsResponse.thresholds:type_name -> alerting.v1.Threshold
+	11, // 36: alerting.v1.AlertingService.ListTemplates:input_type -> alerting.v1.ListTemplatesRequest
+	13, // 37: alerting.v1.AlertingService.CreateTemplate:input_type -> alerting.v1.CreateTemplateRequest
+	15, // 38: alerting.v1.AlertingService.UpdateTemplate:input_type -> alerting.v1.UpdateTemplateRequest
+	17, // 39: alerting.v1.AlertingService.DeleteTemplate:input_type -> alerting.v1.DeleteTemplateRequest
+	21, // 40: alerting.v1.AlertingService.CreateRule:input_type -> alerting.v1.CreateRuleRequest
+	24, // 41: alerting.v1.AlertingService.ListThresholds:input_type -> alerting.v1.ListThresholdsRequest
+	26, // 42: alerting.v1.AlertingService.SetThreshold:input_type -> alerting.v1.SetThresholdRequest
+	28, // 43: alerting.v1.AlertingService.ClearThreshold:input_type -> alerting.v1.ClearThresholdRequest
+	31, // 44: alerting.v1.AlertingService.BatchUpdateThresholds:input_type -> alerting.v1.BatchUpdateThresholdsRequest
+	12, // 45: alerting.v1.AlertingService.ListTemplates:output_type -> alerting.v1.ListTemplatesResponse
+	14, // 46: alerting.v1.AlertingService.CreateTemplate:output_type -> alerting.v1.CreateTemplateResponse
+	16, // 47: alerting.v1.AlertingService.UpdateTemplate:output_type -> alerting.v1.UpdateTemplateResponse
+	18, // 48: alerting.v1.AlertingService.DeleteTemplate:output_type -> alerting.v1.DeleteTemplateResponse
+	22, // 49: alerting.v1.AlertingService.CreateRule:output_type -> alerting.v1.CreateRuleResponse
+	25, // 50: alerting.v1.AlertingService.ListThresholds:output_type -> alerting.v1.ListThresholdsResponse
+	27, // 51: alerting.v1.AlertingService.SetThreshold:output_type -> alerting.v1.SetThresholdResponse
+	29, // 52: alerting.v1.AlertingService.ClearThreshold:output_type -> alerting.v1.ClearThresholdResponse
+	32, // 53: alerting.v1.AlertingService.BatchUpdateThresholds:output_type -> alerting.v1.BatchUpdateThresholdsResponse
+	45, // [45:54] is the sub-list for method output_type
+	36, // [36:45] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_alerting_v1_alerting_proto_init() }

@@ -40,7 +40,7 @@ To create an alert rule from a template:
 
 5. Click **Save and Exit** to close the page and go to the **Alert Rules** tab where you can review, edit and silence your new alert.
 
-If the template has a **Dynamic** badge, you can later [change the threshold of the new alert rule for individual nodes](alert-thresholds.md).
+If the template has a **Dynamic** badge, you can later [change the threshold of the new alert rule for individual nodes or services](alert-thresholds.md).
 
 ### Alert rule states
 
@@ -202,8 +202,8 @@ Custom templates are YAML files that contain general template details and the qu
     - **type** (required): the parameter type. PMM supports `float`.
     - **range** (optional): the minimum and maximum value of a float parameter.
     - **value** (optional): the default parameter value. Value strings must not include any of these special characters: `< > ! @ # $ % ^ & * ( ) _ / \ ' + - = (space)`
-    - **overridable** (optional): set to `true` to enable per-node overrides of this threshold without editing the alert rule. The template must use **queries** and **expressions**, and the parameter must be the whole right-hand side of a comparison, for example `$A > [[ .threshold ]]`. Users can then [set per-node threshold overrides](alert-thresholds.md).
-    - **override_scopes** (optional): the scopes at which you can override this parameter. Defaults to `[node]`. Only `node` is currently supported. Requires `overridable: true`.
+    - **overridable** (optional): set to `true` to enable per-node or per-service overrides of this threshold without editing the alert rule. The template must use **queries** and **expressions**, and the parameter must be the whole right-hand side of a comparison, for example `$A > [[ .threshold ]]`. Users can then [set threshold overrides](alert-thresholds.md).
+    - **override_scopes** (optional): the scopes at which you can override this parameter: `node`, `service`, or `cluster`. Defaults to `[node]`. You can't combine `node` with `service` or `cluster`, because node overrides match the `node_name` label and the others match `service_name`. You can't set cluster overrides yet. Requires `overridable: true`.
 - **for** (required): how long the condition must be met before the alert fires.
 - **severity** (required): the default alert severity level.
 

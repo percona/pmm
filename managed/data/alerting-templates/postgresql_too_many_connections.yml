@@ -21,6 +21,8 @@ templates:
         type: float
         range: [0, 100]
         value: 80
+        overridable: true
+        override_scopes: [service, cluster]
     for: 5m
     severity: warning
     annotations:

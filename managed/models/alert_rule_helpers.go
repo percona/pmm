@@ -95,20 +95,44 @@ func FindThresholdOverridesByRule(q *reform.Querier, ruleID string) ([]*AlertRul
 	return selectThresholdOverrides(q, whereAllEqual(q, "rule_id"), ruleID)
 }
 
-// FindThresholdOverridesByTarget returns every override row for one target.
-func FindThresholdOverridesByTarget(q *reform.Querier, scope ThresholdScope, target string) ([]*AlertRuleThresholdOverride, error) {
-	err := scope.Validate()
-	if err != nil {
-		return nil, err
+// ThresholdTarget names one target an override can be set on.
+type ThresholdTarget struct {
+	Scope  ThresholdScope
+	Target string
+}
+
+// FindThresholdOverridesForTargets returns the override rows set on any of the given
+// targets, only those of one rule when ruleID is not empty.
+func FindThresholdOverridesForTargets(q *reform.Querier, targets []ThresholdTarget, ruleID string) ([]*AlertRuleThresholdOverride, error) {
+	if len(targets) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "No targets.")
 	}
 
-	if target == "" {
-		return nil, status.Error(codes.InvalidArgument, "Empty target.")
+	conditions := make([]string, len(targets))
+	args := make([]any, 0, 2*len(targets)+1)
+
+	for i, target := range targets {
+		err := target.Scope.Validate()
+		if err != nil {
+			return nil, err
+		}
+
+		if target.Target == "" {
+			return nil, status.Error(codes.InvalidArgument, "Empty target.")
+		}
+
+		args = append(args, string(target.Scope), target.Target)
+		conditions[i] = "(scope = " + q.Placeholder(len(args)-1) + " AND target = " + q.Placeholder(len(args)) + ")"
 	}
 
-	tail := whereAllEqual(q, "scope", "target")
+	tail := "WHERE (" + strings.Join(conditions, " OR ") + ")"
 
-	return selectThresholdOverrides(q, tail, string(scope), target)
+	if ruleID != "" {
+		args = append(args, ruleID)
+		tail += " AND rule_id = " + q.Placeholder(len(args))
+	}
+
+	return selectThresholdOverrides(q, tail, args...)
 }
 
 // whereAllEqual builds a WHERE clause matching every named column, numbering the

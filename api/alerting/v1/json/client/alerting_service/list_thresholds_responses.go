@@ -560,18 +560,20 @@ type ListThresholdsOKBodyThresholdsItems0 struct {
 
 	// ThresholdScope says what a threshold override's target refers to.
 	//
-	// Only THRESHOLD_SCOPE_NODE is implemented. The schema and the resolver carry service and
-	// cluster already, but every RPC rejects them with Unimplemented for now.
+	// Node and service are implemented. Every RPC rejects cluster with Unimplemented for now.
 	//
 	//  - THRESHOLD_SCOPE_UNSPECIFIED: Treated as node.
 	//  - THRESHOLD_SCOPE_NODE: Target is a Node ID.
-	//  - THRESHOLD_SCOPE_SERVICE: Target is a Service ID. Not implemented yet.
+	//  - THRESHOLD_SCOPE_SERVICE: Target is a Service ID.
 	//  - THRESHOLD_SCOPE_CLUSTER: Target is a cluster label value. Not implemented yet.
 	// Enum: ["THRESHOLD_SCOPE_UNSPECIFIED","THRESHOLD_SCOPE_NODE","THRESHOLD_SCOPE_SERVICE","THRESHOLD_SCOPE_CLUSTER"]
 	Scope *string `json:"scope,omitempty"`
 
 	// Target the effective override was set on. Empty when not overridden.
 	Target string `json:"target,omitempty"`
+
+	// Scopes this parameter of this rule accepts overrides at.
+	AllowedScopes []*string `json:"allowed_scopes"`
 }
 
 // Validate validates this list thresholds OK body thresholds items0
@@ -583,6 +585,10 @@ func (o *ListThresholdsOKBodyThresholdsItems0) Validate(formats strfmt.Registry)
 	}
 
 	if err := o.validateScope(formats); err != nil {
+		res = append(res, err)
+	}
+
+	if err := o.validateAllowedScopes(formats); err != nil {
 		res = append(res, err)
 	}
 
@@ -680,6 +686,45 @@ func (o *ListThresholdsOKBodyThresholdsItems0) validateScope(formats strfmt.Regi
 	// value enum
 	if err := o.validateScopeEnum("scope", "body", *o.Scope); err != nil {
 		return err
+	}
+
+	return nil
+}
+
+var listThresholdsOkBodyThresholdsItems0AllowedScopesItemsEnum []any
+
+func init() {
+	var res []string
+	if err := json.Unmarshal([]byte(`["THRESHOLD_SCOPE_UNSPECIFIED","THRESHOLD_SCOPE_NODE","THRESHOLD_SCOPE_SERVICE","THRESHOLD_SCOPE_CLUSTER"]`), &res); err != nil {
+		panic(err)
+	}
+	for _, v := range res {
+		listThresholdsOkBodyThresholdsItems0AllowedScopesItemsEnum = append(listThresholdsOkBodyThresholdsItems0AllowedScopesItemsEnum, v)
+	}
+}
+
+func (o *ListThresholdsOKBodyThresholdsItems0) validateAllowedScopesItemsEnum(path, location string, value string) error {
+	if err := validate.EnumCase(path, location, value, listThresholdsOkBodyThresholdsItems0AllowedScopesItemsEnum, true); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (o *ListThresholdsOKBodyThresholdsItems0) validateAllowedScopes(formats strfmt.Registry) error {
+	if swag.IsZero(o.AllowedScopes) { // not required
+		return nil
+	}
+
+	for i := 0; i < len(o.AllowedScopes); i++ {
+		if swag.IsZero(o.AllowedScopes[i]) { // not required
+			continue
+		}
+
+		// value enum
+		if err := o.validateAllowedScopesItemsEnum("allowed_scopes"+"."+strconv.Itoa(i), "body", *o.AllowedScopes[i]); err != nil {
+			return err
+		}
+
 	}
 
 	return nil

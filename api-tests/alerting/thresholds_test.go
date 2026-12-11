@@ -30,6 +30,7 @@ import (
 	pmmapitests "github.com/percona/pmm/api-tests"
 	alertingClient "github.com/percona/pmm/api/alerting/v1/json/client"
 	alerting "github.com/percona/pmm/api/alerting/v1/json/client/alerting_service"
+	services "github.com/percona/pmm/api/inventory/v1/json/client/services_service"
 )
 
 const (
@@ -38,17 +39,33 @@ const (
 	scopeCluster = "THRESHOLD_SCOPE_CLUSTER"
 )
 
-// thresholdFixture is a rule created from an overridable template, plus the node its
-// thresholds are set against.
+// thresholdFixture is a rule created from an overridable template, plus the node or
+// service its thresholds are set against.
 type thresholdFixture struct {
 	client alerting.ClientService
 	ruleID string
 	nodeID string
+	scope  string
+	target string
 }
 
-// setupThresholdFixture registers an overridable template, creates a rule from it and a
-// node to target, and cleans all three up afterwards.
-func setupThresholdFixture(t *testing.T) *thresholdFixture {
+// observedQueries are what a fixture's template compares its threshold against, by the
+// scope it is overridable at: each one keeps the label that scope joins on.
+var observedQueries = map[string]string{
+	scopeNode:    `(1 - avg by(node_name) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) * 100`,
+	scopeService: `sum by(node_name, service_name) (pg_stat_activity_count) / on(node_name, service_name) pg_settings_max_connections * 100`,
+}
+
+// overrideScopes are the template's override_scopes, by fixture scope.
+var overrideScopes = map[string]string{
+	scopeNode:    "[node]",
+	scopeService: "[service]",
+}
+
+// setupThresholdFixture registers a template overridable at scope, creates a rule from it
+// and a node, plus a PostgreSQL service on it for service scope, to target, and cleans
+// them all up afterwards.
+func setupThresholdFixture(t *testing.T, scope string) *thresholdFixture {
 	t.Helper()
 
 	client := alertingClient.Default.AlertingService
@@ -65,7 +82,7 @@ func setupThresholdFixture(t *testing.T) *thresholdFixture {
     queries:
       - ref_id: A
         expr: |-
-          (1 - avg by(node_name) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) * 100
+          %s
     expressions:
       - ref_id: C
         type: math
@@ -79,11 +96,12 @@ func setupThresholdFixture(t *testing.T) *thresholdFixture {
         range: [0, 100]
         value: 80
         overridable: true
+        override_scopes: %s
     for: 60s
     severity: warning
     annotations:
       summary: overridable threshold
-`, templateName)
+`, templateName, observedQueries[scope], overrideScopes[scope])
 
 	_, err := client.CreateTemplate(&alerting.CreateTemplateParams{
 		Body:    alerting.CreateTemplateBody{Yaml: yml},
@@ -129,19 +147,35 @@ func setupThresholdFixture(t *testing.T) *thresholdFixture {
 	node := pmmapitests.AddGenericNode(t, pmmapitests.TestString(t, "test-threshold-node"))
 	t.Cleanup(func() { pmmapitests.RemoveNodes(t, node.NodeID) })
 
-	return &thresholdFixture{
+	f := &thresholdFixture{
 		client: client,
 		ruleID: created.Payload.RuleID,
 		nodeID: node.NodeID,
+		scope:  scope,
+		target: node.NodeID,
 	}
+
+	if scope == scopeService {
+		service := pmmapitests.AddService(t, services.AddServiceBody{
+			Postgresql: &services.AddServiceParamsBodyPostgresql{
+				NodeID:      node.NodeID,
+				Address:     "localhost",
+				Port:        5432,
+				ServiceName: pmmapitests.TestString(t, "test-threshold-service"),
+			},
+		})
+		f.target = service.Postgresql.ServiceID
+	}
+
+	return f
 }
 
 func (f *thresholdFixture) list(t *testing.T) []*alerting.ListThresholdsOKBodyThresholdsItems0 {
 	t.Helper()
 
 	res, err := f.client.ListThresholds(&alerting.ListThresholdsParams{
-		Scope:   new(scopeNode),
-		Target:  new(f.nodeID),
+		Scope:   new(f.scope),
+		Target:  new(f.target),
 		RuleID:  new(f.ruleID),
 		Context: pmmapitests.Context,
 	})
@@ -155,8 +189,8 @@ func (f *thresholdFixture) set(t *testing.T, value float64) (*alerting.SetThresh
 
 	return f.client.SetThreshold(&alerting.SetThresholdParams{
 		Body: alerting.SetThresholdBody{
-			Scope:     new(scopeNode),
-			Target:    f.nodeID,
+			Scope:     new(f.scope),
+			Target:    f.target,
 			RuleID:    f.ruleID,
 			ParamName: "threshold",
 			Value:     value,
@@ -168,50 +202,58 @@ func (f *thresholdFixture) set(t *testing.T, value float64) (*alerting.SetThresh
 func TestThresholdOverrideLifecycle(t *testing.T) {
 	t.Parallel()
 
-	f := setupThresholdFixture(t)
+	for _, scope := range []string{scopeNode, scopeService} {
+		t.Run(scope, func(t *testing.T) {
+			t.Parallel()
 
-	// An untouched target still reports the parameter, at the rule's default.
-	before := f.list(t)
-	require.Len(t, before, 1)
-	assert.InDelta(t, 80, before[0].DefaultValue, 0.0001)
-	assert.InDelta(t, 80, before[0].EffectiveValue, 0.0001)
-	assert.False(t, before[0].IsOverridden)
+			f := setupThresholdFixture(t, scope)
 
-	set, err := f.set(t, 95)
-	require.NoError(t, err)
-	assert.InDelta(t, 95, set.Payload.Threshold.EffectiveValue, 0.0001)
-	assert.True(t, set.Payload.Threshold.IsOverridden)
-	require.NotNil(t, set.Payload.Threshold.Scope)
-	assert.Equal(t, scopeNode, *set.Payload.Threshold.Scope)
+			// An untouched target still reports the parameter, at the rule's default.
+			before := f.list(t)
+			require.Len(t, before, 1)
+			assert.InDelta(t, 80, before[0].DefaultValue, 0.0001)
+			assert.InDelta(t, 80, before[0].EffectiveValue, 0.0001)
+			assert.False(t, before[0].IsOverridden)
+			assert.Equal(t, []*string{new(scope)}, before[0].AllowedScopes)
 
-	after := f.list(t)
-	require.Len(t, after, 1)
-	assert.InDelta(t, 95, after[0].EffectiveValue, 0.0001)
-	assert.True(t, after[0].IsOverridden)
+			set, err := f.set(t, 95)
+			require.NoError(t, err)
+			assert.InDelta(t, 95, set.Payload.Threshold.EffectiveValue, 0.0001)
+			assert.True(t, set.Payload.Threshold.IsOverridden)
+			require.NotNil(t, set.Payload.Threshold.Scope)
+			assert.Equal(t, scope, *set.Payload.Threshold.Scope)
+			assert.Equal(t, f.target, set.Payload.Threshold.Target)
 
-	// Clearing deletes the override and returns the target to the default.
-	_, err = f.client.ClearThreshold(&alerting.ClearThresholdParams{
-		Body: alerting.ClearThresholdBody{
-			Scope:     new(scopeNode),
-			Target:    f.nodeID,
-			RuleID:    f.ruleID,
-			ParamName: "threshold",
-		},
-		Context: pmmapitests.Context,
-	})
-	require.NoError(t, err)
+			after := f.list(t)
+			require.Len(t, after, 1)
+			assert.InDelta(t, 95, after[0].EffectiveValue, 0.0001)
+			assert.True(t, after[0].IsOverridden)
 
-	cleared := f.list(t)
-	require.Len(t, cleared, 1)
-	assert.InDelta(t, 80, cleared[0].EffectiveValue, 0.0001)
-	assert.False(t, cleared[0].IsOverridden,
-		"a cleared override must not read as overridden, or every target ever tuned reads as tuned forever")
+			// Clearing deletes the override and returns the target to the default.
+			_, err = f.client.ClearThreshold(&alerting.ClearThresholdParams{
+				Body: alerting.ClearThresholdBody{
+					Scope:     new(scope),
+					Target:    f.target,
+					RuleID:    f.ruleID,
+					ParamName: "threshold",
+				},
+				Context: pmmapitests.Context,
+			})
+			require.NoError(t, err)
+
+			cleared := f.list(t)
+			require.Len(t, cleared, 1)
+			assert.InDelta(t, 80, cleared[0].EffectiveValue, 0.0001)
+			assert.False(t, cleared[0].IsOverridden,
+				"a cleared override must not read as overridden, or every target ever tuned reads as tuned forever")
+		})
+	}
 }
 
 func TestThresholdOverrideValidation(t *testing.T) {
 	t.Parallel()
 
-	f := setupThresholdFixture(t)
+	f := setupThresholdFixture(t, scopeNode)
 
 	t.Run("value outside the declared range", func(t *testing.T) {
 		t.Parallel()
@@ -259,21 +301,44 @@ func TestThresholdOverrideValidation(t *testing.T) {
 		pmmapitests.AssertAPIErrorf(t, err, http.StatusNotFound, codes.NotFound, "")
 	})
 
-	// Service and cluster are already carried by the schema, the resolver and the proto,
-	// so they report as not-yet-implemented rather than as a malformed request.
-	t.Run("scopes that are not implemented yet", func(t *testing.T) {
+	t.Run("service that does not exist", func(t *testing.T) {
 		t.Parallel()
 
-		for _, scope := range []string{scopeService, scopeCluster} {
-			_, err := f.client.SetThreshold(&alerting.SetThresholdParams{
-				Body: alerting.SetThresholdBody{
-					Scope: new(scope), Target: f.nodeID,
-					RuleID: f.ruleID, ParamName: "threshold", Value: 90,
-				},
-				Context: pmmapitests.Context,
-			})
-			pmmapitests.AssertAPIErrorf(t, err, http.StatusNotImplemented, codes.Unimplemented, "")
-		}
+		_, err := f.client.ListThresholds(&alerting.ListThresholdsParams{
+			Scope: new(scopeService), Target: new("no-such-service"),
+			Context: pmmapitests.Context,
+		})
+		pmmapitests.AssertAPIErrorf(t, err, http.StatusNotFound, codes.NotFound, `Service with ID "no-such-service" not found.`)
+	})
+
+	t.Run("scope the parameter does not declare", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := f.client.SetThreshold(&alerting.SetThresholdParams{
+			Body: alerting.SetThresholdBody{
+				Scope: new(scopeService), Target: f.nodeID,
+				RuleID: f.ruleID, ParamName: "threshold", Value: 90,
+			},
+			Context: pmmapitests.Context,
+		})
+		pmmapitests.AssertAPIErrorf(t, err, http.StatusBadRequest, codes.InvalidArgument,
+			"Parameter 'threshold' cannot be overridden at 'service' scope.")
+	})
+
+	// Cluster is already carried by the schema, the resolver and the proto, so it reports
+	// as not yet implemented rather than as a malformed request.
+	t.Run("cluster scope is not implemented yet", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := f.client.SetThreshold(&alerting.SetThresholdParams{
+			Body: alerting.SetThresholdBody{
+				Scope: new(scopeCluster), Target: f.nodeID,
+				RuleID: f.ruleID, ParamName: "threshold", Value: 90,
+			},
+			Context: pmmapitests.Context,
+		})
+		pmmapitests.AssertAPIErrorf(t, err, http.StatusNotImplemented, codes.Unimplemented,
+			"Cluster-scoped threshold overrides are not supported yet.")
 	})
 }
 
@@ -281,7 +346,7 @@ func TestThresholdOverrideValidation(t *testing.T) {
 // drive one override row through set, clear and rollback in that order, and the rollback
 // case asserts against the state the clear case left behind.
 func TestThresholdBatchUpdate(t *testing.T) {
-	f := setupThresholdFixture(t)
+	f := setupThresholdFixture(t, scopeNode)
 
 	t.Run("sets through the batch endpoint", func(t *testing.T) {
 		res, err := f.client.BatchUpdateThresholds(&alerting.BatchUpdateThresholdsParams{
@@ -353,7 +418,7 @@ func TestThresholdBatchUpdate(t *testing.T) {
 func TestThresholdOverrideRemovedWithNode(t *testing.T) {
 	t.Parallel()
 
-	f := setupThresholdFixture(t)
+	f := setupThresholdFixture(t, scopeNode)
 
 	_, err := f.set(t, 90)
 	require.NoError(t, err)
@@ -368,4 +433,24 @@ func TestThresholdOverrideRemovedWithNode(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Empty(t, res.Payload.Thresholds, "an override must not outlive the node it targets")
+}
+
+// TestThresholdOverrideRemovedWithService is TestThresholdOverrideRemovedWithNode for a
+// service target.
+func TestThresholdOverrideRemovedWithService(t *testing.T) {
+	t.Parallel()
+
+	f := setupThresholdFixture(t, scopeService)
+
+	_, err := f.set(t, 90)
+	require.NoError(t, err)
+
+	pmmapitests.RemoveServices(t, f.target)
+
+	res, err := f.client.ListThresholds(&alerting.ListThresholdsParams{
+		RuleID:  new(f.ruleID),
+		Context: pmmapitests.Context,
+	})
+	require.NoError(t, err)
+	assert.Empty(t, res.Payload.Thresholds, "an override must not outlive the service it targets")
 }
