@@ -29,6 +29,8 @@ export interface InventoryAgent {
   /** 0 to 1. */
   errorRate: number;
   costUsd: number;
+  /** Where its cost comes from: the gateway's spend, or what the agent reports itself; empty when unknown. */
+  costSource: string;
   budgetUsd: number | null;
   spendUsd: number | null;
   /** The end users (OTel enduser.id) it worked for in the window. */
@@ -65,6 +67,9 @@ export interface Overview {
   runs: number;
   errors: number;
   costUsd: number;
+  /** The two parts of costUsd; null from servers that do not split it. */
+  costGatewayUsd: number | null;
+  costReportedUsd: number | null;
   firingAlerts: number;
   pendingApprovals: number;
   dataActions: { reads: number; writes: number };

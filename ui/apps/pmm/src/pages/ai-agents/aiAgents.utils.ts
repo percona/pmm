@@ -1,8 +1,13 @@
 import { isAxiosError } from 'axios';
 import { format } from 'date-fns';
 import { PMM_ASSISTANT_PATH, TIME_FORMAT } from 'lib/constants';
-import type { ApprovalStatus, Incident } from 'types/aiGovernance.types';
+import type {
+  Approval,
+  ApprovalStatus,
+  Incident,
+} from 'types/aiGovernance.types';
 import { Messages } from './AiAgentsPage.messages';
+import { stripSqlTags } from './shared/format';
 
 export type StatusColor = 'success' | 'warning' | 'error' | 'default';
 
@@ -71,6 +76,64 @@ export const APPROVAL_STATUS_COLORS: Record<ApprovalStatus, StatusColor> = {
   executed: 'success',
   rejected: 'error',
   failed: 'error',
+};
+
+export interface ApprovalSummary {
+  kind: 'write' | 'ddl' | 'other';
+  database: string;
+  /** Why it waits for a person, in plain words. */
+  reason: string;
+  sql: string;
+  /** The planner's estimate of the rows it would change, when the reason gives one. */
+  rows: number | null;
+}
+
+const WRITE_VERBS = ['INSERT', 'UPDATE', 'DELETE', 'MERGE', 'COPY'];
+const DDL_VERBS = ['CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'GRANT', 'REVOKE'];
+// pmm-managed's blast-radius hold: "UPDATE would touch about 19427 rows (more than 1000)".
+const ROWS_REASON = /^(\w+) would touch about (\d+) rows \(more than (\d+)\)/i;
+
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+
+export const describeApproval = (a: Approval): ApprovalSummary => {
+  const args = a.args;
+  const database = str(args.database);
+
+  if (a.tool === 'create_index') {
+    const table = str(args.table);
+    const column = str(args.column);
+    return {
+      kind: 'ddl',
+      database,
+      reason: Messages.approvals.reasons.index(table, column),
+      sql: table && column ? `CREATE INDEX ON ${table} (${column})` : '',
+      rows: null,
+    };
+  }
+
+  const sql = stripSqlTags(str(args.sql));
+  const verb = sql.split(/\s+/)[0]?.toUpperCase() ?? '';
+  const kind = WRITE_VERBS.includes(verb)
+    ? 'write'
+    : DDL_VERBS.includes(verb)
+      ? 'ddl'
+      : 'other';
+  const raw = str(args.reason);
+  const rows = ROWS_REASON.exec(raw);
+
+  return {
+    kind,
+    database,
+    reason: rows
+      ? Messages.approvals.reasons.rows(
+          rows[1].toLowerCase(),
+          Number(rows[2]),
+          Number(rows[3])
+        )
+      : raw || Messages.approvals.reasons.generic,
+    sql,
+    rows: rows ? Number(rows[2]) : null,
+  };
 };
 
 const MAX_EVIDENCE = 8;

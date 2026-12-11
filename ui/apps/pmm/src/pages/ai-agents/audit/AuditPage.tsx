@@ -7,12 +7,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import {
-  EmptyState,
-  Table,
-  Tooltip,
-  type MRT_ColumnDef,
-} from '@percona/peak-ui';
+import { EmptyState, Table, type MRT_ColumnDef } from '@percona/peak-ui';
 import { auditExportUrl } from 'api/aiControlPlane';
 import { Page } from 'components/page';
 import { useAuditRows } from 'hooks/api/useAiGovernance';
@@ -23,6 +18,12 @@ import type { AuditRow } from 'types/aiGovernance.types';
 import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
 import { isRange, PageIntro, RANGES, RangeToggle } from '../shared/components';
 import { Messages } from './audit.messages';
+import {
+  actionLabel,
+  prettyDetail,
+  resultLabel,
+  summarizeDetail,
+} from './audit.utils';
 
 const AUDIT_LIMIT = 1000;
 
@@ -32,17 +33,11 @@ const oneLine = {
   whiteSpace: 'nowrap',
 } as const;
 
-const TextCell: FC<{ text: string }> = ({ text }) => (
-  <Typography variant="body2" sx={oneLine} title={text}>
-    {text || '—'}
-  </Typography>
-);
-
 const COLUMNS: MRT_ColumnDef<AuditRow>[] = [
   {
     accessorKey: 'ts',
     header: Messages.columns.ts,
-    size: 140,
+    size: 130,
     grow: false,
     Cell: ({ row: { original } }) => (
       <Typography
@@ -54,31 +49,42 @@ const COLUMNS: MRT_ColumnDef<AuditRow>[] = [
     ),
   },
   {
-    accessorKey: 'actor',
-    header: Messages.columns.actor,
-    size: 116,
-    grow: false,
-    Cell: ({ row: { original } }) => <TextCell text={original.actor} />,
-  },
-  {
-    accessorKey: 'agent',
-    header: Messages.columns.agent,
-    size: 130,
+    id: 'who',
+    accessorFn: (r) => `${r.agent} ${r.actor}`,
+    header: Messages.columns.who,
+    size: 180,
     grow: false,
     Cell: ({ row: { original } }) => (
-      <TextCell
-        text={original.agent === '*' ? Messages.allAgents : original.agent}
-      />
+      <Box sx={{ minWidth: 0 }}>
+        <Typography
+          variant="body2"
+          sx={{ fontWeight: 600, wordBreak: 'break-word' }}
+        >
+          {original.agent === '*' ? Messages.allAgents : original.agent || '—'}
+        </Typography>
+        {original.actor && original.actor !== original.agent && (
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+              display: 'block',
+              wordBreak: 'break-word',
+            }}
+          >
+            {Messages.doneBy(original.actor)}
+          </Typography>
+        )}
+      </Box>
     ),
   },
   {
     accessorKey: 'action',
     header: Messages.columns.action,
-    size: 140,
+    size: 200,
     grow: false,
     Cell: ({ row: { original } }) => (
-      <Box sx={{ minWidth: 0 }}>
-        <TextCell text={original.action} />
+      <Box sx={{ minWidth: 0 }} title={original.action}>
+        <Typography variant="body2">{actionLabel(original.action)}</Typography>
         {original.tool && (
           <Typography
             variant="caption"
@@ -93,34 +99,33 @@ const COLUMNS: MRT_ColumnDef<AuditRow>[] = [
   {
     accessorKey: 'result',
     header: Messages.columns.result,
-    size: 100,
+    size: 130,
     grow: false,
     Cell: ({ row: { original } }) => (
-      <TextCell text={original.result.replace(/_/g, ' ')} />
+      <Typography variant="body2">
+        {resultLabel(original.result) || '—'}
+      </Typography>
     ),
   },
   {
     accessorKey: 'detail',
     header: Messages.columns.detail,
-    size: 230,
+    size: 260,
     grow: true,
     Cell: ({ row: { original } }) => (
-      <Tooltip title={original.detail.slice(0, 2000)}>
-        <Box
-          sx={{
-            fontFamily: 'Roboto Mono, monospace',
-            fontSize: 12,
-            color: 'text.secondary',
-            wordBreak: 'break-all',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-          }}
-        >
-          {original.detail}
-        </Box>
-      </Tooltip>
+      <Typography
+        variant="body2"
+        sx={{
+          color: 'text.secondary',
+          wordBreak: 'break-word',
+          display: '-webkit-box',
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: 'vertical',
+          overflow: 'hidden',
+        }}
+      >
+        {summarizeDetail(original.detail)}
+      </Typography>
     ),
   },
 ];
@@ -186,7 +191,11 @@ export const AuditPage: FC = () => {
       <MenuItem value="">{all}</MenuItem>
       {uniq(rows, key).map((v) => (
         <MenuItem key={v} value={v}>
-          {v}
+          {key === 'action'
+            ? actionLabel(v)
+            : v === '*'
+              ? Messages.allAgents
+              : v}
         </MenuItem>
       ))}
     </TextField>
@@ -272,6 +281,37 @@ export const AuditPage: FC = () => {
           enableGlobalFilter={false}
           enableSorting={false}
           initialState={{ pagination: { pageIndex: 0, pageSize: 50 } }}
+          enableRowHoverAction
+          hideExpandAllIcon
+          rowHoverAction={(row) => row.toggleExpanded()}
+          displayColumnDefOptions={{ 'mrt-row-expand': { size: 44 } }}
+          renderDetailPanel={({ row }) => (
+            <Box sx={{ py: 1 }} data-testid="ai-audit-detail">
+              <Typography
+                variant="caption"
+                sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}
+              >
+                {Messages.detail.full}
+              </Typography>
+              <Box
+                component="pre"
+                sx={{
+                  m: 0,
+                  p: 1.5,
+                  maxHeight: 320,
+                  overflow: 'auto',
+                  bgcolor: 'action.hover',
+                  borderRadius: 1,
+                  fontFamily: 'Roboto Mono, monospace',
+                  fontSize: 12,
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {prettyDetail(row.original.detail)}
+              </Box>
+            </Box>
+          )}
           emptyState={
             <EmptyState
               size="small"

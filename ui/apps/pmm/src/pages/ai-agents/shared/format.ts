@@ -45,6 +45,10 @@ export const formatPercent = (rate: number | null | undefined): string => {
   return pct < 1 ? '<1%' : `${pct < 10 ? pct.toFixed(1) : Math.round(pct)}%`;
 };
 
+/** SQL without the leading tag comment agents put on it, which says who ran it rather than what it does. */
+export const stripSqlTags = (sql: string) =>
+  sql.replace(/^\s*(\/\*[\s\S]*?\*\/\s*)+/, '').trim() || sql;
+
 export const formatDateTime = (ms: number | null | undefined): string =>
   ms ? format(new Date(ms), 'MMM d, HH:mm') : '—';
 

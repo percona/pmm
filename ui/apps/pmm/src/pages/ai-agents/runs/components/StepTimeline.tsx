@@ -1,7 +1,9 @@
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
@@ -35,6 +37,18 @@ const matches = (step: RunStep, filter: StepFilter) =>
   (filter === 'problems' &&
     (!!step.error || !!step.flag || step.kind === 'wait'));
 
+// MCP session housekeeping; tools/call is the agent's actual work and always stays.
+const PROTOCOL_METHODS =
+  /^(initialize|notifications\/|ping$|tools\/list|resources\/|prompts\/|logging\/|completion\/)/;
+
+export const isProtocolStep = (step: RunStep): boolean => {
+  const method =
+    step.attrs['mcp.method.name'] ||
+    /^MCP send (\S+)/.exec(step.label)?.[1] ||
+    '';
+  return PROTOCOL_METHODS.test(method);
+};
+
 interface Row {
   step: RunStep;
   depth: number;
@@ -44,12 +58,18 @@ interface Row {
 const visibleRows = (
   steps: RunStep[],
   collapsed: Set<string>,
-  filter: StepFilter
+  filter: StepFilter,
+  showProtocol: boolean
 ): Row[] => {
   const rows: Row[] = [];
-  const numbers = new Map(flattenSteps(steps).map((s, i) => [s.id, i + 1]));
+  const counted = (s: RunStep) => showProtocol || !isProtocolStep(s);
+  const numbers = new Map(
+    flattenSteps(steps)
+      .filter(counted)
+      .map((s, i) => [s.id, i + 1])
+  );
   const keep = (s: RunStep): boolean =>
-    matches(s, filter) || s.children.some(keep);
+    counted(s) && (matches(s, filter) || s.children.some(keep));
   const walk = (list: RunStep[], depth: number) => {
     for (const step of list) {
       if (!keep(step)) {
@@ -103,9 +123,14 @@ export const StepTimeline: FC<{
   const grid = gridFor(selectedId !== null);
   const [filter, setFilter] = useState<StepFilter>('all');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [showProtocol, setShowProtocol] = useState(false);
+  const protocolSteps = useMemo(
+    () => flattenSteps(run.steps).filter(isProtocolStep).length,
+    [run.steps]
+  );
   const rows = useMemo(
-    () => visibleRows(run.steps, collapsed, filter),
-    [run.steps, collapsed, filter]
+    () => visibleRows(run.steps, collapsed, filter, showProtocol),
+    [run.steps, collapsed, filter, showProtocol]
   );
   const groups = useMemo(
     () => flattenSteps(run.steps).filter((s) => s.children.length),
@@ -113,7 +138,8 @@ export const StepTimeline: FC<{
   );
   const totalUs = Math.max(1, run.endUs - run.startUs);
   const ticks = axisTicks(totalUs / 1000, selectedId === null ? 5 : 2);
-  const total = flattenSteps(run.steps).length;
+  const total =
+    flattenSteps(run.steps).length - (showProtocol ? 0 : protocolSteps);
 
   const toggle = (id: string) => {
     const next = new Set(collapsed);
@@ -172,6 +198,26 @@ export const StepTimeline: FC<{
           {Messages.run.stepCount(total)}
         </Typography>
         <Box sx={{ flex: 1 }} />
+        {protocolSteps > 0 && (
+          <FormControlLabel
+            control={
+              <Switch
+                size="small"
+                checked={showProtocol}
+                onChange={(e) => setShowProtocol(e.target.checked)}
+                slotProps={{
+                  input: { 'data-testid': 'steps-protocol' } as object,
+                }}
+              />
+            }
+            label={
+              <Typography variant="body2">
+                {Messages.run.showProtocol(protocolSteps)}
+              </Typography>
+            }
+            sx={{ mr: 0 }}
+          />
+        )}
         <ToggleButtonGroup
           size="small"
           exclusive

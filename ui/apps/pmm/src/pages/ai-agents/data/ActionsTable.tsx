@@ -20,7 +20,12 @@ import type {
   DataActionDecision,
 } from 'types/aiControlPlane.types';
 import { Mono, numberColumn } from '../shared/components';
-import { formatCount, formatDateTime, formatMs } from '../shared/format';
+import {
+  formatCount,
+  formatDateTime,
+  formatMs,
+  stripSqlTags,
+} from '../shared/format';
 import { Messages } from './data.messages';
 
 export const DECISION_COLOR: Record<
@@ -35,10 +40,6 @@ export const DECISION_COLOR: Record<
 };
 
 const KIND_COLOR = { read: 'default', write: 'warning', ddl: 'error' } as const;
-
-/** The statement without the leading tag comment agents put on their SQL, which the agent column already shows. */
-export const statementBody = (sql: string) =>
-  sql.replace(/^\s*(\/\*[\s\S]*?\*\/\s*)+/, '').trim() || sql;
 
 export const qanQueryUrl = (queryId: string, fromMs: number) =>
   `${PMM_QAN_URL}?${new URLSearchParams({
@@ -160,7 +161,7 @@ export const ActionsTable: FC<{
             </Stack>
             <Tooltip title={<Mono wrap>{original.statement}</Mono>}>
               <Box sx={{ minWidth: 0 }}>
-                <Mono>{statementBody(original.statement)}</Mono>
+                <Mono>{stripSqlTags(original.statement)}</Mono>
               </Box>
             </Tooltip>
           </Stack>

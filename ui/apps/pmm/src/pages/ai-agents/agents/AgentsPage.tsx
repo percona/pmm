@@ -49,6 +49,13 @@ import { ClaimDialog } from './ClaimDialog';
 
 const STATUSES: InventoryStatus[] = ['active', 'blocked', 'idle'];
 
+const twoLines = {
+  display: '-webkit-box',
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: 'vertical',
+  overflow: 'hidden',
+} as const;
+
 const ellipsis = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -111,7 +118,7 @@ export const AgentsPage: FC = () => {
       {
         accessorKey: 'name',
         header: Messages.columns.name,
-        size: 200,
+        size: 190,
         grow: true,
         Cell: ({ row: { original } }) => (
           <Box sx={{ minWidth: 0 }} title={original.description || undefined}>
@@ -174,28 +181,30 @@ export const AgentsPage: FC = () => {
         id: 'framework',
         accessorFn: (a) => a.framework,
         header: Messages.columns.framework,
-        size: 124,
-        grow: false,
+        size: 140,
+        grow: true,
         Cell: ({ row: { original } }) => (
           <Box sx={{ minWidth: 0 }}>
             <Typography
               variant="body2"
-              sx={ellipsis}
+              sx={twoLines}
               title={original.framework}
             >
               {original.framework || Messages.noFramework}
             </Typography>
-            <Typography
-              variant="caption"
-              sx={{ color: 'text.secondary', display: 'block', ...ellipsis }}
-              title={original.models.join(', ')}
-            >
-              {original.models.slice(0, 1).join('')}
-              {original.models.length > 1
-                ? ` ${Messages.moreModels(original.models.length - 1)}`
-                : ''}
-              {!original.models.length && ' '}
-            </Typography>
+            {original.models.length > 0 && (
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'text.secondary',
+                  ...twoLines,
+                  wordBreak: 'break-word',
+                }}
+                title={original.models.join(', ')}
+              >
+                {original.models.join(', ')}
+              </Typography>
+            )}
           </Box>
         ),
       },
@@ -222,7 +231,20 @@ export const AgentsPage: FC = () => {
         accessorKey: 'costUsd',
         header: Messages.columns.cost,
         size: 84,
-        Cell: ({ row: { original } }) => formatUsd(original.costUsd),
+        Cell: ({ row: { original } }) => (
+          <Box>
+            {formatUsd(original.costUsd)}
+            {original.costSource && (
+              <Typography
+                variant="caption"
+                sx={{ color: 'text.secondary', display: 'block' }}
+              >
+                {Messages.costSource[original.costSource] ??
+                  original.costSource}
+              </Typography>
+            )}
+          </Box>
+        ),
       }),
       {
         accessorKey: 'status',

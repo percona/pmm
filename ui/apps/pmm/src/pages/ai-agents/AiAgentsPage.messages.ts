@@ -114,20 +114,39 @@ export const Messages = {
   },
   approvals: {
     empty: 'No approval requests',
+    emptyHint:
+      'Risky writes and schema changes that agents ask for through PMM wait here for a person.',
     columns: {
-      id: '#',
-      agent: 'Agent',
-      actingFor: 'Acting for',
+      agent: 'Agent · acting for',
       request: 'Request',
+      rows: 'Rows',
       status: 'Status',
-      createdAt: 'Created',
-      result: 'Result',
-      actions: 'Actions',
+      createdAt: 'Asked',
+      actions: 'Decision',
     },
+    forUser: (user: string) => `for ${user}`,
+    noUser: 'no user given',
+    via: (tool: string) => `via ${tool}`,
+    kind: { write: 'Write', ddl: 'Schema change', other: 'Statement' },
+    status: {
+      pending: 'Waiting',
+      approved: 'Approved',
+      executed: 'Approved and ran',
+      rejected: 'Rejected',
+      failed: 'Approved, failed to run',
+    } as Record<string, string>,
+    reasons: {
+      rows: (verb: string, rows: number, limit: number) =>
+        `Would ${verb} about ${rows.toLocaleString('en-US')} rows. Writes over ${limit.toLocaleString('en-US')} rows need approval.`,
+      index: (table: string, column: string) =>
+        `Wants an index on ${table || 'a table'}${column ? ` (${column})` : ''}. Schema changes need approval.`,
+      generic: 'Needs approval before it runs.',
+    },
+    decidedAt: (by: string, when: string) => (by ? `by ${by}, ${when}` : when),
     approve: 'Approve',
     reject: 'Reject',
     viewer: 'Only admins can approve or reject a request.',
-    decided: (id: number, status: string) => `Approval ${id} ${status}`,
+    decided: (id: number, status: string) => `Request ${id}: ${status}`,
   },
   evals: {
     sqlTitle: 'Latest SQL scores',

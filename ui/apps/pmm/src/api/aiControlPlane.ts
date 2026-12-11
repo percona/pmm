@@ -33,6 +33,7 @@ interface RawInventoryAgent {
   errors?: number;
   error_rate?: number;
   cost_usd?: number;
+  cost_source?: string | null;
   budget_usd?: number | null;
   spend_usd?: number | null;
   acting_for_users?: string[] | number | null;
@@ -46,6 +47,8 @@ interface RawOverview {
   runs?: number;
   errors?: number;
   cost_usd?: number;
+  cost_gateway_usd?: number | null;
+  cost_reported_usd?: number | null;
   firing_alerts?: number;
   pending_approvals?: number;
   data_actions?: { reads?: number; writes?: number };
@@ -205,6 +208,7 @@ export const toInventoryAgent = (a: RawInventoryAgent): InventoryAgent => ({
   errors: a.errors ?? 0,
   errorRate: rate(a.error_rate, a.errors, a.runs),
   costUsd: a.cost_usd ?? 0,
+  costSource: a.cost_source ?? '',
   budgetUsd: a.budget_usd ?? null,
   spendUsd: a.spend_usd ?? null,
   actingFor: Array.isArray(a.acting_for_users) ? a.acting_for_users : [],
@@ -225,6 +229,8 @@ export const toOverview = (o: RawOverview, hours: number): Overview => ({
   runs: o.runs ?? 0,
   errors: o.errors ?? 0,
   costUsd: o.cost_usd ?? 0,
+  costGatewayUsd: o.cost_gateway_usd ?? null,
+  costReportedUsd: o.cost_reported_usd ?? null,
   firingAlerts: o.firing_alerts ?? 0,
   pendingApprovals: o.pending_approvals ?? 0,
   dataActions: {

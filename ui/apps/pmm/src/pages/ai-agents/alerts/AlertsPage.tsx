@@ -18,7 +18,7 @@ import type { AgentAlert } from 'types/aiControlPlane.types';
 import { governanceErrorMessage } from '../aiAgents.utils';
 import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
 import { AdminOnly, PageIntro, SeverityChip } from '../shared/components';
-import { formatAgo, formatDateTime } from '../shared/format';
+import { formatAgoShort, formatDateTime } from '../shared/format';
 import { Messages } from './alerts.messages';
 
 const SEVERITY_RANK = { critical: 0, warning: 1, info: 2 };
@@ -56,7 +56,7 @@ export const AlertsPage: FC = () => {
       {
         accessorKey: 'title',
         header: Messages.columns.alert,
-        size: 250,
+        size: 230,
         grow: true,
         Cell: ({ row: { original } }) => (
           <Box sx={{ minWidth: 0 }}>
@@ -96,7 +96,7 @@ export const AlertsPage: FC = () => {
       {
         accessorKey: 'startedAt',
         header: Messages.columns.started,
-        size: 120,
+        size: 128,
         grow: false,
         Cell: ({ row: { original } }) => (
           <Box>
@@ -106,8 +106,15 @@ export const AlertsPage: FC = () => {
             >
               {formatDateTime(original.startedAt)}
             </Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-              {formatAgo(original.startedAt)}
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'text.secondary',
+                display: 'block',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {formatAgoShort(original.startedAt)}
             </Typography>
           </Box>
         ),
@@ -115,7 +122,7 @@ export const AlertsPage: FC = () => {
       {
         accessorKey: 'state',
         header: Messages.columns.state,
-        size: 110,
+        size: 120,
         grow: false,
         Cell: ({ row: { original } }) => (
           <Box>
@@ -128,7 +135,11 @@ export const AlertsPage: FC = () => {
             {original.resolvedAt && (
               <Typography
                 variant="caption"
-                sx={{ color: 'text.secondary', display: 'block' }}
+                sx={{
+                  color: 'text.secondary',
+                  display: 'block',
+                  whiteSpace: 'nowrap',
+                }}
               >
                 {formatDateTime(original.resolvedAt)}
               </Typography>
@@ -140,7 +151,7 @@ export const AlertsPage: FC = () => {
         id: 'ack',
         accessorFn: (a) => a.acknowledgedBy,
         header: Messages.columns.acknowledged,
-        size: 136,
+        size: 150,
         grow: false,
         Cell: ({ row: { original } }) =>
           original.acknowledgedBy ? (

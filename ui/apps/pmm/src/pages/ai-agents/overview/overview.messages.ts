@@ -23,7 +23,8 @@ export const Messages = {
     errors: 'Failed runs',
     errorRate: (rate: string) => `${rate} of runs`,
     cost: 'Model cost',
-    costSub: 'Through your gateway',
+    costSplit: (gateway: string, reported: string) =>
+      `via your gateway ${gateway} · reported by agents ${reported}`,
     alerts: 'Firing alerts',
     alertsSub: 'Open the alert list',
     approvals: 'To approve',

@@ -9,10 +9,10 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import LinearProgress from '@mui/material/LinearProgress';
 import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { alpha, useTheme } from '@mui/material/styles';
 import { useUser } from 'contexts/user';
 import { useSetAgentPermissions } from 'hooks/api/useAiControlPlane';
 import {
@@ -36,6 +36,41 @@ import { Messages } from './agent.messages';
 export const MCP_TOOLS = ['top_queries', 'explain', 'create_index', 'run_sql'];
 
 const M = Messages.controls;
+
+const SpendBar: FC<{ used: number }> = ({ used }) => {
+  const theme = useTheme();
+  const color =
+    used >= 1
+      ? theme.palette.error.main
+      : used >= 0.8
+        ? theme.palette.warning.main
+        : theme.palette.primary.main;
+
+  return (
+    <Box
+      role="progressbar"
+      aria-valuenow={Math.round(used * 100)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      data-testid="ai-controls-spend-bar"
+      sx={{
+        height: 6,
+        borderRadius: 3,
+        bgcolor: alpha(theme.palette.text.primary, 0.1),
+      }}
+    >
+      <Box
+        sx={{
+          height: 6,
+          borderRadius: 3,
+          // A sliver stays visible so a small spend does not read as none.
+          width: `${Math.max(used > 0 ? 2 : 0, Math.min(1, used) * 100)}%`,
+          bgcolor: color,
+        }}
+      />
+    </Box>
+  );
+};
 
 const DoorCard: FC<{
   door: 'gateway' | 'database';
@@ -263,14 +298,7 @@ export const AgentControls: FC<{ agent: InventoryAgent }> = ({ agent }) => {
                 </Typography>
               </Stack>
               {used !== null ? (
-                <LinearProgress
-                  variant="determinate"
-                  value={used * 100}
-                  color={
-                    used >= 1 ? 'error' : used >= 0.8 ? 'warning' : 'primary'
-                  }
-                  sx={{ height: 6, borderRadius: 3 }}
-                />
+                <SpendBar used={used} />
               ) : (
                 <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                   {M.spendUnknown}

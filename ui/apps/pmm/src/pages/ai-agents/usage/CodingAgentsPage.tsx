@@ -105,7 +105,7 @@ export const CodingAgentsPage: FC = () => {
       numberColumn<UsagePerson>({
         accessorKey: 'linesAdded',
         header: Messages.people.lines,
-        size: 100,
+        size: 120,
         Cell: ({ row: { original } }) => formatCount(original.linesAdded),
       }),
       numberColumn<UsagePerson>({

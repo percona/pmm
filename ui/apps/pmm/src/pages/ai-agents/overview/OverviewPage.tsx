@@ -20,7 +20,7 @@ import {
 import { type FC, type ReactNode, useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import type { TopAgent } from 'types/aiControlPlane.types';
-import { formatToolCall } from '../aiAgents.utils';
+import { describeApproval } from '../aiAgents.utils';
 import { AddAgentDialog } from '../components/AddAgentDialog';
 import { GovernanceErrorAlert } from '../components/GovernanceErrorAlert';
 import { hue } from '../runs/runs.styles';
@@ -171,7 +171,16 @@ export const OverviewPage: FC = () => {
               <KpiTile
                 label={Messages.kpis.cost}
                 value={data ? formatUsd(data.costUsd) : '—'}
-                sub={Messages.kpis.costSub}
+                sub={
+                  data &&
+                  data.costGatewayUsd !== null &&
+                  data.costReportedUsd !== null
+                    ? Messages.kpis.costSplit(
+                        formatUsd(data.costGatewayUsd),
+                        formatUsd(data.costReportedUsd)
+                      )
+                    : undefined
+                }
                 loading={isLoading}
                 testId="ai-kpi-cost"
               />
@@ -403,7 +412,10 @@ export const OverviewPage: FC = () => {
                       .map((a) => (
                         <ListRow
                           key={a.id}
-                          title={formatToolCall(a.tool, a.args)}
+                          title={
+                            describeApproval(a).sql ||
+                            describeApproval(a).reason
+                          }
                           mono
                           meta={[
                             a.agent,

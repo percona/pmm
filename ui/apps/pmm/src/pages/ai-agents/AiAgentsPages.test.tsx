@@ -269,6 +269,7 @@ const inventoryAgent = (
   errors: 0,
   errorRate: 0,
   costUsd: 0,
+  costSource: '',
   budgetUsd: null,
   spendUsd: null,
   actingFor: [],
@@ -322,6 +323,8 @@ const OVERVIEW: Overview = {
   runs: 1520,
   errors: 61,
   costUsd: 31.5,
+  costGatewayUsd: 20,
+  costReportedUsd: 11.5,
   firingAlerts: 1,
   pendingApprovals: 1,
   dataActions: { reads: 1200, writes: 4 },
@@ -587,6 +590,9 @@ describe('Overview', () => {
       '2 governed · 2 observed'
     );
     expect(screen.getByTestId('ai-kpi-cost')).toHaveTextContent('$31.50');
+    expect(screen.getByTestId('ai-kpi-cost')).toHaveTextContent(
+      'via your gateway $20.00 · reported by agents $11.50'
+    );
     expect(
       within(screen.getByTestId('ai-overview-top-agents')).getByText(
         'sql-analyst'
@@ -599,7 +605,7 @@ describe('Overview', () => {
     ).toBeInTheDocument();
     expect(
       await within(screen.getByTestId('ai-overview-approvals')).findByText(
-        'create_index(table=orders, column=customer_id)'
+        'CREATE INDEX ON orders (customer_id)'
       )
     ).toBeInTheDocument();
     expect(cp.getOverview).toHaveBeenCalledWith(24);
@@ -876,7 +882,7 @@ describe('Data access', () => {
     ]);
     renderAt('/ai-agents/data/approvals');
 
-    expect(await screen.findByText('tom@example.com')).toBeInTheDocument();
+    expect(await screen.findByText('for tom@example.com')).toBeInTheDocument();
     expect(
       screen.queryByTestId('ai-approval-approve-6')
     ).not.toBeInTheDocument();
@@ -886,11 +892,45 @@ describe('Data access', () => {
     );
   });
 
+  it('explains a held write in plain words, waiting requests first', async () => {
+    api.listApprovals.mockResolvedValue([
+      {
+        ...APPROVALS[1],
+        id: 9,
+        tool: 'run_sql',
+        args: {
+          database: 'shop',
+          reason: 'UPDATE would touch about 19427 rows (more than 1000)',
+          service_id: 'd741da23',
+          sql: "/* agent='refund-assistant' */ UPDATE orders SET status = 'refunded'",
+        },
+        status: 'rejected',
+        decidedBy: 'admin',
+      },
+      APPROVALS[0],
+    ]);
+    renderAt('/ai-agents/data/approvals');
+
+    expect(await screen.findByTestId('ai-approval-reason-9')).toHaveTextContent(
+      'Would update about 19,427 rows. Writes over 1,000 rows need approval.'
+    );
+    expect(
+      screen.getByText("UPDATE orders SET status = 'refunded'")
+    ).toBeInTheDocument();
+    expect(screen.getByText('~19,427')).toBeInTheDocument();
+    expect(screen.getByTestId('ai-approval-status-9')).toHaveTextContent(
+      'Rejected'
+    );
+    expect(screen.getByText(/^by admin, /)).toBeInTheDocument();
+    const rows = screen.getAllByTestId(/^ai-approval-status-/);
+    expect(rows[0]).toHaveAttribute('data-testid', 'ai-approval-status-7');
+  });
+
   it('gives a viewer no decision on approvals', async () => {
     renderAt('/ai-agents/data/approvals', TEST_USER_VIEWER);
 
     expect(
-      await screen.findByText('create_index(table=orders, column=customer_id)')
+      await screen.findByText('CREATE INDEX ON orders (customer_id)')
     ).toBeInTheDocument();
     expect(
       screen.queryByTestId('ai-approval-approve-7')
@@ -1002,7 +1042,9 @@ describe('Audit', () => {
     ]);
     renderAt('/ai-agents/audit');
 
-    expect(await screen.findByText('pmm-ui')).toBeInTheDocument();
+    expect(await screen.findByText('by pmm-ui')).toBeInTheDocument();
+    expect(screen.getByText('Agent blocked')).toBeInTheDocument();
+    expect(screen.getByText('gateway: ok')).toBeInTheDocument();
     expect(screen.getByTestId('ai-audit-export-csv')).toHaveAttribute(
       'href',
       '/v1/ai-agents/audit/export?format=csv&hours=168'
