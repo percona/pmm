@@ -37,7 +37,7 @@ RTA displays operations as MongoDB reports them, which may include:
 - credentials passed in queries
 - personal or confidential data used in query conditions
 
-Any PMM user who can open the **Query Analytics > Real-time** page can see this data. If you use [access control](../../admin/roles/access-control/intro.md), a user sees only the services that match their roles. Consider your security requirements before you use RTA in production.
+Any PMM user who can open the **Real-time queries** page can see this data. If you use [access control](../../admin/roles/access-control/intro.md), a user sees only the services that match their roles. Consider your security requirements before you use RTA in production.
 
 RTA displays what MongoDB returns and exposes nothing beyond what `db.currentOp()` already provides.
 
@@ -50,11 +50,10 @@ You can start RTA from the PMM UI or from the command line:
     To start monitoring a MongoDB service:
     {.power-number}
 
-    1. Go to **Query Analytics** in the sidebar.
-    2. Select the **Real-time** tab. If sessions are already running, the tab opens the sessions list. Click **+ New session** there.
-    3. Select a MongoDB service from the **Cluster/Service** drop-down and click **Start session**. The **Real-time sessions** list opens, with a row for each session you started.
-    4. To open the live operations table, click the session's name in the **Session** column. The table starts updating automatically.
-    5. (Optional) To watch more services at once, for example all members of a replica set, select all of them in step 3. To add a service later, click **All sessions**, then **+ New session**.
+    1. Go to **Real-time queries** in the sidebar. If sessions are already running, the page opens the sessions list. Click **+ New session** there.
+    2. Select a MongoDB service from the **Cluster/Service** drop-down and click **Start session**. The **Real-time sessions** list opens, with a row for each session you started.
+    3. To open the live operations table, click the session's name in the **Session** column. The table starts updating automatically.
+    4. (Optional) To watch more services at once, for example all members of a replica set, select all of them in step 2. To add a service later, click **All sessions**, then **+ New session**.
 
 === "From the command line"
 
@@ -202,7 +201,7 @@ You can export a snapshot of the current view to CSV. This captures operations t
 To export the current view:
 {.power-number}
 
-1. Go to **Query Analytics > Real-time**.
+1. Go to **Real-time queries**.
 2. Click **Pause**.
 3. Apply any filters or sort order you want reflected in the export.
 4. Click **Export**.
@@ -251,7 +250,7 @@ Each running session adds load to the monitored database and to PMM Server, so s
 
 === "From the UI"
 
-    Click **All sessions** in the **Real-time** view. To stop one session, click **Stop** next to it. To stop several, select them and click **Stop selected**, or click **Stop all**:
+    Click **All sessions** on the **Real-time queries** page. To stop one session, click **Stop** next to it. To stop several, select them and click **Stop selected**, or click **Stop all**:
 
     ![Sessions list with one session selected and the Stop selected, Stop all and New session buttons](../../images/stop_RTA_session.png)
 

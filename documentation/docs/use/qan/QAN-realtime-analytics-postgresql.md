@@ -56,7 +56,7 @@ RTA displays query text as PostgreSQL reports it, which may include:
 - credentials passed inside a query in a form that RTA doesn't recognize, such as a secret passed to a function
 - personal or confidential data used in query conditions
 
-Any PMM user who can open the **Query Analytics > Real-time** page can see this data. If you use [access control](../../admin/roles/access-control/intro.md), a user sees only the services that match their roles. Consider your security requirements before you use RTA in production.
+Any PMM user who can open the **Real-time queries** page can see this data. If you use [access control](../../admin/roles/access-control/intro.md), a user sees only the services that match their roles. Consider your security requirements before you use RTA in production.
 
 RTA displays what the server returns and exposes nothing beyond what `pg_stat_activity` already shows the monitoring user. Connection credentials and TLS material are redacted. PMM Client also replaces these passwords with `***` before it sends a query to PMM Server:
 
@@ -68,16 +68,15 @@ RTA displays what the server returns and exposes nothing beyond what `pg_stat_ac
 To start monitoring a PostgreSQL service:
 {.power-number}
 
-1. Go to **Query Analytics** in the sidebar.
-2. Select the **Real-time** tab. If sessions are already running, the tab opens the sessions list. Click **+ New session** there.
-3. Select a PostgreSQL service from the **Cluster/Service** drop-down and click **Start session**. The drop-down groups services by database type, and the services of a cluster under the cluster's name:
+1. Go to **Real-time queries** in the sidebar. If sessions are already running, the page opens the sessions list. Click **+ New session** there.
+2. Select a PostgreSQL service from the **Cluster/Service** drop-down and click **Start session**. The drop-down groups services by database type, and the services of a cluster under the cluster's name:
 
     ![Cluster/Service drop-down with PostgreSQL services grouped by cluster](../../images/RTA_PostgreSQL_select_service.png)
 
     The **Real-time sessions** list opens, with a row for each session you started.
 
-4. To open the live query table, click the session's name in the **Session** column. The table starts updating automatically.
-5. (Optional) To watch more services at once, for example a primary and its replicas, select all of them in step 3. To add a service later, click **All sessions**, then **+ New session**.
+3. To open the live query table, click the session's name in the **Session** column. The table starts updating automatically.
+4. (Optional) To watch more services at once, for example a primary and its replicas, select all of them in step 2. To add a service later, click **All sessions**, then **+ New session**.
 
 The view shows one database type at a time, so you can't combine PostgreSQL services with MongoDB or MySQL services in it.
 
@@ -252,7 +251,7 @@ You can export a snapshot of the current view to CSV. This captures queries that
 To export the current view:
 {.power-number}
 
-1. Go to **Query Analytics > Real-time**.
+1. Go to **Real-time queries**.
 2. Click **Pause**.
 3. Apply any filters or sort order you want reflected in the export.
 4. Click **Export**.
@@ -271,13 +270,13 @@ The file also includes these additional columns:
 
 Each running session adds load to the monitored database and to PMM Server, so stop sessions you no longer need.
 
-Click **All sessions** in the **Real-time** view. To stop one session, click **Stop** next to it. To stop several, select them and click **Stop selected**, or click **Stop all**.
+Click **All sessions** on the **Real-time queries** page. To stop one session, click **Stop** next to it. To stop several, select them and click **Stop selected**, or click **Stop all**.
 
 ## Known limitations
 
 RTA for PostgreSQL has these limits:
 
-- **You can't manage PostgreSQL RTA with `pmm-admin`.** Start and stop sessions from the **Real-time** tab or the [Real-time Analytics API](https://percona-pmm.readme.io/reference/real-time-analytics).
+- **You can't manage PostgreSQL RTA with `pmm-admin`.** Start and stop sessions from the **Real-time queries** page or the [Real-time Analytics API](https://percona-pmm.readme.io/reference/real-time-analytics).
 - **The collect interval is fixed at 2 seconds.**
 - **At most 1000 sessions are listed**, the longest-running ones first. PMM Client logs a warning when more sessions are active.
 - **A finished query can stay in the view for up to about 30 seconds on an idle server.** PMM Client sends no update while nothing runs, so the last snapshot stays until the data expires.

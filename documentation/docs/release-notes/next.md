@@ -8,9 +8,29 @@ Percona Monitoring and Management (PMM) is an open source solution for monitorin
 
 ## ✨ Release highlights
 
+### Shorter main menu, grouped by task
+
+Finding your way around PMM is now quicker, thanks to three changes to the main menu:
+
+- **New task groups**: entries are grouped under **Monitor**, **Analyze**, **Browse** and **Administer**, so the menu is shorter and you find what you need faster.
+- **Panels in the collapsed menu**: when you collapse the menu to icons to give your dashboards more room, click an icon to open its pages in a panel next to it, without expanding the menu first.
+- **Clearer location**: the menu highlights the page you're on and marks the group it belongs to, so you can see where you are.
+
+| New task groups | Panels in the collapsed menu | Clearer location |
+|:---:|:---:|:---:|
+| ![Main menu grouped under Monitor, Analyze, Browse and Administer](../images/PMM_main_menu.png) | ![Collapsed main menu with the Apps pages open in a panel next to it](../images/PMM_main_menu_collapsed.png) | ![Main menu with the Insights page highlighted and its Advisors group marked](../images/PMM_main_menu_current_page.png) |
+
+Some entries have also moved or been renamed. For example, **Real-time queries** now has its own entry, and **Operations for MongoDB** is under **Apps**. 
+
+To go back to the home dashboard, click the PMM logo. 
+
+As before, you see only the entries that your role and PMM settings allow. [Find where each entry is now](../reference/ui/ui_components.md#1-main-menu).
+
 ## 🔒 Security updates
 
 ## 📈 Improvements
+
+- [PMM-15909](https://perconadev.atlassian.net/browse/PMM-15909): The main menu is now shorter and grouped into sections, and some entries have moved. [Find out where they are now](#shorter-main-menu-grouped-by-task).
 
 ## ✅ Fixed issues
 
