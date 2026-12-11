@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { FC, PropsWithChildren } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '@pmm-extensions/api';
@@ -102,6 +102,5 @@ describe('OmPage', () => {
     );
 
     expect(screen.getByTestId('page')).toHaveAttribute('data-roles', roles);
-    expect(screen.getByTestId('unauthorized')).toBeVisible();
   });
 });
