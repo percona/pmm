@@ -190,6 +190,7 @@ func (s *Service) alertInputs(ctx context.Context, cfg AlertSettings, now time.T
 	blocked := blockedCalls(s.auditSince(windowFrom))
 	claims := s.claims()
 	spends := s.spends(ctx, agents)
+	s.setMoney(agentMoneyOf(agents, spends, window))
 
 	byName := map[string]*alertAgent{}
 	for _, a := range agents {

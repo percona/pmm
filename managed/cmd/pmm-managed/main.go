@@ -1227,6 +1227,7 @@ func main() { //nolint:gocognit,maintidx,cyclop
 		Collector:  supervisord,
 	})
 	aiAgentsService.SetDBExecutor(aiagents.NewExecutor(db, actionsService))
+	prom.MustRegister(aiAgentsService)
 	externalExporterStatusSvc := agents.NewExternalExporterStatusService(db, v1.NewAPI(vmClient))
 
 	checksService := checks.New(db, actionsService, v1.NewAPI(vmClient), clickhouseClient)

@@ -22,9 +22,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	prom "github.com/prometheus/client_golang/prometheus"
+	promtestutil "github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -748,4 +751,42 @@ func TestUsedObjectsSkipsCatalogs(t *testing.T) {
 		"SELECT relname FROM pg_stat_user_tables",
 		"SELECT id FROM orders",
 	}))
+}
+
+func TestBudgetMetrics(t *testing.T) {
+	t.Parallel()
+	spent, zero := 1.25, 0.0
+	agents := []*models.AIAgent{
+		{Name: "spender", LLMKey: "sk-1", MaxBudget: 5},
+		{Name: "db-only", MaxBudget: 3, Info: models.AIAgentInfo{DBRole: "agent_db"}},
+		{Name: "busy", LLMKey: "sk-3", MaxBudget: 0},
+		{Name: "unused-key", LLMKey: "sk-4", MaxBudget: 5000},
+	}
+	money := agentMoneyOf(agents,
+		map[string]*float64{"spender": &spent, "unused-key": &zero, "busy": &zero},
+		map[string]*agentTelemetry{"busy": {Name: "busy", GatewayCalls: 2}})
+	assert.Equal(t, map[string]agentMoney{
+		"spender": {budget: new(5.0), spend: &spent},
+		"db-only": {},
+		"busy":    {spend: &zero},
+	}, money, "an agent that uses no door is not governed")
+
+	s := &Service{}
+	s.setMoney(money)
+	reg := prom.NewPedanticRegistry()
+	require.NoError(t, reg.Register(s))
+	require.NoError(t, promtestutil.GatherAndCompare(reg, strings.NewReader(`
+# HELP ai_agent_budget_usd Most the AI agent's key may spend at the LLM gateway, in USD.
+# TYPE ai_agent_budget_usd gauge
+ai_agent_budget_usd{agent="spender"} 5
+# HELP ai_agent_spend_usd What the AI agent's key spent at the LLM gateway over its lifetime, in USD.
+# TYPE ai_agent_spend_usd gauge
+ai_agent_spend_usd{agent="busy"} 0
+ai_agent_spend_usd{agent="spender"} 1.25
+`), "ai_agent_budget_usd", "ai_agent_spend_usd"))
+
+	empty := &Service{}
+	n, err := promtestutil.GatherAndCount(func() *prom.Registry { r := prom.NewRegistry(); r.MustRegister(empty); return r }())
+	require.NoError(t, err)
+	assert.Zero(t, n, "nothing until the evaluator has read the gateway")
 }

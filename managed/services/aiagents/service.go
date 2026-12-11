@@ -109,6 +109,8 @@ type Service struct {
 	ev       *evalState
 	// exportCache holds the export settings with the token decrypted; nil until read.
 	exportCache *ExportSettings
+	// money is each governed agent's gateway budget and spend, as the alert evaluator last read them.
+	money map[string]agentMoney
 }
 
 // New returns the service; Run starts its background work.
