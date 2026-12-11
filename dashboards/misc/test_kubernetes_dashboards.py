@@ -141,6 +141,16 @@ class KubernetesDashboardsTest(unittest.TestCase):
             self.assertIn('kube_pod_container_status_restarts_total', e)
             self.assertIn('and on (k8s_cluster_id, namespace, pod, container) (kube_pod_container_status_last_terminated_reason', e)
 
+    def test_backups_failed_counts_jobs_that_gave_up(self):
+        # A Job retries in new pods, so failed pods count attempts and stay after a retry succeeds.
+        failed_pods = 'phase="Failed"} == 1) and on (k8s_cluster_id, namespace, pod) kube_pod_owner{owner_kind="Job"}'
+        backups = [e for e in exprs(load('Kubernetes_Overview.json')) if failed_pods in e]
+        self.assertEqual(len(backups), 2)
+        for e in backups:
+            n = e.count(failed_pods)
+            self.assertEqual(e.count('topk by (k8s_cluster_id, namespace, owner_name) (1,'), n)
+            self.assertEqual(e.count('kube_job_failed{k8s_cluster_id=~"$k8s_cluster",condition="true"} == 1'), n)
+
     def test_overview_explains_an_empty_pmm(self):
         # An empty table shows only its header, so the docs pointer is in the description.
         panels = {p['title']: p for p in load('Kubernetes_Clusters.json')['panels']}
