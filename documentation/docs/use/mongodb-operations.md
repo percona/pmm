@@ -78,9 +78,9 @@ PMM checks these requirements during scans and reports the results so you can fi
 
 ### How scans connect to MongoDB
 
-Starting with PMM 3.12.0, scans connect to each `mongod` without credentials, so you don't need a MongoDB user for them. They read the replica set state with `hello` and the running version with `buildInfo`. For earlier versions, see [Scans don't report replica set state before PMM 3.12.0](#provide-mongodb-credentials-for-scans).
+Starting with PMM 3.12.0, scans connect to each `mongod` without credentials, so you don't need a MongoDB user for them. They read the replica set state with `hello` and the running version with `buildInfo`. For earlier versions, see [Scans use a credentials file before PMM 3.12.0](#provide-mongodb-credentials-for-scans).
 
-On MongoDB 8.1 and later, if the server requires a login, scans can't show its running version, because MongoDB answers `buildInfo` only after a login.
+On MongoDB 8.1 and later, a server that requires a login answers `buildInfo` only after one. Scans don't log in, so they can't show that server's running version.
 
 To check which services a scan reached, go to **MongoDB > Operations > Automations**, select the **Scans** tab, and expand the latest scan. If the scan shows **Partial** and a service shows **(no answer)** in red, the scan got no answer from that `mongod`. To see why, hover over the service.
 
@@ -252,9 +252,9 @@ If a node shows no data, or **Needs attention** in the **Automation** column on 
 
 <a id="provide-mongodb-credentials-for-scans"></a>
 
-### Scans don't report replica set state before PMM 3.12.0
+### Scans use a credentials file before PMM 3.12.0
 
-Before PMM 3.12.0, scans log in to MongoDB with the `/root/.mongodb_uri` file on each MongoDB node. Without it, a `mongod` that needs authentication doesn't report its replica set state. To scan without credentials, upgrade to PMM 3.12.0 or later.
+Before PMM 3.12.0, scans log in to MongoDB with the `/root/.mongodb_uri` file on each MongoDB node, when the file exists. If MongoDB rejects that login, the scan reports **Database authentication failed** for the service. To scan without credentials, upgrade to PMM 3.12.0 or later.
 
 ### A service is failing
 
