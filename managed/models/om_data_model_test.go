@@ -340,9 +340,61 @@ func TestOmServiceClustersByServiceID(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, models.ServiceCluster{
 		ClusterID: clusterID, Origin: models.OmClusterInstalled, Kind: models.OmClusterReplicaSet,
+		ProjectID: models.DefaultOmProjectID,
 	}, got[svc1])
 	_, hasRemoved := got[svc3]
 	assert.False(t, hasRemoved)
+}
+
+func TestManagedMemberProjectIDs(t *testing.T) {
+	db := omTestDB(t)
+	q := db.Querier
+
+	require.NoError(t, q.Insert(&models.Node{NodeID: "N1", NodeType: models.GenericNodeType, NodeName: "n1"}))
+	for _, id := range []string{"S1", "S2", "S3", "S4"} {
+		require.NoError(t, q.Insert(&models.Service{ServiceID: id, ServiceType: models.MongoDBServiceType, ServiceName: "svc" + id, NodeID: "N1"}))
+	}
+
+	tester := "tester"
+	project, err := models.CreateOmProject(q, "team-a", &tester)
+	require.NoError(t, err)
+
+	managedID := uuid.New().String()
+	mongoID := uuid.New().String()
+	require.NoError(t, q.Insert(&models.OmCluster{
+		ID: managedID, Name: "managed-rs", Kind: models.OmClusterReplicaSet,
+		Origin: models.OmClusterInstalled, Status: models.OmClusterManaged,
+		CreatedBy: tester, ProjectID: project.ID, MongoClusterID: &mongoID,
+	}))
+	managedOp := newOperation(t, q, &managedID)
+	managedRS := newReplicaSet(t, q, managedID, uuid.New().String())
+
+	installingID := newCluster(t, q)
+	installingOp := newOperation(t, q, &installingID)
+	installingRS := newReplicaSet(t, q, installingID, uuid.New().String())
+
+	member := func(clusterID, rsRef, host string, rsMemberID int32, serviceID *string, opID string, removed bool) *models.OmClusterMember {
+		m := &models.OmClusterMember{
+			ID: uuid.New().String(), ClusterID: clusterID, ReplicaSetRef: &rsRef,
+			Process: models.OmMemberMongod, Host: host, RSMemberID: &rsMemberID,
+			State: models.OmMemberAccepted, ServiceID: serviceID, AddedByOperation: opID,
+		}
+		if removed {
+			removedAt := time.Now()
+			m.RemovedAt = &removedAt
+		}
+		return m
+	}
+
+	s1, s3, s4 := "S1", "S3", "S4"
+	require.NoError(t, q.Insert(member(managedID, managedRS, "node1:27017", 0, &s1, managedOp, false)))
+	require.NoError(t, q.Insert(member(managedID, managedRS, "node2:27017", 1, nil, managedOp, false)))
+	require.NoError(t, q.Insert(member(managedID, managedRS, "node3:27017", 2, &s3, managedOp, true)))
+	require.NoError(t, q.Insert(member(installingID, installingRS, "node4:27017", 0, &s4, installingOp, false)))
+
+	got, err := models.ManagedMemberProjectIDs(q)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"S1": project.ID}, got)
 }
 
 func TestOmClusterCleanupAbandoned(t *testing.T) {

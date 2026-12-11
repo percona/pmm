@@ -496,7 +496,7 @@ func (s *Service) collect(ctx context.Context) (*omv1.GetTopologyResponse, *omv1
 
 	merged := mergeFacts(results, defaultPrecedence)
 	generatedAt := time.Now()
-	managedServices, err := models.ManagedMemberServiceIDs(s.db.Querier)
+	managedServices, err := models.ManagedMemberProjectIDs(s.db.Querier)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to read managed services: %w", err)
 	}

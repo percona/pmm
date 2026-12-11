@@ -966,6 +966,21 @@ func TestInventoryServiceProjection(t *testing.T) {
 	assert.Equal(t, "rs0", service.GetReplicationSet())
 }
 
+func TestInventoryServiceCarriesProject(t *testing.T) {
+	t.Parallel()
+
+	svc := extensionsService{ServiceID: "s1", NodeID: "n1", Name: "mongo-1"}
+
+	managed := inventoryServiceToProto(svc, map[string]models.ServiceCluster{
+		"s1": {ClusterID: "c1", Origin: models.OmClusterInstalled, Kind: models.OmClusterReplicaSet, ProjectID: "proj-7"},
+	})
+	assert.Equal(t, "c1", managed.GetOmClusterId())
+	assert.Equal(t, "proj-7", managed.GetProjectId())
+
+	monitored := inventoryServiceToProto(svc, map[string]models.ServiceCluster{})
+	assert.Nil(t, monitored.ProjectId, "a monitored service has no project")
+}
+
 func TestTriggerInventoryRefresh(t *testing.T) {
 	t.Parallel()
 

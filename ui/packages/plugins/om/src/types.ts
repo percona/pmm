@@ -164,6 +164,8 @@ export interface OmCluster {
   type: OmClusterType;
   /** Whether Operations manages this cluster (an installed or adopted cluster), vs monitored only. */
   managed: boolean;
+  /** The id of the project the managed cluster belongs to; unset for a monitored cluster. */
+  project_id?: string | null;
 }
 
 /** One monitoring environment. `env_name` is null when unset. */
@@ -256,6 +258,8 @@ export interface OmClusterRow {
   type: OmClusterType;
   /** Whether Operations manages this cluster (installed or adopted), vs monitored only. */
   managed: boolean;
+  /** The id of the project the managed cluster belongs to; unset for a monitored cluster. */
+  project_id?: string | null;
   /** Distinct running versions, oldest first. */
   versions: string[];
   /** Each replica set's distinct versions among its data-bearing members. */
@@ -485,6 +489,8 @@ export interface OmInventoryService {
   cluster_origin?: OmClusterOrigin | null;
   /** The owning cluster's kind. Unset when `om_cluster_id` is. */
   cluster_kind?: OmManagedClusterKind | null;
+  /** The id of the project the owning managed cluster belongs to; unset when `om_cluster_id` is. */
+  project_id?: string | null;
 }
 
 /** How a managed cluster came to be: PMM installed it, or PMM adopted an existing one. */
