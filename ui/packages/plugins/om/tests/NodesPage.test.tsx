@@ -29,6 +29,7 @@ import { browserTimezone } from '@pmm-extensions/framework';
 import { OmApiError } from '../src/api';
 import { NodesPage } from '../src/NodesPage';
 import { ADMIN_REQUIRED } from '../src/components/AdminAction';
+import { sudoersCommand } from '../src/components/ElevationFix';
 import { asReadOnlyReader } from './auth';
 import type {
   OmInventoryHost,
@@ -84,6 +85,7 @@ const host = (overrides: Partial<OmInventoryHost> = {}): OmInventoryHost => ({
   automation_blocked_by_design: false,
   is_pmm_server_node: false,
   supported_mongodb_versions: ['7.0', '8.0'],
+  uninstalling: false,
   pmm_agent_connected: true,
   executor: { registered: true, reachable: true, driver_healthy: true },
   observed: {},
@@ -357,6 +359,45 @@ describe('NodesPage', () => {
     expect(within(row).queryByText('Needs attention')).toBeNull();
   });
 
+  it('calls a healthy monitored member Ready, not a non-target', () => {
+    renderPage([
+      host({
+        services: [managedService()],
+        automation_eligible: false,
+        automation_blocked_by_design: true,
+        automation_blocked_reasons: [
+          'a MongoDB service is already registered on this node',
+        ],
+      }),
+    ]);
+
+    const row = rowFor('node00');
+    expect(within(row).getByText('Ready')).toBeInTheDocument();
+    expect(within(row).queryByText('Not a target')).toBeNull();
+  });
+
+  it('does not call a monitored member with failing scans Ready', () => {
+    renderPage([
+      host({
+        services: [managedService()],
+        automation_eligible: false,
+        automation_blocked_by_design: true,
+        automation_blocked_reasons: [
+          'a MongoDB service is already registered on this node',
+        ],
+        freshness: {
+          consecutive_failures: 3,
+          failing_since: '2026-10-06T09:00:00Z',
+          last_error: 'host is not reachable',
+        },
+      }),
+    ]);
+
+    const row = rowFor('node00');
+    expect(within(row).queryByText('Ready')).toBeNull();
+    expect(within(row).getByText('Not a target')).toBeInTheDocument();
+  });
+
   it('still says needs attention when the block is a fault', () => {
     renderPage([
       host({
@@ -611,6 +652,85 @@ describe('NodesPage', () => {
       'href',
       expect.stringMatching(/\/automations\?tab=scans$/)
     );
+  });
+
+  describe('a node whose agent cannot elevate', () => {
+    const expand = (name: string) =>
+      fireEvent.click(
+        within(rowFor(name)).getByRole('button', { name: /expand/i })
+      );
+
+    it('offers the sudoers drop-in in the expanded row, naming the agent user', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          automation_blocked_reasons: [
+            "this node's pmm-agent cannot gain the root access Operations needs to manage MongoDB",
+          ],
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+          agent_user: 'pmm',
+        }),
+      ]);
+      expand('node00');
+
+      expect(screen.getByText('Automation access')).toBeInTheDocument();
+      expect(screen.getByRole('textbox')).toHaveValue(sudoersCommand('pmm'));
+    });
+
+    it('does not offer it for an eligible node', () => {
+      renderPage([host({ agent_elevation: 'AGENT_ELEVATION_ROOT' })]);
+      expand('node00');
+
+      expect(screen.queryByText('Automation access')).toBeNull();
+    });
+
+    it('says Needs attention without spelling the reason inline', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          automation_blocked_reasons: [
+            "this node's pmm-agent cannot gain the root access Operations needs to manage MongoDB",
+          ],
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      const row = rowFor('node00');
+      expect(within(row).getByText('Needs attention')).toBeInTheDocument();
+      expect(within(row).queryByText(/cannot gain the root access/)).toBeNull();
+    });
+
+    it('needs attention even on a monitored member that cannot elevate', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          automation_blocked_by_design: true,
+          automation_blocked_reasons: [
+            'a MongoDB service is already registered on this node',
+          ],
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      const row = rowFor('node00');
+      expect(within(row).getByText('Needs attention')).toBeInTheDocument();
+      expect(within(row).queryByText('Not a target')).toBeNull();
+    });
+
+    it('keeps Install MongoDB usable on an installable node that only needs root', () => {
+      renderPage([
+        host({
+          automation_eligible: false,
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      expect(
+        within(rowFor('node00')).getByRole('button', {
+          name: 'Install MongoDB',
+        })
+      ).toBeEnabled();
+    });
   });
 
   describe('a node whose scans are failing', () => {
@@ -1050,6 +1170,23 @@ describe('NodesPage', () => {
       expect(await hoverBulkInstall()).toBe(
         'Every selected node must be eligible for automation.'
       );
+    });
+
+    it('stays enabled when a selected node only needs root', () => {
+      renderPage([
+        host({
+          node_id: 'n1',
+          name: 'node00',
+          automation_eligible: false,
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+        }),
+      ]);
+
+      selectRows('node00');
+
+      expect(bulkInstall()).toBeEnabled();
+      fireEvent.click(bulkInstall());
+      expect(currentLocation()).toBe('/nodes/install?nodes=n1');
     });
 
     it('is the only bulk Install: the selection bar has none', () => {

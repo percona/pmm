@@ -26,6 +26,7 @@ const {
   useImportReport,
   useConfirmOperation,
   useCancelOperation,
+  useResumeOperation,
   useOmProjects,
   useRefreshAfterOperation,
 } = vi.hoisted(() => ({
@@ -34,6 +35,7 @@ const {
   useImportReport: vi.fn(),
   useConfirmOperation: vi.fn(),
   useCancelOperation: vi.fn(),
+  useResumeOperation: vi.fn(),
   useOmProjects: vi.fn(),
   useRefreshAfterOperation: vi.fn(),
 }));
@@ -47,6 +49,7 @@ vi.mock('../src/operationHooks', async () => ({
   useImportReport,
   useConfirmOperation,
   useCancelOperation,
+  useResumeOperation,
   useOmProjects,
   useRefreshAfterOperation,
 }));
@@ -54,6 +57,7 @@ vi.mock('../src/operationHooks', async () => ({
 const triggerMutate = vi.fn();
 const confirmMutate = vi.fn();
 const cancelMutate = vi.fn();
+const resumeMutate = vi.fn();
 
 const operation = (
   overrides: Partial<OmGetOperationResponse['operation']> = {}
@@ -127,6 +131,12 @@ beforeEach(() => {
   useCancelOperation.mockReturnValue({
     mutate: cancelMutate,
     isPending: false,
+  });
+  useResumeOperation.mockReturnValue({
+    mutate: resumeMutate,
+    isPending: false,
+    isError: false,
+    error: null,
   });
   useOmProjects.mockReturnValue({ data: [] });
 });
@@ -276,5 +286,115 @@ describe('ImportDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Show command$/i }));
     expect(screen.getByDisplayValue(/createUser/)).toBeInTheDocument();
     expect(screen.getByText(/PMM is verifying/i)).toBeInTheDocument();
+  });
+
+  const blockedReport = () =>
+    report({
+      ready: false,
+      members: [
+        {
+          member_id: 'm0',
+          host: 'node00',
+          rs_member_id: 0,
+          is_arbiter: false,
+          monitored: true,
+          node_id: 'node-1',
+          agent_elevation: 'AGENT_ELEVATION_NONE',
+          agent_user: 'mongod',
+        },
+        {
+          member_id: 'm1',
+          host: 'arb',
+          rs_member_id: 1,
+          is_arbiter: true,
+          monitored: false,
+        },
+      ],
+    });
+
+  it('shows the sudoers fix for a member whose agent cannot elevate, not the generic failure', () => {
+    withOperation(
+      operation({ status: 'failed', error_code: 'agent_cannot_elevate' })
+    );
+    useImportReport.mockReturnValue({ data: blockedReport() });
+    open();
+    fillAndStart();
+    expect(screen.getByText('node00')).toBeInTheDocument();
+    expect(
+      screen.getByDisplayValue(/mongod ALL=\(root\) NOPASSWD: ALL/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/did not finish/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    ).toBeEnabled();
+  });
+
+  it('points to the Nodes page when the blocked member cannot be named', () => {
+    withOperation(
+      operation({ status: 'failed', error_code: 'agent_cannot_elevate' })
+    );
+    useImportReport.mockReturnValue({
+      data: report({
+        ready: false,
+        members: [
+          {
+            member_id: 'm0',
+            host: 'node00',
+            rs_member_id: 0,
+            is_arbiter: false,
+            monitored: true,
+            node_id: 'node-1',
+            agent_elevation: 'AGENT_ELEVATION_UNSPECIFIED',
+          },
+        ],
+      }),
+    });
+    open();
+    fillAndStart();
+    expect(
+      screen.getByText(/Open the member on the Nodes page/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/sudo access below/i)).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue(/NOPASSWD: ALL/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    ).toBeEnabled();
+  });
+
+  it('resumes the blocked operation on re-check, fenced by its version', () => {
+    withOperation(
+      operation({ status: 'failed', error_code: 'agent_cannot_elevate' })
+    );
+    useImportReport.mockReturnValue({ data: blockedReport() });
+    open();
+    fillAndStart();
+    triggerMutate.mockClear();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    );
+    expect(resumeMutate).toHaveBeenCalledWith(
+      { operationId: 'op-1', version: 4 },
+      expect.objectContaining({ onError: expect.any(Function) })
+    );
+    expect(triggerMutate).not.toHaveBeenCalled();
+  });
+
+  it('holds a re-checking progress state so the wizard does not invite repeated clicks', () => {
+    withOperation(
+      operation({ status: 'failed', error_code: 'agent_cannot_elevate' })
+    );
+    useImportReport.mockReturnValue({ data: blockedReport() });
+    open();
+    fillAndStart();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Re-check and retry/i })
+    );
+    expect(screen.getByRole('button', { name: /Re-checking/i })).toBeDisabled();
+    expect(
+      screen.getByText(/Re-checking the members. agents/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Re-check and retry/i })
+    ).not.toBeInTheDocument();
   });
 });
