@@ -29,14 +29,22 @@ import (
 )
 
 type fakeClusterScanRequester struct {
-	clusters []string
-	profile  string
+	clusters   []string
+	profile    string
+	pbmReaders map[string]string
+	err        error
 }
 
-func (f *fakeClusterScanRequester) RequestClusterScan(_ context.Context, clusterID, profile, _ string) error {
+func (f *fakeClusterScanRequester) RequestClusterScan(_ context.Context, clusterID, profile, _, pbmReader string) error {
 	f.clusters = append(f.clusters, clusterID)
 	f.profile = profile
-	return nil
+	if pbmReader != "" {
+		if f.pbmReaders == nil {
+			f.pbmReaders = map[string]string{}
+		}
+		f.pbmReaders[clusterID] = pbmReader
+	}
+	return f.err
 }
 
 func clusterWithStatus(t *testing.T, q *reform.Querier, status models.OmClusterStatus) string {

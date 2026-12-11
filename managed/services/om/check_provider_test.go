@@ -30,10 +30,11 @@ import (
 type fakeFactReader struct {
 	facts map[string]map[string]any
 	at    map[string]time.Time
+	errs  map[string]error
 }
 
 func (f *fakeFactReader) Observation(_ context.Context, _, subjectKey, _ string) (map[string]any, time.Time, error) {
-	return f.facts[subjectKey], f.at[subjectKey], nil
+	return f.facts[subjectKey], f.at[subjectKey], f.errs[subjectKey]
 }
 
 func installOp(t *testing.T, nodeIDs ...string) *models.OmOperation {
