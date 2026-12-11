@@ -83,6 +83,25 @@ func TestGetImportReportDescribesTheDiscoveredReplicaSet(t *testing.T) {
 	assert.False(t, report.Members[1].Monitored, "a member with no node or service is not monitored")
 }
 
+func TestGetImportReportSurfacesMemberElevation(t *testing.T) {
+	db := lockTestDB(t)
+	svc := importReportService(t, db)
+	user := "mongod"
+	op := insertImportOpForReport(t, db, models.OmOperationFailed, []importMember{
+		{MemberID: uuid.New().String(), Host: "node-a", RSMemberID: 0, AgentElevation: elevationNone, AgentUser: &user},
+		{MemberID: uuid.New().String(), Host: "node-b", RSMemberID: 1, AgentElevation: elevationRoot},
+	})
+
+	resp, err := svc.GetImportReport(t.Context(), &omv1.GetImportReportRequest{OperationId: op.ID})
+	require.NoError(t, err)
+	require.Len(t, resp.Report.Members, 2)
+	assert.Equal(t, omv1.AgentElevation_AGENT_ELEVATION_NONE, resp.Report.Members[0].AgentElevation)
+	require.NotNil(t, resp.Report.Members[0].AgentUser)
+	assert.Equal(t, "mongod", *resp.Report.Members[0].AgentUser)
+	assert.Equal(t, omv1.AgentElevation_AGENT_ELEVATION_ROOT, resp.Report.Members[1].AgentElevation)
+	assert.Nil(t, resp.Report.Members[1].AgentUser, "an unmeasured user stays unset")
+}
+
 func TestGetImportReportIsNotReadyWhileChecking(t *testing.T) {
 	db := lockTestDB(t)
 	svc := importReportService(t, db)

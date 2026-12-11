@@ -72,7 +72,19 @@ func resumeOperation(ctx context.Context, db *reform.DB, op *models.OmOperation,
 			return nil
 		}
 		resumed = true
-		return clearOperationFailed(tx.Querier, *op.ClusterID)
+		if target == models.OmOperationChecking {
+			// An explicit resume re-scans the members and judges only on a reading collected after it,
+			// so an agent's elevation fixed since the failure is read afresh, not left over from before;
+			// clearing error_code drops the stale failure reason while the fresh scan is pending.
+			_, err = tx.Exec("UPDATE om_operations SET rescan_requested_at = now(), error_code = NULL WHERE id = $1", op.ID)
+			if err != nil {
+				return err
+			}
+		}
+		if op.ClusterID != nil {
+			return clearOperationFailed(tx.Querier, *op.ClusterID)
+		}
+		return nil
 	})
 	return resumed, err
 }

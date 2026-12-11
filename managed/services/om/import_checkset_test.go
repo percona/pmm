@@ -16,10 +16,39 @@
 package om
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/percona/pmm/managed/models"
 )
+
+func TestImportCheckSetDeclaresElevationWhenMembersExist(t *testing.T) {
+	opWith := func(params importParams) *models.OmOperation {
+		raw, err := json.Marshal(params)
+		require.NoError(t, err)
+		return &models.OmOperation{ID: "op-1", Kind: importKind, Params: raw}
+	}
+
+	t.Run("no declared fact before members are known", func(t *testing.T) {
+		set := importCheckSet(opWith(importParams{SeedHost: "mongo-1:27017"}))
+		assert.Empty(t, set.Facts)
+	})
+
+	t.Run("elevation and arbiter role are declared with a max age once members are sealed", func(t *testing.T) {
+		set := importCheckSet(opWith(importParams{
+			SeedHost: "mongo-1:27017",
+			Members:  []importMember{{MemberID: "m-1", Host: "mongo-1:27017"}},
+		}))
+		require.Len(t, set.Facts, 2)
+		assert.Equal(t, factAgentElevation, set.Facts[0].Name)
+		assert.Equal(t, importFactMaxAge, set.Facts[0].MaxAge)
+		assert.Equal(t, factImportIsArbiter, set.Facts[1].Name)
+		assert.Equal(t, importFactMaxAge, set.Facts[1].MaxAge)
+	})
+}
 
 func TestSeedConfigReadableRule(t *testing.T) {
 	seedHost := "mongo-1:27017"
@@ -47,5 +76,94 @@ func TestSeedConfigReadableRule(t *testing.T) {
 		}})
 		assert.True(t, result.Blocked)
 		assert.Equal(t, factReplSetConfig, result.Path)
+	})
+}
+
+func TestImportElevationRule(t *testing.T) {
+	params := importParams{Members: []importMember{
+		{MemberID: "m-1", Host: "mongo-1:27017"},
+		{MemberID: "m-2", Host: "mongo-2:27017"},
+	}}
+	rule := importElevationRule(params)
+
+	t.Run("passes when every member runs root or full sudo", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationRoot},
+			"mongo-2:27017": {factAgentElevation: elevationSudoAll},
+		}})
+		assert.False(t, result.Blocked)
+	})
+
+	t.Run("passes when a member has no elevation fact yet", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationRoot},
+		}})
+		assert.False(t, result.Blocked)
+	})
+
+	t.Run("blocks a member whose agent cannot escalate", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationRoot},
+			"mongo-2:27017": {factAgentElevation: elevationNone},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonCannotElevate, result.Reason)
+		assert.Equal(t, "mongo-2:27017", result.Path)
+	})
+
+	t.Run("names the no-new-privileges reason", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationNoNewPrivileges},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonNoNewPrivileges, result.Reason)
+	})
+
+	t.Run("blocks a limited sudo agent as not the sanctioned config", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationSudoLimited},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonSudoLimited, result.Reason)
+	})
+
+	t.Run("fails closed on an unrecognised elevation value", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: "something-new"},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, importReasonCannotElevate, result.Reason)
+	})
+
+	t.Run("skips an arbiter whose agent cannot escalate", func(t *testing.T) {
+		arbiterRule := importElevationRule(importParams{Members: []importMember{
+			{MemberID: "m-1", Host: "mongo-1:27017"},
+			{MemberID: "arb", Host: "arb:27017", IsArbiter: true},
+		}})
+		result := arbiterRule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationRoot},
+			"arb:27017":     {factAgentElevation: elevationNone},
+		}})
+		assert.False(t, result.Blocked)
+	})
+
+	t.Run("skips an arbiter its own scan reports before discovery flags it", func(t *testing.T) {
+		result := rule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationRoot},
+			"mongo-2:27017": {factAgentElevation: elevationNone, factImportIsArbiter: true},
+		}})
+		assert.False(t, result.Blocked)
+	})
+
+	t.Run("does not trust a scan arbiter fact when members share a host", func(t *testing.T) {
+		sharedRule := importElevationRule(importParams{Members: []importMember{
+			{MemberID: "m-1", Host: "node-a"},
+			{MemberID: "m-2", Host: "node-a"},
+		}})
+		result := sharedRule(CheckContext{SubjectFacts: map[string]map[string]any{
+			"node-a": {factAgentElevation: elevationNone, factImportIsArbiter: true},
+		}})
+		assert.True(t, result.Blocked)
+		assert.Equal(t, "node-a", result.Path)
 	})
 }

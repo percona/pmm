@@ -47,8 +47,17 @@ const subjectKindImportCandidate = "import_candidate"
 // Import discovery facts the import_check scan stores for the seed subject: the replica set's name and
 // its members, from replSetGetConfig; SealPlan expands the plan from them.
 const (
-	factReplSetName   = "import.replset_name"
-	factReplSetConfig = "import.replset_config"
+	factReplSetName     = "import.replset_name"
+	factReplSetConfig   = "import.replset_config"
+	factImportIsArbiter = "import.is_arbiter"
+)
+
+// Import eligibility reason-codes stored in om_operations.error_code when the elevation gate refuses an
+// import whose member runs a pmm-agent that cannot escalate to manage its mongod.
+const (
+	importReasonCannotElevate   = "agent_cannot_elevate"
+	importReasonSudoLimited     = "agent_sudo_limited"
+	importReasonNoNewPrivileges = "agent_no_new_privileges"
 )
 
 // importFactMaxAge bounds how old an import-readiness fact may be before it reads as missing.
@@ -64,12 +73,14 @@ const importAdminSecretTTL = time.Hour
 // importMember is a preallocated member in the sealed plan: its UUID is the row the confirm transaction
 // locks and inserts, bound to the host the scan resolved and the PMM node that host maps to.
 type importMember struct {
-	MemberID   string  `json:"member_id"`
-	Host       string  `json:"host"`
-	RSMemberID int32   `json:"rs_member_id"`
-	NodeID     *string `json:"node_id,omitempty"`
-	ServiceID  *string `json:"service_id,omitempty"`
-	IsArbiter  bool    `json:"is_arbiter,omitempty"`
+	MemberID       string  `json:"member_id"`
+	Host           string  `json:"host"`
+	RSMemberID     int32   `json:"rs_member_id"`
+	NodeID         *string `json:"node_id,omitempty"`
+	ServiceID      *string `json:"service_id,omitempty"`
+	IsArbiter      bool    `json:"is_arbiter,omitempty"`
+	AgentElevation string  `json:"agent_elevation,omitempty"`
+	AgentUser      *string `json:"agent_user,omitempty"`
 }
 
 // importParams is an import operation's sealed, non-secret plan in om_operations.params: the connection
@@ -158,15 +169,81 @@ func importSubjects(op *models.OmOperation) []CheckSubject {
 	return subjects
 }
 
-// importCheckSet declares import readiness's blocking rules over the scanned replica set; the seed's
-// replica-set facts are subject-scoped, so the rules read them from SubjectFacts rather than the digest.
+// importCheckSet declares import readiness's rules over the scanned replica set, which read the seed's
+// subject-scoped facts; it declares the members' elevation with a max age so a stale measurement re-scans.
 func importCheckSet(op *models.OmOperation) CheckSet {
 	params := importParamsOf(op)
+	facts := []CheckFact{}
+	if len(params.Members) > 0 {
+		facts = append(facts, CheckFact{Name: factAgentElevation, MaxAge: importFactMaxAge})
+		facts = append(facts, CheckFact{Name: factImportIsArbiter, MaxAge: importFactMaxAge})
+	}
 	return CheckSet{
-		Facts: []CheckFact{},
+		Facts: facts,
 		Rules: []BlockingRule{
 			seedConfigReadableRule(params.SeedHost),
+			importElevationRule(params),
 		},
+	}
+}
+
+// importElevationRule refuses an import whose data member reports a pmm-agent that cannot become root to
+// manage its mongod; a member with no elevation fact is left for a later scan, and an arbiter is skipped.
+func importElevationRule(params importParams) BlockingRule {
+	sharedHosts := membersSharingHost(params.Members)
+	return func(ctx CheckContext) RuleResult {
+		for _, member := range params.Members {
+			if member.IsArbiter || (!sharedHosts[member.Host] && subjectReportsArbiter(ctx.SubjectFacts[member.Host])) {
+				continue
+			}
+			elevation, ok := ctx.SubjectFacts[member.Host][factAgentElevation].(string)
+			if !ok || elevation == "" {
+				continue
+			}
+			if reason := importElevationReason(elevation); reason != "" {
+				return RuleResult{Blocked: true, Reason: reason, Path: member.Host}
+			}
+		}
+		return RuleResult{}
+	}
+}
+
+// subjectReportsArbiter reports whether a member's own import_check facts mark it an arbiter, which its
+// credential-free hello reveals before discovery has recorded the role.
+func subjectReportsArbiter(facts map[string]any) bool {
+	arbiter, _ := facts[factImportIsArbiter].(bool)
+	return arbiter
+}
+
+// membersSharingHost reports the member hosts more than one member shares, where a per-service arbiter fact
+// keyed by host cannot tell those members apart, so the scan-reported role is not trusted for them.
+func membersSharingHost(members []importMember) map[string]bool {
+	count := make(map[string]int, len(members))
+	for _, member := range members {
+		count[member.Host]++
+	}
+	shared := make(map[string]bool)
+	for host, n := range count {
+		if n > 1 {
+			shared[host] = true
+		}
+	}
+	return shared
+}
+
+// importElevationReason returns the reason a measured elevation blocks an import, or empty when the
+// agent runs as root or full sudo and so can manage the member; an unrecognised value fails closed.
+func importElevationReason(elevation string) string {
+	if elevationManages(elevation) {
+		return ""
+	}
+	switch elevation {
+	case elevationNoNewPrivileges:
+		return importReasonNoNewPrivileges
+	case elevationSudoLimited:
+		return importReasonSudoLimited
+	default:
+		return importReasonCannotElevate
 	}
 }
 

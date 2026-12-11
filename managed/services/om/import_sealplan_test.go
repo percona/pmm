@@ -85,6 +85,30 @@ func TestImportSealPlan(t *testing.T) {
 		assert.False(t, outcome.Changed)
 	})
 
+	t.Run("pending until a pre-sealed member is scanned", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
+			Members: []importMember{{MemberID: "m-1", Host: "mongo-1:27017"}},
+		})
+		outcome, err := importSealPlan(op, nil, map[string]map[string]any{})
+		require.NoError(t, err)
+		assert.True(t, outcome.Pending)
+		assert.False(t, outcome.Changed)
+	})
+
+	t.Run("pending when the seed address is scanned but the members are not", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
+			Members: []importMember{{MemberID: "m-1", Host: "mongo-9:27017"}},
+		})
+		outcome, err := importSealPlan(op, nil, map[string]map[string]any{
+			seedHost: {factAgentElevation: elevationRoot, factAgentUser: "pmm-agent"},
+		})
+		require.NoError(t, err)
+		assert.True(t, outcome.Pending)
+		assert.False(t, outcome.Changed)
+	})
+
 	t.Run("a present but unreadable config neither seals nor pends", func(t *testing.T) {
 		op := opWith(importParams{SeedServiceID: "svc-1", SeedHost: seedHost})
 		outcome, err := importSealPlan(op, nil, map[string]map[string]any{
@@ -106,5 +130,104 @@ func TestImportSealPlan(t *testing.T) {
 		assert.False(t, outcome.Pending)
 		assert.False(t, outcome.Changed)
 		assert.Nil(t, outcome.Params)
+	})
+
+	t.Run("annotates each member's measured elevation and user", func(t *testing.T) {
+		op := opWith(importParams{SeedServiceID: "svc-1", SeedHost: seedHost})
+		facts := map[string]map[string]any{
+			"mongo-1:27017": {
+				factReplSetName: "rs0",
+				factReplSetConfig: []any{
+					map[string]any{"host": "mongo-1:27017", "rs_member_id": float64(0)},
+					map[string]any{"host": "mongo-2:27017", "rs_member_id": float64(1)},
+				},
+				factAgentElevation: elevationRoot, factAgentUser: "pmm-agent",
+			},
+			"mongo-2:27017": {factAgentElevation: elevationNone, factAgentUser: "mongod"},
+		}
+		outcome, err := importSealPlan(op, nil, facts)
+		require.NoError(t, err)
+		require.True(t, outcome.Changed)
+
+		var sealed importParams
+		require.NoError(t, json.Unmarshal(outcome.Params, &sealed))
+		require.Len(t, sealed.Members, 2)
+		assert.Equal(t, elevationRoot, sealed.Members[0].AgentElevation)
+		require.NotNil(t, sealed.Members[0].AgentUser)
+		assert.Equal(t, "pmm-agent", *sealed.Members[0].AgentUser)
+		assert.Equal(t, elevationNone, sealed.Members[1].AgentElevation)
+		require.NotNil(t, sealed.Members[1].AgentUser)
+		assert.Equal(t, "mongod", *sealed.Members[1].AgentUser)
+	})
+
+	t.Run("flags a member its scan reports as an arbiter", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
+			Members: []importMember{
+				{MemberID: "m-1", Host: "mongo-1:27017"},
+				{MemberID: "m-2", Host: "mongo-2:27017"},
+			},
+		})
+		facts := map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationRoot},
+			"mongo-2:27017": {factAgentElevation: elevationNone, factImportIsArbiter: true},
+		}
+		outcome, err := importSealPlan(op, nil, facts)
+		require.NoError(t, err)
+		require.True(t, outcome.Changed)
+
+		var sealed importParams
+		require.NoError(t, json.Unmarshal(outcome.Params, &sealed))
+		require.Len(t, sealed.Members, 2)
+		assert.False(t, sealed.Members[0].IsArbiter)
+		assert.True(t, sealed.Members[1].IsArbiter)
+
+		settled, err := importSealPlan(opWith(sealed), nil, facts)
+		require.NoError(t, err)
+		assert.False(t, settled.Changed)
+	})
+
+	t.Run("does not flag a shared-host member its scan reports as an arbiter", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
+			Members: []importMember{
+				{MemberID: "m-1", Host: "node-a"},
+				{MemberID: "m-2", Host: "node-a"},
+			},
+		})
+		facts := map[string]map[string]any{
+			"node-a": {factAgentElevation: elevationNone, factImportIsArbiter: true},
+		}
+		outcome, err := importSealPlan(op, nil, facts)
+		require.NoError(t, err)
+
+		var sealed importParams
+		require.NoError(t, json.Unmarshal(outcome.Params, &sealed))
+		require.Len(t, sealed.Members, 2)
+		assert.False(t, sealed.Members[0].IsArbiter)
+		assert.False(t, sealed.Members[1].IsArbiter)
+	})
+
+	t.Run("annotates elevation onto already-sealed members, then reaches fixpoint", func(t *testing.T) {
+		op := opWith(importParams{
+			SeedServiceID: "svc-1", SeedHost: seedHost, ClusterID: "c-1",
+			Members: []importMember{{MemberID: "m-1", Host: "mongo-1:27017"}},
+		})
+		facts := map[string]map[string]any{
+			"mongo-1:27017": {factAgentElevation: elevationSudoLimited, factAgentUser: "mongod"},
+		}
+		outcome, err := importSealPlan(op, nil, facts)
+		require.NoError(t, err)
+		require.True(t, outcome.Changed)
+
+		var sealed importParams
+		require.NoError(t, json.Unmarshal(outcome.Params, &sealed))
+		require.Len(t, sealed.Members, 1)
+		assert.Equal(t, elevationSudoLimited, sealed.Members[0].AgentElevation)
+
+		settled, err := importSealPlan(opWith(sealed), nil, facts)
+		require.NoError(t, err)
+		assert.False(t, settled.Changed)
+		assert.Nil(t, settled.Params)
 	})
 }

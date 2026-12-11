@@ -49,6 +49,15 @@ func driveChecking(
 			return resealPlan(ctx, db, op, outcome.Params)
 		}
 	}
+	if op.RescanRequestedAt != nil {
+		if awaitingFreshReport(checkSet, facts, ages, time.Since(*op.RescanRequestedAt)) {
+			return requestRescan(op, scanRequester)
+		}
+		err := clearRescanRequestedAt(ctx, db, op.ID)
+		if err != nil {
+			return "", err
+		}
+	}
 	digest, err := computeReportDigest(checkSet, facts)
 	if err != nil {
 		return "", err
@@ -130,6 +139,34 @@ func clusterScope(op *models.OmOperation) string {
 		return ""
 	}
 	return *op.ClusterID
+}
+
+// awaitingFreshReport reports whether a declared fact is still absent or was collected before an explicit
+// resume, so the driver waits for the scan it requested rather than judging a reading from before the fix.
+func awaitingFreshReport(checkSet CheckSet, facts map[string]any, ages map[string]time.Duration, sinceResume time.Duration) bool {
+	for _, declared := range checkSet.Facts {
+		_, present := facts[declared.Name]
+		if !present {
+			return true
+		}
+		if ages[declared.Name] > sinceResume {
+			return true
+		}
+	}
+	return false
+}
+
+// clearRescanRequestedAt drops the resume's rescan request once a reading collected after it has arrived,
+// so later checking ticks judge the refreshed facts under their normal max age.
+func clearRescanRequestedAt(ctx context.Context, db *reform.DB, operationID string) error {
+	err := db.InTransactionContext(ctx, nil, func(tx *reform.TX) error {
+		_, execErr := tx.Exec("UPDATE om_operations SET rescan_requested_at = NULL WHERE id = $1", operationID)
+		return execErr
+	})
+	if err != nil {
+		return fmt.Errorf("failed to clear rescan request: %w", err)
+	}
+	return nil
 }
 
 // requestRescan issues a scan request for a stale or over-age report and leaves the operation
