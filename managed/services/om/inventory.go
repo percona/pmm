@@ -1588,9 +1588,26 @@ func inventorySettingsToProto(settings []extensionsSetting) []*omv1.InventorySet
 			HasOverride:  setting.HasOverride,
 			IsAdvanced:   setting.IsAdvanced,
 			Description:  optionalString(setting.Description),
+			Constraints:  constraintsToProto(setting.Constraints),
 		})
 	}
 	return out
+}
+
+func constraintsToProto(constraints *extensionsConstraints) *omv1.InventorySettingConstraints {
+	if constraints == nil {
+		return nil
+	}
+	return &omv1.InventorySettingConstraints{
+		Ge:         optionalValue(constraints.Ge),
+		Gt:         optionalValue(constraints.Gt),
+		Le:         optionalValue(constraints.Le),
+		Lt:         optionalValue(constraints.Lt),
+		MultipleOf: optionalValue(constraints.MultipleOf),
+		MinLength:  constraints.MinLength,
+		MaxLength:  constraints.MaxLength,
+		Pattern:    constraints.Pattern,
+	}
 }
 
 func freshnessToProto(f extensionsFreshness) *omv1.InventoryFreshness {
@@ -1677,6 +1694,14 @@ func anyToValue(value any) *structpb.Value {
 		return nil
 	}
 	return encoded
+}
+
+// optionalValue leaves a JSON null unset, where anyToValue keeps it as a null value.
+func optionalValue(value any) *structpb.Value {
+	if value == nil {
+		return nil
+	}
+	return anyToValue(value)
 }
 
 func observedString(observed map[string]any, key string) *string {

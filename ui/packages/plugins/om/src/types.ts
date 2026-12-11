@@ -796,4 +796,18 @@ export interface OmInventorySetting {
   has_override: boolean;
   is_advanced: boolean;
   description?: string | null;
+  /** Null or absent when the app declares nothing. */
+  constraints?: OmInventorySettingConstraints | null;
+}
+
+/** What the app enforces on a setting's value, in its unit, with `ge` and `le` inclusive and `gt` and `lt` exclusive. */
+export interface OmInventorySettingConstraints {
+  ge?: unknown;
+  gt?: unknown;
+  le?: unknown;
+  lt?: unknown;
+  multiple_of?: unknown;
+  min_length?: number | null;
+  max_length?: number | null;
+  pattern?: string | null;
 }
